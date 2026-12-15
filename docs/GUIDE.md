@@ -108,6 +108,12 @@ Choose **Edit character** on a worker’s profile to set a local name, role and 
 
 ### How floors grow
 
+Select the floor number above the room name to see the building in miniature. The models use the same desk positions as the 3D rooms. An amber dot and a **Needs you** label identify a waiting worker. Choose any floor to go there.
+
+![A miniature of each floor in the morning demo with Finn waiting in the review room](screenshots/floors.webp)
+
+In **Layout**, use the arrows beside the miniature to preview each level while adjusting the building. Type a name below the floor number or leave the field blank for an automatic name. Choose **Apply layout** to save or close the window to discard the draft. Renaming alone keeps your desks in place. Names stay with each floor number, even when an upper floor closes and reopens.
+
 **Layout → Ticket team preset** offers one lead, 1–48 workers and an independent reviewer. Preview the team, then apply it. In local mode, the review desk stays free between reviews. Use a numbered host seat or pin the reviewer in **Assign desks**. Uncheck **Keep the review desk free** to allow automatic arrivals there. The plan never starts sessions or sends role instructions.
 
 In **Local sessions**, start with zero reserved desks to follow activity. **Layout → Suggest team** uses local Git history and recent activity labels on demand. Preview the suggested floors and choose **Use these dimensions** to try the footprint. **Fit roles to size** keeps your chosen headcount. Applying the plan reserves those desks, including vacant ones. The example and local project have separate plans.

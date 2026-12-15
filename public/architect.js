@@ -1,3 +1,4 @@
+import { roomName } from './floor-names.js'
 import { dist, sequence, smooth, turn } from './blocking.js'
 export const rideSeconds = 2.6
 export const zones = ['intake', 'review', 'studio', 'github', 'planning', 'teams']
@@ -131,15 +132,7 @@ export function generate(key, level, roles, config, prior = [], colleagues = [])
   }
   const floor = roles.includes('planning') ? 1 : roles.includes('intake') ? 0 : level % 2
   const glass = config.glass && bays.includes(1)
-  const name = floor
-    ? 'Planning loft'
-    : roles.includes('intake')
-      ? 'Garden studio'
-      : roles.includes('github')
-        ? 'Code workshop'
-        : roles.includes('teams')
-          ? 'Team lounge'
-          : 'Garden studio'
+  const name = roomName(roles)
   return { ...config, floor, name, glass, zones: roles, bays, stations: bays.map((i) => slots[i]), capacity }
 }
 

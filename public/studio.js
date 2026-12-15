@@ -1,3 +1,4 @@
+import { floorCards } from './miniature.js'
 import { createDirectory } from './directory.js'
 import { showChanges } from './changes.js'
 import { codexLabel, codexThread, showCodex, prepareChat } from './codex.js'
@@ -338,15 +339,19 @@ function floorScenes() {
   return Object.fromEntries(keys.map((key) => [key, actions[key]]))
 }
 function floorMenu() {
-  sheet(
-    'Choose a floor',
-    office.floors
-      .map(({ plan, people }, i) => {
-        const names = people.filter(Boolean).map((p) => p.name)
-        return `<button class="clip ${level === i ? 'on' : ''}" data-level="${i}"><span>${twoDigits(i + 1)}</span><div><b>${plan.name}${people.some((p) => observedType(p) === 'waiting') ? ' · Needs you' : ''}</b><small>${esc(names.join(' · ') || 'Open desks')}</small></div>${icon(level === i ? 'check' : 'chevron-right')}</button>`
-      })
-      .join(''),
-  )
+  sheet('Choose a floor', '<div id="floorCards"></div>')
+  refreshFloors()
+  $('#floorCards [aria-current]')?.focus()
+}
+function refreshFloors() {
+  const list = modal.open && $('#floorCards')
+  if (!list) return
+  const cards = floorCards(office.floors, level, local && disconnected)
+  if (cards === list.lastCards) return
+  const focused = list.contains(document.activeElement) && document.activeElement.dataset.level
+  list.innerHTML = cards
+  list.lastCards = cards
+  if (focused) list.children[Math.min(+focused, list.children.length - 1)]?.focus({ preventScroll: true })
 }
 function remember() {
   try {
@@ -389,7 +394,7 @@ function footprint(plan) {
 function rebuild(reset = false) {
   pair = floor().people
   const plan = floor().plan
-  const key = JSON.stringify(plan)
+  const key = JSON.stringify({ ...plan, name: undefined })
   if (roomKey !== key) {
     engine.rebuild(plan, air.ground, air.region, footprint(plan))
     roomKey = key
@@ -504,8 +509,10 @@ const isFeed = () => !!standup || (local && !liveReplay)
 function updatePanel() {
   const feed = isFeed()
   refreshJournal()
+  refreshFloors()
   label('#floor', 'Floor ' + twoDigits(level + 1) + ' of ' + twoDigits(floorCount()))
   label('#studioName', floor().plan.name)
+  $('#studioName').title = overview ? '' : floor().plan.name
   const waiting = local && !disconnected && sessions.some((p) => p.type === 'waiting')
   $('#levels').classList.toggle('attention', waiting)
   $('#levels').title = waiting ? 'Choose floor · A session needs you' : 'Choose floor'
@@ -1146,6 +1153,7 @@ function layout() {
     level,
     local,
     project,
+    sessions,
     config,
     apply: (settings) => {
       modal.close()

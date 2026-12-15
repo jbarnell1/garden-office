@@ -1,9 +1,12 @@
+import { miniature } from './miniature.js'
+import { floorNames } from './floor-names.js'
+import { buildOffice } from './work.js'
 import { showPlan, ticketTeam } from './planning.js'
-import { esc, secondary, range, check } from './studio-ui.js'
-import { dimensions, capacityOf, zones, zoneNames, sampleRoles } from './architect.js'
+import { esc, icon, secondary, range, check } from './studio-ui.js'
+import { dimensions, zones, zoneNames, sampleRoles } from './architect.js'
 
 // Keep drafts inside the open editor. Only an explicit Apply changes the office.
-export function openLayout({ sheet, api, office, level, local, project, config, apply }) {
+export function openLayout({ sheet, api, office, level, local, project, sessions, config, apply }) {
   const $ = (s) => document.querySelector(s),
     $$ = (s) => document.querySelectorAll(s)
   function roleRows(roles, recommendation) {
@@ -14,12 +17,26 @@ export function openLayout({ sheet, api, office, level, local, project, config, 
       )
       .join('')
   }
+  let draftLevel = level,
+    names,
+    draft,
+    initial
   function layout(reset = false) {
+    draftLevel = level
+    names = reset ? [] : floorNames(config().floorNames)
     const v = reset ? dimensions(local ? project.id : 'canopy', level, 4) : office.floors[level].plan
     const roles = reset ? (local ? [] : sampleRoles) : office.settings.roles
     sheet(
       'Office layout',
       `<div id="layoutEditor"><p>${local ? 'Plan your project or leave desks unreserved to follow active sessions.' : 'Try a new layout for the example office.'} Resizing applies to all floors.</p>
+ <div id="draftFloor">
+  <div id="draftModel"></div>
+  <div><div class="between">
+  <button data-flip="-1" aria-label="Preview previous floor">${icon('chevron-left')}</button>
+  <label for="floorName" id="draftLabel" aria-live="polite"></label>
+  <button data-flip="1" aria-label="Preview next floor">${icon('chevron-right')}</button>
+  </div><input type="text" id="floorName" aria-label="Floor name" maxlength="20" autocomplete="off"></div>
+ </div>
  ${range('width', 'Width', 9.6, 17.6, 0.2, v.width)}
  ${range('depth', 'Depth', 7.6, 12.6, 0.2, v.depth)}
  ${range('deskShift', 'Front bay', -0.28, 0.28, 0.14, v.deskShift)}
@@ -37,6 +54,7 @@ export function openLayout({ sheet, api, office, level, local, project, config, 
  <button class="primary" data-act="apply">Apply layout</button></div>${secondary('default', 'Preview defaults')}</div>`,
     )
     $('#reserveReview').value = reset ? '' : (config().reviewSeat ?? '')
+    initial = reset ? null : JSON.stringify(controls())
     estimate()
     bindEditor()
   }
@@ -48,14 +66,13 @@ export function openLayout({ sheet, api, office, level, local, project, config, 
   }
   function estimate() {
     const count = $('#count').valueAsNumber
-    const cap = capacityOf($('#width').valueAsNumber, $('#depth').valueAsNumber)
     const valid = $('#count').value && $('#count').checkValidity()
-    const total = Math.ceil(Math.max(1, count, ...office.occupied.keys()) / cap)
-    $('#estimate').textContent = valid
-      ? cap + ' desks per floor · ' + total + (total === 1 ? ' floor' : ' floors')
-      : 'Choose a whole number up to 50'
     $('[data-act=apply]').disabled = !valid
-    if (valid && selectedRoles().length !== count) {
+    if (!valid) {
+      $('#estimate').textContent = 'Choose a whole number up to 50'
+      return
+    }
+    if (selectedRoles().length !== count) {
       clearReservation()
       $('#proposal').replaceChildren()
       const roles = selectedRoles()
@@ -63,6 +80,44 @@ export function openLayout({ sheet, api, office, level, local, project, config, 
         Array.from({ length: count }, (_, i) => roles[i] ?? sampleRoles[i] ?? 'studio'),
       )
     }
+    draft = buildOffice(
+      local ? project.id : 'canopy',
+      { ...readDraft(), floorNames: [] },
+      local ? sessions : null,
+    )
+    const total = draft.floors.length
+    $('#estimate').textContent =
+      draft.capacity + ' desks per floor · ' + total + (total === 1 ? ' floor' : ' floors')
+    preview()
+  }
+  function preview() {
+    const total = draft.floors.length
+    draftLevel = Math.min(Math.max(draftLevel, 0), total - 1)
+    const model = draft.floors[draftLevel]
+    $('#draftModel').innerHTML = miniature(model, true)
+    $('#draftLabel').textContent = 'Floor ' + (draftLevel + 1) + ' of ' + total
+    $('#floorName').placeholder = model.plan.name
+    $('#floorName').value = names[draftLevel] || ''
+    for (const b of $$('[data-flip]')) b.disabled = total === 1
+  }
+  // Renaming a room must not apply the current floor's dimensions to the
+  // others or move desks whose positions were preserved by an earlier visit.
+  function readDraft() {
+    const changed = controls()
+    const settings = JSON.stringify(changed) === initial ? config() : changed
+    return { ...settings, assigned: config().assigned, floorNames: floorNames(names) }
+  }
+  function controls() {
+    const settings = {
+      roles: selectedRoles(),
+      cast: config().cast,
+      titles: Array.from($$('[data-zone]'), (e) => e.dataset.title),
+      pins: config().pins,
+    }
+    if ($('#reserveReview').checked) settings.reviewSeat = +$('#reserveReview').value
+    for (const key of ['width', 'depth', 'deskShift']) settings[key] = $('#' + key).valueAsNumber
+    for (const key of ['glass', 'garden']) settings[key] = $('#' + key).checked
+    return settings
   }
   let recommendation = 0
   async function suggest(mode) {
@@ -106,6 +161,10 @@ export function openLayout({ sheet, api, office, level, local, project, config, 
   function bindEditor() {
     const root = $('#layoutEditor')
     root.oninput = ({ target: a }) => {
+      if (a.id === 'floorName') {
+        names[draftLevel] = a.value
+        return
+      }
       if (a.id === 'count' || a.id === 'workers') recommendation++
       if (a.dataset.zone !== undefined) {
         if (+a.dataset.zone + 1 === +$('#reserveReview').value && a.value !== 'review') clearReservation()
@@ -116,7 +175,14 @@ export function openLayout({ sheet, api, office, level, local, project, config, 
       if ($('#estimate') && a.id !== 'workers') estimate()
     }
     root.onclick = (e) => {
-      const id = e.target.closest('button')?.dataset.act
+      const button = e.target.closest('button')
+      if (button?.dataset.flip) {
+        const total = draft.floors.length
+        draftLevel = (draftLevel + Number(button.dataset.flip) + total) % total
+        preview()
+        return
+      }
+      const id = button?.dataset.act
       switch (id) {
         case 'default':
           layout(true)
@@ -126,20 +192,9 @@ export function openLayout({ sheet, api, office, level, local, project, config, 
         case 'suggest':
           suggest(id)
           break
-        case 'apply': {
-          const settings = {
-            roles: selectedRoles(),
-            cast: config().cast,
-            titles: Array.from($$('[data-zone]'), (e) => e.dataset.title),
-            pins: config().pins,
-            assigned: config().assigned,
-          }
-          if ($('#reserveReview').checked) settings.reviewSeat = +$('#reserveReview').value
-          for (const key of ['width', 'depth', 'deskShift']) settings[key] = $('#' + key).valueAsNumber
-          for (const key of ['glass', 'garden']) settings[key] = $('#' + key).checked
-          apply(settings)
+        case 'apply':
+          apply(readDraft())
           break
-        }
       }
     }
   }

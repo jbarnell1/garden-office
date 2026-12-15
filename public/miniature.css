@@ -1,0 +1,130 @@
+.intro > :first-child {
+  min-width: 0;
+}
+#studioName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.floorControls {
+  flex: none;
+}
+#sheet:has(#floorCards) .modalHead {
+  position: sticky;
+  top: -24px;
+  margin-top: -24px;
+  padding: 20px 0 10px;
+  margin-bottom: 4px;
+  background: var(--white);
+  z-index: 1;
+}
+#floorCards {
+  display: grid;
+  gap: 8px;
+}
+#floorCards button {
+  scroll-margin-top: 80px;
+  display: grid;
+  width: 100%;
+  grid-template-columns: 36% minmax(0, 1fr) 16px;
+  gap: 10px;
+  padding: 10px;
+  background: linear-gradient(125deg, #f7eee0, #faf6ef 65%);
+  text-align: left;
+  border-radius: 18px;
+  border: 1px solid transparent;
+  color: var(--green);
+  min-height: 110px;
+}
+#floorCards button[aria-current] {
+  background: linear-gradient(130deg, #e6eee0, #f6f8ee);
+  border-color: #c4d7c1;
+}
+#floorCards button:hover,
+#floorCards button:focus-visible {
+  border-color: #679979;
+}
+.miniature {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+#floorCards button > span {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #506359;
+  overflow-wrap: anywhere;
+}
+#floorCards b {
+  color: var(--ink);
+  font:
+    500 18px/1.15 Fraunces,
+    Georgia,
+    serif;
+}
+#floorCards small {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+#floorCards strong {
+  justify-self: start;
+  font-size: 11px;
+  background: #ffe6b8;
+  color: #7f4507;
+  padding: 3px 7px;
+  border-radius: 9px;
+  font-weight: 600;
+}
+#draftFloor {
+  display: grid;
+  grid-template-columns: 46% minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, #f7ebd9, #eaf1e4);
+  border-radius: 16px;
+  padding: 8px 12px;
+  min-height: 124px;
+}
+#draftFloor .between {
+  display: flex;
+  gap: 0;
+  margin-bottom: 3px;
+  text-align: center;
+}
+#draftFloor button {
+  min-width: 32px;
+  min-height: 36px;
+  color: var(--green);
+}
+#draftFloor button:disabled {
+  opacity: 0.32;
+}
+#contents #draftFloor input {
+  font-size: 14px;
+  color: var(--ink);
+}
+#draftFloor input::placeholder {
+  color: #596958;
+}
+#contents #draftLabel {
+  font-weight: 600;
+}
+@media (max-width: 400px) {
+  #draftFloor {
+    grid-template-columns: 40% minmax(0, 1fr);
+    gap: 6px;
+    padding: 6px;
+  }
+  #contents #draftFloor input {
+    font-size: 16px;
+  }
+  #floorCards button {
+    grid-template-columns: 32% minmax(0, 1fr) 16px;
+    padding: 7px;
+    gap: 7px;
+  }
+}

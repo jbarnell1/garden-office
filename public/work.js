@@ -1,3 +1,4 @@
+import { nameFloors } from './floor-names.js'
 import { stageLabel } from './review-stages.js'
 import { allocate, generate, capacityOf, dimensions, inferZone, sampleRoles } from './architect.js'
 import { activity, hosts, names } from './core.js'
@@ -58,6 +59,7 @@ export function buildOffice(key, settings = {}, sessions = null, now = Date.now(
     plan.bays.forEach((v, i) => (bays[base + i] = v))
     floors.push({ base, plan, people })
   }
+  nameFloors(floors, settings.floorNames)
   return {
     capacity,
     floors,
