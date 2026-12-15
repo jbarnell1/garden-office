@@ -22,7 +22,7 @@ Open the private address printed in your terminal. The example opens **Canopy**,
 2. Drag to orbit, Shift-drag to pan, scroll or pinch to zoom, and press Escape to reset. With the canvas focused, use the arrow keys and + or −.
 3. Play **Desk visit**, **Coffee break** or **Reading break**. Pause, scrub the timeline, skip to the next part or compare motions at half speed.
 4. In **Layout**, choose a team size or use **Suggest team**. Assign each desk to reception, review, the studio, planning, GitHub or Teams. Resize the building, shift the front bay or change the planter and glass study. Applying a layout recalculates routes across the building.
-5. Open the clock for **Light & landscape**. Choose **Cascadia**, **San Diego**, **New England** or **Alpine lake**. Try **Partly cloudy** around noon and watch the light cross the desks. Tilt down by dragging downward to explore the shoreline, or up to look across the bay. Press **H** to compare **Painted** and **Full 3D** horizons on the three coasts. You can also select a horizon in **Light & landscape**. Switch **Hillside** to **Studio** for a cutaway with the view confined to the windows.
+5. Open the clock for **Light & landscape**. Choose **Cascadia**, **San Diego** or **New England**. Try **Partly cloudy** around noon and watch the light cross the desks. Tilt down by dragging downward to explore the shoreline, or up to look across the bay. Switch **Hillside** to **Studio** for a cutaway with the view confined to the windows.
 6. Try **Take the lift**. Maya visits Aya upstairs and rides back to her own desk. While she walks to the glass lift, the viewer prepares the next floor. Both rooms slide past the same cab as the camera follows it. Use the floor directory to explore the planning loft or start **Standup** to visit each occupied desk.
 
 7. Select **Building** or zoom out again at 75%. Each window represents one desk. Select a window or use the floor directory to glide inside. Try Ivy upstairs, then follow the example handoff to Iris. With ambient motion disabled the jump is immediate.
@@ -33,7 +33,7 @@ Open the private address printed in your terminal. The example opens **Canopy**,
 
 ## How the landscape works
 
-Hillside uses one perspective camera for the office, garden, inlet, islands and foothills. Drag up to look across the room at eye level or down to see the coastline from above. The default **Painted** horizon wraps [locally bundled artwork](docs/LANDSCAPES.md) around the distant coast. **Full 3D** uses two more mountain ranges beyond the foothills. Both appear in the water reflections. Alpine lake uses 3D mountains in Hillside and a procedural panorama in Studio.
+Hillside uses one perspective camera for the office, garden, inlet, islands and foothills. Drag up to look across the room at eye level or down to see the coastline from above. The distant coast uses [locally bundled artwork](docs/LANDSCAPES.md) that moves with the camera and appears in the water reflections. Studio shows the same coast through the windows.
 
 **Auto** simulates regional weather from the local calendar, season and office clock. Cascadia favors mist and clouds, San Diego gets marine mornings, and New England can turn snowy. No location data or live forecasts are used. Choose a weather override to keep a particular sky. Settings are saved per project on this device.
 

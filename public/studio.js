@@ -44,7 +44,6 @@ const defaults = {
   minute: null,
   season: 'Auto',
   setting: 'hillside',
-  horizon: 'painted',
   tags: true,
   weather: true,
   region: 'cascadia',
@@ -1141,9 +1140,7 @@ function atmosphere() {
 }
 function refreshClimate() {
   air = climate({ region: options.region, sky: options.sky, minutes: minutes(), season: season() })
-  air.horizon = options.horizon
   const current = air.region
-  if (current === 'alpine' || (options.setting !== 'studio' && air.horizon !== 'painted')) return
   if (!views.has(current)) {
     views.set(current, null)
     engine
@@ -1157,14 +1154,10 @@ function refreshClimate() {
       })
       .catch(() => {
         views.delete(current)
-        if (air.region === current)
-          label('#place', options.setting === 'studio' ? 'Alpine fallback' : locations[current] + ' · 3D')
+        if (air.region === current) label('#place', locations[current] + ' · Artwork unavailable')
       })
   }
   air.painting = views.get(current)
-}
-function canCompare() {
-  return air.region !== 'alpine' && (overview || options.setting === 'hillside')
 }
 function light() {
   const choices = (key, items, val) =>
@@ -1177,7 +1170,7 @@ function light() {
   const cards = Object.entries(locations)
     .map(
       ([id, name]) =>
-        `<button class="postcard" aria-pressed="${id === air.region}" data-region="${id}">${id === 'alpine' ? '<span class="alpineThumb"></span>' : `<img alt="" src="${id}.webp">`}<b>${name}</b></button>`,
+        `<button class="postcard" aria-pressed="${id === air.region}" data-region="${id}"><img alt="" src="${id}.webp"><b>${name}</b></button>`,
     )
     .join('')
   sheet(
@@ -1193,12 +1186,6 @@ function light() {
  ${choices('season', { Auto: 'Auto', Spring: 'Spring', Summer: 'Summer', Autumn: 'Autumn', Winter: 'Winter' }, options.season)}
  <h2>Setting</h2>
  ${choices('setting', { hillside: 'Hillside', studio: 'Studio' }, options.setting)}
- ${
-   canCompare()
-     ? `<div class="between"><h2>Horizon</h2><small>Press H to compare</small></div>
- ${choices('horizon', { painted: 'Painted', model: 'Full 3D' }, options.horizon)}`
-     : ''
- }
  ${done}`,
   )
 }
@@ -1415,11 +1402,10 @@ function bind() {
     if (data.clip === 'lift') exampleTrip()
     else if (data.clip) changeStory(data.clip, true)
     if (data.act) handleAction(data.act)
-    if (data.region || data.sky || data.season || data.minute || data.setting || data.horizon) {
+    if (data.region || data.sky || data.season || data.minute || data.setting) {
       if (data.region) options.region = data.region
       else if (data.sky) options.sky = data.sky
       else if (data.setting) options.setting = data.setting
-      else if (data.horizon) options.horizon = data.horizon
       else if (data.season) options.season = data.season
       else options.minute = { early: 480, day: 720, gold: 980, local: null }[data.minute]
       environment()
@@ -1512,22 +1498,6 @@ function bind() {
     { passive: false },
   )
   document.addEventListener('keydown', (e) => {
-    if (
-      !e.repeat &&
-      e.key.toLowerCase() === 'h' &&
-      !e.altKey &&
-      !e.metaKey &&
-      !e.ctrlKey &&
-      (!modal.open || $('#landscapes')) &&
-      canCompare() &&
-      !e.target.matches('input:not([type="range"]),textarea,[contenteditable]')
-    ) {
-      options.horizon = options.horizon === 'painted' ? 'model' : 'painted'
-      environment()
-      remember()
-      if (modal.open) light()
-      return
-    }
     if (modal.open) return
     if (e.key === 'Escape') {
       if (overview) toggleBuilding()
@@ -1555,6 +1525,11 @@ async function start() {
     saved = JSON.parse(localStorage.getItem(storeKey)) || {}
   } catch {}
   options = { ...defaults, ...saved }
+  if (!Object.hasOwn(locations, options.region) || Object.hasOwn(options, 'horizon')) {
+    if (!Object.hasOwn(locations, options.region)) options.region = defaults.region
+    delete options.horizon
+    remember()
+  }
   engine = mod.createStudio(canvas)
   if (saved.rain === true && !saved.sky) options.sky = 'rain'
   refreshClimate()

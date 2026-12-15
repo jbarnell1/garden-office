@@ -2,7 +2,6 @@ export const locations = {
   cascadia: 'Cascadia',
   sandiego: 'San Diego',
   atlantic: 'New England',
-  alpine: 'Alpine lake',
 }
 export const skies = {
   auto: 'Auto',
@@ -39,17 +38,16 @@ export function climate({ region, sky, season, minutes, date = new Date() }) {
   const summer = season === 'Summer'
   const marine = region === 'sandiego'
   const northwest = region === 'cascadia'
-  const atlantic = region === 'atlantic'
   const wetSeason = winter || season === 'Autumn'
   let clouds = clamp(
-    (northwest ? (summer ? 0.22 : 0.48) : marine ? (winter ? 0.08 : -0.13) : atlantic ? 0.12 : 0.06) +
+    (northwest ? (summer ? 0.22 : 0.48) : marine ? (winter ? 0.08 : -0.13) : 0.12) +
       front * 0.57 +
       morning * (marine ? 0.46 : 0.14),
   )
   let fog = clamp(
-    (northwest ? 0.21 : 0.035) + lowSun * (northwest ? 0.57 : atlantic ? 0.42 : 0.31) + clouds * 0.17,
+    (northwest ? 0.21 : 0.035) + lowSun * (northwest ? 0.57 : marine ? 0.31 : 0.42) + clouds * 0.17,
   )
-  let wet = clouds > (northwest ? 0.88 : marine ? 0.86 : atlantic ? 0.63 : 0.72) && (!marine || wetSeason)
+  let wet = clouds > (northwest ? 0.88 : marine ? 0.86 : 0.63) && (!marine || wetSeason)
   let snow = wet && winter && !marine && (!northwest || front > 0.88)
   if (sky !== 'auto') {
     clouds = { clear: 0.04, partly: 0.46, cloudy: 0.81, mist: 0.62, rain: 0.96, snow: 0.92 }[sky]

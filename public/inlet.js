@@ -5,7 +5,6 @@ const palettes = {
   cascadia: [0x658d9d, 0x9cccc5],
   sandiego: [0x479eb3, 0x88d9d2],
   atlantic: [0x4c7fae, 0x88bcc7],
-  alpine: [0x709bb1, 0x9fced2],
 }
 
 // The terrain and sea share the same triangulation. Interpolating bathymetry
@@ -14,7 +13,7 @@ export function inlet(scene, terrain, triangles, uniforms, region) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(terrain, 3))
   g.setIndex(triangles)
-  const [deep, shallows] = palettes[region] ?? palettes.alpine
+  const [deep, shallows] = palettes[region] ?? palettes.cascadia
   const material = new T.ShaderMaterial({
     uniforms: {
       ...uniforms,

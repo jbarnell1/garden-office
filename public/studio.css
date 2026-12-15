@@ -1262,7 +1262,7 @@ main[data-setting='hillside'] .location {
 }
 #landscapes {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 .postcard {
@@ -1286,35 +1286,11 @@ main[data-setting='hillside'] .location {
 .postcard b {
   padding: 5px;
 }
-.postcard img,
-.alpineThumb {
+.postcard img {
   width: 100%;
   height: 60px;
   object-fit: cover;
   object-position: 50% 47%;
-}
-.alpineThumb {
-  background: linear-gradient(#f9c4b1, #ffeece 48%, #b1afcd 55%, #94bdce);
-  position: relative;
-}
-.alpineThumb:before {
-  content: '';
-  position: absolute;
-  inset: 0 0 37%;
-  clip-path: polygon(
-    0 54%,
-    9% 18%,
-    22% 75%,
-    32% 48%,
-    51% 88%,
-    65% 58%,
-    71% 70%,
-    82% 24%,
-    100% 67%,
-    100% 100%,
-    0 100%
-  );
-  background: linear-gradient(#e4d1df, #998fb0);
 }
 @media (max-width: 1050px) {
   #place,
@@ -1327,8 +1303,11 @@ main[data-setting='hillside'] .location {
     margin: auto;
     padding: 16px;
   }
-  .postcard img,
-  .alpineThumb {
+  .postcard b {
+    font-size: clamp(10px, 3.1vw, 13px);
+    padding: 5px 1px;
+  }
+  .postcard img {
     height: 47px;
   }
 }

@@ -116,13 +116,12 @@ function dome(uniforms) {
 // A series of connected slopes, all the way down to the water. Each
 // crest has its own radius, folded flanks and a seasonally changing snowline.
 function ranges(region, season, uniforms) {
-  const alpine = region === 'alpine',
-    north = region === 'cascadia' || !region,
+  const north = region === 'cascadia' || !region,
     pacific = region === 'sandiego'
   const radius = [85, 137, 215]
   const tones = pacific ? [0xcb9c75, 0xb98385, 0x847faa] : [0x508577, 0x577595, 0x726e9c]
-  const heightScale = alpine ? 1.45 : north ? 1 : pacific ? 0.7 : 0.55
-  const snowLine = season === 'Winter' ? 8 : alpine ? 24 : 31
+  const heightScale = north ? 1 : pacific ? 0.7 : 0.55
+  const snowLine = season === 'Winter' ? 8 : 31
   const positions = [],
     colors = [],
     indices = [],
@@ -141,7 +140,7 @@ function ranges(region, season, uniforms) {
         const fold = f + 0.059 * t * sin(f * 11) + 0.022 * t
         const crest = sin(fold * 7) + 0.49 * sin(fold * 17) + 0.27 * cos(fold * 32) + 0.14 * cos(fold * 58)
         const cone = exp(-Math.pow(Math.sin((a - 0.64) * 0.5) * 12, 2))
-        const summit = k === 2 && (north || alpine) ? cone * 23 : 0
+        const summit = k === 2 && north ? cone * 23 : 0
         const r = radius[k] + (18 + 8 * k) * t + 3 * cos(f * 8) + 2 * sin(f * 21)
         const h = (6 + 6 * k + (2.9 + k) * crest + summit) * heightScale
         const y = h * (1 - Math.pow(Math.abs(t), 1.23)) - 2
@@ -175,7 +174,7 @@ function ranges(region, season, uniforms) {
     }
   }
   // Draw the tree line and foothills first so the two rear ranges can
-  // be switched out together, without rebuilding the mesh or material.
+  // fill the horizon until the local artwork is ready.
   const distant = indices.splice(segments * rows * 6)
   // The far tree line shares the ridge material and draw call.
   const forest = new T.Color(season === 'Winter' ? 0xc0d7df : season === 'Autumn' ? 0xaa8260 : 0x366964)
@@ -393,7 +392,7 @@ export function world(scene, region, season) {
     root.visible = sky.visible = !!view
     if (!view) return
     root.position.y = seaLevel - floorRise(view.level ?? 0)
-    const texture = air?.horizon === 'painted' && framing ? air.painting : null
+    const texture = framing ? air?.painting : null
     const g = terrain.geometry
     g.setDrawRange(0, texture ? g.userData.foothills : g.index.count)
     inlet.material.uniforms.painted.value = texture ? 1 : 0

@@ -134,7 +134,7 @@ export function landmarks(root, region, season) {
     }
   }
 
-  function cottage(x, y, z, s, color, roof, balcony = false) {
+  function cottage(x, y, z, s, color, roof) {
     block(color, x, y + 0.32 * s, z, 1.18 * s, 1.26 * s, 1.2 * s, 0.035 * s)
     // Triangular gable with a pitched, overhanging roof.
     place(
@@ -162,10 +162,6 @@ export function landmarks(root, region, season) {
     block(wood, x, y + 0.26 * s, z + 0.6 * s, 0.24 * s, 0.58 * s, 0.07 * s)
     block(glow, x, y + 1.1 * s, z + 0.6 * s, 0.2 * s, 0.22 * s, 0.07 * s)
     block(wood, x + 0.4 * s, y + 1.35 * s, z - 0.3 * s, 0.19 * s, 0.6 * s, 0.19 * s)
-    if (balcony) {
-      block(wood, x, y + 0.45 * s, z + 0.72 * s, 1.36 * s, 0.26 * s, 0.32 * s)
-      block(0xd56758, x, y + 0.6 * s, z + 0.83 * s, 1.14 * s, 0.09 * s, 0.16 * s)
-    }
   }
 
   function wharf(x, z, length) {
@@ -281,8 +277,8 @@ export function landmarks(root, region, season) {
     stack(wood, -4.33, 1, 2.31, 0.039, 0.72)
     oval(glow, -4.33, 1.72, 2.31, 0.072, 0.072, 0.072)
   }
-  function village(alpine) {
-    const colors = alpine ? [0xc79b6f, 0xb68464, cream] : [0xcb5b4c, 0xe1aa57, 0x73a5ae, cream, 0xc2513c]
+  function village() {
+    const colors = [0xcb5b4c, 0xe1aa57, 0x73a5ae, cream, 0xc2513c]
     island(0, -0.87, 5.62, 3, 2.22)
     grove(-3.65, 1.38, -1.42, 1.24)
     grove(3.59, 1.39, -1.28, 1)
@@ -294,7 +290,6 @@ export function landmarks(root, region, season) {
         1.16 + 0.33 * (i === 0),
         colors[i + 1],
         i === 0 ? coral : slate,
-        alpine,
       )
     }
     island(0.16, 1.18, 4.04, 1.7, 1.25)
@@ -307,7 +302,6 @@ export function landmarks(root, region, season) {
         0.83 + 0.16 * sin(i * 2),
         colors[(i + 2) % colors.length],
         i % 2 ? coral : slate,
-        alpine,
       )
     }
     wharf(0.48, 2.74, 5.25)
@@ -354,23 +348,10 @@ export function landmarks(root, region, season) {
       stack(i % 2 ? 0xf6b648 : coral, x, 1.46, 1.78, 0.68, 0.31, 0.04, 10)
     }
   }
-  function chapel() {
-    island(0, 0, 5.39, 2.6, 1.77)
-    grove(-3.43, 1.23, -0.48, 1.27)
-    grove(3.29, 1.19, -0.32, 1.46)
-    cottage(0.57, 1.51, -0.43, 1.85, cream, slate)
-    block(cream, -0.87, 3.18, 0.23, 1.27, 4, 1.27, 0.045)
-    block(wood, -0.87, 4.89, 0.23, 1.35, 0.78, 1.35)
-    block(glow, -0.87, 4.9, 0.91, 0.26, 0.47, 0.05)
-    place(new T.ConeGeometry(1.26, 2.97, 4).rotateY(PI / 4), winter ? snow : slate, -0.87, 6.75, 0.23)
-    oval(0xefbd6c, -0.87, 8.28, 0.23, 0.13, 0.13, 0.13)
-    for (let i = 0; i < 5; i++) pine(-2 + i * 0.98, 0.92, 1.88, 1.03 + 0.59 * sin(i * 2) ** 2, i)
-  }
   const [left, right] = {
     cascadia: [crossing, seattle],
-    atlantic: [beacon, () => village(false)],
+    atlantic: [beacon, village],
     sandiego: [beach, bluff],
-    alpine: [() => village(true), chapel],
   }[region] ?? [crossing, seattle]
   for (const [bearing, build] of [
     [1.008, left],

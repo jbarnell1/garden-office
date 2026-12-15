@@ -6,7 +6,9 @@ const sample = (region, minutes = 720, season = 'Winter', sky = 'auto', date = n
   climate({ region, minutes, season, sky, date })
 
 test('all three coastal panoramas are bundled locally', async () => {
-  for (const id of ['cascadia', 'sandiego', 'atlantic']) {
+  assert.deepEqual(Object.keys(locations), ['cascadia', 'sandiego', 'atlantic'])
+  assert.deepEqual(sample('alpine'), sample('cascadia'))
+  for (const id of Object.keys(locations)) {
     const file = await readFile(new URL('../public/' + id + '.webp', import.meta.url))
     assert.equal(file.subarray(8, 12).toString(), 'WEBP')
   }
