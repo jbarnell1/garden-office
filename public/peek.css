@@ -1,3 +1,53 @@
+.peek-related:not(:empty) {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+#peek .peek-related button {
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 11px;
+  min-height: 37px;
+  background: #edf3e9;
+  color: var(--green);
+  border-radius: 12px;
+  font-size: 12px;
+  text-align: left;
+}
+#peek .peek-related button:hover {
+  background: #deedd7;
+}
+#peek .peek-related small {
+  white-space: nowrap;
+  color: inherit;
+}
+#directory .directoryDesk.linked:not(.ask),
+#windows .label.linked:not(.ask) {
+  background: #e3f1d6;
+  color: #375c38;
+}
+#directory .directoryDesk.lit:not(.ask),
+#windows .label.lit:not(.ask) {
+  color: #fffef7;
+  background: #275d49;
+}
+#directory .directoryDesk.lit small,
+#directory .directoryDesk.linked small {
+  color: inherit;
+}
+#directory .directoryDesk.lit,
+#windows .label.lit {
+  box-shadow:
+    0 0 0 2px #fffaf1,
+    0 0 0 4px #40795a80;
+}
+#directory .directoryDesk.linked,
+#windows .label.linked {
+  box-shadow:
+    0 0 0 2px #fffaf1,
+    0 0 0 4px #a2bc8e90;
+}
 #peek {
   position: fixed;
   z-index: 9;

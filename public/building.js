@@ -344,6 +344,7 @@ export function createBuilding(renderer, portraits, dispose) {
     quiet,
     flight,
     disconnected,
+    highlight,
     air,
   }) {
     const { floors } = office
@@ -394,6 +395,10 @@ export function createBuilding(renderer, portraits, dispose) {
               : [0xffe1af, 0xffccb0, 0xffeacb][(level + index) % 3],
       )
       if (waiting) back.material.color.multiplyScalar(1.72 + (quiet ? 0 : 0.49 * Math.sin(3 * time)))
+      else if (p && highlight && !disconnected) {
+        if (p.id === highlight.id) back.material.color.set(0xc5ffe1).multiplyScalar(1.9)
+        else if (highlight.peers.has(p.id)) back.material.color.set(0xe5ffc4).multiplyScalar(1.45)
+      }
     }
     exterior.update(
       time,

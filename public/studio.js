@@ -6,7 +6,7 @@ import { openConnections } from './connections.js'
 import { openLayout } from './layout-editor.js'
 
 import { locations, skies, climate, passingLight } from './climate.js'
-import { profile } from './profile.js'
+import { profile, relatedDesks } from './profile.js'
 import { buildOffice, transitions, recap, combine, exchange } from './work.js'
 import { rideSeconds, zoneNames } from './architect.js'
 import { esc, icon, secondary, range, display, check } from './studio-ui.js'
@@ -123,6 +123,7 @@ let peek,
 function usageFor(p) {
   return codexThread(desktop, p) ? desktop.usage : metrics[p.id]
 }
+let windowLight
 let overview = false,
   selectedId = null,
   flight = null,
@@ -255,7 +256,7 @@ function showContext() {
   })
   $('#windows').innerHTML = btns.join('')
   $('#directory').innerHTML =
-    `<p>${local && disconnected ? 'Feed unavailable. Showing last known desks.' : 'Choose a window to visit a desk.'}</p>` +
+    `<p>${local && disconnected ? 'Feed unavailable. Showing last known desks.' : 'Preview a desk to highlight its connections.'}</p>` +
     rows.reverse().join('') +
     (local ? secondary('connect', 'Connect a host', 'monitor') : '')
 }
@@ -264,9 +265,10 @@ function drawBuilding(dt) {
   if (flight) {
     if (modal.open || !locate(flight.id)) flight = null
     else if (!options.motion || (flight.progress += dt / 0.58) >= 1) {
-      const id = flight.id
+      const { id, keyboard } = flight
       flight = null
       enter(id, true)
+      if (keyboard) $('#profile [data-act=dismiss]')?.focus({ preventScroll: true })
       return
     }
   }
@@ -277,6 +279,7 @@ function drawBuilding(dt) {
     weather: options.weather,
     air: atmosphere(),
     quiet: !options.motion,
+    highlight: !flight && windowLight,
     flight,
     disconnected: local && disconnected,
   })
@@ -1659,29 +1662,53 @@ function pickTag(i) {
   const tag = $('#labels').children[i]
   return tag && !tag.hidden ? tag : $('#people [data-person="' + i + '"]')
 }
+function buildingTag(hit) {
+  const p = hit && floor(hit.level).people[hit.index]
+  if (!p) return
+  const matches = (selector) => Array.from($$(selector)).find((b) => b.dataset.peer === p.id && !b.hidden)
+  return matches('#windows .label') || matches('#directory .directoryDesk')
+}
+function highlightWindows(input) {
+  if (!overview && !windowLight) return
+  windowLight =
+    overview && input?.p ? { id: input.p.id, peers: new Set(input.links.map((q) => q.id)) } : undefined
+  for (const button of $$('#directory [data-peer], #windows [data-peer]')) {
+    button.classList.toggle('lit', button.dataset.peer === windowLight?.id)
+    button.classList.toggle('linked', !!windowLight?.peers.has(button.dataset.peer))
+  }
+  dirty = true
+}
 function bind() {
   peek = bindPeek({
+    highlight: highlightWindows,
     pick(x, y) {
-      if (overview || standup || liveReplay || flight || modal.open || selectedId) return
+      if (standup || liveReplay || flight || modal.open || selectedId) return
       const rect = canvas.getBoundingClientRect()
-      return pickTag(engine.pick(x - rect.left, y - rect.top))
+      const hit = controller().pick(x - rect.left, y - rect.top)
+      return overview ? buildingTag(hit) : pickTag(hit)
     },
     resolve(button) {
       if (standup || liveReplay || flight) return
       const m = locate(button.dataset.peer || pair[+button.dataset.person]?.id)
       if (!m || m.p.id === selectedId) return
+      const zone = floor(m.level).plan.zones[m.index]
       return {
         ...m,
         office,
         local,
         disconnected,
-        zone: floor(m.level).plan.zones[m.index],
+        zone,
+        links: overview ? relatedDesks({ p: m.p, office, zone, local, disconnected }) : [],
         stage: local && story?.stages.get(m.p.id),
         metrics: local && usageFor(m.p),
         portrait: engine.castPortraits[floor(m.level).plan.looks[m.index]],
       }
     },
-    open: (id) => enter(id),
+    open(id, keyboard) {
+      enter(id)
+      if (flight) flight.keyboard = keyboard
+      else if (keyboard) $('#profile [data-act=dismiss]')?.focus({ preventScroll: true })
+    },
   })
   document.addEventListener('click', (e) => {
     if ((options.requests || options.stops) && !project.simulation) chimes.unlock()
@@ -1806,8 +1833,10 @@ function bind() {
     if (overview) {
       if (i) {
         const p = floor(i.level).people[i.index]
-        if (p) enter(p.id)
-        else changeFloor(i.level)
+        if (p) {
+          if (e.pointerType === 'touch' && peek.tap(buildingTag(i))) return
+          enter(p.id)
+        } else changeFloor(i.level)
       }
     } else if (!(e.pointerType === 'touch' && peek.tap(pickTag(i)))) inspect(i)
   }

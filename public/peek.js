@@ -155,6 +155,7 @@ function makeCard() {
   const stage = node('span', work)
   const team = node('small', brief)
   const usage = node('small', brief)
+  const related = node('div', content, 'peek-related')
   const list = node('ol', content)
   list.id = 'peek-actions'
   list.hidden = true
@@ -182,6 +183,21 @@ function makeCard() {
       stage.textContent = data.stage || ''
       team.textContent = data.team || ''
       usage.textContent = data.usage || ''
+      const rows = input.links?.slice(0, 2) || []
+      // Keep focus on an unchanged shortcut when a feed refresh only ages labels.
+      const key = JSON.stringify(rows)
+      if (related.dataset.rows !== key) {
+        related.dataset.rows = key
+        related.replaceChildren()
+        for (const row of rows) {
+          const button = node('button', related)
+          button.dataset.desk = row.id
+          button.ariaLabel =
+            'Visit ' + row.name + ' · ' + row.relationship + ' · Floor ' + row.floor + ' · Desk ' + row.seat
+          node('span', button, '', row.relationship + ' · ' + row.name)
+          node('small', button, '', 'F' + row.floor + ' ›')
+        }
+      }
       recent.hidden = !data.timeline.length
       list.replaceChildren()
       for (const event of data.timeline) {
@@ -199,7 +215,7 @@ function makeCard() {
 
 const trigger = '#people .person, #labels .label, #windows .label, #directory .directoryDesk'
 
-export function bindPeek({ resolve, open, pick }) {
+export function bindPeek({ resolve, open, pick, highlight }) {
   const ui = makeCard()
   const { card, content, dismiss, recent, profile } = ui
   let anchor,
@@ -271,6 +287,7 @@ export function bindPeek({ resolve, open, pick }) {
     if (title) anchor.title = title
     anchor = null
     card.hidden = true
+    highlight?.()
     ui.expand(false)
   }
 
@@ -283,6 +300,7 @@ export function bindPeek({ resolve, open, pick }) {
     mode = reason
     id = input.p.id
     ui.render(input)
+    highlight?.(input)
     card.hidden = false
     card.scrollTop = 0
     // Roster changes trigger refresh directly. Age the labels even when
@@ -305,6 +323,7 @@ export function bindPeek({ resolve, open, pick }) {
     const input = visible(anchor) && resolve(anchor)
     if (input?.p?.id !== id) return close()
     ui.render(input)
+    highlight?.(input)
     position()
   }
 
@@ -313,10 +332,17 @@ export function bindPeek({ resolve, open, pick }) {
     ui.expand(recent.getAttribute('aria-expanded') !== 'true')
     position()
   }
+  card.addEventListener('click', (event) => {
+    const peer = event.target.closest('[data-desk]')
+    if (!peer || !anchor) return
+    const input = resolve(anchor)
+    const target = input?.p.id === id && input.links?.find((q) => q.id === peer.dataset.desk)
+    close()
+    if (target) open(target.id, !event.detail)
+  })
   profile.onclick = (event) => {
     close()
-    open(id)
-    if (!event.detail) document.querySelector('#profile [data-act=dismiss]')?.focus({ preventScroll: true })
+    open(id, !event.detail)
   }
 
   // Raycast once after the pointer settles over an actual character.

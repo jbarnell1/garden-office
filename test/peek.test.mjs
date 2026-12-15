@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { peekFacts, placePeek } from '../public/peek.js'
+import { relatedDesks } from '../public/profile.js'
 import { observe } from '../public/core.js'
 import { buildOffice } from '../public/work.js'
 
@@ -116,4 +117,36 @@ test('a roster preview can move out of the way of the same worker on the right e
   const { left, top } = placePeek(roster, 298, 225, 1120, 800, false, label)
   assert.ok(left + 298 <= roster.left)
   assert.ok(top + 225 <= label.top || top >= label.bottom + 60)
+})
+
+test('building lights follow explicit peers across floors without conflating a ticket or a reused seat', () => {
+  const p = { id: 'a', name: 'Ivy', worktree: 'one', ticket: 'T-7' }
+  const sibling = { id: 'b', name: 'Finn', worktree: 'one' }
+  const other = { id: 'c', name: 'Finn', worktree: 'two', ticket: 'T-7' }
+  const child = { id: 'd', name: 'Maya', worktree: 'one', parent: 'a' }
+  const office = {
+    floors: [
+      { base: 0, people: [p, null, other] },
+      { base: 3, people: [sibling, null, child] },
+    ],
+  }
+  const input = { p, office, local: true }
+  assert.deepEqual(relatedDesks(input), [
+    { id: 'd', name: 'Maya', floor: 2, seat: 6, relationship: 'Subagent' },
+    { id: 'b', name: 'Finn', floor: 2, seat: 4, relationship: 'Same worktree' },
+  ])
+  assert.equal(relatedDesks({ ...input, p: child })[0].relationship, 'Parent')
+  assert.deepEqual(relatedDesks({ ...input, disconnected: true }), [])
+  office.floors[1].people = [other, null, null]
+  assert.deepEqual(relatedDesks(input), [])
+})
+
+test('the sample handoff stays in the fictional building', () => {
+  const p = { id: 'a', name: 'Ivy' }
+  const office = {
+    floors: [{ base: 0, people: [p, { id: 'b', name: 'Theo' }], plan: { zones: ['intake', 'review'] } }],
+  }
+  const input = { p, office, zone: 'intake' }
+  assert.equal(relatedDesks({ ...input, local: false })[0].relationship, 'Handoff')
+  assert.deepEqual(relatedDesks({ ...input, local: true }), [])
 })

@@ -82,28 +82,35 @@ export function stamp(at, now, precise = false) {
   return `<time datetime="${date.toISOString()}" title="${esc(date.toLocaleString())}">${esc(text)}</time>`
 }
 
-function links(p, office, story) {
-  const peers = []
-  for (const [floor, room] of office.floors.entries()) {
-    room.people.forEach((q, i) => {
-      if (!q?.id || q.id === p.id) return
-      const relationship = story
-        ? room.plan.zones[i] === story[1] && !peers.length
-          ? 'Handoff'
-          : ''
-        : q.id === p.parent
-          ? 'Parent'
-          : p.id && q.parent === p.id
-            ? 'Subagent'
-            : p.worktree && p.worktree === q.worktree && peers.length < 4
-              ? 'Same worktree'
-              : ''
-      if (relationship)
-        peers.push(`<button data-peer="${esc(q.id)}">
-        ${icon(story ? 'users-round' : 'git-fork')}<span>${relationship} · <b>${esc(q.name)}</b></span>
-        <small>Floor ${pad(floor + 1)} · Desk ${pad(room.base + i + 1)}</small>${icon('chevron-right', 14)}</button>`)
-    })
+// One source for the profile's links and the building's window highlights.
+// A worktree is a shared location, never evidence of a message.
+export function relatedDesks({ p, office, zone, local, disconnected }) {
+  if (disconnected || !p?.id) return []
+  const story = local ? null : (canopy[zone] ?? canopy.studio)
+  const family = [],
+    shared = []
+  for (const [level, room] of office.floors.entries()) {
+    for (const [i, q] of room.people.entries()) {
+      if (!q?.id || q.id === p.id) continue
+      const row = { id: q.id, name: q.name, floor: level + 1, seat: room.base + i + 1 }
+      if (story) {
+        if (room.plan.zones[i] === story[1]) return [{ ...row, relationship: 'Handoff' }]
+      } else if (q.id === p.parent || q.parent === p.id) {
+        family.push({ ...row, relationship: q.id === p.parent ? 'Parent' : 'Subagent' })
+      } else if (p.worktree && q.worktree === p.worktree) {
+        shared.push({ ...row, relationship: 'Same worktree' })
+      }
+    }
   }
+  return [...family, ...shared.slice(0, Math.max(0, 4 - family.length))]
+}
+
+function links(input) {
+  const peers = relatedDesks(input).map(
+    (q) => `<button data-peer="${esc(q.id)}">
+        ${icon(input.local ? 'git-fork' : 'users-round')}<span>${q.relationship} · <b>${esc(q.name)}</b></span>
+        <small>Floor ${pad(q.floor)} · Desk ${pad(q.seat)}</small>${icon('chevron-right', 14)}</button>`,
+  )
   return peers.length ? `<div class="p-links">${peers.join('')}</div>` : ''
 }
 
@@ -220,7 +227,7 @@ export function profile({
     <ol class="p-trail">${timeline.map(({ title, at }) => `<li><span>${esc(title || 'Activity')}</span>${stamp(at, now, true)}</li>`).join('')}</ol>`
         : ''
     }
-    ${links(p, office, story)}
+    ${links({ p, office, zone, local, disconnected })}
     ${local && p.worker ? '<button class="secondary" data-act="worker">' + icon('user-round', 15) + ' Edit character</button>' : ''}
     ${story ? `<div class="p-paper"><h2>${icon('pin', 13)} Sample note</h2>${esc(story[5])}</div>` : deskNotes(p, updates, p.seat ?? desk, now, writable)}
     </div>`

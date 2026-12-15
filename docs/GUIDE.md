@@ -67,6 +67,10 @@ Go to **Connect a host → Worktrees & tickets** to bring selected [linked check
 
 Hover a character or name, focus a worker with the keyboard or tap a name to preview. Expand **Recent actions** or select **View profile**. Escape closes a preview. Turn on ticket keys to include the current branch’s single matching key. [Claude Code usage](USAGE.md) can add fresh context and shared account readings. The optional [Codex Desktop reader](CODEX.md) adds a **Codex chats** directory, shared account limits and a shortcut to the original chat. Missing information stays hidden.
 
+In **Building**, hover a window, focus a directory entry or tap a name. The selected desk turns green and related windows light up. An amber request keeps its color. The preview links to up to two people, with parent and helper links first. **Same worktree** means two sessions share a checkout. It does not establish that they exchanged messages.
+
+![Ivy’s preview links to Finn upstairs without hiding his open request](screenshots/linked-desks.webp)
+
 ### Return to the office
 
 [Try a fictional morning](https://jbarnell1.github.io/garden-office/#morning). Finn is waiting upstairs. The small button beside his request opens the morning check. Choose **Standup** to hear from the team through short captions. The demo runs in your browser and has no access to local sessions.
