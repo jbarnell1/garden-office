@@ -1,0 +1,28 @@
+import { parseArgs } from 'node:util'
+import { hookConfig, clearEvents } from './index.mjs'
+
+const usage = 'node observer/setup.mjs --project <directory> (--host claude|codex | --clear)'
+try {
+  const { values } = parseArgs({
+    options: {
+      project: { type: 'string' },
+      host: { type: 'string' },
+      clear: { type: 'boolean' },
+    },
+  })
+  if (!values.project || Boolean(values.clear) === Boolean(values.host)) throw new Error(usage)
+  if (values.clear) {
+    await clearEvents(values.project)
+    console.error('Local activity cleared for this project. Configured hooks can record new events.')
+  } else {
+    const config = await hookConfig(values.project, values.host)
+    const target = values.host === 'claude' ? '.claude/settings.local.json' : '.codex/hooks.json'
+    console.error('Preview only. In your selected project, merge these entries into ' + target + '.')
+    console.error('Keep existing hooks and settings. Review in the host and keep machine paths private.')
+    console.error('See docs/CONNECT.md for setup, version requirements and removal.')
+    console.log(JSON.stringify(config, null, 2))
+  }
+} catch (error) {
+  console.error(error.code ? usage : error.message)
+  process.exitCode = 1
+}

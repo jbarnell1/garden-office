@@ -1,0 +1,74 @@
+# Watch a local project
+
+Garden Office is an optional viewer. Continue using Claude Code or Codex where you already work. Each person sets up their own copy. Only the original host can accept your instructions or approvals.
+
+## Preview the hooks
+
+Use a trusted checkout and Node 20 or later. From the Garden Office directory, replace the example path with the project you want to watch. Run the command for your host, or both if you use both.
+
+```sh
+node observer/setup.mjs --project "/path/to/my-project" --host claude
+node observer/setup.mjs --project "/path/to/my-project" --host codex
+```
+
+Each command prints JSON on standard output and instructions on standard error. It changes no files. Read the proposal and [capture script](../observer/capture.mjs) before installing. The commands refer to the **current local checkout** and Node executable. Review changes to that checkout before using updated hooks. Regenerate the proposal if you move the checkout, change Node installations or move the watched project.
+
+## Connect
+
+1. Choose the **watched project's** settings file below. Keep any existing configuration. If creating an empty file, paste the entire JSON object. If the file already has a `hooks` object, append the proposed entries to each event's array. Never create a second `hooks` key. Install each entry once.
+2. Keep these machine-specific paths out of commits. Follow the host's ordinary trust and hook review procedure. If your organization disallows custom hooks, stay in the example view.
+3. Open the same project folder in the viewer. Start a new session in your normal host and ask a routine question about the project. Look for the session to appear, then become idle when the turn ends. Check questions and approval requests in the host itself.
+
+| Host | Local project file | Support to check |
+| --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/hooks) | `.claude/settings.local.json` | Requires background command hooks and exec-form `args`. Keep the executable and arguments together. Check installed hooks in `/hooks`. |
+| [Codex](https://developers.openai.com/codex/hooks/) | `.codex/hooks.json` | Requires local, trusted project hooks and `async` support. Review in `/hooks` or desktop Settings → Hooks. The proposed shell command targets a POSIX shell or Windows cmd. Check compatibility if your client uses a different shell. |
+
+The viewer only needs Node to capture events. If the desktop preview cannot locate Node through npm, use the commands above. Leave the host's permissions and sandbox unchanged. The integration skips Claude's synchronous interrupt event and Codex's synchronous session-end event.
+
+## What you can see
+
+- Events can start partway through an existing conversation. A child gets a separate identity when the host includes its agent ID. Some clients omit child IDs or model names. An unknown model remains undisclosed.
+- A user prompt or model request can indicate work in progress. Named tools can indicate reading, editing, planning or an integration. Generic shell tools stay generic. A tool call alone never proves success.
+- A Claude notification or Codex permission request is a cue to **check the host**. Notifications can be late. Requests can already have been resolved by another hook. No decision is returned. A stop ends a turn, which may leave the session open.
+- Host versions, managed policies and client surfaces differ. Events can be missing, reordered or delayed. Background processes may be cancelled when a session exits. The viewer cannot reconstruct missed events or reliably map a private identifier to a terminal tab.
+
+## What stays local
+
+The host sends a JSON payload to a background Node process. It can contain sensitive data. The process retains only a timestamp, opaque event and session IDs, optional opaque child relationship, host, an optional seat number, a recognized model slug and an activity category. It ignores command text, tool inputs, results, permission settings, prompts, responses and transcript paths. It never opens transcript files. Each invocation has a bounded lifetime and skips malformed input, payloads over 1 MiB and working directories outside the selected project. Working in a subdirectory counts toward the selected project. Use a separate preview for a worktree outside it.
+
+The observer makes no network requests and produces no model context. Local activity continues to accumulate while the viewer is closed if the hooks remain installed. The viewer reads up to 600 recent events from a 12-hour window. Files live under `~/.garden-office/events/<project fingerprint>/` with at most 14 completed segments plus an active segment. Old hourly segments are pruned on later access to that project. If you stop using a project, clear its history explicitly. If set, `GARDEN_OFFICE_HOME` must refer to the same private absolute folder in the host and viewer environments.
+
+## Disconnect and clear
+
+Remove only your Garden Office hook entries containing `observer/capture.mjs` or its Windows path equivalent from both host files you changed. Leave the other settings alone, reload the host, and verify the entries are gone before moving or deleting the checkout.
+
+```sh
+node observer/setup.mjs --project "/path/to/my-project" --clear
+```
+
+This clears the selected project's local observer logs for both hosts. It leaves host conversations and configuration alone. If hooks remain installed, new activity will be captured again.
+
+## Verify in isolation
+
+Run `node --test test/observer.test.mjs` for synthetic hook invocations, project scoping, private field filtering and cache checks. These tests involve no live agent, authentication or approval. For a new client version, verify a routine read, a benign permission prompt under your normal settings when applicable, a cancelled request, an ordinary stop and removal in a disposable project. If behavior changes, disconnect the observer and report the host version and event type without posting actual payloads.
+
+## Optional numbered seats
+
+In **Team planner** you can preview a team and save the assignments. To reuse a character across sessions, set an integer from 1 through 50 in the appropriate terminal before launching the host. Use a different number for each tab. If the host passes that environment variable to its background hooks, a number appears beside the local session. Pick the character to change their display name, role, preferred room and appearance. Those choices follow the seat. A session without a number has its own character. Simultaneous sessions with the same number are still separate sessions and can have the same name.
+
+On macOS or Linux, run either command in a separate terminal.
+
+```sh
+GARDEN_SEAT=1 claude
+GARDEN_SEAT=2 codex
+```
+
+In PowerShell, set the variable in the current tab, then start the host as usual.
+
+```powershell
+$env:GARDEN_SEAT = "1"
+claude
+```
+
+To stop assigning that number, close the tab or run `Remove-Item Env:GARDEN_SEAT` in PowerShell. The number is visible to child processes, so never put sensitive data there. The observer accepts only numbers 1 through 50. The role and appearance stay local. The host receives no extra prompt, permissions, instructions or voice from Garden Office. Subagents get their own identities.

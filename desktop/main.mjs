@@ -1,0 +1,204 @@
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session } from 'electron'
+import { randomUUID } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { setTimeout as delay } from 'node:timers/promises'
+import { startServer } from '../server.mjs'
+import { glassEnabled, launchPolicy, projectArgument } from './policy.mjs'
+
+app.setName('Garden Office')
+app.commandLine.appendSwitch('disable-background-networking')
+app.enableSandbox()
+
+const isMac = process.platform === 'darwin'
+const pendingClose = new Set()
+let active
+let choosing = false
+let quitting = false
+let requestedGlass = true
+
+function applyGlass() {
+  const win = active?.win
+  if (!win || win.isDestroyed() || !isMac) return false
+  const on = glassEnabled(process.platform, requestedGlass, nativeTheme.prefersReducedTransparency)
+  win.setVibrancy(on ? 'sidebar' : null)
+  win.setBackgroundColor(on ? '#00000000' : '#faf8f2')
+  win.webContents.send('garden:material', on)
+  return on
+}
+
+function setGlass(enabled) {
+  requestedGlass = enabled === true
+  const item = Menu.getApplicationMenu()?.getMenuItemById('glass')
+  if (item) item.checked = requestedGlass
+  return applyGlass()
+}
+
+function trusted(event) {
+  return (
+    active &&
+    event.sender === active.win.webContents &&
+    event.senderFrame === event.sender.mainFrame &&
+    active.allows(event.senderFrame.url)
+  )
+}
+
+ipcMain.handle('garden:glass', (event, on) => (trusted(event) ? setGlass(on) : false))
+ipcMain.handle('garden:choose', (event) => (trusted(event) ? chooseProject() : false))
+nativeTheme.on('updated', applyGlass)
+
+function privateSession(allows) {
+  const ses = session.fromPartition('garden-' + randomUUID(), { cache: false })
+  ses.webRequest.onBeforeRequest((details, done) => {
+    done({ cancel: details.resourceType === 'subFrame' || !allows(details.url) })
+  })
+  ses.on('will-download', (event) => event.preventDefault())
+  const mayCopy = (contents, permission, details) =>
+    permission === 'clipboard-sanitized-write' &&
+    details.isMainFrame &&
+    !!contents &&
+    allows(contents.getURL())
+  ses.setPermissionCheckHandler(
+    (contents, permission, _origin, details) => !!mayCopy(contents, permission, details),
+  )
+  ses.setPermissionRequestHandler((contents, permission, done, details) =>
+    done(!!mayCopy(contents, permission, details)),
+  )
+  return ses
+}
+
+function closeServer(server) {
+  const stop = Promise.resolve()
+    .then(() => server.close())
+    .catch(() => {
+      console.warn('Could not close the local viewer cleanly.')
+    })
+  pendingClose.add(stop)
+  stop.finally(() => pendingClose.delete(stop))
+}
+
+async function openProject(projectPath) {
+  const server = await startServer({ projectPath, port: 0 })
+  if (quitting) return closeServer(server)
+  let win
+  try {
+    const allows = launchPolicy(server.url)
+    const bounds = active?.win.getBounds() ?? { width: 1400, height: 920 }
+    win = new BrowserWindow({
+      ...bounds,
+      minWidth: 420,
+      minHeight: 480,
+      show: false,
+      title: 'Garden Office',
+      backgroundColor: '#faf8f2',
+      autoHideMenuBar: !isMac,
+      webPreferences: {
+        session: privateSession(allows),
+        preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)),
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        webSecurity: true,
+        webviewTag: false,
+        devTools: false,
+      },
+    })
+    win.once('closed', () => {
+      if (active?.win === win) active = undefined
+      closeServer(server)
+    })
+    const page = win.webContents
+    page.setWindowOpenHandler(() => ({ action: 'deny' }))
+    page.on('will-navigate', (event) => event.preventDefault())
+    page.on('will-redirect', (event) => event.preventDefault())
+    page.on('will-attach-webview', (event) => event.preventDefault())
+    page.on('did-finish-load', () => {
+      if (active?.win === win) applyGlass()
+    })
+    await win.loadURL(server.url)
+    if (quitting || win.isDestroyed()) return
+    const previous = active?.win
+    active = { win, allows }
+    applyGlass()
+    win.show()
+    previous?.destroy()
+  } catch (error) {
+    if (!win) closeServer(server)
+    else if (!win.isDestroyed()) win.destroy()
+    throw error
+  }
+}
+
+async function chooseProject() {
+  if (choosing || !active || quitting) return false
+  choosing = true
+  try {
+    const result = await dialog.showOpenDialog(active.win, {
+      title: 'Choose a Garden Office project',
+      properties: ['openDirectory'],
+    })
+    if (result.canceled || quitting || !active) return false
+    await openProject(result.filePaths[0])
+    return true
+  } catch {
+    if (!quitting)
+      dialog.showErrorBox('Garden Office', 'Could not open this project. Choose a readable local folder.')
+    return false
+  } finally {
+    choosing = false
+  }
+}
+
+app.on('window-all-closed', () => app.quit())
+app.on('before-quit', () => {
+  quitting = true
+})
+app.once('will-quit', (event) => {
+  event.preventDefault()
+  Promise.race([Promise.allSettled([...pendingClose]), delay(2000)]).finally(() => app.quit())
+})
+
+const menuTemplate = [
+  ...(isMac ? [{ role: 'appMenu' }] : []),
+  {
+    label: 'File',
+    submenu: [
+      { label: 'Open project…', accelerator: 'CmdOrCtrl+O', click: chooseProject },
+      { role: isMac ? 'close' : 'quit' },
+    ],
+  },
+  { role: 'editMenu' },
+  {
+    label: 'View',
+    submenu: [
+      ...(isMac
+        ? [
+            {
+              label: 'Translucent edges',
+              id: 'glass',
+              type: 'checkbox',
+              checked: requestedGlass,
+              click: (item) => setGlass(item.checked),
+            },
+          ]
+        : []),
+      { role: 'resetZoom' },
+      { role: 'zoomIn' },
+      { role: 'zoomOut' },
+      { role: 'togglefullscreen' },
+    ],
+  },
+]
+app
+  .whenReady()
+  .then(() => {
+    Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate))
+    return openProject(projectArgument(process.argv))
+  })
+  .catch(() => {
+    if (!quitting)
+      dialog.showErrorBox(
+        'Garden Office',
+        'Could not start the viewer. Check the project folder and local server.',
+      )
+    app.quit()
+  })

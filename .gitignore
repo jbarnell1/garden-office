@@ -1,0 +1,14 @@
+node_modules/
+.tmp/
+.garden-office/
+.env*
+*.log
+.DS_Store
+screens/
+.claude/
+.codex/
+dist/
+# Local concept archive
+/atelier-*.png
+/garden-floor-concept.png
+/ART-DIRECTION.md

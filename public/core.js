@@ -1,0 +1,190 @@
+export const rooms = [
+  'Reception',
+  'GitHub workshop',
+  'Review office',
+  'Planning studio',
+  'Teams lounge',
+  'Design studio',
+]
+export const places = { front: 0, github: 1, review: 2, planning: 3, teams: 4, studio: 5 }
+// Coordinates refer to authored seat centers on a 1706 x 922 architectural plate.
+export const sockets = [
+  [651, 665, 264],
+  [340, 511, 246],
+  [1085, 392, 240],
+  [528, 343, 210],
+  [993, 675, 251],
+  [1357, 529, 229],
+]
+export const names = [
+  'Ivy',
+  'Theo',
+  'Elias',
+  'Maya',
+  'June',
+  'Finn',
+  'Rory',
+  'Wren',
+  'Pip',
+  'Jules',
+  'Sol',
+  'Linden',
+  'Joy',
+  'Eden',
+  'Kit',
+  'Noa',
+  'Ren',
+  'Cleo',
+  'Jude',
+  'Ellis',
+  'Jasper',
+  'Hazel',
+  'Skye',
+  'Briar',
+]
+export const activity = {
+  start: 'Session started',
+  read: 'Reading',
+  write: 'Editing',
+  test: 'Testing',
+  github: 'On GitHub',
+  teams: 'In Teams',
+  plan: 'Planning',
+  working: 'Working',
+  waiting: 'Needs you',
+  idle: 'At rest',
+  end: 'Finished',
+  error: 'Tool issue',
+  stale: 'Last seen',
+  seat: 'Proposed seat',
+}
+export const hosts = { claude: 'Claude Code', codex: 'Codex' }
+const sample = [
+  [
+    'Intake lead',
+    'claude',
+    'Sonnet',
+    'read',
+    'Reading the garden brief',
+    'Sorted the new planting requests.',
+  ],
+  ['Developer', 'codex', 'GPT', 'write', 'Editing the calendar', 'Updated the sowing date picker.'],
+  [
+    'Reviewer',
+    'claude',
+    'Opus',
+    'waiting',
+    'Reviewing the release',
+    'Should the new calendar start on Sunday or Monday?',
+  ],
+  ['Planner', 'codex', 'GPT', 'plan', 'Mapping dependencies', 'Mapped the garden zones to the release plan.'],
+  ['Writer', 'claude', 'Sonnet', 'idle', 'Taking a break', 'Finished the first draft of the growing guide.'],
+  [
+    'Designer',
+    'codex',
+    'GPT',
+    'write',
+    'Refining the seed cards',
+    'Prepared a compact seed card for small screens.',
+  ],
+]
+export function example(step = 0, answer = '') {
+  return sample.map(([role, host, model, type, action, note], i) => {
+    if (i === 2 && answer) {
+      type = 'write'
+      action = 'Applying feedback'
+      note = 'Calendar weeks now start on ' + answer + '.'
+    }
+    if (i === 1 && step % 3 === 1) {
+      type = 'github'
+      action = 'Checking a pull request'
+    }
+    if (i === 5 && step % 3 === 2) {
+      type = 'read'
+      action = 'Reading the design brief'
+    }
+    if (i === 0 && step % 3 === 2) {
+      type = 'teams'
+      action = 'Checking Teams'
+    }
+    return {
+      id: 'sample' + i,
+      role,
+      host,
+      model,
+      type,
+      action,
+      note,
+      name: names[i],
+      sprite: i,
+      slot: i,
+      parent: i === 1 ? 'sample3' : undefined,
+    }
+  })
+}
+
+export function assign(entries) {
+  const used = new Set()
+  return entries.map((item) => {
+    let slot = item.slot
+    while (used.has(slot)) slot = Math.floor(slot / 6) * 6 + (((slot % 6) + 1) % 6) + (slot % 6 === 5 ? 6 : 0)
+    // Fill earlier holes before opening another floor.
+    if (slot >= 6 && used.size < Math.floor(slot / 6) * 6) {
+      slot = 0
+      while (used.has(slot)) slot++
+    }
+    used.add(slot)
+    return { ...item, slot: slot % 6, floor: Math.floor(slot / 6) }
+  })
+}
+export function observe(events, now = Date.now()) {
+  const sessions = new Map()
+  for (const event of events) {
+    const id = event.agent || event.session,
+      prev = sessions.get(id)
+    if (prev && prev.at > event.at) continue
+    const seed = parseInt(id.slice(0, 6), 16) || 0
+    const seat = event.seat ?? prev?.seat
+    const identity = seat ? seat - 1 : seed
+    const sprite = prev?.sprite ?? identity % 6
+    const type = event.type
+    const age = now - event.at
+    const state = age > 300000 && !['end', 'idle'].includes(type) ? 'stale' : type
+    sessions.set(id, {
+      id,
+      name: names[identity % names.length],
+      sprite,
+      seat,
+      slot: prev?.slot ?? { github: 1, plan: 3, teams: 4 }[type] ?? sprite,
+      host: event.host,
+      role: event.agent ? 'Subagent' : seat ? 'Seat ' + seat : 'Session',
+      model: event.model || prev?.model,
+      type: state,
+      at: event.at,
+      action: activity[state],
+      parent: event.parent,
+      note: activity[type],
+      history: [...(prev?.history || []).slice(-11), event],
+    })
+  }
+  return [...sessions.values()]
+}
+export function daylight(minutes) {
+  // Blend distinct lighting passes. Fade from the previous evening before 8.
+  const ramp = (a, b) => {
+    const t = Math.max(0, Math.min(1, (minutes - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+  }
+  return { gold: ramp(825, 980), dusk: 1 - ramp(420, 480) + ramp(980, 1020) }
+}
+export function currentSeason(month) {
+  return ['Winter', 'Spring', 'Summer', 'Autumn'][Math.floor(((month + 1) % 12) / 3)]
+}
+export function timeLabel(m) {
+  return (
+    (Math.floor(m / 60) % 12 || 12) +
+    ':' +
+    String(Math.floor(m % 60)).padStart(2, '0') +
+    (m < 720 ? ' AM' : ' PM')
+  )
+}

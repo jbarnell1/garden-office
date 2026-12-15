@@ -1,0 +1,158 @@
+import test, { after } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtemp, mkdir, readdir, appendFile, readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { readEvents, recordHook, hookConfig, clearEvents } from '../observer/index.mjs'
+import { fromHook, isOpaque } from '../observer/events.mjs'
+
+const fixture = await mkdtemp(join(tmpdir(), 'garden-observer-'))
+const project = join(fixture, 'local files')
+const cwd = join(project, 'child')
+const home = join(fixture, 'cache')
+await mkdir(cwd, { recursive: true })
+process.env.GARDEN_OFFICE_HOME = home
+after(async () => {
+  delete process.env.GARDEN_OFFICE_HOME
+  await rm(fixture, { recursive: true, force: true })
+})
+const secret = 'example-unique-private-marker'
+const base = {
+  cwd,
+  session_id: secret,
+  model: 'gpt-5.2-codex',
+  transcript_path: secret,
+  prompt: secret,
+  last_assistant_message: secret,
+  permission_mode: secret,
+  tool_input: { command: secret },
+  tool_response: { text: secret },
+  hook_event_name: 'PreToolUse',
+  tool_name: 'Bash',
+  tool_use_id: secret,
+}
+const config = await hookConfig(project, 'claude')
+const observer = config.hooks.SessionStart[0].hooks[0]
+const key = observer.args.at(-1)
+const cache = join(home, 'events', key)
+
+test('preview is local only and every configured hook can run in the background', async () => {
+  const cli = fileURLToPath(new URL('../observer/setup.mjs', import.meta.url))
+  for (const host of ['claude', 'codex']) {
+    const result = spawnSync(process.execPath, [cli, '--project', project, '--host', host], {
+      encoding: 'utf8',
+    })
+    assert.equal(result.status, 0)
+    const preview = JSON.parse(result.stdout)
+    assert.deepEqual(preview, await hookConfig(project, host))
+    assert.ok(!preview.hooks.SessionEnd)
+    if (host === 'claude') assert.ok(!preview.hooks.Interrupt)
+    for (const group of Object.values(preview.hooks)) {
+      const handler = group[0].hooks[0]
+      assert.equal(handler.async, true)
+      assert.equal(handler.type, 'command')
+      assert.ok(JSON.stringify(handler).includes(key))
+    }
+  }
+  assert.deepEqual(await readdir(project), ['child'])
+  assert.deepEqual(await readEvents(project), [])
+})
+
+test('only allowlisted metadata survives, with a child attached to the session', () => {
+  const emit = (fields) => fromHook(key, 'codex', { ...base, ...fields })
+  const root = emit({})
+  assert.equal(root.type, 'working')
+  assert.ok(isOpaque(root.session))
+  assert.ok(!JSON.stringify(root).includes(secret))
+  assert.equal(root.model, base.model)
+  assert.equal(emit({ model: 'gpt-5-' + secret }).model, undefined)
+  assert.equal(emit({ hook_event_name: 'PermissionRequest' }).type, 'waiting')
+  assert.equal(emit({ hook_event_name: 'SessionEnd' }), undefined)
+  assert.equal(emit({ hook_event_name: 'SubagentStop' }), undefined)
+  assert.equal(emit({ session_id: '' }), undefined)
+  const child = emit({ hook_event_name: 'SubagentStart', agent_id: secret })
+  assert.ok(isOpaque(child.agent))
+  assert.notEqual(child.agent, root.session)
+  assert.equal(child.parent, root.session)
+  assert.equal(child.agent, emit({ agent_id: secret, tool_name: 'Read' }).agent)
+  assert.equal(emit({ hook_event_name: 'SubagentStop', agent_id: secret }).type, 'end')
+  assert.equal(emit({ hook_event_name: 'Stop' }).type, 'idle')
+  assert.equal(emit({ tool_name: 'apply_patch' }).type, 'write')
+  assert.equal(emit({ tool_name: 'mcp__github__' + secret }).type, 'github')
+  assert.equal(emit({ tool_name: 'mcp__teams__' + secret }).type, 'teams')
+  assert.equal(emit({ tool_name: 'update_plan' }).type, 'plan')
+  assert.equal(emit({ tool_name: 'RunTests' }).type, 'test')
+  assert.equal(emit({ hook_event_name: 'Notification', notification_type: 'idle_prompt' }), undefined)
+  assert.equal(
+    emit({ hook_event_name: 'Notification', notification_type: 'permission_prompt' }).type,
+    'waiting',
+  )
+})
+
+test('real child process is silent on errors, drops oversized payloads and ignores other projects', async () => {
+  function run(input, extra = {}) {
+    const result = spawnSync(observer.command, observer.args, {
+      input,
+      encoding: 'utf8',
+      env: { ...process.env, ...extra },
+    })
+    assert.equal(result.status, 0)
+    assert.equal(result.stdout, '')
+    assert.equal(result.stderr, '')
+  }
+  run('bad json')
+  run(JSON.stringify({ ...base, prompt: 'z'.repeat(1024 * 1024) }))
+  run(JSON.stringify({ ...base, cwd: fixture }))
+  run(JSON.stringify({ ...base, cwd: undefined }))
+  run(JSON.stringify(base), { GARDEN_OFFICE_HOME: observer.args[0] })
+  assert.deepEqual(await readEvents(project), [])
+  run(JSON.stringify(base))
+  const seen = await readEvents(project)
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0].host, 'claude')
+  const text = await readFile(join(cache, (await readdir(cache))[0]), 'utf8')
+  assert.ok(!text.includes(secret))
+  assert.ok(!text.includes('child'))
+  assert.deepEqual(await readEvents(fixture), [])
+  await clearEvents(project)
+})
+
+test('Codex shell command receives a synthetic request with no response or context', async () => {
+  const generated = await hookConfig(project, 'codex')
+  const { command } = generated.hooks.PermissionRequest[0].hooks[0]
+  const result = spawnSync(command, {
+    shell: true,
+    cwd,
+    encoding: 'utf8',
+    input: JSON.stringify({ ...base, hook_event_name: 'PermissionRequest' }),
+  })
+  assert.equal(result.status, 0)
+  assert.equal(result.stdout, '')
+  assert.equal(result.stderr, '')
+  const seen = await readEvents(project)
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0].host, 'codex')
+  assert.equal(seen[0].type, 'waiting')
+  await clearEvents(project)
+})
+
+test('concurrent writers, expiry, damaged records, duplicate hooks, and project-scoped clear', async () => {
+  const now = Date.now()
+  const write = (i, delta) => recordHook(key, 'codex', { ...base, tool_use_id: String(i) }, now - delta)
+  await write(100, 14 * 3600 * 1000)
+  await Promise.all(Array.from({ length: 22 }, (_, i) => write(i, i * 50)))
+  await write(7, 0)
+  const file = join(cache, (await readdir(cache)).sort().at(-1))
+  await appendFile(file, '{invalid json')
+  await write(30, 0)
+  const seen = await readEvents(project)
+  assert.equal(seen.length, 23)
+  assert.equal(seen[0].at, now - 21 * 50)
+  assert.equal(seen.at(-1).at, now)
+  await appendFile(file, JSON.stringify({ ...seen[0], id: '1'.repeat(24), unexpected: secret }) + '\n')
+  assert.ok(!JSON.stringify(await readEvents(project)).includes(secret))
+  await clearEvents(project)
+  assert.deepEqual(await readEvents(project), [])
+})

@@ -1,0 +1,102 @@
+import { createHash, randomUUID } from 'node:crypto'
+
+// Only one way in. The viewer never receives the original event, even on parse failure.
+export const digest = (...parts) =>
+  createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 24)
+export const isOpaque = (value) => typeof value === 'string' && /^[0-9a-f]{24}$/.test(value)
+const isIdentifier = (value) => typeof value === 'string' && value.trim() && value.length <= 512
+const isModel = (value) =>
+  typeof value === 'string' &&
+  value.length <= 64 &&
+  /^(?:claude-(?:opus|sonnet|haiku)(?:-\d+)*|gpt-\d+(?:\.\d+)?(?:-(?:codex|mini|nano|pro|max|\d+))*|o[134](?:-mini)?|codex-mini-latest)$/.test(
+    value,
+  )
+
+const activity = new Map([
+  ['SessionStart', 'start'],
+  ['SubagentStart', 'start'],
+  ['SubagentStop', 'end'],
+  ['UserPromptSubmit', 'working'],
+  ['PreModelRequest', 'working'],
+  ['Stop', 'idle'],
+  ['Interrupt', 'idle'],
+  ['StopFailure', 'error'],
+  ['PermissionRequest', 'waiting'],
+  ['PostToolUseFailure', 'error'],
+])
+
+function toolCategory(name) {
+  if (typeof name !== 'string') return 'working'
+  if (/^mcp__(?:github|github-mcp-server)__/.test(name)) return 'github'
+  if (/^mcp__(?:teams|microsoft_teams|microsoft-teams)__/.test(name)) return 'teams'
+  if (/^(?:Read|Glob|Grep|LS|WebFetch|WebSearch|read_file|list_dir|grep_files)$/.test(name)) return 'read'
+  if (/^(?:Edit|Write|MultiEdit|NotebookEdit|apply_patch)$/.test(name)) return 'write'
+  if (/^(?:EnterPlanMode|TodoWrite|update_plan|TaskCreate)$/.test(name)) return 'plan'
+  if (/^(?:run_tests|RunTests)$/.test(name)) return 'test'
+  // Do not inspect shell text or arguments to guess what the user is doing.
+  return 'working'
+}
+
+export function fromHook(project, host, input, at = Date.now()) {
+  if (!isOpaque(project) || !['claude', 'codex'].includes(host) || !isIdentifier(input?.session_id)) return
+  const event = input.hook_event_name
+  let type = activity.get(event)
+  if (
+    event === 'Notification' &&
+    ['permission_prompt', 'agent_needs_input', 'elicitation_dialog'].includes(input.notification_type)
+  ) {
+    type = 'waiting'
+  }
+  if (event === 'PreToolUse' || event === 'PostToolUse') {
+    type = toolCategory(input.tool_name)
+    if (event === 'PreToolUse' && input.tool_name === 'AskUserQuestion') type = 'waiting'
+  }
+  if (!type || (input.agent_id != null && !isIdentifier(input.agent_id))) return
+  if ((event === 'SubagentStart' || event === 'SubagentStop') && !input.agent_id) return
+
+  const session = digest(project, host, input.session_id)
+  const agent = input.agent_id ? digest(session, input.agent_id) : undefined
+  const tool = ['PreToolUse', 'PostToolUse', 'PostToolUseFailure'].includes(event)
+  const id =
+    tool && isIdentifier(input.tool_use_id)
+      ? digest(session, agent, event, input.tool_use_id)
+      : digest(randomUUID())
+  return {
+    id,
+    session,
+    host,
+    ...(agent && { agent, parent: session }),
+    ...(isModel(input.model) && { model: input.model }),
+    type,
+    at,
+  }
+}
+
+const categories = new Set([...activity.values(), 'test', 'read', 'write', 'github', 'teams', 'plan'])
+
+// Reconstruct instead of spreading untrusted fields from disk.
+export function fromDisk(value) {
+  if (
+    !isOpaque(value?.id) ||
+    !isOpaque(value.session) ||
+    !['claude', 'codex'].includes(value.host) ||
+    !categories.has(value.type) ||
+    !Number.isSafeInteger(value.at) ||
+    (value.agent !== undefined && !isOpaque(value.agent))
+  )
+    return
+  const { id, session, host, agent, model, type, at } = value
+  return {
+    id,
+    session,
+    host,
+    ...(agent && { agent, parent: session }),
+    ...(!agent &&
+      Number.isInteger(value.seat) &&
+      value.seat >= 1 &&
+      value.seat <= 50 && { seat: value.seat }),
+    ...(isModel(model) && { model }),
+    type,
+    at,
+  }
+}
