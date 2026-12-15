@@ -25,6 +25,10 @@ Open the private address printed in your terminal. The example opens **Canopy**,
 5. Open the clock to compare **Hillside**, the default view above the lake, with **Studio**, the original cutaway on a light background. Both follow the same clock and seasons. Auto follows the local calendar in the northern hemisphere. Try **Sunset** upstairs for the lake reflection. The distant mountain panorama uses layered terrain profiles, a seasonal tree line, moving water and a small sailboat. The motion menu controls rain on the glass, seasonal particles, name tags, looping, standups and camera easing.
 6. Try **Take the lift**. Maya walks to the glass lift and visits Aya upstairs. Use the floor directory to explore the planning loft or start **Standup** to visit each occupied desk.
 
+7. Select **Building** or zoom out again at 75%. Each window represents one desk. Select a window or use the floor directory to glide inside. Try Ivy upstairs, then follow the example handoff to Iris. With ambient motion disabled the jump is immediate.
+
+![The Canopy building and desk directory at golden hour](docs/building.png)
+
 ![Spring sunset in the planning loft](docs/planning-loft.png)
 
 ## Classic office
@@ -47,7 +51,9 @@ From the Garden Office checkout, specify a folder on your computer.
 node server.mjs --project "/path/to/your/project"
 ```
 
-Open **Classic office** and choose **Connect sessions** to review the proposed background hooks. Follow [the connection guide](docs/CONNECT.md) to merge them with existing settings, verify support, or remove them. The viewer does not modify those files. Use one instance per project or the [optional Electron desktop shell](docs/DESKTOP.md) to switch folders. Each coworker runs an independent copy.
+Choose **Local sessions → Connect a host** in the atelier or **Classic office → Connect sessions** to review the proposed background hooks. Follow [the connection guide](docs/CONNECT.md) to merge them with existing settings, verify support, or remove them. The viewer does not modify those files. Use one instance per project or the [optional Electron desktop shell](docs/DESKTOP.md) to switch folders. Each coworker runs an independent copy.
+
+Select an agent to see their host, available model information, recent activity, linked sessions and local desk notes. Amber windows mark sessions that may need you. The profile follows the session across desk changes and closes when that session leaves. Check the original host for current questions and approvals. If you launch a CLI in a dedicated tmux pane, you can [opt into pane selection](docs/RETURN.md).
 
 ### How floors grow
 

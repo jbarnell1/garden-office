@@ -30,8 +30,10 @@ The viewer only needs Node to capture events. If the desktop preview cannot loca
 
 - Events can start partway through an existing conversation. A child gets a separate identity when the host includes its agent ID. Some clients omit child IDs or model names. An unknown model remains undisclosed.
 - A user prompt or model request can indicate work in progress. Named tools can indicate reading, editing, planning or an integration. Generic shell tools stay generic. A tool call alone never proves success.
-- A Claude notification or Codex permission request is a cue to **check the host**. Notifications can be late. Requests can already have been resolved by another hook. No decision is returned. A stop ends a turn, which may leave the session open.
-- Host versions, managed policies and client surfaces differ. Events can be missing, reordered or delayed. Background processes may be cancelled when a session exits. The viewer cannot reconstruct missed events or reliably map a private identifier to a terminal tab.
+- Both hosts can report permission requests. Claude can also report notifications, including questions from integrations. Treat these as cues to **check the host**. Notifications can be late. Requests can already have been resolved by another hook. No decision is returned. A stop ends a turn, which may leave the session open.
+- Host versions, managed policies and client surfaces differ. Events can be missing, reordered or delayed. Background processes may be cancelled when a session exits. The viewer cannot reconstruct missed events.
+
+For a direct route back to a conversation, see [optional tmux pane selection](RETURN.md) on macOS and Linux. With this launch option the observer adds a private pane fingerprint to parent events only. It stays out of the browser's event feed. Otherwise, return to the session in your original terminal or app.
 
 ## What stays local
 
@@ -51,7 +53,19 @@ This clears the selected project's local observer logs for both hosts and all [v
 
 ## Verify in isolation
 
-Run `node --test test/observer.test.mjs` for synthetic hook invocations, project scoping, private field filtering and cache checks. These tests involve no live agent, authentication or approval. For a new client version, verify a routine read, a benign permission prompt under your normal settings when applicable, a cancelled request, an ordinary stop and removal in a disposable project. If behavior changes, disconnect the observer and report the host version and event type without posting actual payloads.
+Run `node --test test/observer.test.mjs` for synthetic hook invocations, project scoping, private field filtering and cache checks. These tests involve no live agent, authentication or approval.
+
+To check an installed native CLI, run the corresponding command from the Garden Office checkout. These optional checks launch the executable on your PATH with a temporary project, separate settings directories and no inherited API tokens. The checks request no model turn, change no trust decisions and remove their temporary files afterward. Machine-wide host policies can still apply.
+
+```sh
+node observer/check-host.mjs claude
+node observer/check-host.mjs codex
+```
+
+- Claude Code uses [`--init-only`](https://code.claude.com/docs/en/cli-reference) to deliver a real `SessionStart` event. Version 2.1.346 delivered seat 7 in this check and omitted the model name.
+- Codex uses the [app server](https://developers.openai.com/codex/app-server/) to inspect `hooks/list` in a temporary `CODEX_HOME`. Version 0.177.1 found all ten background hooks pending review. This checks registration only. Codex skips untrusted project settings and requires [review of each new or changed hook](https://developers.openai.com/codex/hooks/) before execution.
+
+For a new client version, verify a routine read, a benign permission prompt under your normal settings when applicable, a cancelled request, an ordinary stop and removal in a disposable project. If behavior changes, disconnect the observer and report the host version and event type without posting actual payloads.
 
 ## Optional numbered seats
 

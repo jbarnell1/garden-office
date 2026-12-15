@@ -1,3 +1,4 @@
+import { createBuilding } from './building.js'
 import { createAmbience } from './ambience.js'
 import { choreography } from './architect.js'
 import { furnishZones } from './zones.js'
@@ -266,6 +267,8 @@ export function createStudio(canvas) {
   scene.add(sun, sun.target, fill, hemi)
   const indices = [0, 1, 2, 3, 4, 5]
   const cast = indices.map(createPerson)
+  const workstations = indices.map((i) => stamp(makeDesk(i % 4)))
+  const elevations = []
   const portraits = cast.map(({ root, pose }, index) => {
     const i = index % 2
     const view = new T.Scene()
@@ -278,10 +281,30 @@ export function createStudio(canvas) {
     renderer.setClearColor(i ? 0xdee8dc : 0xefe2e3, 1)
     renderer.clear()
     renderer.render(view, eye)
-    return canvas.toDataURL()
+    const portrait = canvas.toDataURL()
+    // Render the same rig and workstation once for distant windows.
+    const desk = workstations[index].clone()
+    desk.position.z = 0.69
+    view.add(desk)
+    pose({ sit: 1, time: 0.4 })
+    const front = new T.OrthographicCamera(-1.2, 1.2, 0.96, -0.96, 0.1, 10)
+    front.position.set(1.25, 1.58, 4)
+    front.lookAt(0, 0.84, 0)
+    renderer.setClearColor(0, 0)
+    renderer.setSize(300, 240, false)
+    renderer.clear()
+    renderer.render(view, front)
+    const image = document.createElement('canvas')
+    image.width = 300
+    image.height = 240
+    image.getContext('2d').drawImage(canvas, 0, 0, 300, 240)
+    const tex = new T.CanvasTexture(image)
+    tex.colorSpace = T.SRGBColorSpace
+    tex.userData.shared = true
+    elevations.push(tex)
+    return portrait
   })
   renderer.setClearColor(0x000000, 0)
-  const workstations = indices.map((i) => stamp(makeDesk(i % 4)))
   const seating = indices.map((i) => stamp(makeChair(i % 4)))
   const stools = [0, 1].map((i) => stamp(makeChair(1 - i)))
   const bar = stamp(makeCafe())
@@ -324,7 +347,8 @@ export function createStudio(canvas) {
     desiredEl = el
   const target = new T.Vector3(),
     offset = new T.Vector3()
-  let follow = -1,
+  let arrival = false,
+    follow = -1,
     first = true
   // Bound the cache to one room and one landscape per architectural style.
   // Repeated trips between floors reuse the geometry, including shadow receivers.
@@ -448,13 +472,28 @@ export function createStudio(canvas) {
       p.intensity = (i > 4 ? 2.34 : i > 2 ? 0.8 : 2.45) * (dusk + gold * 0.22)
     })
   }
-  function adjustCamera(dt, poses, instant, framing) {
+  function resize() {
     const { clientWidth: w, clientHeight: h } = canvas
     if (!w || !h) return
     if (width !== w || height !== h) {
       renderer.setSize(w, h, false)
       width = w
       height = h
+    }
+    return { w, h }
+  }
+  const building = createBuilding(renderer, elevations, dispose)
+  function adjustCamera(dt, poses, instant, framing) {
+    const { w, h } = resize() ?? {}
+    if (!w || !h) return
+    if (arrival) {
+      // Match the head-on window view first, then settle over the desk.
+      az = 0.09
+      el = 0.145
+      zoom = 2.85
+      const at = poses[follow]?.position
+      if (at) target.set(at[0], 1, at[1])
+      arrival = false
     }
     const f = instant || first ? 1 : 1 - Math.exp(-dt * 7)
     az = mix(az, desiredAz, f)
@@ -647,6 +686,15 @@ export function createStudio(canvas) {
     desiredEl = 0.51
   }
   return {
+    building,
+    arriveAtWindow() {
+      arrival = true
+    },
+    renderBuilding(options) {
+      if (!resize()) return
+      setTime(options.minutes)
+      return building.render({ ...options, exterior, dusk, season })
+    },
     get portraits() {
       return actors.map((_, i) => portraits[i === plan.seats.length ? plan.guest : (plan.castStart + i) % 6])
     },

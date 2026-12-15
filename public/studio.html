@@ -6,6 +6,7 @@
     <title>Garden Office · Atelier</title>
     <link rel="icon" href="mark.svg" />
     <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="profile.css" />
   </head>
   <body>
     <header>
@@ -18,9 +19,17 @@
     <main>
       <section class="location" aria-label="3D studio">
         <div class="top">
-          <button id="edit" class="pill">
-            <span data-i="layers"></span><span>Layout</span><span data-i="chevron-down"></span>
-          </button>
+          <div class="views">
+            <button
+              id="building"
+              data-act="building"
+              aria-label="Whole building"
+              aria-pressed="false"
+              class="pill"
+            >
+              <span data-i="layers"></span><span>Building</span></button
+            ><button id="edit" class="pill"><span>Layout</span><span data-i="chevron-down"></span></button>
+          </div>
           <button id="light" class="pill" aria-label="Light and seasons">
             <span id="sun"></span><b id="clock"></b><i></i><span id="season"></span
             ><span data-i="chevron-down"></span>
@@ -33,6 +42,7 @@
             aria-label="Office model. Drag to rotate, shift and drag to pan. Arrow keys rotate. Plus and minus zoom. Escape resets the camera."
           ></canvas>
           <div id="labels"></div>
+          <div id="windows" hidden></div>
         </div>
         <div class="under">
           <span class="hint">Drag to rotate <span>·</span> Shift + drag to pan</span>
@@ -89,6 +99,9 @@
         <div class="choices">
           <button id="example">Example</button><button id="local">Local sessions</button>
         </div>
+        <section id="directory" hidden></section>
+        <section id="profile" hidden></section>
+        <div role="status" id="returnStatus"></div>
         <button id="gather" data-act="gather"><span data-i="messages-square"></span>Standup</button>
         <section id="people"></section>
         <section id="stories">

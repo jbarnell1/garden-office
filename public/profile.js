@@ -1,0 +1,185 @@
+import icons from './icons.js'
+import { activity, hosts, signalRows } from './core.js'
+import { zoneNames } from './architect.js'
+
+const esc = (s) => String(s).replace(/[<>&"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
+const icon = (id, size = 16) =>
+  `<svg width="${size}" height="${size}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">${icons[id]}</svg>`
+const pad = (n) => esc(String(n).padStart(2, '0'))
+
+// These six vignettes belong only to the fictional Canopy garden planner.
+// A local session never inherits a role, model, history or peer from a vignette.
+const canopy = {
+  intake: [
+    'Intake lead',
+    'review',
+    'Sorting planting requests',
+    'Read the garden brief',
+    'Grouped requests by season',
+    'Which changes need a second look before Friday?',
+  ],
+  review: [
+    'Reviewer',
+    'intake',
+    'Checking the calendar',
+    'Compared the planting dates',
+    'Flagged two early sowing dates',
+    'The last frost falls in May. Hold the tomatoes until then.',
+  ],
+  github: [
+    'Developer',
+    'studio',
+    'Checking the build',
+    'Opened the calendar change',
+    'Ran the date picker tests',
+    'The new calendar keeps every variety in its planting window.',
+  ],
+  studio: [
+    'Designer',
+    'github',
+    'Refining the seed cards',
+    'Sketched a compact layout',
+    'Added light and water icons',
+    'Try a morning sun symbol for varieties that prefer partial shade.',
+  ],
+  planning: [
+    'Planner',
+    'teams',
+    'Planning the next release',
+    'Mapped the greenhouse beds',
+    'Grouped tasks by growing zone',
+    'Start with the north beds. They get the most spring light.',
+  ],
+  teams: [
+    'Coordinator',
+    'planning',
+    'Preparing a handoff',
+    'Collected the garden updates',
+    'Drafted the weekly recap',
+    'Check with the greenhouse team before booking the next delivery.',
+  ],
+}
+
+const signalTime = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+
+function stamp(at, now, precise = false) {
+  if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime())) return ''
+  const age = Math.floor((now - at) / 1000)
+  const date = new Date(at)
+  let text = 'Just now'
+  if (age < -60) text = 'Check clock'
+  else if (precise && date.toDateString() === new Date(now).toDateString()) text = signalTime.format(date)
+  else if (age >= 86400) text = Math.floor(age / 86400) + 'd ago'
+  else if (age >= 3600) text = Math.floor(age / 3600) + 'h ago'
+  else if (age >= 60) text = Math.floor(age / 60) + 'm ago'
+  return `<time datetime="${date.toISOString()}" title="${esc(date.toLocaleString())}">${esc(text)}</time>`
+}
+
+function links(p, office, story) {
+  const peers = []
+  for (const [floor, room] of office.floors.entries()) {
+    room.people.forEach((q, i) => {
+      if (!q?.id || q.id === p.id) return
+      const relationship = story
+        ? room.plan.zones[i] === story[1] && !peers.length
+          ? 'Handoff'
+          : ''
+        : q.id === p.parent
+          ? 'Parent'
+          : p.id && q.parent === p.id
+            ? 'Subagent'
+            : ''
+      if (relationship)
+        peers.push(`<button data-peer="${esc(q.id)}">
+        ${icon(story ? 'users-round' : 'git-fork')}<span>${relationship} · <b>${esc(q.name)}</b></span>
+        <small>Floor ${pad(floor + 1)} · Desk ${pad(room.base + i + 1)}</small>${icon('chevron-right', 14)}</button>`)
+    })
+  }
+  return peers.length ? `<div class="p-links">${peers.join('')}</div>` : ''
+}
+
+function deskNotes(p, updates, seat, now) {
+  // A desk can be reused. Only show notes from the current observation window.
+  const since = p.history?.[0]?.at ?? p.at
+  const notes = updates
+    .filter((u) => (u.seat === seat || u.to === seat) && u.at >= since)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 2)
+  return `<div class="p-notes"><div class="between"><h2>Desk notes</h2>
+    <button data-act="deskNotes" aria-haspopup="dialog">${icon('pen-line', 14)} New note</button></div>
+    ${
+      notes
+        .map((u) => {
+          const from = u.seat !== seat ? 'From desk ' + u.seat : u.to ? 'To desk ' + u.to : 'This desk'
+          return `<blockquote><small>${esc(from)} ${stamp(u.at, now)}</small><span>${esc(u.text)}</span></blockquote>`
+        })
+        .join('') || '<small>No recent notes. Notes stay on this device.</small>'
+    }</div>`
+}
+
+export function profile({
+  p,
+  index,
+  level,
+  seat,
+  zone,
+  portrait,
+  office,
+  local,
+  updates = [],
+  disconnected,
+  now = Date.now(),
+  canReturn = false,
+}) {
+  if (!p) return ''
+  const desk = seat ?? office.floors[level].base + index + 1
+  const name = esc(p.name || 'Desk ' + desk)
+  const area = Object.hasOwn(zoneNames, zone) ? zone : 'studio'
+  const story = local ? null : canopy[area]
+  const role = story ? story[0] : p.role && !/^Seat \d+$/.test(p.role) ? p.role : 'Session'
+  const provider = story ? (desk % 2 ? 'claude' : 'codex') : p.host
+  const host = Object.hasOwn(hosts, provider) ? hosts[provider] : ''
+  const model = story ? (provider === 'claude' ? 'Sonnet' : 'GPT') : p.model || 'Model unavailable'
+  const face = /^data:image\/(?:png|webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(portrait)
+    ? `<img alt="" width="66" height="66" src="${portrait}">`
+    : icon('user-round', 30)
+  const state = story
+    ? story[2]
+    : disconnected
+      ? 'Feed unavailable'
+      : Object.hasOwn(activity, p.type)
+        ? activity[p.type]
+        : 'Status unknown'
+  const timeline = story
+    ? [story[3], story[4]].map((title) => ({ title }))
+    : signalRows([{ ...p, history: p.history || [] }], 3)
+  const hostAction = local
+    ? `
+    ${canReturn === true && !disconnected ? `<button class="primary" data-act="returnHost">${icon('panels-top-left')} Select tmux pane</button>` : ''}
+    <small class="p-hint">${disconnected ? 'Check the original conversation for the latest status.' : `Reply and handle approvals in ${esc(host || 'the original app')}.`}</small>`
+    : ''
+
+  return `<div class="p-wrap p-${area}">
+    <div class="p-header">
+      <div class="p-face">${face}</div>
+      <div><div class="p-locator">Floor ${pad(level + 1)} · Desk ${pad(desk)}</div>
+      <h3>${name}</h3><small>${esc(role)}${local ? ' · ' + esc(zoneNames[area]) : ''}</small></div>
+      <button data-act="dismiss" aria-label="Close profile" title="Close profile">${icon('x', 17)}</button>
+    </div>
+    <div class="p-source">${icon('monitor')}<span>${esc(host || 'Host unavailable')} · ${esc(model)}</span>
+    ${story ? '<em>Fictional</em>' : ''}</div>
+    <section class="p-activity">
+    <div class="p-state${local && (disconnected || ['end', 'stale', 'idle'].includes(p.type)) ? ' quiet' : local && ['waiting', 'error'].includes(p.type) ? ' alert' : ''}">
+      <b>${esc(state)}</b>${local ? stamp(p.at, now) : ''}</div>
+    ${hostAction}
+    </section>
+    ${
+      timeline.length
+        ? `<h2>${story ? 'In this example' : 'Latest signals'}</h2>
+    <ol class="p-trail">${timeline.map(({ title, at }) => `<li><span>${esc(title || 'Activity')}</span>${stamp(at, now, true)}</li>`).join('')}</ol>`
+        : ''
+    }
+    ${links(p, office, story)}
+    ${story ? `<div class="p-paper"><h2>${icon('pin', 13)} Sample note</h2>${esc(story[5])}</div>` : deskNotes(p, updates, desk, now)}
+    </div>`
+}

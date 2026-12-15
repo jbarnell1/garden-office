@@ -1,0 +1,72 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createBuilding, elevation } from '../public/building.js'
+import { buildOffice } from '../public/work.js'
+
+test('each window leads to the correct desk even across differently sized upper floors', () => {
+  for (const [width, depth] of [
+    [9.6, 7.6],
+    [12.6, 10.4],
+    [17.6, 12.6],
+  ]) {
+    const { floors } = buildOffice('canopy', { width, depth, roles: Array(49).fill('studio') })
+    const layout = elevation(floors)
+    const occupied = layout.bays.filter((b) => floors[b.level].people[b.index])
+    assert.equal(occupied.length, 49)
+    for (const [i, b] of occupied.entries()) {
+      assert.equal(b.seat, i + 1)
+      assert.equal(floors[b.level].people[b.index].id, String(i + 1))
+      assert.ok(Math.abs(b.x) + b.span / 2 <= width / 2)
+      assert.ok(b.y >= 0 && b.y < layout.height)
+    }
+  }
+})
+
+test('vacant windows keep their position when a different session takes a desk', () => {
+  const settings = { roles: Array(6).fill('studio') }
+  const before = buildOffice('sample', settings, [])
+  const after = buildOffice('sample', settings, [{ id: 'live', seat: 6, type: 'waiting' }])
+  const bay = elevation(before.floors).bays.find((b) => b.seat === 6)
+  assert.deepEqual(
+    bay,
+    elevation(after.floors).bays.find((b) => b.seat === 6),
+  )
+  assert.equal(before.floors[bay.level].people[bay.index], undefined)
+  assert.equal(after.floors[bay.level].people[bay.index].id, 'live')
+})
+
+test('projected labels pick their own 3D windows after orbit, seasonal changes and resizing', (t) => {
+  const gradient = () => ({ addColorStop() {} })
+  const ctx = { createRadialGradient: gradient, createLinearGradient: gradient, fillRect() {} }
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+  t.after(() => {
+    delete globalThis.document
+  })
+  const renderer = {
+    domElement: { clientWidth: 1060, clientHeight: 800 },
+    clear() {},
+    clearDepth() {},
+    render() {},
+  }
+  const building = createBuilding(renderer, Array(6).fill(null), () => {})
+  const params = {
+    office: buildOffice('canopy'),
+    season: 'Spring',
+    exterior: { update() {} },
+    time: 0,
+    minutes: 980,
+    dusk: 0,
+  }
+  function check() {
+    const view = building.render(params)
+    for (const [i, { left, top }] of view.labels.entries()) {
+      assert.deepEqual(building.pick(left, top), { level: Math.floor(i / 4), index: i % 4 })
+    }
+  }
+  check()
+  building.orbit(42, 17)
+  check()
+  renderer.domElement.clientWidth = 390
+  params.season = 'Winter'
+  check()
+})

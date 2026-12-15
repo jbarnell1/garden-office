@@ -8,7 +8,7 @@ const isIdentifier = (value) => typeof value === 'string' && value.trim() && val
 const isModel = (value) =>
   typeof value === 'string' &&
   value.length <= 64 &&
-  /^(?:claude-(?:opus|sonnet|haiku)(?:-\d+)*|gpt-\d+(?:\.\d+)?(?:-(?:codex|mini|nano|pro|max|\d+))*|o[134](?:-mini)?|codex-mini-latest)$/.test(
+  /^(?:claude-(?:opus|sonnet|haiku|fable)(?:-\d+)*(?:\[1m\])?|gpt-\d+(?:\.\d+)?(?:-(?:codex|mini|nano|pro|max|\d+))*|o[134](?:-mini)?|codex-mini-latest)$/.test(
     value,
   )
 
@@ -43,7 +43,9 @@ export function fromHook(project, host, input, at = Date.now()) {
   let type = activity.get(event)
   if (
     event === 'Notification' &&
-    ['permission_prompt', 'agent_needs_input', 'elicitation_dialog'].includes(input.notification_type)
+    ['permission_prompt', 'agent_needs_input', 'elicitation_dialog', 'elicitation_url_dialog'].includes(
+      input.notification_type,
+    )
   ) {
     type = 'waiting'
   }

@@ -6,7 +6,8 @@ import { basename, extname, resolve } from 'node:path'
 import { analyzeRepo, recommend, sampleSummary } from './lib/staffing.mjs'
 import { hookConfig, readEvents, clearEvents } from './observer/index.mjs'
 import { clearUpdates, publishUpdate, readUpdates } from './observer/status.mjs'
-import { digest } from './observer/events.mjs'
+import { digest, isOpaque } from './observer/events.mjs'
+import { returnSessions, selectSession } from './observer/return.mjs'
 
 import { preferences } from './lib/preferences.mjs'
 
@@ -54,6 +55,29 @@ export async function startServer({ projectPath, port = 0 } = {}) {
     const [file, query] = req.url.slice(prefix.length).split('?')
     const params = new URLSearchParams(query)
     try {
+      if (file === 'api/return') {
+        if (req.method === 'GET') {
+          return json({ sessions: await returnSessions(await readEvents(root, { targets: true })) })
+        }
+        if (req.method !== 'POST') return send(405, 'List or select a local pane.')
+        if (req.headers.origin !== origin || req.headers['x-garden'] !== 'return') return send(403, 'Denied')
+        let body = ''
+        req.setEncoding('utf8')
+        for await (const chunk of req) {
+          body += chunk
+          if (body.length > 128) return send(413, 'Too large')
+        }
+        let request
+        try {
+          request = JSON.parse(body)
+        } catch {
+          return send(400, 'Invalid session')
+        }
+        if (!isOpaque(request?.session) || Object.keys(request).length !== 1)
+          return send(400, 'Invalid session')
+        const events = await readEvents(root, { targets: true })
+        return json({ selected: await selectSession(events, request.session) })
+      }
       if (file === 'api/updates') {
         if (req.method === 'GET') return json(await readUpdates(root))
         if (req.method !== 'POST') return send(405, 'Read or post a local update.')

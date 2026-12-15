@@ -48,6 +48,7 @@ test('preview is local only and every configured hook can run in the background'
     const preview = JSON.parse(result.stdout)
     assert.deepEqual(preview, await hookConfig(project, host))
     assert.ok(!preview.hooks.SessionEnd)
+    assert.ok(preview.hooks.PermissionRequest)
     if (host === 'claude') assert.ok(!preview.hooks.Interrupt)
     for (const group of Object.values(preview.hooks)) {
       const handler = group[0].hooks[0]
@@ -68,6 +69,8 @@ test('only allowlisted metadata survives, with a child attached to the session',
   assert.ok(!JSON.stringify(root).includes(secret))
   assert.equal(root.model, base.model)
   assert.equal(emit({ model: 'gpt-5-' + secret }).model, undefined)
+  assert.equal(emit({ model: 'claude-opus-5[1m]' }).model, 'claude-opus-5[1m]')
+  assert.equal(emit({ model: 'claude-opus-5[' + secret + ']' }).model, undefined)
   assert.equal(emit({ hook_event_name: 'PermissionRequest' }).type, 'waiting')
   assert.equal(emit({ hook_event_name: 'SessionEnd' }), undefined)
   assert.equal(emit({ hook_event_name: 'SubagentStop' }), undefined)
@@ -86,9 +89,34 @@ test('only allowlisted metadata survives, with a child attached to the session',
   assert.equal(emit({ tool_name: 'RunTests' }).type, 'test')
   assert.equal(emit({ hook_event_name: 'Notification', notification_type: 'idle_prompt' }), undefined)
   assert.equal(
+    emit({ hook_event_name: 'Notification', notification_type: 'elicitation_url_dialog' }).type,
+    'waiting',
+  )
+  assert.equal(
     emit({ hook_event_name: 'Notification', notification_type: 'permission_prompt' }).type,
     'waiting',
   )
+})
+
+test('seat numbers accept plain decimal assignments for parent sessions only', async () => {
+  for (const [value, seat, agent_id] of [
+    ['1', 1],
+    ['50', 50],
+    ['51', undefined],
+    ['2e1', undefined],
+    ['0x10', undefined],
+    ['7', undefined, secret],
+  ]) {
+    const result = spawnSync(observer.command, observer.args, {
+      input: JSON.stringify({ ...base, agent_id, hook_event_name: 'SessionStart' }),
+      env: { ...process.env, GARDEN_SEAT: value },
+    })
+    assert.equal(result.status, 0)
+    const events = await readEvents(project)
+    assert.equal(events.length, 1)
+    assert.equal(events[0].seat, seat)
+    await clearEvents(project)
+  }
 })
 
 test('real child process is silent on errors, drops oversized payloads and ignores other projects', async () => {

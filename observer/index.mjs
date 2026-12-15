@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { digest, isOpaque, fromDisk, fromHook } from './events.mjs'
+import { returnTarget } from './return.mjs'
 
 const HOUR = 3_600_000
 const RETAIN = 12 * HOUR
@@ -75,8 +76,12 @@ async function segments(dir, now, clear = false) {
 export async function recordHook(project, host, input, at = Date.now()) {
   const value = fromHook(project, host, input, at)
   if (!value || !(await inProject(project, input.cwd))) return
-  const seat = Number(process.env.GARDEN_SEAT)
-  if (!value.agent && Number.isInteger(seat) && seat >= 1 && seat <= 50) value.seat = seat
+  if (!value.agent) {
+    const seat = process.env.GARDEN_SEAT
+    if (/^(?:[1-9]|[1-4]\d|50)$/.test(seat)) value.seat = Number(seat)
+    const target = returnTarget()
+    if (isOpaque(target)) value.returnTarget = target
+  }
   const dir = await directory(project, true)
   const last = (await segments(dir, at)).at(-1)
   const hour = String(at - (at % HOUR))
@@ -94,7 +99,7 @@ export async function recordHook(project, host, input, at = Date.now()) {
   await appendFile(filename(), '\n' + JSON.stringify(value) + '\n', { mode: 0o600 })
 }
 
-export async function readEvents(projectPath) {
+export async function readEvents(projectPath, { targets = false } = {}) {
   const dir = await directory(await projectKey(projectPath))
   if (!dir) return []
   const now = Date.now()
@@ -108,8 +113,10 @@ export async function readEvents(projectPath) {
     for (const line of lines) {
       if (!line || line.length > 512) continue
       try {
-        const event = fromDisk(JSON.parse(line))
+        const record = JSON.parse(line)
+        const event = fromDisk(record)
         if (!event || event.at < now - RETAIN || event.at > now) continue
+        if (targets && !event.agent && isOpaque(record.returnTarget)) event.returnTarget = record.returnTarget
         if (!found.has(event.id) || event.at < found.get(event.id).at) found.set(event.id, event)
       } catch {
         /* malformed or partial line */
@@ -129,6 +136,7 @@ const common = [
   'SessionStart',
   'UserPromptSubmit',
   'PreToolUse',
+  'PermissionRequest',
   'PostToolUse',
   'SubagentStart',
   'SubagentStop',
@@ -136,7 +144,7 @@ const common = [
 ]
 const extra = {
   claude: ['Notification', 'PostToolUseFailure', 'StopFailure'],
-  codex: ['PreModelRequest', 'PermissionRequest', 'Interrupt'],
+  codex: ['PreModelRequest', 'Interrupt'],
 }
 
 function command(host, project) {

@@ -1,3 +1,4 @@
+import { profile } from './profile.js'
 import { buildOffice, transitions, recap, combine, exchange } from './work.js'
 import { dimensions, capacityOf, zones, zoneNames, sampleRoles } from './architect.js'
 import icons from './icons.js'
@@ -87,6 +88,228 @@ const floor = (n = level) => office.floors[n]
 const twoDigits = (n) => String(n).padStart(2, '0')
 const clockText = (at) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const config = () => (local ? (prefs.studio ?? {}) : (options.example ?? {}))
+
+let overview = false,
+  selectedId = null,
+  flight = null,
+  returnable = new Set()
+const controller = () => (overview ? engine.building : engine)
+function locate(id) {
+  if (!id) return
+  for (const [level, f] of office.floors.entries()) {
+    const index = f.people.findIndex((p) => p?.id === id)
+    if (index !== -1) return { level, index, p: f.people[index], seat: f.base + index + 1 }
+  }
+}
+function dismiss() {
+  selectedId = null
+  label('#returnStatus', '')
+  camera(-1)
+  updatePanel()
+}
+function inspect(index) {
+  if (standup || liveReplay) {
+    camera(index === person ? -1 : index)
+    return
+  }
+  const p = pair[index]
+  if (!p || p.id === selectedId) {
+    dismiss()
+    return
+  }
+  selectedId = p.id
+  label('#returnStatus', '')
+  camera(index)
+  updatePanel()
+  $('aside').scrollTop = 0
+}
+function enter(id, instant = false) {
+  const dest = locate(id)
+  if (!dest) return
+  if (overview && options.motion && !instant) {
+    flight = { id, progress: 0 }
+    dirty = true
+    return
+  }
+  if (overview || level !== dest.level) changeFloor(dest.level)
+  const fresh = locate(id)
+  if (fresh?.level === level) {
+    inspect(fresh.index)
+    if (instant && options.motion) engine.arriveAtWindow()
+  }
+}
+function toggleBuilding() {
+  if (overview) {
+    changeFloor(level)
+    return
+  }
+  selectedId = null
+  standup = liveReplay = null
+  overview = true
+  engine.building.reset()
+  camera(-1)
+  sync()
+  $('aside').scrollTop = 0
+}
+function zoom(factor) {
+  if (!overview && factor < 1 && $('#percent').textContent === '75%') toggleBuilding()
+  else controller().zoomBy(factor)
+}
+function showContext() {
+  const selected = locate(selectedId)
+  const panel = $('#profile')
+  panel.hidden = !selected
+  $('#people').hidden = !!selected || overview
+  $('#labels').hidden = overview
+  $('#windows').hidden = $('#directory').hidden = !overview
+  $('#building').setAttribute('aria-pressed', String(overview))
+  $('#building').title = overview ? 'Back to floor' : 'Whole building'
+  if (selected || overview) for (const node of $$('#stories,#observations,#gather')) node.hidden = true
+  if (selected) {
+    const { p, index, seat } = selected
+    panel.innerHTML = profile({
+      p,
+      index,
+      seat,
+      level,
+      zone: floor().plan.zones[index],
+      portrait: engine.portraits[index],
+      office,
+      local,
+      updates,
+      disconnected,
+      canReturn: returnable.has(p.history?.at(-1)?.session),
+    })
+  } else {
+    panel.replaceChildren()
+    label('#returnStatus', '')
+  }
+  for (const arrow of $$('.floorControls [data-act]')) arrow.hidden = overview
+  if (!overview) return
+  $('#player').hidden = $('button[data-act=director]').hidden = true
+  label('#floor', floorCount() + (floorCount() === 1 ? ' floor' : ' floors'))
+  label('#studioName', 'Whole building')
+  const btns = []
+  const rows = office.floors.map(({ people, plan, base }, i) => {
+    const desks = people
+      .map((p, j) => {
+        if (!p) {
+          btns.push('<span hidden></span>')
+          return ''
+        }
+        const needs = p.type === 'waiting' && !disconnected
+        const attr = `data-peer="${esc(p.id)}" title="Floor ${i + 1} · Desk ${base + j + 1}"`
+        const state = local
+          ? disconnected
+            ? 'Offline'
+            : needs
+              ? 'Needs you'
+              : activity[p.type]
+          : zoneNames[plan.zones[j]]
+        btns.push(
+          `<button class="label ${needs ? 'ask windowAsk' : ''}" ${attr}>${esc(p.name)}${needs ? ' · Needs you' : ''}</button>`,
+        )
+        return `<button class="directoryDesk ${needs ? 'ask' : ''}" ${attr}><small>${twoDigits(base + j + 1)}</small><span>${esc(p.name)}</span><small>${esc(state)}</small></button>`
+      })
+      .join('')
+    return `<button class="directoryFloor" data-level="${i}"><b>${twoDigits(i + 1)} · ${esc(plan.name)}</b>${icon('chevron-right')}</button>${desks || '<small>Open desks</small>'}`
+  })
+  $('#windows').innerHTML = btns.join('')
+  $('#directory').innerHTML =
+    `<p>${local && disconnected ? 'Feed unavailable. Showing last known desks.' : 'Choose a window to visit a desk.'}</p>` +
+    rows.reverse().join('') +
+    (local ? secondary('connect', 'Connect a host', 'monitor') : '')
+}
+function drawBuilding(dt) {
+  if (!modal.open && options.motion) elapsed += dt
+  if (flight) {
+    if (modal.open || !locate(flight.id)) flight = null
+    else if (!options.motion || (flight.progress += dt / 0.58) >= 1) {
+      const id = flight.id
+      flight = null
+      enter(id, true)
+      return
+    }
+  }
+  const result = engine.renderBuilding({
+    office,
+    minutes: minutes(),
+    time: elapsed,
+    weather: options.weather,
+    quiet: !options.motion,
+    flight,
+    disconnected: local && disconnected,
+  })
+  if (!result) return
+  const buttons = $('#windows').children
+  result.labels.forEach(({ left, top, wide }, i) => {
+    const tag = buttons[i]
+    if (!tag?.dataset.peer) return
+    tag.hidden =
+      !options.tags ||
+      !!flight ||
+      wide < 66 ||
+      top < 36 ||
+      top > canvas.clientHeight ||
+      left < 15 ||
+      left > canvas.clientWidth - 15
+    tag.style.maxWidth = Math.max(62, wide - 6) + 'px'
+    tag.style.transform = `translate(${left}px,${top}px) translate(-50%,-50%)`
+  })
+  label('#percent', Math.round(result.zoom * 100) + '%')
+  dirty = false
+}
+async function returnHost() {
+  const id = selectedId
+  const session = locate(id)?.p.history?.at(-1)?.session
+  if (!local || !session || !returnable.has(session) || disconnected) return
+  let selected = false
+  try {
+    const res = await fetch('api/return', {
+      method: 'POST',
+      headers: { 'X-Garden': 'return', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session }),
+    })
+    selected = res.ok && (await res.json()).selected
+  } catch {}
+  if (id === selectedId)
+    label(
+      '#returnStatus',
+      selected
+        ? 'Pane selected in tmux. Switch to your terminal.'
+        : 'Pane unavailable. Open the original session.',
+    )
+}
+function connect(host = 'claude') {
+  const last = sessions.filter((p) => p.host === host)[0]
+  sheet(
+    'Connect a host',
+    `<div class="choices">${Object.entries(hosts)
+      .filter(([key]) => ['claude', 'codex'].includes(key))
+      .map(
+        ([key, name]) =>
+          `<button data-host="${key}" class="${key === host ? 'on' : ''}">${esc(name)}</button>`,
+      )
+      .join('')}</div>
+ <p>${disconnected ? 'Feed unavailable' : last ? 'Last signal · ' + esc(new Date(last.at).toLocaleString()) : 'No recent signals'} · ${esc(project.name)}</p>
+ <p>Review these hooks and merge them into <code>${host === 'claude' ? '.claude/settings.local.json' : '.codex/hooks.json'}</code> in the watched project. Keep existing hooks and exclude local settings from Git.</p>
+ <textarea readonly aria-label="Hook configuration" id="connectionText">Loading…</textarea>
+ <button class="secondary" data-act="copyHooks" disabled>Copy configuration</button>
+ <p>Review hooks in your host with <code>/hooks</code>, then start a session. The office stores activity labels locally. Prompts, commands and file names stay out of the feed. Approvals and replies stay in the host.</p>
+ <small>Remove the entries to disconnect. See docs/CONNECT.md for setup and retention.</small>${done}`,
+  )
+  const target = $('#connectionText')
+  api('hooks?host=' + host)
+    .then((data) => {
+      if (!target.isConnected) return
+      target.value = JSON.stringify(data, null, 2)
+      target.nextElementSibling.disabled = false
+    })
+    .catch(() => {
+      target.value = 'Configuration unavailable. Check the local server.'
+    })
+}
+
 function floorScenes() {
   const keys =
     pair.filter(Boolean).length > 1
@@ -151,11 +374,21 @@ function rebuild(reset = false) {
 }
 function sync(settings = config(), reset = false) {
   office = buildOffice(local ? project.id : 'canopy', settings, local ? sessions : null)
-  level = Math.min(level, floorCount() - 1)
+  const dest = locate(selectedId)
+  if (!dest && selectedId) {
+    selectedId = null
+    camera(-1)
+  }
+  level = dest?.level ?? Math.min(level, floorCount() - 1)
   if (!local || loaded || (reset && settings !== prefs.studio && settings.roles)) persist(office.settings)
   rebuild(reset)
+  if (dest && person !== dest.index) camera(dest.index)
 }
 function changeFloor(n, touring = false) {
+  const exterior = overview
+  overview = false
+  flight = null
+  selectedId = null
   if (modal.open) modal.close()
   if (!touring) standup = null
   const direction = n > level ? 1 : -1
@@ -163,7 +396,7 @@ function changeFloor(n, touring = false) {
   if (local && !touring) sync()
   level = Math.min(n, floorCount() - 1)
   rebuild(true)
-  if (options.motion)
+  if (options.motion && !exterior)
     $('#stage').animate(
       [
         { transform: 'translateY(' + direction * 23 + 'px)', opacity: 0.25 },
@@ -234,7 +467,7 @@ function updatePanel() {
   const feed = isFeed()
   label('#floor', 'Floor ' + twoDigits(level + 1) + ' of ' + twoDigits(floorCount()))
   label('#studioName', floor().plan.name)
-  const waiting = local && sessions.some((p) => p.type === 'waiting')
+  const waiting = local && !disconnected && sessions.some((p) => p.type === 'waiting')
   $('#levels').classList.toggle('attention', waiting)
   $('#levels').title = waiting ? 'Choose floor · A session needs you' : 'Choose floor'
   $('#example').classList.toggle('on', !local)
@@ -256,7 +489,7 @@ function updatePanel() {
   $('#labels').innerHTML = pair
     .map(
       (p, i) =>
-        `<button class="label ${p?.type === 'waiting' ? 'ask' : ''}" data-person="${i}" ${!p || !options.tags ? 'hidden' : ''}>${esc(p?.name ?? '')}</button>`,
+        `<button class="label ${p?.id === selectedId ? 'on' : ''} ${p?.type === 'waiting' ? 'ask' : ''}" data-person="${i}" ${!p || !options.tags ? 'hidden' : ''}>${esc(p?.name ?? '')}</button>`,
     )
     .join('')
   $('#people').innerHTML = pair
@@ -283,9 +516,10 @@ function updatePanel() {
    ${link ? secondary('follow', 'Follow ' + esc(link.a.name) + ' → ' + esc(link.b.name) + ' · F' + (link.b.level + 1), 'layers') : ''}
    ${sessions.length ? secondary('desks', 'Assign desks', 'layers') : ''}
    ${child ? secondary('handoff', 'Illustrate parent link') : ''}
-   <p>${esc(notice || (waiting ? 'A session needs you. Respond in its original app.' : sessions.length ? 'Questions and approvals stay in the original app.' : 'Connect Claude Code or Codex in the classic office, then start a session in your usual app.'))}</p>
-   <a class="secondary" href="index.html">Classic office ${icon('arrow-up-right')}</a>`
+   <p>${esc(notice || (waiting ? 'A session needs you. Respond in its original app.' : sessions.length ? 'Questions and approvals stay in the original app.' : 'Connect Claude Code or Codex, then start a session in your usual app.'))}</p>
+   ${secondary('connect', 'Connect a host', 'monitor')}`
   }
+  showContext()
   controls()
   dirty = true
 }
@@ -324,7 +558,7 @@ const labelAt = (p) =>
   p?.name + (local && pair.filter((q) => q?.name === p?.name).length > 1 ? ' · ' + p.desk : '')
 function bubbles() {
   const now = Date.now()
-  for (const [i, tag] of Array.from($$('.label')).entries()) {
+  for (const [i, tag] of Array.from($$('#labels .label')).entries()) {
     const p = pair[i]
     if (!p) continue
     const event = connections.find((e) => e.expires > now && (e.from === p.id || e.to === p.id))
@@ -425,6 +659,8 @@ function illustrate(scene) {
 }
 function pump() {
   if (
+    overview ||
+    selectedId ||
     !local ||
     liveReplay ||
     standup ||
@@ -451,13 +687,18 @@ function resume() {
 }
 async function poll() {
   try {
-    const [history, notes] = await Promise.all([
+    const [history, notes, links] = await Promise.all([
       api('events'),
       api('updates').catch(() => {
         notice = 'Local updates unavailable.'
         return updates
       }),
+      local ? api('return').catch(() => null) : null,
     ])
+    const nextReturn = new Set(links?.sessions ?? [])
+    const linkChange =
+      nextReturn.size !== returnable.size || [...nextReturn].some((id) => !returnable.has(id))
+    returnable = nextReturn
     const rows = observe(history)
       .sort((a, b) => b.at - a.at)
       .map((p) => {
@@ -465,6 +706,7 @@ async function poll() {
         return { ...p, name: character?.name || p.name }
       })
     const changed =
+      linkChange ||
       disconnected ||
       !loaded ||
       JSON.stringify(rows) !== JSON.stringify(sessions) ||
@@ -536,11 +778,15 @@ async function poll() {
       playing = false
       disconnected = true
       rebuild(true)
+      if (selectedId) camera(locate(selectedId)?.index ?? -1)
     }
   }
   setTimeout(poll, document.hidden ? 10000 : 2400)
 }
 function source(useLocal) {
+  overview = false
+  flight = null
+  selectedId = null
   connections = []
   local = useLocal
   standup = null
@@ -581,6 +827,10 @@ function draw(wall) {
   if (standup && !modal.open && options.motion && (standup.delay -= dt) <= 0) advance()
   const feed = isFeed()
   if (dirty) settle = wall + 1200
+  if (overview) {
+    if (dirty || flight || (!modal.open && options.motion)) drawBuilding(dt)
+    return
+  }
   if (wall > settle && (modal.open || !(feed ? options.motion : playing)) && !dirty) return
   const active = playing && !feed && !modal.open
   const { duration } = engine.sequence
@@ -622,7 +872,7 @@ function draw(wall) {
     quiet: !options.motion,
     director,
   })
-  const tags = $$('.label')
+  const tags = $$('#labels .label')
   const placed = []
   result.labels.forEach(({ left, top }, i) => {
     const tag = tags[i]
@@ -890,6 +1140,39 @@ function showSignals() {
 function handleAction(id) {
   const seq = engine.sequence
   switch (id) {
+    case 'building':
+      toggleBuilding()
+      break
+    case 'dismiss':
+      dismiss()
+      break
+    case 'returnHost':
+      returnHost()
+      break
+    case 'deskNotes': {
+      const n = locate(selectedId)?.seat
+      if (local && n) {
+        showUpdates(n === 1 ? 2 : 1, n)
+        $('#text').focus()
+      }
+      break
+    }
+    case 'connect':
+      connect()
+      break
+    case 'copyHooks': {
+      const el = $('#connectionText')
+      el.select()
+      navigator.clipboard
+        ?.writeText(el.value)
+        .then(() => {
+          el.nextElementSibling.textContent = 'Copied'
+        })
+        .catch(() => {
+          el.nextElementSibling.textContent = 'Select and copy manually'
+        })
+      break
+    }
     case 'nextFloor':
       changeFloor((level + 1) % floorCount())
       break
@@ -982,20 +1265,23 @@ function handleAction(id) {
       break
     case 'director': {
       const next = !director
-      camera(-1)
+      dismiss()
       direct(next)
       break
     }
     case 'in':
       direct(false)
-      engine.zoomBy(1.2)
+      zoom(1.2)
       break
     case 'out':
       direct(false)
-      engine.zoomBy(1 / 1.2)
+      zoom(1 / 1.2)
       break
     case 'reset':
-      camera(-1)
+      if (overview) {
+        flight = null
+        engine.building.reset()
+      } else dismiss()
       break
     case 'close':
       modal.close()
@@ -1020,7 +1306,9 @@ function bind() {
     if (button.id === 'light') light()
     if (button.id === 'more') more()
     if (button.id === 'local' || button.id === 'example') source(button.id === 'local')
-    if (data.person) camera(person === +data.person ? -1 : +data.person)
+    if (data.person) inspect(+data.person)
+    if (data.peer) enter(data.peer)
+    if (data.host) connect(data.host)
     if (data.clip === 'lift') exampleTrip()
     else if (data.clip) changeStory(data.clip, true)
     if (data.act) handleAction(data.act)
@@ -1088,8 +1376,8 @@ function bind() {
     moved = true
     if (pointers.size === 2) {
       const other = [...pointers.values()].find((v) => v !== p)
-      engine.zoomBy(Math.max(1, dist(q, other)) / Math.max(1, dist(p, other)))
-    } else (e.shiftKey ? engine.pan : engine.orbit)(q[0] - p[0], q[1] - p[1])
+      zoom(Math.max(1, dist(q, other)) / Math.max(1, dist(p, other)))
+    } else (e.shiftKey ? controller().pan : controller().orbit)(q[0] - p[0], q[1] - p[1])
     pointers.set(e.pointerId, q)
     dirty = true
   }
@@ -1098,26 +1386,35 @@ function bind() {
     pointers.delete(e.pointerId)
     if (moved) return
     const r = canvas.getBoundingClientRect()
-    const i = engine.pick(e.clientX - r.left, e.clientY - r.top)
-    camera(i === person ? -1 : i)
+    const i = controller().pick(e.clientX - r.left, e.clientY - r.top)
+    if (overview) {
+      if (i) {
+        const p = floor(i.level).people[i.index]
+        if (p) enter(p.id)
+        else changeFloor(i.level)
+      }
+    } else inspect(i)
   }
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault()
       direct(false)
-      engine.zoomBy(Math.exp(-e.deltaY * 0.0014))
+      zoom(Math.exp(-e.deltaY * 0.0014))
       dirty = true
     },
     { passive: false },
   )
   document.addEventListener('keydown', (e) => {
     if (modal.open) return
-    if (e.key === 'Escape') camera(-1)
+    if (e.key === 'Escape') {
+      if (overview) toggleBuilding()
+      else dismiss()
+    }
     if (e.target !== canvas) return
     const angles = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }
-    if (angles[e.key]) engine.orbit(...angles[e.key])
-    else if (['=', '+', '-'].includes(e.key)) engine.zoomBy(e.key === '-' ? 1 / 1.2 : 1.2)
+    if (angles[e.key]) controller().orbit(...angles[e.key])
+    else if (['=', '+', '-'].includes(e.key)) zoom(e.key === '-' ? 1 / 1.2 : 1.2)
     else return
     direct(false)
     e.preventDefault()
@@ -1147,6 +1444,8 @@ async function start() {
   setInterval(() => {
     const now = new Date()
     if (
+      overview ||
+      selectedId ||
       options.daily !== now.toTimeString().slice(0, 5) ||
       options.lastTour === now.toDateString() ||
       modal.open ||
