@@ -8,13 +8,14 @@ import { codexLabel, codexThread, showCodex, prepareChat, refreshCodex } from '.
 import { request } from './api.js'
 import { journal } from './journal.js'
 import { dress, roster } from './roster.js'
+import { boardSeats, seatNotes } from './board.js'
 import { connectionHint } from './hook-check.js'
 import { openConnections } from './connections.js'
 import { openLayout } from './layout-editor.js'
 
 import { locations, skies, climate, passingLight } from './climate.js'
 import { profile, relatedDesks } from './profile.js'
-import { buildOffice, transitions, recap, combine, exchange } from './work.js'
+import { buildOffice, transitions, recap, combine, exchange, validLink } from './work.js'
 import { rideSeconds, zoneNames } from './architect.js'
 import { esc, icon, secondary, range, display } from './studio-ui.js'
 import { bindPeek, usageText } from './peek.js'
@@ -242,6 +243,7 @@ function showContext() {
       canReturn: returnable.has(p.history?.at(-1)?.session),
       stage: local && story?.stages.get(p.id),
       writable: !project.hosted && writableBoard(p),
+      board,
       usage: !disconnected && local && usageText(usageFor(p), Date.now()),
     })
   } else {
@@ -642,7 +644,7 @@ function visibleLink() {
 }
 function rememberEvent(scene, building = office) {
   const now = Date.now()
-  const event = exchange(building, scene, now)
+  const event = exchange(building, scene, now, board)
   if (event) {
     const same = (e) =>
       (e.from === event.from && e.to === event.to) || (e.from === event.to && e.to === event.from)
@@ -755,6 +757,7 @@ function exampleTrip() {
     target: +b.id,
     kind: 'brief',
     source: 'Example briefing',
+    example: true,
     at: Date.now(),
   })
   connections = [link]
@@ -893,7 +896,7 @@ async function readActivity() {
     }
     if (scopeChanged) {
       directory.reset()
-      if (modal.open && $('.codex-target,.codex-list,#changes,#connections')) modal.close()
+      if (modal.open && $('.codex-target,.codex-list,#changes,#connections,#notes[data-board]')) modal.close()
       presented.clear()
       connections = []
       pending = []
@@ -929,13 +932,22 @@ async function readActivity() {
     sessions = rows
     historyLog = history
     updates = notes
+    if (changed) {
+      board = boardSeats(rows, history)
+      const valid = (link) => validLink(link, notes, board)
+      connections = connections.filter(valid)
+      pending = pending.filter(valid)
+    }
     if (changed && (savedTour || standup?.story)) {
       const retained = new Set([...history, ...notes].filter((e) => !e.branchChanged).map((e) => e.id))
       const expired = (tour) => tour?.rows.some((row) => row.ids?.some((id) => !retained.has(id)))
       if (expired(savedTour)) savedTour = null
       if (local && standup?.story && expired(standup)) resume()
     }
-    if (changed && modal.open && $('#notes')) $('#notes').innerHTML = updateList()
+    if (changed && modal.open && $('#notes')) {
+      const list = $('#notes')
+      list.innerHTML = updateList(list.boardScope)
+    }
     loaded = true
     disconnected = false
     if (local) {
@@ -1044,7 +1056,7 @@ function advance() {
     $('#observations').scrollIntoView({ block: 'nearest', behavior: options.motion ? 'smooth' : 'instant' })
 }
 function tour(highlights = false) {
-  const rows = highlights ? (savedTour?.rows ?? story.moments) : recap(office, updates, !local)
+  const rows = highlights ? (savedTour?.rows ?? story.moments) : recap(office, updates, !local, board)
   if (!rows.length || standup) return
   if (modal.open) modal.close()
   const restore = { level, overview, selectedId, view: engine.saveView() }
@@ -1213,16 +1225,29 @@ function assignDesks() {
 function writableBoard(item) {
   return !item.worktree || worktrees.some((t) => t.id === item.worktree && t.current)
 }
-function updateList() {
-  if (!updates.length) return '<li><p>No updates yet.</p></li>'
-  return updates
+function updateList(scope) {
+  const notes = scope ? seatNotes(updates, scope) : updates
+  if (!notes.length) return '<li><p>No updates yet.</p></li>'
+  return notes
     .slice()
     .reverse()
     .map(
       (u) =>
-        `<li class="note"><small>Desk ${u.seat}${u.to ? ' → ' + u.to : ''} · ${esc([u.worktreeLabel, stageLabel(u) || u.kind].filter(Boolean).join(' · '))} · ${clockText(u.at)}</small>${esc(u.text ?? '')}${u.to && !project.hosted && writableBoard(u) ? `<button class="reply" data-reply="${u.seat}" data-from="${u.to}">Reply</button>` : ''}</li>`,
+        `<li class="note"><small>Seat ${u.seat}${u.to ? ' → ' + u.to : ''} · ${esc([u.worktreeLabel, stageLabel(u) || u.kind].filter(Boolean).join(' · '))} · ${clockText(u.at)}</small>${esc(u.text ?? '')}${u.to && !scope && !project.hosted && writableBoard(u) ? `<button class="reply" data-reply="${u.seat}" data-from="${u.to}">Reply</button>` : ''}</li>`,
     )
     .join('')
+}
+function showBoardNotes() {
+  const spot = locate(selectedId)
+  if (!local || !spot) return
+  const { p } = spot
+  const scope = { worktree: p.worktree, seat: p.seat ?? spot.seat }
+  sheet(
+    'Board seat ' + scope.seat,
+    `<p>${esc(p.worktreeLabel || 'Current checkout')} · Anyone with access to this board can write under this number.</p>
+    <ol id="notes" data-board>${updateList(scope)}</ol>` + done,
+  )
+  $('#notes').boardScope = scope
 }
 function showUpdates(from = Math.min(50, floor().base + 1), to = from === 1 ? 2 : 1) {
   const list = updateList()
@@ -1236,9 +1261,9 @@ function showUpdates(from = Math.min(50, floor().base + 1), to = from === 1 ? 2 
     )
   sheet(
     'Local updates',
-    `<p>Notes stay on this machine. A recipient chooses when to read them.${worktrees.length > 1 ? ' New notes go to the current checkout only. Other boards are read-only here.' : ''}</p>
+    `<p>Use board seat numbers even when desks move. Notes stay on this machine.${worktrees.length > 1 ? ' New notes go to the current checkout only. Other boards are read-only here.' : ''}</p>
  <form id="message">
- <div class="duo"><label>From desk<input type="number" min="1" max="50" required id="from" value="${from}"></label><label>To desk<input type="number" min="1" max="50" required id="to" value="${to}"></label>
+ <div class="duo"><label>From seat<input type="number" min="1" max="50" required id="from" value="${from}"></label><label>To seat<input type="number" min="1" max="50" required id="to" value="${to}"></label>
  <label>Kind<select id="kind"><option value="request">Request</option><option value="reply">Reply</option></select></label></div>
  <input type="text" placeholder="Write a short note…" aria-label="Note" required maxlength="280" id="text">
  <small id="status" role="alert"></small><button class="primary" type="submit">Post locally</button></form>
@@ -1372,6 +1397,7 @@ function more() {
 }
 
 let historyLog = [],
+  board = boardSeats([]),
   review = { ids: [], at: 0 },
   book,
   journalView = 'all',
@@ -1552,9 +1578,12 @@ function handleAction(id) {
     case 'returnHost':
       returnHost()
       break
+    case 'boardNotes':
+      showBoardNotes()
+      break
     case 'deskNotes': {
       const m = locate(selectedId)
-      const n = m?.p.seat ?? m?.seat
+      const n = m && board.address(m.p, m.seat)
       if (local && n) {
         showUpdates(n === 1 ? 2 : 1, n)
         $('#text')?.focus()

@@ -1,3 +1,4 @@
+import { boardSeats, seatKey } from './board.js'
 import { minimumAbsence } from './arrival.js'
 import { hosts } from './core.js'
 import { stageLabel } from './review-stages.js'
@@ -7,7 +8,6 @@ export { stageLabel }
 const hour = 3_600_000
 const retention = 12 * hour
 const newest = (a, b) => b.at - a.at
-const seatKey = (row, seat = row.seat) => (row.worktree || '') + '/' + seat
 const speaker = (event) => event.agent || event.session
 
 // Extract a snapshot, never a reference to a mutable roster, board or journal.
@@ -73,35 +73,6 @@ function attention({ latest, people, office, offline }) {
   const priority = (row) => Number(row.kind === 'permission')
   needs.sort((a, b) => priority(b) - priority(a) || newest(a, b))
   return { needs, check: check.sort(newest) }
-}
-
-// A desk is a label on a single board, not an authenticated sender. Use the
-// entire retained log to detect a possible reassignment, even when the earlier
-// worker has left or a later occupant has already filled their profile trail.
-function deskOwners(events, people) {
-  const assignments = new Map()
-  for (const event of events) {
-    if (event.agent || !event.seat) continue
-    const key = seatKey(event)
-    if (!assignments.has(key)) assignments.set(key, new Map())
-    const workers = assignments.get(key)
-    if (!workers.has(event.session)) workers.set(event.session, event.at)
-  }
-  return (note) => {
-    if (note.branchChanged) return { superseded: true }
-    const workers = assignments.get(seatKey(note)) || []
-    const matches = []
-    for (const [id, first] of workers) {
-      if (first > note.at) return { superseded: true }
-      const p = people.get(id)
-      if (!p || p.seat !== note.seat || p.type === 'end' || p.worktree !== note.worktree) continue
-      const last = p.history?.at(-1)
-      if (last?.branchChanged) continue
-      if (last?.ticket && note.ticket && last.ticket !== note.ticket) return { superseded: true }
-      matches.push(p)
-    }
-    return { person: matches.length === 1 ? matches[0] : undefined }
-  }
 }
 
 function stageReports(ctx, owner) {
@@ -248,7 +219,7 @@ export function returnStory({
     offline,
     fresh: (row) => !reviewedIds.has(row.id) && (!knownAbsence || row.at >= awaySince),
   }
-  const owner = deskOwners(history, people)
+  const { resolve: owner } = boardSeats(sessions, history)
   const { stages, ready, blocked, changes } = stageReports(ctx, owner)
   const moments = selectMoments(ctx, owner, changes)
   const oldest = Math.min(history[0]?.at ?? Infinity, reports[0]?.at ?? Infinity)

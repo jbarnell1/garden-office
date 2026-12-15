@@ -4,6 +4,16 @@ Use this optional bulletin board when you want to tell the office something the 
 
 All notes are visible in the same local project. A seat is a label. Anyone with access to the project board can use any seat number and read every update. Garden Office does not wake an agent, inject text into a prompt, run instructions in a message, or send anything to a provider. A person or agent in an existing session must **choose to read the inbox**. Reading the result in that session places the returned text in that host's context under its usual rules.
 
+## Board seats and physical desks
+
+A seat number belongs to one checkout. Pinning a worker to another desk changes where you see them in the office. Keep using the original seat number for notes. In this example Ivy moved to **Desk 03** and still uses **Board seat 1**. The profile shows both numbers.
+
+![Ivy at desk three with a note from board seat one](screenshots/notes-pinned.webp)
+
+To illustrate a review, the studio checks for a single matching session on each side of the exchange. The same number in another worktree is a separate address. If two sessions share a seat on the same board, use **View board** in the profile to read the exchange without assigning it to either person. The read-only view follows incoming and outgoing notes for that seat. Previous branch activity stays in **History**.
+
+For predictable links, set a distinct [numbered seat](CONNECT.md#optional-numbered-seats) for each worker sharing a checkout. A worker at an automatic desk can display local desk notes when the number is unclaimed. A desk assignment alone cannot identify the speaker in a standup.
+
 ## Try it with two seats
 
 Run these commands from the Garden Office checkout with Node 20 or later. Replace `/path/to/project` with the exact folder you opened in the viewer. If that project is the checkout itself, use `--project .`. In an existing Claude Code or Codex session working in another folder, use the absolute path to the checkout's `observer/status.mjs` script. No separate sign-in is needed.

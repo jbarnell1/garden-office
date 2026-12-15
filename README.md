@@ -98,7 +98,7 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | [Plan ahead](PLAN-AHEAD.md) | Working draft for return standups, character details and host integrations |
 | [Connecting a project](docs/CONNECT.md) | Hook setup, compatibility, retention and removal |
 | [3D terminal shortcuts](docs/RETURN.md) | Returning to a Windows Terminal window or tmux pane |
-| [3D desk notes](docs/STATUS.md) | Reported checks, review stages and voluntary handoffs |
+| [3D desk notes](docs/STATUS.md) | Board seats, shared notes, reported checks and handoffs |
 | [Codex Desktop](docs/CODEX.md) | Recent chats, hook checks by worktree, shared usage and desktop shortcuts |
 | [Claude Code usage](docs/USAGE.md) | Optional context and shared five-hour limit readings |
 | [Desktop app](docs/DESKTOP.md) | Switch between projects and catch up on your return in the optional Electron shell |

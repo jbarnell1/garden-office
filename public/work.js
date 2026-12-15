@@ -1,3 +1,4 @@
+import { officeSeats } from './board.js'
 import { nameFloors } from './floor-names.js'
 import { stageLabel } from './review-stages.js'
 import { allocate, generate, capacityOf, dimensions, inferZone, sampleRoles } from './architect.js'
@@ -104,34 +105,34 @@ export function transitions(before, after, updates, previous, now = Date.now()) 
   const seen = new Set(previous.map((u) => u.id))
   const kinds = { review: 'review', deliver: 'deliver', brief: 'brief', request: 'visit', reply: 'visit' }
   for (const u of updates) {
-    if (!seen.has(u.id) && u.to && kinds[u.kind] && now - u.at < 30000)
+    if (!u.branchChanged && !seen.has(u.id) && u.to && kinds[u.kind] && now - u.at < 30000)
       scenes.push({
         kind: kinds[u.kind],
+        noteId: u.id,
         seat: u.seat,
         target: u.to,
         at: u.at,
         source: 'Local ' + u.kind,
         worktree: u.worktree,
+        ticket: u.ticket,
       })
   }
   return scenes
 }
 
-export function recap(office, updates, example) {
+export function recap(office, updates, example, board = officeSeats(office)) {
+  const latest = new Map()
+  if (!example)
+    for (const note of updates) {
+      if (stageLabel(note)) continue
+      const { person } = board.resolve(note)
+      if (person) latest.set(person.id, note)
+    }
   return office.floors.flatMap(({ base, people, plan }, level) =>
     people.flatMap((p, index) => {
       if (!p) return []
       const seat = base + index + 1
-      const note = example
-        ? null
-        : updates.findLast(
-            (u) =>
-              u.worktree === p.worktree &&
-              u.seat === p.seat &&
-              u.at >= p.history[0].at &&
-              !u.branchChanged &&
-              !stageLabel(u),
-          )
+      const note = latest.get(p.id)
       return [
         {
           level,
@@ -158,20 +159,18 @@ export function recap(office, updates, example) {
 }
 // A short-lived receipt is independent of the longer optional playback.
 // Pin the participant IDs now so a recycled desk cannot inherit a handoff.
-export function exchange(office, event, now = Date.now()) {
+export function exchange(office, event, now = Date.now(), board = officeSeats(office)) {
   if (event.finishedBetweenPolls) {
     // The child never occupied a desk. Only its parent needs a receipt.
     return { ...event, a: { name: event.finishedBetweenPolls }, received: now, expires: now + 9500 }
   }
-  // A board's seat numbers are local to its checkout. A manually moved
-  // worker may no longer occupy that numbered desk in a combined office.
+  // Host links already carry session IDs. Only the authored example uses
+  // physical desk numbers directly.
   const resolve = (number, id) => {
     if (!number) return office.assigned[id]
-    if (!event.worktree) return number
-    const matches = [...office.occupied].filter(
-      ([, p]) => p.worktree === event.worktree && p.seat === number && p.history?.[0]?.at <= event.at,
-    )
-    return matches.length === 1 ? matches[0][0] : undefined
+    if (event.example) return number
+    const { person } = board.resolve(event, number)
+    return person && office.assigned[person.id]
   }
   const seat = resolve(event.seat, event.from),
     target = resolve(event.target, event.to)
@@ -196,6 +195,18 @@ export function exchange(office, event, now = Date.now()) {
     expires: now + 9500,
   }
 }
+// A queued illustration may outlive its evidence, or a new observation may
+// reveal a seat collision. Keep host-only events separate from the board.
+export function validLink(link, notes, board) {
+  if (!link.noteId) return true
+  const note = notes.find((u) => u.id === link.noteId)
+  return (
+    !!note &&
+    board.resolve(note).person?.id === link.from &&
+    board.resolve(note, note.to).person?.id === link.to
+  )
+}
+
 export function combine(queue, event, now = Date.now()) {
   const relevant = queue.filter((e) => now - e.queued < 18000)
   const same = (e) =>

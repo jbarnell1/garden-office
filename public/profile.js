@@ -1,3 +1,4 @@
+import { officeSeats, seatNotes } from './board.js'
 import { eventLabel } from './journal.js'
 import { esc, icon } from './studio-ui.js'
 import { stageLabel } from './review-stages.js'
@@ -114,26 +115,27 @@ function links(input) {
   return peers.length ? `<div class="p-links">${peers.join('')}</div>` : ''
 }
 
-function deskNotes(p, updates, seat, now, writable) {
-  // A desk can be reused. Only show notes from the current observation window.
+const viewBoard = '<button data-act="boardNotes" aria-haspopup="dialog">View board</button>'
+function deskNotes(p, updates, desk, now, writable, board) {
+  const seat = board.address(p, desk)
+  if (!seat)
+    return `<div class="p-notes"><div class="between"><h2>Desk notes</h2>
+    ${viewBoard}</div>
+    <small>Board seat ${esc(p.seat ?? desk)} can’t be linked to just this worker.</small></div>`
+  const heading = seat === desk ? 'Desk notes' : 'Board seat ' + seat
+  // An automatic desk may display its own local board, but a numbered seat
+  // must also match the observation window of this particular session.
   const since = p.history?.[0]?.at ?? p.at
-  const notes = updates
-    .filter(
-      (u) =>
-        u.worktree === p.worktree &&
-        !u.branchChanged &&
-        !stageLabel(u) &&
-        (u.seat === seat || u.to === seat) &&
-        u.at >= since,
-    )
+  const notes = seatNotes(updates, { worktree: p.worktree, seat })
+    .filter((u) => !stageLabel(u) && (p.seat ? board.resolve(u, seat).person?.id === p.id : u.at >= since))
     .sort((a, b) => b.at - a.at)
     .slice(0, 2)
-  return `<div class="p-notes"><div class="between"><h2>Desk notes</h2>
-    ${writable ? '<button data-act="deskNotes" aria-haspopup="dialog">' + icon('pen-line', 14) + ' New note</button>' : ''}</div>
+  return `<div class="p-notes"><div class="between"><h2>${esc(heading)}</h2>
+    ${writable ? '<button data-act="deskNotes" aria-haspopup="dialog">' + icon('pen-line', 14) + ' New note</button>' : viewBoard}</div>
     ${
       notes
         .map((u) => {
-          const from = u.seat !== seat ? 'From desk ' + u.seat : u.to ? 'To desk ' + u.to : 'This desk'
+          const from = u.seat !== seat ? 'From seat ' + u.seat : u.to ? 'To seat ' + u.to : 'This seat'
           return `<blockquote><small>${esc(from)} ${stamp(u.at, now)}</small><span>${esc(u.text)}</span></blockquote>`
         })
         .join('') || '<small>No recent notes. Notes stay on this device.</small>'
@@ -174,6 +176,7 @@ export function profile({
   office,
   local,
   updates = [],
+  board,
   disconnected,
   now = Date.now(),
   desktopReturn = false,
@@ -232,6 +235,6 @@ export function profile({
     }
     ${links({ p, office, zone, local, disconnected })}
     ${local && p.worker ? '<button class="secondary" data-act="worker">' + icon('user-round', 15) + ' Edit character</button>' : ''}
-    ${story ? `<div class="p-paper"><h2>${icon('pin', 13)} Sample note</h2>${esc(story[5])}</div>` : deskNotes(p, updates, p.seat ?? desk, now, writable)}
+    ${story ? `<div class="p-paper"><h2>${icon('pin', 13)} Sample note</h2>${esc(story[5])}</div>` : deskNotes(p, updates, desk, now, writable, board ?? officeSeats(office))}
     </div>`
 }
