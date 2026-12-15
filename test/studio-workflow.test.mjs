@@ -97,6 +97,15 @@ test('the return interval is measured at arrival, separate from later foreground
   assert.equal(later.partial, false)
 })
 
+test('a quick project switch keeps the return cue quiet even with older reviews', () => {
+  const context = { notes: [note], now, reviewed: { at: now - 3600000, ids: [] } }
+  assert.ok(returnStory(context).invited)
+  const recent = returnWindow(now - minimumAbsence + 1, now)
+  assert.equal(returnStory({ ...context, ...recent }).invited, false)
+  assert.equal(returnStory({ ...context, ...returnWindow(now - minimumAbsence, now) }).invited, true)
+  assert.deepEqual(returnWindow(now + 1, now), returnWindow(undefined, now))
+})
+
 test('tour remains frozen across live events and uses identity for framing, with fixed camera in reduced motion', () => {
   const rows = [
     { ids: ['aaa'], text: '<untrusted>', name: 'Desk 1', personId: 'one' },

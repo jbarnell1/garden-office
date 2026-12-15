@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
+import { digest, isOpaque } from '../observer/events.mjs'
 
 // Session-only addresses. No history file, directory watching or background reads.
 export async function identifyFolder(path) {
@@ -15,8 +16,14 @@ const commonName = (name) => name.normalize('NFC').toLowerCase()
 export function projectShelf() {
   let entries = [],
     next = 0
-  function visit(folder) {
+  let scope
+  function visit(folder, now = Date.now()) {
     const previous = entries.find((e) => same(e.folder, folder))
+    const current = entries[0]
+    // Commit only after the new window loads. Canceled and failed switches
+    // must leave the current visit intact.
+    if (current) current.departure = scope && current !== previous ? { scope, at: now } : undefined
+    scope = undefined
     const name =
       basename(folder.root)
         .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/gu, '')
@@ -27,6 +34,19 @@ export function projectShelf() {
     while (others.some((e) => e.number === number)) number++
     const entry = previous ?? { key: randomUUID(), name, number, folder, art: next++ % 3 }
     entries = [entry, ...entries].slice(0, 6)
+  }
+  // A departure belongs to one studio visit and one set of linked checkouts.
+  // Consume it once, even if the user switches to Example or the scope changed.
+  function view(ids) {
+    const current = entries[0]
+    if (!current) return
+    const departure = current.departure
+    delete current.departure
+    scope =
+      Array.isArray(ids) && ids.length <= 50 && ids.every(isOpaque)
+        ? digest(...ids.slice().sort())
+        : undefined
+    if (scope && departure?.scope === scope) return departure.at
   }
   function list() {
     return entries.map(({ key, name, number, art }, i) => ({
@@ -57,5 +77,5 @@ export function projectShelf() {
     if (!same(folder, entry.folder)) throw new Error('This folder changed. Choose it again.')
     return folder
   }
-  return { visit, list, forget, reopen }
+  return { visit, view, list, forget, reopen }
 }

@@ -8,7 +8,7 @@ When I return to the office, I want to know **who needs me**, **what changed**, 
 | --- | --- | --- |
 | Available | A return standup for short breaks and a compact morning view when history is incomplete | One glance finds the open decision. Missing time is clear. |
 | Available | Character details, optional ticket keys and reported review stages, reliable jumps back to work | A person can identify the change and reach the right host without hunting through tabs. |
-| Available | [Project switching](docs/DESKTOP.md#switch-project-offices) in the desktop shell | The current project stays clear and switching stops the previous reader. |
+| Available | [Project switching](docs/DESKTOP.md#switch-project-offices) in the desktop shell | Switching stops the previous reader. Returning to the same set of checkouts can offer a short standup for activity while away. |
 | Next to test | Confirmed handoffs across projects | A person can follow work across projects without mixing identities or permissions. |
 | Hold | A messaging server, embedded terminal and full editor | Revisit only when a concrete task fails in the simpler design. |
 

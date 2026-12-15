@@ -73,6 +73,52 @@ test('same-name projects require a native location check and replacements invali
   assert.equal(await shelf.reopen(b.key), undefined)
 })
 
+test('return times stay private to the reopened project and its selected checkouts', async (t) => {
+  const make = await folders(t)
+  const one = await make('Juniper')
+  const two = await make('Birch')
+  const three = await make('Orchard')
+  const ids = ['a'.repeat(24), 'b'.repeat(24)]
+  const shelf = projectShelf()
+  const at = 1_800_000_000_000
+  shelf.visit(one)
+  assert.equal(shelf.view(ids), undefined)
+  shelf.visit(two, at)
+  assert.equal(shelf.view([]), undefined)
+  shelf.visit(three, at + 1)
+  assert.doesNotMatch(JSON.stringify(shelf.list()), /departure|scope|180000000000/)
+  shelf.visit(one)
+  assert.equal(shelf.view(ids.slice().reverse()), at)
+  assert.equal(shelf.view(ids), undefined)
+  shelf.visit(two)
+  assert.equal(shelf.view([]), at + 1)
+  shelf.visit(one)
+  assert.equal(shelf.view(ids.slice(1)), undefined)
+  assert.equal(shelf.view(ids), undefined)
+  shelf.visit(one)
+  assert.equal(shelf.view(ids), undefined)
+})
+
+test('forgetting, leaving Example and invalid checkout keys cannot produce a return', async (t) => {
+  const make = await folders(t)
+  const one = await make('Valley')
+  const two = await make('Ridge')
+  const shelf = projectShelf()
+  shelf.visit(one)
+  for (const scope of [null, 42, ['not a key'], Array(51).fill('a'.repeat(24))]) {
+    shelf.view([])
+    shelf.view(scope)
+    shelf.visit(two)
+    shelf.visit(one)
+    assert.equal(shelf.view(scope), undefined)
+    assert.equal(shelf.view([]), undefined)
+  }
+  shelf.visit(two)
+  assert.ok(shelf.forget(shelf.list()[1].key))
+  shelf.visit(one)
+  assert.equal(shelf.view([]), undefined)
+})
+
 test('only demo routes appear on Pages and project names are escaped', () => {
   const rows = demoOffices('#morning')
   assert.deepEqual(

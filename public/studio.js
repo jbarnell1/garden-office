@@ -17,7 +17,7 @@ import { buildOffice, transitions, recap, combine, exchange } from './work.js'
 import { rideSeconds, zoneNames } from './architect.js'
 import { esc, icon, secondary, range, display } from './studio-ui.js'
 import { bindPeek, usageText } from './peek.js'
-import { watchAbsence } from './arrival.js'
+import { returnWindow, watchAbsence } from './arrival.js'
 import { historyPanel } from './history-search.js'
 import { createChimes, chimeFor } from './chimes.js'
 import { returnStory, stageLabel } from './return-story.js'
@@ -117,13 +117,11 @@ const config = () => (local ? (prefs.studio ?? {}) : (options.example ?? {}))
 
 const chimes = createChimes()
 let presented = new Set(),
-  returnedAt = Date.now(),
+  arrival = returnWindow(),
   shownEvidence = []
 let peek,
   story,
   savedTour,
-  awaySince,
-  morning = false,
   worktrees = [],
   historyGap = false,
   desktop,
@@ -210,7 +208,7 @@ function canInspectGit(p) {
   return (
     local &&
     !disconnected &&
-    (project.git || (project.hosted && morning)) &&
+    (project.git || (project.hosted && arrival.morning)) &&
     (!p.worktree || worktrees.some((t) => t.id === p.worktree && !t.missing))
   )
 }
@@ -853,13 +851,21 @@ async function simulate(preview = false) {
     button.disabled = false
   }
 }
+const checkoutIds = (trees) => trees.map((tree) => tree.id).sort()
+async function desktopView() {
+  if (!project.explicit || project.simulation || !window.gardenDesktop?.officeView) return
+  try {
+    return await window.gardenDesktop.officeView(local ? checkoutIds(worktrees) : null)
+  } catch {
+    // Switching windows can close the bridge while a feed is in flight.
+  }
+}
 async function readActivity() {
   try {
     const [feed, links] = await Promise.all([api('activity'), local ? api('return').catch(() => null) : null])
     if (feed.simulation) {
       simCard(feed.simulation)
-      awaySince = feed.awaySince
-      morning = !!feed.awaySince
+      arrival = { awaySince: feed.awaySince, morning: !!feed.awaySince }
     }
     const desktopChanged = JSON.stringify(desktop) !== JSON.stringify(feed.desktop)
     desktop = feed.desktop
@@ -868,8 +874,15 @@ async function readActivity() {
     const notes = feed.notes ?? []
     const priorGap = historyGap
     historyGap = !feed.notes || !!feed.worktrees?.some((t) => t.missing)
-    const scopeChanged = JSON.stringify(worktrees) !== JSON.stringify(feed.worktrees ?? [])
-    worktrees = feed.worktrees ?? []
+    const nextTrees = feed.worktrees ?? []
+    const scopeChanged = JSON.stringify(worktrees) !== JSON.stringify(nextTrees)
+    const selectionChanged = scopeChanged && checkoutIds(worktrees).join() !== checkoutIds(nextTrees).join()
+    worktrees = nextTrees
+    if (!loaded || selectionChanged) {
+      const left = await desktopView()
+      if (left && local && !loaded) arrival = returnWindow(left, arrival.returnedAt)
+      if (loaded && !project.simulation) arrival = returnWindow()
+    }
     if (scopeChanged) {
       directory.reset()
       if (modal.open && $('.codex-target,.codex-list,#changes')) modal.close()
@@ -997,6 +1010,7 @@ function source(useLocal) {
   selectedId = null
   connections = []
   local = useLocal
+  if (loaded) desktopView()
   standup = null
   level = 0
   liveReplay = null
@@ -1365,7 +1379,7 @@ function briefing(refresh = false) {
       offline: disconnected,
       returnable,
       windows: project.windows,
-      morning,
+      morning: arrival.morning,
       canTour: !standup && !liveReplay && !disconnected && !!(story.moments.length || savedTour),
       savedTour,
     },
@@ -1386,8 +1400,7 @@ function refreshJournal() {
   book = journal(snapshot)
   story = returnStory({
     ...snapshot,
-    awaySince,
-    returnedAt: project.simulation ? Date.now() : returnedAt,
+    ...arrival,
     historyGap,
   })
   if (story.moments.every((row) => presented.has(row.id))) story.invited = false
@@ -1395,7 +1408,7 @@ function refreshJournal() {
     story.partial = true
     story.coverage = 'Some worktrees are unavailable'
   }
-  attentionRail(story, disconnected, morning, selectedId)
+  attentionRail(story, disconnected, arrival.morning, selectedId)
   if (modal.open && $('#journal')) showJournal(journalView, true)
   else if (modal.open && $('#briefing')) briefing(true)
 }
@@ -1912,9 +1925,7 @@ function bind() {
       () => local,
       (visit, switched) => {
         if (visit.awaySince || !switched) {
-          awaySince = visit.awaySince
-          morning = visit.morning
-          returnedAt = visit.returnedAt
+          arrival = visit
           presented.clear()
         }
         if (local)

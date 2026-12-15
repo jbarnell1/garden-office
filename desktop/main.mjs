@@ -56,6 +56,7 @@ function trusted(event) {
 
 ipcMain.handle('garden:glass', (event, on) => (trusted(event) ? setGlass(on) : false))
 ipcMain.handle('garden:choose', (event) => (trusted(event) ? chooseProject() : false))
+ipcMain.handle('garden:view', (event, ids) => (trusted(event) ? projects.view(ids) : undefined))
 ipcMain.handle('garden:projects', (event) => (trusted(event) ? projects.list() : []))
 ipcMain.handle('garden:forget', (event, key) => trusted(event) && !choosing && projects.forget(key))
 ipcMain.handle('garden:visit', (event, key) =>
@@ -161,8 +162,15 @@ async function openProject(options, folder) {
     })
     page.on('will-redirect', (event) => event.preventDefault())
     page.on('will-attach-webview', (event) => event.preventDefault())
+    function ready() {
+      page.send('garden:ready')
+      applyGlass()
+    }
+    page.on('did-navigate', () => {
+      if (active?.win === win) projects.view(null)
+    })
     page.on('did-finish-load', () => {
-      if (active?.win === win) applyGlass()
+      if (active?.win === win) ready()
     })
     await win.loadURL(server.url)
     if (quitting || win.isDestroyed()) return
@@ -170,7 +178,7 @@ async function openProject(options, folder) {
     if (folder) projects.visit(folder)
     active = { win, allows, resolveChat: server.resolveChat, saveGlass: server.saveGlass }
     requestedGlass = glass
-    applyGlass()
+    ready()
     win.show()
     previous?.destroy()
   } catch (error) {

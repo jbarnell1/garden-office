@@ -104,7 +104,7 @@ Try the [morning demo](https://jbarnell1.github.io/garden-office/#morning). Sele
 - **Check the morning.** After a known absence of at least twelve hours, the office flags partial history. Open the summary to see requests, reported reviews and blockers. **Copy as text** previews selected labels and ages. Ticket keys are optional. Note bodies stay out of the clipboard. Nothing posts to a team channel.
 - **Go deeper.** Open **History** and search by worker, ticket, checkout label or activity. **Review shown** acknowledges the matching conversations and notes in that snapshot. **Stops & handoffs** includes stopped turns and reported ends, which cannot establish success. **Recent activity** takes you to the short briefing.
 
-The viewer uses the most recent 12 hours with up to 600 signals and 120 notes. Busy offices may have less coverage. A local departure timestamp helps recognize a return in the same browser and origin. A new port, cleared storage or an expired review marker can leave the absence unknown. The office never assumes an empty history means the work succeeded.
+The viewer uses the most recent 12 hours with up to 600 signals and 120 notes. Busy offices may have less coverage. In a browser, a departure time stays with the same site and port. In the [desktop app](DESKTOP.md#switch-project-offices), the 3D studio can recognize a return after you work in another project during this run. A cleared shortcut, changed selection of linked checkouts or a fresh launch can leave the absence unknown. The office never assumes an empty history means the work succeeded.
 
 ![A two-part morning standup with a live approval still available](screenshots/morning.webp)
 
@@ -173,7 +173,7 @@ These are estimates. Git history misses work outside version control and cannot 
 
 - The viewer serves local assets on `127.0.0.1` under a random launch path. Keep the URL private. Do not publish the server through a tunnel.
 - Hooks receive host event payloads locally. They retain only allowed activity fields. They do not save prompt text, terminal commands, transcript paths, tool inputs or results. The UI requests up to 600 recent events within a 12-hour window. Old files are pruned on subsequent reads or writes.
-- The local project plan and seat preferences persist in the studios directory. Example layouts, lighting, playback and the 3D standup time use browser storage per project and origin. A new port or private desktop session resets those browser settings.
+- The local project plan, seat preferences, scenery, motion, quiet hours and 3D standup schedule persist in the studios directory. Browser storage keeps the example layout per project and origin. A new port or private desktop session resets that example layout.
 - Event data and classic studio preferences live in `~/.garden-office` by default. Set `GARDEN_OFFICE_HOME` consistently in both the viewer and the host to change it. **Settings → Clear local activity** clears that project’s observer logs, local updates, review markers and trend data. This also turns off trend collection. Up to 120 voluntary notes are retained for 12 hours and pruned on subsequent access. Character choices remain in the studios directory.
 - [Connection and removal instructions](CONNECT.md) cover setup and limitations. [Design notes](../PLAN.md) describe the boundaries and future work.
 

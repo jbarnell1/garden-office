@@ -24,6 +24,14 @@ Open the folder menu beside **Garden Office** and select **Choose a folder**. Yo
 
 The menu keeps up to six projects opened during this run. The pictures are illustrations of fictional offices. Select a shortcut to return, or use **×** to forget it without touching the project or its preferences. If two folders have the same name, a native confirmation shows the location before opening. If a folder was moved or replaced, choose it again. Quitting the app clears the shortcuts.
 
+### Pick up where you left off
+
+Leave **Local sessions** in the 3D studio to work in another project. If you return after five minutes, a new desk note or a completed helper can light up **Standup**. Choose it to see the changes one at a time. After twelve hours away, **Morning check** flags missing history. The return standup waits for you to start it.
+
+![A fictional project return with one caption and a partial history reminder](screenshots/return.webp)
+
+The app keeps a departure time and a fingerprint of the selected worktrees in memory with each shortcut. It checks retained activity only when you reopen that project. A quick switch stays quiet. Leaving from **Example** or **Classic office** skips this marker. Changing which checkouts are connected invalidates it. Forgetting a shortcut or quitting clears it. Live requests and your separate review history still apply.
+
 ## Return to Codex
 
 The optional [Codex reader](CODEX.md) works in the desktop shell too. Use a trusted absolute path to the native Codex executable. For example, in PowerShell verify the path printed on the second line before launching.
@@ -48,7 +56,7 @@ On macOS, choose **Motion and display → Translucent edges** or **View → Tran
 
 Each project opens in an isolated in-memory browser partition with cache disabled. Browser storage does not carry over when switching projects. The local server saves the project’s layout, characters, scenery, motion choices, quiet hours and standup settings separately on disk. The 3D and classic views keep their own display choices and share the Mac window material. The shell limits page requests to the local launch URL and its resources, blocks downloads and child windows, and permits clipboard writes for copying text from the viewer. It does not expose the filesystem or agent controls to the page. The native process holds the folder paths in memory. On opening the project menu, the page receives folder names, random shortcut keys and display information. A page cannot supply a filesystem path to open. A Codex return follows the same pattern. The renderer passes a project-scoped session key. Only the main process resolves and [opens the verified destination](https://www.electronjs.org/docs/latest/tutorial/security#15-do-not-use-shellopenexternal-with-untrusted-content). The page cannot supply a URL to open.
 
-The main entry is an ES module. The [sandboxed preload](https://www.electronjs.org/docs/latest/tutorial/esm#sandboxed-preload-scripts-cant-use-esm-imports) is deliberately a plain script. It exposes the platform, native folder picker and material toggle through `window.gardenDesktop`.
+The main entry is an ES module. The [sandboxed preload](https://www.electronjs.org/docs/latest/tutorial/esm#sandboxed-preload-scripts-cant-use-esm-imports) is deliberately a plain script. It exposes the platform, project shortcuts, local view registration, verified chat return and material toggle through `window.gardenDesktop`.
 
 ## Verify
 

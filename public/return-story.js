@@ -228,6 +228,7 @@ export function returnStory({
   offline = false,
   historyGap = false,
   awaySince,
+  quickReturn = false,
   now = Date.now(),
   returnedAt = now,
 }) {
@@ -268,6 +269,7 @@ export function returnStory({
         : 'Recent activity'
   const invited =
     !offline &&
+    !quickReturn &&
     moments.some((row) => row.at <= returnedAt) &&
     (knownAbsence ? returnedAt - awaySince >= minimumAbsence : reopened)
   return {

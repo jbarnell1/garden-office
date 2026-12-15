@@ -3,9 +3,10 @@
 export const minimumAbsence = 5 * 60_000
 export function returnWindow(left, returnedAt = Date.now()) {
   const duration = returnedAt - left
-  return Number.isFinite(left) && left > 0 && duration >= minimumAbsence
-    ? { awaySince: left, returnedAt, morning: duration >= 12 * 3600_000 }
-    : { returnedAt, morning: false }
+  if (!Number.isFinite(left) || left <= 0 || duration < 0) return { returnedAt, morning: false }
+  // An observed short absence takes precedence over older review history.
+  if (duration < minimumAbsence) return { returnedAt, morning: false, quickReturn: true }
+  return { awaySince: left, returnedAt, morning: duration >= 12 * 3600_000 }
 }
 
 export function watchAbsence(key, active, receive) {

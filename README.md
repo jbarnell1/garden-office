@@ -101,7 +101,7 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | [3D desk notes](docs/STATUS.md) | Reported checks, review stages and voluntary handoffs |
 | [Codex Desktop](docs/CODEX.md) | Recent chats, hook review, shared usage and desktop shortcuts |
 | [Claude Code usage](docs/USAGE.md) | Optional context and shared five-hour limit readings |
-| [Desktop app](docs/DESKTOP.md) | Switch between recently opened project offices in the optional Electron shell |
+| [Desktop app](docs/DESKTOP.md) | Switch between projects and catch up on your return in the optional Electron shell |
 | [Landscapes](docs/LANDSCAPES.md) | The coastal artwork, weather and lighting |
 
 ## Development
