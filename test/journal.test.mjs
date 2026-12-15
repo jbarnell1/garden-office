@@ -150,6 +150,50 @@ test('review snapshots are bounded, scoped, durable and never swallow a racing s
   })
   assert.deepEqual((await read()).reviewed.ids, [])
 })
+test('linked worktrees keep their own character slots and avoid switching desks between polls', () => {
+  const id = 'deadbeef'.repeat(3)
+  const a = { session: 'base', seat: 2, type: 'read', host: 'codex', at: now }
+  const b = { ...a, session: 'peer', worktree: id, linked: true, worktreeLabel: 'Worktree 1', at: now + 1 }
+  const cast = {
+    seat2: { name: 'Reed', role: 'Writer', sprite: 3 },
+    [id + ':seat2']: { name: 'Alice', role: 'Editor', sprite: 5 },
+    'bad:seat2': { name: 'Hidden', role: 'Reviewer', sprite: 0 },
+  }
+  const prefs = filterPrefs({ studio: { cast } })
+  assert.equal(Object.keys(prefs.studio.cast).length, 2)
+  const first = roster([a, b], prefs, now + 1)
+  assert.deepEqual(
+    first.map((p) => p.name),
+    ['Alice', 'Reed'],
+  )
+  const before = buildOffice('garden', {}, first, now + 1)
+  const next = roster([a, b, { ...a, at: now + 2 }], prefs, now + 2)
+  const after = buildOffice('garden', before.settings, next, now + 2)
+  assert.deepEqual(before.assigned, after.assigned)
+  assert.equal(after.occupied.get(2).name, 'Alice')
+  const pinned = buildOffice('garden', { ...before.settings, pins: { 2: 'base' } }, next, now + 2)
+  assert.equal(pinned.occupied.get(2).name, 'Reed')
+  assert.equal(
+    roster([{ ...b, session: 'new', worktreeLabel: 'Worktree 2' }], prefs, now + 3)[0].name,
+    'Alice',
+  )
+  const legacy = filterPrefs({ studio: { cast: { seat2: cast.seat2 } } })
+  assert.notEqual(roster([b], legacy, now + 2)[0].name, 'Reed')
+  const automatic = roster(
+    [
+      { ...a, seat: undefined },
+      { ...b, seat: undefined },
+    ],
+    prefs,
+    now + 2,
+  )
+  assert.deepEqual(
+    automatic.map((p) => p.worker),
+    [id + ':codex1', 'codex1'],
+  )
+  assert.notEqual(automatic[0].name, automatic[1].name)
+})
+
 test('two fast siblings keep different characters within their shared timeline', () => {
   const { sessions } = collect([
     ['start', 'p'],

@@ -10,7 +10,10 @@ export function roster(events, prefs, now = Date.now()) {
   for (const event of events) {
     const p = byId.get(event.agent || event.session)
     if (!p) continue
-    const prefix = p.seat ? 'seat' : p.host + (p.parent ? 'Child' : '')
+    // Current-project keys predate worktree support. Keep them intact and
+    // scope linked characters by opaque checkout ID, never its display order.
+    const tree = p.linked && /^[0-9a-f]{24}$/.test(p.worktree) ? p.worktree : undefined
+    const prefix = (tree ? tree + ':' : '') + (p.seat ? 'seat' : p.host + (p.parent ? 'Child' : ''))
     let worker = p.worker
     if (!worker || (!p.parent && slots.get(worker)?.id !== p.id)) {
       let index = p.seat || 1
@@ -22,12 +25,15 @@ export function roster(events, prefs, now = Date.now()) {
       worker = prefix + index
       p.worker = worker
       const n = p.seat ? index - 1 : (index - 1) * 4 + (p.host === 'codex' ? 1 : 0) + (p.parent ? 2 : 0)
-      const character = prefs.studio?.cast?.[worker] ?? prefs.custom?.[p.seat ? 'seat' + (p.seat - 1) : p.id]
-      p.name =
-        character?.name ||
-        (n < names.length ? names[n] : names[n % names.length] + ' ' + (Math.floor(n / names.length) + 1))
+      const character =
+        prefs.studio?.cast?.[worker] ??
+        (!tree ? prefs.custom?.[p.seat ? 'seat' + (p.seat - 1) : p.id] : undefined)
+      const offset = tree ? 1 + (parseInt(tree.slice(0, 6), 16) % (names.length - 1)) : 0
+      const name = names[(n + offset) % names.length]
+      p.name = character?.name || (n < names.length ? name : name + ' ' + (Math.floor(n / names.length) + 1))
       p.sprite =
-        character?.sprite ?? (p.seat ? n : index - 1 + (p.host === 'codex' ? 1 : 0) + (p.parent ? 2 : 0)) % 6
+        character?.sprite ??
+        (offset + (p.seat ? n : index - 1 + (p.host === 'codex' ? 1 : 0) + (p.parent ? 2 : 0))) % 6
       p.role = character?.role || (p.parent ? 'Subagent' : p.seat ? 'Seat ' + p.seat : 'Session')
     }
     slots.set(worker, { id: p.id, until: event.at + ({ end: 0, idle: 120000 }[event.type] ?? 300000) })

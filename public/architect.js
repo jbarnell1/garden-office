@@ -40,6 +40,9 @@ export function allocate(sessions, previous = {}, capacity = 4, now = Date.now()
     const p = active.find((v) => v.id === id)
     if (p) take(p, +number, true)
   }
+  // A numbered host seat is local to a checkout. If two sessions request
+  // the same number, keep its existing occupant across changing signal order.
+  for (const p of active) if (p.seat && previous[p.id] === p.seat) take(p, p.seat, true)
   for (const p of active) take(p, p.seat, true)
   for (const p of active) take(p, previous[p.id])
   for (const p of [...active].sort((a, b) => Number(!!a.parent) - Number(!!b.parent) || a.at - b.at)) {

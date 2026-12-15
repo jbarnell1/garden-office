@@ -1458,7 +1458,7 @@ function editWorker() {
   sheet(
     'Worker identity',
     `<form id="worker">
-  <p>${esc(labelText)} · This project reuses this character for the next session in this slot. Only the appearance and labels carry over.</p>
+  <p>${esc([p.worktreeLabel, labelText].filter(Boolean).join(' · '))} · This character stays with this checkout’s slot. Only the appearance and labels carry over.</p>
   <label>Name<input type="text" name="nickname" maxlength="20" value="${esc(p.name)}" required></label>
   <label>Role<input type="text" name="role" maxlength="34" placeholder="${esc(p.role)}" value="${esc(current?.role || '')}"></label>
   <div class="cast-options">${engine.castPortraits.map((src, i) => `<label><input type="radio" name="look" aria-label="Appearance ${i + 1}" value="${i}" ${p.sprite === i ? 'checked' : ''}><img alt="" src="${src}"></label>`).join('')}</div>

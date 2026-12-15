@@ -175,6 +175,8 @@ test('only approved checkouts share the studio, with distinct workers, boards an
   assert.equal(new Set(selected.events.map((event) => event.session)).size, 3)
   const group = selected.events.filter((e) => e.worktree === id)
   assert.equal(group.length, 3)
+  assert.ok(group.every((e) => e.linked))
+  assert.equal(selected.events.find((e) => e.worktree !== id).linked, undefined)
   assert.deepEqual(Object.keys(selected.metrics), [group[0].session])
   assert.equal(selected.metrics[group[0].session].contextLeft, 37)
   assert.equal(group.find((e) => e.agent).parent, group[0].session)

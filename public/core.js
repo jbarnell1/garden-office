@@ -161,6 +161,7 @@ export function observe(events, now = Date.now()) {
       model: event.model || prev?.model,
       // Decorations are snapshots from the observer. A branch switch must clear the old ticket.
       ...(event.worktree && { worktree: event.worktree, worktreeLabel: event.worktreeLabel }),
+      ...(event.linked && event.worktree && { linked: true }),
       ...(event.ticket && state !== 'stale' && { ticket: event.ticket }),
       type: state,
       at: event.at,
