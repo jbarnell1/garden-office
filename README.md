@@ -2,9 +2,9 @@
 
 A local, illustrated office for **Claude Code** and **OpenAI Codex**. See who’s working, follow a subagent back to its parent and find sessions that may need you. Keep prompts and permissions in the apps where you already work.
 
-**Atelier 3D prototype** · This branch opens a real-time, two-person studio. The [main branch](https://github.com/jbarnell1/garden-office) keeps the illustrated release.
+**Atelier 3D prototype** · This branch opens a real-time office with a garden studio and a planning loft. The [main branch](https://github.com/jbarnell1/garden-office) keeps the illustrated release.
 
-![Maya and Theo reviewing a plan in the winter studio](docs/atelier-preview.png)
+![Maya and Theo reviewing a plan at golden hour](docs/atelier-preview.png)
 
 ## Take a tour
 
@@ -16,13 +16,16 @@ cd garden-office
 node server.mjs
 ```
 
-Open the private address printed in your terminal. The example opens **Canopy**, a fictional project with Maya and Theo. The studio needs WebGL 2. Use the **Classic office** link if your browser cannot render 3D. The example needs no credentials or model calls. Stop the viewer with Ctrl+C. Use `--port 0` to request a free port if 4173 is busy.
+Open the private address printed in your terminal. The example opens **Canopy**, a fictional project with Maya, Theo, Iris and Ben. The studio needs WebGL 2. Use the **Classic office** link if your browser cannot render 3D. The example needs no credentials or model calls. Stop the viewer with Ctrl+C. Use `--port 0` to request a free port if 4173 is busy.
 
 1. Choose **Peer review** and turn on **Follow the scene** using the focus icon next to the zoom controls. The camera moves closer as the pair meet, then pulls back. Click a name tag to stay with one person instead.
 2. Drag to orbit, Shift-drag to pan, scroll or pinch to zoom, and press Escape to reset. With the canvas focused, use the arrow keys and + or −.
 3. Play **Desk visit** or **Coffee break**. Pause, scrub the timeline, skip to the next part or compare motions at half speed.
-4. Open **Layout** to resize the floor, shift Maya’s desk, or remove the central planter or glass study. Applying changes recalculates routes and restarts the scene. The room has a fixed two-seat layout with adjustable dimensions. Generated 3D floors are future work.
+4. Open **Layout** to resize the floor, shift Maya’s desk, or remove the central planter or glass study. Applying changes recalculates routes and restarts the scene. Each floor keeps its own settings.
 5. Select the clock to change the light and the scenery outside. Auto follows the local calendar in the northern hemisphere. The motion menu controls weather particles, name tags, looping and camera easing.
+6. Click the arrow beside **Garden studio** to visit Iris and Ben’s **Planning loft**. Try **Design huddle** at the pinboard and **Model review** at the table. Click the floor number for a directory.
+
+![Spring sunset in the planning loft](docs/planning-loft.png)
 
 ## Classic office
 
@@ -46,7 +49,7 @@ node server.mjs --project "/path/to/your/project"
 
 Open **Classic office** and choose **Connect sessions** to review the proposed background hooks. Follow [the connection guide](docs/CONNECT.md) to merge them with existing settings, verify support, or remove them. The viewer does not modify those files. Use one instance per project or the [optional Electron desktop shell](docs/DESKTOP.md) to switch folders. Each coworker runs an independent copy.
 
-In **Local sessions**, choose an observed session for each of the two desks. The 3D cast represents the selected seats. The viewer displays host activity and model names when available. **Illustrate parent link** appears only when the selected sessions have a reported parent–child relationship. It plays a staged visit. The viewer has no transcript or knowledge of the conversation. **Return to live view** restores current activity.
+In **Local sessions**, the first two floors accommodate four observed sessions. Extra pairs get additional floors, alternating the garden and loft designs. Each floor has two desks. Use the floor directory to find people and waiting signals. Use desk selectors to reassign sessions. The four character designs repeat across floors. The viewer displays host activity and model names when available. **Illustrate parent link** appears only when the selected sessions have a reported parent–child relationship. It plays a staged visit. The viewer has no transcript or knowledge of the conversation. **Return to live view** restores current activity.
 
 The following features are in the classic office.
 
@@ -87,7 +90,7 @@ npm install --no-save --package-lock=false --ignore-scripts three@0.180.0 esbuil
 node scripts/vendor-three.mjs
 ```
 
-The floor plan and walking paths live in [blocking.js](public/blocking.js). [scene.js](public/scene.js) handles lighting, camera and playback. The room, furnishings, plants and articulated characters are built from geometry in the repository. The 3D tests cover all 8,736 layout and scene combinations for route clearance against static obstacles.
+The floor plan and walking paths live in [blocking.js](public/blocking.js). [scene.js](public/scene.js) handles lighting, camera and playback. The room, furnishings, plants and articulated characters are built from geometry in the repository. The 3D tests cover all 20,384 layout and scene combinations for route clearance against static obstacles.
 
 ## License and art
 

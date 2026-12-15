@@ -764,3 +764,64 @@ select {
 #people .ask .pip {
   background: #db8c38;
 }
+#levels {
+  display: flex;
+  gap: 5px;
+  min-height: 22px;
+  margin: 0 0 3px;
+  color: #527860;
+}
+#levels .eyebrow {
+  margin: 0;
+}
+#levels svg {
+  width: 14px;
+}
+.floorControls {
+  display: flex;
+  gap: 1px;
+  align-items: center;
+}
+.floorControls button {
+  min-width: 28px;
+  min-height: 32px;
+}
+.floorControls button:not(#more) {
+  background: #f3f3eb;
+}
+.floorControls button:hover {
+  background: #e4eddf;
+}
+#studioName {
+  font-size: clamp(22px, 1.85vw, 28px);
+  white-space: nowrap;
+}
+#sheet {
+  max-height: 84dvh;
+}
+#contents .clip small {
+  display: block;
+}
+#contents .clip div {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  #studioName {
+    font-size: 21px;
+  }
+}
+@media (max-width: 355px) {
+  .floorControls button {
+    min-width: 24px;
+  }
+  #studioName {
+    font-size: 19px;
+  }
+}
+#levels.attention:before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #df8d45;
+}

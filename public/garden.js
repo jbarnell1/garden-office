@@ -18,6 +18,29 @@ function batch(root, exterior = false) {
     g.deleteAttribute('uv')
     buckets[leaves ? 1 : 0].push(g.index ? g.toNonIndexed() : g)
   }
+  // Sweep a tapered profile along each limb. Every fork begins on the parent
+  // curve, slightly inside the bark, with its tangent inherited from the trunk.
+  function bough(points, base, tip, tone, segments = 12) {
+    const curve = new T.CatmullRomCurve3(points)
+    const sides = base > 0.035 ? 12 : 7
+    const g = new T.TubeGeometry(curve, segments, 1, sides, false)
+    const pos = g.getAttribute('position'),
+      normal = g.getAttribute('normal')
+    const axis = V(),
+      v = V()
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments
+      curve.getPointAt(t, axis)
+      const radius = tip + (base - tip) * Math.pow(1 - t, 1.24)
+      for (let j = 0; j <= sides; j++) {
+        const k = i * (sides + 1) + j
+        v.fromBufferAttribute(normal, k).multiplyScalar(radius).add(axis)
+        pos.setXYZ(k, v.x, v.y, v.z)
+      }
+    }
+    geo(g, tone)
+    return curve
+  }
   function stick(a, b, r, R, color) {
     const d = b.clone().sub(a)
     const g = new T.CylinderGeometry(R, r, d.length(), 7, 1, true)
@@ -70,7 +93,7 @@ function batch(root, exterior = false) {
         colors.push(col.r * brightness, col.g * brightness, col.b * brightness)
       }
     }
-    const n = exterior ? 2 : 6
+    const n = exterior ? 4 : 8
     let center = o,
       left = o,
       right = o
@@ -117,14 +140,14 @@ function batch(root, exterior = false) {
       root.add(obj)
     })
   }
-  return { geo, stick, blade, pot, box, finish }
+  return { geo, bough, stick, blade, pot, box, finish }
 }
 
 export function growInside(plan) {
   const root = new T.Group()
   const w = plan.width / 2,
     d = plan.depth / 2
-  const { blade, geo, stick, box, pot, finish } = batch(root)
+  const { blade, geo, bough, stick, box, pot, finish } = batch(root)
   const rnd = noise(674)
   const greens = [0x789b4f, 0x5a783d, 0x759450, 0x92b658, 0x44795a, 0xa6be63]
   const pick = (arr) => arr[Math.floor(rnd() * arr.length)]
@@ -157,7 +180,7 @@ export function growInside(plan) {
   }
   palm(-w + 0.72, d - 0.66, 1.15)
   palm(w - 0.6, -d + 0.63, 0.91)
-  if (plan.garden) {
+  if (plan.garden && !plan.floor) {
     const [x, z] = plan.bed
     geo(new T.CylinderGeometry(0.73, 0.7, 0.32, 54).translate(x, 0.16, z), 0xe3bc9a)
     geo(new T.CylinderGeometry(0.75, 0.75, 0.06, 54).translate(x, 0.328, z), 0xfce3c7)
@@ -165,34 +188,114 @@ export function growInside(plan) {
     const a = V(x, 0.34, z),
       b = V(x - 0.105, 0.92, z + 0.06),
       c = V(x + 0.07, 1.43, z - 0.02)
-    stick(a, b, 0.1, 0.07, 0x836344)
-    stick(b, c, 0.075, 0.05, 0x806243)
-    for (let i = 0; i < 9; i++) {
+    const canopy = new T.Group()
+    canopy.name = 'Citrus canopy'
+    root.add(canopy)
+    const tree = batch(canopy)
+    const trunk = tree.bough(
+      [a, b, c, V(x + 0.035, 1.84, z + 0.021), V(x - 0.024, 2.23, z)],
+      0.112,
+      0.012,
+      0x87634a,
+      28,
+    )
+    // Fluted planter, a ring of brass, and moss around the exposed roots.
+    for (let j = 0; j < 96; j++) {
+      const u = (j * Math.PI) / 48
+      const dx = Math.cos(u),
+        dz = Math.sin(u)
+      stick(
+        V(x + 0.698 * dx, 0.025, z + 0.698 * dz),
+        V(x + 0.728 * dx, 0.305, z + 0.728 * dz),
+        0.018,
+        0.018,
+        0xe6bf9f,
+      )
+    }
+    geo(new T.TorusGeometry(0.735, 0.009, 8, 96).rotateX(Math.PI / 2).translate(x, 0.293, z), 0xb68b50)
+    for (let j = 0; j < 8; j++) {
+      const u = (j * Math.PI) / 4
+      bough(
+        [
+          V(x - 0.02, 0.57, z),
+          V(x + Math.cos(u) * 0.115, 0.397, z + Math.sin(u) * 0.115),
+          V(x + Math.cos(u) * 0.38, 0.356, z + Math.sin(u) * 0.38),
+        ],
+        0.042,
+        0.003,
+        0x87634a,
+        7,
+      )
+    }
+    const accents = noise(419)
+    for (let j = 0; j < 85; j++) {
+      const u = j * 2.4,
+        r = 0.54 * Math.sqrt(accents()),
+        s = 0.068 + accents() * 0.064
+      geo(
+        new T.SphereGeometry(s, 9, 6)
+          .scale(1.04, 0.41, 1)
+          .translate(x + r * Math.cos(u), 0.369, z + r * Math.sin(u)),
+        [0x96a052, 0x858c48, 0xbaa87c, 0x747a34][j % 4],
+      )
+    }
+    for (let i = 0; i < 11; i++) {
       const az = i * 2.4,
-        L = 0.31 + 0.33 * rnd()
-      const start = i < 4 ? b : c
-      const p = V(x + Math.cos(az) * L, 1.44 + i * 0.095, z + Math.sin(az) * L)
-      const m = start.clone().lerp(p, 0.52)
-      m.y += 0.14
-      stick(start, m, 0.036, 0.023, 0x886849)
-      stick(m, p, 0.024, 0.014, 0x886849)
+        L = (0.4 + 0.29 * rnd()) * (1 - 0.37 * (i / 11) ** 3)
+      const start = trunk.getPointAt(0.24 + i * 0.062)
+      const p = V(x + Math.cos(az) * L, 1.42 + i * 0.086, z + Math.sin(az) * L)
+      const side = V(-Math.sin(az), 0, Math.cos(az))
+      const limb = tree.bough(
+        [
+          start,
+          start
+            .clone()
+            .lerp(p, 0.22)
+            .add(V(0, 0.1, 0)),
+          start.clone().lerp(p, 0.67).addScaledVector(side, 0.07),
+          p,
+        ],
+        0.043 - i * 0.0018,
+        0.003,
+        0x896348,
+      )
       for (let j = 0; j < 6; j++) {
-        const v = p.clone().add(V((rnd() - 0.5) * 0.67, 0.29 * rnd(), (rnd() - 0.5) * 0.67))
-        stick(p, v, 0.012, 0.0038, 0x7c6d40)
-        for (let k = 0; k < 19; k++) {
-          const f = v.clone().lerp(p, rnd() * 0.8)
-          f.y += rnd() * 0.18
-          blade(
+        const base = limb.getPointAt(0.39 + j * 0.11)
+        const v = p.clone().add(V((rnd() - 0.5) * 0.63, 0.105 + 0.18 * rnd(), (rnd() - 0.5) * 0.61))
+        const twig = tree.bough(
+          [base, base.clone().lerp(v, 0.58).addScaledVector(side, 0.035), v],
+          0.013,
+          0.0015,
+          0x826b3b,
+          6,
+        )
+        if ((i + j) % 3 === 0) {
+          const f = twig.getPointAt(0.76)
+          tree.stick(f, f.clone().add(V(0, -0.061, 0)), 0.003, 0.002, 0x668034)
+          tree.geo(
+            new T.SphereGeometry(0.048, 14, 10).scale(1, 0.94, 1).translate(f.x, f.y - 0.095, f.z),
+            j % 2 ? 0xffaf39 : 0xf38a26,
+          )
+        }
+        for (let k = 0; k < 16; k++) {
+          const f = twig.getPointAt(0.18 + rnd() * 0.82)
+          tree.blade(
             f,
             rnd() * 6.28,
-            0.08 + rnd() * 0.126,
-            rnd() * 0.16 - 0.042,
-            0.032 + rnd() * 0.026,
-            0.04,
+            0.089 + rnd() * 0.115,
+            rnd() * 0.11 - 0.036,
+            0.028 + rnd() * 0.019,
+            0.034,
             pick(greens),
           )
         }
       }
+    }
+    tree.finish()
+    for (const part of canopy.children) {
+      part.material.transparent = true
+      part.material.forceSinglePass = true
+      part.renderOrder = 1
     }
     for (let i = 0; i < 17; i++) {
       const az = i * 2.4,
@@ -265,7 +368,7 @@ export function outdoors(plan, season) {
   windowPane(-w, 0, 2 * d, Math.PI / 2)
   const rnd = noise(127)
   const cold = season === 'Winter'
-  const { geo, stick, blade, finish } = batch(root, true)
+  const { geo, bough, stick, blade, finish } = batch(root, true)
   const backdrop = new T.Mesh(
     new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ color: cold ? 0xc9d6e8 : 0xd9e9cc }),
@@ -279,76 +382,142 @@ export function outdoors(plan, season) {
     Winter: [0xf3faff],
   }
   const palette = leaves[season] || leaves.Summer
-  function branch(base, end, rad, n) {
-    const bark = cold ? 0x8c8186 : 0x826d54
-    stick(base, end, rad, rad * 0.56, bark)
-    if (cold && n > 0 && rad < 0.07)
-      stick(
-        base.clone().add(V(0, rad * 0.76, 0)),
-        end.clone().add(V(0, rad * 0.66, 0)),
-        rad * 0.54,
-        rad * 0.3,
-        0xffffff,
+  const foliage = noise(284)
+  const bark = cold ? 0x928280 : 0x8b7155
+  function deciduous(x, z) {
+    const h = 1.9 + 1.26 * rnd(),
+      sway = (rnd() - 0.5) * 0.7
+    const trunk = bough(
+      [
+        V(x, -1, z),
+        V(x + sway * 0.26, -0.25, z + 0.11),
+        V(x + sway, 0.47, z - 0.01),
+        V(x + sway * 0.9, h * 0.72, z + 0.05),
+        V(x + sway - 0.23, h + 0.62, z + 0.17),
+      ],
+      0.109,
+      0.002,
+      bark,
+      21,
+    )
+    for (let i = 0; i < 10; i++) {
+      const angle = i * 2.399 + rnd() * 0.54
+      const radial = V(Math.cos(angle), 0, Math.sin(angle)),
+        side = V(-radial.z, 0, radial.x)
+      const start = trunk.getPointAt(0.28 + i * 0.061)
+      const length = (0.68 + rnd() * 0.69) * (1 - 0.045 * i)
+      const at = (r, y, s) =>
+        start
+          .clone()
+          .addScaledVector(radial, r * length)
+          .addScaledVector(side, s)
+          .add(V(0, y, 0))
+      const limb = bough(
+        [start, at(0.21, 0.23, 0.04), at(0.62, 0.43, -0.052), at(0.88, 0.67, 0), at(1, 0.99, 0.025)],
+        0.046 - i * 0.0028,
+        0.0017,
+        bark,
+        12,
       )
-    if (n > 0) {
-      const count = n > 2 ? 5 : 3
-      for (let k = 0; k < count; k++) {
-        const a = k * 2.4 + rnd() * 2.3
-        const L = (0.12 + 0.32 * rnd()) * n
-        const point = end.clone().add(V(Math.cos(a) * L, (rnd() * 0.34 + 0.06) * n, Math.sin(a) * L))
-        branch(end, point, rad * (cold ? 0.46 : 0.51), n - 1)
-      }
-    } else if (!cold) {
-      for (let i = 0; i < 13; i++) {
-        const p = end.clone().add(V((rnd() - 0.5) * 0.48, rnd() * 0.16, (rnd() - 0.5) * 0.48))
-        blade(
-          p,
-          rnd() * 6.28,
-          0.16 + rnd() * 0.2,
-          rnd() * 0.15 - 0.055,
-          0.095,
-          0.05,
-          palette[Math.floor(rnd() * palette.length)],
+      for (let j = 0; j < 5; j++) {
+        const a = limb.getPointAt(0.29 + j * 0.135),
+          dir = j % 2 ? 1 : -1
+        const end = a
+          .clone()
+          .addScaledVector(side, dir * (0.21 + rnd() * 0.35))
+          .addScaledVector(radial, 0.18)
+          .add(V(0, 0.3 + rnd() * 0.47, 0))
+        const twig = bough(
+          [a, a.clone().lerp(end, 0.48).addScaledVector(radial, 0.095), end],
+          0.012,
+          0.0008,
+          bark,
+          5,
         )
+        if (cold) {
+          if (j % 2 === 0) {
+            const f = twig.getPointAt(0.5)
+            bough(
+              [
+                f,
+                f
+                  .clone()
+                  .lerp(end, 0.38)
+                  .addScaledVector(side, -0.068 * dir),
+                end.clone().addScaledVector(side, -0.21 * dir),
+              ],
+              0.005,
+              0.0006,
+              bark,
+              4,
+            )
+          }
+          continue
+        }
+        for (let k = 0; k < 20; k++) {
+          const p = twig.getPointAt(0.19 + foliage() * 0.81)
+          p.add(V((foliage() - 0.5) * 0.27, foliage() * 0.12, (foliage() - 0.5) * 0.27))
+          blade(
+            p,
+            foliage() * 6.28,
+            0.126 + foliage() * 0.16,
+            foliage() * 0.16 - 0.06,
+            0.048 + foliage() * 0.045,
+            0.057,
+            palette[Math.floor(foliage() * palette.length)],
+          )
+        }
       }
     }
   }
-  for (let i = 0; i < 14; i++) {
-    const x = i < 8 ? w - i * 1.85 - rnd() : -w - 0.75 - rnd() * 1.6
-    const z = i < 8 ? -d - 0.9 - rnd() * 1.7 : d - i * 1.76 + 13 - rnd()
-    branch(V(x, -1, z), V(x - 0.19, rnd() * 1.55 - 0.12, z + 0.05), cold ? 0.088 : 0.13, 3)
-    if (cold)
-      for (let j = 0; j < 6; j++) {
-        geo(
-          new T.IcosahedronGeometry(0.85, 1)
-            .scale(1.4, 0.47, 1)
-            .translate(x + (rnd() - 0.5) * 2, -0.87, z + rnd()),
-          0xffffff,
-        )
-      }
+  for (let i = 0; i < 12; i++) {
+    const x = i < 7 ? w - i * 1.92 - rnd() : -w - 1 - rnd() * 1.9
+    const z = i < 7 ? -d - 1 - rnd() * 1.56 : d - (i - 7) * 1.9 - rnd()
+    deciduous(x, z)
+    for (let j = 0; j < 6; j++) {
+      geo(
+        new T.SphereGeometry(0.76, 10, 7)
+          .scale(1.42, 0.24 + rnd() * 0.28, 1)
+          .translate(x + (rnd() - 0.5) * 2, -0.88, z + rnd()),
+        cold ? 0xffffff : palette[j % 4],
+      )
+    }
   }
   // A second ridge is visible between bare branches in winter.
   if (cold) {
     const pine = (x, z, h) => {
       const layer = (y, r, height, tint) => {
-        const g = new T.ConeGeometry(r, height, 11)
+        const g = new T.LatheGeometry(
+          [
+            [0, 0],
+            [0.7, 0.01],
+            [0.97, 0.045],
+            [1, 0.09],
+            [0.88, 0.166],
+            [0.53, 0.4],
+            [0.32, 0.59],
+            [0.16, 0.82],
+            [0, 1],
+          ].map(([u, v]) => new T.Vector2(u * r, (v - 0.5) * height)),
+          22,
+        )
         const pos = g.getAttribute('position')
         for (let k = 0; k < pos.count; k++) {
-          if (pos.getY(k) < 0) pos.setY(k, pos.getY(k) + 0.09 * Math.cos(pos.getX(k) * 7))
+          if (pos.getY(k) < 0) pos.setY(k, pos.getY(k) + 0.025 * Math.cos(pos.getX(k) * 7))
         }
         geo(g.translate(x, y, z), tint)
       }
       stick(V(x, -1, z), V(x, h * 0.46, z), 0.065, 0.04, 0x8e7471)
       for (let j = 0; j < 5; j++) {
-        const r = h * (0.24 - 0.029 * j),
+        const r = h * (0.179 - 0.024 * j),
           y = -1 + h * (0.31 + 0.133 * j)
-        layer(y, r, h * 0.39, 0x5e8086)
+        layer(y, r, h * 0.39, 0x91aebb)
         layer(y + h * 0.045, r * 0.92, h * 0.395, j % 2 ? 0xe0edfb : 0xfffaff)
       }
       geo(new T.IcosahedronGeometry(1, 1).scale(1.28, 0.25, 0.97).translate(x, -0.88, z), 0xffffff)
     }
-    for (let i = 0; i < 19; i++) pine(w + 1 - i * 0.93, -d - 3.1 - rnd() * 2.2, 1.65 + rnd() * 2.9)
-    for (let i = 0; i < 10; i++) pine(-w - 3.7 - rnd() * 1.7, d - i * 1.05, 1.6 + rnd() * 2.5)
+    for (let i = 0; i < 19; i++) pine(w + 1 - i * 0.93, -d - 4.3 - rnd() * 2.9, 1.23 + rnd() * 1.82)
+    for (let i = 0; i < 10; i++) pine(-w - 4.6 - rnd() * 2.3, d - i * 1.05, 1.32 + rnd() * 1.77)
     for (let i = 0; i < 54; i++) {
       const x = w - rnd() * plan.width - 1,
         z = -d - 0.42 - rnd() * 0.69
@@ -372,6 +541,7 @@ export function outdoors(plan, season) {
     }),
   )
   root.add(particles)
+  if (plan.floor) root.position.y = -0.74
   const ambient = []
   root.traverse((obj) => {
     if (!obj.material) return

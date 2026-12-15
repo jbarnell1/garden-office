@@ -8,11 +8,18 @@ const between = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)]
 export const bearing = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1])
 export const turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t
 
-export function floorPlan({ width = 10, depth = 7.6, deskShift = 0, garden = true, glass = true } = {}) {
+export function floorPlan({
+  width = 10,
+  depth = 7.6,
+  deskShift = 0,
+  garden = true,
+  glass = true,
+  floor = 0,
+} = {}) {
   const w = width / 2,
     d = depth / 2
   const seats = [
-    [-w + 2.76 + deskShift, d - 2.66],
+    [-w + 2.76 + deskShift, d - 2.66 - floor * 0.69],
     [w - 2.35, -d + 1.72],
   ]
   const desks = seats.map(([x, z]) => [x, z + 0.7])
@@ -21,6 +28,11 @@ export function floorPlan({ width = 10, depth = 7.6, deskShift = 0, garden = tru
   const table = [w - 2.15, d - 1.76]
   const stools = [-1, 1].map((s) => [table[0] + s * 0.97, table[1]])
   const visitor = [seats[1][0] - 0.99, seats[1][1] - 0.03]
+  const nook = [-w + 1.84, -d + 0.55]
+  const board = [
+    [-1.05, -d + 1.24],
+    [0.02, -d + 1.27],
+  ]
   const bed = [0, 0.79],
     study = { x: w - 4.08, z: -d + 3.37 }
   const blocks = []
@@ -36,6 +48,7 @@ export function floorPlan({ width = 10, depth = 7.6, deskShift = 0, garden = tru
     box('fixed front', study.x + 1.35, study.z, 2.7, 0.07)
   }
   box('meeting table', ...table, 1.38, 1.16)
+  box('nook', ...nook, 2.32, 0.86)
   box('shelves', -w + 0.21, -d + 1.2, 0.42, 2.4)
   box('console', 0, -d + 0.25, 2.22, 0.5)
   box('book palm', -w + 0.72, d - 0.66, 0.65, 0.65)
@@ -43,6 +56,9 @@ export function floorPlan({ width = 10, depth = 7.6, deskShift = 0, garden = tru
   box('low garden', 0.24, d - 0.29, 1.92, 0.56)
   return {
     width,
+    floor,
+    nook,
+    board,
     depth,
     desks,
     seats,
@@ -155,7 +171,14 @@ function seatBlock([x, z], i) {
 }
 function journey(plan, index, kind) {
   const from = plan.seats[index],
-    dest = kind === 'review' ? plan.stools[index] : kind === 'coffee' ? plan.coffee : plan.visitor
+    dest =
+      kind === 'board'
+        ? plan.board[index]
+        : kind === 'review'
+          ? plan.stools[index]
+          : kind === 'coffee'
+            ? plan.coffee
+            : plan.visitor
   const chairs = plan.seats.map(([x, z], i) => seatBlock([x, z - 0.68], i))
   const other = 1 - index
   chairs.push(seatBlock(plan.stools[other], other + 2))
@@ -165,12 +188,19 @@ function journey(plan, index, kind) {
     chairs.push(seatBlock([sx + (index ? 1 : -1) * 0.62, sz], index + 2))
   }
   const path = route(plan, from, dest, chairs)
-  const target = kind === 'review' ? plan.table : kind === 'coffee' ? plan.cafe : plan.seats[1]
+  const target =
+    kind === 'board'
+      ? [index ? -0.89 : 0.24, -plan.depth / 2 + 0.52]
+      : kind === 'review'
+        ? plan.table
+        : kind === 'coffee'
+          ? plan.cafe
+          : plan.seats[1]
   return { ...path, dest, yaw: bearing(dest, target), duration: path.length / 1.14 + 0.36 }
 }
 export function sequence(plan, kind = 'visit') {
   const meeting = kind === 'review'
-  const routes = [journey(plan, 0, kind), meeting ? journey(plan, 1, kind) : null]
+  const routes = [journey(plan, 0, kind), meeting || kind === 'board' ? journey(plan, 1, kind) : null]
   const begin = 2.45
   const reach = begin + Math.max(...routes.filter(Boolean).map((r) => r.duration))
   const gather = reach + (meeting ? 1.65 : 0.45)
@@ -238,7 +268,11 @@ export function sequence(plan, kind = 'visit') {
       return {
         ...base,
         position: [x + (i ? 1 : -1) * meetSlide * meetSit * 0.26, z - homeShift],
-        yaw,
+        yaw:
+          kind === 'board'
+            ? turn(yaw, bearing(plan.board[i], plan.board[1 - i]), chatting * (0.56 + 0.22 * Math.sin(t * 2)))
+            : yaw,
+        look: kind === 'board' ? chatting * (i ? -0.24 : 0.21) : 0,
         chair: [origin[0], origin[1] - 0.68 * slide + 0.39 * slide * sit],
         sit: sit + meetSit,
         type: 1 - smooth(clock, 0.55, 1),

@@ -63,15 +63,31 @@
       <aside>
         <div class="intro">
           <div>
-            <div class="eyebrow">Floor <span id="floor">01</span></div>
-            <h1>Garden studio</h1>
+            <button id="levels" title="Choose floor" aria-haspopup="dialog">
+              <span class="eyebrow" id="floor">Floor 01 of 02</span><span data-i="chevrons-up-down"></span>
+            </button>
+            <h1 id="studioName">Garden studio</h1>
           </div>
-          <button
-            id="more"
-            title="Motion and display"
-            aria-label="Motion and display"
-            data-i="settings-2"
-          ></button>
+          <div class="floorControls">
+            <button
+              data-act="prevFloor"
+              title="Previous floor"
+              aria-label="Previous floor"
+              data-i="chevron-left"
+            ></button
+            ><button
+              data-act="nextFloor"
+              title="Next floor"
+              aria-label="Next floor"
+              data-i="chevron-right"
+            ></button>
+            <button
+              id="more"
+              title="Motion and display"
+              aria-label="Motion and display"
+              data-i="settings-2"
+            ></button>
+          </div>
         </div>
         <div class="choices">
           <button id="example">Example</button><button id="local">Local sessions</button>

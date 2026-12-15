@@ -44,6 +44,40 @@ const palettes = [
     shoes: 0x936346,
     accent: 0x485870,
   },
+  {
+    name: 'Iris',
+    skin: 0xe9ac83,
+    blush: 0xd88166,
+    lip: 0xa04340,
+    hair: 0x853e28,
+    curl: 0x9d4e2e,
+    highlight: 0xc06b41,
+    knit: 0x44968e,
+    rib: 0x2d766e,
+    seam: 0xb3dacc,
+    pants: 0x3d526c,
+    hem: 0x31435a,
+    sock: 0xe9b66c,
+    shoes: 0xb67242,
+    accent: 0xf2e3c8,
+  },
+  {
+    name: 'Ben',
+    skin: 0x824531,
+    blush: 0x994b35,
+    lip: 0x572322,
+    hair: 0x3b353a,
+    curl: 0x585257,
+    highlight: 0xa7a19c,
+    knit: 0xd5973a,
+    rib: 0xb67527,
+    seam: 0xebbf6c,
+    pants: 0x5d6572,
+    hem: 0x474f5d,
+    sock: 0x7f997c,
+    shoes: 0xf6ead6,
+    accent: 0x7f997c,
+  },
 ]
 
 // Each moving part shares one indexed, vertex-colored mesh, including its trim.
@@ -191,7 +225,18 @@ function makeFace(head, p, theo) {
   for (const side of both) {
     f.round(0.133 * side, -0.035, 0.001, 0.024, 0.038, 0.019, p.skin, 14, side * -0.25)
     f.round(0.141 * side, -0.035, 0.015, 0.011, 0.021, 0.006, p.blush, 12, side * -0.22)
-    if (!theo) {
+    if (p.name === 'Iris') {
+      for (const [x, y] of [
+        [0.04, -0.043],
+        [0.053, -0.047],
+        [0.065, -0.042],
+        [0.073, -0.052],
+        [0.087, -0.045],
+      ]) {
+        f.round(side * x, y, faceZ(x, y) + 0.001, 0.0024, 0.0023, 0.0017, 0xaf6440, 6)
+      }
+      f.round(0.144 * side, -0.056, 0.014, 0.008, 0.009, 0.008, 0x89c7b6)
+    } else if (!theo) {
       f.round(0.143 * side, -0.06, 0.013, 0.008, 0.008, 0.007, 0xffd477)
       const hoop = Array.from({ length: 13 }, (_, i) => [
         (0.144 + 0.016 * cos((i * TAU) / 12)) * side,
@@ -217,7 +262,7 @@ function makeFace(head, p, theo) {
       false,
     )
     const z = faceZ(x0, y0)
-    eyes.round(x0, y0 + 0.001, z + 0.005, 0.0155, 0.0155, 0.0076, 0x48291e, 16)
+    eyes.round(x0, y0 + 0.001, z + 0.005, 0.0155, 0.0155, 0.0076, p.name === 'Iris' ? 0x437266 : 0x48291e, 16)
     eyes.round(x0, y0 + 0.002, z + 0.01, 0.0115, 0.0125, 0.004, 0x211c23)
     eyes.round(x0 - 0.004, y0 + 0.008, z + 0.014, 0.004, 0.004, 0.0025, 0xfffdf1, 8)
     const lid = Array.from({ length: 9 }, (_, i) =>
@@ -236,7 +281,7 @@ function makeFace(head, p, theo) {
       8,
     )
     f.round(0.012 * side, -0.059, 0.157, 0.0045, 0.002, 0.003, 0x72372a, 8)
-    if (theo) {
+    if (p.name === 'Theo') {
       const lens = Array.from({ length: 29 }, (_, i) => {
         const a = (i * TAU) / 28,
           power = (x) => Math.sign(x) * abs(x) ** 0.83
@@ -256,7 +301,7 @@ function makeFace(head, p, theo) {
       f.round(0.094 * side, 0.004, 0.144, 0.005, 0.004, 0.003, 0xe2bb76, 8)
     }
   }
-  if (theo) {
+  if (p.name === 'Theo') {
     f.cord(
       [
         [-0.01, -0.006, 0.156],
@@ -318,7 +363,101 @@ function makeHair(head, p, theo) {
     const r = sqrt(max(0.0001, 1 - ((y - 0.016) / 0.174) ** 2))
     return [0.143 * r * sin(a), y, 0.148 * r * cos(a) - 0.01]
   })
-  if (!theo) {
+  if (p.name === 'Iris') {
+    // Chin-length bob with a side part and neatly tucked ends.
+    hair.surface(
+      60,
+      20,
+      p.curl,
+      (u, t) => {
+        const a = 0.87 + u * (TAU - 1.74)
+        const y = blend(-0.122 + 0.024 * cos(a) + 0.01 * sin(a * 5), 0.178, t)
+        const r =
+          (0.158 + 0.011 * sin(a * 7)) *
+          (1 - 0.15 * exp(-16 * t)) *
+          sqrt(max(0, 1 - (max(0, y - 0.022) / 0.16) ** 2))
+        return [r * sin(a), y, r * cos(a) - 0.012, 0.94 + 0.065 * cos(a * 32 + 4 * t)]
+      },
+      false,
+    )
+    for (const s of both) {
+      for (let i = 0; i < 7; i++) {
+        const z = 0.092 - i * 0.022
+        hair.cord(
+          [
+            [0.054, 0.153, 0.056],
+            [s * 0.103, 0.127, z + 0.03],
+            [s * 0.135, 0.022, z],
+            [s * 0.143, -0.074, z - 0.006],
+            [s * 0.123, -0.124, z - 0.016],
+          ],
+          (t) => 0.003 + 0.031 * sin(t * Math.PI) ** 0.58,
+          i % 3 ? p.curl : p.hair,
+          9,
+          15,
+        )
+      }
+    }
+    for (let i = 0; i < 7; i++) {
+      const q = i / 6
+      hair.cord(
+        [
+          [0.06, 0.152, 0.039],
+          [0.004, 0.162 - 0.056 * q, 0.088 + 0.032 * q],
+          [-0.084, 0.119 - 0.054 * q, 0.102],
+          [-0.135, 0.044 - 0.038 * q, 0.057],
+        ],
+        (t) => 0.002 + 0.022 * sin(t * Math.PI),
+        q === 0.5 ? p.highlight : p.curl,
+        10,
+        16,
+      )
+    }
+    hair.cord(
+      [
+        [0.092, 0.085, 0.118],
+        [0.117, 0.064, 0.105],
+        [0.138, 0.05, 0.09],
+      ],
+      0.005,
+      0xffdf94,
+    )
+  } else if (p.name === 'Ben') {
+    for (const s of both) {
+      for (let i = 0; i < 5; i++) {
+        const z = 0.053 - i * 0.02
+        hair.cord(
+          [
+            [0.095 * s, 0.101, z],
+            [0.131 * s, 0.049, z - 0.01],
+            [0.135 * s, 0.004, z - 0.018],
+            [0.128 * s, -0.037, z - 0.03],
+          ],
+          (t) => 0.002 + 0.018 * sin(Math.PI * t),
+          i % 3 === 0 ? p.highlight : p.curl,
+          8,
+          12,
+        )
+      }
+    }
+    for (let i = 0; i < 13; i++) {
+      const x = -0.111 + 0.017 * i,
+        h = 0.033 * sin((i * Math.PI) / 12)
+      hair.cord(
+        [
+          [x, 0.066 + h, 0.108 - abs(x) * 0.46],
+          [x + 0.004, 0.114 + h, 0.11 - abs(x) * 0.38],
+          [x + 0.018, 0.16 + h, 0.046],
+          [x + 0.022, 0.155 + h, -0.043],
+          [x * 0.82, 0.06, -0.119],
+        ],
+        (t) => 0.003 + 0.022 * sin(Math.PI * t) ** 0.68,
+        i < 2 || i > 10 ? p.curl : i % 3 === 1 ? 0x504a4c : p.hair,
+        9,
+        14,
+      )
+    }
+  } else if (!theo) {
     // Two layers of coiled locks and a swept fabric band around the crown.
     hair.round(0, 0.16, -0.081, 0.12, 0.109, 0.119, p.hair, 20)
     for (let i = 0; i < 108; ++i) {
@@ -395,6 +534,7 @@ function makeHair(head, p, theo) {
 function makeBody(parent, p, theo) {
   const b = new Tailor()
   const rib = (x, y, z, a) => [x, y, z, 0.92 + 0.08 * cos(36 * a)]
+  const rectangular = (x) => Math.sign(x) * abs(x) ** 0.77
   b.pattern(
     [
       [0.407, 0.074],
@@ -406,8 +546,8 @@ function makeBody(parent, p, theo) {
   )
   b.pattern(
     [
-      [0.03, 0.181, 0.125],
-      [0.073, 0.182, 0.125],
+      [0.061, 0.181, 0.122],
+      [0.084, 0.182, 0.125],
       [0.106, 0.178, 0.124],
       [0.132, 0.175, 0.125, 0.004],
       [0.148, 0.173, 0.116, 0.006],
@@ -425,7 +565,15 @@ function makeBody(parent, p, theo) {
     p.knit,
     (x, y, z, a) => {
       const fold = 0.0027 * cos(8 * a + 1.1 * sin(42 * y)) + 0.0014 * sin(63 * y + 3 * a)
-      return [x * (theo ? 1.08 : 0.95) + fold * sin(a), y, z + fold * cos(a), 1 + 0.025 * sin(28 * a)]
+      const waist = 1 - ease((y - 0.083) / 0.114)
+      const radius = y < 0.08 ? 0.183 : 0.189
+      return [
+        blend(x * (theo ? 1.08 : 0.95), radius * rectangular(sin(a)) * (theo ? 1.02 : 1), waist) +
+          fold * sin(a),
+        y,
+        blend(z, (y < 0.08 ? 0.126 : 0.132) * rectangular(cos(a)), waist) + fold * cos(a),
+        1 + 0.025 * sin(28 * a),
+      ]
     },
     64,
   )
@@ -449,17 +597,78 @@ function makeBody(parent, p, theo) {
   )
   b.pattern(
     [
-      [-0.042, 0.144, 0.091],
-      [-0.04, 0.19, 0.131],
-      [-0.032, 0.195, 0.132],
-      [0.036, 0.195, 0.135],
-      [0.045, 0.16, 0.11],
+      [0.014, 0.13, 0.078],
+      [0.014, 0.188, 0.13],
+      [0.022, 0.197, 0.135],
+      [0.058, 0.194, 0.136],
+      [0.076, 0.19, 0.133],
+      [0.08, 0.157, 0.102],
     ],
     p.rib,
-    (x, y, z, a) => rib(x * (theo ? 1.05 : 1), y + 0.009 * sin(3 * a), z, a),
+    (x, y, z, a) => {
+      const sx = sin(a),
+        sz = cos(a)
+      const width = sx ? x / sx : 0,
+        depth = sz ? z / sz : 0
+      return rib(
+        width * rectangular(sx) * (theo ? 1.02 : 1),
+        y + 0.003 * sin(3 * a),
+        depth * rectangular(sz),
+        a,
+      )
+    },
     72,
   )
-  if (!theo) {
+  if (p.name === 'Iris') {
+    // A jacquard yoke made of cream diamonds.
+    b.surface(96, 8, p.seam, (u, t) => {
+      const a = TAU * u,
+        y = 0.402 + 0.047 * t,
+        band = abs(sin(10 * a)) + abs(t - 0.5) * 2
+      return [0.188 * sin(a), y, (0.14 - 0.021 * t) * cos(a) + 0.006, band < 1 ? 1 : 0.46]
+    })
+    b.pattern(
+      [
+        [0.49, 0.085, 0.084],
+        [0.527, 0.074, 0.071],
+        [0.538, 0.064, 0.064],
+      ],
+      p.rib,
+      rib,
+      72,
+    )
+  } else if (p.name === 'Ben') {
+    b.cord(
+      [
+        [0, 0.08, 0.128],
+        [0, 0.13, 0.133],
+        [0, 0.215, 0.116],
+        [0, 0.325, 0.144],
+        [0, 0.366, 0.149],
+      ],
+      0.011,
+      p.rib,
+    )
+    for (const [y, z] of [
+      [0.123, 0.144],
+      [0.214, 0.127],
+      [0.304, 0.149],
+      [0.366, 0.16],
+    ]) {
+      b.round(0, y, z, 0.009, 0.009, 0.006, 0xf6e2b4)
+    }
+    for (const s of both) {
+      b.cord(
+        [
+          [0.081 * s, 0.495, 0.071],
+          [0.06 * s, 0.448, 0.117],
+          [0, 0.367, 0.146],
+        ],
+        0.01,
+        p.seam,
+      )
+    }
+  } else if (!theo) {
     b.cord(
       [
         [-0.078, 0.496, 0.076],
@@ -474,6 +683,34 @@ function makeBody(parent, p, theo) {
     b.round(0, 0.38, 0.149, 0.01, 0.014, 0.004, 0xffdc87)
   }
   const chest = b.attach(parent, 'Knit pullover')
+  // Anchor the bottom of the knit to the pelvis and let the shoulders twist.
+  // Compress the lower rows during a squat so the hem rides above the thighs.
+  const pos = chest.geometry.attributes.position
+  pos.setUsage(THREE.DynamicDrawUsage)
+  const rows = []
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i)
+    if (y < 0.34)
+      rows.push({ i, x, y, z, anchor: 1 - ease((y - 0.082) / 0.225), rise: 1 - ease((y - 0.014) / 0.326) })
+  }
+  const inverse = new THREE.Quaternion(),
+    point = v()
+  function drape(sit, crouch, walk) {
+    inverse.copy(chest.quaternion).invert()
+    const lift = 0.105 * sit + 0.045 * crouch
+    const step = 0.031 * walk * (1 - sit)
+    for (const { i, x, y, z, anchor, rise } of rows) {
+      const hem = step + lift * (0.5 + 0.5 * ease((z + 0.06) / 0.105))
+      point
+        .set(x, y + hem * rise, z)
+        .sub(chest.position)
+        .applyQuaternion(inverse)
+      pos.setXYZ(i, blend(x, point.x, anchor), blend(y, point.y, anchor), blend(z, point.z, anchor))
+    }
+    pos.needsUpdate = true
+  }
   const pants = new Tailor()
   pants.pattern(
     [
@@ -481,14 +718,17 @@ function makeBody(parent, p, theo) {
       [-0.072, 0.133, 0.068, -0.019],
       [-0.059, 0.163, 0.088, -0.019],
       [-0.029, 0.178, 0.098, -0.014],
-      [0.02, 0.175, 0.109, -0.01],
-      [0.062, 0.164, 0.108],
-      [0.077, 0.144, 0.099],
+      [0.02, 0.184, 0.114, -0.005],
+      [0.062, 0.178, 0.11],
+      [0.118, 0.16, 0.104],
+      [0.146, 0.149, 0.097],
+      [0.162, 0.1, 0.072],
+      [0.166, 0, 0],
     ],
     p.pants,
   )
   pants.attach(parent, 'Waist')
-  return chest
+  return { chest, drape }
 }
 
 // Each limb is a single skinned garment. The extra bone bisects the bend
@@ -796,11 +1036,11 @@ function makeCup(root, p) {
 
 export function createPerson(index = 0) {
   const theo = index % 2 === 1
-  const p = palettes[Number(theo)]
+  const p = palettes[index % palettes.length]
   const root = new THREE.Group()
   root.name = p.name
   const pelvis = add(root, new THREE.Bone(), 'Pelvis')
-  const chest = makeBody(pelvis, p, theo)
+  const { chest, drape } = makeBody(pelvis, p, theo)
   const head = add(chest, new THREE.Bone(), 'Head')
   head.position.set(0, 0.683, 0.015)
   head.scale.setScalar(0.94)
@@ -831,7 +1071,7 @@ export function createPerson(index = 0) {
     coffee = 0,
     look = 0,
   } = {}) => {
-    const t = time + index * 1.76,
+    const t = time * (p.name === 'Ben' ? 0.88 : p.name === 'Iris' ? 1.09 : 1) + index * 1.76,
       breath = sin(2.08 * t)
     const phase = ((stride % TAU) + TAU) % TAU
     const across = sin(phase) * walk,
@@ -850,6 +1090,7 @@ export function createPerson(index = 0) {
       0.232 * swing + 0.19 * look + 0.046 * sin(3 * t) * talk,
       -0.053 * across + 0.014 * sin(1.7 * t),
     )
+    drape(sit, crouch, walk)
     head.rotation.set(
       -0.075 +
         0.03 * breath -
@@ -912,6 +1153,11 @@ export function createPerson(index = 0) {
         roll = blend(roll, rz, amount)
       }
       reach(sit, 0.133 * s, 0.745, 0.134, 0.34, -0.29 * s, -0.18 * s)
+      // Hands clear the outer thighs until the knees are safely below the lap.
+      wrist.x += s * 0.114 * crouch
+      wrist.y += 0.132 * crouch
+      pitch -= 0.36 * crouch
+      yaw += 0.15 * s * crouch
       const tap = sin(t * 17 + s * 1.4) + 0.34 * sin(t * 25)
       reach(
         type,

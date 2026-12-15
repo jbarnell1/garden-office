@@ -21,6 +21,13 @@ const actions = {
   coffee: ['Coffee break', 'A quiet moment at the bar', 'coffee'],
 }
 const captions = {
+  board: [
+    'At the desks',
+    'Heading to the board',
+    'Discussing the design',
+    'Returning to work',
+    'At the desks',
+  ],
   visit: ['At the desks', 'Walking to Theo', 'Talking it through', 'Back to her desk', 'Resuming work'],
   review: ['At the desks', 'Meeting at the table', 'Reviewing the plan', 'Returning to work', 'At the desks'],
   coffee: ['At the desks', 'Walking to the café', 'Taking a sip', 'Back to her desk', 'Resuming work'],
@@ -59,6 +66,66 @@ let local = false,
   chosen = [],
   pair = [],
   liveReplay = false
+
+const loftDefault = { ...defaultLayout, width: 10.8, depth: 8.2, deskShift: 0.14, garden: true, glass: false }
+const teams = [
+  ['Maya', 'Theo'],
+  ['Iris', 'Ben'],
+]
+let level = 0
+const floorCount = () => (local ? Math.max(2, Math.ceil(sessions.length / 2), level + 1) : 2)
+const floorTitle = (n) => (n % 2 ? 'Planning loft' : 'Garden studio')
+const twoDigits = (n) => String(n).padStart(2, '0')
+function layoutFor(n = level) {
+  return options.plans[n] ?? (n % 2 ? loftDefault : defaultLayout)
+}
+function floorScenes() {
+  const visible = { ...actions }
+  visible.visit = ['Desk visit', exampleName(0) + ' checks in with ' + exampleName(1), 'messages-square']
+  if (level % 2)
+    return {
+      board: ['Design huddle', 'Talk through the pinboard', 'clipboard-list'],
+      review: ['Model review', 'Study the miniature together', 'notebook-pen'],
+      coffee: actions.coffee,
+    }
+  return visible
+}
+function floorNeedsAttention(n) {
+  return local && sessions.some((p) => p.type === 'waiting' && chosen.slice(n * 2, n * 2 + 2).includes(p.id))
+}
+function floorMenu() {
+  sheet(
+    'Choose a floor',
+    Array.from({ length: floorCount() }, (_, n) => {
+      const names = local
+        ? chosen
+            .slice(2 * n, 2 * n + 2)
+            .map((id) => sessions.find((s) => s.id === id)?.name)
+            .filter(Boolean)
+        : teams[n]
+      return `<button class="clip ${n === level ? 'on' : ''}" data-level="${n}"><span>${twoDigits(n + 1)}</span><div><b>${floorTitle(n)}${floorNeedsAttention(n) ? ' · Needs you' : ''}</b><small>${esc(names.join(' & ') || 'Open desks')}</small></div>${icon(n === level ? 'check' : 'chevron-right')}</button>`
+    }).join(''),
+  )
+}
+function changeFloor(n) {
+  if (modal.open) modal.close()
+  if (n === level) return
+  const direction = n > level ? 1 : -1
+  level = n
+  liveReplay = false
+  syncPair()
+  engine.rebuild({ ...layoutFor(), floor: n % 2 }, season())
+  changeStory(!local && n % 2 ? 'board' : 'visit', !local && options.motion)
+  if (options.motion)
+    $('#stage').animate(
+      [
+        { transform: 'translateY(' + direction * 23 + 'px)', opacity: 0.25 },
+        { transform: 'translateY(0)', opacity: 1 },
+      ],
+      { duration: 420, easing: 'ease-out' },
+    )
+}
+
 function remember() {
   try {
     localStorage.setItem(storeKey, JSON.stringify(options))
@@ -119,13 +186,18 @@ function environment() {
 }
 const isFeed = () => local && !liveReplay
 function exampleName(i) {
-  return i ? 'Theo' : 'Maya'
+  return teams[level % 2][i]
 }
 function nameAt(i) {
   return local ? pair[i]?.name : exampleName(i)
 }
 function updatePanel() {
   const feed = isFeed()
+  label('#floor', 'Floor ' + twoDigits(level + 1) + ' of ' + twoDigits(floorCount()))
+  label('#studioName', floorTitle(level))
+  const waiting = local && sessions.some((p) => p.type === 'waiting')
+  $('#levels').classList.toggle('attention', waiting)
+  $('#levels').title = waiting ? 'Choose floor · A session needs you' : 'Choose floor'
   $('#example').classList.toggle('on', !local)
   $('#local').classList.toggle('on', local)
   $('#player').hidden = feed
@@ -133,7 +205,7 @@ function updatePanel() {
   $('#stories').hidden = local
   $('#observations').hidden = !local
   label('#projectTitle', local ? project.name : 'Canopy')
-  $('#clips').innerHTML = Object.entries(actions)
+  $('#clips').innerHTML = Object.entries(floorScenes())
     .map(
       ([
         key,
@@ -158,7 +230,7 @@ function updatePanel() {
     $('#observations').innerHTML = liveReplay
       ? '<h2>Illustrated handoff</h2><p>The host linked these two sessions. This visit illustrates that link. It does not replay a conversation.</p><button class="secondary" data-act="feed">Return to live view</button>'
       : `<h2>${disconnected ? 'Feed unavailable' : sessions.length + ' recent sessions'}</h2>
-      ${sessions.length ? [0, 1].map((i) => `<label>Desk ${i + 1}<select data-desk="${i}"><option value="">Empty</option>${sessions.map((p) => `<option value="${esc(p.id)}" ${pair[i]?.id === p.id ? 'selected' : ''}>${esc(p.name)} · ${hosts[p.host]} · ${p.seat ? '#' + p.seat : p.id.slice(0, 5)}</option>`).join('')}</select></label>`).join('') : ''}
+      ${sessions.length ? [0, 1].map((i) => `<label>Desk ${level * 2 + i + 1}<select data-desk="${i}"><option value="">Empty</option>${sessions.map((p) => `<option value="${esc(p.id)}" ${pair[i]?.id === p.id ? 'selected' : ''}>${esc(p.name)} · ${hosts[p.host]} · ${p.seat ? '#' + p.seat : p.id.slice(0, 5)}</option>`).join('')}</select></label>`).join('') : ''}
       ${possible ? '<button class="secondary" data-act="handoff">Illustrate parent link</button>' : ''}
       <p>${sessions.length ? 'Observed signals only. Characters represent the two selected sessions. Check questions and approvals in the original host.' : 'Connect Claude Code or Codex in the classic office, then start a session in your usual app.'}</p>
       <a class="secondary" href="index.html">Classic office ${icon('arrow-up-right')}</a>`
@@ -175,12 +247,15 @@ function controls() {
   $('button[data-act=tags]').innerHTML = icon(options.tags ? 'eye' : 'eye-off')
 }
 function syncPair() {
-  pair = [0, 1].map((i) => sessions.find((p) => p.id === chosen[i]))
-  for (let i = 0; i < 2; i++) {
-    if (chosen[i] !== '' && !pair[i]) pair[i] = sessions.find((p) => !pair.includes(p))
-  }
-  chosen = pair.map((p, i) => p?.id ?? (chosen[i] === '' ? '' : undefined))
-  if (person >= 0 && !pair[person]) camera(-1)
+  const byId = new Map(sessions.map((p) => [p.id, p]))
+  const count = local ? floorCount() : Math.max(2, Math.ceil(sessions.length / 2))
+  const next = Array.from({ length: count * 2 }, (_, i) =>
+    chosen[i] === '' || byId.has(chosen[i]) ? chosen[i] : undefined,
+  )
+  const available = sessions.filter((p) => !next.includes(p.id)).map((p) => p.id)
+  chosen = next.map((id) => id ?? available.shift())
+  pair = chosen.slice(2 * level, 2 * level + 2).map((id) => byId.get(id))
+  if (local && person >= 0 && !pair[person]) camera(-1)
 }
 async function poll() {
   try {
@@ -212,8 +287,12 @@ async function poll() {
 function source(useLocal) {
   local = useLocal
   liveReplay = false
+  if (!local && level > 1) {
+    changeFloor(0)
+    return
+  }
   syncPair()
-  changeStory('visit', !local && options.motion)
+  changeStory(!local && level % 2 ? 'board' : 'visit', !local && options.motion)
 }
 function draw(wall) {
   requestAnimationFrame(draw)
@@ -282,7 +361,8 @@ function draw(wall) {
   if (!feed) {
     const fmt = (v) => Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0')
     $('#timeline').value = (1000 * t) / duration
-    label('#phase', liveReplay ? 'Illustrated link' : captions[kind][result.stage])
+    const caption = captions[kind][result.stage].replace('Theo', exampleName(1))
+    label('#phase', liveReplay ? 'Illustrated link' : caption)
     label('#timer', fmt(t) + ' / ' + fmt(duration))
   }
   label('#percent', Math.round(result.zoom * 100) + '%')
@@ -309,7 +389,7 @@ function layout(v) {
  ${range('depth', 'Depth', 7.2, 8.6, 0.2, v.depth)}
  ${range('deskShift', 'Left desk', -0.42, 0.42, 0.14, v.deskShift)}
  ${check('glass', 'Glass study', v.glass)}
- ${check('garden', 'Indoor planter', v.garden)}
+ ${check('garden', level % 2 ? 'Drafting station' : 'Indoor planter', v.garden)}
  <button class="primary" data-act="apply">Apply layout</button>
  <button class="secondary" data-act="default">Restore defaults</button>`,
   )
@@ -343,8 +423,14 @@ function more() {
 function handleAction(id) {
   const seq = engine.sequence
   switch (id) {
+    case 'nextFloor':
+      changeFloor((level + 1) % floorCount())
+      break
+    case 'prevFloor':
+      changeFloor((level + floorCount() - 1) % floorCount())
+      break
     case 'default':
-      layout(defaultLayout)
+      layout(level % 2 ? loftDefault : defaultLayout)
       break
     case 'apply': {
       const v = { ...defaultLayout }
@@ -352,8 +438,8 @@ function handleAction(id) {
         const input = $('#' + key)
         v[key] = input.type === 'checkbox' ? input.checked : input.valueAsNumber
       }
-      engine.rebuild(v, season())
-      options.layout = v
+      engine.rebuild({ ...v, floor: level % 2 }, season())
+      options.plans[level] = v
       remember()
       changeStory(kind, playing)
       modal.close()
@@ -414,7 +500,9 @@ function bind() {
     if (!button) return
     dirty = true
     const data = button.dataset
-    if (button.id === 'edit') layout(options.layout)
+    if (button.id === 'levels') floorMenu()
+    if (data.level !== undefined) changeFloor(+data.level)
+    if (button.id === 'edit') layout(layoutFor())
     if (button.id === 'light') light()
     if (button.id === 'more') more()
     if (button.id === 'local' || button.id === 'example') source(button.id === 'local')
@@ -454,8 +542,9 @@ function bind() {
     }
   })
   $('#observations').addEventListener('change', ({ target: s }) => {
-    const i = +s.dataset.desk
-    if (s.value && chosen[1 - i] === s.value) chosen[1 - i] = chosen[i] ?? ''
+    const i = +s.dataset.desk + level * 2
+    const other = chosen.indexOf(s.value)
+    if (s.value && other >= 0) chosen[other] = chosen[i] ?? ''
     chosen[i] = s.value
     syncPair()
     updatePanel()
@@ -530,8 +619,9 @@ async function start() {
     saved = JSON.parse(localStorage.getItem(storeKey)) || {}
   } catch {}
   options = { ...defaults, ...saved, layout: { ...defaultLayout, ...saved.layout } }
+  options.plans = { 0: options.layout, ...saved.plans }
   engine = mod.createStudio(canvas)
-  engine.rebuild(options.layout, season())
+  engine.rebuild(layoutFor(), season())
   environment()
   source(project.explicit)
   bind()

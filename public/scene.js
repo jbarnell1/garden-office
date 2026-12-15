@@ -1,3 +1,4 @@
+import { readingNook, maquette, draftingTable } from './nook.js'
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
 import { createPerson } from './characters.js'
@@ -46,7 +47,14 @@ const box = (root, x, y, z, w, h, d, mat, r = 0) =>
   mesh(root, r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), mat, x, y, z)
 function addTable(root, plan) {
   const [x, z] = plan.table
-  const rug = mesh(root, new T.CylinderGeometry(1.32, 1.32, 0.008, 64), 0xd5aba0, x, 0.005, z)
+  const rug = mesh(
+    root,
+    new T.CylinderGeometry(1.32, 1.32, 0.008, 64),
+    plan.floor ? 0x81aba2 : 0xd5aba0,
+    x,
+    0.005,
+    z,
+  )
   rug.scale.x = 1.17
   for (let i = 0; i < 4; i++) {
     const ring = mesh(root, new T.RingGeometry(1.17 + i * 0.032, 1.18 + i * 0.032, 70), 0xf8dcca, x, 0.01, z)
@@ -67,6 +75,7 @@ function addTable(root, plan) {
       z + Math.sin(a) * 0.202,
     )
   }
+  if (plan.floor) root.add(maquette(plan.table))
   // Project drawings at true paper dimensions
   for (const s of [-1, 1]) {
     const folder = new T.Group()
@@ -186,7 +195,7 @@ function dispose(root) {
   root?.traverse((obj) => {
     obj.geometry?.dispose()
     if (obj.material) {
-      obj.material.map?.dispose()
+      if (!obj.material.map?.userData.shared) obj.material.map?.dispose()
       obj.material.dispose()
     }
   })
@@ -204,7 +213,7 @@ export function createStudio(canvas) {
   renderer.autoClear = false
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.09
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+  renderer.setPixelRatio(Math.min(Math.max(1.28, devicePixelRatio), 2))
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-6, 6, 4, -4, 0.1, 65)
   const hemi = new T.HemisphereLight(0xfff9f2, 0xf3cbb2, 2.25)
@@ -218,8 +227,10 @@ export function createStudio(canvas) {
   sun.shadow.normalBias = 0.016
   sun.shadow.bias = -0.00014
   scene.add(sun, sun.target, fill, hemi)
-  const actors = [0, 1].map(createPerson)
-  const portraits = actors.map(({ root, pose }, i) => {
+  const indices = [0, 1, 2, 3]
+  const cast = indices.map(createPerson)
+  const portraits = cast.map(({ root, pose }, index) => {
+    const i = index % 2
     const view = new T.Scene()
     const eye = new T.OrthographicCamera(-0.33, 0.33, 0.33, -0.33, 0.01, 10)
     eye.position.set(i ? -1.35 : 1.15, 1.98, 3.5)
@@ -233,15 +244,21 @@ export function createStudio(canvas) {
     return canvas.toDataURL()
   })
   renderer.setClearColor(0x000000, 0)
-  const desks = [0, 1].map((i) => stamp(makeDesk(i)))
-  const chairs = [0, 1].map((i) => stamp(makeChair(i)))
+  const workstations = indices.map((i) => stamp(makeDesk(i)))
+  const seating = indices.map((i) => stamp(makeChair(i)))
   const stools = [0, 1].map((i) => stamp(makeChair(1 - i)))
   const bar = stamp(makeCafe())
   bar.rotation.y = Math.PI / 2
-  scene.add(bar, ...desks, ...chairs, ...stools, ...actors.map((a) => a.root))
-  const lights = Array.from({ length: 5 }, () => new T.PointLight(0xffc07d, 0, 4.6, 1.6))
+  let actors = [],
+    chairs = [],
+    desks = [],
+    nook,
+    canopy
+  scene.add(bar, ...stools)
+  const lights = Array.from({ length: 7 }, () => new T.PointLight(0xffc07d, 0, 4.6, 1.6))
   scene.add(...lights)
   const shadow = shadowMap()
+  shadow.userData.shared = true
   function shade(root, x, z, width, depth, opacity, y = 0.014) {
     const s = mesh(
       root,
@@ -255,9 +272,9 @@ export function createStudio(canvas) {
     s.renderOrder = -1
     return s
   }
-  const footShade = actors.map(() => shade(scene, 0, 0, 0.98, 0.75, 0.47))
-  for (const obj of [...chairs, ...stools]) shade(obj, 0, 0, 0.88, 0.88, 0.39)
-  let plan, structure, inside, exterior, room, partition, season, sequenceData, minute
+  const footShade = [0, 1].map(() => shade(scene, 0, 0, 0.98, 0.75, 0.47))
+  for (const obj of [...seating, ...stools]) shade(obj, 0, 0, 0.88, 0.88, 0.39)
+  let plan, structure, inside, exterior, room, partition, sequenceData, minute
   let width, height
   let aim = [0, 0],
     zoom = 1,
@@ -270,49 +287,81 @@ export function createStudio(canvas) {
     offset = new T.Vector3()
   let follow = -1,
     first = true
+  // Bound the cache to one room and one landscape per architectural style.
+  // Repeated trips between floors reuse the geometry, including shadow receivers.
+  const rooms = [],
+    grounds = []
   function rebuild(options, climate) {
     if (room) {
       scene.remove(room)
-      dispose(room)
     }
+    const prev = plan
     plan = floorPlan(options)
-    room = new T.Group()
+    if (prev?.floor !== plan.floor) {
+      for (const obj of [...actors.map((a) => a.root), ...chairs, ...desks]) scene.remove(obj)
+      const start = plan.floor * 2
+      actors = cast.slice(start, start + 2)
+      chairs = seating.slice(start, start + 2)
+      desks = workstations.slice(start, start + 2)
+      scene.add(...actors.map((a) => a.root), ...desks, ...chairs)
+    }
+    const entry = rooms[plan.floor]
+    const key = JSON.stringify([plan.width, plan.depth, plan.garden, plan.glass, plan.seats])
+    if (entry?.key === key) {
+      ;({ room, structure, canopy, partition, nook } = entry)
+    } else {
+      if (entry) dispose(entry.room)
+      room = new T.Group()
+      structure = buildAtelier(plan)
+      room.add(structure.root)
+      inside = growInside(plan)
+      room.add(inside)
+      canopy = inside.getObjectByName('Citrus canopy')
+      if (plan.floor && plan.garden) room.add(draftingTable(plan.bed))
+      partition = plan.glass ? study(room, plan) : null
+      addTable(room, plan)
+      nook = readingNook(plan)
+      room.add(nook.root)
+      shade(room, ...plan.nook, 3.28, 1.73, 0.6)
+      plan.desks.forEach(([x, z]) => {
+        shade(room, x, z, 2.65, 1.61, 0.25)
+        for (const k of [-1, 1])
+          for (const h of [-1, 1]) shade(room, x + k * 0.75, z + h * 0.306, 0.34, 0.34, 0.46)
+      })
+      if (plan.garden) shade(room, ...plan.bed, 2.28, 2.3, 0.63)
+      shade(room, ...plan.cafe, 1.37, 3.5, 0.36)
+      shade(room, ...plan.table, 1.45, 1.55, 0.47)
+      for (const [x, z] of [
+        [-plan.width / 2 + 0.72, plan.depth / 2 - 0.66],
+        [plan.width / 2 - 0.6, -plan.depth / 2 + 0.63],
+      ])
+        shade(room, x, z, 1.2, 1.26, 0.53)
+      rooms[plan.floor] = { key, room, structure, canopy, partition, nook }
+    }
     scene.add(room)
-    structure = buildAtelier(plan)
-    room.add(structure.root)
-    inside = growInside(plan)
-    room.add(inside)
-    partition = plan.glass ? study(room, plan) : null
-    addTable(room, plan)
     const [bx, bz] = plan.cafe
     bar.position.set(bx, 0, bz)
     lights[0].position.set(-plan.width / 2 + 1, 1.84, bz)
     lights[1].position.set(-plan.width / 2 + 1.15, 1.7, -plan.depth / 2 + 1.1)
-    lights[2].position.set(0, 1.44, 0.8)
+    lights[2].position.set(0, plan.floor ? 1.97 : 1.44, 0.8)
+    lights[5].position.set(plan.table[0], 1.99, plan.table[1])
+    lights[6].position.set(0, 2.36, -plan.depth / 2 + 1.22)
     plan.desks.forEach(([x, z], i) => {
       desks[i].position.set(x, 0, z)
       lights[3 + i].position.set(x + 0.58, 1.16, z + 0.14)
-      shade(room, x, z, 2.65, 1.61, 0.25)
-      for (const k of [-1, 1])
-        for (const h of [-1, 1]) shade(room, x + k * 0.75, z + h * 0.306, 0.34, 0.34, 0.46)
     })
-    if (plan.garden) shade(room, ...plan.bed, 2.28, 2.3, 0.63)
-    shade(room, bx, bz, 1.37, 3.5, 0.36)
-    shade(room, ...plan.table, 1.45, 1.55, 0.47)
-    for (const [x, z] of [
-      [-plan.width / 2 + 0.72, plan.depth / 2 - 0.66],
-      [plan.width / 2 - 0.6, -plan.depth / 2 + 0.63],
-    ])
-      shade(room, x, z, 1.2, 1.26, 0.53)
-    changeSeason(climate, true)
+    changeSeason(climate)
     setStory(sequenceData?.kind || 'visit')
     minute = undefined
   }
-  function changeSeason(next, force = false) {
-    if (force || next !== season) {
-      if (exterior) dispose(exterior.scene)
-      season = next
-      exterior = outdoors(plan, season)
+  function changeSeason(next) {
+    const entry = grounds[plan.floor]
+    const key = [next, plan.width, plan.depth].join('/')
+    if (entry?.key === key) exterior = entry.exterior
+    else {
+      if (entry) dispose(entry.exterior.scene)
+      exterior = outdoors(plan, next)
+      grounds[plan.floor] = { key, exterior }
     }
   }
   function setStory(kind) {
@@ -343,7 +392,7 @@ export function createStudio(canvas) {
     fill.color.set(0xfffafa).lerp(new T.Color(0xa7c7ff), dusk)
     structure.lighting(dusk + gold * 0.28)
     lights.forEach((p, i) => {
-      p.intensity = (i > 2 ? 0.8 : 2.45) * (dusk + gold * 0.22)
+      p.intensity = (i > 4 ? 2.34 : i > 2 ? 0.8 : 2.45) * (dusk + gold * 0.22)
     })
   }
   function adjustCamera(dt, poses, instant, framing) {
@@ -449,6 +498,27 @@ export function createStudio(canvas) {
       framing = { at, zoom: mix(1, Math.min(2.54, canvas.clientWidth / 325 + 1), factor) }
     }
     adjustCamera(dt, frame.actors, instant, framing)
+    if (canopy) {
+      // Project the line of sight onto the floor. Fade the crown only when
+      // the trunk is closer to the camera and overlaps a visible character.
+      let obscured = 0
+      frame.actors.forEach((p, i) => {
+        if (!actors[i].root.visible) return
+        const dx = plan.bed[0] - p.position[0],
+          dz = plan.bed[1] - p.position[1]
+        const front = dx * Math.sin(az) + dz * Math.cos(az)
+        const side = Math.abs(dx * Math.cos(az) - dz * Math.sin(az))
+        const mask =
+          smooth(front, 0.22, 0.75) *
+          (1 - smooth(front * Math.tan(el), 1.4, 2.24)) *
+          (1 - smooth(side, 0.36, 1.11))
+        obscured = Math.max(obscured, mask)
+      })
+      for (const [i, part] of canopy.children.entries()) {
+        part.material.opacity = mix(1, i ? 0.016 : 0.084, 1 - Math.pow(1 - obscured, 2))
+      }
+    }
+    nook.update(now)
     exterior.update(now, dusk, weather && !quiet)
     renderer.clear()
     renderer.render(exterior.scene, camera)
@@ -471,7 +541,9 @@ export function createStudio(canvas) {
     desiredEl = 0.51
   }
   return {
-    portraits,
+    get portraits() {
+      return portraits.slice(plan.floor * 2, plan.floor * 2 + 2)
+    },
     rebuild,
     changeSeason,
     setStory,
