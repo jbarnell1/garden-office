@@ -15,10 +15,14 @@ export function floorPlan({
   garden = true,
   glass = true,
   floor = 0,
+  stations,
+  zones,
+  guest,
+  castStart = 2 * floor,
 } = {}) {
   const w = width / 2,
     d = depth / 2
-  const seats = [
+  const seats = stations ?? [
     [-w + 2.76 + deskShift, d - 2.66 - floor * 0.69],
     [w - 2.35, -d + 1.72],
   ]
@@ -27,7 +31,8 @@ export function floorPlan({
     coffee = [-w + 1.12, 0.48]
   const table = [w - 2.15, d - 1.76]
   const stools = [-1, 1].map((s) => [table[0] + s * 0.97, table[1]])
-  const visitor = [seats[1][0] - 0.99, seats[1][1] - 0.03]
+  const host = seats[1] ?? seats[0]
+  const visitor = [host[0] - 1.04, host[1] - 0.03]
   const nook = [-w + 1.84, -d + 0.55]
   const board = [
     [-1.05, -d + 1.24],
@@ -39,7 +44,7 @@ export function floorPlan({
   function box(name, x, z, W, D) {
     blocks.push({ name, x, z, w: W / 2, d: D / 2 })
   }
-  for (const [i, [x, z]] of desks.entries()) box('desk' + i, x, z, 1.72, 0.8)
+  for (const [i, [x, z]] of desks.entries()) box('desk' + i, x, z, stations ? 2.04 : 1.72, 0.8)
   box('cafe', ...cafe, 0.65, 2.45)
   if (garden) box('planter', ...bed, 1.48, 1.54)
   if (glass) {
@@ -56,6 +61,10 @@ export function floorPlan({
   box('low garden', 0.24, d - 0.29, 1.92, 0.56)
   return {
     width,
+    zones,
+    guest,
+    castStart,
+    lift: [w + 0.68, 0.41],
     floor,
     nook,
     board,
@@ -170,13 +179,14 @@ function seatBlock([x, z], i) {
   return { name: 'chair' + i, x, z, w: 0.27, d: 0.27 }
 }
 
-// A stance lasts 58% of a cycle. Both feet are grounded while weight is
+// Long strides shorten double support. Both feet touch down while weight is
 // transferred. The heel and toe pivots themselves are applied by the rig.
 export function footfall(phase, side, step = 0.58, path) {
   const beat = phase / Math.PI
   const station = Math.floor((beat + (side < 0 ? 1 : 0)) / 2) * 2 - (side < 0 ? 1 : 0)
   const t = beat - station
-  let swing = ramp(t, 1.16, 2)
+  const release = 1.16 - 0.115 * (path?.cruise ?? 0)
+  let swing = ramp(t, release, 2)
   const first = path && station < 0
   const last = path && station === path.count - 1
   if (first) swing = path.launch
@@ -193,12 +203,14 @@ export function footfall(phase, side, step = 0.58, path) {
     b = swing ? anchor(station + 2) : a
   const travel = ease(swing)
   const heel = station === 0 && path ? 0 : -0.202 * (1 - smooth(t, 0, 0.2))
-  const toe = path && station >= path.count ? 0 : 0.64 * smooth(t, 0.72, 1.16)
+  const toe =
+    path && station >= path.count ? 0 : 0.64 * smooth(t, 0.72 - 0.13 * (path?.cruise ?? 0), release + 0.045)
   const pitch =
     heel +
-    (first ? 0.29 * smooth(swing, 0, 0.25) : toe) * (1 - smooth(swing, 0.08, 0.67)) -
+    (first ? 0.29 * smooth(swing, 0, 0.25) : toe) * (1 - smooth(swing, 0, 0.67)) -
     (last ? 0 : 0.202 * smooth(swing, 0.58, 0.94))
-  const lift = Math.sin(Math.PI * swing) ** 2 * (0.039 + 0.021 * Math.cos(Math.PI * swing))
+  const lift =
+    Math.sin(Math.PI * swing) ** (2 - 0.83 * (path?.cruise ?? 0)) * (0.05 + 0.026 * Math.cos(Math.PI * swing))
   return {
     x: mix(a.x, b.x, travel),
     z: mix(a.z, b.z, travel),
@@ -238,8 +250,9 @@ function walking(r, back, elapsed, s, x, z, yaw) {
   const timing = {
     count,
     anchor,
-    launch: ramp(time, 0.033, 0.18 + (0.54 * step) / 1.14),
-    settle: ramp(time, r.duration - (0.18 + (0.3 * step) / 1.14), r.duration),
+    cruise: smooth(r.length, 1.25, 2.6) * smooth(time, 0.2, 0.45) * smooth(r.duration - time, 0.14, 0.38),
+    launch: ramp(time, 0.033, 0.18 + (0.54 * step) / r.speed),
+    settle: ramp(time, r.duration - (0.18 + (0.3 * step) / r.speed), r.duration),
   }
   return {
     walk,
@@ -258,6 +271,7 @@ function journey(plan, index, kind) {
             ? plan.coffee
             : plan.visitor
   const chairs = plan.seats.map(([x, z], i) => seatBlock([x, z - 0.68], i))
+  if (plan.arrival) chairs.shift()
   const other = 1 - index
   chairs.push(seatBlock(plan.stools[other], other + 2))
   if (kind !== 'review') chairs.push(seatBlock(plan.stools[index], index + 2))
@@ -265,7 +279,7 @@ function journey(plan, index, kind) {
     const [sx, sz] = dest
     chairs.push(seatBlock([sx + (index ? 1 : -1) * 0.62, sz], index + 2))
   }
-  const path = route(plan, from, dest, chairs)
+  const path = route(plan, from, dest, [...chairs, ...(plan.bystanders ?? [])])
   const target =
     kind === 'board'
       ? [index ? -0.89 : 0.24, -plan.depth / 2 + 0.52]
@@ -274,13 +288,51 @@ function journey(plan, index, kind) {
         : kind === 'coffee'
           ? plan.cafe
           : plan.seats[1]
-  return { ...path, dest, yaw: bearing(dest, target), duration: path.length / 1.14 + 0.36 }
+  const speed = 1.14 + 0.18 * smooth(path.length, 1.45, 3.5)
+  return { ...path, dest, speed, yaw: bearing(dest, target), duration: path.length / speed + 0.36 }
+}
+// Check the two timelines together. If two paths cross, stagger getting
+// up from the desks. Both walks can then run at their natural cadence.
+function distanceAlong(route, seconds) {
+  const u = Math.max(0, Math.min(route.duration, seconds))
+  const accel = (s) => (s < 0.36 ? (s * s) / 0.72 : s - 0.18)
+  return u < route.duration / 2
+    ? accel(u) * route.speed
+    : route.length - accel(route.duration - u) * route.speed
+}
+function departures(routes) {
+  const [a, b] = routes
+  if (!b) return [0, 0]
+  let best = [0, 0],
+    gap = 0
+  const limit = Math.max(a.duration, b.duration)
+  for (let offset = 0; offset <= limit + 0.35; offset += 0.2) {
+    for (const [x, y] of [
+      [offset, 0],
+      [0, offset],
+    ]) {
+      let closest = Infinity
+      for (let t = 0; t <= limit + offset; t += 0.06) {
+        const p = a.at(distanceAlong(a, t - x)),
+          q = b.at(distanceAlong(b, t - y))
+        closest = Math.min(closest, dist(p, q))
+        if (closest <= gap) break
+      }
+      if (closest > 0.65) return [x, y]
+      if (closest > gap) {
+        gap = closest
+        best = [x, y]
+      }
+    }
+  }
+  return best
 }
 export function sequence(plan, kind = 'visit') {
   const meeting = kind === 'review'
   const routes = [journey(plan, 0, kind), meeting || kind === 'board' ? journey(plan, 1, kind) : null]
   const begin = 2.45
-  const reach = begin + Math.max(...routes.filter(Boolean).map((r) => r.duration))
+  const delays = plan.bystanders ? departures(routes) : [0, 0]
+  const reach = begin + Math.max(...routes.map((r, i) => (r ? r.duration + delays[i] : 0)))
   const gather = reach + (meeting ? 1.65 : 0.45)
   const depart = gather + (kind === 'coffee' ? 3.9 : 6.4)
   const home = depart + (meeting ? 1.65 : 0.45)
@@ -318,21 +370,20 @@ export function sequence(plan, kind = 'visit') {
         return {
           ...base,
           type: 1 - swivel,
-          swivel: -1.28 * swivel,
-          yaw: -1.28 * swivel,
-          look: -0.28 * swivel,
+          swivel: Math.sign(plan.visitor[0] - origin[0]) * 1.28 * swivel,
+          yaw: Math.sign(plan.visitor[0] - origin[0]) * 1.28 * swivel,
+          look: Math.sign(plan.visitor[0] - origin[0]) * 0.28 * swivel,
         }
       }
       const back = t > (gather + depart) / 2
-      const clock = back ? begin + finish - t : t
+      const clock = (back ? begin + finish - t : t) - delays[i]
       const u = clock - begin
-      const onway = ramp(u, 0, r.duration)
       const elapsed = Math.max(0, Math.min(r.duration, u))
-      const accel = (s) => (s < 0.36 ? (s * s) / 0.72 : s - 0.18)
-      const s = onway < 0.5 ? accel(elapsed) * 1.14 : r.length - accel(r.duration - elapsed) * 1.14
+      const s = distanceAlong(r, elapsed)
       const travelTime = back ? r.duration - u : u
       const drive = smooth(travelTime, -0.2, 0.13) * (1 - smooth(travelTime, 0.18, 0.53))
-      const sit = 1 - smooth(clock, 1.05, 2.05)
+      const visitor = plan.arrival && i === 0
+      const sit = visitor ? 0 : 1 - smooth(clock, 1.05, 2.05)
       const slide = smooth(clock, 0.74, 1.34)
       const homeShift = 0.29 * slide * sit
       const meetSit = meeting ? smooth(u, r.duration + 0.42, r.duration + 1.48) : 0
@@ -354,7 +405,7 @@ export function sequence(plan, kind = 'visit') {
         look: kind === 'board' ? chatting * (i ? -0.24 : 0.21) : 0,
         chair: [origin[0], origin[1] - 0.68 * slide + 0.39 * slide * sit],
         sit: sit + meetSit,
-        type: 1 - smooth(clock, 0.55, 1),
+        type: visitor ? 0 : 1 - smooth(clock, 0.55, 1),
         drive,
         ...walking(r, back, elapsed, s, x, z, yaw),
         meetingSlide: meetSlide,

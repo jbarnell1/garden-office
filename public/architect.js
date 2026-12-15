@@ -1,0 +1,227 @@
+import { dist, sequence, smooth } from './blocking.js'
+export const zones = ['intake', 'review', 'studio', 'github', 'planning', 'teams']
+export const zoneNames = {
+  intake: 'Reception',
+  studio: 'Studio',
+  github: 'GitHub',
+  teams: 'Teams',
+  review: 'Review',
+  planning: 'Planning',
+}
+export const sampleRoles = ['intake', 'review', 'github', 'studio', 'planning', 'teams', 'studio', 'github']
+export const isActive = (p, now) =>
+  p.type !== 'end' && p.type !== 'stale' && (p.type !== 'idle' || now - p.at < 120000)
+export function inferZone(p) {
+  const activity = p?.history
+    ?.slice()
+    .reverse()
+    .find((e) => ['plan', 'teams', 'github', 'test'].includes(e.type))
+  return { plan: 'planning', teams: 'teams', github: 'github', test: 'review' }[activity?.type] ?? 'studio'
+}
+function random(key) {
+  let n = 1779033703
+  for (const c of key) n = Math.imul(n ^ c.charCodeAt(0), 3432918353)
+  return () => (n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296
+}
+// Keep seat numbers stable through refreshes. A child tries its parent's floor
+// first, then the first open desk. A host reservation outranks automatic seating.
+export function allocate(sessions, previous = {}, capacity = 4, now = Date.now(), pins = {}) {
+  const active = sessions.filter((p) => isActive(p, now) || Object.values(pins).includes(p.id))
+  const occupied = new Map(),
+    assigned = {}
+  const take = (p, n) => {
+    if (!n || n < 1 || occupied.has(n) || assigned[p.id]) return
+    occupied.set(n, p)
+    assigned[p.id] = n
+  }
+  for (const [number, id] of Object.entries(pins)) {
+    const p = active.find((v) => v.id === id)
+    if (p) take(p, +number)
+  }
+  for (const p of active) take(p, p.seat)
+  for (const p of active) take(p, previous[p.id])
+  for (const p of [...active].sort((a, b) => Number(!!a.parent) - Number(!!b.parent) || a.at - b.at)) {
+    if (assigned[p.id]) continue
+    const parent = assigned[p.parent]
+    if (parent) {
+      const base = Math.floor((parent - 1) / capacity) * capacity
+      for (let i = 1; i <= capacity; i++) take(p, base + i)
+    }
+    if (!assigned[p.id]) {
+      let n = 1
+      while (occupied.has(n)) n++
+      take(p, n)
+    }
+  }
+  return { assigned, occupied }
+}
+export function dimensions(key, level, capacity) {
+  const rand = random(key + '-' + level)
+  const plus = () => Math.floor(rand() * 5) * 0.2
+  return {
+    width: [0, 0, 10, 11, 12.4, 14, 16.4][capacity] + plus(),
+    depth: (capacity < 3 ? 7.6 : capacity <= 4 ? 10.2 : 11.4) + plus(),
+    deskShift: 0,
+    glass: level % 2 === 0,
+    garden: true,
+  }
+}
+export function capacityOf(width, depth) {
+  if (depth < 9.8 || width < 11) return 2
+  if (width < 12.4) return 3
+  if (depth < 11 || width < 14) return 4
+  return width < 16.4 ? 5 : 6
+}
+// The shared amenities, door opening and centre aisle reserve the right and
+// middle bays. The remaining frontage determines the number of workstations.
+export function generate(key, level, roles, config, prior = [], colleagues = []) {
+  const { width, depth, deskShift } = config
+  const w = width / 2,
+    d = depth / 2
+  const capacity = capacityOf(width, depth)
+  if (roles.length > capacity) throw Error('Choose a larger footprint for this team.')
+  const rand = random(key + '/' + level)
+  const offset = () => rand() * 0.18 - 0.09
+  const front = d - 2.42 + offset()
+  const rear = -d + 2.6 + offset()
+  const slots = [
+    [-w + 2.69 + deskShift, front],
+    [w - 2.35 + offset(), -d + 1.72],
+    [-w + 2.64 + offset(), rear],
+    [-w + 5.77 + offset(), front + offset()],
+    [-w + 5.67 + offset(), rear + 0.46],
+    [-w + 8.93 + offset(), front + offset()],
+  ].slice(0, capacity)
+  const priorities = {
+    intake: [0, 3, 5],
+    review: [1, 2, 4],
+    planning: [4, 2, 3, 0],
+    teams: [2, 5, 0],
+    studio: [3, 0, 5, 4],
+    github: [5, 3, 4, 0],
+  }
+  const bays = roles.map(() => -1),
+    free = new Set(slots.keys())
+  for (let i = 0; i < bays.length; i++) if (free.delete(prior[i])) bays[i] = prior[i]
+  const order = roles.map((_, i) => i).sort((a, b) => zones.indexOf(roles[a]) - zones.indexOf(roles[b]))
+  for (const i of order) {
+    if (bays[i] >= 0) continue
+    let top = -Infinity
+    for (const slot of free) {
+      const rank = priorities[roles[i]].indexOf(slot)
+      let score = (rank < 0 ? 0 : 9 - 2 * rank) + rand()
+      for (let j = 0; j < bays.length; j++) {
+        if (i === j || bays[j] < 0) continue
+        const linked = colleagues[i] === j || colleagues[j] === i
+        const builders = ['studio', 'github']
+        const cluster = builders.includes(roles[i]) && builders.includes(roles[j])
+        if (linked || cluster) score -= dist(slots[slot], slots[bays[j]]) * (linked ? 1.32 : 0.64)
+      }
+      if (score > top) {
+        bays[i] = slot
+        top = score
+      }
+    }
+    free.delete(bays[i])
+  }
+  const floor = roles.includes('planning') ? 1 : roles.includes('intake') ? 0 : level % 2
+  const glass = config.glass && bays.includes(1)
+  const name = floor
+    ? 'Planning loft'
+    : roles.includes('intake')
+      ? 'Garden studio'
+      : roles.includes('github')
+        ? 'Code workshop'
+        : roles.includes('teams')
+          ? 'Team lounge'
+          : 'Garden studio'
+  return { ...config, floor, name, glass, zones: roles, bays, stations: bays.map((i) => slots[i]), capacity }
+}
+
+// All actors share the room. Only the participants leave their assigned desks.
+export function choreography(plan, kind, first = 0, second = 1) {
+  if (
+    plan.seats[first] &&
+    ['board', 'review'].includes(kind) &&
+    plan.seats[first][0] > plan.seats[second][0]
+  ) {
+    ;[first, second] = [second, first]
+  }
+  const ids = [first, second]
+  const arrival = first === plan.seats.length
+  const a = arrival ? plan.lift : plan.seats[first],
+    b = plan.seats[second] ?? a
+  const bystanders = plan.seats.flatMap(([x, z], i) => (ids.includes(i) ? [] : [{ x, z, w: 0.3, d: 0.3 }]))
+  const action = arrival
+    ? 'visit'
+    : ({ lift: 'coffee', brief: 'visit', deliver: 'visit', read: 'coffee' }[kind] ?? kind)
+  let clip
+  for (const dir of [-1, 1]) {
+    try {
+      const reading =
+        kind === 'read' ? { coffee: [plan.nook[0] - 0.55, plan.nook[1] + 0.97], cafe: plan.nook } : {}
+      const lift = kind === 'lift' ? { coffee: plan.lift, cafe: [plan.width / 2, 0.41] } : {}
+      clip = sequence(
+        {
+          ...plan,
+          ...reading,
+          ...lift,
+          arrival,
+          seats: [a, b],
+          visitor: [b[0] + dir * 1.04, b[1] - 0.03],
+          bystanders,
+        },
+        action,
+      )
+      break
+    } catch (e) {
+      if (dir === 1) throw e
+    }
+  }
+  const duration = kind === 'lift' ? clip.chapters[2] + 1.45 : clip.duration
+  return {
+    ...clip,
+    kind,
+    ids,
+    duration,
+    sample(t) {
+      const frame = clip.sample(t)
+      const actors = plan.seats.map((p, i) => ({
+        position: p,
+        chair: p,
+        yaw: 0,
+        swivel: 0,
+        sit: 1,
+        type: 1,
+        meetingSlide: 0,
+      }))
+      for (const [j, i] of ids.entries()) {
+        if (i === first && j === 1) continue
+        actors[i] = frame.actors[j]
+      }
+      let height = 0
+      if (kind === 'lift') {
+        actors[first].coffee = 0
+        height = smooth(t, duration - 1.3, duration)
+      }
+      if (arrival) height = -1 + smooth(t, 0, 1.36) + smooth(t, duration - 1.36, duration)
+      if (kind === 'read') {
+        const actor = actors[first]
+        actor.reading =
+          smooth(t, clip.chapters[2] - 0.22, clip.chapters[2] + 0.72) *
+          (1 - smooth(t, clip.chapters[3] - 0.81, clip.chapters[3] + 0.07))
+        actor.coffee = 0
+      }
+      if (kind === 'deliver' || kind === 'brief') {
+        const lead = actors[first],
+          partner = actors[second]
+        if (partner && frame.stage === 2) {
+          const since = t - clip.chapters[2]
+          lead.wave = kind === 'deliver' ? smooth(since, 0, 0.4) * (1 - smooth(since, 1.3, 1.9)) : 0
+          partner.look += 0.16 * Math.sin(since * 2)
+        }
+      }
+      return { actors, stage: frame.stage, participants: ids, height }
+    },
+  }
+}

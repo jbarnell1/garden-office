@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { basename, extname, resolve } from 'node:path'
 import { analyzeRepo, recommend, sampleSummary } from './lib/staffing.mjs'
 import { hookConfig, readEvents, clearEvents } from './observer/index.mjs'
+import { clearUpdates, publishUpdate, readUpdates } from './observer/status.mjs'
 import { digest } from './observer/events.mjs'
 
 import { preferences } from './lib/preferences.mjs'
@@ -53,7 +54,29 @@ export async function startServer({ projectPath, port = 0 } = {}) {
     const [file, query] = req.url.slice(prefix.length).split('?')
     const params = new URLSearchParams(query)
     try {
-      if (file === 'api/preferences') {
+      if (file === 'api/updates') {
+        if (req.method === 'GET') return json(await readUpdates(root))
+        if (req.method !== 'POST') return send(405, 'Read or post a local update.')
+        if (req.headers.origin !== origin || req.headers['x-garden'] !== 'update') return send(403, 'Denied')
+        const chunks = []
+        let bytes = 0
+        for await (const chunk of req) {
+          bytes += chunk.length
+          if (bytes > 4096) return send(413, 'Too large')
+          chunks.push(chunk)
+        }
+        let body
+        try {
+          body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)))
+        } catch {
+          return send(400, 'Invalid update')
+        }
+        if (body?.enabled !== true) return send(403, 'Enable this update explicitly.')
+        const { enabled, ...input } = body
+        if (!['request', 'reply'].includes(input.kind)) return send(400, 'Choose a request or reply.')
+        return json(await publishUpdate(root, input, { enabled }))
+      }
+      if (file === 'api/preferences' || file === 'api/studio') {
         if (req.method === 'GET') return json(await prefs.load())
         if (
           req.method !== 'POST' ||
@@ -67,7 +90,7 @@ export async function startServer({ projectPath, port = 0 } = {}) {
           body += chunk
           if (body.length > 131072) return send(413, 'Too large')
         }
-        await prefs.save(JSON.parse(body))
+        await prefs.save(JSON.parse(body), file === 'api/studio')
         return json({ saved: true })
       }
       if (
@@ -76,7 +99,7 @@ export async function startServer({ projectPath, port = 0 } = {}) {
         req.headers.origin === origin &&
         req.headers['x-garden'] === 'clear'
       ) {
-        await clearEvents(root)
+        await Promise.all([clearEvents(root), clearUpdates(root)])
         return json({ cleared: true })
       }
       if (req.method !== 'GET') return send(405, 'Read only')

@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util'
+import { clearUpdates } from './status.mjs'
 import { hookConfig, clearEvents } from './index.mjs'
 
 const usage = 'node observer/setup.mjs --project <directory> (--host claude|codex | --clear)'
@@ -12,8 +13,10 @@ try {
   })
   if (!values.project || Boolean(values.clear) === Boolean(values.host)) throw new Error(usage)
   if (values.clear) {
-    await clearEvents(values.project)
-    console.error('Local activity cleared for this project. Configured hooks can record new events.')
+    await Promise.all([clearEvents(values.project), clearUpdates(values.project)])
+    console.error(
+      'Local activity and updates cleared for this project. Configured hooks can record new events.',
+    )
   } else {
     const config = await hookConfig(values.project, values.host)
     const target = values.host === 'claude' ? '.claude/settings.local.json' : '.codex/hooks.json'

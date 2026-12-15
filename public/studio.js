@@ -1,3 +1,5 @@
+import { buildOffice, transitions, recap, combine, exchange } from './work.js'
+import { dimensions, capacityOf, zones, zoneNames, sampleRoles } from './architect.js'
 import icons from './icons.js'
 import { timeLabel, currentSeason, activity, hosts, observe, signalRows } from './core.js'
 import { dist } from './blocking.js'
@@ -15,35 +17,39 @@ const api = async (path) => {
   if (!res.ok) throw Error('Viewer disconnected')
   return res.json()
 }
+
 const actions = {
-  visit: ['Desk visit', 'Maya checks in with Theo', 'messages-square'],
+  lift: ['Take the lift', 'A visit on another floor', 'layers'],
+  visit: ['Desk visit', 'A quick check-in', 'messages-square'],
+  board: ['Design huddle', 'At the pinboard', 'clipboard-list'],
   review: ['Peer review', 'Compare notes at the table', 'notebook-pen'],
   coffee: ['Coffee break', 'A quiet moment at the bar', 'coffee'],
+  read: ['Reading break', 'By the library window', 'notebook-pen'],
+  brief: ['Briefing', 'A new task together', 'messages-square'],
+  deliver: ['Handoff', 'Sharing the result', 'messages-square'],
 }
 const captions = {
-  board: [
-    'At the desks',
-    'Heading to the board',
-    'Discussing the design',
-    'Returning to work',
-    'At the desks',
-  ],
-  visit: ['At the desks', 'Walking to Theo', 'Talking it through', 'Back to her desk', 'Resuming work'],
-  review: ['At the desks', 'Meeting at the table', 'Reviewing the plan', 'Returning to work', 'At the desks'],
-  coffee: ['At the desks', 'Walking to the café', 'Taking a sip', 'Back to her desk', 'Resuming work'],
+  lift: 'Changing floors',
+  board: 'At the pinboard',
+  review: 'Reviewing together',
+  visit: 'Talking it through',
+  read: 'Reading',
+  coffee: 'Taking a sip',
+  brief: 'Briefing',
+  deliver: 'Handing over',
 }
-const defaultLayout = { width: 10, depth: 7.6, glass: true, garden: true, deskShift: 0 }
 const defaults = {
-  layout: defaultLayout,
   minute: null,
   season: 'Auto',
   tags: true,
   weather: true,
+  rain: false,
   loop: true,
+  illustrate: true,
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
 }
-const modal = $('#sheet')
-const canvas = $('#scene')
+const modal = $('#sheet'),
+  canvas = $('#scene')
 let engine,
   project,
   prefs,
@@ -63,59 +69,99 @@ let director = false,
 let local = false,
   disconnected = false,
   sessions = [],
-  chosen = [],
   pair = [],
-  liveReplay = false
-
-const loftDefault = { ...defaultLayout, width: 10.8, depth: 8.2, deskShift: 0.14, garden: true, glass: false }
-const teams = [
-  ['Maya', 'Theo'],
-  ['Iris', 'Ben'],
-]
-let level = 0
-const floorCount = () => (local ? Math.max(2, Math.ceil(sessions.length / 2), level + 1) : 2)
-const floorTitle = (n) => (n % 2 ? 'Planning loft' : 'Garden studio')
+  liveReplay = null,
+  updates = [],
+  office,
+  level = 0,
+  roomKey,
+  loaded = false,
+  standup = null,
+  notice = ''
+let pending = [],
+  seen = new Set(),
+  saveQueue = Promise.resolve()
+const floorCount = () => office.floors.length
+const floor = (n = level) => office.floors[n]
 const twoDigits = (n) => String(n).padStart(2, '0')
-function layoutFor(n = level) {
-  return options.plans[n] ?? (n % 2 ? loftDefault : defaultLayout)
-}
+const clockText = (at) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+const config = () => (local ? (prefs.studio ?? {}) : (options.example ?? {}))
 function floorScenes() {
-  const visible = { ...actions }
-  visible.visit = ['Desk visit', exampleName(0) + ' checks in with ' + exampleName(1), 'messages-square']
-  if (level % 2)
-    return {
-      board: ['Design huddle', 'Talk through the pinboard', 'clipboard-list'],
-      review: ['Model review', 'Study the miniature together', 'notebook-pen'],
-      coffee: actions.coffee,
-    }
-  return visible
-}
-function floorNeedsAttention(n) {
-  return local && sessions.some((p) => p.type === 'waiting' && chosen.slice(n * 2, n * 2 + 2).includes(p.id))
+  const keys =
+    pair.filter(Boolean).length > 1
+      ? [floor().plan.floor ? 'board' : 'visit', 'review', 'coffee', 'read']
+      : ['coffee', 'read']
+  if (!local && floorCount() > 1) keys.push('lift')
+  return Object.fromEntries(keys.map((key) => [key, actions[key]]))
 }
 function floorMenu() {
   sheet(
     'Choose a floor',
-    Array.from({ length: floorCount() }, (_, n) => {
-      const names = local
-        ? chosen
-            .slice(2 * n, 2 * n + 2)
-            .map((id) => sessions.find((s) => s.id === id)?.name)
-            .filter(Boolean)
-        : teams[n]
-      return `<button class="clip ${n === level ? 'on' : ''}" data-level="${n}"><span>${twoDigits(n + 1)}</span><div><b>${floorTitle(n)}${floorNeedsAttention(n) ? ' · Needs you' : ''}</b><small>${esc(names.join(' & ') || 'Open desks')}</small></div>${icon(n === level ? 'check' : 'chevron-right')}</button>`
-    }).join(''),
+    office.floors
+      .map(({ plan, people }, i) => {
+        const names = people.filter(Boolean).map((p) => p.name)
+        return `<button class="clip ${level === i ? 'on' : ''}" data-level="${i}"><span>${twoDigits(i + 1)}</span><div><b>${plan.name}${people.some((p) => p?.type === 'waiting') ? ' · Needs you' : ''}</b><small>${esc(names.join(' · ') || 'Open desks')}</small></div>${icon(level === i ? 'check' : 'chevron-right')}</button>`
+      })
+      .join(''),
   )
 }
-function changeFloor(n) {
+function remember() {
+  try {
+    localStorage.setItem(storeKey, JSON.stringify(options))
+  } catch {}
+}
+function persist(settings) {
+  if (!local) {
+    options.example = settings
+    remember()
+    return
+  }
+  if (JSON.stringify(settings) === JSON.stringify(prefs.studio)) return
+  prefs.studio = settings
+  saveQueue = saveQueue
+    .then(async () => {
+      const r = await fetch('api/studio', {
+        method: 'POST',
+        headers: { 'X-Garden': 'preferences', 'Content-Type': 'application/json' },
+        body: JSON.stringify(settings),
+        keepalive: true,
+      })
+      if (!r.ok) throw Error()
+    })
+    .catch(() => {
+      notice = 'Layout could not be saved.'
+      updatePanel()
+    })
+}
+function rebuild(reset = false) {
+  pair = floor().people
+  const plan = floor().plan
+  const key = JSON.stringify(plan)
+  if (roomKey !== key) {
+    engine.rebuild(plan, season())
+    roomKey = key
+    reset = true
+  }
+  if (reset) changeStory(Object.keys(floorScenes())[0], !local && !standup && options.motion)
+  else {
+    if (person >= 0 && !pair[person]) camera(-1)
+    updatePanel()
+  }
+}
+function sync(settings = config(), reset = false) {
+  office = buildOffice(local ? project.id : 'canopy', settings, local ? sessions : null)
+  level = Math.min(level, floorCount() - 1)
+  if (!local || loaded || (reset && settings !== prefs.studio && settings.roles)) persist(office.settings)
+  rebuild(reset)
+}
+function changeFloor(n, touring = false) {
   if (modal.open) modal.close()
-  if (n === level) return
+  if (!touring) standup = null
   const direction = n > level ? 1 : -1
-  level = n
-  liveReplay = false
-  syncPair()
-  engine.rebuild({ ...layoutFor(), floor: n % 2 }, season())
-  changeStory(!local && n % 2 ? 'board' : 'visit', !local && options.motion)
+  liveReplay = null
+  if (local && !touring) sync()
+  level = Math.min(n, floorCount() - 1)
+  rebuild(true)
   if (options.motion)
     $('#stage').animate(
       [
@@ -125,15 +171,9 @@ function changeFloor(n) {
       { duration: 420, easing: 'ease-out' },
     )
 }
-
-function remember() {
-  try {
-    localStorage.setItem(storeKey, JSON.stringify(options))
-  } catch {}
-}
-function changeStory(id, run = options.motion) {
+function changeStory(id, run = options.motion, first = 0, second = 1) {
   kind = id
-  engine.setStory(kind)
+  engine.setStory(kind, first, second)
   t = 0
   playing = run
   const following = director
@@ -184,17 +224,14 @@ function environment() {
   main.style.setProperty('--sky', time >= 1000 || time < 450 ? '#f4efee' : '#faf7f1')
   dirty = true
 }
-const isFeed = () => local && !liveReplay
-function exampleName(i) {
-  return teams[level % 2][i]
-}
-function nameAt(i) {
-  return local ? pair[i]?.name : exampleName(i)
-}
+
+const isFeed = () => !!standup || (local && !liveReplay)
+const secondary = (id, title, symbol = '') =>
+  `<button class="secondary" data-act="${id}">${symbol ? icon(symbol) : ''}${title}</button>`
 function updatePanel() {
   const feed = isFeed()
   label('#floor', 'Floor ' + twoDigits(level + 1) + ' of ' + twoDigits(floorCount()))
-  label('#studioName', floorTitle(level))
+  label('#studioName', floor().plan.name)
   const waiting = local && sessions.some((p) => p.type === 'waiting')
   $('#levels').classList.toggle('attention', waiting)
   $('#levels').title = waiting ? 'Choose floor · A session needs you' : 'Choose floor'
@@ -202,44 +239,50 @@ function updatePanel() {
   $('#local').classList.toggle('on', local)
   $('#player').hidden = feed
   $('button[data-act=director]').hidden = feed
-  $('#stories').hidden = local
-  $('#observations').hidden = !local
+  $('#stories').hidden = local || !!standup || !!liveReplay
+  $('#observations').hidden = !local && !standup && !liveReplay
+  $('#gather').hidden = !!standup || !!liveReplay
+  $('#people').classList.toggle('dense', pair.filter(Boolean).length > 4)
+  $('#gather').disabled = !office.floors.some((f) => f.people.some(Boolean))
   label('#projectTitle', local ? project.name : 'Canopy')
   $('#clips').innerHTML = Object.entries(floorScenes())
     .map(
-      ([
-        key,
-        [name, desc, symbol],
-      ]) => `<button class="clip ${kind === key ? 'on' : ''}" data-clip="${key}" aria-pressed="${kind === key}">
-    <span>${icon(symbol, 19)}</span><div><b>${name}</b><small>${desc}</small></div>${icon(key === kind ? 'circle-dot' : 'chevron-right', 16)}</button>`,
+      ([key, [name, desc, symbol]]) =>
+        `<button class="clip ${kind === key ? 'on' : ''}" data-clip="${key}" aria-pressed="${kind === key}"><span>${icon(symbol, 19)}</span><div><b>${name}</b><small>${desc}</small></div>${icon(key === kind ? 'circle-dot' : 'chevron-right', 16)}</button>`,
     )
     .join('')
-  $('#people').innerHTML = [0, 1]
-    .map((i) => {
-      const name = nameAt(i)
-      const button = $('.label[data-person="' + i + '"]')
-      button.hidden = !name || !options.tags
-      button.textContent = name || ''
-      button.classList.toggle('ask', feed && pair[i]?.type === 'waiting')
-      if (!name) return ''
-      return `<button class="person ${button.classList.contains('ask') ? 'ask' : ''} ${person === i ? 'on' : ''}" data-person="${i}"><img class="portrait" src="${engine.portraits[i]}" alt=""><span><b>${esc(name)}</b><small class="${feed ? 'hostInfo' : ''}" id="state${i}"></small></span><span class="pip"></span></button>`
+  $('#labels').innerHTML = pair
+    .map(
+      (p, i) =>
+        `<button class="label ${p?.type === 'waiting' ? 'ask' : ''}" data-person="${i}" ${!p || !options.tags ? 'hidden' : ''}>${esc(p?.name ?? '')}</button>`,
+    )
+    .join('')
+  $('#people').innerHTML = pair
+    .map((p, i) => {
+      if (!p) return ''
+      const desc = [hosts[p.host], p.model, activity[p.type]].filter(Boolean).join(' · ')
+      return `<button title="${esc('Desk ' + (floor().base + i + 1) + ' · ' + (zoneNames[floor().plan.zones[i]] ?? 'Visitor') + ' · ' + desc)}" class="person ${p.type === 'waiting' ? 'ask' : ''} ${person === i ? 'on' : ''}" data-person="${i}"><img class="portrait" src="${engine.portraits[i]}" alt=""><span><b>${esc(labelAt(p))}</b><small class="${local ? 'hostInfo' : ''}" id="state${i}"></small></span><span class="pip"></span></button>`
     })
     .join('')
-  if (local) {
-    const inspect = pair.some(Boolean)
-      ? '<button class="secondary" data-act="signals">' + icon('history') + ' Recent signals</button>'
-      : ''
-    const possible = pair[0] && pair[1] && (pair[0].parent === pair[1].id || pair[1].parent === pair[0].id)
-    $('#observations').innerHTML = liveReplay
-      ? '<h2>Illustrated handoff</h2><p>This staged visit shows a parent and subagent linked by their host. Conversation text stays in the host.</p>' +
-        inspect +
-        '<button class="secondary" data-act="feed">Return to live view</button>'
-      : `<h2>${disconnected ? 'Feed unavailable' : sessions.length + ' recent sessions'}</h2>
-      ${sessions.length ? [0, 1].map((i) => `<label>Desk ${level * 2 + i + 1}<select data-desk="${i}"><option value="">Empty</option>${sessions.map((p) => `<option value="${esc(p.id)}" ${pair[i]?.id === p.id ? 'selected' : ''}>${esc(p.name)} · ${hosts[p.host]} · ${p.seat ? '#' + p.seat : p.id.slice(0, 5)}</option>`).join('')}</select></label>`).join('') : ''}
-      ${inspect}
-      ${possible ? '<button class="secondary" data-act="handoff">Illustrate parent link</button>' : ''}
-      <p>${sessions.length ? 'Observed signals only. Characters represent the two selected sessions. Check questions and approvals in the original host.' : 'Connect Claude Code or Codex in the classic office, then start a session in your usual app.'}</p>
-      <a class="secondary" href="index.html">Classic office ${icon('arrow-up-right')}</a>`
+  bubbles()
+  const box = $('#observations')
+  if (standup) {
+    const { rows, index } = standup
+    const row = rows[index]
+    box.innerHTML = `<h2>Standup · ${index + 1} of ${rows.length}</h2><b>${esc(row.name)} · Desk ${row.seat}</b><small>${esc(row.source)} ${row.at ? clockText(row.at) : ''}</small><p class="note">${esc(row.text)}</p><div class="duo">${secondary('advance', 'Next') + secondary('leave', 'End tour')}</div>`
+  } else if (local || liveReplay) {
+    const link = visibleLink()
+    const child = pair.find((p) => p?.parent && pair.some((q) => q?.id === p.parent))
+    const inspect = pair.some(Boolean) ? secondary('signals', 'Signals', 'history') : ''
+    box.innerHTML = liveReplay
+      ? `<h2>Illustration · ${actions[kind][0]}</h2><p>${esc(liveReplay.source)} · ${clockText(liveReplay.at)}. Movements are staged.</p>${liveReplay.trip ? '<p>' + esc(liveReplay.a.name) + ' · Floor ' + (liveReplay.a.level + 1) + ' → ' + esc(liveReplay.b.name) + ' · Floor ' + (liveReplay.b.level + 1) + '</p>' : ''}${secondary('feed', local ? 'Return to live view' : 'End visit')}`
+      : `<h2>${disconnected ? 'Feed unavailable' : office.occupied.size + ' seated · ' + sessions.length + ' recent'}</h2>
+   <div class="duo">${inspect}${secondary('updates', 'Updates' + (updates.length ? ' · ' + updates.length : ''), 'messages-square')}</div>
+   ${link ? secondary('follow', 'Follow ' + esc(link.a.name) + ' → ' + esc(link.b.name) + ' · F' + (link.b.level + 1), 'layers') : ''}
+   ${sessions.length ? secondary('desks', 'Assign desks', 'layers') : ''}
+   ${child ? secondary('handoff', 'Illustrate parent link') : ''}
+   <p>${esc(notice || (waiting ? 'A session needs you. Respond in its original app.' : sessions.length ? 'Questions and approvals stay in the original app.' : 'Connect Claude Code or Codex in the classic office, then start a session in your usual app.'))}</p>
+   <a class="secondary" href="index.html">Classic office ${icon('arrow-up-right')}</a>`
   }
   controls()
   dirty = true
@@ -252,53 +295,277 @@ function controls() {
   $('#speed').textContent = speed + '×'
   $('button[data-act=tags]').innerHTML = icon(options.tags ? 'eye' : 'eye-off')
 }
-function syncPair() {
-  const byId = new Map(sessions.map((p) => [p.id, p]))
-  const count = local ? floorCount() : Math.max(2, Math.ceil(sessions.length / 2))
-  const next = Array.from({ length: count * 2 }, (_, i) =>
-    chosen[i] === '' || byId.has(chosen[i]) ? chosen[i] : undefined,
+
+let connections = []
+function visibleLink() {
+  return connections.find(
+    (e) =>
+      e.across &&
+      (e.a.level === level || e.b.level === level) &&
+      office.floors[e.a.level]?.people[e.a.index]?.id === e.from &&
+      office.floors[e.b.level]?.people[e.b.index]?.id === e.to,
   )
-  const available = sessions.filter((p) => !next.includes(p.id)).map((p) => p.id)
-  chosen = next.map((id) => id ?? available.shift())
-  pair = chosen.slice(2 * level, 2 * level + 2).map((id) => byId.get(id))
-  if (local && person >= 0 && !pair[person]) camera(-1)
+}
+function rememberEvent(scene, building = office) {
+  const now = Date.now()
+  const event = exchange(building, scene, now)
+  if (event) {
+    const same = (e) =>
+      (e.from === event.from && e.to === event.to) || (e.from === event.to && e.to === event.from)
+    connections = [event, ...connections.filter((e) => !same(e))].slice(0, 12)
+    if (liveReplay && same(liveReplay)) return
+  } else if (scene.target || scene.to) return
+  if (options.motion && options.illustrate && !standup && !document.hidden)
+    pending = combine(pending, event ?? scene, now)
+}
+const labelAt = (p) =>
+  p?.name + (local && pair.filter((q) => q?.name === p?.name).length > 1 ? ' · ' + p.desk : '')
+function bubbles() {
+  const now = Date.now()
+  for (const [i, tag] of Array.from($$('.label')).entries()) {
+    const p = pair[i]
+    if (!p) continue
+    const event = connections.find((e) => e.expires > now && (e.from === p.id || e.to === p.id))
+    const show = event && p.type !== 'waiting' && !standup
+    tag.classList.toggle('message', !!show)
+    let value = labelAt(p)
+    if (show) {
+      const sent = event.from === p.id,
+        other = sent ? event.b : event.a
+      const verb = {
+        deliver: 'Handoff',
+        brief: 'Briefing',
+        review: 'Review',
+        visit: event.source.includes('reply') ? 'Reply' : 'Request',
+      }[event.kind]
+      value = event.finishedBetweenPolls
+        ? event.finishedBetweenPolls + ' finished'
+        : verb + (sent ? ' → ' : ' ← ') + other.name + (event.across ? ' · F' + (other.level + 1) : '')
+    }
+    if (tag.textContent !== value) {
+      tag.textContent = value
+      dirty = true
+    }
+  }
+}
+function replayLink(connection) {
+  const home = level
+  const { a, b } = connection
+  if (local && sessions.some((p) => p.type === 'waiting')) {
+    notice = 'Respond to the pending request in your host before following a visit.'
+    updatePanel()
+    return
+  }
+  if (
+    office.floors[a.level]?.people[a.index]?.id !== a.id ||
+    office.floors[b.level]?.people[b.index]?.id !== b.id
+  )
+    return
+  if (level !== a.level) changeFloor(a.level)
+  if (!connection.across) {
+    illustrate(connection)
+    return
+  }
+  liveReplay = { ...connection, home, trip: Math.sign(b.level - a.level) }
+  changeStory('lift', true, a.index, a.index === 0 ? 1 : 0)
+}
+function arrive() {
+  const { a, b } = liveReplay
+  const guest = pair[a.index]
+  const look = (floor().plan.castStart + a.index) % 6
+  level = b.level
+  pair = [...floor().people, guest]
+  roomKey = null
+  engine.rebuild({ ...floor().plan, guest: look }, season())
+  changeStory(liveReplay.kind, true, pair.length - 1, b.index)
+  $('#stage').animate(
+    [
+      { opacity: 0, transform: 'translateY(' + liveReplay.trip * 35 + 'px)' },
+      { opacity: 1, transform: 'translateY(0)' },
+    ],
+    { duration: 460, easing: 'ease-out' },
+  )
+}
+function exampleTrip() {
+  const a = floor().people[0],
+    n = (level + 1) % floorCount(),
+    b = floor(n).people[0]
+  const link = exchange(office, {
+    seat: +a.id,
+    target: +b.id,
+    kind: 'brief',
+    source: 'Example briefing',
+    at: Date.now(),
+  })
+  connections = [link]
+  replayLink(link)
+}
+
+function illustrate(scene) {
+  const from = scene.from ?? office.occupied.get(scene.seat)?.id
+  const to = scene.to ?? office.occupied.get(scene.target)?.id
+  if (!from || (scene.target && !to) || from === to) return false
+  const i = pair.findIndex((p) => p?.id === from),
+    j = to ? pair.findIndex((p) => p?.id === to) : i === 0 ? 1 : 0
+  if (i < 0) return false
+  if (j < 0) {
+    const seat = office.assigned[to]
+    if (seat)
+      notice =
+        scene.source + ' · Linked with desk ' + seat + ' on floor ' + Math.ceil(seat / office.capacity) + '.'
+    return false
+  }
+  if (pair[i]?.type === 'waiting' || pair[j]?.type === 'waiting') return false
+  if (!to && pair[i].type !== 'idle') return false
+  liveReplay = scene
+  changeStory(scene.kind, true, i, j)
+  return true
+}
+function pump() {
+  if (
+    !local ||
+    liveReplay ||
+    standup ||
+    modal.open ||
+    document.hidden ||
+    !options.motion ||
+    !options.illustrate ||
+    sessions.some((p) => p.type === 'waiting')
+  )
+    return
+  while (pending.length) {
+    if (pending[0].ready > Date.now()) return
+    const scene = pending.shift()
+    if (Date.now() - scene.queued < 18000 && illustrate(scene)) break
+  }
+}
+function resume() {
+  if (liveReplay?.trip) level = liveReplay.home
+  if (!local) connections = []
+  liveReplay = null
+  standup = null
+  sync(config(), true)
+  pump()
 }
 async function poll() {
   try {
-    const history = await api('events')
+    const [history, notes] = await Promise.all([
+      api('events'),
+      api('updates').catch(() => {
+        notice = 'Local updates unavailable.'
+        return updates
+      }),
+    ])
     const rows = observe(history)
       .sort((a, b) => b.at - a.at)
       .map((p) => {
         const character = prefs.custom?.[p.seat ? 'seat' + (p.seat - 1) : p.id]
         return { ...p, name: character?.name || p.name }
       })
-    const changed = disconnected || JSON.stringify(rows) !== JSON.stringify(sessions)
-    disconnected = false
+    const changed =
+      disconnected ||
+      !loaded ||
+      JSON.stringify(rows) !== JSON.stringify(sessions) ||
+      JSON.stringify(notes) !== JSON.stringify(updates)
+    const events = loaded && local ? transitions(sessions, rows, notes, updates) : []
     sessions = rows
-    if (local && !liveReplay && changed) {
-      syncPair()
-      updatePanel()
-    }
-  } catch {
-    sessions = []
-    disconnected = true
+    updates = notes
+    if (changed && modal.open && $('#notes')) $('#notes').innerHTML = updateList()
+    loaded = true
+    disconnected = false
     if (local) {
-      liveReplay = false
-      syncPair()
-      updatePanel()
+      if (changed) notice = ''
+      const before = office
+      let current
+      if (events.length) {
+        for (const e of events) {
+          const key = JSON.stringify(e)
+          if (seen.has(key)) continue
+          seen.add(key)
+          if (seen.size > 300) seen.delete(seen.values().next().value)
+          const building =
+            e.kind === 'deliver' && e.from ? before : (current ??= buildOffice(project.id, config(), rows))
+          rememberEvent(e, building)
+        }
+      }
+      const waiting = rows.some((p) => p.type === 'waiting')
+      if (waiting || !rows.length) {
+        pending = []
+        if (liveReplay || (standup && changed)) {
+          const attention = rows.find((p) => p.type === 'waiting')
+          if (attention && office.assigned[attention.id])
+            level = Math.floor((office.assigned[attention.id] - 1) / office.capacity)
+          liveReplay = null
+          standup = null
+          camera(-1)
+          sync(config(), true)
+        }
+      }
+      if (
+        liveReplay &&
+        !liveReplay.to &&
+        !liveReplay.target &&
+        rows.find((p) => p.id === liveReplay.from)?.type !== 'idle'
+      ) {
+        liveReplay = null
+        camera(-1)
+      }
+      if (liveReplay && changed) {
+        const latest = new Map(rows.map((p) => [p.id, p]))
+        pair = pair.map((p) => (p ? { ...p, ...latest.get(p.id) } : p))
+        updatePanel()
+      }
+      if (!standup && !liveReplay) {
+        if (pending[0]?.kind === 'deliver') pump()
+        if (!liveReplay) {
+          const freed = Array.from(office.occupied).some(
+            ([n, p]) => p.type === 'idle' && Date.now() - p.at >= 120000 && config().pins?.[n] !== p.id,
+          )
+          if (changed || freed) sync()
+          pump()
+        }
+      }
+    }
+  } catch (error) {
+    console.warn(error)
+    if (!disconnected && local) {
+      liveReplay = null
+      standup = null
+      playing = false
+      disconnected = true
+      rebuild(true)
     }
   }
   setTimeout(poll, document.hidden ? 10000 : 2400)
 }
 function source(useLocal) {
+  connections = []
   local = useLocal
-  liveReplay = false
-  if (!local && level > 1) {
-    changeFloor(0)
+  standup = null
+  level = 0
+  liveReplay = null
+  notice = ''
+  pending = []
+  sync(config(), true)
+}
+function advance() {
+  const row = standup.rows[++standup.index]
+  if (!row) {
+    resume()
     return
   }
-  syncPair()
-  changeStory(!local && level % 2 ? 'board' : 'visit', !local && options.motion)
+  standup.delay = Math.max(5, Math.min(22, row.text.length / 14))
+  if (level !== row.level) changeFloor(row.level, true)
+  camera(row.index)
+  updatePanel()
+}
+function tour() {
+  const rows = recap(office, updates, !local)
+  if (!rows.length) return
+  standup = { rows, index: -1 }
+  liveReplay = null
+  playing = false
+  advance()
 }
 function draw(wall) {
   requestAnimationFrame(draw)
@@ -309,6 +576,7 @@ function draw(wall) {
   if (wall - last < 1000 / 61 && !dirty) return
   const dt = last ? Math.min(0.08, (wall - last) / 1000) : 0
   last = wall
+  if (standup && !modal.open && options.motion && (standup.delay -= dt) <= 0) advance()
   const feed = isFeed()
   if (dirty) settle = wall + 1200
   if (wall > settle && (modal.open || !(feed ? options.motion : playing)) && !dirty) return
@@ -316,8 +584,16 @@ function draw(wall) {
   const { duration } = engine.sequence
   if (active) {
     t += dt * speed
+    if (kind === 'lift' && liveReplay && t >= duration) {
+      arrive()
+      return
+    }
     if (t >= duration) {
-      if (options.loop && !liveReplay) t %= duration
+      if (liveReplay) {
+        resume()
+        return
+      }
+      if (options.loop) t %= duration
       else {
         t = duration
         playing = false
@@ -332,44 +608,57 @@ function draw(wall) {
     now: feed ? elapsed : t,
     ambientTime: elapsed,
     minutes: minutes(),
-    observed: feed ? [pair[0]?.type, pair[1]?.type] : null,
+    trip: liveReplay?.trip ?? 0,
+    observed: feed ? pair.map((p) => p?.type) : null,
+    speaker: standup?.rows[standup.index]?.index,
+    occupied: pair,
+    rain: options.rain,
     weather: options.weather,
     instant: !options.motion,
     quiet: !options.motion,
     director,
   })
   const tags = $$('.label')
-  const [a, b] = result.labels
-  const overlap = Math.abs(a.left - b.left) < 100 && Math.abs(a.top - b.top) < 33
+  const placed = []
   result.labels.forEach(({ left, top }, i) => {
     const tag = tags[i]
-    tag.style.transform = `translate(${left.toFixed(1)}px,${(top - (overlap && i ? 30 : 0)).toFixed(1)}px) translate(-50%,-100%)`
+    if (!pair[i]) return
+    while (
+      placed.some(
+        ([x, y]) => Math.abs(x - left) < (canvas.clientWidth < 530 ? 50 : 82) && Math.abs(y - top) < 25,
+      )
+    )
+      top -= 26
+    placed.push([left, top])
+    tag.style.transform = `translate(${left.toFixed(1)}px,${top.toFixed(1)}px) translate(-50%,-100%)`
     if (!$('#state' + i)) return
     const actor = result.actors[i]
-    const state = feed
+    const state = local
       ? [hosts[pair[i].host], pair[i].model].filter(Boolean).join(' · ') + ' · ' + activity[pair[i].type]
       : actor.walk > 0.06
         ? 'Walking'
-        : actor.coffee > 0.1
-          ? 'Coffee break'
-          : actor.talk > 0.1
-            ? 'Speaking'
-            : actor.listen > 0.1
-              ? 'Listening'
-              : actor.type > 0.1
-                ? i
-                  ? 'Developing'
-                  : 'Planning'
-                : actor.sit > 0.5
-                  ? 'Seated'
-                  : 'Standing'
+        : actor.reading > 0.1
+          ? 'Reading'
+          : actor.coffee > 0.1
+            ? 'Coffee break'
+            : actor.talk > 0.1
+              ? 'Speaking'
+              : actor.listen > 0.1
+                ? 'Listening'
+                : actor.type > 0.1
+                  ? zoneNames[floor().plan.zones[i]]
+                  : actor.sit > 0.5
+                    ? 'Seated'
+                    : 'Standing'
     label('#state' + i, state)
   })
   if (!feed) {
     const fmt = (v) => Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0')
     $('#timeline').value = (1000 * t) / duration
-    const caption = captions[kind][result.stage].replace('Theo', exampleName(1))
-    label('#phase', liveReplay ? 'Illustrated link' : caption)
+    const caption = ['At the desks', 'On the way', captions[kind], 'Heading back', 'At the desks'][
+      result.stage
+    ]
+    label('#phase', caption)
     label('#timer', fmt(t) + ' / ' + fmt(duration))
   }
   label('#percent', Math.round(result.zoom * 100) + '%')
@@ -388,18 +677,155 @@ function sheet(title, body) {
   $('#contents').innerHTML = body
   if (!modal.open) modal.showModal()
 }
-function layout(v) {
+
+function roleRows(roles, recommendation) {
+  return roles
+    .map(
+      (zone, i) =>
+        `<label class="role"><span>${i + 1} · ${esc(recommendation?.roles[i].title ?? 'Desk')}${recommendation ? '<small>' + esc(recommendation.roles[i].reason) + '</small>' : ''}</span><select data-zone="${i}">${zones.map((z) => `<option value="${z}" ${zone === z ? 'selected' : ''}>${zoneNames[z]}</option>`).join('')}</select></label>`,
+    )
+    .join('')
+}
+function layout(reset = false) {
+  const v = reset ? dimensions(local ? project.id : 'canopy', level, 4) : floor().plan
+  const roles = reset ? (local ? [] : sampleRoles) : office.settings.roles
   sheet(
-    'Studio layout',
-    `<p>Resize the floor or rearrange the work area. Walking paths adapt to the furniture.</p>
- ${range('width', 'Width', 9, 11.4, 0.2, v.width)}
- ${range('depth', 'Depth', 7.2, 8.6, 0.2, v.depth)}
- ${range('deskShift', 'Left desk', -0.42, 0.42, 0.14, v.deskShift)}
- ${check('glass', 'Glass study', v.glass)}
- ${check('garden', level % 2 ? 'Drafting station' : 'Indoor planter', v.garden)}
- <button class="primary" data-act="apply">Apply layout</button>
- <button class="secondary" data-act="default">Restore defaults</button>`,
+    'Office layout',
+    `<p>${local ? 'Plan your project or leave desks unreserved to follow active sessions.' : 'Try a new layout for the example office.'} Resizing applies to all floors.</p>
+ ${range('width', 'Width', 9.6, 17.6, 0.2, v.width)}
+ ${range('depth', 'Depth', 7.6, 12.6, 0.2, v.depth)}
+ ${range('deskShift', 'Front bay', -0.28, 0.28, 0.14, v.deskShift)}
+ ${check('glass', 'Glass study', reset ? true : (config().glass ?? true))}
+ ${check('garden', 'Planter or drafting table', v.garden)}
+ <h2>Team plan</h2>
+ <label class="role">${local ? 'Reserved desks' : 'People'}<input type="number" id="count" min="${local ? 0 : 1}" max="50" value="${roles.length}"></label>
+ <div class="duo">${secondary('suggest', 'Suggest team') + secondary('recommend', 'Fit roles to size')}</div>
+ <small id="reason">${local ? 'Suggestions use local Git history. This never starts a session.' : 'Suggestions use example history.'}</small>
+ <div id="roles">${roleRows(roles)}</div><div class="sticky"><strong id="estimate"></strong>
+ <button class="primary" data-act="apply">Apply layout</button></div>${secondary('default', 'Preview defaults')}`,
   )
+  estimate()
+}
+const selectedRoles = () => Array.from($$('[data-zone]'), (e) => e.value)
+function estimate() {
+  const count = $('#count').valueAsNumber
+  const cap = capacityOf($('#width').valueAsNumber, $('#depth').valueAsNumber)
+  const valid = $('#count').value && $('#count').checkValidity()
+  const total = Math.ceil(Math.max(1, count, ...office.occupied.keys()) / cap)
+  label(
+    '#estimate',
+    valid
+      ? cap + ' desks per floor · ' + total + (total === 1 ? ' floor' : ' floors')
+      : 'Choose a whole number up to 50',
+  )
+  $('[data-act=apply]').disabled = !valid
+  if (valid && selectedRoles().length !== count) {
+    const roles = selectedRoles()
+    $('#roles').innerHTML = roleRows(
+      Array.from({ length: count }, (_, i) => roles[i] ?? sampleRoles[i] ?? 'studio'),
+    )
+  }
+}
+async function suggest(auto) {
+  const reason = $('#reason')
+  const size = auto ? 'auto' : $('#count').valueAsNumber
+  if (!auto && (!Number.isInteger(size) || size < 1 || size > 50)) {
+    reason.textContent = 'Choose 1–50 desks first.'
+    return
+  }
+  reason.textContent = 'Checking the change history…'
+  try {
+    const rec = await api('plan?refresh&size=' + size + (local ? '' : '&sample=1'))
+    if (!reason.isConnected) return
+    reason.textContent = rec.reason
+    $('#count').value = rec.count
+    $('#roles').innerHTML = roleRows(
+      rec.roles.map((r) => (r.room === 'front' ? 'intake' : r.room)),
+      rec,
+    )
+    estimate()
+  } catch {
+    reason.textContent = 'Could not read the team plan.'
+  }
+}
+function assignDesks() {
+  sheet(
+    'Assign desks',
+    `<p>Pin a recent session to keep it here, even after it finishes. Automatic seating frees desks after two idle minutes. Host seat numbers take priority over automatic placement.</p>${pair
+      .map((p, i) => {
+        const n = floor().base + i + 1
+        return `<label>Desk ${n} · ${zoneNames[floor().plan.zones[i]]}<select data-desk="${n}"><option value="">Automatic ${p ? '· ' + esc(p.name) : ''}</option>${sessions.map((q) => `<option value="${esc(q.id)}" ${config().pins?.[n] === q.id ? 'selected' : ''}>${esc(q.name)} · ${hosts[q.host]} · ${q.seat ? '#' + q.seat : q.id.slice(0, 5)} · ${activity[q.type]}</option>`).join('')}</select></label>`
+      })
+      .join('')}<button class="primary" data-act="pin">Save assignments</button>`,
+  )
+}
+function updateList() {
+  if (!updates.length) return '<li><p>No updates yet.</p></li>'
+  return updates
+    .slice()
+    .reverse()
+    .map(
+      (u) =>
+        `<li class="note"><small>Desk ${u.seat}${u.to ? ' → ' + u.to : ''} · ${esc(u.kind)} · ${clockText(u.at)}</small>${esc(u.text)}${u.to ? `<button class="reply" data-reply="${u.seat}" data-from="${u.to}">Reply</button>` : ''}</li>`,
+    )
+    .join('')
+}
+function showUpdates(from = Math.min(50, floor().base + 1), to = from === 1 ? 2 : 1) {
+  const list = updateList()
+  sheet(
+    'Local updates',
+    `<p>Only the notes you choose to share appear here. Messages stay on this machine. A person or agent must explicitly read the inbox. Nothing enters a prompt automatically.</p>
+ <form id="message">
+ <div class="duo"><label>From desk<input type="number" min="1" max="50" required id="from" value="${from}"></label><label>To desk<input type="number" min="1" max="50" required id="to" value="${to}"></label>
+ <label>Kind<select id="kind"><option value="request">Request</option><option value="reply">Reply</option></select></label></div>
+ <input type="text" placeholder="Write a short note…" aria-label="Note" required maxlength="280" id="text">
+ <small id="status" role="alert"></small><button class="primary" type="submit">Post locally</button></form>
+ <details><summary>Read from your project terminal</summary><code>node observer/status.mjs --enable --project . --seat ${to} --inbox</code><p>Run from Garden Office and replace the project path with your project directory. Use the same seat number in your host.</p></details>
+ <ol id="notes">${list}</ol>`,
+  )
+  $('#to').oninput = (e) => {
+    if (e.target.checkValidity())
+      label(
+        '#contents code',
+        'node observer/status.mjs --enable --project . --seat ' + e.target.valueAsNumber + ' --inbox',
+      )
+  }
+  $('#message').onsubmit = async (e) => {
+    e.preventDefault()
+    const form = e.target
+    const body = {
+      enabled: true,
+      seat: $('#from').valueAsNumber,
+      to: $('#to').valueAsNumber,
+      kind: $('#kind').value,
+      text: $('#text').value.trim(),
+    }
+    if (!body.text || body.seat === body.to) {
+      label('#status', 'Enter a note and choose different desks.')
+      return
+    }
+    form.querySelector('button').disabled = true
+    try {
+      const result = await fetch('api/updates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Garden': 'update' },
+        body: JSON.stringify(body),
+      })
+      if (!result.ok) throw Error()
+      const note = await result.json()
+      if (!updates.some((u) => u.id === note.id)) {
+        for (const scene of transitions([], [], [note], [])) rememberEvent(scene)
+        updates = [...updates, note].slice(-120)
+      }
+      if (form.isConnected && modal.open) showUpdates(body.seat, body.to)
+      updatePanel()
+    } catch {
+      if (form.isConnected) {
+        label('#status', 'Could not save the note. Check the connection and text.')
+        form.querySelector('button').disabled = false
+      }
+    }
+  }
 }
 const done = '<button class="primary" data-act="close">Done</button>'
 function light() {
@@ -421,9 +847,14 @@ function more() {
   sheet(
     'Motion and display',
     check('motion', 'Ambient motion and camera easing', options.motion) +
-      check('weather', 'Seasonal particles', options.weather) +
+      check('weather', 'Seasonal particles and birds', options.weather) +
+      check('rain', 'Rain on windows', options.rain) +
+      check('illustrate', 'Illustrate local events and breaks', options.illustrate) +
       check('tags', 'Name tags', options.tags) +
       check('loop', 'Loop example scenes', options.loop) +
+      '<label class="formrow">Daily standup<input type="time" id="daily" value="' +
+      esc(options.daily ?? '') +
+      '"></label><small>Plays once at local time while this project is visible and free of requests. Clear the time to turn it off.</small>' +
       done,
   )
 }
@@ -432,9 +863,9 @@ function showSignals() {
   const rows = signalRows(pair)
   const child = pair.find((p) => p?.parent && pair.some((parent) => parent?.id === p.parent))
   const stamp = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })
-  const when = liveReplay ? 'At the start of the illustration' : 'At the last refresh'
+  const when = 'At the last refresh'
   const note = child
-    ? `${esc(child.name)} is a subagent of ${esc(pair.find((p) => p.id === child.parent).name)}. `
+    ? `${esc(child.name)} is a subagent of ${esc(pair.find((p) => p?.id === child.parent).name)}. `
     : ''
   sheet(
     'Recent signals',
@@ -443,7 +874,7 @@ function showSignals() {
     .map(
       (
         r,
-      ) => `<li><img src="${engine.portraits[r.desk]}" class="portrait" alt="Desk ${level * 2 + r.desk + 1}"><div><b>${esc(r.name)} · ${esc(r.title)}</b><small>${esc(r.host)}${r.model ? ' · <span>' + esc(r.model) + '</span>' : ''}</small></div>
+      ) => `<li><img src="${engine.portraits[r.desk]}" class="portrait" alt="Desk ${floor().base + r.desk + 1}"><div><b>${esc(r.name)} · ${esc(r.title)}</b><small>${esc(r.host)}${r.model ? ' · <span>' + esc(r.model) + '</span>' : ''}</small></div>
     <time datetime="${new Date(r.at).toISOString()}">${esc(stamp.format(r.at))}</time></li>`,
     )
     .join('')}</ol>
@@ -460,30 +891,69 @@ function handleAction(id) {
       changeFloor((level + floorCount() - 1) % floorCount())
       break
     case 'default':
-      layout(level % 2 ? loftDefault : defaultLayout)
+      layout(true)
+      break
+    case 'recommend':
+    case 'suggest':
+      suggest(id === 'suggest')
       break
     case 'apply': {
-      const v = { ...defaultLayout }
-      for (const key of Object.keys(v)) {
-        const input = $('#' + key)
-        v[key] = input.type === 'checkbox' ? input.checked : input.valueAsNumber
-      }
-      engine.rebuild({ ...v, floor: level % 2 }, season())
-      options.plans[level] = v
-      remember()
-      changeStory(kind, playing)
+      const settings = { roles: selectedRoles(), pins: config().pins, assigned: config().assigned }
+      for (const key of ['width', 'depth', 'deskShift']) settings[key] = $('#' + key).valueAsNumber
+      for (const key of ['glass', 'garden']) settings[key] = $('#' + key).checked
       modal.close()
+      standup = liveReplay = null
+      sync(settings, true)
       break
     }
+    case 'follow': {
+      const link = visibleLink()
+      if (link) replayLink(link)
+      break
+    }
+    case 'desks':
+      assignDesks()
+      break
+    case 'pin': {
+      const pins = { ...config().pins }
+      for (const s of $$('[data-desk]')) {
+        delete pins[s.dataset.desk]
+        if (s.value) {
+          for (const [n, id] of Object.entries(pins)) if (id === s.value) delete pins[n]
+          pins[s.dataset.desk] = s.value
+        }
+      }
+      modal.close()
+      sync({ ...config(), pins })
+      break
+    }
+    case 'updates':
+      showUpdates()
+      break
     case 'signals':
       showSignals()
       break
-    case 'handoff':
-      liveReplay = true
-      changeStory('visit', true)
+    case 'handoff': {
+      const child = pair.find((p) => p?.parent && pair.some((q) => q?.id === p.parent))
+      if (child)
+        illustrate({
+          kind: 'brief',
+          from: child.parent,
+          to: child.id,
+          source: 'Host parent link',
+          at: child.at,
+        })
       break
+    }
     case 'feed':
-      source(true)
+    case 'leave':
+      resume()
+      break
+    case 'advance':
+      advance()
+      break
+    case 'gather':
+      tour()
       break
     case 'play':
       if (t >= seq.duration) t = 0
@@ -494,7 +964,7 @@ function handleAction(id) {
       playing = true
       break
     case 'next':
-      t = seq.chapters.find((n) => n > t + 0.02) ?? 0
+      t = seq.chapters.find((n) => n > t + 0.02 && n <= seq.duration) ?? 0
       break
     case 'speed':
       speed = speed === 2 ? 0.5 : speed + 0.5
@@ -535,12 +1005,18 @@ function bind() {
     const data = button.dataset
     if (button.id === 'levels') floorMenu()
     if (data.level !== undefined) changeFloor(+data.level)
-    if (button.id === 'edit') layout(layoutFor())
+    if (button.id === 'edit') layout()
+    if (data.reply) {
+      showUpdates(+data.from, +data.reply)
+      $('#kind').value = 'reply'
+      $('#text').focus()
+    }
     if (button.id === 'light') light()
     if (button.id === 'more') more()
     if (button.id === 'local' || button.id === 'example') source(button.id === 'local')
     if (data.person) camera(person === +data.person ? -1 : +data.person)
-    if (data.clip) changeStory(data.clip, true)
+    if (data.clip === 'lift') exampleTrip()
+    else if (data.clip) changeStory(data.clip, true)
     if (data.act) handleAction(data.act)
     if (data.season || data.minute) {
       if (data.season) options.season = data.season
@@ -568,19 +1044,20 @@ function bind() {
         remember()
       }
     }
+    if ($('#estimate')) estimate()
+    if (a.id === 'daily') {
+      options.daily = a.value
+      remember()
+    }
     if (a.type === 'checkbox' && a.id in defaults) {
       options[a.id] = a.checked
       remember()
       updatePanel()
     }
   })
-  $('#observations').addEventListener('change', ({ target: s }) => {
-    const i = +s.dataset.desk + level * 2
-    const other = chosen.indexOf(s.value)
-    if (s.value && other >= 0) chosen[other] = chosen[i] ?? ''
-    chosen[i] = s.value
-    syncPair()
-    updatePanel()
+  modal.addEventListener('close', () => {
+    dirty = true
+    pump()
   })
   $('#timeline').oninput = (e) => {
     t = (e.target.valueAsNumber * engine.sequence.duration) / 1000
@@ -651,17 +1128,37 @@ async function start() {
   try {
     saved = JSON.parse(localStorage.getItem(storeKey)) || {}
   } catch {}
-  options = { ...defaults, ...saved, layout: { ...defaultLayout, ...saved.layout } }
-  options.plans = { 0: options.layout, ...saved.plans }
+  options = { ...defaults, ...saved }
   engine = mod.createStudio(canvas)
-  engine.rebuild(layoutFor(), season())
-  environment()
   source(project.explicit)
+  environment()
   bind()
   draw(performance.now())
   $('#loading').hidden = true
   poll()
   setInterval(environment, 30000)
+  setInterval(() => {
+    const now = new Date()
+    if (
+      options.daily !== now.toTimeString().slice(0, 5) ||
+      options.lastTour === now.toDateString() ||
+      modal.open ||
+      document.hidden ||
+      standup ||
+      liveReplay ||
+      $('#gather').disabled ||
+      (local && sessions.some((p) => p.type === 'waiting'))
+    )
+      return
+    options.lastTour = now.toDateString()
+    remember()
+    tour()
+  }, 5000)
+  setInterval(() => {
+    if (document.hidden) return
+    bubbles()
+    pump()
+  }, 500)
 }
 start().catch((error) => {
   console.error(error)

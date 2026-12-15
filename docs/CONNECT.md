@@ -47,7 +47,7 @@ Remove only your Garden Office hook entries containing `observer/capture.mjs` or
 node observer/setup.mjs --project "/path/to/my-project" --clear
 ```
 
-This clears the selected project's local observer logs for both hosts. It leaves host conversations and configuration alone. If hooks remain installed, new activity will be captured again.
+This clears the selected project's local observer logs for both hosts and all [voluntary local updates](STATUS.md). It leaves host conversations and configuration alone. If hooks remain installed, new activity will be captured again.
 
 ## Verify in isolation
 

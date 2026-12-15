@@ -32,10 +32,7 @@
             tabindex="0"
             aria-label="Office model. Drag to rotate, shift and drag to pan. Arrow keys rotate. Plus and minus zoom. Escape resets the camera."
           ></canvas>
-          <div id="labels">
-            <button class="label" data-person="0" hidden></button
-            ><button class="label" data-person="1" hidden></button>
-          </div>
+          <div id="labels"></div>
         </div>
         <div class="under">
           <span class="hint">Drag to rotate <span>·</span> Shift + drag to pan</span>
@@ -92,6 +89,7 @@
         <div class="choices">
           <button id="example">Example</button><button id="local">Local sessions</button>
         </div>
+        <button id="gather" data-act="gather"><span data-i="messages-square"></span>Standup</button>
         <section id="people"></section>
         <section id="stories">
           <h2>Watch a moment</h2>

@@ -81,6 +81,39 @@ const palettes = [
   },
 ]
 
+palettes.push(
+  {
+    ...palettes[0],
+    name: 'Aya',
+    hair: 0x3c2233,
+    curl: 0x502b40,
+    highlight: 0x663851,
+    headband: 0xe6b05a,
+    knit: 0xd47757,
+    rib: 0xad5139,
+    seam: 0xe59878,
+    pants: 0x8a9f89,
+    hem: 0x748970,
+    accent: 0xe6b05a,
+  },
+  {
+    ...palettes[1],
+    name: 'Finn',
+    skin: 0xe3a57d,
+    blush: 0xd7886b,
+    hair: 0x93582e,
+    curl: 0xb87b3f,
+    highlight: 0xe2a657,
+    beard: 0x9b643a,
+    knit: 0x3d7061,
+    rib: 0x305448,
+    seam: 0x598e7f,
+    pants: 0xd6cbb9,
+    hem: 0xbcaf9a,
+    accent: 0x3e7766,
+  },
+)
+
 // Each moving part shares one indexed, vertex-colored mesh, including its trim.
 class Tailor {
   xyz = []
@@ -282,7 +315,7 @@ function makeFace(head, p, theo) {
       8,
     )
     f.round(0.012 * side, -0.059, 0.157, 0.0045, 0.002, 0.003, 0x72372a, 8)
-    if (p.name === 'Theo') {
+    if (p.name === 'Theo' || p.name === 'Finn') {
       const lens = Array.from({ length: 29 }, (_, i) => {
         const a = (i * TAU) / 28,
           power = (x) => Math.sign(x) * abs(x) ** 0.83
@@ -302,7 +335,7 @@ function makeFace(head, p, theo) {
       f.round(0.094 * side, 0.004, 0.144, 0.005, 0.004, 0.003, 0xe2bb76, 8)
     }
   }
-  if (p.name === 'Theo') {
+  if (p.name === 'Theo' || p.name === 'Finn') {
     f.cord(
       [
         [-0.01, -0.006, 0.156],
@@ -315,7 +348,7 @@ function makeFace(head, p, theo) {
     f.surface(
       42,
       10,
-      0x51352b,
+      p.beard ?? 0x51352b,
       (u, t) => {
         const a = (u - 0.5) * Math.PI,
           q = abs(sin(a))
@@ -484,7 +517,7 @@ function makeHair(head, p, theo) {
         r = sqrt(1 - ((y - 0.016) / 0.174) ** 2)
       hair.round(0.121 * r * sin(a), y - 0.008, 0.125 * r * cos(a) - 0.01, 0.023, 0.022, 0.02, p.curl, 9)
     }
-    hair.surface(54, 8, 0x90bba3, (u, t) => {
+    hair.surface(54, 8, p.headband ?? 0x90bba3, (u, t) => {
       const a = u * TAU,
         y = line(a) + 0.012 + 0.048 * t,
         r = sqrt(max(0.04, 1 - ((y - 0.016) / 0.174) ** 2))
@@ -1035,6 +1068,122 @@ function makeCup(root, p) {
   return c.attach(root, 'Coffee')
 }
 
+// Clothbound field guide. The page block curves up out of the gutter, and
+// the cover art and the print follow the two different surfaces of the book.
+function makeBook(root, index) {
+  const b = new Tailor()
+  const cover = [0x2e6968, 0xa04935, 0x425486][index % 3]
+  const gold = 0xf5c478
+  const PI = Math.PI
+  const page = (x) => -0.018 - 0.28 * x - 0.013 * sin((PI * x) / 0.155)
+  b.cord(
+    [
+      [0, -0.115, -0.005],
+      [0, 0.115, -0.005],
+    ],
+    0.011,
+    cover,
+    14,
+  )
+  for (const y of [-0.098, -0.086, 0.086, 0.098]) {
+    b.cord(
+      [
+        [0, y, -0.005],
+        [0, y + 0.003, -0.005],
+      ],
+      0.0115,
+      gold,
+      14,
+    )
+  }
+  for (const s of both) {
+    // Loft a closed, slightly rounded cross section from bottom to top.
+    function block(width, height, front, back, color) {
+      const rows = [
+        [-height, 0],
+        [-height, 1],
+        [-height + 0.003, 1],
+        [height - 0.003, 1],
+        [height, 1],
+        [height, 0],
+      ]
+      const n = 22
+      const center = (front(width / 2) + back(width / 2)) / 2
+      b.surface(n * 2 + 2, rows.length - 1, color, (u, t) => {
+        const [y, scale] = rows[Math.round(t * (rows.length - 1))]
+        const i = Math.round((s === 1 ? u : 1 - u) * (2 * n + 2)) % (2 * n + 2)
+        const x = (width * (i <= n ? i : 2 * n + 1 - i)) / n
+        const z = i <= n ? front(x) : back(x)
+        return [s * blend(width / 2, x, scale), y, blend(center, z, scale)]
+      })
+    }
+    const face = (x) => -0.28 * x
+    block(0.16, 0.115, face, (x) => face(x) - 0.005, cover)
+    block(0.155, 0.11, (x) => face(x) - 0.004, page, 0xffe9bf)
+    // Faint horizontal type lines, a chapter heading and a gilt border.
+    for (let j = 0; j < 15; j++) {
+      const y = 0.064 - j * 0.01
+      const end = 0.135 - (j % 5 === 4 ? 0.036 : 0.005 * (j % 3))
+      b.surface(
+        12,
+        1,
+        0xac8970,
+        (u, t) => {
+          const x = blend(0.022, end, u)
+          return [x * s, y - t * 0.002 * s, page(x) - 0.0005]
+        },
+        false,
+      )
+    }
+    for (const y of [-0.104, 0.104]) {
+      b.cord(
+        [
+          [0.016 * s, y, face(0.016)],
+          [0.15 * s, y, face(0.15)],
+        ],
+        0.0014,
+        gold,
+      )
+    }
+    for (const x of [0.016, 0.15]) {
+      b.cord(
+        [
+          [x * s, -0.104, face(x)],
+          [x * s, 0.104, face(x)],
+        ],
+        0.0014,
+        gold,
+      )
+    }
+    b.round(0.083 * s, 0.075, face(0.083), 0.015, 0.015, 0.005, gold)
+    b.round(0.078 * s, 0.085, page(0.078), 0.008, 0.008, 0.003, cover)
+    for (let j = 0; j < 4; j++) {
+      const y = 0.025 - j * 0.017
+      b.cord(
+        [
+          [s * 0.031, y - 0.008, face(0.031)],
+          [s * 0.056, y + 0.01, face(0.056)],
+          [s * 0.091, y - 0.002, face(0.091)],
+          [s * 0.133, y + 0.013, face(0.133)],
+        ],
+        0.0023,
+        gold,
+      )
+    }
+  }
+  b.cord(
+    [
+      [-0.008, -0.084, -0.012],
+      [-0.008, -0.115, -0.011],
+      [-0.005, -0.134, 0.004],
+      [0.002, -0.149, 0.018],
+    ],
+    0.004,
+    0xc94737,
+  )
+  return b.attach(root, 'Field guide')
+}
+
 export function createPerson(index = 0) {
   const theo = index % 2 === 1
   const p = palettes[index % palettes.length]
@@ -1048,11 +1197,16 @@ export function createPerson(index = 0) {
   const { eyes, mouth } = makeFace(head, p, theo)
   makeHair(head, p, theo)
   const cup = makeCup(root, p)
+  const book = makeBook(root, index)
+  const grip = new THREE.Quaternion()
   const sides = both.map((side) => ({
     side,
     arm: makeLimb(root, p, true, theo),
     leg: makeLimb(root, p, false, theo),
     hand: makeHand(root, p, side),
+    hold: new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().lookAt(v(-side * 0.87, 0.36, 0.33), v(), v(side * 0.46, 0.17, 0.88)),
+    ),
     shoe: makeShoe(root, p, side),
   }))
   const hip = v(),
@@ -1071,7 +1225,9 @@ export function createPerson(index = 0) {
     listen = 0,
     type = 0,
     wave = 0,
+    stretch = 0,
     coffee = 0,
+    reading = 0,
     look = 0,
   } = {}) => {
     const t = time * (p.name === 'Ben' ? 0.88 : p.name === 'Iris' ? 1.09 : 1) + index * 1.76,
@@ -1082,6 +1238,8 @@ export function createPerson(index = 0) {
     const load = cos(2 * phase - 0.46)
     const lean = 0.116 * walk + 0.088 * drive + 0.012 * walk * load
     const crouch = 4 * sit * (1 - sit)
+    const rest = clamp(stretch) * (1 - walk) * (1 - wave) * (1 - coffee)
+    const read = clamp(reading) * (1 - coffee)
     const sip = coffee * ease((sin(t * 1.69 - 0.65) + 0.45) * 0.85)
     pelvis.position.set(
       0.027 * across + 0.016 * drive,
@@ -1091,9 +1249,9 @@ export function createPerson(index = 0) {
     pelvis.rotation.set(0, -0.111 * swing, 0.033 * across)
     chest.position.y = 0.0025 * breath
     chest.rotation.set(
-      0.02 + lean + 0.085 * sit + 0.108 * type + 0.25 * crouch + 0.031 * listen,
+      0.02 + lean + 0.085 * sit + 0.108 * type + 0.25 * crouch + 0.031 * listen - 0.14 * rest,
       0.232 * swing + 0.19 * look + 0.046 * sin(3 * t) * talk,
-      -0.053 * across + 0.014 * sin(1.7 * t),
+      -0.053 * across + 0.014 * sin(1.7 * t) + 0.063 * rest * sin(t * 1.53),
     )
     drape(sit, crouch, walk)
     head.rotation.set(
@@ -1105,19 +1263,33 @@ export function createPerson(index = 0) {
         0.025 * sit +
         0.116 * listen * sin(5 * t) +
         0.044 * talk * sin(4 * t) -
-        0.087 * sip,
-      look * 0.81 - 0.114 * swing + 0.044 * sin(1.23 * t),
-      0.028 * sin(1.8 * t) + 0.073 * listen,
+        0.087 * sip -
+        0.095 * rest +
+        0.045 * wave * sin(t * 4) +
+        read * (0.72 + 0.027 * sin(t * 1.84)),
+      look * 0.81 - 0.114 * swing + 0.044 * sin(1.23 * t) + read * 0.048 * sin(t * 2.24),
+      0.028 * sin(1.8 * t) + 0.073 * listen + 0.071 * wave,
       'YXZ',
     )
-    const blink = 1 - 0.95 * ease(1 - abs((t % 3.79) - 2.2) / 0.125)
+    const blink = (1 - 0.95 * ease(1 - abs((t % 3.79) - 2.2) / 0.125)) * (1 - 0.59 * rest)
     eyes.scale.y = blink
     eyes.position.y = -0.009 * (1 - blink)
     mouth.scale.y = 1 + talk * (0.76 + 0.55 * sin(15 * t) + 0.19 * sin(22 * t))
     mouth.position.y = -0.088 * (1 - mouth.scale.y)
     cup.visible = coffee > 0.025
     if (!cup.visible) cup.position.copy(pelvis.position)
-    for (const { side: s, leg, arm, hand, shoe } of sides) {
+    book.visible = read > 0.27
+    if (read > 0) {
+      const lift = ease((read - 0.32) / 0.68)
+      book.scale.setScalar(ease((read - 0.27) / 0.36))
+      book.position.set(
+        0.008 * sin(t),
+        pelvis.position.y + 0.071 + 0.3 * lift + 0.007 * breath,
+        0.312 + 0.072 * lift,
+      )
+      book.rotation.set(0.28 + 0.26 * lift + 0.02 * breath, 0.04 * sin(t * 0.78), 0.03 * sin(t * 1.1))
+    } else book.position.copy(pelvis.position)
+    for (const { side: s, leg, arm, hand, shoe, hold } of sides) {
       const step = feet ? feet[s > 0 ? 1 : 0] : footfall(phase, s)
       const weight = feet ? 1 : walk
       const pitchFoot = step.pitch * weight
@@ -1197,13 +1369,19 @@ export function createPerson(index = 0) {
       const hello = s < 0 ? wave : 0
       reach(
         hello,
-        -0.344 + 0.048 * sin(t * 6),
-        shoulder.y + 0.228 + 0.014 * sin(t * 4),
-        0.125,
-        -1.38,
-        0.38 * sin(t * 6),
-        -0.13,
+        -0.356 + 0.06 * sin(t * 6),
+        shoulder.y + 0.268 + 0.014 * sin(t * 4),
+        shoulder.z + 0.125,
+        -1.43,
+        0.08 * sin(t * 6),
+        -0.36 * sin(t * 6 - 0.55),
       )
+      wrist.x -= 0.12 * sin(Math.PI * hello)
+      // Lift outwards in an arc before reaching overhead to clear the face.
+      reach(rest, shoulder.x + s * 0.088, shoulder.y + 0.528, shoulder.z + 0.058, -1.46, -0.18 * s, -0.31 * s)
+      const arc = sin(Math.PI * rest)
+      wrist.x += s * 0.315 * arc
+      wrist.z += 0.09 * arc
       const drink = s < 0 ? coffee : 0
       if (drink > 0) {
         const lip = target
@@ -1223,6 +1401,15 @@ export function createPerson(index = 0) {
         cup.scale.setScalar(ease(drink * 5))
       }
       hand.quaternion.setFromEuler(handEuler.set(pitch, yaw, roll, 'YXZ'))
+      if (read > 0) {
+        const take = ease(read / 0.65)
+        target
+          .set(0.199 * s, -0.102, -0.055)
+          .applyQuaternion(book.quaternion)
+          .add(book.position)
+        wrist.lerp(target, take)
+        hand.quaternion.slerp(grip.multiplyQuaternions(book.quaternion, hold), take)
+      }
       arm(shoulder, wrist, pole.set(s * (0.52 + 0.52 * drink), -0.84, -0.94), sit)
     }
   }
