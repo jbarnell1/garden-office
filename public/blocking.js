@@ -169,6 +169,84 @@ export function route(plan, from, to, obstacles = []) {
 function seatBlock([x, z], i) {
   return { name: 'chair' + i, x, z, w: 0.27, d: 0.27 }
 }
+
+// A stance lasts 58% of a cycle. Both feet are grounded while weight is
+// transferred. The heel and toe pivots themselves are applied by the rig.
+export function footfall(phase, side, step = 0.58, path) {
+  const beat = phase / Math.PI
+  const station = Math.floor((beat + (side < 0 ? 1 : 0)) / 2) * 2 - (side < 0 ? 1 : 0)
+  const t = beat - station
+  let swing = ramp(t, 1.16, 2)
+  const first = path && station < 0
+  const last = path && station === path.count - 1
+  if (first) swing = path.launch
+  if (last) swing = path.settle
+  const anchor = (k) =>
+    path
+      ? path.anchor(k, side)
+      : {
+          x: side * 0.084,
+          z: (0.46 + k - beat) * step,
+          yaw: 0,
+        }
+  const a = anchor(station),
+    b = swing ? anchor(station + 2) : a
+  const travel = ease(swing)
+  const heel = station === 0 && path ? 0 : -0.202 * (1 - smooth(t, 0, 0.2))
+  const toe = path && station >= path.count ? 0 : 0.64 * smooth(t, 0.72, 1.16)
+  const pitch =
+    heel +
+    (first ? 0.29 * smooth(swing, 0, 0.25) : toe) * (1 - smooth(swing, 0.08, 0.67)) -
+    (last ? 0 : 0.202 * smooth(swing, 0.58, 0.94))
+  const lift = Math.sin(Math.PI * swing) ** 2 * (0.039 + 0.021 * Math.cos(Math.PI * swing))
+  return {
+    x: mix(a.x, b.x, travel),
+    z: mix(a.z, b.z, travel),
+    yaw: turn(a.yaw, b.yaw, travel),
+    lift,
+    pitch,
+  }
+}
+
+// Anchor contacts to the route through corners, including during scrubbing.
+function walking(r, back, elapsed, s, x, z, yaw) {
+  const count = Math.max(2, Math.round(r.length / 0.58))
+  const step = r.length / count
+  const forward = back ? r.length - s : s
+  const time = back ? r.duration - elapsed : elapsed
+  const stride = (0.46 + forward / step) * Math.PI
+  const walk = smooth(time, 0, 0.36) * smooth(r.duration - time, 0, 0.36)
+  const anchor = (k, side) => {
+    const d = k <= 0 ? 0 : k >= count ? r.length : k * step
+    const pos = back ? r.length - d : d
+    const heading = bearing(r.at(pos - 0.22), r.at(pos + 0.22)) + (back ? Math.PI : 0)
+    const boundary = k <= 0 || k >= count
+    const angle = boundary ? turn(yaw, heading, walk) : heading
+    const lateral = side * (boundary ? 0.098 : 0.084)
+    const rest = boundary ? side * 0.03 : 0
+    const point = r.at(pos)
+    const dx = point[0] - x + lateral * Math.cos(angle) + rest * Math.sin(angle)
+    const dz = point[1] - z - lateral * Math.sin(angle) + rest * Math.cos(angle)
+    return {
+      x: dx * Math.cos(yaw) - dz * Math.sin(yaw),
+      z: dx * Math.sin(yaw) + dz * Math.cos(yaw),
+      yaw: angle - yaw,
+    }
+  }
+  // First and last swings have only half a step of floor travel. Time them
+  // against the route's acceleration ramps to avoid throwing a foot forward.
+  const timing = {
+    count,
+    anchor,
+    launch: ramp(time, 0.033, 0.18 + (0.54 * step) / 1.14),
+    settle: ramp(time, r.duration - (0.18 + (0.3 * step) / 1.14), r.duration),
+  }
+  return {
+    walk,
+    stride,
+    feet: [-1, 1].map((side) => footfall(stride, side, step, timing)),
+  }
+}
 function journey(plan, index, kind) {
   const from = plan.seats[index],
     dest =
@@ -252,7 +330,8 @@ export function sequence(plan, kind = 'visit') {
       const elapsed = Math.max(0, Math.min(r.duration, u))
       const accel = (s) => (s < 0.36 ? (s * s) / 0.72 : s - 0.18)
       const s = onway < 0.5 ? accel(elapsed) * 1.14 : r.length - accel(r.duration - elapsed) * 1.14
-      const walk = smooth(u, -0.08, 0.31) * (1 - smooth(u, r.duration - 0.31, r.duration + 0.08))
+      const travelTime = back ? r.duration - u : u
+      const drive = smooth(travelTime, -0.2, 0.13) * (1 - smooth(travelTime, 0.18, 0.53))
       const sit = 1 - smooth(clock, 1.05, 2.05)
       const slide = smooth(clock, 0.74, 1.34)
       const homeShift = 0.29 * slide * sit
@@ -276,8 +355,8 @@ export function sequence(plan, kind = 'visit') {
         chair: [origin[0], origin[1] - 0.68 * slide + 0.39 * slide * sit],
         sit: sit + meetSit,
         type: 1 - smooth(clock, 0.55, 1),
-        walk,
-        stride: ((back ? r.length - s : s) * 2 * Math.PI) / 1.28,
+        drive,
+        ...walking(r, back, elapsed, s, x, z, yaw),
         meetingSlide: meetSlide,
         coffee: kind === 'coffee' ? chatting : 0,
       }

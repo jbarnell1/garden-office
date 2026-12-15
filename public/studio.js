@@ -1,5 +1,5 @@
 import icons from './icons.js'
-import { timeLabel, currentSeason, activity, hosts, observe } from './core.js'
+import { timeLabel, currentSeason, activity, hosts, observe, signalRows } from './core.js'
 import { dist } from './blocking.js'
 const $ = (s) => document.querySelector(s)
 const $$ = (s) => document.querySelectorAll(s)
@@ -226,11 +226,17 @@ function updatePanel() {
     })
     .join('')
   if (local) {
+    const inspect = pair.some(Boolean)
+      ? '<button class="secondary" data-act="signals">' + icon('history') + ' Recent signals</button>'
+      : ''
     const possible = pair[0] && pair[1] && (pair[0].parent === pair[1].id || pair[1].parent === pair[0].id)
     $('#observations').innerHTML = liveReplay
-      ? '<h2>Illustrated handoff</h2><p>The host linked these two sessions. This visit illustrates that link. It does not replay a conversation.</p><button class="secondary" data-act="feed">Return to live view</button>'
+      ? '<h2>Illustrated handoff</h2><p>This staged visit shows a parent and subagent linked by their host. Conversation text stays in the host.</p>' +
+        inspect +
+        '<button class="secondary" data-act="feed">Return to live view</button>'
       : `<h2>${disconnected ? 'Feed unavailable' : sessions.length + ' recent sessions'}</h2>
       ${sessions.length ? [0, 1].map((i) => `<label>Desk ${level * 2 + i + 1}<select data-desk="${i}"><option value="">Empty</option>${sessions.map((p) => `<option value="${esc(p.id)}" ${pair[i]?.id === p.id ? 'selected' : ''}>${esc(p.name)} · ${hosts[p.host]} · ${p.seat ? '#' + p.seat : p.id.slice(0, 5)}</option>`).join('')}</select></label>`).join('') : ''}
+      ${inspect}
       ${possible ? '<button class="secondary" data-act="handoff">Illustrate parent link</button>' : ''}
       <p>${sessions.length ? 'Observed signals only. Characters represent the two selected sessions. Check questions and approvals in the original host.' : 'Connect Claude Code or Codex in the classic office, then start a session in your usual app.'}</p>
       <a class="secondary" href="index.html">Classic office ${icon('arrow-up-right')}</a>`
@@ -324,6 +330,7 @@ function draw(wall) {
     t,
     dt,
     now: feed ? elapsed : t,
+    ambientTime: elapsed,
     minutes: minutes(),
     observed: feed ? [pair[0]?.type, pair[1]?.type] : null,
     weather: options.weather,
@@ -420,6 +427,29 @@ function more() {
       done,
   )
 }
+
+function showSignals() {
+  const rows = signalRows(pair)
+  const child = pair.find((p) => p?.parent && pair.some((parent) => parent?.id === p.parent))
+  const stamp = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+  const when = liveReplay ? 'At the start of the illustration' : 'At the last refresh'
+  const note = child
+    ? `${esc(child.name)} is a subagent of ${esc(pair.find((p) => p.id === child.parent).name)}. `
+    : ''
+  sheet(
+    'Recent signals',
+    `<p>${note}${when}, these were the latest events for the selected desks. Times are local.</p>
+  <ol class="signals">${rows
+    .map(
+      (
+        r,
+      ) => `<li><img src="${engine.portraits[r.desk]}" class="portrait" alt="Desk ${level * 2 + r.desk + 1}"><div><b>${esc(r.name)} · ${esc(r.title)}</b><small>${esc(r.host)}${r.model ? ' · <span>' + esc(r.model) + '</span>' : ''}</small></div>
+    <time datetime="${new Date(r.at).toISOString()}">${esc(stamp.format(r.at))}</time></li>`,
+    )
+    .join('')}</ol>
+    <p>Only activity labels are shown. Check the original app for current requests and approvals.</p>${done}`,
+  )
+}
 function handleAction(id) {
   const seq = engine.sequence
   switch (id) {
@@ -445,6 +475,9 @@ function handleAction(id) {
       modal.close()
       break
     }
+    case 'signals':
+      showSignals()
+      break
     case 'handoff':
       liveReplay = true
       changeStory('visit', true)

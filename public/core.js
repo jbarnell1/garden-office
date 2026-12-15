@@ -188,3 +188,22 @@ export function timeLabel(m) {
     (m < 720 ? ' AM' : ' PM')
   )
 }
+
+// Only expose display fields in the 3D handoff inspector. Project identifiers
+// and the source event stay out of rendered markup.
+export function signalRows(pair, limit = 12) {
+  const rows = []
+  for (const [index, p] of pair.entries()) {
+    if (!p) continue
+    for (const e of p.history) {
+      const title =
+        e.type === 'start' && p.parent
+          ? 'Subagent started'
+          : e.type === 'end' && p.parent
+            ? 'Subagent finished'
+            : activity[e.type]
+      rows.push({ desk: index, name: p.name, title, at: e.at, host: hosts[p.host], model: e.model })
+    }
+  }
+  return rows.sort((a, b) => b.at - a.at).slice(0, limit)
+}

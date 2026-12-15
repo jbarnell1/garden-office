@@ -1,3 +1,4 @@
+import { panorama } from './vista.js'
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
 
@@ -369,12 +370,7 @@ export function outdoors(plan, season) {
   const rnd = noise(127)
   const cold = season === 'Winter'
   const { geo, bough, stick, blade, finish } = batch(root, true)
-  const backdrop = new T.Mesh(
-    new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ color: cold ? 0xc9d6e8 : 0xd9e9cc }),
-  )
-  backdrop.position.y = -1
-  root.add(backdrop)
+  const landscape = panorama(scene, plan, season)
   const leaves = {
     Spring: [0xe6a8c3, 0xffdfdb, 0xfff4e6, 0xbbcd76],
     Summer: [0x90b75a, 0x5b8c49, 0xb6c879, 0x629953],
@@ -470,9 +466,13 @@ export function outdoors(plan, season) {
       }
     }
   }
-  for (let i = 0; i < 12; i++) {
-    const x = i < 7 ? w - i * 1.92 - rnd() : -w - 1 - rnd() * 1.9
-    const z = i < 7 ? -d - 1 - rnd() * 1.56 : d - (i - 7) * 1.9 - rnd()
+  // Leave a gap in the foreground so the horizon is visible from both floors.
+  for (const [x, z] of [
+    [-w - 1.2, -d - 1.12],
+    [w - 1.38, -d - 1.3],
+    [-w - 0.76, d - 1.32],
+    [-w - 0.82, -d + 1.38],
+  ]) {
     deciduous(x, z)
     for (let j = 0; j < 6; j++) {
       geo(
@@ -483,47 +483,13 @@ export function outdoors(plan, season) {
       )
     }
   }
-  // A second ridge is visible between bare branches in winter.
   if (cold) {
-    const pine = (x, z, h) => {
-      const layer = (y, r, height, tint) => {
-        const g = new T.LatheGeometry(
-          [
-            [0, 0],
-            [0.7, 0.01],
-            [0.97, 0.045],
-            [1, 0.09],
-            [0.88, 0.166],
-            [0.53, 0.4],
-            [0.32, 0.59],
-            [0.16, 0.82],
-            [0, 1],
-          ].map(([u, v]) => new T.Vector2(u * r, (v - 0.5) * height)),
-          22,
-        )
-        const pos = g.getAttribute('position')
-        for (let k = 0; k < pos.count; k++) {
-          if (pos.getY(k) < 0) pos.setY(k, pos.getY(k) + 0.025 * Math.cos(pos.getX(k) * 7))
-        }
-        geo(g.translate(x, y, z), tint)
-      }
-      stick(V(x, -1, z), V(x, h * 0.46, z), 0.065, 0.04, 0x8e7471)
-      for (let j = 0; j < 5; j++) {
-        const r = h * (0.179 - 0.024 * j),
-          y = -1 + h * (0.31 + 0.133 * j)
-        layer(y, r, h * 0.39, 0x91aebb)
-        layer(y + h * 0.045, r * 0.92, h * 0.395, j % 2 ? 0xe0edfb : 0xfffaff)
-      }
-      geo(new T.IcosahedronGeometry(1, 1).scale(1.28, 0.25, 0.97).translate(x, -0.88, z), 0xffffff)
-    }
-    for (let i = 0; i < 19; i++) pine(w + 1 - i * 0.93, -d - 4.3 - rnd() * 2.9, 1.23 + rnd() * 1.82)
-    for (let i = 0; i < 10; i++) pine(-w - 4.6 - rnd() * 2.3, d - i * 1.05, 1.32 + rnd() * 1.77)
     for (let i = 0; i < 54; i++) {
       const x = w - rnd() * plan.width - 1,
-        z = -d - 0.42 - rnd() * 0.69
+        z = -d - 0.26 - rnd() * 0.48
       const r = 0.17 + rnd() * 0.3
-      geo(new T.IcosahedronGeometry(r, 1).scale(1, 0.74, 1).translate(x, -0.31, z), 0x73919c)
-      geo(new T.IcosahedronGeometry(r * 0.98, 1).scale(1, 0.68, 1).translate(x, -0.23, z), 0xfdfaff)
+      geo(new T.IcosahedronGeometry(r, 1).scale(1, 0.74, 1).translate(x, -0.43, z), 0x73919c)
+      geo(new T.IcosahedronGeometry(r * 0.98, 1).scale(1, 0.68, 1).translate(x, -0.35, z), 0xfdfaff)
     }
   }
   finish()
@@ -558,7 +524,8 @@ export function outdoors(plan, season) {
   let last = -1
   return {
     scene,
-    update(time, dusk, weather) {
+    update(time, dusk, weather, minutes, az, el, quiet = false) {
+      landscape(quiet ? 0 : time, dusk, minutes, az, el)
       if (last !== dusk) {
         const hue = C(0xffffff).lerp(C(0x726a98), dusk)
         for (const [mat, base] of ambient) mat.color.copy(base).multiply(hue)

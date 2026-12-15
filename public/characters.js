@@ -1,5 +1,6 @@
 // Authored in metres, +Y up. The actor's forward direction is local +Z.
 import * as THREE from './three.js'
+import { footfall } from './blocking.js'
 
 const TAU = Math.PI * 2
 const { sin, cos, sqrt, exp, abs, max, min } = Math
@@ -1063,6 +1064,8 @@ export function createPerson(index = 0) {
     time = 0,
     walk = 0,
     stride = 0,
+    feet,
+    drive = 0,
     sit = 0,
     talk = 0,
     listen = 0,
@@ -1074,25 +1077,28 @@ export function createPerson(index = 0) {
     const t = time * (p.name === 'Ben' ? 0.88 : p.name === 'Iris' ? 1.09 : 1) + index * 1.76,
       breath = sin(2.08 * t)
     const phase = ((stride % TAU) + TAU) % TAU
-    const across = sin(phase) * walk,
-      swing = cos(phase) * walk
+    const across = sin(phase - 0.09) * walk,
+      swing = cos(phase - 0.12) * walk
+    const load = cos(2 * phase - 0.46)
+    const lean = 0.116 * walk + 0.088 * drive + 0.012 * walk * load
     const crouch = 4 * sit * (1 - sit)
     const sip = coffee * ease((sin(t * 1.69 - 0.65) + 0.45) * 0.85)
     pelvis.position.set(
-      0.021 * across,
-      blend(0.912 - 0.012 * walk - 0.045 * swing * swing, 0.565, sit),
-      0.058 * crouch - 0.02 * sit,
+      0.027 * across + 0.016 * drive,
+      blend(0.912 - walk * (0.016 + 0.017 * load) - 0.009 * drive, 0.565, sit),
+      0.058 * crouch - 0.02 * sit + 0.025 * walk + 0.021 * drive,
     )
     pelvis.rotation.set(0, -0.111 * swing, 0.033 * across)
     chest.position.y = 0.0025 * breath
     chest.rotation.set(
-      0.02 + 0.085 * sit + 0.108 * type + 0.25 * crouch + 0.031 * listen,
+      0.02 + lean + 0.085 * sit + 0.108 * type + 0.25 * crouch + 0.031 * listen,
       0.232 * swing + 0.19 * look + 0.046 * sin(3 * t) * talk,
       -0.053 * across + 0.014 * sin(1.7 * t),
     )
     drape(sit, crouch, walk)
     head.rotation.set(
-      -0.075 +
+      -0.075 -
+        0.48 * lean +
         0.03 * breath -
         0.05 * type -
         0.115 * crouch -
@@ -1112,18 +1118,26 @@ export function createPerson(index = 0) {
     cup.visible = coffee > 0.025
     if (!cup.visible) cup.position.copy(pelvis.position)
     for (const { side: s, leg, arm, hand, shoe } of sides) {
-      const gait = (phase / Math.PI + (s < 0 ? 1 : 0)) % 2
-      const flight = max(0, gait - 1)
-      // During stance, move exactly opposite the actor's travel at 1.28 m/cycle.
-      const advance = (gait < 1 ? 0.32 - 0.64 * gait : -0.32 + 0.64 * ease(flight)) * walk
-      const lift = walk * sin(flight * Math.PI)
+      const step = feet ? feet[s > 0 ? 1 : 0] : footfall(phase, s)
+      const weight = feet ? 1 : walk
+      const pitchFoot = step.pitch * weight
+      const toe = pitchFoot > 0
+      // Contact rolls from the sole's flat edge to its rounded outer lip.
+      // Keep that pivot fixed in the world throughout the weight transfer.
+      const y = cos(pitchFoot),
+        z = sin(pitchFoot)
+      const edge = toe ? 0.159 : -0.067
+      const lip = toe ? 0.181 : -0.085
+      const ankleHeight = max(0.086 * y + edge * z, 0.082 * y + lip * z)
+      const rollFoot = 0.086 * z + edge * (1 - y)
       const foot = shoe.position
       foot.set(
-        s * (0.098 + 0.026 * sit),
-        0.086 + 0.114 * lift,
-        blend(advance + 0.03 * s * (1 - walk), 0.421 + 0.052 * s, sit) + 0.128 * crouch,
+        blend(0.098 * s, step.x + rollFoot * sin(step.yaw), weight) + s * 0.026 * sit,
+        ankleHeight + step.lift * weight,
+        blend(blend(0.03 * s, step.z + rollFoot * cos(step.yaw), weight), 0.421 + 0.052 * s, sit) +
+          0.128 * crouch,
       )
-      shoe.rotation.set(0.5 * lift * cos(flight * Math.PI), s * (0.085 + 0.105 * sit), 0)
+      shoe.rotation.set(pitchFoot, step.yaw * weight + s * (0.085 * (1 - walk) + 0.105 * sit), 0, 'YXZ')
       hip
         .set(0.091 * s, 0, 0)
         .applyQuaternion(pelvis.quaternion)
@@ -1137,12 +1151,13 @@ export function createPerson(index = 0) {
         .applyQuaternion(pelvis.quaternion)
         .add(pelvis.position)
       const wrist = hand.position
+      const pendulum = -s * cos(phase - 0.17) * walk
       wrist.set(
-        s * (0.236 + 0.014 * walk),
-        shoulder.y - 0.538 + 0.039 * abs(swing),
-        0.082 - s * 0.182 * swing,
+        s * (0.236 + 0.011 * walk),
+        shoulder.y - 0.538 + 0.065 * pendulum ** 2 + 0.018 * pendulum,
+        blend(0.082, shoulder.z + 0.049, walk) + 0.213 * pendulum,
       )
-      let pitch = 1.3,
+      let pitch = 1.3 - 0.29 * pendulum,
         yaw = -0.053 * s,
         roll = -1.28 * s
       // Blend wrist targets before solving the elbow, to keep gestures continuous.

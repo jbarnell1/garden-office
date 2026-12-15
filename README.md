@@ -4,7 +4,7 @@ A local, illustrated office for **Claude Code** and **OpenAI Codex**. See who’
 
 **Atelier 3D prototype** · This branch opens a real-time office with a garden studio and a planning loft. The [main branch](https://github.com/jbarnell1/garden-office) keeps the illustrated release.
 
-![Maya and Theo reviewing a plan at golden hour](docs/atelier-preview.png)
+![Maya and Theo reviewing a plan on a winter morning](docs/atelier-preview.png)
 
 ## Take a tour
 
@@ -22,7 +22,7 @@ Open the private address printed in your terminal. The example opens **Canopy**,
 2. Drag to orbit, Shift-drag to pan, scroll or pinch to zoom, and press Escape to reset. With the canvas focused, use the arrow keys and + or −.
 3. Play **Desk visit** or **Coffee break**. Pause, scrub the timeline, skip to the next part or compare motions at half speed.
 4. Open **Layout** to resize the floor, shift Maya’s desk, or remove the central planter or glass study. Applying changes recalculates routes and restarts the scene. Each floor keeps its own settings.
-5. Select the clock to change the light and the scenery outside. Auto follows the local calendar in the northern hemisphere. The motion menu controls weather particles, name tags, looping and camera easing.
+5. Select the clock to change the light and the scenery outside. Auto follows the local calendar in the northern hemisphere. Try **Sunset** upstairs for the lake reflection. The distant mountain panorama uses layered terrain profiles, a seasonal tree line, moving water and a small sailboat. The motion menu controls weather particles, name tags, looping and camera easing.
 6. Click the arrow beside **Garden studio** to visit Iris and Ben’s **Planning loft**. Try **Design huddle** at the pinboard and **Model review** at the table. Click the floor number for a directory.
 
 ![Spring sunset in the planning loft](docs/planning-loft.png)
@@ -50,6 +50,14 @@ node server.mjs --project "/path/to/your/project"
 Open **Classic office** and choose **Connect sessions** to review the proposed background hooks. Follow [the connection guide](docs/CONNECT.md) to merge them with existing settings, verify support, or remove them. The viewer does not modify those files. Use one instance per project or the [optional Electron desktop shell](docs/DESKTOP.md) to switch folders. Each coworker runs an independent copy.
 
 In **Local sessions**, the first two floors accommodate four observed sessions. Extra pairs get additional floors, alternating the garden and loft designs. Each floor has two desks. Use the floor directory to find people and waiting signals. Use desk selectors to reassign sessions. The four character designs repeat across floors. The viewer displays host activity and model names when available. **Illustrate parent link** appears only when the selected sessions have a reported parent–child relationship. It plays a staged visit. The viewer has no transcript or knowledge of the conversation. **Return to live view** restores current activity.
+
+### How the studio uses local events
+
+- An opt-in hook reads a host event locally. The observer checks the working directory against the selected project and saves a timestamp, activity category, host, hashed identifiers and any recognized model or seat. A child also carries a link to its parent.
+- The 3D viewer polls the loopback server every 2.4 seconds while visible. Its roster includes one record per distinct session or subagent in the latest 600 events from the past 12 hours. Even idle and finished records can occupy desks. A floor you are viewing stays open when old records expire.
+- Two floors are always available. Records five and seven open floors three and four. Floor dimensions, furnishings and walking paths adapt to the chosen settings within two authored room designs. The Git planner in the classic office is independent of this count.
+- **Recent signals** shows up to 12 events for the two selected desks, newest first. Times are local. A host event for an edit appears as **Editing**. A generic shell call appears as **Working**. During an illustrated visit, the list shows the snapshot at the start of playback. Return to the feed to see newer events.
+- A handoff is an illustration of a reported relationship. The viewer does not receive the conversation or infer what participants said. Read and answer requests in the original host.
 
 The following features are in the classic office.
 

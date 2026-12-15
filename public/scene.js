@@ -435,6 +435,7 @@ export function createStudio(canvas) {
     t,
     dt,
     now,
+    ambientTime = now,
     minutes,
     observed,
     weather = true,
@@ -519,7 +520,7 @@ export function createStudio(canvas) {
       }
     }
     nook.update(now)
-    exterior.update(now, dusk, weather && !quiet)
+    exterior.update(ambientTime, dusk, weather && !quiet, minutes, az, el, quiet)
     renderer.clear()
     renderer.render(exterior.scene, camera)
     renderer.clearDepth()
