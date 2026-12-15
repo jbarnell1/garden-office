@@ -92,6 +92,7 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | Guide | What it covers |
 | --- | --- |
 | [Office tour](docs/GUIDE.md) | Controls, lighting, standups and team planning on this branch |
+| [Plan ahead](PLAN-AHEAD.md) | Working draft for return standups, character details and host integrations |
 | [Connecting a project](docs/CONNECT.md) | Hook setup, compatibility, retention and removal |
 | [3D terminal shortcuts](docs/RETURN.md) | Returning to a Windows Terminal window or tmux pane |
 | [3D desk notes](docs/STATUS.md) | Voluntary local updates and handoffs |

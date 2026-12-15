@@ -2,6 +2,8 @@
 
 **Implementation notes for v0.1**
 
+See [Plan ahead](PLAN-AHEAD.md) for proposed changes to the 3D office, return standups and host integrations.
+
 The office renders work that people already run in Claude Code and Codex. Each collaborator clones the same application and keeps an independent office. The first release has no workplace accounts, network discovery, shared relay or remote control.
 
 ## Boundaries
