@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { floorPlan } from '../public/blocking.js'
 import { outdoors } from '../public/garden.js'
+import { terrainHeight } from '../public/hillside.js'
+import { MirroredRepeatWrapping } from '../public/three.js'
 import { observe, signalRows } from '../public/core.js'
 import { fromHook } from '../observer/events.mjs'
 
@@ -51,4 +53,54 @@ test('signal snapshot merges selected desks and only passes display fields', () 
   assert.equal(signalRows([undefined, pair[1]], 1)[0].title, 'Editing')
   assert.deepEqual(signalRows([undefined, undefined]), [])
   for (const id of ['PRIVATE', pair[0].id, pair[1].id]) assert.ok(!JSON.stringify(output).includes(id))
+})
+test('both glazed sides fall away faster than the foreground across supported footprints', () => {
+  for (const [w, d] of [
+    [4.8, 3.8],
+    [6.2, 5.1],
+    [8.8, 6.3],
+  ]) {
+    for (const distance of [0.25, 1, 2, 4]) {
+      const x = w + distance,
+        z = d + distance
+      assert.ok(terrainHeight(-x, 0, w, d) < terrainHeight(x, 0, w, d))
+      assert.ok(terrainHeight(0, -z, w, d) < terrainHeight(0, z, w, d))
+      // At the normal pitch a ray looking down from a low window clears the rise.
+      assert.ok(terrainHeight(-x, 0, w, d) < -distance * Math.tan(0.51))
+      assert.ok(terrainHeight(0, -z, w, d) < -distance * Math.tan(0.51))
+    }
+  }
+})
+test('the hillside shares a horizon, lowers the garden upstairs and restores the original cutaway', () => {
+  const { scene, update } = outdoors(floorPlan({ width: 17.6, depth: 12.6 }), 'Spring')
+  const camera = { right: 12, top: 9 }
+  const target = { x: 0, y: 1.44, z: 0 }
+  const render = (level, quiet = false) =>
+    update(7, 0.3, true, 990, 0.495, 0.51, quiet, { camera, target, level })
+  const sky = scene.getObjectByName('Alpine horizon')
+  const lake = scene.getObjectByName('Lake panorama')
+  const mist = scene.getObjectByName('Valley mist')
+  assert.equal(sky.visible, false)
+  render(0)
+  const garden = scene.getObjectByName('Alpine headland')
+  const facade = scene.getObjectByName('Lower storey')
+  assert.ok(garden.visible && sky.visible && mist.visible && !lake.visible && !facade.visible)
+  const u = sky.material.uniforms
+  assert.equal(u.ridge.value.wrapS, MirroredRepeatWrapping)
+  assert.equal(u.tick.value, 7)
+  const frame = u.frame.value.clone()
+  assert.ok(frame.x > 0 && frame.y > 0)
+  for (const mesh of [garden, facade]) {
+    for (const attr of Object.values(mesh.geometry.attributes)) assert.ok(attr.array.every(Number.isFinite))
+    assert.ok(mesh.geometry.index.array.every((i) => i < mesh.geometry.attributes.position.count))
+  }
+  target.x = 2
+  render(2, true)
+  assert.ok(facade.visible && garden.position.y < 0 && u.frame.value.z > frame.z)
+  assert.equal(mist.material.uniforms.tick.value, 0)
+  update(10, 0, true, 600, 0.5, 0.52)
+  assert.ok(lake.visible && !sky.visible && !garden.visible && !facade.visible && !mist.visible)
+  render(0)
+  assert.equal(scene.getObjectByName('Alpine headland'), garden)
+  assert.equal(garden.position.y + 0, 0)
 })

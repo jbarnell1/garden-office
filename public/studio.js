@@ -41,6 +41,7 @@ const captions = {
 const defaults = {
   minute: null,
   season: 'Auto',
+  setting: 'hillside',
   tags: true,
   weather: true,
   rain: false,
@@ -213,6 +214,7 @@ function environment() {
     19,
   )
   const main = $('main')
+  main.dataset.setting = options.setting
   main.style.setProperty(
     '--wash',
     time >= 1000 || time < 450
@@ -613,6 +615,8 @@ function draw(wall) {
     speaker: standup?.rows[standup.index]?.index,
     occupied: pair,
     rain: options.rain,
+    setting: options.setting,
+    level,
     weather: options.weather,
     instant: !options.motion,
     quiet: !options.motion,
@@ -835,10 +839,12 @@ function light() {
       .join('')}</div>`
   sheet(
     'Light and seasons',
-    `<h2>Time of day</h2>
+    `<h2>Setting</h2>
+ ${choices('setting', { hillside: 'Hillside', studio: 'Studio' }, options.setting)}
+ <h2>Time of day</h2>
  ${choices('minute', { local: 'Local time', early: 'Morning', gold: 'Sunset' }, options.minute === null ? 'local' : options.minute === 480 ? 'early' : options.minute === 980 ? 'gold' : '')}
  ${range('hour', 'Preview', 480, 1020, 5, Math.max(480, Math.min(1020, minutes())))}
- <h2>Outside the windows</h2>
+ <h2>Season</h2>
  ${choices('season', { Auto: 'Auto', Spring: 'Spring', Summer: 'Summer', Autumn: 'Autumn', Winter: 'Winter' }, options.season)}
  <p>Auto follows the local calendar in the northern hemisphere. Golden hour peaks at 4:20 PM.</p>${done}`,
   )
@@ -1018,8 +1024,9 @@ function bind() {
     if (data.clip === 'lift') exampleTrip()
     else if (data.clip) changeStory(data.clip, true)
     if (data.act) handleAction(data.act)
-    if (data.season || data.minute) {
-      if (data.season) options.season = data.season
+    if (data.season || data.minute || data.setting) {
+      if (data.setting) options.setting = data.setting
+      else if (data.season) options.season = data.season
       else options.minute = { early: 480, gold: 980, local: null }[data.minute]
       environment()
       remember()

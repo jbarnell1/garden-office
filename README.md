@@ -4,7 +4,7 @@ A local, illustrated office for **Claude Code** and **OpenAI Codex**. See who’
 
 **Atelier 3D prototype** · This branch opens a real-time office with project-specific floor plans, a glass lift and animated handoffs. The [main branch](https://github.com/jbarnell1/garden-office) keeps the illustrated release.
 
-![Four Canopy desks in the winter afternoon sun](docs/atelier-building.png)
+![Garden Office on a snowy rise above the lake](docs/hillside.png)
 
 ## Take a tour
 
@@ -22,7 +22,7 @@ Open the private address printed in your terminal. The example opens **Canopy**,
 2. Drag to orbit, Shift-drag to pan, scroll or pinch to zoom, and press Escape to reset. With the canvas focused, use the arrow keys and + or −.
 3. Play **Desk visit**, **Coffee break** or **Reading break**. Pause, scrub the timeline, skip to the next part or compare motions at half speed.
 4. In **Layout**, choose a team size or use **Suggest team**. Assign each desk to reception, review, the studio, planning, GitHub or Teams. Resize the building, shift the front bay or change the planter and glass study. Applying a layout recalculates routes across the building.
-5. Select the clock to change the light and the scenery outside. Auto follows the local calendar in the northern hemisphere. Try **Sunset** upstairs for the lake reflection. The distant mountain panorama uses layered terrain profiles, a seasonal tree line, moving water and a small sailboat. The motion menu controls rain on the glass, seasonal particles, name tags, looping, standups and camera easing.
+5. Open the clock to compare **Hillside**, the default view above the lake, with **Studio**, the original cutaway on a light background. Both follow the same clock and seasons. Auto follows the local calendar in the northern hemisphere. Try **Sunset** upstairs for the lake reflection. The distant mountain panorama uses layered terrain profiles, a seasonal tree line, moving water and a small sailboat. The motion menu controls rain on the glass, seasonal particles, name tags, looping, standups and camera easing.
 6. Try **Take the lift**. Maya walks to the glass lift and visits Aya upstairs. Use the floor directory to explore the planning loft or start **Standup** to visit each occupied desk.
 
 ![Spring sunset in the planning loft](docs/planning-loft.png)
@@ -105,7 +105,7 @@ npm install --no-save --package-lock=false --ignore-scripts three@0.180.0 esbuil
 node scripts/vendor-three.mjs
 ```
 
-[work.js](public/work.js) handles seating and events. [architect.js](public/architect.js) generates bays and stages visits. [blocking.js](public/blocking.js) computes walking paths and foot contacts. [scene.js](public/scene.js) handles lighting, camera and playback. The room, furnishings, plants and articulated characters are built from geometry in the repository. The 3D tests cover 20,384 two-person layout and scene combinations plus 2,940 generated routes and scenes with up to six desks.
+[work.js](public/work.js) handles seating and events. [architect.js](public/architect.js) generates bays and stages visits. [blocking.js](public/blocking.js) computes walking paths and foot contacts. [scene.js](public/scene.js) handles lighting, camera and playback. [hillside.js](public/hillside.js) generates the sloping garden and a cutaway of the level below. [vista.js](public/vista.js) renders the distant scenery as a continuous panorama in Hillside and through the two window walls in Studio. The room, furnishings, plants and articulated characters are built from geometry in the repository. The 3D tests cover 20,384 two-person layout and scene combinations plus 2,940 generated routes and scenes with up to six desks.
 
 ## License and art
 

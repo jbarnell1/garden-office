@@ -4,7 +4,7 @@ import * as T from './three.js'
 // of a separate ridge. Keep the fine relief stable when the user scrubs time.
 export function ridgeMap() {
   const n = 4096,
-    data = new Uint8Array(n * 4)
+    data = new Uint16Array(n * 4)
   const triangle = (x) => 1 - 2 * Math.abs(x - Math.floor(x) - 0.5)
   function ridge(x, peaks, roughness) {
     const relief = peaks.reduce((h, [u, y, m]) => Math.max(h, y - Math.abs(x - u) * m), 0.34)
@@ -59,24 +59,28 @@ export function ridgeMap() {
       0.028 * Math.cos(x * 1.1) +
       0.051 * triangle(x * 8.3) ** 1.4 * (0.6 + 0.38 * Math.sin(x * 41)) +
       0.019 * triangle(17 * x)
-    for (const [j, h] of [high, low, hill, shore].entries()) data[i * 4 + j] = Math.round(h * 255)
+    for (const [j, h] of [high, low, hill, shore].entries()) data[i * 4 + j] = T.DataUtils.toHalfFloat(h)
   }
-  const map = new T.DataTexture(data, n, 1)
+  const map = new T.DataTexture(data, n, 1, T.RGBAFormat, T.HalfFloatType)
+  map.wrapS = T.MirroredRepeatWrapping
   map.minFilter = map.magFilter = T.LinearFilter
   map.needsUpdate = true
   return map
 }
 const vertexShader = `
  varying vec2 vista;
+ uniform vec4 frame;
  void main(){
+   #ifdef HILLSIDE
+   vista=(uv-.5)*frame.xy+frame.zw;
+   gl_Position=vec4(position.xy,.999,1.);
+   #else
    vista=uv;
    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   #endif
  }
 `
-const fragmentShader = `
- varying vec2 vista;
- uniform sampler2D ridge;
- uniform float drift, tilt, tick, dusk, gold, phase, winter, autumn;
+const noiseShader = `
  float hash(vec2 a){
    vec3 v=fract(a.xyx*vec3(.1031,.1030,.0973));
    v+=dot(v,v.yzx+33.33);
@@ -87,6 +91,12 @@ const fragmentShader = `
    vec2 a=floor(p);
    return mix(mix(hash(a),hash(a+vec2(1.,0.)),u.x),mix(hash(a+vec2(0.,1.)),hash(a+1.),u.x),u.y);
  }
+`
+const fragmentShader = `
+ varying vec2 vista;
+ uniform sampler2D ridge;
+ uniform float drift, tilt, tick, dusk, gold, phase, winter, autumn;
+ ${noiseShader}
  float soft(float limit,float y,float aa){
    return 1.-smoothstep(limit-aa,limit+aa,y);
  }
@@ -99,8 +109,15 @@ const fragmentShader = `
    float x=vista.x, y=vista.y+tilt;
    float aa=max(.0012,fwidth(y)*.65);
    float sx=x+drift;
+   #ifdef HILLSIDE
+   sx+=1.05;
+   #endif
    vec2 sun=vec2(mix(-3.36,2.52,phase),.64+.26*sin(phase*3.14159));
+   #ifdef HILLSIDE
+   float light=length(vec2((sx-sun.x)*(.118/.56),y-sun.y));
+   #else
    float light=length(vec2((sx-sun.x)*.33,y-sun.y));
+   #endif
    vec3 horizon=mix(vec3(1.,.955,.861),vec3(1.,.766,.585),gold);
    vec3 azure=mix(vec3(.555,.807,.903),vec3(.909,.613,.60),gold);
    horizon=mix(horizon,vec3(.874,.684,.729),dusk);
@@ -128,6 +145,10 @@ const fragmentShader = `
    float fold=noise2(vec2(mx*7.-h*17.,h*6.))*.045+.023*noise2(vec2(mx*24.,h*60.));
    float edge=mx+.26*(h-a.r);
    float face=smoothstep(-.05,.045,heights(edge+.075).r-heights(edge-.075).r+.02-fold*.65);
+   #ifdef HILLSIDE
+   float scree=noise2(vec2(mx*5.+h*19.,h*11.))*.56+.44*noise2(vec2(mx*16.+h*29.,h*51.));
+   face=clamp(.41*face+.36*scree+.26*smoothstep(-.02,.045,heights(mx+.09).r-heights(mx-.09).r),0.,1.);
+   #endif
    vec3 rock=mix(vec3(.466,.601,.724),vec3(.725,.788,.818),face);
    rock=mix(rock,vec3(.677,.498,.588)+.213*face,gold);
    float apron=.039*noise2(vec2(mx*19.+h*38.,h*7.))+.047*noise2(vec2(mx*6.-h*12.,h*20.));
@@ -155,12 +176,25 @@ const fragmentShader = `
    water=mix(water,vec3(1.,.907,.697),sunPath*(.32+flash*.66)*(.59+.41*gold)*(1.-dusk));
    col=mix(col,water,soft(line,y,aa));
    // Distant sail and a narrow wake.
+   #ifdef HILLSIDE
+   vec2 q=vec2((x+drift*1.9-4.52-.21*sin(tick*.085))*.211,y-.208);
+   #else
    vec2 q=vec2((x+drift*1.9+1.82-.21*sin(tick*.085))*.332,y-.207);
+   #endif
    float sail=soft(.085,q.y,aa)*smoothstep(0.,aa,q.y)*soft(.008,abs(q.x)+q.y*.41-.031,aa);
    sail*=smoothstep(.001,.003,abs(q.x-.005));
    col=mix(col,vec3(1.,.963,.809),sail*(1.-dusk));
    col=mix(col,vec3(.32,.326,.395),segment(q,vec2(-.038,-.006),vec2(.041,-.006),.005,aa)*(1.-dusk));
    col+=.28*segment(q,vec2(-.119,-.016),vec2(.021,-.014),.002,aa);
+   #ifdef HILLSIDE
+   // Mist lies in the valley. Keep the distant forest legible behind the glass.
+   float haze=noise2(vec2(sx*.95+tick*.012,y*32.))*.7+noise2(vec2(sx*2.4,y*44.-tick*.01))*.3;
+   float bankMist=exp(-abs(y-.38)*12.)*smoothstep(.22,.72,haze);
+   vec3 vapour=mix(horizon,vec3(.95,.97,1.),.52-.44*gold);
+   vapour=mix(vapour,vec3(.52,.51,.69),dusk);
+   col=mix(col,vapour,.18+.53*bankMist+.42*(1.-smoothstep(-.52,.19,y)));
+   col=mix(col,vapour,smoothstep(.66,1.12,y)*.24);
+   #endif
    col+=.013*(hash(gl_FragCoord.xy)-.5);
    gl_FragColor=vec4(col,1.);
  }
@@ -168,7 +202,7 @@ const fragmentShader = `
 export function panorama(scene, plan, season) {
   const { width, depth } = plan
   const ridge = ridgeMap()
-  const uniforms = { ridge: { value: ridge } }
+  const uniforms = { ridge: { value: ridge }, frame: { value: new T.Vector4() } }
   for (const name of ['drift', 'tilt', 'tick', 'dusk', 'gold', 'phase', 'winter', 'autumn'])
     uniforms[name] = { value: 0 }
   uniforms.winter.value = Number(season === 'Winter')
@@ -184,6 +218,69 @@ export function panorama(scene, plan, season) {
     stencilRef: 1,
     stencilWriteMask: 0,
   })
+  // Both modes share the ridge lookup, clock and light.
+  const wide = new T.ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    depthWrite: false,
+    depthTest: false,
+    uniforms,
+    defines: { HILLSIDE: 1 },
+  })
+  const sky = new T.Mesh(new T.PlaneGeometry(2, 2), wide)
+  sky.frustumCulled = false
+  sky.renderOrder = -11
+  sky.visible = false
+  sky.name = 'Alpine horizon'
+  scene.add(sky)
+
+  // Draw low clouds after the terrain, before the interior pass. They can
+  // conceal the edge of the meadow but never a character or a desk.
+  const mist = new T.Mesh(
+    sky.geometry,
+    new T.ShaderMaterial({
+      vertexShader: `varying vec2 st;
+      void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+      fragmentShader: `
+      varying vec2 st;
+      uniform float tick,dusk,gold,layer;
+      uniform vec4 frame;
+      ${noiseShader}
+      void main(){
+        vec2 v=(st-.5)*frame.xy+frame.zw;
+        float edge=abs(st.x-.5)*2.;
+        float high=st.y-.15*edge*edge-layer*.126;
+        if(high>.42)discard;
+        vec2 p=vec2(v.x*.71+tick*.015,v.y*8.);
+        float cloud=.50*noise2(p)+.28*noise2(p*2.1-tick*.022)+.15*noise2(p*4.1)+.07*noise2(p*8.3);
+        float drift=.12*(cloud-.43);
+        float veil=1.-smoothstep(-.115,.175,high-drift);
+        float roll=1.-smoothstep(-.11,.083,high-.14+.18*sin(4.6*st.x-tick*.023)-drift*2.);
+        vec3 milk=mix(vec3(.985,.991,1.),vec3(1.,.91,.827),gold);
+        vec3 tint=mix(vec3(.838,.913,.98),vec3(.922,.777,.825),gold);
+        vec3 c=mix(tint,milk,smoothstep(.13,.76,cloud));
+        c=mix(c,vec3(.554,.567,.731)+.14*cloud,dusk);
+        gl_FragColor=vec4(c,min(.94,veil*.77+roll*.53)*(1.-smoothstep(.31,.42,high)));
+      }`,
+      uniforms: {
+        tick: uniforms.tick,
+        dusk: uniforms.dusk,
+        gold: uniforms.gold,
+        frame: uniforms.frame,
+        layer: { value: 0 },
+      },
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+    }),
+  )
+  mist.frustumCulled = false
+  mist.renderOrder = 10
+  mist.visible = false
+  mist.name = 'Valley mist'
+  scene.add(mist)
+  const panels = []
+
   mat.addEventListener('dispose', () => ridge.dispose())
   for (const side of [false, true]) {
     const span = side ? depth : width
@@ -196,13 +293,34 @@ export function panorama(scene, plan, season) {
     panel.position.set(side ? -width / 2 : 0, 1.56, side ? 0 : -depth / 2)
     panel.rotation.y = side ? Math.PI / 2 : 0
     panel.renderOrder = -9
+    panels.push(panel)
     scene.add(panel)
   }
-  return function update(time, dusk, minutes = 720, az = 0.495, el = 0.51) {
+  return function update(time, dusk, minutes = 720, az = 0.495, el = 0.51, view) {
     uniforms.tick.value = time
     uniforms.dusk.value = dusk
     uniforms.drift.value = (az - 0.495) * 1.9
     uniforms.tilt.value = (0.51 - el) * 0.24 - (plan.floor ? 0.046 : 0)
+    sky.visible = mist.visible = !!view
+    for (const panel of panels) panel.visible = !view
+    if (view) {
+      const { camera, target, level = 0 } = view
+      mist.material.uniforms.layer.value = 1 - Math.exp(-level * 0.8)
+      const scale = Math.max(0.8, Math.max(width / 12.6, depth / 10.4))
+      const x = target.x * Math.cos(az) - target.z * Math.sin(az)
+      const y =
+        (target.y - 1.44) * Math.cos(el) - (target.x * Math.sin(az) + target.z * Math.cos(az)) * Math.sin(el)
+      // One orthographic projection for both windows. Distant slopes move
+      // more slowly than the building while the camera follows a worker.
+      uniforms.frame.value.set(
+        (camera.right * 1.12) / scale,
+        (camera.top * 0.236) / scale,
+        (x * 0.29) / scale,
+        0.105 + (y * 0.091) / scale,
+      )
+      uniforms.tilt.value = (0.51 - el) * 0.36 - 0.056 * (1 - Math.exp(-level * 0.68))
+      uniforms.drift.value = (az - 0.495) * 3.2
+    }
     uniforms.phase.value = T.MathUtils.clamp((minutes - 480) / 500, 0, 1)
     uniforms.gold.value = Math.max(
       T.MathUtils.smoothstep(minutes, 810, 980),

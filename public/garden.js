@@ -1,3 +1,4 @@
+import { headland } from './hillside.js'
 import { panorama } from './vista.js'
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
@@ -371,6 +372,7 @@ export function outdoors(plan, season) {
   const cold = season === 'Winter'
   const { geo, bough, stick, blade, finish } = batch(root, true)
   const landscape = panorama(scene, plan, season)
+  let hillside
   const leaves = {
     Spring: [0xe6a8c3, 0xffdfdb, 0xfff4e6, 0xbbcd76],
     Summer: [0x90b75a, 0x5b8c49, 0xb6c879, 0x629953],
@@ -493,6 +495,7 @@ export function outdoors(plan, season) {
     }
   }
   finish()
+  const nearbyTrees = [...root.children]
   const array = []
   for (let i = 0; i < 1050; i++) array.push((rnd() - 0.5) * 23, rnd() * 7 - 2, (rnd() - 0.5) * 23)
   const flakes = new T.BufferGeometry()
@@ -524,15 +527,21 @@ export function outdoors(plan, season) {
   let last = -1
   return {
     scene,
-    update(time, dusk, weather, minutes, az, el, quiet = false) {
-      landscape(quiet ? 0 : time, dusk, minutes, az, el)
+    update(time, dusk, weather, minutes, az, el, quiet = false, view) {
+      landscape(quiet ? 0 : time, dusk, minutes, az, el, view)
+      if (view && !hillside) hillside = headland(scene, plan, season)
+      hillside?.(!!view, dusk, minutes, view?.level)
+      for (const child of nearbyTrees) child.visible = !view
+      particles.material.stencilWrite = !view
+      particles.material.opacity = view ? 0.52 : 0.88
+      particles.material.size = view ? 2.35 : cold ? 3.1 : 3
       if (last !== dusk) {
         const hue = C(0xffffff).lerp(C(0x726a98), dusk)
         for (const [mat, base] of ambient) mat.color.copy(base).multiply(hue)
         scene.fog.color.copy(C(cold ? 0xe4f2ff : 0xfff5d3)).lerp(C(0x8477a1), dusk)
         last = dusk
       }
-      particles.visible = weather && season !== 'Summer'
+      particles.visible = weather && !quiet && season !== 'Summer'
       if (particles.visible) {
         const p = flakes.attributes.position
         for (let i = 0; i < p.count; i++) {

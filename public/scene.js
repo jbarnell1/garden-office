@@ -421,7 +421,8 @@ export function createStudio(canvas) {
     return sequenceData
   }
 
-  let dusk = 0
+  let dusk = 0,
+    hillside = false
   function setTime(m) {
     if (m === minute) return
     minute = m
@@ -469,7 +470,8 @@ export function createStudio(canvas) {
     const H = sn * ((plan.width + extension) * v + plan.depth * u) + 3.47 * cs
     // Keep the room clear of the floating toolbar without cropping close-ups.
     const available = Math.max(h * 0.65, h - (w < 500 ? 82 : 67))
-    const half = Math.max((W * 1.065 * h) / w, (H * 1.07 * h) / available) / (2 * zoom)
+    const margin = hillside ? (1 - smooth(zoom, 1, 1.8)) * (w < 540 ? 0.05 : 0.13) : 0
+    const half = (Math.max((W * 1.065 * h) / w, (H * 1.07 * h) / available) * (1 + margin)) / (2 * zoom)
     const asp = w / h
     if (framing) offset.copy(framing.at)
     else if (focus) offset.set(focus.position[0], 1.05 - 0.16 * focus.sit, focus.position[1])
@@ -493,6 +495,8 @@ export function createStudio(canvas) {
     observed,
     weather = true,
     rain = false,
+    setting = 'studio',
+    level = 0,
     occupied,
     speaker = -1,
     trip = 0,
@@ -500,6 +504,7 @@ export function createStudio(canvas) {
     quiet = false,
     director = false,
   }) {
+    hillside = setting === 'hillside'
     setTime(minutes)
     const frame = sequenceData.sample(t)
     if (observed)
@@ -603,7 +608,16 @@ export function createStudio(canvas) {
     }
     nook.update(now)
     ambience.update({ time: ambientTime, dusk, season, weather, rain, quiet })
-    exterior.update(ambientTime, dusk, weather && !quiet, minutes, az, el, quiet)
+    exterior.update(
+      ambientTime,
+      dusk,
+      weather && !quiet,
+      minutes,
+      az,
+      el,
+      quiet,
+      hillside ? { camera, target, level } : null,
+    )
     renderer.clear()
     renderer.render(exterior.scene, camera)
     renderer.clearDepth()
