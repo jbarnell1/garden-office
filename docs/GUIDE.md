@@ -71,6 +71,14 @@ In **Building**, hover a window, focus a directory entry or tap a name. The sele
 
 ![Ivy’s preview links to Finn upstairs without hiding his open request](screenshots/linked-desks.webp)
 
+### Find a desk
+
+In **Building**, switch **Floors** to **Worktrees** when you have linked checkouts. Select a worktree to light its windows across floors. Select it again to clear. The directory changes order while everyone keeps their desk. An amber request stays visible even outside the selected group.
+
+Search appears with linked checkouts or more than six workers. Try `garden-18` in the [morning demo](https://jbarnell1.github.io/garden-office/#morning), then try `floor 2 codex`. Press Enter to visit a single match or Escape to clear the search. You can also look up a physical desk with `desk 2`. Filtering runs in the browser.
+
+![Theo and Elias in the selected worktree, with Finn’s request visible upstairs](screenshots/worktrees.webp)
+
 ### Compare checkouts
 
 Select a worker in **Local sessions** and choose **Changes** beside their checkout. Garden Office asks [Git for status](https://git-scm.com/docs/git-status) on demand. The card counts staged, unstaged, untracked and unmerged paths across the whole checkout. A staged file with additional edits counts once. The timestamp tells you when the snapshot was taken. Use **Refresh** for a new reading.

@@ -1,3 +1,4 @@
+import { createDirectory } from './directory.js'
 import { showChanges } from './changes.js'
 import { codexLabel, codexThread, showCodex, prepareChat } from './codex.js'
 import { request } from './api.js'
@@ -124,6 +125,14 @@ let peek,
 function usageFor(p) {
   return codexThread(desktop, p) ? desktop.usage : metrics[p.id]
 }
+const directory = createDirectory({
+  panel: $('#directory'),
+  windows: $('#windows'),
+  change: () => {
+    dirty = true
+  },
+  visit: (id) => visitDesk(id, true),
+})
 let windowLight
 let overview = false,
   selectedId = null,
@@ -239,36 +248,7 @@ function showContext() {
   $('#player').hidden = $('button[data-act=director]').hidden = true
   label('#floor', floorCount() + (floorCount() === 1 ? ' floor' : ' floors'))
   label('#studioName', 'Whole building')
-  const btns = []
-  const rows = office.floors.map(({ people, plan, base }, i) => {
-    const desks = people
-      .map((p, j) => {
-        if (!p) {
-          btns.push('<span hidden></span>')
-          return ''
-        }
-        const needs = p.type === 'waiting' && !disconnected
-        const attr = `data-peer="${esc(p.id)}" title="Floor ${i + 1} · Desk ${base + j + 1}"`
-        const state = local
-          ? disconnected
-            ? 'Offline'
-            : needs
-              ? 'Needs you'
-              : activity[p.type]
-          : zoneNames[plan.zones[j]]
-        btns.push(
-          `<button class="label ${needs ? 'ask windowAsk' : ''}" ${attr}>${esc(p.name)}${needs ? ' · Needs you' : ''}</button>`,
-        )
-        return `<button class="directoryDesk ${needs ? 'ask' : ''}" ${attr}><small>${twoDigits(base + j + 1)}</small><span>${esc(p.name)}</span><small>${esc(state)}</small></button>`
-      })
-      .join('')
-    return `<button class="directoryFloor" data-level="${i}"><b>${twoDigits(i + 1)} · ${esc(plan.name)}</b>${icon('chevron-right')}</button>${desks || '<small>Open desks</small>'}`
-  })
-  $('#windows').innerHTML = btns.join('')
-  $('#directory').innerHTML =
-    `<p>${local && disconnected ? 'Feed unavailable. Showing last known desks.' : 'Preview a desk to highlight its connections.'}</p>` +
-    rows.reverse().join('') +
-    (local ? secondary('connect', 'Connect a host', 'monitor') : '')
+  directory.render({ office, local, disconnected, worktrees, demo: project.simulation })
 }
 function drawBuilding(dt) {
   if (!modal.open && options.motion) elapsed += dt
@@ -289,7 +269,8 @@ function drawBuilding(dt) {
     weather: options.weather,
     air: atmosphere(),
     quiet: !options.motion,
-    highlight: !flight && windowLight,
+    highlight: flight ? undefined : windowLight,
+    lights: flight ? undefined : directory.lights,
     flight,
     disconnected: local && disconnected,
   })
@@ -301,12 +282,13 @@ function drawBuilding(dt) {
     tag.hidden =
       !options.tags ||
       !!flight ||
-      wide < 66 ||
+      wide < 42 ||
       top < 36 ||
       top > canvas.clientHeight ||
       left < 15 ||
       left > canvas.clientWidth - 15
-    tag.style.maxWidth = Math.max(62, wide - 6) + 'px'
+    tag.classList.toggle('compact', wide < 76)
+    tag.style.maxWidth = Math.max(36, wide - 6) + 'px'
     tag.style.transform = `translate(${left}px,${top}px) translate(-50%,-50%)`
   })
   label('#percent', Math.round(result.zoom * 100) + '%')
@@ -867,6 +849,7 @@ async function readActivity() {
     const scopeChanged = JSON.stringify(worktrees) !== JSON.stringify(feed.worktrees ?? [])
     worktrees = feed.worktrees ?? []
     if (scopeChanged) {
+      directory.reset()
       if (modal.open && $('.codex-target,.codex-list,#changes')) modal.close()
       presented.clear()
       connections = []
@@ -985,6 +968,7 @@ async function readActivity() {
   }
 }
 function source(useLocal) {
+  directory.reset()
   if (standup?.story) savedTour = standup
   overview = false
   flight = null
@@ -1700,6 +1684,11 @@ function highlightWindows(input) {
   }
   dirty = true
 }
+function visitDesk(id, keyboard) {
+  enter(id)
+  if (flight) flight.keyboard = keyboard
+  else if (keyboard) $('#profile [data-act=dismiss]')?.focus({ preventScroll: true })
+}
 function bind() {
   peek = bindPeek({
     highlight: highlightWindows,
@@ -1726,11 +1715,7 @@ function bind() {
         portrait: engine.castPortraits[floor(m.level).plan.looks[m.index]],
       }
     },
-    open(id, keyboard) {
-      enter(id)
-      if (flight) flight.keyboard = keyboard
-      else if (keyboard) $('#profile [data-act=dismiss]')?.focus({ preventScroll: true })
-    },
+    open: visitDesk,
   })
   document.addEventListener('click', (e) => {
     if ((options.requests || options.stops) && !project.simulation) chimes.unlock()
@@ -1751,7 +1736,7 @@ function bind() {
     if (button.id === 'more') more()
     if (button.id === 'local' || button.id === 'example') source(button.id === 'local')
     if (data.person) inspect(+data.person)
-    if (data.peer) enter(data.peer)
+    if (data.peer) visitDesk(data.peer, !e.detail)
     if (data.view) showJournal(data.view, false, sourceIds)
     if (data.mark) markSeen(shownEvidence)
     if (

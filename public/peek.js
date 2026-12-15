@@ -263,7 +263,7 @@ export function bindPeek({ resolve, open, pick, highlight }) {
 
   function attach(button) {
     anchor = button
-    scope = button.parentElement
+    scope = button.closest('#directory') || button.parentElement
     title = button.getAttribute('title')
     button.removeAttribute('title')
     button.setAttribute('aria-describedby', 'peek-source peek-brief')

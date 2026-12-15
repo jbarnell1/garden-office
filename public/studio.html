@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="peek.css" />
     <link rel="stylesheet" href="codex.css" />
     <link rel="stylesheet" href="changes.css" />
+    <link rel="stylesheet" href="directory.css" />
   </head>
   <body>
     <header>
@@ -111,7 +112,19 @@
           <button id="catchup" data-act="briefing"></button>
           <button id="moreNeeds" data-act="briefing" aria-haspopup="dialog" hidden></button>
         </div>
-        <section id="directory" hidden></section>
+        <section id="directory" hidden aria-label="Building directory">
+          <div class="directoryTools" hidden>
+            <span data-i="search"></span>
+            <input type="search" aria-label="Find a desk by name, host, floor or ticket" maxlength="80" autocomplete="off" spellcheck="false" />
+            <select aria-label="Group desks by" hidden>
+              <option value="floors">Floors</option>
+              <option value="trees">Worktrees</option>
+            </select>
+          </div>
+          <p role="status"></p>
+          <div class="directoryRows"></div>
+          <button class="secondary" data-act="connect" hidden><span data-i="monitor"></span> Connect a host</button>
+        </section>
         <section id="profile" hidden></section>
         <div role="status" id="returnStatus"></div>
         <button id="gather" data-act="gather"><span data-i="messages-square"></span>Standup</button>

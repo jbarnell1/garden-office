@@ -345,6 +345,7 @@ export function createBuilding(renderer, portraits, dispose) {
     flight,
     disconnected,
     highlight,
+    lights,
     air,
   }) {
     const { floors } = office
@@ -353,9 +354,11 @@ export function createBuilding(renderer, portraits, dispose) {
       ...floors.map(({ plan, people }) => [plan.width, plan.depth, plan.looks, people.map(Boolean)]),
     ])
     if (key !== signature) {
+      const previous = layout
       build(floors, season)
       key = signature
-      reset()
+      // New activity and seasonal changes shouldn't interrupt an ongoing visit.
+      if (!previous || ['width', 'height', 'depth'].some((k) => previous[k] !== layout[k])) reset()
     }
     const { width: w, depth: d, height: h } = layout
     const { clientWidth: W, clientHeight: H } = renderer.domElement
@@ -395,9 +398,11 @@ export function createBuilding(renderer, portraits, dispose) {
               : [0xffe1af, 0xffccb0, 0xffeacb][(level + index) % 3],
       )
       if (waiting) back.material.color.multiplyScalar(1.72 + (quiet ? 0 : 0.49 * Math.sin(3 * time)))
-      else if (p && highlight && !disconnected) {
-        if (p.id === highlight.id) back.material.color.set(0xc5ffe1).multiplyScalar(1.9)
-        else if (highlight.peers.has(p.id)) back.material.color.set(0xe5ffc4).multiplyScalar(1.45)
+      else if (p && !disconnected) {
+        if (p.id === highlight?.id) back.material.color.set(0xc5ffe1).multiplyScalar(1.9)
+        else if (highlight?.peers.has(p.id) || lights?.has(p.id))
+          back.material.color.set(0xe5ffc4).multiplyScalar(1.45)
+        else if (lights) back.material.color.set(0x99a4b2).multiplyScalar(0.78)
       }
     }
     exterior.update(

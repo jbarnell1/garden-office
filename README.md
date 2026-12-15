@@ -30,14 +30,14 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 - **Find the person who needs you.** Pick an amber window to fly to that desk. The profile shows the host, model when available and recent activity.
 - **Follow a handoff.** See a briefing at a desk or ride the lift to a colleague upstairs. Quick exchanges get a short gesture and a place in the timeline.
 - **Catch up across floors.** [Try a morning return](https://jbarnell1.github.io/garden-office/#morning). Visit the worker with an open approval or follow a short standup, one change at a time.
-- **Bring worktrees together.** Connect individual Git worktrees to one building. Hover or focus a worker to see their ticket, recent activity, reported review stage and how many agents share the checkout. In **Building**, follow a preview shortcut to a related desk on another floor.
+- **Find a worktree.** Choose **Building → Worktrees** to light up everyone sharing a checkout across floors. Search by name, host or ticket to jump to a desk.
 - **Compare local changes.** Open **Changes** on a profile to check Git status and see how many tracked paths overlap with another connected checkout. Filenames stay out of the viewer.
 - **Return to Codex.** The optional [Codex Desktop reader](docs/CODEX.md) matches recent chats to desks and opens the original conversation on request.
 - **Plan the team.** Try a lead, workers and a reserved review desk. Choose 1–50 desks or let the planner suggest roles and a floor plan from local Git history and recent activity.
 - **Change the view.** Spend a misty morning in Cascadia, a sunny afternoon in San Diego or an autumn evening in New England.
 
 <p align="center">
-  <img src="docs/screenshots/linked-desks.webp" width="49%" alt="Ivy’s window preview links to Finn on the floor above">
+  <img src="docs/screenshots/worktrees.webp" width="49%" alt="The windows for Worktree 1 glow green while Finn’s request stays amber upstairs">
   <img src="docs/screenshots/approval.webp" width="49%" alt="The camera at Finn’s desk on floor two, with a simulated Codex approval request">
 </p>
 

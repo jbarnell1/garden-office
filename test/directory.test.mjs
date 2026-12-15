@@ -1,0 +1,88 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { buildingDirectory, directoryRows, windowMarkup } from '../public/directory.js'
+import { morningOffice } from '../scripts/morning.mjs'
+import { buildOffice } from '../public/work.js'
+import { roster } from '../public/roster.js'
+
+function fixture() {
+  const now = Date.now()
+  const { events, worktrees } = morningOffice(now)
+  const office = buildOffice('morning', {}, roster(events, {}, now), now)
+  return { office, worktrees, local: true }
+}
+
+test('worktree groups span floors and preserve vacant bays and physical seat order', () => {
+  const ctx = fixture()
+  const before = JSON.stringify(ctx.office.floors)
+  const floor = buildingDirectory(ctx)
+  const tree = buildingDirectory(ctx, { byTree: true, focus: ctx.worktrees[0].id })
+  assert.equal(tree.grouped, true)
+  assert.equal(tree.groups.length, 3)
+  assert.equal(tree.groups[0].ticket, 'GARDEN-12')
+  assert.deepEqual(
+    tree.groups[0].desks.map((d) => [d.label, d.level, d.seat]),
+    [
+      ['Ivy', 0, 1],
+      ['Finn', 1, 6],
+    ],
+  )
+  assert.deepEqual(
+    [...tree.lights],
+    tree.groups[0].desks.map((d) => d.id),
+  )
+  assert.equal(floor.groups[0].level, 1)
+  assert.deepEqual(floor.windows, tree.windows)
+  assert.equal(tree.windows[3], null)
+  assert.equal(JSON.stringify(ctx.office.floors), before)
+})
+
+test('search lights matches while keeping out-of-scope approval windows amber and reachable', () => {
+  const ctx = fixture()
+  const model = buildingDirectory(ctx, { byTree: true, query: 'garden-18 CLAUDE' })
+  assert.deepEqual(
+    model.matches.map((d) => d.label),
+    ['Elias'],
+  )
+  assert.equal(model.groups.length, 1)
+  assert.doesNotMatch(directoryRows(model), /Finn/)
+  assert.match(windowMarkup(model), /windowAsk.*Finn · Needs you/)
+  const empty = buildingDirectory(ctx, { query: 'nothing matches' })
+  assert.equal(empty.lights.size, 0)
+  assert.match(directoryRows(empty), /No matching desks/)
+  assert.match(windowMarkup(empty), /Finn · Needs you/)
+})
+
+test('numbered addresses match the exact desk, floor or checkout even when tickets share digits', () => {
+  const ctx = fixture()
+  const names = (query) => buildingDirectory(ctx, { query }).matches.map((d) => d.label)
+  assert.deepEqual(names('Floor 02'), ['June', 'Finn'])
+  assert.deepEqual(names('F2 codex'), ['Finn'])
+  assert.deepEqual(names('Desk   2'), ['Theo'])
+  assert.deepEqual(names('Worktree 2'), ['June'])
+  assert.deepEqual(names('floor 3'), [])
+})
+
+test('no fake checkout or attention when the feed drops or a worktree disappears', () => {
+  const ctx = fixture()
+  const opts = { byTree: true, focus: ctx.worktrees[1].id }
+  const offline = buildingDirectory({ ...ctx, disconnected: true }, opts)
+  assert.equal(offline.lights, null)
+  assert.doesNotMatch(directoryRows(offline) + windowMarkup(offline), /Needs you|GARDEN-/)
+  const missing = buildingDirectory({ ...ctx, worktrees: ctx.worktrees.slice(0, 2) }, opts)
+  assert.equal(missing.grouped, false)
+  assert.equal(missing.lights, null)
+  assert.match(directoryRows(missing), /June/)
+})
+
+test('sample workers and untrusted display labels never open new connections or inject markup', () => {
+  const ctx = fixture()
+  const sample = buildingDirectory({ ...ctx, local: false, office: buildOffice('test') }, { byTree: true })
+  assert.equal(sample.grouped, false)
+  assert.equal(sample.matches.length, 8)
+  ctx.worktrees[1].label = '<svg/>'
+  ctx.office.floors[0].people[1].name = '<img/>'
+  const model = buildingDirectory(ctx, { byTree: true })
+  assert.doesNotMatch(directoryRows(model) + windowMarkup(model), /<svg\/>|<img\/>/)
+  assert.match(directoryRows(model), /&#60;img\/&#62;/)
+})
