@@ -1,3 +1,4 @@
+import { request } from './api.js'
 import { zoneNames } from './architect.js'
 
 // Choose the smallest footprint that keeps the minimum number of floors.
@@ -46,7 +47,7 @@ function trendSetting(root, enabled) {
   control.onclick = async () => {
     control.disabled = true
     try {
-      const res = await fetch('api/memory?enable=' + (enabled ? '0' : '1'), {
+      const res = await request('api/memory?enable=' + (enabled ? '0' : '1'), {
         method: 'POST',
         headers: { 'x-garden': 'memory' },
       })

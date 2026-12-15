@@ -1,0 +1,96 @@
+import { walkthrough } from './walkthrough.mjs'
+
+// No server, storage, hook installer or credentials. Each tab gets its own story.
+export async function createDemo(planFor, guided = false) {
+  let events = [],
+    notes = [],
+    reviewed = { ids: [], at: 0 },
+    studio = {},
+    serial = 0
+  const id = () => (++serial).toString(16).padStart(24, '0')
+  const actor = (host, seat, model) => {
+    const session = id()
+    const children = new Map()
+    return (name, tool, child) => {
+      if (child && !children.has(child)) children.set(child, id())
+      const agent = children.get(child)
+      const type =
+        {
+          SessionStart: 'start',
+          SubagentStart: 'start',
+          SubagentStop: 'end',
+          SessionEnd: 'end',
+          PermissionRequest: 'waiting',
+          Stop: 'idle',
+        }[name] ??
+        { Read: 'read', TodoWrite: 'plan', apply_patch: 'write', run_tests: 'test', RunTests: 'test' }[tool]
+      if (!type) throw Error('Unknown demo step')
+      events.push({
+        id: id(),
+        at: Date.now(),
+        host,
+        model,
+        session,
+        type,
+        ...(agent ? { agent, parent: session } : { seat }),
+        ...(type === 'waiting' ? { request: 'permission' } : {}),
+      })
+    }
+  }
+  const note = (kind, seat, to, text) => {
+    const entry = { kind, seat, to, text, id: id(), at: Date.now() }
+    notes = [...notes, entry].slice(-120)
+    return entry
+  }
+  const story = await walkthrough({
+    lead: actor('claude', 1, 'claude-sonnet-4'),
+    coder: actor('codex', 6, 'gpt-5'),
+    note,
+    reset: () => {
+      events = []
+      notes = []
+      reviewed = { ids: [], at: 0 }
+    },
+  })
+  return async (path, options = {}) => {
+    const [route, query] = path.split('?')
+    const params = new URLSearchParams(query)
+    const body = options.body ? JSON.parse(options.body) : null
+    const json = (value, status = 200) =>
+      new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } })
+    switch (route) {
+      case 'api/project':
+        return json({
+          id: 'canopy-public-demo',
+          name: 'Canopy',
+          explicit: guided,
+          simulation: true,
+          hosted: true,
+        })
+      case 'api/preferences':
+        return json({ studio, minute: 955, season: 'Spring' })
+      case 'api/studio':
+        studio = body
+        return json({ saved: true })
+      case 'api/activity':
+        return json({ events, notes, reviewed, simulation: story.status() })
+      case 'api/events':
+        return json([])
+      case 'api/return':
+        return json({ sessions: [] })
+      case 'api/advance':
+        if (params.get('from') !== String(story.status().index)) return json({}, 409)
+        await story.advance()
+        return json(story.status())
+      case 'api/plan':
+        return json(await planFor(params.get('size') || 'auto'))
+      case 'api/review':
+        reviewed = { ids: body, at: Date.now() }
+        return json(reviewed)
+      case 'api/updates':
+        return json(note(body.kind, body.seat, body.to, body.text))
+      default:
+        return json({}, 404)
+    }
+  }
+}

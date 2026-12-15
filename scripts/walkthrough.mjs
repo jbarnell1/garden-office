@@ -1,0 +1,75 @@
+// The local hook rehearsal and the hosted demo follow the same steps.
+export async function walkthrough({ lead, coder, note, reset }) {
+  const scenes = [
+    [
+      'Start a review',
+      'The lead is planning a garden calendar. A developer is working upstairs.',
+      async () => {
+        await reset()
+        await lead('SessionStart')
+        await lead('PostToolUse', 'TodoWrite')
+        await coder('SessionStart')
+        await coder('PreToolUse', 'apply_patch')
+      },
+    ],
+    [
+      'Finish the review',
+      'A reviewer joins the lead. Give them a moment to meet or continue right away.',
+      async () => {
+        await lead('SubagentStart', undefined, 'review')
+        await lead('PreToolUse', 'Read', 'review')
+      },
+    ],
+    [
+      'Send a handoff',
+      'A second check finished in a flash. Both subagents are in While you were away.',
+      async () => {
+        await lead('SubagentStop', undefined, 'review')
+        await lead('SubagentStart', undefined, 'tests')
+        await lead('PostToolUse', 'RunTests', 'tests')
+        await lead('SubagentStop', undefined, 'tests')
+      },
+    ],
+    [
+      'Request approval',
+      'A desk note went upstairs. Choose Follow to ride the lift with the lead.',
+      async () => {
+        await lead('PostToolUse', 'Read')
+        await coder('PostToolUse', 'apply_patch')
+        await note('brief', 1, 6, 'The date picker is ready for keyboard checks.')
+      },
+    ],
+    [
+      'Resume in simulation',
+      'An approval is waiting upstairs. Visit the amber window or open Needs you.',
+      () => coder('PermissionRequest'),
+    ],
+    [
+      'End the session',
+      'The developer resumed work and sent a delivery note. Try a standup.',
+      async () => {
+        await coder('PostToolUse', 'run_tests')
+        await note('deliver', 6, 1, 'Keyboard checks complete. The date picker is ready for another look.')
+        await lead('PostToolUse', 'Read')
+      },
+    ],
+    [
+      'Replay simulation',
+      'The lead left. Their handoffs remain on the timeline. Replay clears this demo’s signals and notes.',
+      async () => {
+        await lead('SessionEnd')
+        await coder('Stop')
+      },
+    ],
+  ]
+  let index = -1
+  async function advance() {
+    const next = (index + 1) % scenes.length
+    await scenes[next][2]()
+    index = next
+  }
+  const status = () => ({ index, total: scenes.length, action: scenes[index][0], text: scenes[index][1] })
+  await advance()
+
+  return { advance, status }
+}

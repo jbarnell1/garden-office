@@ -1,3 +1,4 @@
+import { request } from './api.js'
 import icons from './icons.js'
 import {
   example,
@@ -22,7 +23,7 @@ const icon = (name, size = 18) =>
 const btn = (go, label, ico = '', css = '') =>
   `<button class="${css}" data-go="${go}">${ico ? icon(ico) : ''}${label}</button>`
 const api = async (p, opts) => {
-  const r = await fetch('api/' + p, opts)
+  const r = await request('api/' + p, opts)
   if (!r.ok) throw Error('Local viewer unavailable')
   return r.json()
 }
@@ -284,7 +285,7 @@ function renderPeople() {
       .map(([key, text]) => btn('filter:' + key, text, '', filter === key ? 'active' : ''))
       .join('')}</div>
     <div id="list" class="scroll"></div>
-    <footer>${preview ? btn('bind', 'Save seat assignments', 'check', 'primary wide') + btn('office', 'End preview', '', 'wide') : btn('connect', 'Connect sessions', 'plug', 'primary wide')}</footer>`
+    <footer>${preview ? btn('bind', 'Save seat assignments', 'check', 'primary wide') + btn('office', 'End preview', '', 'wide') : btn('connect', project.hosted ? 'Use with your project' : 'Connect sessions', 'plug', 'primary wide')}</footer>`
   rows()
 }
 function rows() {
@@ -449,6 +450,11 @@ function pick(go, text, desc, ico, active = false) {
   return `<button class="option ${active ? 'chosen' : ''}" data-go="${go}">${icon(ico, 21)}<span><strong>${esc(text)}</strong><small>${esc(desc)}</small></span>${icon(active ? 'check' : 'chevron-right', 16)}</button>`
 }
 function projectMenu() {
+  if (project.hosted)
+    return open(
+      'Canopy',
+      '<p>This is an example project with six fictional workers.</p><a class="primary wide" href="./">Explore the 3D studio</a>',
+    )
   open(
     'Projects',
     pick('sample', 'Canopy', 'Example office · six fictional workers', 'sprout', mode === 'sample') +
@@ -478,6 +484,11 @@ function custom() {
   modal.dataset.sprite = p.sprite
 }
 function connect() {
+  if (project.hosted)
+    return open(
+      'Run Garden Office locally',
+      '<p>The public demo uses fictional workers. To see your own sessions, run Garden Office on your computer.</p><a class="primary wide" href="https://github.com/jbarnell1/garden-office">View on GitHub</a>',
+    )
   open(
     'Connect sessions',
     `<p>Watch <strong>${esc(project.name)}</strong> on this machine. Approvals, replies and tools stay in the host. No API key needed.</p>
@@ -587,7 +598,9 @@ function settings() {
         ? toggle('glass', 'Translucent edges', prefs.glass !== false)
         : '') +
       pick('connect', 'Connect sessions', 'Claude Code and Codex', 'plug') +
-      pick('clear', 'Clear local activity', 'Only this project’s viewer history', 'history') +
+      (project.hosted
+        ? ''
+        : pick('clear', 'Clear local activity', 'Only this project’s viewer history', 'history')) +
       '<p>Garden Office · v0.1<br>Single-user viewer. Changes here never instruct agents.</p>',
   )
 }
@@ -1024,7 +1037,7 @@ document.querySelectorAll('[data-icon]').forEach((b) => (b.innerHTML = icon(b.da
 if (window.gardenDesktop && prefs.glass === false) window.gardenDesktop.setGlass(false)
 render()
 illuminate()
-poll()
+if (!project.hosted) poll()
 setInterval(animate, 4100)
 setInterval(() => {
   illuminate()

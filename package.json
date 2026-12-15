@@ -12,6 +12,7 @@
     "start": "node server.mjs",
     "demo": "node scripts/demo.mjs",
     "test": "node --test",
+    "build:pages": "node scripts/pages.mjs",
     "desktop": "electron desktop/main.mjs"
   }
 }

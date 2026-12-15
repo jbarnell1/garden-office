@@ -1,3 +1,4 @@
+import { request } from './api.js'
 import { journal, journalMarkup } from './journal.js'
 import { dress, roster } from './roster.js'
 import { openConnections } from './connections.js'
@@ -20,7 +21,7 @@ const label = (id, value) => {
   if (e.textContent !== value) e.textContent = value
 }
 const api = async (path) => {
-  const res = await fetch('api/' + path)
+  const res = await request('api/' + path)
   if (!res.ok) throw Error('Viewer disconnected')
   return res.json()
 }
@@ -274,7 +275,7 @@ async function returnHost(session = locate(selectedId)?.p.history?.at(-1)?.sessi
   if (!local || !session || !returnable.has(session) || disconnected) return
   let selected = false
   try {
-    const res = await fetch('api/return', {
+    const res = await request('api/return', {
       method: 'POST',
       headers: { 'X-Garden': 'return', 'Content-Type': 'application/json' },
       body: JSON.stringify({ session }),
@@ -336,7 +337,7 @@ function persist(settings) {
   prefs.studio = settings
   saveQueue = saveQueue
     .then(async () => {
-      const r = await fetch('api/studio', {
+      const r = await request('api/studio', {
         method: 'POST',
         headers: { 'X-Garden': 'preferences', 'Content-Type': 'application/json' },
         body: JSON.stringify(settings),
@@ -488,9 +489,9 @@ function updatePanel() {
   $('#gather').hidden = !!standup || !!liveReplay
   $('#people').classList.toggle('dense', pair.filter(Boolean).length > 4)
   $('#gather').disabled = !office.floors.some((f) => f.people.some(Boolean))
-  label('#projectTitle', local ? project.name : 'Canopy')
+  label('#projectTitle', project.hosted ? 'Canopy · Demo' : local ? project.name : 'Canopy')
   $('#simulation').hidden = !local || !project.simulation
-  if (project.simulation) label('#local', 'Simulation')
+  if (project.simulation) label('#local', project.hosted ? 'Guided demo' : 'Simulation')
   $('#clips').innerHTML = Object.entries(floorScenes())
     .map(
       ([key, [name, desc, symbol]]) =>
@@ -729,7 +730,7 @@ function poll() {
   clearTimeout(pollTimer)
   polling = readActivity().finally(() => {
     polling = null
-    pollTimer = setTimeout(poll, document.hidden ? 10000 : 2400)
+    if (!project.hosted) pollTimer = setTimeout(poll, document.hidden ? 10000 : 2400)
   })
   return polling
 }
@@ -744,7 +745,7 @@ async function simulate() {
   if (!button || button.disabled) return
   button.disabled = true
   try {
-    const res = await fetch('api/advance?from=' + $('#simulation').dataset.step, {
+    const res = await request('api/advance?from=' + $('#simulation').dataset.step, {
       method: 'POST',
       headers: { 'X-Garden': 'advance' },
     })
@@ -1032,7 +1033,7 @@ function layout(reset = false) {
  <h2>Team plan</h2>
  <label class="role">${local ? 'Reserved desks' : 'People'}<input type="number" id="count" min="${local ? 0 : 1}" max="50" value="${roles.length}"></label>
  <div class="duo">${secondary('suggest', 'Suggest team') + secondary('recommend', 'Fit roles to size')}</div>
- <small id="reason">${local ? 'Suggestions use local Git history and recent activity labels. This never starts a session.' : 'Suggestions use example history.'}</small>
+ <small id="reason">${local && !project.simulation ? 'Suggestions use local Git history and recent activity labels. This never starts a session.' : 'Suggestions use example history.'}</small>
  <div id="proposal"></div><div id="roles">${roleRows(roles)}</div><div class="sticky"><strong id="estimate"></strong>
  <button class="primary" data-act="apply">Apply layout</button></div>${secondary('default', 'Preview defaults')}`,
   )
@@ -1077,7 +1078,7 @@ async function suggest(auto) {
       rec,
     )
     estimate()
-    showPlan($('#proposal'), rec, local)
+    showPlan($('#proposal'), rec, local && !project.hosted)
   } catch {
     reason.textContent = 'Could not read the team plan.'
   }
@@ -1100,12 +1101,20 @@ function updateList() {
     .reverse()
     .map(
       (u) =>
-        `<li class="note"><small>Desk ${u.seat}${u.to ? ' → ' + u.to : ''} · ${esc(u.kind)} · ${clockText(u.at)}</small>${esc(u.text)}${u.to ? `<button class="reply" data-reply="${u.seat}" data-from="${u.to}">Reply</button>` : ''}</li>`,
+        `<li class="note"><small>Desk ${u.seat}${u.to ? ' → ' + u.to : ''} · ${esc(u.kind)} · ${clockText(u.at)}</small>${esc(u.text)}${u.to && !project.hosted ? `<button class="reply" data-reply="${u.seat}" data-from="${u.to}">Reply</button>` : ''}</li>`,
     )
     .join('')
 }
 function showUpdates(from = Math.min(50, floor().base + 1), to = from === 1 ? 2 : 1) {
   const list = updateList()
+  if (project.hosted)
+    return sheet(
+      'Demo updates',
+      '<p>Fictional desk notes from the guided demo. Run Garden Office locally to write your own.</p><ol id="notes">' +
+        list +
+        '</ol>' +
+        done,
+    )
   sheet(
     'Local updates',
     `<p>Only the notes you choose to share appear here. Messages stay on this machine. A person or agent must explicitly read the inbox. Nothing enters a prompt automatically.</p>
@@ -1140,7 +1149,7 @@ function showUpdates(from = Math.min(50, floor().base + 1), to = from === 1 ? 2 
     }
     form.querySelector('button').disabled = true
     try {
-      const result = await fetch('api/updates', {
+      const result = await request('api/updates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Garden': 'update' },
         body: JSON.stringify(body),
@@ -1294,7 +1303,7 @@ async function markSeen() {
   savingReview = true
   $('[data-mark]').disabled = true
   try {
-    const r = await fetch('api/review', {
+    const r = await request('api/review', {
       method: 'POST',
       headers: { 'X-Garden': 'review', 'Content-Type': 'application/json' },
       body: JSON.stringify(book.ids),
@@ -1657,6 +1666,15 @@ async function start() {
   $$('[data-i]').forEach((b) => (b.innerHTML = icon(b.dataset.i)))
   const [mod, p, config] = await Promise.all([import('./scene.js'), api('project'), api('preferences')])
   project = p
+  if (project.hosted) {
+    Object.assign(defaults, { season: 'Spring', minute: 940, sky: 'partly' })
+    $('header').insertAdjacentHTML(
+      'beforeend',
+      '<a class="repo" href="https://github.com/jbarnell1/garden-office">GitHub ' +
+        icon('arrow-up-right', 14) +
+        '</a>',
+    )
+  }
   prefs = config
   if (window.gardenDesktop && prefs.glass === false) window.gardenDesktop.setGlass(false)
   storeKey = 'atelier:' + project.id
@@ -1706,6 +1724,7 @@ async function start() {
 }
 start().catch((error) => {
   console.error(error)
-  $('#loading').innerHTML =
-    '<p>Unable to open the studio. Check WebGL 2 and your local server.</p><a href="index.html">Open classic office</a>'
+  $('#loading').innerHTML = project?.hosted
+    ? '<p>This view needs WebGL 2. Try the illustrated demo instead.</p><a href="classic.html">Open classic office</a>'
+    : '<p>Unable to open the studio. Check WebGL 2 and your local server.</p><a href="index.html">Open classic office</a>'
 })

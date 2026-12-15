@@ -1335,3 +1335,35 @@ main[data-setting='hillside'] .location {
     font-size: 11.5px;
   }
 }
+.repo {
+  color: var(--green);
+  font-weight: 650;
+  white-space: nowrap;
+  gap: 4px;
+}
+@media (max-width: 540px) {
+  header:has(.repo) {
+    padding: 0 10px;
+    gap: 4px;
+  }
+  header:has(.repo) .classic {
+    padding: 6px 3px;
+  }
+  header:has(.repo) .classic svg,
+  .repo svg {
+    display: none;
+  }
+  .repo {
+    font-size: 12px;
+    padding: 6px;
+  }
+}
+@media (max-width: 355px) {
+  header:has(.repo) .brand {
+    font-size: 17px;
+    gap: 3px;
+  }
+  header:has(.repo) .brand img {
+    width: 20px;
+  }
+}
