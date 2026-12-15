@@ -1,66 +1,107 @@
+<div align="center">
+
+<img src="public/mark.svg" width="104" height="104" alt="Garden Office sprout">
+
 # Garden Office
 
-A local, illustrated office for **Claude Code** and **OpenAI Codex**. See who’s working, follow a subagent back to its parent and find sessions that may need you. Keep prompts and permissions in the apps where you already work.
+**Watch Claude Code and Codex work together in a little office on the coast.**
 
-![Screenshot of the Canopy example at golden hour](docs/garden-office.png)
+[![CI](https://github.com/jbarnell1/garden-office/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jbarnell1/garden-office/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/jbarnell1/garden-office)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/jbarnell1/garden-office)](https://github.com/jbarnell1/garden-office/stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/jbarnell1/garden-office)](https://github.com/jbarnell1/garden-office/commits/main)
 
-## Take a tour
+**[Explore the office](https://jbarnell1.github.io/garden-office/)** &nbsp; · &nbsp; **[Take the guided tour](https://jbarnell1.github.io/garden-office/#tour)** &nbsp; · &nbsp; [Run it locally](#quick-start)
 
-Use Node.js 20 or newer. The browser edition has no runtime packages to install.
+<a href="https://jbarnell1.github.io/garden-office/"><img src="docs/screenshots/hero.webp" alt="Four workers in the 3D garden studio overlooking Cascadia, with a desk visit in progress" width="960"></a>
+
+<sub>The 3D preview runs in your browser. All screenshots and the live demo use the fictional Canopy team.</sub>
+
+</div>
+
+## What it is
+
+You leave two terminal tabs working while you get coffee. When you come back, a reviewer has finished, a developer needs permission, and the lead is still working. Garden Office lets you see all three at a glance.
+
+Run it locally alongside Claude Code and Codex. A background hook reports activity such as reading, editing or waiting for input. You keep working in the original apps, with the permissions you already chose. The office makes no model calls.
+
+## Inside the 3D office
+
+- **Find the person who needs you.** Pick an amber window to fly to that desk. The profile shows the host, model when available and recent activity.
+- **Follow a handoff.** See a briefing at a desk or ride the lift to a colleague upstairs. Quick exchanges get a short gesture and a place in the timeline.
+- **Catch up across floors.** Open *While you were away* to find requests and review finished subagents, even after their desks change hands.
+- **Plan the team.** Choose 1–50 desks or let the planner suggest roles and a floor plan from local Git history and recent activity.
+- **Change the view.** Spend a misty morning in Cascadia, a sunny afternoon in San Diego or an autumn evening in New England.
+
+<p align="center">
+  <img src="docs/screenshots/building.webp" width="49%" alt="Two occupied floors with a rooftop greenhouse and a directory of all eight workers">
+  <img src="docs/screenshots/approval.webp" width="49%" alt="The camera at Finn’s desk on floor two, with a simulated Codex approval request">
+</p>
+
+## Quick start
+
+**[Open the interactive demo](https://jbarnell1.github.io/garden-office/)** with no installation or account. Choose **Building** to visit a desk, or start the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour) to follow a review from start to finish. The [illustrated demo](https://jbarnell1.github.io/garden-office/classic.html) works without WebGL 2.
+
+### Run the 3D preview
+
+Use Node.js 20 or newer and a browser with WebGL 2. The browser edition has no dependencies to install.
 
 ```sh
-git clone https://github.com/jbarnell1/garden-office.git
+git clone --branch prototype/atelier-3d https://github.com/jbarnell1/garden-office.git
 cd garden-office
 node server.mjs
 ```
 
-Open the private address printed in your terminal. A new checkout opens **Canopy**, a fictional project with six characters. The example needs no credentials or model calls. Stop the viewer with Ctrl+C. Use `--port 0` to request a free port if 4173 is busy.
+Open the private address printed in your terminal. To try the guided workflow locally, run `npm run demo` instead.
 
-1. Select **Elias** under **Needs you**. Try one of the example answers. The camera follows the selected worker. Press Escape to return.
-2. Select **Theo** to see his handoff with Maya. Pan by dragging the floor and zoom with the wheel or the controls.
-3. Open **Team planner**, change the number of seats to 10 and choose **Preview floors**. Use the floor switcher to visit the library loft. Proposed desks are empty until you inspect a seat.
-4. Choose **Office**, then **Standup** for a guided text recap. You can schedule a reminder or automatic playback while the viewer is open.
-5. Select the clock to try golden hour at 4:20 pm or blue hour at 5. Set a season, freeze the light or follow the local clock.
+### Watch your own project
 
-## Watch your own project
-
-From the Garden Office checkout, specify a folder on your computer.
+From the Garden Office checkout, point the viewer at a project on the same computer.
 
 ```sh
 node server.mjs --project "/path/to/your/project"
 ```
 
-Choose **Connect sessions** to review the proposed background hooks. Follow [the connection guide](docs/CONNECT.md) to merge them with existing settings, verify support, or remove them. The viewer does not modify those files. Use one instance per project or the [optional Electron desktop shell](docs/DESKTOP.md) to switch folders. Each coworker runs an independent copy.
+In the 3D studio, choose **Local sessions → Connect a host**. In the classic office, choose **Connect sessions**. Follow the [connection guide](docs/CONNECT.md) to review the hooks and merge them into your project settings. Start a new session in your usual app to check delivery. Each coworker runs their own copy.
 
-| Feature | What to expect |
+### Classic office
+
+A default clone of this branch opens the illustrated office. It includes six example characters, a team planner, standups and local session monitoring. The [3D preview](https://github.com/jbarnell1/garden-office/tree/prototype/atelier-3d) also includes this view under **Classic office**.
+
+<details>
+<summary>See the illustrated office and run it locally</summary>
+
+![Canopy’s illustrated garden studio at golden hour](docs/screenshots/classic.webp)
+
+```sh
+git clone https://github.com/jbarnell1/garden-office.git garden-office-classic
+cd garden-office-classic
+node server.mjs
+```
+
+</details>
+
+## What stays on your computer
+
+The public demo has no connection to your machine’s sessions. Its tour uses simulated events in the current tab.
+
+The local viewer listens on `127.0.0.1` at a private address. It reads up to 600 signals from the last 12 hours. The observer keeps activity labels and opaque identifiers. It discards prompts, replies, commands, tool inputs, results and transcript paths. Only the original host can approve a request. The 3D planner can optionally remember daily activity categories and peak overlap for 14 days.
+
+## Documentation
+
+| Guide | What it covers |
 | --- | --- |
-| Local viewer | Host, model when reported, session and child activity, possible requests, recent signals and character preferences. |
-| Planning | Local Git analysis on demand. Auto or 1–50 proposed seats with reasons, custom names, rooms and optional copy-only voice suggestions. |
-| Numbered seats | Set `GARDEN_SEAT` in a terminal before opening the host to keep a familiar face across sessions. No prompt injection. |
-| Standups | A camera tour of the most recent observed states. The example includes fictional updates. No agents are called. |
-| Art | Original illustrated 2.5D environments, two alternating floor designs, six desk positions per floor, pose changes, seasons and a coffee walk in the example. |
-
-**Compatibility.** The hook adapters are experimental. The test suite invokes the generated commands with synthetic payloads. It does not sign in to your hosts. Client versions, trust settings and managed policies affect which events arrive. A waiting signal can be stale. Check the original app before acting. The local ID is a fingerprint, not a host resume command.
-
-Garden Office never sends messages, accepts approvals, starts agents or takes control of a terminal. Return to the original tab to respond. GitHub and Teams rooms can reflect recognized tool categories. This release includes no independent service login, coworker presence or remote access.
-
-## How the planner chooses a team
-
-Open **Team planner** in a local project to inspect up to 120 recent non-merge commits in that directory. The planner counts categories of changed paths and how often each changes independently. It suggests a lead, a reviewer when supported by the history, and specialists for recurring independent work. Auto falls back to a generalist for sparse data. Refresh by reopening the planner.
-
-These are estimates. Git history misses work outside version control and cannot establish that more workers will be faster. Nothing runs when you adjust the count. Saving a preview binds local character preferences to numbered seats. Role instructions are never sent automatically.
-
-## Privacy and storage
-
-- The viewer serves local assets on `127.0.0.1` under a random launch path. Keep the URL private. Do not publish the server through a tunnel.
-- Hooks receive host event payloads locally. They retain only allowed activity fields. They do not save prompt text, terminal commands, transcript paths, tool inputs or results. The UI requests up to 600 recent events within a 12-hour window. Old files are pruned on subsequent reads or writes.
-- Event data and studio preferences live in `~/.garden-office` by default. Set `GARDEN_OFFICE_HOME` consistently in both the viewer and the host to change it. **Settings → Clear local activity** clears that project’s observer logs. Character choices remain in the studios directory.
-- [Connection and removal instructions](docs/CONNECT.md) cover setup and limitations. [Design notes](PLAN.md) describe the boundaries and future work.
+| [Office tour](docs/GUIDE.md) | Controls, lighting, standups and team planning on this branch |
+| [Connecting a project](docs/CONNECT.md) | Hook setup, compatibility, retention and removal |
+| [3D terminal shortcuts](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/RETURN.md) | Returning to a Windows Terminal window or tmux pane |
+| [3D desk notes](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/STATUS.md) | Voluntary local updates and handoffs |
+| [Desktop app](docs/DESKTOP.md) | Project selection and the optional Electron shell |
+| [Landscapes](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/LANDSCAPES.md) | The coastal artwork, weather and lighting |
 
 ## Development
 
-Run `node --test` with Node and Git available. Tests use disposable projects. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md). For macOS materials and a native project picker, see [Desktop](docs/DESKTOP.md).
+Run `node --test` with Node and Git available. The tests use temporary projects. The [Pages workflow](.github/workflows/pages.yml) builds the browser demo from the 3D preview branch. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
 
-## License and art
+## License
 
-[MIT](LICENSE). See [art credits](docs/ART.md) for bundled font and icon licenses and [production notes](docs/PROMPTS.md) for the generated illustration prompts. This is an independent project.
+[MIT](LICENSE). See [art credits](docs/ART.md) for illustration, font and icon licenses. Garden Office is an independent project.
