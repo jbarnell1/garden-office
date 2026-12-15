@@ -1,6 +1,10 @@
 # Art and asset notes
 
-The office is a 2.5D cutaway. Its reference plane is 1706 by 922. Six sockets in public/core.js control desk location, scale, orientation and selection. The gallery, stair, counter and planted island are baked into the plate. The window, icons, text and controls are live UI.
+The 3D studio uses furniture, characters, plants and coastal geometry constructed in Three.js. The [regional illustrations](LANDSCAPES.md) form the horizon. See the [Three.js license](THREE-LICENSE.txt). The screenshots in this repository show the fictional Canopy project running in a browser.
+
+## Classic office
+
+The classic office is a 2.5D cutaway. Its reference plane is 1706 by 922. Six sockets in public/core.js control desk location, scale, orientation and selection. The gallery, stair, counter and planted island are baked into the plate. The window, icons, text and controls are live UI.
 
 The Garden studio blends daylight, golden hour and blue hour passes. The Library loft uses a second illustration with lighter-weight tint changes. Floor types alternate. Weather and seasonal details are decorative, use northern hemisphere month boundaries, and can be disabled. Short gestures use distinct drawn poses. The sample writer has an eight-frame walk to the café. The live view never treats a quiet feed as evidence of a break.
 

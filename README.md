@@ -1,14 +1,50 @@
+<div align="center">
+
+<img src="public/mark.svg" width="104" height="104" alt="Garden Office sprout">
+
 # Garden Office
 
-A local, illustrated office for **Claude Code** and **OpenAI Codex**. See who’s working, follow a subagent back to its parent and find sessions that may need you. Keep prompts and permissions in the apps where you already work.
+**Watch Claude Code and Codex work together in a little office on the coast.**
 
-**Atelier 3D prototype** · This branch opens a real-time office with project-specific floor plans, a glass lift and animated handoffs. The [main branch](https://github.com/jbarnell1/garden-office) keeps the illustrated release.
+[![CI](https://github.com/jbarnell1/garden-office/actions/workflows/ci.yml/badge.svg?branch=prototype%2Fatelier-3d)](https://github.com/jbarnell1/garden-office/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/jbarnell1/garden-office)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/jbarnell1/garden-office)](https://github.com/jbarnell1/garden-office/stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/jbarnell1/garden-office/prototype%2Fatelier-3d)](https://github.com/jbarnell1/garden-office/commits/prototype/atelier-3d)
 
-![Cascadia from the atelier, looking over the inlet](docs/coast.webp)
+**[Explore the office](https://jbarnell1.github.io/garden-office/)** &nbsp; · &nbsp; **[Take the guided tour](https://jbarnell1.github.io/garden-office/#tour)** &nbsp; · &nbsp; [Run it locally](#quick-start)
 
-## Take a tour
+<a href="https://jbarnell1.github.io/garden-office/"><img src="docs/screenshots/hero.webp" alt="Four workers in the 3D garden studio overlooking Cascadia, with a desk visit in progress" width="960"></a>
 
-Use Node.js 20 or newer. The browser edition has no runtime packages to install.
+<sub>The 3D preview runs in your browser. All screenshots and the live demo use the fictional Canopy team.</sub>
+
+</div>
+
+## What it is
+
+You leave two terminal tabs working while you get coffee. When you come back, a reviewer has finished, a developer needs permission, and the lead is still working. Garden Office lets you see all three at a glance.
+
+Run it locally alongside Claude Code and Codex. A background hook reports activity such as reading, editing or waiting for input. You keep working in the original apps, with the permissions you already chose. The office makes no model calls.
+
+## Inside the 3D office
+
+- **Find the person who needs you.** Pick an amber window to fly to that desk. The profile shows the host, model when available and recent activity.
+- **Follow a handoff.** See a briefing at a desk or ride the lift to a colleague upstairs. Quick exchanges get a short gesture and a place in the timeline.
+- **Catch up across floors.** Open *While you were away* to find requests and review finished subagents, even after their desks change hands.
+- **Plan the team.** Choose 1–50 desks or let the planner suggest roles and a floor plan from local Git history and recent activity.
+- **Change the view.** Spend a misty morning in Cascadia, a sunny afternoon in San Diego or an autumn evening in New England.
+
+<p align="center">
+  <img src="docs/screenshots/building.webp" width="49%" alt="Two occupied floors with a rooftop greenhouse and a directory of all eight workers">
+  <img src="docs/screenshots/approval.webp" width="49%" alt="The camera at Finn’s desk on floor two, with a simulated Codex approval request">
+</p>
+
+## Quick start
+
+**[Open the interactive demo](https://jbarnell1.github.io/garden-office/)** with no installation or account. Choose **Building** to visit a desk, or start the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour) to follow a review from start to finish. The [illustrated demo](https://jbarnell1.github.io/garden-office/classic.html) works without WebGL 2.
+
+### Run the 3D preview
+
+Use Node.js 20 or newer and a browser with WebGL 2. The browser edition has no dependencies to install.
 
 ```sh
 git clone --branch prototype/atelier-3d https://github.com/jbarnell1/garden-office.git
@@ -16,126 +52,56 @@ cd garden-office
 node server.mjs
 ```
 
-Open the private address printed in your terminal. The example opens **Canopy**, a fictional project with eight people across two floors. The studio needs WebGL 2. Use the **Classic office** link if your browser cannot render 3D. The example needs no credentials or model calls. Stop the viewer with Ctrl+C. Use `--port 0` to request a free port if 4173 is busy.
+Open the private address printed in your terminal. To try the guided workflow locally, run `npm run demo` instead.
 
-For a guided workflow across both hosts, run `npm run demo` and open the separate private link. **Simulation** walks through a review, a fast subagent, an upstairs handoff, an approval, a standup and a departure. Click the action in the lavender card to advance. The walkthrough uses fictional events, sample Git history and a fresh temporary folder. It needs no accounts or hooks. Replay clears the simulated signals and desk notes. Keep real notes out of the demo.
+### Watch your own project
 
-1. Choose **Peer review** and turn on **Follow the scene** using the focus icon next to the zoom controls. The camera moves closer as the pair meet, then pulls back. Click a name tag to stay with one person instead.
-2. Drag to orbit, Shift-drag to pan, scroll or pinch to zoom, and press Escape to reset. With the canvas focused, use the arrow keys and + or −.
-3. Play **Desk visit**, **Coffee break** or **Reading break**. Pause, scrub the timeline, skip to the next part or compare motions at half speed.
-4. In **Layout**, choose a team size or use **Suggest team**. Assign each desk to reception, review, the studio, planning, GitHub or Teams. Resize the building, shift the front bay or change the planter and glass study. Applying a layout recalculates routes across the building.
-5. Open the clock for **Light & landscape**. Choose **Cascadia**, **San Diego** or **New England**. Try **Partly cloudy** around noon and watch the light cross the desks. Tilt down by dragging downward to explore the shoreline, or up to look across the bay. Switch **Hillside** to **Studio** for a cutaway with the view confined to the windows.
-6. Try **Take the lift**. Maya visits Aya upstairs and rides back to her own desk. While she walks to the glass lift, the viewer prepares the next floor. Both rooms slide past the same cab as the camera follows it. Use the floor directory to explore the planning loft or start **Standup** to visit each occupied desk.
-
-7. Select **Building** or zoom out again at 75%. Each window represents one desk. Select a window or use the floor directory to glide inside. Try Ivy upstairs, then follow the example handoff to Iris. With ambient motion disabled the jump is immediate.
-
-![The Canopy building and desk directory at golden hour](docs/building.png)
-
-![Spring sunset in the planning loft](docs/planning-loft.png)
-
-## How the landscape works
-
-Hillside uses one perspective camera for the office, garden, inlet, islands and foothills. Drag up to look across the room at eye level or down to see the coastline from above. The distant coast uses [locally bundled artwork](docs/LANDSCAPES.md) that moves with the camera and appears in the water reflections. Studio shows the same coast through the windows.
-
-**Auto** simulates regional weather from the local calendar, season and office clock. Cascadia favors mist and clouds, San Diego gets marine mornings, and New England can turn snowy. No location data or live forecasts are used. Choose a weather override to keep a particular sky. Settings are saved per project on this device.
-
-The passing cloud, indoor shadows and window light share the same timing. The renderer approximates atmospheric scattering by sampling toward the sun and tracing light through the window openings. The 8 AM to 5 PM clock reaches golden hour around 4:20 PM. Disable ambient motion to freeze the weather.
-
-## Classic office
-
-Use the link at the top right for all six example characters, planning, multiple floors, standups and connection settings.
-
-![Classic Canopy office at golden hour](docs/garden-office.png)
-
-1. Select **Elias** under **Needs you**. Try one of the example answers. The camera follows the selected worker. Press Escape to return.
-2. Select **Theo** to see his handoff with Maya. Pan by dragging the floor and zoom with the wheel or the controls.
-3. Open **Team planner**, change the number of seats to 10 and choose **Preview floors**. Use the floor switcher to visit the library loft. Proposed desks are empty until you inspect a seat.
-4. Choose **Office**, then **Standup** for a guided text recap. You can schedule a reminder or automatic playback while the viewer is open.
-5. Select the clock to try golden hour at 4:20 pm or blue hour at 5. Set a season, freeze the light or follow the local clock.
-
-## Watch your own project
-
-From the Garden Office checkout, specify a folder on your computer.
+From the Garden Office checkout, point the viewer at a project on the same computer.
 
 ```sh
 node server.mjs --project "/path/to/your/project"
 ```
 
-Choose **Local sessions → Connect a host** in the atelier or **Classic office → Connect sessions** to review the proposed background hooks. Follow [the connection guide](docs/CONNECT.md) to merge them with existing settings, verify support, or remove them. The viewer does not modify those files. Use one instance per project or the [optional Electron desktop shell](docs/DESKTOP.md) to switch folders. Each coworker runs an independent copy.
+In the 3D studio, choose **Local sessions → Connect a host**. In the classic office, choose **Connect sessions**. Follow the [connection guide](docs/CONNECT.md) to review the hooks and merge them into your project settings. Start a new session in your usual app to check delivery. Each coworker runs their own copy.
 
-Select an agent to see their host, available model information, recent activity, linked sessions and local desk notes. Amber windows mark sessions that may need you. The profile follows the session across desk changes and closes when that session leaves. Check the original host for current questions and approvals. You can [opt into terminal selection](docs/RETURN.md) for a dedicated Windows Terminal window or tmux pane.
+### Classic office
 
-### While you were away
+The [main branch](https://github.com/jbarnell1/garden-office) opens the illustrated office. It includes six example characters, a team planner, standups and local session monitoring. The [3D preview](https://github.com/jbarnell1/garden-office/tree/prototype/atelier-3d) also includes this view under **Classic office**.
 
-Open **Local sessions → While you were away** from a floor, the building or a profile. The five filters count conversations and notes across the project. A thread can appear under several filters, for example when a subagent finishes and the parent continues to work.
+<details>
+<summary>See the illustrated office and run it locally</summary>
 
-- **Needs you** brings recent questions and approval requests to the top. Choose a seated person to visit their floor and see their profile. **Working** shows current work.
-- **Catch up** shows threads with unseen signals. Expand a timeline to review a handoff, including subagents that came and went between refreshes. **Completed** includes reported ends, stopped turns and delivery notes. It does not verify that a task succeeded.
-- **Mark all seen** acknowledges the current snapshot across all filters. Incoming signals stay unread. Requests stay visible until a newer status arrives or they go stale. Opaque read markers survive a restart and apply only to recent activity.
+![Canopy’s illustrated garden studio at golden hour](docs/screenshots/classic.webp)
 
-Choose **Edit character** on a worker’s profile to set a local name, role and preferred appearance. Automatic slots are reused by host and by parent or child role as sessions turn over. A stable numbered `GARDEN_SEAT` is best for recurring work. Each floor has six looks, so overlapping choices can use a spare. Conversations, notes and return targets stay separate from appearance.
+```sh
+git clone https://github.com/jbarnell1/garden-office.git garden-office-classic
+cd garden-office-classic
+node server.mjs
+```
 
-### How floors grow
+</details>
 
-In **Local sessions**, start with zero reserved desks to follow activity. **Layout → Suggest team** uses local Git history and recent activity labels on demand. Preview the suggested floors and choose **Use these dimensions** to try the footprint. **Fit roles to size** keeps your chosen headcount. Applying the plan reserves those desks, including vacant ones. The example and local project have separate plans.
+## What stays on your computer
 
-- A project seed varies the dimensions and desk placements within two architectural styles. The planner keeps the café, reading nook, central aisle and review table clear and scores open bays by role and proximity to collaborators. The footprint holds two to six desks. By default, desk 5 starts floor 2 and desk 9 starts floor 3.
-- A numbered host session claims its desk before automatic seating. A new subagent prefers a free spot on its parent's floor. Use **Assign desks** to pin a session manually. Pins take priority. Higher desk numbers reserve space up to that number, so a project can include empty floors.
-- Existing desks keep their positions through arrivals and departures. Automatic assignments are released after two idle minutes, a finish or five minutes without a fresh signal. Unneeded top floors close as seats clear. Deliberately applying a new layout can move desks.
+The public demo has no connection to your machine’s sessions. Its tour uses simulated events in the current tab.
 
-### What happens when agents collaborate
+The local viewer listens on `127.0.0.1` at a private address. It reads up to 600 signals from the last 12 hours. The observer keeps activity labels and opaque identifiers. It discards prompts, replies, commands, tool inputs, results and transcript paths. Only the original host can approve a request. The 3D planner can optionally remember daily activity categories and peak overlap for 14 days.
 
-Garden Office checks the local feed about every 2.4 seconds while visible. **Signals** opens the full project timeline. An edit appears as **Editing**. A generic shell call appears as **Working**. No terminal output or conversation text is reconstructed.
+## Documentation
 
-- Workers arrive, read, type, signal for help and leave as activity changes. A quick handoff can get a nod instead of a walk. Reduced motion keeps the states legible without staging the movement.
-- **Name tags** briefly show who exchanged a signal and which floor they are on. Short requests and replies stay on the tags. A reported subagent start waits 3.2 seconds before a possible briefing walk. A finish during that wait cancels the walk. Explicit reviews can bring two characters to the table. After a minute at rest a character may read or get coffee.
-- **Follow** replays an exchange across floors when both people are still seated. The camera changes floors only when you choose to follow. All visits are illustrations. The host can finish while the characters are walking. The viewer combines repeated signals, limits the queue to three, drops old walks and interrupts scenes for a waiting signal. You can disable automatic illustrations under **Motion and display**.
-- **Updates** is a voluntary project bulletin board. Post a short local request or reply in the viewer. Existing agents can explicitly publish status, briefing, review or delivery notes and read their inbox with the [local CLI](docs/STATUS.md). Seat labels are shared and unauthenticated. Avoid secrets. Nothing is automatically sent to a model or added to a prompt.
-- **Standup** tours occupied desks using an observed activity or a recent voluntary update from a matching numbered seat. Times and sources are shown. The example uses fictional notes. Set a daily time under **Motion and display** for automatic playback while the office is visible. Clear the time to turn it off.
-
-The following features are in the classic office.
-
-| Feature | What to expect |
+| Guide | What it covers |
 | --- | --- |
-| Local viewer | Host, model when reported, session and child activity, possible requests, recent signals and character preferences. |
-| Planning | Local Git analysis on demand. Auto or 1–50 proposed seats with reasons, custom names, rooms and optional copy-only voice suggestions. |
-| Numbered seats | Set `GARDEN_SEAT` in a terminal before opening the host to keep a familiar face across sessions. No prompt injection. |
-| Standups | A camera tour of the most recent observed states. The example includes fictional updates. No agents are called. |
-| Art | Original illustrated 2.5D environments, two alternating floor designs, six desk positions per floor, pose changes, seasons and a coffee walk in the example. |
-
-**Compatibility.** The hook adapters are experimental. The test suite invokes the generated commands with synthetic payloads. It does not sign in to your hosts. Client versions, trust settings and managed policies affect which events arrive. A waiting signal can be stale. Check the original app before acting. The local ID is a fingerprint, not a host resume command.
-
-Garden Office never sends messages to a provider, accepts approvals, starts agents or enters terminal commands. Return to the original tab to respond. GitHub and Teams rooms can reflect recognized tool categories. This release includes no independent service login, coworker presence or remote access.
-
-## How the planner chooses a team
-
-Use **Layout → Suggest team** or the classic **Team planner** in a local project to inspect up to 120 recent non-merge commits in that directory. The planner counts categories of changed paths and how often each changes independently. It suggests a lead, a reviewer when supported by the history, and specialists for recurring independent work. Auto falls back to a generalist for sparse data. Refresh by reopening the planner.
-
-The studio highlights areas that change together and suggests how to coordinate them. **Remember daily trends** is optional. The viewer records daily activity categories and peak overlap for up to 14 local calendar days in the workflows folder. Overlap counts workers active within 90 seconds. A repeated peak can increase the suggestion. Turning trends off erases the aggregates. It stores no prompts, session IDs or exact event times in those aggregates.
-
-These are estimates. Git history misses work outside version control and cannot establish that more workers will be faster. Nothing runs when you adjust the count. Saving a preview binds local character preferences to numbered seats. Role instructions are never sent automatically.
-
-## Privacy and storage
-
-- The viewer serves local assets on `127.0.0.1` under a random launch path. Keep the URL private. Do not publish the server through a tunnel.
-- Hooks receive host event payloads locally. They retain only allowed activity fields. They do not save prompt text, terminal commands, transcript paths, tool inputs or results. The UI requests up to 600 recent events within a 12-hour window. Old files are pruned on subsequent reads or writes.
-- The local project plan and seat preferences persist in the studios directory. Example layouts, lighting, playback and the 3D standup time use browser storage per project and origin. A new port or private desktop session resets those browser settings.
-- Event data and classic studio preferences live in `~/.garden-office` by default. Set `GARDEN_OFFICE_HOME` consistently in both the viewer and the host to change it. **Settings → Clear local activity** clears that project’s observer logs, local updates, review markers and trend data. This also turns off trend collection. Up to 120 voluntary notes are retained for 12 hours and pruned on subsequent access. Character choices remain in the studios directory.
-- [Connection and removal instructions](docs/CONNECT.md) cover setup and limitations. [Design notes](PLAN.md) describe the boundaries and future work.
+| [Office tour](docs/GUIDE.md) | Controls, lighting, standups and team planning on this branch |
+| [Connecting a project](docs/CONNECT.md) | Hook setup, compatibility, retention and removal |
+| [3D terminal shortcuts](docs/RETURN.md) | Returning to a Windows Terminal window or tmux pane |
+| [3D desk notes](docs/STATUS.md) | Voluntary local updates and handoffs |
+| [Desktop app](docs/DESKTOP.md) | Project selection and the optional Electron shell |
+| [Landscapes](docs/LANDSCAPES.md) | The coastal artwork, weather and lighting |
 
 ## Development
 
-Run `node --test` with Node and Git available. Tests use disposable projects. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md). For macOS materials and a native project picker, see [Desktop](docs/DESKTOP.md).
+Run `node --test` with Node and Git available. The tests use temporary projects. Run `npm run build:pages` to build the standalone demo in `dist/`. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
 
-The studio renders locally using [Three.js](docs/THREE-LICENSE.txt). To reproduce the checked-in browser modules from the repository root, run the following optional build steps.
+## License
 
-```sh
-npm install --no-save --package-lock=false --ignore-scripts three@0.180.0 esbuild@0.25.10
-node scripts/vendor-three.mjs
-```
-
-[work.js](public/work.js) handles seating and events. [architect.js](public/architect.js) generates bays and stages visits. [blocking.js](public/blocking.js) computes walking paths and foot contacts. [scene.js](public/scene.js) handles lighting, camera and playback. [hillside.js](public/hillside.js) generates the sloping garden and a cutaway of the level below. [lens.js](public/lens.js) fits the camera to each floor. [world.js](public/world.js) and [landmarks.js](public/landmarks.js) build the distant shore, sky and regional landmarks. [vista.js](public/vista.js) draws the two window panels in Studio. The room, furnishings, plants and articulated characters are built from geometry in the repository. The 3D tests cover 20,384 two-person layout and scene combinations plus 2,940 generated routes and scenes with up to six desks.
-
-## License and art
-
-[MIT](LICENSE). See [art credits](docs/ART.md) for bundled font and icon licenses and [production notes](docs/PROMPTS.md) for the generated illustration prompts. This is an independent project.
+[MIT](LICENSE). See [art credits](docs/ART.md) for illustration, font and icon licenses. Garden Office is an independent project.
