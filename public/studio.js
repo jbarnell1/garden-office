@@ -1754,7 +1754,7 @@ function bind() {
       !disconnected &&
       desktop?.threads?.some((t) => t.session === data.chat)
     )
-      prepareChat(data.chat, sheet)
+      prepareChat(data.chat, sheet, button)
     if (data.return) returnHost(data.return)
     if (data.visit) {
       modal.close()

@@ -1,11 +1,24 @@
-import { resolve } from 'node:path'
+import { isOpaque } from '../observer/events.mjs'
+import { validDestination } from '../public/codex-link.js'
 
-export function projectArgument(args) {
-  const i = args.indexOf('--project')
-  if (i < 0) return undefined
-  const path = args[i + 1]
-  if (!path?.trim() || path.startsWith('--')) throw new Error('Expected --project <folder>')
-  return resolve(path)
+// Never expose an open-URL primitive to a renderer. The local reader is
+// the only source of destinations and we recheck the window after each await.
+export async function returnToChat({ session, current, resolveChat, confirm, open }) {
+  if (!isOpaque(session) || !resolveChat || !current()) return 'unavailable'
+  try {
+    if (!(await confirm())) return 'cancelled'
+    if (!current()) return 'unavailable'
+    const url = await resolveChat(session)
+    if (!current() || !validDestination(url)) return 'unavailable'
+    try {
+      await open(url)
+      return 'requested'
+    } catch {
+      return 'no-handler'
+    }
+  } catch {
+    return 'unavailable'
+  }
 }
 
 // The random launch path is part of the boundary, even for other localhost pages.

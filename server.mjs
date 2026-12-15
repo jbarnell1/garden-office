@@ -13,6 +13,7 @@ import { workflowMemory } from './lib/workflow.mjs'
 import { checkIn } from './lib/checkin.mjs'
 import { preferences } from './lib/preferences.mjs'
 import { worktrees } from './lib/worktrees.mjs'
+import { projectOptions } from './lib/launch.mjs'
 import { codexReader } from './lib/codex.mjs'
 import { readChanges } from './lib/changes.mjs'
 import { readActivity } from './lib/activity.mjs'
@@ -42,7 +43,7 @@ async function jsonBody(req, limit) {
   }
 }
 
-export async function startServer({ projectPath, port = 0, rehearsal, codex } = {}) {
+export async function startServer({ projectPath, port = 0, rehearsal, codex, native = false } = {}) {
   const explicit = Boolean(projectPath)
   const root = await realpath(resolve(projectPath || '.'))
   if (!(await stat(root)).isDirectory()) throw new Error('Choose a project folder.')
@@ -137,6 +138,8 @@ export async function startServer({ projectPath, port = 0, rehearsal, codex } = 
         const body = await jsonBody(req, 128)
         if (!body || typeof body !== 'object' || Array.isArray(body)) return send(400, 'Invalid request')
         if (!Object.keys(body).length) return json(await reader.snapshot(true))
+        // In the shell, only the main process may resolve a thread URL.
+        if (native) return send(403, 'Use the native shortcut.')
         if (!isOpaque(body.session) || Object.keys(body).length !== 1) return send(400, 'Invalid session')
         const url = await reader.link(body.session)
         return url ? json({ url }) : send(409, 'Check the original session.')
@@ -234,18 +237,18 @@ export async function startServer({ projectPath, port = 0, rehearsal, codex } = 
   await new Promise((ok, fail) => server.once('error', fail).listen(port, '127.0.0.1', ok))
   return {
     url: 'http://127.0.0.1:' + server.address().port + prefix,
-    close: () => new Promise((done) => server.close(done)),
+    ...(reader && native && { resolveChat: reader.link }),
+    close: () => {
+      reader?.close()
+      return new Promise((done) => server.close(done))
+    },
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const flag = (key) => {
-    const i = process.argv.indexOf(key)
-    return i < 0 ? undefined : process.argv[i + 1]
-  }
-  const projectPath = flag('--project')
-  const limits = process.argv.includes('--codex-limits')
-  const codex = process.argv.includes('--codex') || limits ? { binary: flag('--codex'), limits } : undefined
-  const app = await startServer({ projectPath, codex, port: Number(flag('--port') || 4173) })
+  const options = projectOptions(process.argv)
+  const projectPath = options.projectPath
+  const pos = process.argv.indexOf('--port')
+  const app = await startServer({ ...options, port: pos < 0 ? 4173 : Number(process.argv[pos + 1]) })
   console.log(
     '\n  Garden Office  ·  ' +
       (projectPath ? basename(resolve(projectPath)) : 'Example + local viewer') +

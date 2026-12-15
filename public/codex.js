@@ -1,3 +1,4 @@
+import { validDestination } from './codex-link.js'
 import { request } from './api.js'
 import { esc, icon } from './studio-ui.js'
 import { timeText } from './profile.js'
@@ -104,16 +105,34 @@ export function showCodex({ desktop, locate, demo, sheet, poll }) {
   if (desktop?.loading) refresh.click()
 }
 
-export function validDestination(value) {
-  return (
-    typeof value === 'string' &&
-    /^codex:\/\/threads\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value)
-  )
+async function desktopChat(session, sheet, button) {
+  if (button) {
+    button.disabled = true
+    button.setAttribute('aria-busy', 'true')
+  }
+  let status
+  try {
+    status = await window.gardenDesktop.returnChat(session)
+  } catch {
+    status = 'unavailable'
+  } finally {
+    if (button) {
+      button.disabled = false
+      button.removeAttribute('aria-busy')
+    }
+  }
+  if (status === 'requested' || status === 'cancelled' || (button && !button.isConnected)) return
+  const message =
+    status === 'no-handler'
+      ? 'Couldn’t launch Codex. Check that the desktop app can open chat links.'
+      : 'Couldn’t verify this chat. Refresh Codex chats or open the original conversation.'
+  sheet('Return to Codex', '<section class="codex-target" role="status">' + message + '</section>')
 }
 
 // Native app links need a fresh user gesture after an asynchronous check.
 // Do not put a raw thread identifier in the roster, history, or preferences.
-export async function prepareChat(session, sheet) {
+export async function prepareChat(session, sheet, button) {
+  if (window.gardenDesktop) return desktopChat(session, sheet, button)
   sheet(
     'Return to Codex',
     '<section class="codex-target" role="status">Checking the original chat…</section>',

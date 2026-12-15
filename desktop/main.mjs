@@ -1,9 +1,10 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { startServer } from '../server.mjs'
-import { glassEnabled, launchPolicy, projectArgument } from './policy.mjs'
+import { projectOptions } from '../lib/launch.mjs'
+import { glassEnabled, launchPolicy, returnToChat } from './policy.mjs'
 
 app.setName('Garden Office')
 app.commandLine.appendSwitch('disable-background-networking')
@@ -13,6 +14,7 @@ const isMac = process.platform === 'darwin'
 const pendingClose = new Set()
 let active
 let choosing = false
+let returning = false
 let quitting = false
 let requestedGlass = true
 
@@ -36,6 +38,8 @@ function setGlass(enabled) {
 function trusted(event) {
   return (
     active &&
+    !active.win.isDestroyed() &&
+    event.senderFrame &&
     event.sender === active.win.webContents &&
     event.senderFrame === event.sender.mainFrame &&
     active.allows(event.senderFrame.url)
@@ -44,6 +48,34 @@ function trusted(event) {
 
 ipcMain.handle('garden:glass', (event, on) => (trusted(event) ? setGlass(on) : false))
 ipcMain.handle('garden:choose', (event) => (trusted(event) ? chooseProject() : false))
+ipcMain.handle('garden:return-chat', async (event, session) => {
+  if (!trusted(event) || quitting || choosing || returning) return 'unavailable'
+  const source = active
+  returning = true
+  try {
+    return await returnToChat({
+      session,
+      current: () => !quitting && active === source && trusted(event),
+      resolveChat: source.resolveChat,
+      confirm: async () => {
+        const result = await dialog.showMessageBox(source.win, {
+          type: 'question',
+          message: 'Return to this chat in Codex?',
+          detail:
+            'Garden Office will verify the chat in this project and ask your system to open it. No message will be sent.',
+          buttons: ['Cancel', 'Open in Codex'],
+          defaultId: 0,
+          cancelId: 0,
+          noLink: true,
+        })
+        return result.response === 1
+      },
+      open: (url) => shell.openExternal(url),
+    })
+  } finally {
+    returning = false
+  }
+})
 nativeTheme.on('updated', applyGlass)
 
 function privateSession(allows) {
@@ -76,8 +108,8 @@ function closeServer(server) {
   stop.finally(() => pendingClose.delete(stop))
 }
 
-async function openProject(projectPath) {
-  const server = await startServer({ projectPath, port: 0 })
+async function openProject(options) {
+  const server = await startServer({ ...options, native: true, port: 0 })
   if (quitting) return closeServer(server)
   let win
   try {
@@ -120,7 +152,7 @@ async function openProject(projectPath) {
     await win.loadURL(server.url)
     if (quitting || win.isDestroyed()) return
     const previous = active?.win
-    active = { win, allows }
+    active = { win, allows, resolveChat: server.resolveChat }
     applyGlass()
     win.show()
     previous?.destroy()
@@ -132,7 +164,7 @@ async function openProject(projectPath) {
 }
 
 async function chooseProject() {
-  if (choosing || !active || quitting) return false
+  if (choosing || returning || !active || quitting) return false
   choosing = true
   try {
     const result = await dialog.showOpenDialog(active.win, {
@@ -140,7 +172,7 @@ async function chooseProject() {
       properties: ['openDirectory'],
     })
     if (result.canceled || quitting || !active) return false
-    await openProject(result.filePaths[0])
+    await openProject({ projectPath: result.filePaths[0] })
     return true
   } catch {
     if (!quitting)
@@ -156,8 +188,11 @@ app.on('before-quit', () => {
   quitting = true
 })
 app.once('will-quit', (event) => {
+  if (!pendingClose.size) return
   event.preventDefault()
-  Promise.race([Promise.allSettled([...pendingClose]), delay(2000)]).finally(() => app.quit())
+  // All windows have already closed. Re-entering quit() during will-quit
+  // can leave a background process alive on Windows.
+  Promise.race([Promise.allSettled([...pendingClose]), delay(2000)]).finally(() => app.exit(0))
 })
 
 const menuTemplate = [
@@ -195,7 +230,7 @@ app
   .whenReady()
   .then(() => {
     Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate))
-    return openProject(projectArgument(process.argv))
+    return openProject(projectOptions(process.argv))
   })
   .catch(() => {
     if (!quitting)

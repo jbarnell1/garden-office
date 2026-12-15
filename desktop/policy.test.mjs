@@ -1,13 +1,86 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { glassEnabled, launchPolicy, projectArgument } from './policy.mjs'
+import { projectOptions } from '../lib/launch.mjs'
+import { glassEnabled, launchPolicy, returnToChat } from './policy.mjs'
 
-test('desktop accepts an explicit folder or the server default', () => {
-  assert.equal(projectArgument(['electron', 'desktop/main.mjs']), undefined)
-  assert.equal(projectArgument(['--project', './Project A']), resolve('Project A'))
-  assert.throws(() => projectArgument(['--project']))
-  assert.throws(() => projectArgument(['--project', '--help']))
+test('only the explicit launch project can opt in to Codex or account limits', () => {
+  const path = resolve('Project A')
+  const args = ['--project', './Project A']
+  assert.deepEqual(projectOptions(['electron', 'desktop/main.mjs']), { projectPath: undefined })
+  assert.deepEqual(projectOptions(args), { projectPath: path })
+  assert.deepEqual(projectOptions([...args, '--codex', process.execPath]), {
+    projectPath: path,
+    codex: { binary: process.execPath, limits: false },
+  })
+  assert.ok(projectOptions([...args, '--codex', process.execPath, '--codex-limits']).codex.limits)
+  for (const input of [
+    ['--project'],
+    ['--project', '--help'],
+    [...args, ...args],
+    ['--codex', process.execPath],
+    [...args, '--codex-limits'],
+    [...args, '--codex', 'codex'],
+    [...args, '--codex'],
+  ])
+    assert.throws(() => projectOptions(input), RangeError)
+})
+
+test('a desktop chat jump needs an observed session, confirmation and the original active window', async () => {
+  const id = 'abcdabcd-1234-5678-9012-abcdefabcdef'
+  const session = 'ab'.repeat(12)
+  const url = 'codex://threads/' + id
+  const log = []
+  let active = true
+  const attempt = (options) =>
+    returnToChat({
+      session,
+      current: () => active,
+      resolveChat: async (key) => {
+        log.push(key)
+        return url
+      },
+      confirm: async () => true,
+      open: async (link) => log.push(link),
+      ...options,
+    })
+  for (const key of [id, url, '', null, {}, session + 'x'])
+    assert.equal(await attempt({ session: key }), 'unavailable')
+  assert.equal(await attempt({ resolveChat: undefined }), 'unavailable')
+  assert.equal(await attempt({ confirm: async () => false }), 'cancelled')
+  assert.equal(
+    await attempt({
+      confirm: async () => {
+        active = false
+        return true
+      },
+    }),
+    'unavailable',
+  )
+  active = true
+  assert.equal(
+    await attempt({
+      resolveChat: async () => {
+        active = false
+        return url
+      },
+    }),
+    'unavailable',
+  )
+  active = true
+  for (const target of [url + '?prompt=test', url + '#x', undefined, 'file:///bad', 'https://example.com'])
+    assert.equal(await attempt({ resolveChat: async () => target }), 'unavailable')
+  assert.deepEqual(log, [])
+  assert.equal(await attempt({}), 'requested')
+  assert.deepEqual(log, [session, url])
+  assert.equal(
+    await attempt({
+      open: async () => {
+        throw Error()
+      },
+    }),
+    'no-handler',
+  )
 })
 
 test('requests stay within this launch and its loopback origin', () => {

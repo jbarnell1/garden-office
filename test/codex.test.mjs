@@ -8,7 +8,8 @@ import { startServer } from '../server.mjs'
 import { sessionKey } from '../observer/events.mjs'
 import { projectKey } from '../observer/project.mjs'
 import { codexReader, codexUsage, threadDirectory } from '../lib/codex.mjs'
-import { codexThread, codexDirectory, validDestination } from '../public/codex.js'
+import { validDestination } from '../public/codex-link.js'
+import { codexThread, codexDirectory } from '../public/codex.js'
 import { usageText } from '../public/peek.js'
 import { createDemo } from '../scripts/pages-api.mjs'
 
@@ -171,6 +172,56 @@ test('only a same-origin action can exchange an observed session for a fresh, fi
   archived = true
   assert.equal((await post({ session })).status, 409)
   assert.equal(calls, 3)
+})
+
+test('closing a project aborts only its reader and stops queued refreshes', async () => {
+  let token,
+    calls = 0
+  const reader = codexReader(
+    {
+      binary: process.execPath,
+      inspect: async (binary, paths, limits, signal) => {
+        calls++
+        token = signal
+        return new Promise((resolve) =>
+          signal.addEventListener('abort', () => resolve({ threads: [] }), { once: true }),
+        )
+      },
+    },
+    { sources: async () => [{ path: root }] },
+  )
+  assert.deepEqual(await reader.snapshot(), { loading: true })
+  const queued = reader.snapshot(true)
+  reader.close()
+  assert.equal(token.aborted, true)
+  assert.deepEqual(await queued, { unavailable: true })
+  assert.deepEqual(await reader.snapshot(), { unavailable: true })
+  assert.equal(calls, 1)
+})
+
+test('the native shell keeps verified destinations outside the renderer and discards them on close', async (t) => {
+  const cwd = await realpath(root)
+  const inspect = async () => ({ threads: [{ ...thread, cwd, updatedAt: Math.floor(Date.now() / 1000) }] })
+  const app = await startServer({
+    projectPath: cwd,
+    codex: { binary: process.execPath, inspect },
+    native: true,
+  })
+  t.after(() => app.close())
+  const post = (body) =>
+    fetch(app.url + 'api/codex', {
+      method: 'POST',
+      headers: { Origin: new URL(app.url).origin, 'X-Garden': 'codex' },
+      body: JSON.stringify(body),
+    })
+  const list = await (await post({})).json()
+  const session = list.threads[0].session
+  assert.equal(JSON.stringify(list).includes(id), false)
+  assert.equal((await post({ session })).status, 403)
+  assert.equal(await app.resolveChat(id), undefined)
+  assert.equal(await app.resolveChat(session), 'codex://threads/' + id)
+  await app.close()
+  assert.equal(await app.resolveChat(session), undefined)
 })
 
 test('the reader is opt-in, requires an explicit folder and tolerates a missing binary', async (t) => {

@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
   platform: process.platform,
   setGlass: (enabled) => ipcRenderer.invoke('garden:glass', enabled === true),
   chooseProject: () => ipcRenderer.invoke('garden:choose'),
+  returnChat: (session) => ipcRenderer.invoke('garden:return-chat', session),
 })
 
 ipcRenderer.on('garden:material', (_event, enabled) => {

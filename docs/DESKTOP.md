@@ -18,18 +18,34 @@ Use [the connection guide](CONNECT.md) to enable activity from a host. If a desk
 
 Choose **File → Open project** or press **⌘O** on Mac and **Ctrl+O** on Windows or Linux. Pick a directory using the system dialog. Garden Office loads the new view before closing the old one. Closing the window stops its local viewer. Your agent sessions remain in their original hosts.
 
+## Return to Codex
+
+The optional [Codex reader](CODEX.md) works in the desktop shell too. Use a trusted absolute path to the native Codex executable. For example, in PowerShell verify the path printed on the second line before launching.
+
+```powershell
+$codex = (Get-Command codex.exe).Source
+$codex
+npx electron@45.7.0 desktop/main.mjs --project "C:\Work\garden" --codex $codex
+```
+
+On macOS or Linux, use the same flags with the full path to the executable you verified. Add `--codex-limits` only if you want the optional shared account reading. Codex may contact OpenAI for that reading.
+
+Select **Codex chats → Return** or use a linked worker’s shortcut. The native confirmation defaults to **Cancel**. If you choose **Open in Codex**, the shell checks the original conversation is still available in this project and requests the system’s Codex link handler. Approvals, replies and session settings stay in Codex.
+
+**File → Open project** leaves this reader behind. To enable the reader for another project, launch again with that explicit folder and executable. The new folder’s ordinary observer hooks still work independently.
+
 ## Materials
 
 On macOS, use **View → Translucent edges** to change the window material for this run. System **Reduce Transparency** takes priority, even if the menu item is checked. The window uses an opaque background on other platforms. See Electron’s [window material options](https://www.electronjs.org/docs/latest/api/base-window#winsetvibrancytype-macos) and [native theme preferences](https://www.electronjs.org/docs/latest/api/native-theme).
 
 ## Local boundaries
 
-Each project opens in an isolated in-memory browser partition with cache disabled. Browser storage does not carry over when switching projects. The local server saves your studio preferences separately on disk. The shell limits page requests to the local launch URL and its resources, blocks downloads and child windows, and permits clipboard writes for copying text from the viewer. It does not expose the filesystem or agent controls to the page. The native project picker returns a selection to the desktop process. The page receives only the outcome.
+Each project opens in an isolated in-memory browser partition with cache disabled. Browser storage does not carry over when switching projects. The local server saves your studio preferences separately on disk. The shell limits page requests to the local launch URL and its resources, blocks downloads and child windows, and permits clipboard writes for copying text from the viewer. It does not expose the filesystem or agent controls to the page. The native project picker returns a selection to the desktop process. The page receives only the outcome. A Codex return follows the same pattern. The renderer passes a project-scoped session key. Only the main process resolves and [opens the verified destination](https://www.electronjs.org/docs/latest/tutorial/security#15-do-not-use-shellopenexternal-with-untrusted-content). The page cannot supply a URL to open.
 
 The main entry is an ES module. The [sandboxed preload](https://www.electronjs.org/docs/latest/tutorial/esm#sandboxed-preload-scripts-cant-use-esm-imports) is deliberately a plain script. It exposes the platform, native folder picker and material toggle through `window.gardenDesktop`.
 
 ## Verify
 
-Run `node --test desktop/policy.test.mjs` to check launch paths, origin restrictions and transparency preferences without a GUI.
+Run `node --test desktop/policy.test.mjs test/codex.test.mjs` to check launch paths, origin restrictions, native confirmation, chat selection and transparency preferences without a GUI.
 
 Before distributing a native build, try switching between two projects and canceling the picker. Verify that the original host remains usable after closing the viewer. On Mac, compare dark and bright desktops, then toggle **Reduce Transparency** while the app is open and confirm that the window becomes opaque.
