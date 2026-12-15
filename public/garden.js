@@ -1,3 +1,4 @@
+import { world } from './world.js'
 import { headland } from './hillside.js'
 import { panorama } from './vista.js'
 import * as T from './three.js'
@@ -372,7 +373,7 @@ export function outdoors(plan, season, region) {
   const cold = season === 'Winter'
   const { geo, bough, stick, blade, finish } = batch(root, true)
   const landscape = panorama(scene, plan, season)
-  let hillside
+  let hillside, coast
   const leaves = {
     Spring: [0xe6a8c3, 0xffdfdb, 0xfff4e6, 0xbbcd76],
     Summer: [0x90b75a, 0x5b8c49, 0xb6c879, 0x629953],
@@ -505,6 +506,7 @@ export function outdoors(plan, season, region) {
     new T.PointsMaterial({
       color: cold ? 0xffffff : palette[1],
       size: cold ? 3.1 : 3,
+      sizeAttenuation: false,
       transparent: true,
       opacity: 0.88,
     }),
@@ -523,14 +525,20 @@ export function outdoors(plan, season, region) {
     ambient.push([obj.material, obj.material.color.clone()])
   })
   scene.add(root)
-  scene.fog = new T.Fog(0xf5f5ff, 23.5, 37.5)
+  const studioFog = new T.Fog(0xf5f5ff, 23.5, 37.5)
   let last = -1
   return {
     scene,
     update(time, dusk, weather, minutes, az, el, quiet = false, view, climate) {
       landscape(quiet ? 0 : time, dusk, minutes, az, el, view, climate)
-      if (view && !hillside) hillside = headland(scene, plan, season, region)
-      hillside?.(!!view, dusk, minutes, view?.level, climate, el, quiet ? 0 : time)
+      if (view && !hillside) {
+        hillside = headland(scene, plan, season, region)
+        coast = world(scene, region, season)
+      }
+      const clock = quiet ? 0 : time
+      scene.fog = studioFog
+      coast?.(clock, dusk, minutes, view, climate)
+      hillside?.(!!view, dusk, minutes, view?.level, climate, clock, view?.motion)
       for (const child of nearbyTrees) child.visible = !view
       particles.material.stencilWrite = !view
       particles.material.opacity = view ? 0.52 : 0.88
@@ -538,7 +546,7 @@ export function outdoors(plan, season, region) {
       if (last !== dusk) {
         const hue = C(0xffffff).lerp(C(0x726a98), dusk)
         for (const [mat, base] of ambient) mat.color.copy(base).multiply(hue)
-        scene.fog.color.copy(C(cold ? 0xe4f2ff : 0xfff5d3)).lerp(C(0x8477a1), dusk)
+        studioFog.color.copy(C(cold ? 0xe4f2ff : 0xfff5d3)).lerp(C(0x8477a1), dusk)
         last = dusk
       }
       particles.visible =

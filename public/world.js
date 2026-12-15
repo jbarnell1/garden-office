@@ -1,0 +1,345 @@
+import * as T from './three.js'
+import { landmarks } from './landmarks.js'
+import { sunlight } from './climate.js'
+import { seaLevel } from './inlet.js'
+import { floorRise } from './hillside.js'
+
+const { sin, cos, PI, exp } = Math
+const shared = `
+ uniform float dusk, gold, vapour, cover, shade;
+ uniform vec3 sun, mist;
+`
+
+// A sky dome follows translation only. Its colour is a function of the
+// direction of each ray, so the disk remains circular on tall windows.
+function dome(uniforms) {
+  const sky = new T.Mesh(
+    new T.SphereGeometry(750, 48, 24),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
+      uniforms,
+      vertexShader: `
+   varying vec3 ray;
+   void main(){
+    ray=position;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   }`,
+      fragmentShader:
+        shared +
+        `
+   varying vec3 ray;
+   void main(){
+    vec3 d=normalize(ray);
+    float storm=smoothstep(.34,1.,cover);
+    float altitude=smoothstep(.0,.61,d.y);
+    vec3 blue=mix(vec3(.22,.59,.89),vec3(.74,.39,.48),gold);
+    blue=mix(blue,vec3(.30,.42,.57),storm*.8);
+    blue=mix(blue,vec3(.044,.071,.19),dusk);
+    vec3 col=mix(mist,blue,altitude);
+    float r=distance(d,sun);
+    float flux=(1.-dusk)*(1.-storm*.82)*(1.-shade*.75);
+    col+=vec3(1.,.59,.20)*flux*(.34*exp(-r*3.5)+.68*exp(-r*14.));
+    col=mix(col,vec3(1.6,1.3,.81),flux*(1.-smoothstep(.035,.037,r)));
+    vec2 cell=vec2(atan(d.x,d.z),asin(d.y))*172.;
+    float star=step(.998,fract(sin(dot(floor(cell),vec2(19.7,75.61)))*46354.1));
+    col+=star*(1.-smoothstep(.04,.22,length(fract(cell)-.5)))*dusk*altitude;
+    gl_FragColor=vec4(col,1.);
+    #include <colorspace_fragment>
+   }`,
+    }),
+  )
+  sky.name = 'Daylight dome'
+  sky.renderOrder = -15
+  return sky
+}
+
+// A series of connected slopes, all the way down to the water. Each
+// crest has its own radius, folded flanks and a seasonally changing snowline.
+function ranges(region, season, uniforms) {
+  const alpine = region === 'alpine',
+    north = region === 'cascadia' || !region,
+    pacific = region === 'sandiego'
+  const radius = [85, 137, 215]
+  const tones = pacific ? [0xcb9c75, 0xb98385, 0x847faa] : [0x508577, 0x577595, 0x726e9c]
+  const heightScale = alpine ? 1.45 : north ? 1 : pacific ? 0.7 : 0.55
+  const snowLine = season === 'Winter' ? 8 : alpine ? 24 : 31
+  const positions = [],
+    colors = [],
+    indices = [],
+    groves = []
+  const segments = 512,
+    rows = 33
+  const tint = new T.Color(),
+    snow = new T.Color(0xfffbf9)
+  for (let k = 0; k < 3; k++) {
+    const base = new T.Color(tones[k])
+    for (let j = 0; j <= rows; j++) {
+      const t = (j / rows - 0.5) * 2
+      for (let i = 0; i <= segments; i++) {
+        const a = (i / segments) * PI * 2
+        const f = a + k * 1.82
+        const fold = f + 0.059 * t * sin(f * 11) + 0.022 * t
+        const crest = sin(fold * 7) + 0.49 * sin(fold * 17) + 0.27 * cos(fold * 32) + 0.14 * cos(fold * 58)
+        const cone = exp(-Math.pow(Math.sin((a - 0.64) * 0.5) * 12, 2))
+        const summit = k === 2 && (north || alpine) ? cone * 23 : 0
+        const r = radius[k] + (18 + 8 * k) * t + 3 * cos(f * 8) + 2 * sin(f * 21)
+        const h = (6 + 6 * k + (2.9 + k) * crest + summit) * heightScale
+        const y = h * (1 - Math.pow(Math.abs(t), 1.23)) - 2
+        // Pin tree roots to the same sampled surface as the shoreline.
+        if (
+          k === 0 &&
+          !pacific &&
+          j >= 7 &&
+          j <= 16 &&
+          sin((i * 107 + j * 153) ** 2) > 0.33 &&
+          y > 0.15 &&
+          crest + 0.7 * sin(i * 57 + j) > -0.24
+        ) {
+          groves.push([-r * sin(a), y, -r * cos(a), 0.54 + sin(i * 7 + j) ** 2 * 1.38])
+        }
+        const index = positions.length / 3
+        positions.push(-r * sin(a), y, -r * cos(a))
+        const line = snowLine + 1.9 * sin(fold * 62) + 2.7 * sin(fold * 33) + 2 * cos(fold * 15)
+        tint.copy(base).lerp(snow, T.MathUtils.smoothstep(y, line - 1.8, line + 1.2))
+        colors.push(tint.r, tint.g, tint.b)
+        if (i && j)
+          indices.push(
+            index - segments - 2,
+            index - 1,
+            index,
+            index - segments - 2,
+            index,
+            index - segments - 1,
+          )
+      }
+    }
+  }
+  // The far tree line shares the ridge material and draw call.
+  const forest = new T.Color(season === 'Winter' ? 0xc0d7df : season === 'Autumn' ? 0xaa8260 : 0x366964)
+  for (const [x, y, z, h] of groves) {
+    const start = positions.length / 3
+    const r = h * 0.41
+    for (let i = 0; i < 5; i++) {
+      const angle = (i * 2 * PI) / 5
+      positions.push(x + r * cos(angle), y - 0.43, z + r * sin(angle))
+      colors.push(forest.r * 0.57, forest.g * 0.66, forest.b * 0.72)
+      indices.push(start + i, start + 5, start + ((i + 1) % 5))
+    }
+    positions.push(x, y + h, z)
+    colors.push(forest.r, forest.g, forest.b)
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  const ridges = new T.Mesh(
+    g,
+    new T.ShaderMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+      uniforms,
+      vertexShader:
+        shared +
+        `
+   varying vec3 hue;
+   void main(){
+    float sunlight=max(0.,dot(normal,sun))*(1.-shade*.7);
+    vec3 lit=vec3(.54,.62,.81)+sunlight*mix(vec3(.64,.60,.5),vec3(.99,.49,.22),gold);
+    float range=length(position.xz);
+    float low=exp(-max(position.y,0.)*.147);
+    float air=.09+.40*smoothstep(53.,245.,range)+.23*low+vapour*(.31+.27*low);
+    float bank=sin(position.x*.15+position.z*.08)+sin(position.x*.061-position.z*.19);
+    float veil=low*smoothstep(-.7,1.9,bank)*(.12+vapour*.32);
+    vec3 slope=color*lit*(1.-.7*dusk);
+    slope*=1.-cover*.24*smoothstep(.0,2.,bank);
+    hue=mix(slope,mist,clamp(air+veil,.0,.975));
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   }`,
+      fragmentShader: `
+   varying vec3 hue;
+   void main(){
+    gl_FragColor=vec4(hue,1.);
+    #include <colorspace_fragment>
+   }`,
+    }),
+  )
+  ridges.name = 'Coastal ranges'
+  return ridges
+}
+
+// Sculpt a continuous soft outline from overlapping cloud lobes. A single
+// surface keeps the underside smooth as the sun crosses behind a bank.
+function cloudShape(seed) {
+  const g = new T.SphereGeometry(1, 64, 28)
+  const p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i)
+    const ridge =
+      sin(x * 10 + seed + z * 3) + 0.39 * cos(18 * x - 2 * seed + z * 5) + 0.14 * sin(29 * x + z * 11)
+    const top = y > 0 ? y * (0.32 + 0.079 * ridge + 0.052 * cos(x * 5 + seed)) : 0.124 * y
+    p.setXYZ(i, x, top + 0.016 * sin(7 * x + seed), z * (0.31 + 0.047 * ridge))
+  }
+  g.computeVertexNormals()
+  return g
+}
+
+function clouds(root, uniforms) {
+  const shapes = [0, 1, 2].map(cloudShape)
+  const material = new T.ShaderMaterial({
+    uniforms,
+    vertexShader:
+      shared +
+      `
+   varying vec3 hue;
+   void main(){
+    vec3 n=normalize(normalMatrix*normal);
+    vec3 light=mat3(viewMatrix)*sun;
+    float facing=dot(normalize(normal),vec3(0.,1.,0.));
+    float t=smoothstep(-.88,.85,facing+.53*dot(n,light)+position.y);
+    vec3 pearl=mix(vec3(1.08,1.04,.97),vec3(1.25,.86,.48),gold);
+    vec3 lavender=mix(vec3(.64,.74,.87),vec3(.74,.45,.56),gold);
+    vec3 col=mix(lavender,pearl,t)*(1.-smoothstep(.5,1.,cover)*.34);
+    hue=mix(col*(1.-.65*dusk),mist,.22);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   }`,
+    fragmentShader: `
+   varying vec3 hue;
+   void main(){
+    gl_FragColor=vec4(hue,1.);
+    #include <colorspace_fragment>
+   }`,
+  })
+  const banks = []
+  for (let i = 0; i < 29; i++) {
+    const bank = new T.Mesh(shapes[i % 3], material)
+    bank.name = 'Cumulus'
+    root.add(bank)
+    banks.push(bank)
+  }
+  const passing = banks.pop()
+  passing.name = 'Passing cloud'
+  return (clock, air) => {
+    const cover = air?.clouds ?? 0.4
+    banks.forEach((b, i) => {
+      const angle = (i % 14) * 0.45 - 0.18 + Math.floor(i / 14) * 0.095 + 0.062 * sin(i * 17) + clock * 0.0011
+      const r = i < 14 ? 148 : 263
+      const size = r * (0.093 + 0.052 * sin(i * 8) ** 2) * (0.42 + cover * 1.42)
+      b.visible = cover > 0.1 || i % 3 === 0
+      b.position.set(
+        -sin(angle) * r,
+        r * (i < 14 ? 0.254 + 0.077 * cos(5 * i) : 0.128 + 0.043 * cos(8 * i)),
+        -cos(angle) * r,
+      )
+      b.rotation.y = angle
+      b.scale.setScalar(size)
+    })
+    const dir = uniforms.sun.value
+    passing.visible = air?.amount > 0
+    passing.position.copy(dir).multiplyScalar(185)
+    const angle = Math.atan2(-dir.x, -dir.z)
+    passing.position.x += cos(angle) * (air?.offset ?? 0) * 218
+    passing.position.z -= sin(angle) * (air?.offset ?? 0) * 218
+    passing.rotation.y = angle
+    passing.scale.setScalar(30 * (air?.amount ?? 0))
+  }
+}
+
+// Only distant objects take part in the reflection pass. Excluding the
+// inlet itself prevents reading from the texture while it is being drawn.
+function reflections(scene, root, sky) {
+  const buffer = new T.WebGLRenderTarget(448, 320)
+  const inlet = scene.getObjectByName('Tidal inlet')
+  inlet.material.uniforms.reflection.value = buffer.texture
+  inlet.material.addEventListener('dispose', () => buffer.dispose())
+  const eye = new T.PerspectiveCamera(),
+    look = new T.Vector3()
+  root.traverse((o) => o.layers.enable(1))
+  sky.layers.enable(1)
+  const previous = new T.Matrix4()
+  let last = -Infinity,
+    lastLight
+  return (renderer, camera, clock, light) => {
+    if (!renderer) return
+    if (
+      lastLight === light &&
+      previous.equals(camera.matrixWorld) &&
+      camera.zoom === eye.zoom &&
+      camera.aspect === eye.aspect &&
+      Math.abs(clock - last) < 0.2
+    )
+      return
+    last = clock
+    lastLight = light
+    previous.copy(camera.matrixWorld)
+    eye.copy(camera)
+    eye.layers.set(1)
+    eye.position.y = 2 * root.position.y - camera.position.y
+    camera.getWorldDirection(look)
+    look.y *= -1
+    eye.lookAt(look.add(eye.position))
+    sky.position.copy(eye.position)
+    const saved = renderer.getRenderTarget()
+    renderer.setRenderTarget(buffer)
+    renderer.clear()
+    renderer.render(scene, eye)
+    renderer.setRenderTarget(saved)
+    sky.position.copy(camera.position)
+  }
+}
+
+export function world(scene, region, season) {
+  const root = new T.Group()
+  root.name = 'Outer coast'
+  const uniforms = { sun: { value: new T.Vector3() }, mist: { value: new T.Color() } }
+  for (const key of ['gold', 'dusk', 'vapour', 'cover', 'shade']) uniforms[key] = { value: 0 }
+  const sky = dome(uniforms)
+  const sun = new T.DirectionalLight(0xfff3ce, 2.12)
+  const fill = new T.HemisphereLight(0xfff9fb, 0xe1d4e4, 1.95)
+  root.add(ranges(region, season, uniforms), sun, sun.target, fill)
+  const animate = landmarks(root, region, season)
+  const drift = clouds(root, uniforms)
+  scene.add(root, sky)
+  const reflect = reflections(scene, root, sky)
+  const fog = new T.Fog(0xffffff, 21, 154)
+  const storm = new T.Color(0xb7c8d8),
+    warm = new T.Color(0xffcca6),
+    evening = new T.Color(0x8c829f)
+  return (clock, dusk, minutes, view, air) => {
+    root.visible = sky.visible = !!view
+    if (!view) return
+    root.position.y = seaLevel - floorRise(view.level ?? 0)
+    sky.position.copy(view.camera.position)
+    const dir = sunlight(uniforms.sun.value, minutes)
+    const gold = Math.max(
+      T.MathUtils.smoothstep(minutes, 810, 980),
+      0.56 * (1 - T.MathUtils.smoothstep(minutes, 480, 610)),
+    )
+    const vapour = air?.fog ?? 0
+    const shade = air?.shade ?? 0
+    uniforms.gold.value = gold
+    uniforms.dusk.value = dusk
+    uniforms.vapour.value = vapour
+    uniforms.cover.value = air?.clouds ?? 0
+    uniforms.shade.value = shade
+    sun.position.copy(dir)
+    sun.intensity = 2.44 * (air?.direct ?? 1) * (1 - 0.8 * shade) * (1 - dusk)
+    sun.color.set(0xfff3ce).lerp(warm, gold)
+    fill.intensity = 1.94 - 1.25 * dusk
+    const mist = uniforms.mist.value
+      .set(0xe4f1f7)
+      .lerp(warm, gold)
+      .lerp(storm, T.MathUtils.smoothstep(air?.clouds ?? 0, 0.52, 1) * 0.8)
+      .lerp(evening, dusk)
+    fog.color.copy(mist)
+    fog.near = 22
+    fog.far = 158 - 83 * vapour
+    scene.fog = fog
+    animate(clock, dusk, air)
+    drift(clock, air)
+    reflect(view.renderer, view.camera, clock, [minutes, vapour, air?.clouds, root.position.y].join('/'))
+  }
+}

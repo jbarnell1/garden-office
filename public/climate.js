@@ -82,8 +82,8 @@ export function climate({ region, sky, season, minutes, date = new Date() }) {
   const direct = 1 - 0.5 * clouds - 0.18 * fog
   return { region, sky, condition, clouds, fog, rain, snow, ground, direct }
 }
-// A cloud 0.14 panorama units wide drifts across the sun. The CPU and the
-// sky shader use the same relative centre and opacity. A soft penumbra
+// A cloud drifts across the sun. The office and cloud bank use the same
+// relative centre and opacity. A soft penumbra
 // traverses the office while the broad daylight fades and recovers.
 export function passingLight(air, time) {
   const transit = (time / 36 + 0.3) % 1
@@ -94,4 +94,15 @@ export function passingLight(air, time) {
     (0.78 + 0.18 * air.clouds)
   const shade = amount * (1 - smooth((Math.abs(offset) - 0.056) / 0.084))
   return { ...air, offset, amount, shade }
+}
+// Keep the sun, terrain, reflections and office shadows on a shared arc.
+export function sunlight(direction, minutes) {
+  const phase = clamp((minutes - 480) / 520)
+  const bearing = -0.84 + phase * 0.69
+  const altitude = 0.105 + Math.sin(phase * Math.PI) ** 1.55 * 0.86
+  return direction.set(
+    Math.sin(bearing) * Math.cos(altitude),
+    Math.sin(altitude),
+    -Math.cos(bearing) * Math.cos(altitude),
+  )
 }

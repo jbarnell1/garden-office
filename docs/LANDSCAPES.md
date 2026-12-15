@@ -1,6 +1,8 @@
 # Garden Office landscapes
 
-These original 1536 × 1024 backgrounds were made with the built-in image generation tool using [the building screenshot](building.png) as a style reference. They are encoded as WebP for local use. The light, passing clouds, weather and haze are rendered by the viewer. The scenes are imagined composites. Automatic skies follow stylized regional patterns using the calendar day, selected season and office clock. No coordinates, forecasts or network calls are needed.
+Hillside and the whole building share a 3D landscape. The mountains, coastal landmarks, clouds and water move under the same perspective projection as the office. A second camera below the waterline renders the distant shore for the rippled reflections.
+
+Studio uses the original artwork through its windows. The location picker also uses these images as thumbnails. These original 1536 × 1024 backgrounds were made with the built-in image generation tool using [the building screenshot](building.png) as a style reference. They are encoded as WebP for local use. The light, passing clouds, weather and haze are rendered by the viewer. The scenes are imagined composites. Automatic skies follow stylized regional patterns using the calendar day, selected season and office clock. No coordinates, forecasts or network calls are needed.
 
 ## Generation prompts
 

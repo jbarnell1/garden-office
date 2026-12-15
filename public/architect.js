@@ -1,4 +1,5 @@
-import { dist, sequence, smooth } from './blocking.js'
+import { dist, sequence, smooth, turn } from './blocking.js'
+export const rideSeconds = 2.6
 export const zones = ['intake', 'review', 'studio', 'github', 'planning', 'teams']
 export const zoneNames = {
   intake: 'Reception',
@@ -154,13 +155,15 @@ export function choreography(plan, kind, first = 0, second = 1) {
   const bystanders = plan.seats.flatMap(([x, z], i) => (ids.includes(i) ? [] : [{ x, z, w: 0.3, d: 0.3 }]))
   const action = arrival
     ? 'visit'
-    : ({ lift: 'coffee', brief: 'visit', deliver: 'visit', read: 'coffee' }[kind] ?? kind)
+    : ({ lift: 'coffee', returnLift: 'coffee', brief: 'visit', deliver: 'visit', read: 'coffee' }[kind] ??
+      kind)
   let clip
   for (const dir of [-1, 1]) {
     try {
       const reading =
         kind === 'read' ? { coffee: [plan.nook[0] - 0.55, plan.nook[1] + 0.97], cafe: plan.nook } : {}
-      const lift = kind === 'lift' ? { coffee: plan.lift, cafe: [plan.width / 2, 0.41] } : {}
+      const lift =
+        kind === 'lift' || kind === 'returnLift' ? { coffee: plan.lift, cafe: [plan.width / 2, 0.41] } : {}
       clip = sequence(
         {
           ...plan,
@@ -178,14 +181,17 @@ export function choreography(plan, kind, first = 0, second = 1) {
       if (dir === 1) throw e
     }
   }
-  const duration = kind === 'lift' ? clip.chapters[2] + 1.45 : clip.duration
+  const returning = kind === 'returnLift'
+  const start = returning ? clip.chapters[3] - 0.22 : 0
+  const duration = kind === 'lift' ? clip.chapters[2] + 0.2 + rideSeconds : clip.duration - start
   return {
     ...clip,
     kind,
     ids,
+    chapters: returning ? clip.chapters.map((t) => t - start) : clip.chapters,
     duration,
     sample(t) {
-      const frame = clip.sample(t)
+      const frame = clip.sample(t + start)
       const actors = plan.seats.map((p, i) => ({
         position: p,
         chair: p,
@@ -199,12 +205,18 @@ export function choreography(plan, kind, first = 0, second = 1) {
         if (i === first && j === 1) continue
         actors[i] = frame.actors[j]
       }
-      let height = 0
-      if (kind === 'lift') {
-        actors[first].coffee = 0
-        height = smooth(t, duration - 1.3, duration)
-      }
-      if (arrival) height = -1 + smooth(t, 0, 1.36) + smooth(t, duration - 1.36, duration)
+      // Travel happens only at the tail of a walk. The next walk starts
+      // with the rider already docked, including on the return journey.
+      const ride = kind === 'lift' || arrival ? smooth(t, duration - rideSeconds, duration) : 0
+      if (kind === 'lift' || returning) actors[first].coffee = 0
+      if (kind === 'lift') actors[first].yaw = turn(actors[first].yaw, 0, ride)
+      if (arrival)
+        actors[first].yaw = turn(
+          actors[first].yaw,
+          0,
+          smooth(t, duration - rideSeconds - 0.5, duration - rideSeconds),
+        )
+      if (returning) actors[first].yaw = turn(0, actors[first].yaw, smooth(t, 0, 0.35))
       if (kind === 'read') {
         const actor = actors[first]
         actor.reading =
@@ -221,7 +233,7 @@ export function choreography(plan, kind, first = 0, second = 1) {
           partner.look += 0.16 * Math.sin(since * 2)
         }
       }
-      return { actors, stage: frame.stage, participants: ids, height }
+      return { actors, stage: frame.stage, participants: ids, ride }
     },
   }
 }

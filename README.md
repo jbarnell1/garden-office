@@ -23,7 +23,7 @@ Open the private address printed in your terminal. The example opens **Canopy**,
 3. Play **Desk visit**, **Coffee break** or **Reading break**. Pause, scrub the timeline, skip to the next part or compare motions at half speed.
 4. In **Layout**, choose a team size or use **Suggest team**. Assign each desk to reception, review, the studio, planning, GitHub or Teams. Resize the building, shift the front bay or change the planter and glass study. Applying a layout recalculates routes across the building.
 5. Open the clock for **Light & landscape**. Choose **Cascadia**, **San Diego**, **New England** or **Alpine lake**. Try **Partly cloudy** around noon and watch the light cross the desks. Tilt down by dragging downward to explore the shoreline, or up to look across the bay. Switch **Hillside** to **Studio** for a cutaway with the view confined to the windows.
-6. Try **Take the lift**. Maya walks to the glass lift and visits Aya upstairs. Use the floor directory to explore the planning loft or start **Standup** to visit each occupied desk.
+6. Try **Take the lift**. Maya visits Aya upstairs and rides back to her own desk. While she walks to the glass lift, the viewer prepares the next floor. Both rooms slide past the same cab as the camera follows it. Use the floor directory to explore the planning loft or start **Standup** to visit each occupied desk.
 
 7. Select **Building** or zoom out again at 75%. Each window represents one desk. Select a window or use the floor directory to glide inside. Try Ivy upstairs, then follow the example handoff to Iris. With ambient motion disabled the jump is immediate.
 
@@ -33,7 +33,7 @@ Open the private address printed in your terminal. The example opens **Canopy**,
 
 ## How the landscape works
 
-The camera looks over a 3D hillside, tidal water and wooded islands. At a low angle the sky opens up. As the camera rises the horizon moves out of view, leaving the modeled ground and coastline. The three coastal horizons use [locally bundled generated artwork](docs/LANDSCAPES.md). The alpine setting retains its procedural panorama.
+Hillside uses a perspective camera for the office, garden, inlet, islands and distant mountains. Drag up to look straight across the room at eye level. Drag down to see the coastline from above. Clouds pass in front of the sun and the inlet reflects the distant shore. Studio keeps the [locally bundled artwork](docs/LANDSCAPES.md) in its coastal windows and a procedural panorama for the alpine lake.
 
 **Auto** simulates regional weather from the local calendar, season and office clock. Cascadia favors mist and clouds, San Diego gets marine mornings, and New England can turn snowy. No location data or live forecasts are used. Choose a weather override to keep a particular sky. Settings are saved per project on this device.
 
@@ -119,7 +119,7 @@ npm install --no-save --package-lock=false --ignore-scripts three@0.180.0 esbuil
 node scripts/vendor-three.mjs
 ```
 
-[work.js](public/work.js) handles seating and events. [architect.js](public/architect.js) generates bays and stages visits. [blocking.js](public/blocking.js) computes walking paths and foot contacts. [scene.js](public/scene.js) handles lighting, camera and playback. [hillside.js](public/hillside.js) generates the sloping garden and a cutaway of the level below. [vista.js](public/vista.js) renders the distant scenery as a continuous panorama in Hillside and through the two window walls in Studio. The room, furnishings, plants and articulated characters are built from geometry in the repository. The 3D tests cover 20,384 two-person layout and scene combinations plus 2,940 generated routes and scenes with up to six desks.
+[work.js](public/work.js) handles seating and events. [architect.js](public/architect.js) generates bays and stages visits. [blocking.js](public/blocking.js) computes walking paths and foot contacts. [scene.js](public/scene.js) handles lighting, camera and playback. [hillside.js](public/hillside.js) generates the sloping garden and a cutaway of the level below. [lens.js](public/lens.js) fits the camera to each floor. [world.js](public/world.js) and [landmarks.js](public/landmarks.js) build the distant shore, sky and regional landmarks. [vista.js](public/vista.js) draws the two window panels in Studio. The room, furnishings, plants and articulated characters are built from geometry in the repository. The 3D tests cover 20,384 two-person layout and scene combinations plus 2,940 generated routes and scenes with up to six desks.
 
 ## License and art
 

@@ -4,7 +4,6 @@ export const atmosphere = `
 uniform sampler2D painting;
 uniform float region, cover, fogAmount, rain, snow, offset, amount, shade;
 uniform vec4 crop;
-varying vec2 canvasUV;
 
 float cloudField(vec2 p){
   p*=vec2(6.2,10.);
@@ -35,12 +34,8 @@ float puff(vec2 q){
  return joinCloud(d,length(q*vec2(.66,1.)+vec2(0.,.019))-.041);
 }
 vec3 paintedSky(){
-  #ifdef HILLSIDE
-  vec2 p=(canvasUV-.5)*crop.xy+crop.zw;
-  #else
   vec2 p=vec2((vista.x+crop.z)/crop.x,.28+vista.y*.46+tilt*.4);
   p.x=.5+(p.x-.5)*.89+drift*.022;
-  #endif
   bool north=region<1.5, coast=region>2.5;
   float horizon=north?.51:coast?.515:.485;
   vec3 ink=texture2D(painting,p).rgb;
@@ -60,13 +55,7 @@ vec3 paintedSky(){
   float low=sin(3.14159*phase);
   vec2 sunPos=vec2(mix(.23,.755,phase),.692+.116*low);
   vec2 delta=(p-sunPos)*vec2(1.5,1.);
-  #ifdef HILLSIDE
-  // The solar disk stays round when the viewport narrows.
-  float aspect=(abs(dFdy(p.y))/max(.000001,abs(dFdx(p.x))));
-  delta.x=(p.x-sunPos.x)*aspect;
-  #else
   float aspect=1.5;
-  #endif
   float radius=length(delta);
   float clear=(1.-extinction(sunPos)*.62)*(1.-shade)*(1.-.84*smoothstep(.58,.96,cover));
   vec2 q=vec2(delta.x-aspect*offset,delta.y*1.17);

@@ -1,3 +1,6 @@
+import { liftLayers, ridePose } from './ride.js'
+import { sunlight } from './climate.js'
+import { fitLens, aimLens } from './lens.js'
 import { createBuilding } from './building.js'
 import { createAmbience } from './ambience.js'
 import { choreography } from './architect.js'
@@ -276,7 +279,7 @@ export function createStudio(canvas) {
     })
   }
   const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(-6, 6, 4, -4, 0.1, 65)
+    camera = new T.PerspectiveCamera(45, 1, 0.1, 1200)
   const hemi = new T.HemisphereLight(0xfff9f2, 0xf3cbb2, 2.25)
   const fill = new T.DirectionalLight(0xf8f5ff, 1.2)
   fill.position.set(4, 6, 6)
@@ -339,7 +342,9 @@ export function createStudio(canvas) {
     canopy
   const cab = glassLift()
   const guests = new Map()
-  scene.add(bar, cab, ...stools)
+  const floorRoot = new T.Group()
+  scene.add(floorRoot, cab)
+  floorRoot.add(bar, ...stools)
   const lights = Array.from({ length: 7 }, () => new T.PointLight(0xffc07d, 0, 4.6, 1.6))
   scene.add(...lights)
   const shadow = shadowMap()
@@ -357,14 +362,14 @@ export function createStudio(canvas) {
     s.renderOrder = -1
     return s
   }
-  const footShade = [...indices, 6].map(() => shade(scene, 0, 0, 0.98, 0.75, 0.47))
+  const footShade = [...indices, 6].map(() => shade(floorRoot, 0, 0, 0.98, 0.75, 0.47))
   for (const obj of [...seating, ...stools]) shade(obj, 0, 0, 0.88, 0.88, 0.39)
-  let plan, structure, inside, exterior, room, partition, sequenceData, minute, ambience, season
+  let plan, structure, exterior, room, partition, sequenceData, minute, ambience, season
   let width, height
   let aim = [0, 0],
     zoom = 1,
     az = 0.495,
-    el = 0.51
+    el = 0.285
   let desiredZoom = 1,
     desiredAz = az,
     desiredEl = el
@@ -373,13 +378,109 @@ export function createStudio(canvas) {
   let arrival = false,
     follow = -1,
     first = true
-  // Bound the cache to one room and one landscape per architectural style.
-  // Repeated trips between floors reuse the geometry, including shadow receivers.
-  const rooms = [],
-    grounds = []
-  function rebuild(options, climate, region) {
+  // Keep the active floor and one neighbouring floor, including when two
+  // different plans share an architectural style.
+  const rooms = new Map()
+  function roomFor(plan) {
+    const key = JSON.stringify([
+      plan.floor,
+      plan.width,
+      plan.depth,
+      plan.garden,
+      plan.glass,
+      plan.seats,
+      plan.zones,
+    ])
+    if (rooms.has(key)) return rooms.get(key)
+    for (const [id, entry] of rooms) {
+      if (entry.room === room) continue
+      entry.room.removeFromParent()
+      dispose(entry.room)
+      rooms.delete(id)
+    }
+    const roomGroup = new T.Group()
+    const structure = buildAtelier(plan)
+    roomGroup.add(structure.root)
+    const inside = growInside(plan)
+    roomGroup.add(inside)
+    if (plan.zones) furnishZones(roomGroup, plan)
+    const ambience = createAmbience(roomGroup, plan, inside)
+    const canopy = inside.getObjectByName('Citrus canopy')
+    if (plan.floor && plan.garden) roomGroup.add(draftingTable(plan.bed))
+    const partition = plan.glass ? study(roomGroup, plan) : null
+    addTable(roomGroup, plan)
+    const nook = readingNook(plan)
+    roomGroup.add(nook.root)
+    shade(roomGroup, ...plan.nook, 3.28, 1.73, 0.6)
+    plan.desks.forEach(([x, z]) => {
+      shade(roomGroup, x, z, 2.65, 1.61, 0.25)
+      for (const k of [-1, 1])
+        for (const h of [-1, 1]) shade(roomGroup, x + k * 0.75, z + h * 0.306, 0.34, 0.34, 0.46)
+    })
+    if (plan.garden) shade(roomGroup, ...plan.bed, 2.28, 2.3, 0.63)
+    shade(roomGroup, ...plan.cafe, 1.37, 3.5, 0.36)
+    shade(roomGroup, ...plan.table, 1.45, 1.55, 0.47)
+    for (const [x, z] of [
+      [-plan.width / 2 + 0.72, plan.depth / 2 - 0.66],
+      [plan.width / 2 - 0.6, -plan.depth / 2 + 0.63],
+    ])
+      shade(roomGroup, x, z, 1.2, 1.26, 0.53)
+    catchCloud(roomGroup)
+    const built = { room: roomGroup, structure, canopy, partition, nook, ambience }
+    rooms.set(key, built)
+    return built
+  }
+
+  const layers = liftLayers(renderer)
+  let landing
+  function prepareLift(destination) {
+    if (landing?.destination === destination) return
+    const next = floorPlan(destination.plan)
+    const entry = roomFor(next)
+    const root = new T.Group()
+    // Identical layouts can share the room during the two render passes.
+    if (entry.room !== room) root.add(entry.room)
+    const counter = bar.clone()
+    counter.position.set(next.cafe[0], 0, next.cafe[1])
+    root.add(counter)
+    stools.forEach((stool, i) => {
+      const seat = stool.clone()
+      seat.position.set(next.stools[i][0], 0, next.stools[i][1])
+      seat.rotation.y = i ? -Math.PI / 2 : Math.PI / 2
+      root.add(seat)
+    })
+    const seated = []
+    next.seats.forEach(([x, z], i) => {
+      const model = (next.floor * 2 + i) % 4
+      const desk = workstations[model].clone(),
+        chair = seating[model].clone()
+      desk.position.set(x, 0, z + 0.7)
+      const empty = i === destination.away
+      chair.position.set(x, 0, z - (empty ? 0.68 : 0))
+      root.add(desk, chair)
+      if (empty || !destination.people[i]) return
+      const look = (next.castStart + i) % 6
+      if (!guests.has(look)) guests.set(look, createPerson(look))
+      const actor = guests.get(look)
+      actor.root.position.set(x, 0, z)
+      actor.root.visible = true
+      actor.root.rotation.y = 0
+      root.add(actor.root)
+      seated.push(actor)
+    })
+    if (next.guest !== undefined && !guests.has(next.guest)) guests.set(next.guest, createPerson(next.guest))
+    landing = { destination, root, next, entry, seated }
+    layers.prepare()
+    // Request shader compilation before the first frame of the ride.
+    renderer.compileAsync(root, camera, scene)
+  }
+
+  let grounds, groundPlan
+  function rebuild(options, climate, region, footprint) {
+    landing = null
+    groundPlan = footprint ?? options
     if (room) {
-      scene.remove(room)
+      floorRoot.remove(room)
     }
     const prev = plan
     plan = floorPlan(options)
@@ -389,7 +490,7 @@ export function createStudio(canvas) {
       prev?.castStart !== plan.castStart ||
       actors.length !== plan.seats.length
     ) {
-      for (const obj of [...actors.map((a) => a.root), ...chairs, ...desks]) scene.remove(obj)
+      for (const obj of [...actors.map((a) => a.root), ...chairs, ...desks]) floorRoot.remove(obj)
       const start = plan.floor * 2
       actors = plan.seats.map((_, i) => cast[(plan.castStart + i) % 6])
       if (plan.guest !== undefined) {
@@ -399,44 +500,10 @@ export function createStudio(canvas) {
       chairs = plan.seats.map((_, i) => seating[(start + i) % 4].clone())
       desks = plan.seats.map((_, i) => workstations[(start + i) % 4].clone())
       footShade.forEach((s) => (s.visible = false))
-      scene.add(...actors.map((a) => a.root), ...desks, ...chairs)
+      floorRoot.add(...actors.map((a) => a.root), ...desks, ...chairs)
     }
-    const entry = rooms[plan.floor]
-    const key = JSON.stringify([plan.width, plan.depth, plan.garden, plan.glass, plan.seats, plan.zones])
-    if (entry?.key === key) {
-      ;({ room, structure, canopy, partition, nook, ambience } = entry)
-    } else {
-      if (entry) dispose(entry.room)
-      room = new T.Group()
-      structure = buildAtelier(plan)
-      room.add(structure.root)
-      inside = growInside(plan)
-      room.add(inside)
-      if (plan.zones) furnishZones(room, plan)
-      ambience = createAmbience(room, plan, inside)
-      canopy = inside.getObjectByName('Citrus canopy')
-      if (plan.floor && plan.garden) room.add(draftingTable(plan.bed))
-      partition = plan.glass ? study(room, plan) : null
-      addTable(room, plan)
-      nook = readingNook(plan)
-      room.add(nook.root)
-      shade(room, ...plan.nook, 3.28, 1.73, 0.6)
-      plan.desks.forEach(([x, z]) => {
-        shade(room, x, z, 2.65, 1.61, 0.25)
-        for (const k of [-1, 1])
-          for (const h of [-1, 1]) shade(room, x + k * 0.75, z + h * 0.306, 0.34, 0.34, 0.46)
-      })
-      if (plan.garden) shade(room, ...plan.bed, 2.28, 2.3, 0.63)
-      shade(room, ...plan.cafe, 1.37, 3.5, 0.36)
-      shade(room, ...plan.table, 1.45, 1.55, 0.47)
-      for (const [x, z] of [
-        [-plan.width / 2 + 0.72, plan.depth / 2 - 0.66],
-        [plan.width / 2 - 0.6, -plan.depth / 2 + 0.63],
-      ])
-        shade(room, x, z, 1.2, 1.26, 0.53)
-      rooms[plan.floor] = { key, room, structure, canopy, partition, nook, ambience }
-    }
-    scene.add(room)
+    ;({ room, structure, canopy, partition, nook, ambience } = roomFor(plan))
+    floorRoot.add(room)
     const [bx, bz] = plan.cafe
     bar.position.set(bx, 0, bz)
     lights[0].position.set(-plan.width / 2 + 1, 1.84, bz)
@@ -449,27 +516,27 @@ export function createStudio(canvas) {
       if (i < 2) lights[3 + i].position.set(x + 0.58, 1.16, z + 0.14)
     })
     changeSeason(climate, region)
-    catchCloud(room)
     setStory('coffee')
     minute = undefined
   }
-  function changeSeason(next, region) {
+  function changeSeason(next, region, footprint = groundPlan) {
+    groundPlan = footprint
     season = next
-    const entry = grounds[plan.floor]
-    const key = [region, next, plan.width, plan.depth].join('/')
-    if (entry?.key === key) exterior = entry.exterior
-    else {
-      if (entry) dispose(entry.exterior.scene)
-      exterior = outdoors(plan, next, region)
-      grounds[plan.floor] = { key, exterior }
-    }
+    if (!groundPlan) return
+    const key = [next, region, groundPlan.width, groundPlan.depth, groundPlan.floor].join('/')
+    if (grounds === key) return
+    if (exterior) dispose(exterior.scene)
+    exterior = outdoors(groundPlan, next, region)
+    grounds = key
   }
   function setStory(kind, first = 0, second = 1) {
+    landing = null
     sequenceData = choreography(plan, kind, first, second)
     return sequenceData
   }
 
-  let dusk = 0,
+  let interiorLight = 0,
+    dusk = 0,
     hillside = false
   function setTime(m, air) {
     shadowBand.value.set(air?.offset ?? 0, air?.amount ?? 0)
@@ -481,14 +548,7 @@ export function createStudio(canvas) {
     dusk = smooth(m, 980, 1020) + (1 - smooth(m, 420, 480))
     const gold = smooth(m, 827, 984),
       early = 1 - smooth(m, 480, 650)
-    const phase = Math.max(0, Math.min(1, (m - 480) / 520))
-    const bearing = -1.35 + phase * 2.62
-    const alt = 0.17 + Math.sin(phase * Math.PI) * 0.89
-    sun.position.set(
-      Math.sin(bearing) * Math.cos(alt) * 15,
-      Math.sin(alt) * 15,
-      -Math.cos(bearing) * Math.cos(alt) * 15,
-    )
+    sunlight(sun.position, m).multiplyScalar(15)
     sun.color.set(0xfff0ce).lerp(new T.Color(0xffa249), gold + early * 0.36)
     sun.intensity = (3.35 + gold * 2.4) * (1 - dusk) * direct * (1 - 0.49 * shade)
     hemi.color.set(0xfffafe).lerp(new T.Color(0xafaaff), dusk)
@@ -496,7 +556,8 @@ export function createStudio(canvas) {
     hemi.intensity = mix(1.73, 0.85, dusk) * (1 + 0.1 * (1 - direct))
     fill.intensity = mix(0.92, 0.48, dusk)
     fill.color.set(0xfffafa).lerp(new T.Color(0xa7c7ff), dusk)
-    structure.lighting(dusk + gold * 0.28 + (1 - dusk) * (1 - direct) * 0.38)
+    interiorLight = dusk + gold * 0.28 + (1 - dusk) * (1 - direct) * 0.38
+    structure.lighting(interiorLight)
     lights.forEach((p, i) => {
       p.intensity = (i > 4 ? 2.34 : i > 2 ? 0.8 : 2.45) * (dusk + gold * 0.22)
     })
@@ -512,7 +573,7 @@ export function createStudio(canvas) {
     return { w, h }
   }
   const building = createBuilding(renderer, elevations, dispose)
-  function adjustCamera(dt, poses, instant, framing) {
+  function adjustCamera(dt, poses, instant, framing, ride) {
     const { w, h } = resize() ?? {}
     if (!w || !h) return
     if (arrival) {
@@ -533,25 +594,26 @@ export function createStudio(canvas) {
       sn = Math.sin(el),
       cs = Math.cos(el)
     const focus = follow >= 0 ? poses[follow] : null
-    const extension = cab.visible ? 1.66 : 0
-    const W = (plan.width + extension) * u + plan.depth * v
-    const H = sn * ((plan.width + extension) * v + plan.depth * u) + 3.47 * cs
-    // Keep the room clear of the floating toolbar without cropping close-ups.
-    const available = Math.max(h * 0.65, h - (w < 500 ? 82 : 67))
-    const margin = hillside ? (1 - smooth(zoom, 1, 1.8)) * (w < 540 ? 0.06 : 0.19) : 0
-    const half = (Math.max((W * 1.065 * h) / w, (H * 1.07 * h) / available) * (1 + margin)) / (2 * zoom)
-    const asp = w / h
+    const extension = 1.66 * cab.scale.y
+    const centre = 1.52 - 0.93 * sn
+    const lens = fitLens(
+      w / h,
+      az,
+      el,
+      (ride ? mix(plan.width, landing.next.width, ride) : plan.width) + extension,
+      ride ? mix(plan.depth, landing.next.depth, ride) : plan.depth,
+      3.36,
+      centre,
+      hillside && w > 540 ? 0.82 : 0.91,
+    )
+    const half = (lens.distance * lens.tangent) / zoom
     if (framing) offset.copy(framing.at)
     else if (focus) offset.set(focus.position[0], 1.05 - 0.16 * focus.sit, focus.position[1])
-    else offset.set(extension / 2, hillside ? 1.97 : 1.44, 0)
+    else offset.set(extension / 2, centre, 0)
     offset.addScaledVector(new T.Vector3(u, 0, -v), aim[0] * half)
     offset.addScaledVector(new T.Vector3(-v * sn, cs, -u * sn), aim[1] * half)
     target.lerp(offset, f)
-    camera.position.set(v * cs * 24, sn * 24, u * cs * 24).add(target)
-    camera.lookAt(target)
-    Object.assign(camera, { left: -half * asp, right: half * asp, top: half, bottom: -half })
-    camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
+    aimLens(camera, lens, target, zoom)
     first = false
   }
   function render({
@@ -569,6 +631,7 @@ export function createStudio(canvas) {
     occupied,
     speaker = -1,
     trip = 0,
+    destination,
     instant = false,
     quiet = false,
     director = false,
@@ -598,9 +661,21 @@ export function createStudio(canvas) {
           listen: state === 'read' ? 0.37 : 0,
         }
       })
-    cab.visible = trip !== 0
-    const elevation = trip * (frame.height || 0) * 1.46
-    cab.position.set(plan.lift[0], elevation, plan.lift[1])
+    const deploy = !trip
+      ? 0
+      : sequenceData.kind === 'lift'
+        ? smooth(t, 0, 0.86)
+        : sequenceData.kind === 'returnLift'
+          ? 1 - smooth(t, sequenceData.duration - 0.88, sequenceData.duration)
+          : 1
+    cab.visible = deploy > 0
+    cab.scale.setScalar(deploy)
+    const progress = destination ? frame.ride : 0
+    if (progress) prepareLift(destination)
+    const motion = progress ? ridePose(progress, trip, Math.min(level, destination.level)) : null
+    const dockX = progress ? mix(plan.lift[0], landing.next.lift[0], progress) : plan.lift[0]
+    cab.position.set(dockX, 0, plan.lift[1])
+    if (progress) frame.actors[sequenceData.ids[0]].position = [dockX, plan.lift[1]]
     for (let i = 0; i < actors.length; i++) {
       const pose = frame.actors[i],
         actor = actors[i]
@@ -614,11 +689,10 @@ export function createStudio(canvas) {
         }
       }
       footShade[i].visible = actor.root.visible
-      const elevator = i === sequenceData.ids[0] ? elevation : 0
-      actor.root.position.set(pose.position[0], elevator, pose.position[1])
+      actor.root.position.set(pose.position[0], 0, pose.position[1])
       actor.root.rotation.y = pose.yaw
-      actor.pose({ ...pose, time: now })
-      footShade[i].position.set(pose.position[0], 0.021 + elevator, pose.position[1])
+      actor.pose({ ...pose, time: trip ? ambientTime : now })
+      footShade[i].position.set(pose.position[0], 0.021, pose.position[1])
       if (!chairs[i]) continue
       chairs[i].position.set(pose.chair[0], 0, pose.chair[1])
       chairs[i].rotation.y = pose.swivel
@@ -654,7 +728,22 @@ export function createStudio(canvas) {
       )
       framing = { at, zoom: mix(1, Math.min(2.54, canvas.clientWidth / 325 + 1), factor) }
     }
-    adjustCamera(dt, frame.actors, instant, framing)
+    if (director && trip && framing) {
+      const riding =
+        progress || (plan.guest !== undefined && t < 1.8) || (sequenceData.kind === 'returnLift' && t < 1.8)
+      if (riding) {
+        const factor = progress ? 1 : 1 - smooth(t, 0, 1.8)
+        framing.at.lerp(new T.Vector3(dockX - 0.35, 1.04, plan.lift[1]), factor)
+        framing.zoom = mix(framing.zoom, Math.min(2.54, canvas.clientWidth / 325 + 1), factor)
+      }
+    }
+    adjustCamera(dt, frame.actors, instant, framing, progress)
+    if (trip) {
+      // Keep the car higher in frame after ascending, through the visit.
+      const offset = plan.guest !== undefined ? -trip * (1 - progress) : trip * progress
+      camera.position.y -= 0.67 * offset
+      camera.updateMatrixWorld()
+    }
     if (canopy) {
       // Project the line of sight onto the floor. Fade the crown only when
       // the trunk is closer to the camera and overlaps a visible character.
@@ -675,7 +764,7 @@ export function createStudio(canvas) {
         part.material.opacity = mix(1, i ? 0.016 : 0.084, 1 - Math.pow(1 - obscured, 2))
       }
     }
-    nook.update(now)
+    nook.update(trip ? ambientTime : now)
     ambience.shafts(sun, air, dusk)
     ambience.update({ time: ambientTime, dusk, season, weather, rain, quiet })
     exterior.update(
@@ -686,24 +775,72 @@ export function createStudio(canvas) {
       az,
       el,
       quiet,
-      hillside ? { camera, target, level } : null,
+      hillside
+        ? { camera, renderer, level: progress ? mix(level, destination.level, progress) : level, motion }
+        : null,
       air,
     )
+    // Render the two rooms independently under one moving cab. The
+    // passenger stays in the final pass and never dissolves with the floor.
+    const rider = sequenceData.ids[0]
+    if (motion) {
+      layers.prepare()
+      cab.visible = false
+      actors[rider].root.visible = footShade[rider].visible = false
+      floorRoot.position.y = motion.from
+      if (motion.outgoing > 0) layers.capture(false, scene, camera)
+      floorRoot.position.y = 0
+      floorRoot.visible = false
+      const { root, entry, seated } = landing
+      if (motion.incoming > 0) {
+        if (entry.room === room) root.add(room)
+        for (const actor of seated) actor.pose({ sit: 1, type: 1, time: ambientTime })
+        entry.structure.lighting(interiorLight)
+        entry.nook.update(ambientTime)
+        entry.ambience.shafts(sun, air, dusk)
+        entry.ambience.update({ time: ambientTime, dusk, season, weather, rain, quiet })
+        root.position.y = motion.to
+        scene.add(root)
+        layers.capture(true, scene, camera)
+        scene.remove(root)
+        if (entry.room === room) floorRoot.add(room)
+      }
+      cab.visible = actors[rider].root.visible = footShade[rider].visible = true
+      scene.add(actors[rider].root, footShade[rider])
+    }
     renderer.clear()
     renderer.render(exterior.scene, camera)
     renderer.clearDepth()
+    if (motion) layers.composite(motion)
     renderer.render(scene, camera)
+    if (motion) {
+      floorRoot.add(actors[rider].root, footShade[rider])
+      floorRoot.visible = true
+    }
     const labels = frame.actors.map((p, i) => {
       const v = new T.Vector3(
         p.position[0],
         (i % 2 ? 1.86 : 1.99) -
           0.35 * p.sit +
           (i === sequenceData.ids[0]
-            ? elevation + (trip && dist(p.position, plan.lift) < 0.8 ? 0.68 : 0)
-            : 0),
+            ? trip
+              ? 0.68 * (1 - smooth(dist(p.position, plan.lift), 0.45, 1.1))
+              : 0
+            : (motion?.from ?? 0)),
         p.position[1],
       ).project(camera)
-      return { left: ((1 + v.x) * width) / 2, top: ((1 - v.y) * height) / 2 }
+      return {
+        opacity:
+          i === rider
+            ? 1
+            : motion
+              ? motion.outgoing
+              : trip && sequenceData.kind !== 'lift'
+                ? smooth(t, 0, 0.45)
+                : 1,
+        left: ((1 + v.x) * width) / 2,
+        top: ((1 - v.y) * height) / 2,
+      }
     })
     return { ...frame, labels, zoom }
   }
@@ -715,7 +852,7 @@ export function createStudio(canvas) {
   function reset() {
     followActor(-1)
     desiredAz = 0.495
-    desiredEl = 0.51
+    desiredEl = 0.285
   }
   return {
     building,
@@ -734,6 +871,7 @@ export function createStudio(canvas) {
       return actors.map((_, i) => portraits[i === plan.seats.length ? plan.guest : (plan.castStart + i) % 6])
     },
     rebuild,
+    prepareLift,
     changeSeason,
     setStory,
     render,
@@ -751,7 +889,7 @@ export function createStudio(canvas) {
     },
     orbit(x, y) {
       desiredAz = T.MathUtils.clamp(desiredAz + x * 0.008, 0.07, 1.49)
-      desiredEl = T.MathUtils.clamp(desiredEl + y * 0.006, 0.038, Math.PI / 2 - 0.001)
+      desiredEl = T.MathUtils.clamp(desiredEl + y * 0.006, 0, Math.PI / 2 - 0.001)
     },
     pick(x, y) {
       const ray = new T.Raycaster()
@@ -762,7 +900,7 @@ export function createStudio(canvas) {
       )[0]
       if (!hit) return -1
       let node = hit.object
-      while (node.parent !== scene) node = node.parent
+      while (node.parent !== floorRoot) node = node.parent
       return actors.findIndex((a) => a.root === node)
     },
   }

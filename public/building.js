@@ -1,3 +1,4 @@
+import { fitLens, aimLens } from './lens.js'
 import * as T from './three.js'
 
 const step = 3.48
@@ -27,7 +28,7 @@ export function elevation(floors) {
 }
 
 export function createBuilding(renderer, portraits, dispose) {
-  const camera = new T.OrthographicCamera(-10, 10, 6, -6, 0.01, 260)
+  const camera = new T.PerspectiveCamera(45, 1, 0.1, 1200)
   const scene = new T.Scene()
   const sky = new T.HemisphereLight(0xfff9f5, 0xe4bcad, 1.8)
   const sun = new T.DirectionalLight(0xffebbf, 2.3)
@@ -65,6 +66,7 @@ export function createBuilding(renderer, portraits, dispose) {
   bounce.colorSpace = T.SRGBColorSpace
   bounce.userData.shared = true
   const hitMaterial = new T.MeshBasicMaterial({ visible: false })
+  let halfSpan = 1
   let key, model, layout, windows, az, el, zoom, offsetX, offsetY
   function reset() {
     az = 0.335
@@ -362,27 +364,12 @@ export function createBuilding(renderer, portraits, dispose) {
     const f = focus ? T.MathUtils.smoothstep(flight.progress, 0, 1) : 0
     const angle = az * (1 - 0.8 * f),
       tilt = el * (1 - 0.77 * f)
-    const u = Math.cos(angle),
-      v = Math.sin(angle),
-      s = Math.sin(tilt),
-      c = Math.cos(tilt)
-    const fit = Math.max(
-      ((w + 1.5) * u + (d + 1.5) * v) / aspect,
-      (h + 1.7) * c + ((w + 1.3) * v + (d + 1.3) * u) * s,
-    )
-    const span = T.MathUtils.lerp((fit * 1.23) / zoom, 4.15, f)
+    const u = Math.cos(angle)
+    const lens = fitLens(aspect, angle, tilt, w + 1.5, d + 1.5, h + 1.7, h * 0.5 + 1.13)
+    const fullHalf = lens.distance * lens.tangent
+    halfSpan = T.MathUtils.lerp(fullHalf / zoom, 2.075, f)
     if (focus) target.lerp(focus.hit.position, f)
-    camera.top = span / 2
-    camera.bottom = -camera.top
-    camera.right = aspect * camera.top
-    camera.left = -camera.right
-    camera.position
-      .copy(V(v * c, s, u * c))
-      .multiplyScalar(25 + h)
-      .add(target)
-    camera.lookAt(target)
-    camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
+    aimLens(camera, lens, target, fullHalf / halfSpan)
     sky.intensity = 1.85 - dusk * 0.89
     sun.intensity = (2.6 - dusk * 1.96) * (air?.direct ?? 1) * (1 - 0.82 * (air?.shade ?? 0))
     sky.color.set(0xfff9f5).lerp(new T.Color(0xb1c9f4), 0.57 * (air?.shade ?? 0))
@@ -417,8 +404,8 @@ export function createBuilding(renderer, portraits, dispose) {
       tilt,
       quiet,
       {
-        camera: { right: Math.min(camera.right, 14), top: Math.min(camera.right, 14) / aspect },
-        target: V(0, 1.44, 0),
+        camera,
+        renderer,
         level: 0,
       },
       air,
@@ -432,7 +419,11 @@ export function createBuilding(renderer, portraits, dispose) {
       return {
         left: ((1 + point.x) * W) / 2,
         top: ((1 - point.y) * H) / 2,
-        wide: tilt > 1.26 ? 0 : (span * u * W) / (2 * camera.right),
+        wide:
+          tilt > 1.26
+            ? 0
+            : (span * u * H * camera.zoom) /
+              (-2 * lens.tangent * anchor.clone().applyMatrix4(camera.matrixWorldInverse).z),
       }
     })
     return { labels, zoom }
@@ -451,10 +442,10 @@ export function createBuilding(renderer, portraits, dispose) {
     },
     orbit(dx, dy) {
       az = clamp(az + 0.006 * dx, 0.025, 1.08)
-      el = clamp(el + 0.005 * dy, 0.038, Math.PI / 2 - 0.001)
+      el = clamp(el + 0.005 * dy, 0, Math.PI / 2 - 0.001)
     },
     pan(dx, dy) {
-      const scale = (2 * camera.top) / renderer.domElement.clientHeight
+      const scale = (2 * halfSpan) / renderer.domElement.clientHeight
       offsetX = clamp(offsetX - dx * scale, -layout.width / 2, layout.width / 2)
       offsetY = clamp(offsetY + dy * scale, -layout.height / 2, layout.height / 2)
     },

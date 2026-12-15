@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { floorPlan } from '../public/blocking.js'
 import { outdoors } from '../public/garden.js'
-import { horizonAt } from '../public/vista.js'
+import { aimLens, fitLens } from '../public/lens.js'
 import { seaLevel } from '../public/inlet.js'
 import { terrainHeight } from '../public/hillside.js'
-import { MirroredRepeatWrapping } from '../public/three.js'
+import { PerspectiveCamera, Vector3 } from '../public/three.js'
 import { observe, signalRows } from '../public/core.js'
 import { fromHook } from '../observer/events.mjs'
 
@@ -73,74 +73,95 @@ test('both glazed sides fall away faster than the foreground across supported fo
     }
   }
 })
-test('the hillside shares a horizon, lowers the garden upstairs and restores the original cutaway', () => {
+
+test('the hillside and coast descend together upstairs and leave Studio glazing intact', () => {
   const { scene, update } = outdoors(floorPlan({ width: 17.6, depth: 12.6 }), 'Spring')
-  const camera = { right: 12, top: 9 }
-  const target = { x: 0, y: 1.44, z: 0 }
-  const render = (level, quiet = false) =>
-    update(7, 0.3, true, 990, 0.495, 0.51, quiet, { camera, target, level })
-  const sky = scene.getObjectByName('Alpine horizon')
+  const camera = new PerspectiveCamera()
+  const render = (level, quiet = false) => update(7, 0.3, true, 990, 0.495, 0.51, quiet, { camera, level })
   const lake = scene.getObjectByName('Lake panorama')
-  const mist = scene.getObjectByName('Valley mist')
-  assert.equal(sky.visible, false)
   render(0)
+  const sky = scene.getObjectByName('Daylight dome')
   const garden = scene.getObjectByName('Alpine headland')
+  const coast = scene.getObjectByName('Outer coast')
   const facade = scene.getObjectByName('Lower storey')
-  assert.ok(garden.visible && sky.visible && mist.visible && !lake.visible && !facade.visible)
-  const u = sky.material.uniforms
-  assert.equal(u.ridge.value.wrapS, MirroredRepeatWrapping)
-  assert.equal(u.tick.value, 7)
-  const frame = u.frame.value.clone()
-  assert.ok(frame.x > 0 && frame.y > 0)
-  for (const mesh of [garden, facade]) {
+  const sea = scene.getObjectByName('Tidal inlet')
+  const boat = scene.getObjectByName('Moored sloop')
+  assert.ok(garden.visible && coast.visible && sky.visible && !lake.visible && !facade.visible)
+  assert.equal(sea.material.uniforms.clock.value, 7)
+  assert.equal(coast.position.y, seaLevel)
+  assert.equal(sky.geometry.type, 'SphereGeometry')
+  assert.ok(coast.getObjectByName('Coastal ranges').geometry.attributes.position.count > 1000)
+  scene.traverse((mesh) => {
+    if (!mesh.geometry) return
     for (const attr of Object.values(mesh.geometry.attributes)) assert.ok(attr.array.every(Number.isFinite))
-    assert.ok(mesh.geometry.index.array.every((i) => i < mesh.geometry.attributes.position.count))
-  }
-  target.x = 2
+    if (mesh.geometry.index)
+      assert.ok(mesh.geometry.index.array.every((i) => i < mesh.geometry.attributes.position.count))
+  })
+  camera.position.set(2, 5, 20)
   render(2, true)
-  assert.ok(facade.visible && garden.position.y < 0 && u.frame.value.z > frame.z)
-  assert.equal(mist.material.uniforms.tick.value, 0)
+  assert.ok(facade.visible && garden.position.y < 0 && sky.position.equals(camera.position))
+  assert.equal(sea.material.uniforms.clock.value, 0)
+  assert.equal(sea.position.y, garden.position.y)
+  assert.equal(coast.position.y, seaLevel + garden.position.y)
   update(10, 0, true, 600, 0.5, 0.52)
-  assert.ok(lake.visible && !sky.visible && !garden.visible && !facade.visible && !mist.visible)
+  assert.ok(
+    lake.visible &&
+      !sky.visible &&
+      !garden.visible &&
+      !facade.visible &&
+      !coast.visible &&
+      !boat.visible &&
+      !sea.visible,
+  )
   render(0)
   assert.equal(scene.getObjectByName('Alpine headland'), garden)
   assert.equal(garden.position.y + 0, 0)
-})
-
-test('pitch raises the horizon out of frame while the shore and sky stay registered', () => {
-  const { scene, update } = outdoors(floorPlan({ width: 12.6, depth: 10.4 }), 'Summer', 'cascadia')
-  const view = { camera: { right: 9, top: 7 }, target: { x: 0, y: 1.44, z: 0 }, level: 0 }
-  const draw = (angle, quiet = false) =>
-    update(13, 0.1, true, 660, 0.495, angle, quiet, view, { region: 'cascadia', fog: 0.1 })
-  const sky = scene.getObjectByName('Alpine horizon')
-  let previous = 0
-  for (const pitch of [0.038, 0.24, 0.51, 0.68, 0.8, 0.97, 1.57]) {
-    draw(pitch)
-    const { y, w } = sky.material.uniforms.crop.value
-    const screenHorizon = 0.5 + (0.51 - w) / y
-    assert.ok(screenHorizon > previous || previous > 1)
-    assert.ok(Math.abs(screenHorizon - horizonAt(pitch)) < 1e-6)
-    previous = screenHorizon
-  }
-  assert.ok(horizonAt(0.038) < 0.31 && horizonAt(0.51) > 0.63 && horizonAt(0.8) > 1)
-  assert.equal(sky.visible, false)
-  assert.equal(scene.getObjectByName('Valley mist').visible, false)
-  const sea = scene.getObjectByName('Tidal inlet')
-  const boat = scene.getObjectByName('Moored sloop')
-  const hillside = scene.getObjectByName('Alpine headland')
-  assert.ok(sea.visible && boat.visible && hillside.visible)
   const positions = sea.geometry.attributes.position
   let land = false,
     water = false
   for (let i = 0; i < positions.count; i++) {
     land ||= positions.getY(i) > seaLevel
     water ||= positions.getY(i) < seaLevel
-    assert.equal(positions.getY(i), hillside.geometry.attributes.position.getY(i))
+    assert.equal(positions.getY(i), garden.geometry.attributes.position.getY(i))
   }
   assert.ok(land && water)
-  draw(0.51, true)
-  assert.equal(sea.material.uniforms.clock.value, 0)
-  assert.equal(sky.visible, true)
-  update(5, 0, true, 740, 0.5, 0.51)
-  assert.ok(!sea.visible && !boat.visible && !hillside.visible)
+})
+
+test('level sight lines meet mid-frame, while tilting down clears the skyline and keeps the room in frame', () => {
+  const camera = new PerspectiveCamera(45, 1, 0.1, 1200)
+  for (const aspect of [0.55, 1.28, 2.15])
+    for (const az of [0.07, 0.495, 1.49]) {
+      let previous = -1
+      for (const tilt of [0, 0.21, 0.47, 0.785, 1.57]) {
+        const centre = 1.52 - 0.93 * Math.sin(tilt)
+        const lens = fitLens(aspect, az, tilt, 12.6, 10.4, 3.36, centre)
+        aimLens(camera, lens, new Vector3(0, centre, 0), 1)
+        for (const x of [-6.3, 6.3])
+          for (const y of [0, 3.36])
+            for (const z of [-5.2, 5.2]) {
+              const corner = new Vector3(x, y, z).project(camera)
+              assert.ok(Math.abs(corner.x) <= 0.821 && Math.abs(corner.y) <= 0.771)
+            }
+        const horizon = new Vector3(-500 * Math.sin(az), camera.position.y, -500 * Math.cos(az)).project(
+          camera,
+        )
+        if (tilt === 0) {
+          assert.ok(Math.abs(horizon.y) < 1e-6)
+          assert.ok(new Vector3(0, 0, 0).project(camera).y < horizon.y)
+        }
+        assert.ok(horizon.y > previous)
+        if (tilt >= 0.785) assert.ok(horizon.y > 1)
+        previous = horizon.y
+      }
+    }
+})
+
+test('camera motion gives nearby coast more parallax than distant peaks', () => {
+  const camera = new PerspectiveCamera()
+  const shifts = [0, 1].map((x) => {
+    aimLens(camera, fitLens(1.28, 0, 0, 12.6, 10.4, 3.36, 1.52), new Vector3(x, 1.52, 0), 1)
+    return [12, 52, 210].map((distance) => new Vector3(0, 0, -distance).project(camera).x)
+  })
+  const [near, island, ridge] = shifts[0].map((v, i) => v - shifts[1][i])
+  assert.ok(near > island && island > ridge && ridge > 0)
 })

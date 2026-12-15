@@ -1,5 +1,5 @@
 import { inlet, seaLevel } from './inlet.js'
-import { horizonAt } from './vista.js'
+import { sunlight } from './climate.js'
 import * as T from './three.js'
 import { RoundedBoxGeometry } from './merge.js'
 
@@ -7,8 +7,6 @@ const { sin, cos, PI, exp, max, min } = Math
 const vertexShader = `
   varying vec3 world;
   varying vec3 shade;
-  varying float waterY;
-  uniform float tide;
   uniform float gold, dusk, transmission;
   uniform vec3 lightDir;
   void main(){
@@ -23,33 +21,21 @@ const vertexShader = `
     if(color.r>1.5) shade=vec3(1.6,.86,.32);
     if(color.b>1.5) shade=mix(vec3(.39,.57,.59),vec3(1.,.52,.19),gold*.29+dusk*.62);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-    waterY=.5+.5*(projectionMatrix*modelViewMatrix*vec4(position.x,tide,position.z,1.)).y;
   }
 `
 const fragmentShader = `
  varying vec3 world;
  varying vec3 shade;
- varying float waterY;
- uniform float dusk, gold, aerial, vapour, horizon;
- uniform vec2 halfSlab;
+ uniform float dusk, gold, vapour, coverage;
  void main(){
    float distanceFog=smoothstep(10.,29.,length(world.xz));
    float low=smoothstep(.65,6.,-world.y);
    vec3 mist=mix(vec3(.86,.93,1.),vec3(1.,.78,.63),gold);
    mist=mix(mist,vec3(.32,.31,.50),dusk);
-   // Fade an entire headland according to the projected height of its
-   // waterline. Peaks can extend above the horizon without being cut off.
-   float rim=length(max(vec2(0.),abs(world.xz)-halfSlab));
-   float farLand=smoothstep(horizon-.175,horizon-.028,waterY)*(1.-aerial);
-   float edge=max(farLand,smoothstep(7.5+10.*aerial,14.+15.*aerial,rim)*(1.-aerial));
-   float lowAngle=1.-smoothstep(.28,.51,horizon);
-   float foreground=dot(normalize(cameraPosition.xz+vec2(.0001)),world.xz);
-   float closeBank=lowAngle*smoothstep(1.,5.7,rim)*smoothstep(3.,8.,foreground);
-   float alpha=(1.-edge)*(1.-closeBank);
-   if(alpha<.003)discard;
-   float haze=mix(.035+distanceFog*.22+low*(.13+vapour*.24),
-     .018+low*(.055+.16*vapour)+smoothstep(10.,40.,rim)*.24,aerial);
-   gl_FragColor=vec4(mix(shade,mist,mix(haze,.76,max(edge,closeBank))),alpha);
+   float range=distance(world,cameraPosition);
+   float fog=smoothstep(14.,112.,range);
+   float haze=.015+low*(.05+.17*vapour)+distanceFog*.14+fog*(.56+.21*vapour);
+   gl_FragColor=vec4(mix(shade,mist,min(.96,haze)),coverage);
    #include <colorspace_fragment>
  }
 `
@@ -65,6 +51,8 @@ export function terrainHeight(x, z, w, d) {
     0.24 * sin(0.94 * x + 0.51 * z) + 0.13 * cos(z * 1.72 - x * 0.84) + 0.065 * sin(2.4 * x + z * 2.1)
   return -0.58 - 0.095 * radius - 0.115 * radius * radius - 0.9 * cliff + min(1, radius * 0.72) * ripple
 }
+export const floorRise = (level) => 2.87 * (1 - exp(-level * 0.72))
+
 export function headland(scene, plan, season, region) {
   const pacific = region === 'sandiego' && season !== 'Winter'
   const w = plan.width / 2,
@@ -202,7 +190,7 @@ export function headland(scene, plan, season, region) {
   const border = 68
   const grid = (i, count, half) => {
     const edge = half + 5
-    const outer = (n) => 0.245 * min(n, 40) + max(0, n - 40) * 1.18
+    const outer = (n) => 0.245 * min(n, 40) + max(0, n - 40) * 1.18 + 0.47 * max(0, n - 59) ** 3
     if (i < border) return -edge - outer(border - i)
     if (i > count - border) return edge + outer(i - count + border)
     return edge * ((2 * (i - border)) / (count - 2 * border) - 1)
@@ -437,15 +425,13 @@ export function headland(scene, plan, season, region) {
   }
   const uniforms = {
     clock: { value: 0 },
-    horizon: { value: 0 },
+    coverage: { value: 1 },
     tide: { value: seaLevel },
-    aerial: { value: 0 },
     vapour: { value: 0 },
     transmission: { value: 1 },
     dusk: { value: 0 },
     gold: { value: 0 },
     lightDir: { value: vec(0, 1, 0) },
-    halfSlab: { value: new T.Vector2(w, d) },
   }
   const mat = new T.ShaderMaterial({
     vertexShader,
@@ -600,7 +586,18 @@ export function headland(scene, plan, season, region) {
       if (!pacific && k % 2 === 0) {
         for (let layer = 0; layer < 4; layer++) {
           const r = size * (1 - 0.17 * layer)
-          const cone = new T.ConeGeometry(r, 1.62 * r, 11)
+          const cone = new T.LatheGeometry(
+            [
+              [0.03, -0.66],
+              [0.78, -0.67],
+              [0.94, -0.58],
+              [0.91, -0.48],
+              [0.5, 0.1],
+              [0.13, 0.83],
+              [0, 0.89],
+            ].map(([x, y]) => new T.Vector2(x * r, y * r)),
+            10,
+          )
           add(
             cone.translate(x, y + size * (0.69 + 0.65 * layer), z),
             color(pine).multiplyScalar(0.66 + 0.18 * layer),
@@ -679,24 +676,25 @@ export function headland(scene, plan, season, region) {
     for (const y of [-0.03, -0.24, -0.81, -0.97]) facade(0, y, 2 * span - 0.09, 0.038, 0.025, 0x9e886e)
   }
   const below = flush('Lower storey')
-  return (enabled, dusk, minutes, level = 0, air, el = 0.51, clock = 0) => {
-    uniforms.horizon.value = horizonAt(el, level)
+  const coverage = { value: 1 }
+  below.material = mat.clone()
+  below.material.uniforms = { ...uniforms, coverage }
+  return (enabled, dusk, minutes, level = 0, air, clock = 0, motion) => {
     uniforms.clock.value = clock
-    uniforms.aerial.value = T.MathUtils.smoothstep(el, 0.53, 0.96)
     uniforms.vapour.value = air?.fog ?? 0
     boat.visible = forest.visible = sea.visible = enabled
     mesh.visible = enabled
-    below.visible = enabled && level > 0
+    coverage.value = motion?.coverage ?? 1
+    below.visible = enabled && level > 0 && coverage.value > 0
     if (!enabled) return
-    const rise = 2.87 * (1 - exp(-level * 0.72))
+    const rise = floorRise(level)
     sea.position.y = forest.position.y = mesh.position.y = -rise
     boat.position.set(-w - 5.5, -rise + 0.024 * sin(clock * 1.38), -1.7 + 0.32 * sin(clock * 0.25))
     boat.rotation.y = -0.67 + 0.125 * sin(clock * 0.34)
-    below.position.y = -0.225
-    below.scale.y = rise || 1
-    const t = T.MathUtils.clamp((minutes - 480) / 520, 0, 1),
-      a = -1.35 + t * 2.62
-    uniforms.lightDir.value.set(sin(a), 0.38 + sin(PI * t), -cos(a)).normalize()
+    const top = motion?.base ?? 0
+    below.position.y = top - 0.225
+    below.scale.y = max(0.001, rise + top)
+    sunlight(uniforms.lightDir.value, minutes)
     uniforms.gold.value = max(
       T.MathUtils.smoothstep(minutes, 810, 980),
       0.56 * (1 - T.MathUtils.smoothstep(minutes, 480, 610)),

@@ -1,7 +1,7 @@
 import { locations, skies, climate, passingLight } from './climate.js'
 import { profile } from './profile.js'
 import { buildOffice, transitions, recap, combine, exchange } from './work.js'
-import { dimensions, capacityOf, zones, zoneNames, sampleRoles } from './architect.js'
+import { rideSeconds, dimensions, capacityOf, zones, zoneNames, sampleRoles } from './architect.js'
 import icons from './icons.js'
 import { timeLabel, currentSeason, activity, hosts, observe, signalRows } from './core.js'
 import { dist } from './blocking.js'
@@ -360,12 +360,22 @@ function persist(settings) {
       updatePanel()
     })
 }
+// Keep one stable hillside around the building even when the two rooms
+// have slightly different widths. Studio window masks use the exact walls.
+function footprint(plan) {
+  if (options.setting === 'studio') return plan
+  return {
+    floor: 0,
+    width: Math.max(...office.floors.map((f) => f.plan.width)),
+    depth: Math.max(...office.floors.map((f) => f.plan.depth)),
+  }
+}
 function rebuild(reset = false) {
   pair = floor().people
   const plan = floor().plan
   const key = JSON.stringify(plan)
   if (roomKey !== key) {
-    engine.rebuild(plan, air.ground, air.region)
+    engine.rebuild(plan, air.ground, air.region, footprint(plan))
     roomKey = key
     reset = true
   }
@@ -408,13 +418,14 @@ function changeFloor(n, touring = false) {
       { duration: 420, easing: 'ease-out' },
     )
 }
-function changeStory(id, run = options.motion, first = 0, second = 1) {
+function changeStory(id, run = options.motion, first = 0, second = 1, docked = false) {
   kind = id
-  engine.setStory(kind, first, second)
+  engine.setStory(liveReplay?.returning ? 'returnLift' : kind, first, second)
   t = 0
   playing = run
   const following = director
-  camera(-1)
+  if (!docked) camera(-1)
+  else if (person >= 0) camera(first)
   direct(following && !isFeed())
   dirty = true
   updatePanel()
@@ -443,7 +454,7 @@ function environment() {
   const time = minutes(),
     s = season()
   refreshClimate()
-  engine.changeSeason(air.ground, air.region)
+  engine.changeSeason(air.ground, air.region, footprint(floor().plan))
   label('#place', locations[air.region])
   $('#light').title = locations[air.region] + ' · ' + air.condition + ' · ' + s
   if ($('#forecast')) label('#forecast', air.condition)
@@ -611,23 +622,47 @@ function replayLink(connection) {
   }
   liveReplay = { ...connection, home, trip: Math.sign(b.level - a.level) }
   changeStory('lift', true, a.index, a.index === 0 ? 1 : 0)
+  const guest = (floor(a.level).plan.castStart + a.index) % 6
+  prepareDestination({
+    plan: { ...floor(b.level).plan, guest },
+    people: floor(b.level).people,
+    level: b.level,
+  })
 }
-function arrive() {
-  const { a, b } = liveReplay
+function prepareDestination(destination) {
+  liveReplay.destination = destination
+  // Warm the room on the approach. A seek straight into the ride also
+  // prepares it synchronously if this idle slot has not happened yet.
+  const warm = () => {
+    if (liveReplay?.destination === destination) engine.prepareLift(destination)
+  }
+  if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 750 })
+  else setTimeout(warm, 40)
+}
+function arrive(remaining) {
+  const { a, b, destination } = liveReplay
   const guest = pair[a.index]
-  const look = (floor().plan.castStart + a.index) % 6
-  level = b.level
-  pair = [...floor().people, guest]
-  roomKey = null
-  engine.rebuild({ ...floor().plan, guest: look }, air.ground, air.region)
-  changeStory(liveReplay.kind, true, pair.length - 1, b.index)
-  $('#stage').animate(
-    [
-      { opacity: 0, transform: 'translateY(' + liveReplay.trip * 35 + 'px)' },
-      { opacity: 1, transform: 'translateY(0)' },
-    ],
-    { duration: 460, easing: 'ease-out' },
-  )
+  level = destination.level
+  const plan = destination.plan
+  engine.rebuild(plan, air.ground, air.region, footprint(plan))
+  roomKey = plan.guest === undefined ? JSON.stringify(plan) : null
+  if (plan.guest !== undefined) {
+    pair = [...destination.people, guest]
+    changeStory(liveReplay.kind, true, pair.length - 1, b.index, true)
+    liveReplay.trip *= -1
+    prepareDestination({
+      plan: floor(a.level).plan,
+      people: floor(a.level).people,
+      level: a.level,
+      away: a.index,
+    })
+  } else {
+    pair = destination.people
+    liveReplay.returning = true
+    liveReplay.destination = null
+    changeStory('lift', true, a.index, a.index === 0 ? 1 : 0, true)
+  }
+  t = remaining
 }
 function exampleTrip() {
   const a = floor().people[0],
@@ -840,12 +875,12 @@ function draw(wall) {
   }
   if (wall > settle && (modal.open || !(feed ? options.motion : playing)) && !dirty) return
   const active = playing && !feed && !modal.open
-  const { duration } = engine.sequence
+  let { duration } = engine.sequence
   if (active) {
     t += dt * speed
-    if (kind === 'lift' && liveReplay && t >= duration) {
-      arrive()
-      return
+    if (liveReplay?.destination && t >= duration) {
+      arrive(t - duration)
+      duration = engine.sequence.duration
     }
     if (t >= duration) {
       if (liveReplay) {
@@ -868,6 +903,7 @@ function draw(wall) {
     ambientTime: elapsed,
     minutes: minutes(),
     trip: liveReplay?.trip ?? 0,
+    destination: liveReplay?.destination,
     observed: feed ? pair.map((p) => p?.type) : null,
     speaker: standup?.rows[standup.index]?.index,
     occupied: pair,
@@ -882,7 +918,7 @@ function draw(wall) {
   })
   const tags = $$('#labels .label')
   const placed = []
-  result.labels.forEach(({ left, top }, i) => {
+  result.labels.forEach(({ left, top, opacity }, i) => {
     const tag = tags[i]
     if (!pair[i]) return
     while (
@@ -891,7 +927,9 @@ function draw(wall) {
       )
     )
       top -= 26
-    placed.push([left, top])
+    if (opacity > 0.15) placed.push([left, top])
+    tag.style.opacity = String(opacity)
+    tag.style.pointerEvents = opacity < 0.2 ? 'none' : ''
     tag.style.transform = `translate(${left.toFixed(1)}px,${top.toFixed(1)}px) translate(-50%,-100%)`
     if (!$('#state' + i)) return
     const actor = result.actors[i]
@@ -920,7 +958,11 @@ function draw(wall) {
     const caption = ['At the desks', 'On the way', captions[kind], 'Heading back', 'At the desks'][
       result.stage
     ]
-    label('#phase', caption)
+    const docked = liveReplay?.trip && kind !== 'lift' && t < 1.8
+    label(
+      '#phase',
+      liveReplay?.destination && t >= duration - rideSeconds ? captions.lift : docked ? 'Arriving' : caption,
+    )
     label('#timer', fmt(t) + ' / ' + fmt(duration))
   }
   label('#percent', Math.round(result.zoom * 100) + '%')
@@ -1099,7 +1141,7 @@ function atmosphere() {
 function refreshClimate() {
   air = climate({ region: options.region, sky: options.sky, minutes: minutes(), season: season() })
   const current = air.region
-  if (current === 'alpine') return
+  if (current === 'alpine' || options.setting !== 'studio') return
   if (!views.has(current)) {
     views.set(current, null)
     engine
@@ -1294,7 +1336,7 @@ function handleAction(id) {
       tour()
       break
     case 'play':
-      if (t >= seq.duration) t = 0
+      if (t >= seq.duration && !liveReplay?.trip) t = 0
       playing = !playing
       break
     case 'replay':
