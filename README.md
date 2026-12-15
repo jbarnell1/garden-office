@@ -99,7 +99,7 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | [Plan ahead](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/PLAN-AHEAD.md) | Working draft for return standups, character details and host integrations |
 | [Connecting a project](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CONNECT.md) | Hook setup, compatibility, retention and removal |
 | [3D terminal shortcuts](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/RETURN.md) | Returning to a Windows Terminal window or tmux pane |
-| [3D desk notes](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/STATUS.md) | Reported checks, review stages and voluntary handoffs |
+| [3D desk notes](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/STATUS.md) | Board seats, shared notes, reported checks and handoffs |
 | [Codex Desktop](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CODEX.md) | Recent chats, hook checks by worktree, shared usage and desktop shortcuts |
 | [Claude Code usage](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/USAGE.md) | Optional context and shared five-hour limit readings |
 | [Desktop app](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/DESKTOP.md) | Switch between projects and catch up on your return in the optional Electron shell |
