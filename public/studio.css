@@ -1120,15 +1120,6 @@ summary {
     grid-column: 1 / -1;
   }
 }
-#daily {
-  width: auto;
-  background: var(--white);
-  color: var(--ink);
-  font: inherit;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 5px 8px;
-}
 main[data-setting='hillside'] .hint {
   color: var(--ink);
   background: #fffefad9;

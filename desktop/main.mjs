@@ -23,17 +23,23 @@ let requestedGlass = true
 function applyGlass() {
   const win = active?.win
   if (!win || win.isDestroyed() || !isMac) return false
-  const on = glassEnabled(process.platform, requestedGlass, nativeTheme.prefersReducedTransparency)
+  const reduced = nativeTheme.prefersReducedTransparency
+  const on = glassEnabled(process.platform, requestedGlass, reduced)
+  const item = Menu.getApplicationMenu()?.getMenuItemById('glass')
+  if (item) {
+    item.checked = on
+    item.enabled = !reduced
+  }
   win.setVibrancy(on ? 'sidebar' : null)
   win.setBackgroundColor(on ? '#00000000' : '#faf8f2')
-  win.webContents.send('garden:material', on)
+  win.webContents.send('garden:material', on, requestedGlass, !!reduced)
   return on
 }
 
 function setGlass(enabled) {
+  if (!isMac || !active) return false
   requestedGlass = enabled === true
-  const item = Menu.getApplicationMenu()?.getMenuItemById('glass')
-  if (item) item.checked = requestedGlass
+  active.saveGlass(requestedGlass).catch(() => console.warn('Could not save the window material.'))
   return applyGlass()
 }
 
@@ -121,6 +127,7 @@ async function openProject(options, folder) {
   if (quitting) return closeServer(server)
   let win
   try {
+    const glass = isMac ? await server.readGlass() : false
     const allows = launchPolicy(server.url)
     const bounds = active?.win.getBounds() ?? { width: 1400, height: 920 }
     win = new BrowserWindow({
@@ -161,7 +168,8 @@ async function openProject(options, folder) {
     if (quitting || win.isDestroyed()) return
     const previous = active?.win
     if (folder) projects.visit(folder)
-    active = { win, allows, resolveChat: server.resolveChat }
+    active = { win, allows, resolveChat: server.resolveChat, saveGlass: server.saveGlass }
+    requestedGlass = glass
     applyGlass()
     win.show()
     previous?.destroy()

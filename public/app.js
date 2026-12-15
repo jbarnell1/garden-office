@@ -1034,7 +1034,14 @@ function animate() {
   }
 }
 document.querySelectorAll('[data-icon]').forEach((b) => (b.innerHTML = icon(b.dataset.icon, 19)))
-if (window.gardenDesktop && prefs.glass === false) window.gardenDesktop.setGlass(false)
+if (window.gardenDesktop?.platform === 'darwin') {
+  const materialChanged = () => {
+    const requested = document.documentElement.dataset.requestedGlass
+    if (requested !== undefined) prefs.glass = requested === 'true'
+  }
+  window.addEventListener('garden-material-change', materialChanged)
+  materialChanged()
+}
 render()
 illuminate()
 if (!project.hosted) poll()

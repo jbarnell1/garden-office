@@ -1,0 +1,66 @@
+import { esc, icon, check } from './studio-ui.js'
+
+export function displayControls(options, { mac, simulation }) {
+  const time = (field) => `<input type="time" id="${field}" value="${esc(options[field] ?? '')}">`
+  const sounds = simulation
+    ? ''
+    : `<details class="sounds">
+    <summary>Local session sounds</summary>
+    ${check('requests', 'Chime for new requests', options.requests)}
+    ${check('stops', 'Chime when a turn stops', options.stops)}
+    <div class="between"><b>Quiet hours</b><button data-clear="hours">Clear hours</button></div>
+    <div class="quietTimes">
+      <label>From ${time('quietStart')}</label>
+      <label>Until ${time('quietEnd')}</label>
+    </div>
+    <small>Chimes play only while the office is visible.</small>
+  </details>`
+  return `<section id="displayOptions">
+    ${check('motion', 'Ambient motion and camera easing', options.motion)}
+    <small id="motionReason" hidden>Off while your system reduces motion.</small>
+    ${mac ? check('edges', 'Translucent edges', false) + '<small id="edgeReason" hidden>Off while macOS reduces transparency.</small>' : ''}
+    ${check('weather', 'Seasonal particles and birds', options.weather)}
+    ${check('illustrate', 'Illustrate local events and breaks', options.illustrate)}
+    ${check('tags', 'Name tags', options.tags)}
+    ${check('loop', 'Loop example scenes', options.loop)}
+    ${sounds}
+    <div class="dailyTime">
+      <label class="formrow" for="daily">Daily standup</label>
+      ${time('daily')}
+      <button title="Clear daily standup" aria-label="Clear daily standup" data-clear="daily">${icon('x', 16)}</button>
+    </div>
+    <small>Uses local time. Plays once while the office is visible and no request is waiting.</small>
+  </section>`
+}
+
+export function syncDisplayControls(reduced) {
+  const root = document.getElementById('displayOptions')
+  if (!root) return
+  const find = (selector) => root.querySelector(selector)
+  find('#motion').disabled = reduced
+  find('#motionReason').hidden = !reduced
+  if (find('#edges')) {
+    const material = document.documentElement.dataset
+    find('#edges').checked = material.glass === 'true'
+    find('#edges').disabled = material.reducedTransparency === 'true'
+    find('#edgeReason').hidden = !find('#edges').disabled
+  }
+  function update() {
+    find('[data-clear=daily]').disabled = !find('#daily').value
+    const hours = find('[data-clear=hours]')
+    if (hours) hours.disabled = !find('#quietStart').value && !find('#quietEnd').value
+  }
+  root.onclick = (event) => {
+    const target = event.target.closest('button')?.dataset.clear
+    if (!target) return
+    const fields = target === 'daily' ? ['daily'] : ['quietStart', 'quietEnd']
+    for (const field of fields) {
+      const input = find('#' + field)
+      input.value = ''
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    find('#' + fields[0]).focus()
+  }
+  root.oninput = update
+  update()
+}

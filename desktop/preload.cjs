@@ -11,6 +11,10 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
   returnChat: (session) => ipcRenderer.invoke('garden:return-chat', session),
 })
 
-ipcRenderer.on('garden:material', (_event, enabled) => {
-  document.documentElement.dataset.glass = String(enabled)
+ipcRenderer.on('garden:material', (_event, enabled, requested, reduced) => {
+  const state = document.documentElement.dataset
+  state.glass = String(enabled)
+  state.requestedGlass = String(requested)
+  state.reducedTransparency = String(reduced)
+  window.dispatchEvent(new Event('garden-material-change'))
 })

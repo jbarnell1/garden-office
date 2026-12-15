@@ -178,10 +178,15 @@ export async function startServer({ projectPath, port = 0, rehearsal, codex, nat
         if (!['request', 'reply'].includes(input.kind)) return send(400, 'Choose a request or reply.')
         return json(await publishUpdate(root, input, { enabled }))
       }
+      if (file === 'api/display') {
+        if (!allows('preferences')) return send(403, 'Denied')
+        await prefs.save(await jsonBody(req, 1024), 'display')
+        return json({ saved: true })
+      }
       if (file === 'api/preferences' || file === 'api/studio') {
         if (req.method === 'GET') return json(await prefs.load())
         if (!allows('preferences')) return send(403, 'Denied')
-        await prefs.save(await jsonBody(req, 131072), file === 'api/studio')
+        await prefs.save(await jsonBody(req, 131072), file === 'api/studio' ? 'studio' : 'preferences')
         return json({ saved: true })
       }
       if (file === 'api/clear' && allows('clear')) {
@@ -238,9 +243,14 @@ export async function startServer({ projectPath, port = 0, rehearsal, codex, nat
   return {
     url: 'http://127.0.0.1:' + server.address().port + prefix,
     ...(reader && native && { resolveChat: reader.link }),
-    close: () => {
+    ...(native && {
+      readGlass: async () => (await prefs.load()).glass !== false,
+      saveGlass: (on) => prefs.save(on, 'glass'),
+    }),
+    close: async () => {
       reader?.close()
-      return new Promise((done) => server.close(done))
+      await new Promise((done) => server.close(done))
+      await prefs.flush()
     },
   }
 }

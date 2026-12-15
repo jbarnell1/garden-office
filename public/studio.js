@@ -1,3 +1,5 @@
+import { displayControls, syncDisplayControls } from './display-controls.js'
+import { displayPrefs, localDay, motionEnabled } from './display.js'
 import { bindProjects } from './projects.js'
 import { floorCards } from './miniature.js'
 import { createDirectory } from './directory.js'
@@ -13,7 +15,7 @@ import { locations, skies, climate, passingLight } from './climate.js'
 import { profile, relatedDesks } from './profile.js'
 import { buildOffice, transitions, recap, combine, exchange } from './work.js'
 import { rideSeconds, zoneNames } from './architect.js'
-import { esc, icon, secondary, range, display, check } from './studio-ui.js'
+import { esc, icon, secondary, range, display } from './studio-ui.js'
 import { bindPeek, usageText } from './peek.js'
 import { watchAbsence } from './arrival.js'
 import { historyPanel } from './history-search.js'
@@ -56,6 +58,8 @@ const captions = {
   brief: 'Briefing',
   deliver: 'Handing over',
 }
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+let preferredMotion = true
 const defaults = {
   minute: null,
   season: 'Auto',
@@ -70,7 +74,7 @@ const defaults = {
   sky: 'auto',
   loop: true,
   illustrate: true,
-  motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  motion: true,
 }
 const modal = $('#sheet'),
   canvas = $('#scene')
@@ -354,11 +358,16 @@ function refreshFloors() {
   list.lastCards = cards
   if (focused) list.children[Math.min(+focused, list.children.length - 1)]?.focus({ preventScroll: true })
 }
-function remember() {
+function remember(field) {
+  const saved = { ...options, motion: preferredMotion }
   try {
-    localStorage.setItem(storeKey, JSON.stringify(options))
+    localStorage.setItem(storeKey, JSON.stringify(saved))
   } catch {}
+  if (!field || project.simulation) return
+  const patch = displayPrefs({ [field]: saved[field] })
+  if (Object.hasOwn(patch, field)) savePreferences('display', patch, 'Display settings')
 }
+
 function persist(settings) {
   if (!local) {
     options.example = settings
@@ -367,18 +376,23 @@ function persist(settings) {
   }
   if (JSON.stringify(settings) === JSON.stringify(prefs.studio)) return
   prefs.studio = settings
+  savePreferences('studio', settings, 'Layout')
+}
+
+function savePreferences(section, data, label) {
+  const body = JSON.stringify(data)
   saveQueue = saveQueue
     .then(async () => {
-      const r = await request('api/studio', {
+      const r = await request('api/' + section, {
         method: 'POST',
         headers: { 'X-Garden': 'preferences', 'Content-Type': 'application/json' },
-        body: JSON.stringify(settings),
+        body,
         keepalive: true,
       })
       if (!r.ok) throw Error()
     })
     .catch(() => {
-      notice = 'Layout could not be saved.'
+      notice = label + ' could not be saved.'
       updatePanel()
     })
 }
@@ -1309,31 +1323,30 @@ function light() {
   )
 }
 
+function applyMotion() {
+  options.motion = motionEnabled(preferredMotion, reducedMotion.matches)
+  if (!options.motion) {
+    playing = false
+    pending = []
+    if (standup) standup.paused = true
+    if (liveReplay) resume()
+    direct(false)
+  }
+  dirty = true
+  updatePanel()
+  if ($('#motion')) $('#motion').checked = options.motion
+  syncDisplayControls(reducedMotion.matches)
+}
+
 function more() {
   sheet(
     'Motion and display',
-    check('motion', 'Ambient motion and camera easing', options.motion) +
-      check('weather', 'Seasonal particles and birds', options.weather) +
-      check('illustrate', 'Illustrate local events and breaks', options.illustrate) +
-      check('tags', 'Name tags', options.tags) +
-      check('loop', 'Loop example scenes', options.loop) +
-      (!project.simulation
-        ? '<details class="sounds"><summary>Local session sounds</summary>' +
-          check('requests', 'Chime for new requests', options.requests) +
-          check('stops', 'Chime when a turn stops', options.stops) +
-          '<label class="formrow">Quiet from<input type="time" id="quietStart" value="' +
-          esc(options.quietStart) +
-          '"></label>' +
-          '<label class="formrow">Until<input type="time" id="quietEnd" value="' +
-          esc(options.quietEnd) +
-          '"></label>' +
-          '<small>Only while the local office is visible. Clear either time to disable quiet hours.</small></details>'
-        : '') +
-      '<label class="formrow">Daily standup<input type="time" id="daily" value="' +
-      esc(options.daily ?? '') +
-      '"></label><small>Plays once at local time while this project is visible and free of requests. Clear the time to turn it off.</small>' +
-      done,
+    displayControls(options, {
+      mac: window.gardenDesktop?.platform === 'darwin',
+      simulation: project.simulation,
+    }) + done,
   )
+  syncDisplayControls(reducedMotion.matches)
 }
 
 let historyLog = [],
@@ -1644,7 +1657,7 @@ function handleAction(id) {
       break
     case 'tags':
       options.tags = !options.tags
-      remember()
+      remember('tags')
       updatePanel()
       break
     case 'director': {
@@ -1769,14 +1782,12 @@ function bind() {
     if (data.clip === 'lift') exampleTrip()
     else if (data.clip) changeStory(data.clip, true)
     if (data.act) handleAction(data.act)
-    if (data.region || data.sky || data.season || data.minute || data.setting) {
-      if (data.region) options.region = data.region
-      else if (data.sky) options.sky = data.sky
-      else if (data.setting) options.setting = data.setting
-      else if (data.season) options.season = data.season
-      else options.minute = { early: 480, day: 720, gold: 980, local: null }[data.minute]
+    const field = ['region', 'sky', 'setting', 'season', 'minute'].find((key) => data[key] !== undefined)
+    if (field) {
+      options[field] =
+        field === 'minute' ? { early: 480, day: 720, gold: 980, local: null }[data.minute] : data[field]
       environment()
-      remember()
+      remember(field)
       light()
     }
   })
@@ -1788,6 +1799,12 @@ function bind() {
     )
       modal.close()
   })
+  reducedMotion.addEventListener('change', applyMotion)
+  window.addEventListener('garden-material-change', () => syncDisplayControls(reducedMotion.matches))
+  modal.addEventListener('change', ({ target: a }) => {
+    // The sky follows the slider continuously. Commit once per gesture.
+    if (a.id === 'hour') remember('minute')
+  })
   modal.addEventListener('input', ({ target: a }) => {
     if (a.type === 'range') {
       a.nextElementSibling.textContent = display(a.id, a.valueAsNumber)
@@ -1795,17 +1812,23 @@ function bind() {
         options.minute = a.valueAsNumber
         $$('[data-minute]').forEach((b) => b.classList.remove('on'))
         environment()
-        remember()
       }
     }
     if (['daily', 'quietStart', 'quietEnd'].includes(a.id)) {
       options[a.id] = a.value
-      remember()
+      remember(a.id)
     }
-    if (a.type === 'checkbox' && a.id in defaults) {
+    if (a.id === 'edges') window.gardenDesktop?.setGlass(a.checked)
+    if (a.id === 'motion') {
+      preferredMotion = a.checked
+      applyMotion()
+      remember('motion')
+      return
+    }
+    if (a.type === 'checkbox' && Object.hasOwn(defaults, a.id)) {
       options[a.id] = a.checked
       if (a.checked && ['requests', 'stops'].includes(a.id)) chimes.unlock()
-      remember()
+      remember(a.id)
       updatePanel()
     }
   })
@@ -1915,20 +1938,16 @@ async function start() {
     )
   }
   prefs = config
-  if (window.gardenDesktop && prefs.glass === false) window.gardenDesktop.setGlass(false)
   storeKey = 'atelier:' + project.id
   try {
     saved = JSON.parse(localStorage.getItem(storeKey)) || {}
   } catch {}
-  options = { ...defaults, ...saved }
+  options = { ...defaults, ...displayPrefs(saved), ...displayPrefs(config.display), example: saved.example }
   if (project.morning) Object.assign(options, { minute: 515, sky: 'partly', region: 'cascadia' })
-  if (!Object.hasOwn(locations, options.region) || Object.hasOwn(options, 'horizon')) {
-    if (!Object.hasOwn(locations, options.region)) options.region = defaults.region
-    delete options.horizon
-    remember()
-  }
+  preferredMotion = options.motion
+  options.motion = motionEnabled(preferredMotion, reducedMotion.matches)
   engine = mod.createStudio(canvas)
-  if (saved.rain === true && !saved.sky) options.sky = 'rain'
+  if (saved.rain === true && !saved.sky && !config.display?.sky) options.sky = 'rain'
   refreshClimate()
   bindProjects({ project, sheet, title: $('#projectTitle'), beforeSwitch: () => saveQueue })
   source(project.explicit)
@@ -1944,7 +1963,7 @@ async function start() {
       overview ||
       selectedId ||
       options.daily !== now.toTimeString().slice(0, 5) ||
-      options.lastTour === now.toDateString() ||
+      options.lastTour === localDay(now) ||
       modal.open ||
       document.hidden ||
       standup ||
@@ -1954,8 +1973,8 @@ async function start() {
       (local && sessions.some((p) => p.type === 'waiting'))
     )
       return
-    options.lastTour = now.toDateString()
-    remember()
+    options.lastTour = localDay(now)
+    remember('lastTour')
     tour()
   }, 5000)
   setInterval(() => {

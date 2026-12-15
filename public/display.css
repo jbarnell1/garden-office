@@ -1,0 +1,116 @@
+#displayOptions .formrow {
+  margin: 0;
+  min-height: 42px;
+  cursor: pointer;
+}
+#displayOptions small:not([hidden]) {
+  display: block;
+  color: #58675a;
+  font-size: 12px;
+  line-height: 1.45;
+  padding-bottom: 12px;
+}
+#displayOptions .formrow input[type='checkbox'] {
+  appearance: none;
+  box-sizing: border-box;
+  flex: none;
+  width: 36px;
+  height: 22px;
+  padding: 2px;
+  border-radius: 24px;
+  border: 1px solid #849681;
+  margin-right: 0;
+  background: #e1e6dc;
+  cursor: pointer;
+}
+#displayOptions input[type='checkbox']::before {
+  display: block;
+  content: '';
+  width: 16px;
+  height: 16px;
+  background: white;
+  box-shadow: 0 1px 3px #29482b33;
+  border-radius: 50%;
+}
+#displayOptions .formrow input:checked {
+  background: var(--green);
+  border-color: var(--green);
+}
+#displayOptions input:checked::before {
+  transform: translateX(14px);
+}
+#displayOptions input:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #displayOptions input[type='checkbox']::before {
+    transition: transform 0.16s ease;
+  }
+}
+@media (forced-colors: active) {
+  #displayOptions .formrow input[type='checkbox'] {
+    appearance: auto;
+  }
+  #displayOptions input[type='checkbox']::before {
+    display: none;
+  }
+}
+#displayOptions .sounds {
+  margin: 8px 0 12px;
+  color: var(--ink);
+}
+#displayOptions .sounds[open] summary {
+  margin-bottom: 4px;
+}
+#displayOptions .sounds .between {
+  margin-top: 7px;
+  border-top: 1px solid #d5decf;
+  padding-top: 4px;
+}
+#displayOptions .quietTimes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(127px, 100%), 1fr));
+  gap: 10px;
+}
+#contents #displayOptions .quietTimes label {
+  margin: 0 0 8px;
+}
+#displayOptions input[type='time'] {
+  width: auto;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  border: 1px solid #d9ddcf;
+  border-radius: 10px;
+  padding: 7px 6px;
+  min-height: 36px;
+}
+#displayOptions .quietTimes input[type='time'] {
+  width: 100%;
+  margin-top: 4px;
+  display: block;
+}
+#displayOptions .dailyTime {
+  display: grid;
+  grid-template-columns: 1fr auto 36px;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+#displayOptions button {
+  font-size: 12px;
+  color: var(--green);
+}
+#displayOptions button:disabled {
+  opacity: 0.4;
+}
+@media (max-width: 355px) {
+  #displayOptions .dailyTime {
+    grid-template-columns: 1fr 36px;
+  }
+  #displayOptions .dailyTime label {
+    grid-column: 1/-1;
+    min-height: 24px;
+  }
+}

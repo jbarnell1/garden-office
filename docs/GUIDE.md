@@ -39,7 +39,7 @@ For a guided workflow across both hosts, run `npm run demo` and open the separat
 
 Hillside uses one perspective camera for the office, garden, inlet, islands and foothills. Drag up to look across the room at eye level or down to see the coastline from above. The distant coast uses [locally bundled artwork](LANDSCAPES.md) that moves with the camera and appears in the water reflections. Studio shows the same coast through the windows.
 
-**Auto** simulates regional weather from the local calendar, season and office clock. Cascadia favors mist and clouds, San Diego gets marine mornings, and New England can turn snowy. No location data or live forecasts are used. Choose a weather override to keep a particular sky. Settings are saved per project on this device.
+**Auto** simulates regional weather from the local calendar, season and office clock. Cascadia favors mist and clouds, San Diego gets marine mornings, and New England can turn snowy. No location data or live forecasts are used. Choose a weather override to keep a particular sky. The local viewer saves your choices for this project on this device, even when the next launch uses a different port. Choose **Local time** or **Auto** to return to the clock, season or regional weather.
 
 The passing cloud, indoor shadows and window light share the same timing. The renderer approximates atmospheric scattering by sampling toward the sun and tracing light through the window openings. The 8 AM to 5 PM clock reaches golden hour around 4:20 PM. Disable ambient motion to freeze the weather.
 
@@ -106,11 +106,20 @@ Try the [morning demo](https://jbarnell1.github.io/garden-office/#morning). Sele
 
 The viewer uses the most recent 12 hours with up to 600 signals and 120 notes. Busy offices may have less coverage. A local departure timestamp helps recognize a return in the same browser and origin. A new port, cleared storage or an expired review marker can leave the absence unknown. The office never assumes an empty history means the work succeeded.
 
-Under **Motion and display → Local session sounds**, you can opt into a chime for a new request or a stopped turn. Quiet hours default to 6 PM through 8 AM. Chimes require browser audio access after a gesture, and play only while the local office is visible.
+![A two-part morning standup with a live approval still available](screenshots/morning.webp)
+
+### Set a quiet routine
+
+Open **Motion and display** beside the floor name. The local viewer remembers these choices per project. If your system reduces motion, the office pauses ambient movement and camera easing while keeping your personal preference. You can still advance a standup or play an example manually.
+
+- **Local session sounds** offers optional chimes for new requests and stopped turns. Chimes need browser audio access after a gesture and play only while the local office is visible. Quiet hours default to 6 PM through 8 AM. Choose **Clear hours** to remove that interval.
+- **Daily standup** uses local time. The viewer checks for a visible, available room during the chosen minute. A waiting request takes priority. The last scheduled standup date is saved locally to prevent a repeat on reopening. Select **×** beside the time to turn off the schedule.
+
+![The motion controls, optional local sounds, quiet hours and daily standup time](screenshots/display.webp)
+
+### Personalize a worker
 
 Choose **Edit character** on a worker’s profile to set a local name, role and preferred appearance. Automatic slots are reused by host and by parent or child role as sessions turn over. A stable numbered `GARDEN_SEAT` is best for recurring work. Each floor has six looks, so overlapping choices can use a spare. Conversations, notes and return targets stay separate from appearance.
-
-![A two-part morning standup with a live approval still available](screenshots/morning.webp)
 
 ### How floors grow
 
