@@ -87,6 +87,13 @@ async function check(browser, url, touch) {
   try {
     await page.goto(url + '#morning')
     await wait('#catchup[data-visit]')
+    await press('#projectSwitch')
+    await wait('#projectShelf .officeCard')
+    await fit('#projectShelf')
+    assert.match(await read('#projectShelf [aria-current]'), /Morning return/)
+    assert.equal(await page.locator('#projectShelf [data-folder],#projectShelf [data-forget]').count(), 0)
+    assert.equal(await page.locator('#projectShelf [data-office]').count(), 2)
+    await press('.modalHead button')
     await press('#levels')
     await wait('#floorCards [aria-current]')
     assert.match(await read('#floorCards'), /Needs you · Finn/)

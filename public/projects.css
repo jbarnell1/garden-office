@@ -1,0 +1,138 @@
+#projectSwitch {
+  gap: 7px;
+  color: var(--green);
+  padding: 4px 9px;
+  margin-left: -9px;
+}
+#projectSwitch:hover,
+#projectSwitch:focus-visible {
+  background: #eaf0e6;
+}
+#projectSwitch .projectName {
+  color: inherit;
+}
+header:has(#projectSwitch) .classic,
+header:has(#projectSwitch) .brand {
+  flex: none;
+}
+#projectShelf,
+.officeRows {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.officeRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.officeCard {
+  flex: 1;
+  min-width: 0;
+  min-height: 100px;
+  padding: 7px 11px 7px 7px;
+  display: grid;
+  grid-template-columns: min(34%, 114px) minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  background: #f8f4ec;
+  border: 1px solid transparent;
+  border-radius: 19px;
+  color: var(--ink);
+}
+.officeCard[aria-current] {
+  background: #edf4e7;
+  border-color: #c1d7bc;
+}
+.officeCard:hover:not([aria-current]) {
+  background: #f2efe4;
+  border-color: #e2d9c8;
+}
+.officeCard img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.36;
+  object-fit: cover;
+  border-radius: 13px;
+}
+.officeCard b {
+  display: block;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  font:
+    500 18px/1.2 Fraunces,
+    Georgia,
+    serif;
+}
+.officeCard small {
+  display: block;
+  margin-top: 5px;
+  color: #57675e;
+  font-size: 12px;
+  line-height: 1.38;
+  font-weight: 450;
+}
+.officeCard svg,
+.officeRow button[data-forget] {
+  color: var(--green);
+}
+#projectShelf p {
+  margin: 2px 4px 0;
+  font-size: 12px;
+}
+#projectShelf[aria-busy] button {
+  cursor: wait;
+}
+.compactDemo {
+  display: none;
+}
+@media (max-width: 800px) {
+  #projectSwitch {
+    padding: 4px 6px;
+    margin-left: 0;
+    gap: 4px;
+  }
+  #projectSwitch .projectName {
+    display: block;
+    max-width: 18vw;
+  }
+}
+@media (max-width: 535px) {
+  #projectSwitch .projectName {
+    display: none;
+  }
+  #projectSwitch {
+    padding: 5px 3px;
+  }
+  .officeCard {
+    gap: 8px;
+    padding: 6px;
+    min-height: 86px;
+  }
+  .officeCard b {
+    font-size: 16px;
+  }
+}
+@media (max-width: 535px) {
+  .compactDemo {
+    display: inline;
+    font-size: 12px;
+  }
+  #projectSwitch:has(.compactDemo) > svg:first-child {
+    display: none;
+  }
+}
+@media (max-width: 379px) {
+  header:has(.repo) .classic > span:nth-child(2) {
+    display: none;
+  }
+  header:has(.repo) .classic > span:first-child,
+  header:has(.repo) .classic > span:first-child svg {
+    display: block;
+  }
+  header:has(.repo) .classic {
+    min-width: 32px;
+  }
+}

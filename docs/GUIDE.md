@@ -4,6 +4,12 @@
 
 ## Take a tour
 
+In the [interactive demo](https://jbarnell1.github.io/garden-office/), select **Canopy · Demo** or **Demos** beside the logo. Choose **Explore freely** for the studio, **Morning return** for a pending approval, or **Guided handoff** for a seven-step review. Switching scenes starts a fresh story. These examples run entirely in your browser.
+
+![The three fictional stories in the interactive demo](screenshots/demos.webp)
+
+### Run a private copy
+
 Use Node.js 20 or newer. The browser edition has no runtime packages to install.
 
 ```sh

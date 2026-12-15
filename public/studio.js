@@ -1,3 +1,4 @@
+import { bindProjects } from './projects.js'
 import { floorCards } from './miniature.js'
 import { createDirectory } from './directory.js'
 import { showChanges } from './changes.js'
@@ -1929,6 +1930,7 @@ async function start() {
   engine = mod.createStudio(canvas)
   if (saved.rain === true && !saved.sky) options.sky = 'rain'
   refreshClimate()
+  bindProjects({ project, sheet, title: $('#projectTitle'), beforeSwitch: () => saveQueue })
   source(project.explicit)
   environment()
   bind()

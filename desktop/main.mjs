@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { startServer } from '../server.mjs'
+import { projectShelf, identifyFolder } from './projects.mjs'
 import { projectOptions } from '../lib/launch.mjs'
 import { glassEnabled, launchPolicy, returnToChat } from './policy.mjs'
 
@@ -12,6 +13,7 @@ app.enableSandbox()
 
 const isMac = process.platform === 'darwin'
 const pendingClose = new Set()
+const projects = projectShelf()
 let active
 let choosing = false
 let returning = false
@@ -48,6 +50,11 @@ function trusted(event) {
 
 ipcMain.handle('garden:glass', (event, on) => (trusted(event) ? setGlass(on) : false))
 ipcMain.handle('garden:choose', (event) => (trusted(event) ? chooseProject() : false))
+ipcMain.handle('garden:projects', (event) => (trusted(event) ? projects.list() : []))
+ipcMain.handle('garden:forget', (event, key) => trusted(event) && !choosing && projects.forget(key))
+ipcMain.handle('garden:visit', (event, key) =>
+  trusted(event) && typeof key === 'string' ? chooseProject(key) : false,
+)
 ipcMain.handle('garden:return-chat', async (event, session) => {
   if (!trusted(event) || quitting || choosing || returning) return 'unavailable'
   const source = active
@@ -108,8 +115,9 @@ function closeServer(server) {
   stop.finally(() => pendingClose.delete(stop))
 }
 
-async function openProject(options) {
-  const server = await startServer({ ...options, native: true, port: 0 })
+async function openProject(options, folder) {
+  if (!folder && options.projectPath) folder = await identifyFolder(options.projectPath)
+  const server = await startServer({ ...options, projectPath: folder?.root, native: true, port: 0 })
   if (quitting) return closeServer(server)
   let win
   try {
@@ -152,6 +160,7 @@ async function openProject(options) {
     await win.loadURL(server.url)
     if (quitting || win.isDestroyed()) return
     const previous = active?.win
+    if (folder) projects.visit(folder)
     active = { win, allows, resolveChat: server.resolveChat }
     applyGlass()
     win.show()
@@ -163,16 +172,36 @@ async function openProject(options) {
   }
 }
 
-async function chooseProject() {
+async function confirmFolder(path) {
+  const result = await dialog.showMessageBox(active.win, {
+    type: 'question',
+    message: 'Open this project?',
+    detail: 'Two folders have the same name. Check the location before switching.\n\n' + path,
+    buttons: ['Cancel', 'Open folder'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  })
+  return result.response === 1
+}
+
+async function chooseProject(key) {
   if (choosing || returning || !active || quitting) return false
   choosing = true
   try {
-    const result = await dialog.showOpenDialog(active.win, {
-      title: 'Choose a Garden Office project',
-      properties: ['openDirectory'],
-    })
-    if (result.canceled || quitting || !active) return false
-    await openProject({ projectPath: result.filePaths[0] })
+    let folder
+    if (key !== undefined) folder = await projects.reopen(key, confirmFolder)
+    else {
+      const result = await dialog.showOpenDialog(active.win, {
+        title: 'Choose a Garden Office project',
+        properties: ['openDirectory'],
+      })
+      if (result.canceled || !result.filePaths.length) return false
+      folder = await identifyFolder(result.filePaths[0])
+    }
+    if (!folder || quitting || !active) return false
+    // A new project never inherits the previous host reader, limits or storage.
+    await openProject({}, folder)
     return true
   } catch {
     if (!quitting)
@@ -200,7 +229,7 @@ const menuTemplate = [
   {
     label: 'File',
     submenu: [
-      { label: 'Open project…', accelerator: 'CmdOrCtrl+O', click: chooseProject },
+      { label: 'Open project…', accelerator: 'CmdOrCtrl+O', click: () => chooseProject() },
       { role: isMac ? 'close' : 'quit' },
     ],
   },

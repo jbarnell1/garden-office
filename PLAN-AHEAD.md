@@ -8,7 +8,8 @@ When I return to the office, I want to know **who needs me**, **what changed**, 
 | --- | --- | --- |
 | Available | A return standup for short breaks and a compact morning view when history is incomplete | One glance finds the open decision. Missing time is clear. |
 | Available | Character details, optional ticket keys and reported review stages, reliable jumps back to work | A person can identify the change and reach the right host without hunting through tabs. |
-| Next to test | Project buildings and confirmed handoffs across projects | A person can follow work across projects without mixing identities or permissions. |
+| Available | [Project switching](docs/DESKTOP.md#switch-project-offices) in the desktop shell | The current project stays clear and switching stops the previous reader. |
+| Next to test | Confirmed handoffs across projects | A person can follow work across projects without mixing identities or permissions. |
 | Hold | A messaging server, embedded terminal and full editor | Revisit only when a concrete task fails in the simpler design. |
 
 ## Try the current build
@@ -152,7 +153,7 @@ These are candidates inspired in part by [Pixel Agents](https://github.com/pixel
 | --- | --- | --- |
 | 1 · Continuity | Recent conversations by approved project, stable characters, worktree labels and supported host resume links. Extend [terminal shortcuts](docs/RETURN.md) where reliable. | A stale link never opens a different session. Explicitly connected projects remain the discovery boundary. |
 | 2 · Work signals | [On-demand Git counts](docs/GUIDE.md#compare-checkouts) now show tracked paths in common between two connected checkouts. Evaluate opted-in PR review or CI status in the GitHub area. Use Teams for confirmed handoffs. | A person can trace each cue to its source. No guessed conflicts or implied outbound messages. |
-| 3 · Campus | Zoom out to one building per local project. Warm windows mean activity, amber plus a symbol means attention. Select a window to visit. The [worktree directory](docs/GUIDE.md#find-a-desk) now lights related windows across floors. Evaluate it before adding separate buildings. | A user can follow an actual handoff across projects with no accidental sharing. Coworker buildings remain outside v1. |
+| 3 · Campus | Zoom out to one building per local project. Warm windows mean activity, amber plus a symbol means attention. Select a window to visit. The [worktree directory](docs/GUIDE.md#find-a-desk) lights related windows across floors. The [desktop project menu](docs/DESKTOP.md#switch-project-offices) offers six session-only shortcuts. Test those before adding simultaneous views. | A user can follow an actual handoff across projects with no accidental sharing. Coworker buildings remain outside v1. |
 | 4 · Personal touches | Persistent wardrobe, a few editable furniture placements, saved layouts and portable asset packs. Try a quiet radio, ambient audio or a pet individually. | Desks stay anchored, paths and sightlines stay clear, and idle motion can be turned off. Keep a full design editor optional. |
 | 5 · Other surfaces | Evaluate a small VS Code jump target, then a read-only mobile glance if demand exists. | Each solves a demonstrated access problem while host permissions and local privacy stay intact. Defer remote control and embedded shells. |
 

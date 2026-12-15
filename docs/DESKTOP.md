@@ -16,7 +16,13 @@ The first run can ask to download Electron through npm. To keep the binary insta
 
 Use [the connection guide](CONNECT.md) to enable activity from a host. If a desktop launch lacks npm's Node executable path, generate the observer preview from the Node command line. The observer requires Node, so a hook must never launch the desktop executable.
 
-Choose **File → Open project** or press **⌘O** on Mac and **Ctrl+O** on Windows or Linux. Pick a directory using the system dialog. Garden Office loads the new view before closing the old one. Closing the window stops its local viewer. Your agent sessions remain in their original hosts.
+## Switch project offices
+
+Open the folder menu beside **Garden Office** and select **Choose a folder**. You can also use **File → Open project**, **⌘O** on Mac or **Ctrl+O** on Windows and Linux. Pick a directory in the native dialog. Garden Office loads the new view before closing the old one. Only the current office watches for activity. Agent sessions continue in their original hosts.
+
+![Three example project shortcuts in the desktop viewer](screenshots/projects.webp)
+
+The menu keeps up to six projects opened during this run. The pictures are illustrations of fictional offices. Select a shortcut to return, or use **×** to forget it without touching the project or its preferences. If two folders have the same name, a native confirmation shows the location before opening. If a folder was moved or replaced, choose it again. Quitting the app clears the shortcuts.
 
 ## Return to Codex
 
@@ -40,12 +46,12 @@ On macOS, use **View → Translucent edges** to change the window material for t
 
 ## Local boundaries
 
-Each project opens in an isolated in-memory browser partition with cache disabled. Browser storage does not carry over when switching projects. The local server saves your studio preferences separately on disk. The shell limits page requests to the local launch URL and its resources, blocks downloads and child windows, and permits clipboard writes for copying text from the viewer. It does not expose the filesystem or agent controls to the page. The native project picker returns a selection to the desktop process. The page receives only the outcome. A Codex return follows the same pattern. The renderer passes a project-scoped session key. Only the main process resolves and [opens the verified destination](https://www.electronjs.org/docs/latest/tutorial/security#15-do-not-use-shellopenexternal-with-untrusted-content). The page cannot supply a URL to open.
+Each project opens in an isolated in-memory browser partition with cache disabled. Browser storage does not carry over when switching projects. The local server saves your studio preferences separately on disk. The shell limits page requests to the local launch URL and its resources, blocks downloads and child windows, and permits clipboard writes for copying text from the viewer. It does not expose the filesystem or agent controls to the page. The native process holds the folder paths in memory. On opening the project menu, the page receives folder names, random shortcut keys and display information. A page cannot supply a filesystem path to open. A Codex return follows the same pattern. The renderer passes a project-scoped session key. Only the main process resolves and [opens the verified destination](https://www.electronjs.org/docs/latest/tutorial/security#15-do-not-use-shellopenexternal-with-untrusted-content). The page cannot supply a URL to open.
 
 The main entry is an ES module. The [sandboxed preload](https://www.electronjs.org/docs/latest/tutorial/esm#sandboxed-preload-scripts-cant-use-esm-imports) is deliberately a plain script. It exposes the platform, native folder picker and material toggle through `window.gardenDesktop`.
 
 ## Verify
 
-Run `node --test desktop/policy.test.mjs test/codex.test.mjs` to check launch paths, origin restrictions, native confirmation, chat selection and transparency preferences without a GUI.
+Run `node --test desktop/policy.test.mjs test/codex.test.mjs test/projects.test.mjs` to check launch paths, origin restrictions, native confirmation, chat selection and transparency preferences without a GUI.
 
 Before distributing a native build, try switching between two projects and canceling the picker. Verify that the original host remains usable after closing the viewer. On Mac, compare dark and bright desktops, then toggle **Reduce Transparency** while the app is open and confirm that the window becomes opaque.

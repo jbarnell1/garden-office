@@ -1,0 +1,131 @@
+import { esc, icon } from './studio-ui.js'
+
+// Only fixed demo routes are navigable. Native project keys are ephemeral and
+// are never put into a URL, browser history or storage.
+const tours = [
+  { key: '', name: 'Explore freely', detail: 'Arrange desks, visit a floor or change the weather.', art: 0 },
+  {
+    key: '#morning',
+    name: 'Morning return',
+    detail: 'Find an open approval and hear a short standup.',
+    art: 1,
+  },
+  {
+    key: '#tour',
+    name: 'Guided handoff',
+    detail: 'Follow a review from start to finish in seven steps.',
+    art: 2,
+  },
+]
+const photos = ['studio', 'dawn', 'coast']
+export function demoOffices(hash) {
+  const selected = tours.find((t) => t.key === hash) ?? tours[0]
+  return tours.map((t) => ({ ...t, active: t === selected }))
+}
+export function projectCards(rows, hosted = false) {
+  return rows
+    .map(({ name, number, duplicate, art, key, detail, active }) => {
+      const title = duplicate ? name + ' · ' + number : name
+      const subtitle = hosted
+        ? detail
+        : active
+          ? 'Current project'
+          : duplicate
+            ? 'Confirm location to open'
+            : 'Open project'
+      const body = `<img width="114" height="84" alt="" src="assets/office-${photos[art] || photos[0]}.webp"/>
+      <span><b dir="auto">${esc(title)}</b><small>${esc(subtitle)}</small></span>
+      ${icon(active ? 'check' : 'chevron-right', 16)}`
+      return `<div class="officeRow">
+     ${
+       active
+         ? `<div aria-current="page" class="officeCard">${body}</div>`
+         : `<button class="officeCard" data-office="${esc(key)}">${body}</button>`
+     }
+     ${active || hosted ? '' : `<button data-forget="${esc(key)}" aria-label="Forget ${esc(title)}" title="Forget shortcut">${icon('x', 15)}</button>`}
+   </div>`
+    })
+    .join('')
+}
+
+export function bindProjects({ project, sheet, title, beforeSwitch }) {
+  const desktop = window.gardenDesktop
+  const hosted = project.hosted
+  if (!hosted && !desktop?.projects) return
+  const trigger = document.createElement('button')
+  trigger.id = 'projectSwitch'
+  trigger.setAttribute('aria-haspopup', 'dialog')
+  trigger.title = hosted ? 'Explore the demos' : 'Switch project'
+  trigger.setAttribute('aria-label', trigger.title)
+  trigger.innerHTML = icon(hosted ? 'building-2' : 'folder-open', 16) + icon('chevron-down', 14)
+  title.replaceWith(trigger)
+  trigger.firstElementChild.after(title)
+  if (hosted) title.insertAdjacentHTML('afterend', '<span class="compactDemo">Demos</span>')
+
+  if (hosted) {
+    const route = location.hash
+    window.addEventListener('hashchange', () => {
+      if (location.hash !== route && tours.some((t) => t.key === location.hash)) location.reload()
+    })
+  }
+  trigger.onclick = async () => {
+    sheet(
+      hosted ? 'Explore the demos' : 'Project offices',
+      `<section id="projectShelf">
+    <div class="officeRows"></div>
+    ${hosted ? '' : `<button class="primary" data-folder>${icon('folder-open')} Choose a folder</button>`}
+    <p role="status"></p>
+   </section>`,
+    )
+    const root = document.getElementById('projectShelf')
+    const list = root.querySelector('.officeRows')
+    const status = root.querySelector('[role=status]')
+    let busy = false
+    async function refresh() {
+      const items = hosted ? demoOffices(location.hash) : await desktop.projects()
+      list.innerHTML = projectCards(items, hosted)
+      status.textContent = hosted
+        ? 'Each visit starts a fresh scene with a fictional team.'
+        : project.codex
+          ? 'Switching closes the Codex reader. Launch again with the same flags to reconnect.'
+          : items.length
+            ? 'Only the current office is live. Shortcuts clear when you quit.'
+            : 'Choose a project to see its local sessions. Recent folders stay here until you quit.'
+    }
+    try {
+      await refresh()
+    } catch {
+      status.textContent = 'Couldn’t load recent projects.'
+    }
+    root.onclick = async (event) => {
+      const button = event.target.closest('button')
+      if (!button || busy) return
+      const { office, forget } = button.dataset
+      if (hosted) {
+        if (tours.some((t) => t.key === office)) location.hash = office
+        return
+      }
+      busy = true
+      root.setAttribute('aria-busy', 'true')
+      try {
+        if (forget) {
+          const index = [...list.querySelectorAll('[data-forget]')].indexOf(button)
+          await desktop.forgetProject(forget)
+          await refresh()
+          const remaining = list.querySelectorAll('[data-forget]')
+          ;(remaining[Math.min(index, remaining.length - 1)] || root.querySelector('[data-folder]')).focus()
+        } else {
+          await beforeSwitch()
+          if (!root.isConnected || !root.closest('dialog')?.open) return
+          if (office) await desktop.visitProject(office)
+          else if (button.hasAttribute('data-folder')) await desktop.chooseProject()
+        }
+      } catch {
+        status.textContent = 'Couldn’t switch projects. Choose a folder to try again.'
+      } finally {
+        busy = false
+        root.removeAttribute('aria-busy')
+      }
+    }
+  }
+}
