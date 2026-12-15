@@ -43,7 +43,7 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 
 ## Quick start
 
-**[Open the interactive demo](https://jbarnell1.github.io/garden-office/)** with no installation or account. Choose **Building** to visit a desk, or start the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour) to follow a review from start to finish. The [illustrated demo](https://jbarnell1.github.io/garden-office/classic.html) works without WebGL 2.
+**[Open the interactive demo](https://jbarnell1.github.io/garden-office/)** with no installation or account. Use the menu beside **Garden Office** to explore freely, try a morning return or follow a review in the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour). The [illustrated demo](https://jbarnell1.github.io/garden-office/classic.html) works without WebGL 2.
 
 ### Run the 3D preview
 
@@ -102,7 +102,7 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | [3D desk notes](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/STATUS.md) | Reported checks, review stages and voluntary handoffs |
 | [Codex Desktop](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CODEX.md) | Recent chats, hook review, shared usage and desktop shortcuts |
 | [Claude Code usage](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/USAGE.md) | Optional context and shared five-hour limit readings |
-| [Desktop app](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/DESKTOP.md) | Project selection and the optional Electron shell |
+| [Desktop app](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/DESKTOP.md) | Switch between recently opened project offices in the optional Electron shell |
 | [Landscapes](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/LANDSCAPES.md) | The coastal artwork, weather and lighting |
 
 ## Development
