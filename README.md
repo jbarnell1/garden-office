@@ -33,7 +33,7 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 - **Find a worktree.** Choose **Building → Worktrees** to light up everyone sharing a checkout across floors. Search by name, host or ticket to jump to a desk.
 - **Compare local changes.** Open **Changes** on a profile to check Git status and see how many tracked paths overlap with another connected checkout. Filenames stay out of the viewer.
 - **Return to Codex.** The optional [Codex Desktop reader](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CODEX.md) matches recent chats to desks and opens the original conversation on request.
-- **Plan the team.** Try a lead, workers and a reserved review desk. Choose 1–50 desks or let the planner suggest roles and a floor plan from local Git history and recent activity.
+- **Plan the team.** Choose 1–50 desks or get suggestions from local Git history and recent activity. Preview each floor in miniature, name the rooms and reserve a review desk.
 - **Change the view.** Spend a misty morning in Cascadia, a sunny afternoon in San Diego or an autumn evening in New England.
 
 <p align="center">
