@@ -4,10 +4,11 @@ import { bindProjects } from './projects.js'
 import { floorCards } from './miniature.js'
 import { createDirectory } from './directory.js'
 import { showChanges } from './changes.js'
-import { codexLabel, codexThread, showCodex, prepareChat } from './codex.js'
+import { codexLabel, codexThread, showCodex, prepareChat, refreshCodex } from './codex.js'
 import { request } from './api.js'
 import { journal } from './journal.js'
 import { dress, roster } from './roster.js'
+import { connectionHint } from './hook-check.js'
 import { openConnections } from './connections.js'
 import { openLayout } from './layout-editor.js'
 
@@ -321,7 +322,7 @@ async function returnHost(session = locate(selectedId)?.p.history?.at(-1)?.sessi
         : 'Target unavailable. Open the original session.',
     )
 }
-function connect(host = 'claude') {
+function connect(host = project.codex ? 'codex' : 'claude') {
   openConnections({
     worktrees,
     api,
@@ -331,6 +332,8 @@ function connect(host = 'claude') {
     esc,
     icon,
     getEvents: () => (disconnected ? null : historyLog),
+    getDesktop: () => (disconnected ? null : desktop),
+    refreshDesktop: project.codex ? () => refreshCodex(poll) : undefined,
   })
 }
 function floorScenes() {
@@ -599,13 +602,18 @@ function updatePanel() {
     if (local && desktop && !disconnected) tools.push(secondary('codexChats', codexLabel(desktop), 'monitor'))
     if (sessions.length) tools.push(secondary('desks', 'Assign desks', 'layers'))
     if (!project.simulation) tools.push(secondary('connect', 'Connect a host', 'monitor'))
+    const hint =
+      notice ||
+      (worktrees.some((t) => t.missing)
+        ? 'A worktree is unavailable. Check host connections.'
+        : !sessions.length && !disconnected && connectionHint(desktop))
     box.innerHTML = liveReplay
       ? `<h2>Illustration · ${actions[kind][0]}</h2><p>${esc(liveReplay.source)} · ${clockText(liveReplay.at)}. Movements are staged.</p>${liveReplay.trip ? '<p>' + esc(liveReplay.a.name) + ' · Floor ' + (liveReplay.a.level + 1) + ' → ' + esc(liveReplay.b.name) + ' · Floor ' + (liveReplay.b.level + 1) + '</p>' : ''}${secondary('feed', local ? 'Return to live view' : 'End visit')}`
       : `<h2>${disconnected ? 'Feed unavailable' : office.occupied.size + ' seated · ' + sessions.length + ' recent'}</h2>
    <div class="office-tools">${tools.join('')}</div>
    ${link ? secondary('follow', 'Follow ' + esc(link.a.name) + ' → ' + esc(link.b.name) + ' · F' + (link.b.level + 1), 'layers') : ''}
    ${child ? secondary('handoff', 'Illustrate parent link') : ''}
-   ${notice || !sessions.length || worktrees.some((t) => t.missing) ? `<p>${esc(notice || (worktrees.some((t) => t.missing) ? 'A worktree is unavailable. Check host connections.' : 'Connect Claude Code or Codex, then start a session in your usual app.'))}</p>` : ''}`
+   ${hint ? `<p>${esc(hint)}</p>` : ''}`
   }
   showContext()
   if (project.simulation) for (const el of document.querySelectorAll('[data-act=connect]')) el.hidden = true
@@ -885,7 +893,7 @@ async function readActivity() {
     }
     if (scopeChanged) {
       directory.reset()
-      if (modal.open && $('.codex-target,.codex-list,#changes')) modal.close()
+      if (modal.open && $('.codex-target,.codex-list,#changes,#connections')) modal.close()
       presented.clear()
       connections = []
       pending = []

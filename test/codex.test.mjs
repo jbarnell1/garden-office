@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { startServer } from '../server.mjs'
 import { sessionKey } from '../observer/events.mjs'
+import { hookConfig } from '../observer/index.mjs'
+import { checkoutHooks, hookCheck } from '../public/hook-check.js'
 import { projectKey } from '../observer/project.mjs'
 import { codexReader, codexUsage, threadDirectory } from '../lib/codex.mjs'
 import { validDestination } from '../public/codex-link.js'
@@ -101,6 +103,100 @@ test('desktop matching uses host, project session and checkout including the par
     'https://example.org',
   ])
     assert.equal(validDestination(dest), false)
+})
+
+test('hook registration stays within each selected checkout and counts distinct event types', async (t) => {
+  const path = await realpath(await mkdtemp(join(tmpdir(), 'garden-linked-')))
+  t.after(() => rm(path, { recursive: true, force: true }))
+  async function listing(cwd) {
+    const config = await hookConfig(cwd, 'codex')
+    const hooks = Object.entries(config.hooks).map(([name, groups]) => ({
+      eventName: name[0].toLowerCase() + name.slice(1),
+      command: groups[0].hooks[0].command,
+      timeoutSec: 3,
+      async: true,
+      enabled: true,
+      trustStatus: 'untrusted',
+    }))
+    return { cwd, hooks }
+  }
+  const home = await listing(root)
+  const other = await listing(path)
+  const count = home.hooks.length
+  other.hooks[0].enabled = false
+  other.hooks[1].async = false
+  other.hooks[2].timeoutSec = 4
+  other.hooks[3] = home.hooks[3]
+  other.hooks.push(other.hooks[4])
+  const unrelated = { cwd: join(root, 'private'), hooks: home.hooks }
+  const primary = 'a'.repeat(24)
+  const secondary = 'b'.repeat(24)
+  const reader = codexReader(
+    {
+      binary: process.execPath,
+      inspect: async () => ({ threads: [], hooks: [other, unrelated, home] }),
+    },
+    {
+      sources: async () => [
+        { path: root, row: { id: primary, current: true } },
+        { path, row: { id: secondary } },
+      ],
+    },
+  )
+  t.after(() => reader.close())
+  const desktop = await reader.snapshot(true)
+  const first = checkoutHooks(desktop, primary)
+  const linked = checkoutHooks(desktop, secondary)
+  assert.equal(first.pending, count)
+  assert.equal(hookCheck(first).complete, true)
+  assert.match(hookCheck(first).detail, /awaiting review in Codex Settings/)
+  assert.deepEqual(linked, {
+    worktree: secondary,
+    found: count - 3,
+    pending: count - 4,
+    disabled: 1,
+    repeated: 1,
+    expected: count,
+  })
+  assert.equal(hookCheck(linked).complete, false)
+  assert.match(hookCheck(linked).detail, /1 disabled.*multiple entries/)
+  assert.equal(checkoutHooks(desktop), undefined)
+  assert.equal(checkoutHooks(desktop, 'unknown'), undefined)
+  assert.equal(desktop.linkedHooks.length, 1)
+  assert.doesNotMatch(JSON.stringify(desktop), /private|command|capture|garden-linked-|cwd|eventName/)
+  assert.match(
+    codexDirectory(desktop, () => {}, false),
+    /data-act="connect"/,
+  )
+  assert.doesNotMatch(
+    codexDirectory(desktop, () => {}, true),
+    /data-act="connect"|awaiting review/,
+  )
+})
+
+test('unavailable or ambiguous hook listings leave recent chats usable without a status claim', async () => {
+  const entry = { cwd: root, hooks: [] }
+  for (const hooks of [
+    undefined,
+    [entry, entry],
+    [{ cwd: root, hooks: {} }],
+    [{ cwd: join(root, 'nested'), hooks: [] }],
+  ]) {
+    const reader = codexReader(
+      {
+        binary: process.execPath,
+        inspect: async () => ({
+          threads: [{ ...thread, updatedAt: Math.floor(Date.now() / 1000) }],
+          hooks,
+        }),
+      },
+      { sources: async () => [{ path: root }] },
+    )
+    const result = await reader.snapshot(true)
+    assert.equal(result.threads.length, 1)
+    assert.equal(hookCheck(result.hooks), undefined)
+    reader.close()
+  }
 })
 
 test('the morning demo shows sample Codex data and cannot resolve a chat link', async () => {

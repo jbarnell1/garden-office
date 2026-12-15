@@ -1,6 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { connectionHint, hookCheck } from '../public/hook-check.js'
 import { signalHealth } from '../public/connections.js'
+
+test('registration guides the next step without claiming that a live signal arrived', () => {
+  const hooks = { expected: 10, found: 10, pending: 0, disabled: 0 }
+  const hint = (change) => connectionHint({ hooks: { ...hooks, ...change } })
+  assert.match(connectionHint({ loading: true }), /Connect Claude Code/)
+  assert.match(hint({ found: 4 }), /compare/)
+  for (const field of ['disabled', 'pending', 'repeated'])
+    assert.match(hint({ [field]: 1 }), /Codex Settings/)
+  assert.match(hint({}), /Start a turn/)
+  assert.doesNotMatch(hookCheck(hooks).detail, /verified|received|connected/i)
+})
 
 test('the connection guide distinguishes a quiet host, missing history and an unavailable feed', () => {
   const now = Date.now()

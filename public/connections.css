@@ -57,33 +57,39 @@
 .connection-hosts [data-status='offline'] span::before {
   background: #be664b;
 }
-#connections ol {
-  list-style: none;
-  counter-reset: guide;
-  padding: 0;
-  margin: 0;
+#connection-guide {
   font-size: 14px;
 }
-#connections li {
-  position: relative;
-  padding-left: 33px;
-  margin-bottom: 17px;
-  counter-increment: guide;
+.hook-check {
+  padding: 14px 16px 9px;
+  background: #f6f2e8;
+  border-radius: 16px;
+  margin-bottom: 12px;
 }
-#connections li::before {
-  content: counter(guide);
-  display: grid;
-  place-items: center;
-  position: absolute;
-  left: 0;
-  top: -3px;
-  border-radius: 50%;
-  background: #f4eddf;
-  color: #886348;
-  width: 23px;
-  height: 23px;
-  font-variant-numeric: tabular-nums;
-  font-size: 12px;
+.hook-check > div:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--quiet);
+}
+.hook-check button {
+  color: var(--green);
+  min-height: 32px;
+  font-size: 13px;
+  padding: 0 6px;
+}
+.hook-check button:hover {
+  text-decoration: underline;
+}
+.hook-check button:disabled {
+  color: var(--quiet);
+  text-decoration: none;
+}
+.delivery {
+  margin: 14px 0;
+}
+#connections .hook-setup > summary {
   font-weight: 650;
 }
 #connections p {
@@ -95,10 +101,6 @@
 #connections code {
   font-size: 12px;
   color: var(--green);
-}
-#connections li > code {
-  display: block;
-  margin-top: 4px;
 }
 #connections details {
   margin: 0;

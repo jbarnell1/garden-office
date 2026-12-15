@@ -1,3 +1,4 @@
+import { hookCheck } from './hook-check.js'
 import { validDestination } from './codex-link.js'
 import { request } from './api.js'
 import { esc, icon } from './studio-ui.js'
@@ -28,7 +29,7 @@ async function read(body) {
 
 export function codexDirectory(desktop, locate, demo, now = Date.now()) {
   const threads = desktop?.threads ?? []
-  const hooks = desktop?.hooks
+  const hooks = !demo && hookCheck(desktop?.hooks)
   const usage = usageText(desktop?.usage, now)
   const status = desktop?.unavailable
     ? 'Codex unavailable. Check the executable and local account.'
@@ -39,15 +40,6 @@ export function codexDirectory(desktop, locate, demo, now = Date.now()) {
         : demo
           ? 'Fictional chats. Visit a desk to see how it connects to the office.'
           : 'Recent chats in the last seven days. Only hook activity puts someone at a desk.'
-  const state =
-    hooks &&
-    (hooks.pending
-      ? hooks.pending + ' awaiting review in Codex Settings → Hooks.'
-      : hooks.disabled
-        ? hooks.disabled + ' disabled in Codex.'
-        : hooks.found === hooks.expected
-          ? 'Check for fresh activity after starting a turn.'
-          : 'Select Connect a host for setup.')
   return `<section class="codex-list">
     <p role="status">${esc(status)}</p>
     ${usage ? `<div class="codex-limit">${icon('clock-3', 15)}<span>${esc(usage)}</span></div>` : ''}
@@ -79,9 +71,21 @@ export function codexDirectory(desktop, locate, demo, now = Date.now()) {
       </article>`
       })
       .join('')}</div>
-    ${hooks ? `<p class="codex-hooks"><b>${Number(hooks.found)} of ${Number(hooks.expected)} project hooks found</b> ${esc(state)}</p>` : ''}
+    ${
+      hooks
+        ? `<button class="codex-hooks" data-act="connect" aria-haspopup="dialog">
+      <span><b>${esc(hooks.title)}</b>${esc(hooks.detail)}</span>${icon('chevron-right', 16)}
+    </button>`
+        : ''
+    }
     ${demo ? '' : `<button class="secondary" data-refresh>Refresh chats</button>`}
   </section>`
+}
+
+export async function refreshCodex(poll) {
+  const result = await read({})
+  await poll()
+  return result
 }
 
 export function showCodex({ desktop, locate, demo, sheet, poll }) {
@@ -95,8 +99,7 @@ export function showCodex({ desktop, locate, demo, sheet, poll }) {
     refresh.textContent = 'Checking Codex…'
     let result
     try {
-      result = await read({})
-      await poll()
+      result = await refreshCodex(poll)
     } catch {
       result = { unavailable: true }
     }

@@ -2,7 +2,7 @@
 
 Garden Office is an optional viewer. Continue using Claude Code or Codex where you already work. Each person sets up their own copy. Only the original host can accept your instructions or approvals.
 
-For Codex Desktop, the [optional chat directory](CODEX.md) can match local conversations to workers and check whether project hooks still need review. The steps below work independently.
+For Codex Desktop, the [optional chat directory](CODEX.md) can match local conversations to workers and [check hook registration and delivery](CODEX.md#check-a-connection) separately for each selected checkout. The steps below work independently.
 
 ## Preview the hooks
 

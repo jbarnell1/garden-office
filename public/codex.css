@@ -64,6 +64,23 @@
   padding: 12px;
   border-radius: 15px;
 }
+.codex-hooks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--quiet);
+  text-align: left;
+  line-height: 1.5;
+}
+.codex-hooks svg {
+  flex: none;
+}
+.codex-hooks:hover {
+  background: var(--soft);
+}
 .codex-hooks b {
   display: block;
   color: var(--ink);

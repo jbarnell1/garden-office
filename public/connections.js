@@ -1,3 +1,4 @@
+import { bindHookCheck } from './hook-check.js'
 import { hosts } from './core.js'
 import { eventLabel } from './journal.js'
 
@@ -36,6 +37,8 @@ export function openConnections({
   icon,
   worktrees = [],
   getEvents = () => api('events'),
+  getDesktop = () => undefined,
+  refreshDesktop,
 }) {
   const opened = Date.now()
   const providers = Object.keys(targets)
@@ -78,8 +81,10 @@ export function openConnections({
     }
   const active = () => panel.isConnected && dialog.open
 
+  let registration
   function display() {
     if (!active() || events === undefined) return
+    registration?.()
     for (const tab of tabs) {
       const key = tab.dataset.host
       const { status, label, latest, fresh } = signalHealth(
@@ -116,28 +121,34 @@ export function openConnections({
     }
   }
 
-  async function choose(key) {
+  function choose(key) {
     if (!Object.hasOwn(targets, key) || selected === key) return
     selected = key
     for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.host === key))
+    const live = key === 'codex' && refreshDesktop
     guide.innerHTML = `
-      <ol>
-        <li><b>Review the background hooks</b>
-          <p>Garden Office saves local activity labels. Prompts, replies and approvals stay in ${hosts[key]}.</p>
-          <details><summary>View configuration</summary>
-            <textarea readonly spellcheck="false" aria-label="Hook configuration" id="connectionText">Loading…</textarea>
-          </details>
-          <button class="secondary" data-copy-hooks disabled>${icon('copy', 15)} Copy configuration</button>
-        </li>
-        <li><b>Merge into this project</b>
-          <code>${targets[key]}</code>
-          <p>Paste the JSON into an empty file or append each event to the existing hooks once. Preserve other settings and keep local paths out of Git.</p>
-        </li>
-        <li><b>Check delivery</b>
-          <p>Review the entries in <code>/hooks</code>${key === 'codex' ? ' or Settings → Hooks' : ''}. Start a session in this project and watch for activity here.</p>
-          <div role="status">Checking local activity…</div>
-        </li>
-      </ol>
+      ${
+        live
+          ? `<section class="hook-check">
+        <div aria-live="polite"><b></b><p></p></div>
+        <div><small></small><button data-recheck>Check again</button></div>
+      </section>`
+          : ''
+      }
+      <details class="hook-setup" ${live ? '' : 'open'}>
+        <summary>Review configuration</summary>
+        <p>Garden Office saves activity labels. Prompts and replies stay in ${hosts[key]}.</p>
+        <details><summary>View JSON</summary>
+          <textarea readonly spellcheck="false" aria-label="Hook configuration" id="connectionText">Loading…</textarea>
+        </details>
+        <button class="secondary" data-copy-hooks disabled>${icon('copy', 15)} Copy configuration</button>
+        <p>Merge only missing entries into <code>${targets[key]}</code>. Preserve other settings and keep local paths out of Git.</p>
+      </details>
+      <div class="delivery">
+        <b>Check delivery</b>
+        <p>${live ? 'After reviewing the hooks, start a turn in this checkout.' : `Review entries in <code>/hooks</code>${key === 'codex' ? ' or Settings → Hooks' : ''}, then start a session in this project.`}</p>
+        <div role="status">Checking local activity…</div>
+      </div>
       <details class="connection-help">
         <summary>Return to a worker’s terminal</summary>
         <p>${project.windows ? 'In a dedicated Windows Terminal window, run the script below from Garden Office before launching your CLI in the watched project. Keep one session per window.' : 'In the first shell of a dedicated tmux pane, run this in your project. Quitting the CLI normally closes the pane.'}</p>
@@ -151,34 +162,45 @@ export function openConnections({
         <code>node observer/check-host.mjs ${key}</code>
         <p>To disconnect, remove only the Garden Office <code>capture.mjs</code> entries and reload the host. See docs/CONNECT.md for clearing history.</p>
       </details>`
+    const setup = guide.querySelector('.hook-setup')
+    registration = live ? bindHookCheck(guide, tree, getDesktop, refreshDesktop) : undefined
     display()
     const json = guide.querySelector('textarea')
     const copy = guide.querySelector('[data-copy-hooks]')
-    const details = guide.querySelector('details')
+    const details = json.closest('details')
     copy.onclick = async () => {
       try {
         await navigator.clipboard.writeText(json.value)
         copy.textContent = 'Configuration copied'
       } catch {
-        details.open = true
+        setup.open = details.open = true
         json.focus()
         json.select()
         copy.textContent = 'Selected · Copy manually'
       }
     }
 
-    try {
-      const config = await api('hooks?host=' + key + (tree ? '&tree=' + encodeURIComponent(tree) : ''))
-      if (!active() || !json.isConnected) return
-      json.value = JSON.stringify(config, null, 2)
-      copy.disabled = false
-    } catch {
-      if (!active() || !json.isConnected) return
-      json.value =
-        'Could not generate the preview. Check the local server or use node observer/setup.mjs as described in docs/CONNECT.md.'
-      details.open = true
-      copy.textContent = 'Configuration unavailable'
+    // The preview includes local paths. A registration check alone should
+    // return counts without loading configuration into the page.
+    const path = 'hooks?host=' + key + (tree ? '&tree=' + encodeURIComponent(tree) : '')
+    async function preview() {
+      if (!active() || !setup.isConnected || !setup.open) return
+      setup.ontoggle = null
+      try {
+        const config = await api(path)
+        if (!active() || !json.isConnected) return
+        json.value = JSON.stringify(config, null, 2)
+        copy.disabled = false
+      } catch {
+        if (!active() || !json.isConnected) return
+        json.value =
+          'Could not generate the preview. Check the local server or use node observer/setup.mjs as described in docs/CONNECT.md.'
+        details.open = true
+        copy.textContent = 'Configuration unavailable'
+      }
     }
+    setup.ontoggle = preview
+    preview()
   }
 
   dialog.addEventListener(
