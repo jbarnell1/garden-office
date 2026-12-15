@@ -5,7 +5,7 @@ import { outdoors } from '../public/garden.js'
 import { aimLens, fitLens } from '../public/lens.js'
 import { seaLevel } from '../public/inlet.js'
 import { terrainHeight } from '../public/hillside.js'
-import { PerspectiveCamera, Vector3 } from '../public/three.js'
+import { PerspectiveCamera, Texture, Vector3 } from '../public/three.js'
 import { observe, signalRows } from '../public/core.js'
 import { fromHook } from '../observer/events.mjs'
 
@@ -164,4 +164,48 @@ test('camera motion gives nearby coast more parallax than distant peaks', () => 
   })
   const [near, island, ridge] = shifts[0].map((v, i) => v - shifts[1][i])
   assert.ok(near > island && island > ridge && ridge > 0)
+})
+
+test('switching the coastal horizon preserves the camera, foothills and waterline, including during a lift ride', () => {
+  const { scene, update } = outdoors(floorPlan(), 'Spring', 'cascadia')
+  const camera = new PerspectiveCamera(45, 1, 0.1, 1200)
+  aimLens(camera, fitLens(1.28, 0.495, 0.285, 12.6, 10.4, 3.36, 1.25), new Vector3(1, 1.25, 0), 1.3)
+  const eye = camera.matrixWorld.clone(),
+    lens = camera.projectionMatrix.clone()
+  const painting = new Texture()
+  let reflections = 0
+  const renderer = {
+    getRenderTarget: () => null,
+    setRenderTarget() {},
+    clear() {},
+    render(_, mirror) {
+      assert.ok(mirror.position.y < seaLevel)
+      reflections++
+    },
+  }
+  const render = (horizon, texture, level = 0) =>
+    update(0, 0, true, 720, 0.495, 0.285, true, { camera, level, renderer }, { horizon, painting: texture })
+  render('painted', null)
+  const terrain = scene.getObjectByName('Coastal ranges').geometry
+  const sky = scene.getObjectByName('Daylight dome').material.uniforms
+  const water = scene.getObjectByName('Tidal inlet').material.uniforms
+  assert.equal(terrain.drawRange.count, terrain.index.count)
+  assert.equal(water.painted.value, 0)
+  render('painted', painting)
+  assert.equal(reflections, 2)
+  assert.equal(sky.artwork.value, painting)
+  assert.equal(water.painted.value, 1)
+  assert.ok(terrain.drawRange.count > 0 && terrain.drawRange.count < terrain.index.count)
+  assert.equal(terrain.drawRange.count, terrain.userData.foothills)
+  assert.equal(sky.waterLevel.value, seaLevel)
+  render('painted', painting, 0.5)
+  assert.equal(sky.waterLevel.value, seaLevel + scene.getObjectByName('Tidal inlet').position.y)
+  render('model', painting, 0.5)
+  assert.equal(reflections, 4)
+  assert.equal(sky.artwork.value, null)
+  assert.equal(water.painted.value, 0)
+  assert.equal(terrain.drawRange.count, terrain.index.count)
+  assert.equal(scene.getObjectByName('Coastal ranges').geometry, terrain)
+  assert.ok(camera.matrixWorld.equals(eye) && camera.projectionMatrix.equals(lens))
+  painting.dispose()
 })

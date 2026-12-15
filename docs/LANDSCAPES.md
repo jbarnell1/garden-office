@@ -1,6 +1,12 @@
 # Garden Office landscapes
 
-Hillside and the whole building share a 3D landscape. The mountains, coastal landmarks, clouds and water move under the same perspective projection as the office. A second camera below the waterline renders the distant shore for the rippled reflections.
+Hillside and the whole building share 3D coastal landmarks, foothills, clouds and water. In Cascadia, San Diego and New England, press **H** to compare the two horizons from the same camera position. The choice is saved locally per project.
+
+**Painted** projects a section of the region’s artwork onto a cylinder 215 metres from the office. Its vertical position follows sea level. The edges blend together as the camera orbits, so parts of the image can repeat across a wide view. The foreground landmarks remain 3D. **Full 3D** draws two more mountain ranges and a distant cloud bank. A second camera below the waterline renders the selected horizon for the rippled reflections. The 3D version also serves as a fallback while artwork loads.
+
+| Painted | Full 3D |
+| --- | --- |
+| ![Cascadia with a painted horizon](coast.webp) | ![Cascadia with the 3D ridges](coast-3d.webp) |
 
 Studio uses the original artwork through its windows. The location picker also uses these images as thumbnails. These original 1536 × 1024 backgrounds were made with the built-in image generation tool using [the building screenshot](building.png) as a style reference. They are encoded as WebP for local use. The light, passing clouds, weather and haze are rendered by the viewer. The scenes are imagined composites. Automatic skies follow stylized regional patterns using the calendar day, selected season and office clock. No coordinates, forecasts or network calls are needed.
 

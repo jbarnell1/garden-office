@@ -44,6 +44,7 @@ const defaults = {
   minute: null,
   season: 'Auto',
   setting: 'hillside',
+  horizon: 'painted',
   tags: true,
   weather: true,
   region: 'cascadia',
@@ -1140,8 +1141,9 @@ function atmosphere() {
 }
 function refreshClimate() {
   air = climate({ region: options.region, sky: options.sky, minutes: minutes(), season: season() })
+  air.horizon = options.horizon
   const current = air.region
-  if (current === 'alpine' || options.setting !== 'studio') return
+  if (current === 'alpine' || (options.setting !== 'studio' && air.horizon !== 'painted')) return
   if (!views.has(current)) {
     views.set(current, null)
     engine
@@ -1155,10 +1157,14 @@ function refreshClimate() {
       })
       .catch(() => {
         views.delete(current)
-        if (air.region === current) label('#place', 'Alpine fallback')
+        if (air.region === current)
+          label('#place', options.setting === 'studio' ? 'Alpine fallback' : locations[current] + ' · 3D')
       })
   }
   air.painting = views.get(current)
+}
+function canCompare() {
+  return air.region !== 'alpine' && (overview || options.setting === 'hillside')
 }
 function light() {
   const choices = (key, items, val) =>
@@ -1187,6 +1193,12 @@ function light() {
  ${choices('season', { Auto: 'Auto', Spring: 'Spring', Summer: 'Summer', Autumn: 'Autumn', Winter: 'Winter' }, options.season)}
  <h2>Setting</h2>
  ${choices('setting', { hillside: 'Hillside', studio: 'Studio' }, options.setting)}
+ ${
+   canCompare()
+     ? `<div class="between"><h2>Horizon</h2><small>Press H to compare</small></div>
+ ${choices('horizon', { painted: 'Painted', model: 'Full 3D' }, options.horizon)}`
+     : ''
+ }
  ${done}`,
   )
 }
@@ -1403,10 +1415,11 @@ function bind() {
     if (data.clip === 'lift') exampleTrip()
     else if (data.clip) changeStory(data.clip, true)
     if (data.act) handleAction(data.act)
-    if (data.region || data.sky || data.season || data.minute || data.setting) {
+    if (data.region || data.sky || data.season || data.minute || data.setting || data.horizon) {
       if (data.region) options.region = data.region
       else if (data.sky) options.sky = data.sky
       else if (data.setting) options.setting = data.setting
+      else if (data.horizon) options.horizon = data.horizon
       else if (data.season) options.season = data.season
       else options.minute = { early: 480, day: 720, gold: 980, local: null }[data.minute]
       environment()
@@ -1499,6 +1512,22 @@ function bind() {
     { passive: false },
   )
   document.addEventListener('keydown', (e) => {
+    if (
+      !e.repeat &&
+      e.key.toLowerCase() === 'h' &&
+      !e.altKey &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      (!modal.open || $('#landscapes')) &&
+      canCompare() &&
+      !e.target.matches('input:not([type="range"]),textarea,[contenteditable]')
+    ) {
+      options.horizon = options.horizon === 'painted' ? 'model' : 'painted'
+      environment()
+      remember()
+      if (modal.open) light()
+      return
+    }
     if (modal.open) return
     if (e.key === 'Escape') {
       if (overview) toggleBuilding()

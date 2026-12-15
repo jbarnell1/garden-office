@@ -10,6 +10,64 @@ const shared = `
  uniform vec3 sun, mist;
 `
 
+// Project the view ray onto a vertical cylinder at the outer ridge. Both
+// the main eye and the reflected eye see the same shoreline in world space.
+// The source is a postcard. Sample its distant hills and sky, keeping the
+// painted foreground buildings out of the modelled coastal villages.
+const panorama = `
+ uniform sampler2D artwork;
+ uniform vec4 horizon;
+ uniform float waterLevel;
+ uniform vec2 bounds;
+ uniform bool cascadia;
+ // The low bridge in the Cascadia painting already exists as geometry.
+ // Blend the bay across its footprint while retaining the peak above it.
+ vec3 coastSample(vec2 uv,vec2 dx,vec2 dy){
+   float hillside=cascadia ? 1.-smoothstep(.23,.36,uv.x) : 0.;
+   float shore=uv.y+.067*hillside*(1.-smoothstep(.48,.735,uv.y));
+   vec3 pigment=textureGrad(artwork,vec2(uv.x,shore),dx,dy).rgb;
+   if(hillside>0. && uv.y<.515){
+     vec3 bay=textureGrad(artwork,vec2(.43+uv.x*.43,uv.y),dx,dy).rgb;
+     pigment=mix(pigment,bay,hillside*(1.-smoothstep(.491,.515,uv.y)));
+   }
+   return pigment;
+ }
+ vec3 horizonColour(vec3 d,vec3 sky){
+   if(horizon.x==0. || abs(d.y)>.8)return sky;
+   vec2 course=normalize(d.xz);
+   float along=dot(cameraPosition.xz,course);
+   float across=dot(cameraPosition.xz,vec2(-course.y,course.x));
+   float distanceToWall=sqrt(max(0.,215.*215.-across*across))-along;
+   vec3 hit=cameraPosition+d*(distanceToWall/length(d.xz));
+   float height=(hit.y-waterLevel)/215.;
+   float bearing=atan(-hit.x,-hit.z);
+   // Cross-fade neighbouring sections of the same coast at the sides
+   // of the panorama. Neither a clamped texture edge nor a second copy
+   // of the miniature lighthouse should come into view during an orbit.
+   float overlap=.085;
+   float span=bounds.y-bounds.x-overlap;
+   float u=(horizon.y-bearing)/horizon.z+.5-bounds.x;
+   float x=mod(u,span);
+   float y=horizon.x+height/horizon.w;
+   vec2 uv=vec2(x+bounds.x,y);
+   // Gradients from the continuous angle keep mip levels stable at the join.
+   vec2 dx=dFdx(vec2(u,y)),dy=dFdy(vec2(u,y));
+   vec3 pigment=coastSample(uv,dx,dy);
+   vec3 edge=coastSample(uv+vec2(span,0.),dx,dy);
+   vec3 ink=pow(mix(edge,pigment,smoothstep(0.,overlap,x)),vec3(2.2));
+   float visibility=1.-smoothstep(.88,1.,y);
+   float luma=dot(ink,vec3(.22,.68,.10));
+   float cloud=smoothstep(.25,1.,cover);
+   ink=mix(ink,vec3(.69,.80,.98)*luma,cloud*.74);
+   ink*=1.-.25*cloud-.12*shade;
+   ink=mix(ink,ink*vec3(1.23,.7,.62)+vec3(.12,.03,.025),gold);
+   ink=mix(ink,vec3(.036,.055,.14)+luma*vec3(.25,.22,.4),dusk);
+   float bank=exp(-max(0.,height)*18.);
+   float fog=.055+.40*bank+vapour*(.21+.18*bank);
+   return mix(sky,mix(ink,mist,min(1.,fog)),visibility);
+ }
+`
+
 // A sky dome follows translation only. Its colour is a function of the
 // direction of each ray, so the disk remains circular on tall windows.
 function dome(uniforms) {
@@ -27,6 +85,7 @@ function dome(uniforms) {
    }`,
       fragmentShader:
         shared +
+        panorama +
         `
    varying vec3 ray;
    void main(){
@@ -36,7 +95,7 @@ function dome(uniforms) {
     vec3 blue=mix(vec3(.22,.59,.89),vec3(.74,.39,.48),gold);
     blue=mix(blue,vec3(.30,.42,.57),storm*.8);
     blue=mix(blue,vec3(.044,.071,.19),dusk);
-    vec3 col=mix(mist,blue,altitude);
+    vec3 col=horizonColour(d,mix(mist,blue,altitude));
     float r=distance(d,sun);
     float flux=(1.-dusk)*(1.-storm*.82)*(1.-shade*.75);
     col+=vec3(1.,.59,.20)*flux*(.34*exp(-r*3.5)+.68*exp(-r*14.));
@@ -115,6 +174,9 @@ function ranges(region, season, uniforms) {
       }
     }
   }
+  // Draw the tree line and foothills first so the two rear ranges can
+  // be switched out together, without rebuilding the mesh or material.
+  const distant = indices.splice(segments * rows * 6)
   // The far tree line shares the ridge material and draw call.
   const forest = new T.Color(season === 'Winter' ? 0xc0d7df : season === 'Autumn' ? 0xaa8260 : 0x366964)
   for (const [x, y, z, h] of groves) {
@@ -132,7 +194,8 @@ function ranges(region, season, uniforms) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  g.setIndex(indices)
+  g.userData.foothills = indices.length
+  g.setIndex(indices.concat(distant))
   g.computeVertexNormals()
   const ridges = new T.Mesh(
     g,
@@ -222,16 +285,16 @@ function clouds(root, uniforms) {
   }
   const passing = banks.pop()
   passing.name = 'Passing cloud'
-  return (clock, air) => {
+  return (clock, air, painted) => {
     const cover = air?.clouds ?? 0.4
     banks.forEach((b, i) => {
       const angle = (i % 14) * 0.45 - 0.18 + Math.floor(i / 14) * 0.095 + 0.062 * sin(i * 17) + clock * 0.0011
       const r = i < 14 ? 148 : 263
       const size = r * (0.093 + 0.052 * sin(i * 8) ** 2) * (0.42 + cover * 1.42)
-      b.visible = cover > 0.1 || i % 3 === 0
+      b.visible = (!painted || i < 14) && (cover > 0.1 || i % 3 === 0)
       b.position.set(
         -sin(angle) * r,
-        r * (i < 14 ? 0.254 + 0.077 * cos(5 * i) : 0.128 + 0.043 * cos(8 * i)),
+        r * (i < 14 ? 0.254 + (painted ? 0.022 : 0) + 0.077 * cos(5 * i) : 0.128 + 0.043 * cos(8 * i)),
         -cos(angle) * r,
       )
       b.rotation.y = angle
@@ -250,9 +313,8 @@ function clouds(root, uniforms) {
 
 // Only distant objects take part in the reflection pass. Excluding the
 // inlet itself prevents reading from the texture while it is being drawn.
-function reflections(scene, root, sky) {
+function reflections(scene, root, sky, inlet) {
   const buffer = new T.WebGLRenderTarget(448, 320)
-  const inlet = scene.getObjectByName('Tidal inlet')
   inlet.material.uniforms.reflection.value = buffer.texture
   inlet.material.addEventListener('dispose', () => buffer.dispose())
   const eye = new T.PerspectiveCamera(),
@@ -296,14 +358,33 @@ export function world(scene, region, season) {
   root.name = 'Outer coast'
   const uniforms = { sun: { value: new T.Vector3() }, mist: { value: new T.Color() } }
   for (const key of ['gold', 'dusk', 'vapour', 'cover', 'shade']) uniforms[key] = { value: 0 }
-  const sky = dome(uniforms)
+  // Waterline, centre bearing, angular spread, vertical spread and the
+  // horizontal interval containing the distant portion of each postcard.
+  const framing = {
+    cascadia: [0.501, 0.012, 1.8, 0.66, 0.015, 0.774],
+    sandiego: [0.49, 0.48, 1.88, 1.03, 0.126, 0.858],
+    atlantic: [0.518, 0.495, 2.64, 1.14, 0.227, 0.781],
+  }[region]
+  const horizon = new T.Vector4()
+  const bounds = new T.Vector2()
+  if (framing) bounds.fromArray(framing, 4)
+  const inlet = scene.getObjectByName('Tidal inlet')
+  const sky = dome({
+    ...uniforms,
+    artwork: { value: null },
+    bounds: { value: bounds },
+    cascadia: { value: region === 'cascadia' },
+    horizon: { value: horizon },
+    waterLevel: { value: 0 },
+  })
   const sun = new T.DirectionalLight(0xfff3ce, 2.12)
   const fill = new T.HemisphereLight(0xfff9fb, 0xe1d4e4, 1.95)
-  root.add(ranges(region, season, uniforms), sun, sun.target, fill)
+  const terrain = ranges(region, season, uniforms)
+  root.add(terrain, sun, sun.target, fill)
   const animate = landmarks(root, region, season)
   const drift = clouds(root, uniforms)
   scene.add(root, sky)
-  const reflect = reflections(scene, root, sky)
+  const reflect = reflections(scene, root, sky, inlet)
   const fog = new T.Fog(0xffffff, 21, 154)
   const storm = new T.Color(0xb7c8d8),
     warm = new T.Color(0xffcca6),
@@ -312,6 +393,14 @@ export function world(scene, region, season) {
     root.visible = sky.visible = !!view
     if (!view) return
     root.position.y = seaLevel - floorRise(view.level ?? 0)
+    const texture = air?.horizon === 'painted' && framing ? air.painting : null
+    const g = terrain.geometry
+    g.setDrawRange(0, texture ? g.userData.foothills : g.index.count)
+    inlet.material.uniforms.painted.value = texture ? 1 : 0
+    if (texture) horizon.fromArray(framing)
+    else horizon.set(0, 0, 0, 0)
+    sky.material.uniforms.artwork.value = texture ?? null
+    sky.material.uniforms.waterLevel.value = root.position.y
     sky.position.copy(view.camera.position)
     const dir = sunlight(uniforms.sun.value, minutes)
     const gold = Math.max(
@@ -339,7 +428,12 @@ export function world(scene, region, season) {
     fog.far = 158 - 83 * vapour
     scene.fog = fog
     animate(clock, dusk, air)
-    drift(clock, air)
-    reflect(view.renderer, view.camera, clock, [minutes, vapour, air?.clouds, root.position.y].join('/'))
+    drift(clock, air, !!texture)
+    reflect(
+      view.renderer,
+      view.camera,
+      clock,
+      [minutes, vapour, air?.clouds, root.position.y, texture?.id].join('/'),
+    )
   }
 }

@@ -19,6 +19,7 @@ export function inlet(scene, terrain, triangles, uniforms, region) {
     uniforms: {
       ...uniforms,
       reflection: { value: null },
+      painted: { value: 0 },
       deep: { value: new T.Color(deep) },
       shallows: { value: new T.Color(shallows) },
     },
@@ -41,6 +42,7 @@ export function inlet(scene, terrain, triangles, uniforms, region) {
     uniform float clock,dusk,gold,vapour,transmission;
     uniform vec3 lightDir,deep,shallows;
     uniform sampler2D reflection;
+    uniform float painted;
     varying vec3 world;
     varying float depth;
     varying vec4 clip;
@@ -80,7 +82,10 @@ export function inlet(scene, terrain, triangles, uniforms, region) {
      vec3 mist=mix(vec3(.82,.92,.98),vec3(1.,.76,.63),gold);
      mist=mix(mist,vec3(.23,.24,.43),dusk);
      c=mix(c,mist,.055+vapour*.18+distant*(.27+.19*vapour));
-     gl_FragColor=vec4(c,1.);
+     // Ease out the far water below the painted shore. Depth writing
+     // still keeps the seabed hidden as the colour becomes transparent.
+     float blend=painted*smoothstep(94.,208.,length(world.xz));
+     gl_FragColor=vec4(c,1.-blend);
      #include <colorspace_fragment>
     }`,
   })
