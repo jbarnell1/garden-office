@@ -26,20 +26,21 @@ function random(key) {
 }
 // Keep seat numbers stable through refreshes. A child tries its parent's floor
 // first, then the first open desk. A host reservation outranks automatic seating.
-export function allocate(sessions, previous = {}, capacity = 4, now = Date.now(), pins = {}) {
+export function allocate(sessions, previous = {}, capacity = 4, now = Date.now(), pins = {}, reviewSeat) {
   const active = sessions.filter((p) => isActive(p, now) || Object.values(pins).includes(p.id))
   const occupied = new Map(),
     assigned = {}
-  const take = (p, n) => {
+  const take = (p, n, explicit = false) => {
+    if (n === reviewSeat && !explicit) return
     if (!n || n < 1 || occupied.has(n) || assigned[p.id]) return
     occupied.set(n, p)
     assigned[p.id] = n
   }
   for (const [number, id] of Object.entries(pins)) {
     const p = active.find((v) => v.id === id)
-    if (p) take(p, +number)
+    if (p) take(p, +number, true)
   }
-  for (const p of active) take(p, p.seat)
+  for (const p of active) take(p, p.seat, true)
   for (const p of active) take(p, previous[p.id])
   for (const p of [...active].sort((a, b) => Number(!!a.parent) - Number(!!b.parent) || a.at - b.at)) {
     if (assigned[p.id]) continue
@@ -50,7 +51,7 @@ export function allocate(sessions, previous = {}, capacity = 4, now = Date.now()
     }
     if (!assigned[p.id]) {
       let n = 1
-      while (occupied.has(n)) n++
+      while (occupied.has(n) || n === reviewSeat) n++
       take(p, n)
     }
   }

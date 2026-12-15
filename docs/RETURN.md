@@ -1,6 +1,6 @@
 # Return to a running agent
 
-Choose a worker from **While you were away** or select a character to open a profile. When a linked destination is available you can select it from either place. A subagent leads back to its parent.
+Follow the amber request cue, choose a worker in **History** or select a character to open a profile. When a linked destination is available you can select it from either place. A subagent leads back to its parent.
 
 ## Windows Terminal
 
@@ -30,6 +30,16 @@ This optional shortcut requires a supported main terminal window and local Power
 3. Leave the tmux session attached to one client. After the observer receives a parent session event, open the agent's details in Garden Office and choose **Select tmux pane**. The terminal can be showing a different window when you click.
 
 The opt-in lasts for this launch only. Launch the CLI normally next time to omit the binding. No tmux configuration changes are needed.
+
+### Request a numbered desk at launch
+
+If a ticket tool opens a dedicated tmux pane in the connected worktree, run this in the pane’s original Bash or Zsh shell. It requests [seat 3](CONNECT.md#optional-numbered-seats) and enables the return shortcut together. As above, this replaces the shell.
+
+```sh
+exec env GARDEN_SEAT=3 GARDEN_RETURN=tmux:$$ codex
+```
+
+Replace `codex` with `claude` for Claude Code. Choose a different free number from 1 through 50 for each simultaneous session. Manual pins take priority and a busy desk can cause reassignment. The seat number alone cannot identify a terminal. Verify the shortcut from each worker’s profile.
 
 ## If the button is unavailable
 

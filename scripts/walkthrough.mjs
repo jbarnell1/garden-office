@@ -22,7 +22,7 @@ export async function walkthrough({ lead, coder, note, reset }) {
     ],
     [
       'Send a handoff',
-      'A second check finished in a flash. Both subagents are in While you were away.',
+      'A second check finished in a flash. Find both helpers in History.',
       async () => {
         await lead('SubagentStop', undefined, 'review')
         await lead('SubagentStart', undefined, 'tests')
@@ -41,7 +41,7 @@ export async function walkthrough({ lead, coder, note, reset }) {
     ],
     [
       'Resume in simulation',
-      'An approval is waiting upstairs. Visit the amber window or open Needs you.',
+      'An approval is waiting upstairs. Visit the amber window or select the approval cue.',
       () => coder('PermissionRequest'),
     ],
     [

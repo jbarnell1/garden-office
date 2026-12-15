@@ -7,14 +7,15 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { stageKinds, stageLabel } from '../public/review-stages.js'
 
-const kinds = ['status', 'request', 'reply', 'review', 'brief', 'deliver']
+const kinds = ['status', 'request', 'reply', 'review', 'brief', 'deliver', ...stageKinds]
 const lifetime = 12 * 60 * 60 * 1000
 const limit = 120
 const maxBytes = 2048
 const filePattern = /^(\d{13})-([0-9a-f]{24})\.(json|part)$/
 const validSeat = (n) => Number.isInteger(n) && n >= 1 && n <= 50
-const keys = ['seat', 'to', 'kind', 'text']
+const keys = ['seat', 'to', 'kind', 'text', 'result']
 
 function message(input) {
   if (
@@ -24,12 +25,18 @@ function message(input) {
     Object.keys(input).some((k) => !keys.includes(k))
   )
     throw new RangeError('Unexpected update fields.')
-  const { seat, to, kind, text } = input
+  const { seat, to, kind, result } = input
   if (!validSeat(seat) || !kinds.includes(kind))
     throw new RangeError('Choose a seat from 1 to 50 and a valid kind.')
-  if (to !== undefined || kind !== 'status') {
+  const stage = stageLabel(input)
+  if (kind === 'checks' && !stage) throw new RangeError('Checks require --result pass or --result fail.')
+  if (kind !== 'checks' && result !== undefined) throw new RangeError('Only checks accept --result.')
+  if (stage) {
+    if (to !== undefined) throw new RangeError('A review stage belongs to the reporting seat. Omit --to.')
+  } else if (to !== undefined || kind !== 'status') {
     if (!validSeat(to) || seat === to) throw new RangeError('Choose a different target seat from 1 to 50.')
   }
+  const text = input.text === undefined && stage ? stage : input.text
   // Reject control characters, unpaired surrogates and bidirectional overrides.
   if (
     typeof text !== 'string' ||
@@ -40,7 +47,7 @@ function message(input) {
   const clean = text.trim().normalize('NFC')
   if (!clean || [...clean].length > 280 || !/[^\s\p{Cf}]/u.test(clean))
     throw new RangeError('Write an update of 1 to 280 characters.')
-  return { seat, ...(to !== undefined && { to }), kind, text: clean }
+  return { seat, ...(to !== undefined && { to }), kind, ...(result && { result }), text: clean }
 }
 
 async function directory(project, create = false) {
@@ -168,9 +175,13 @@ export async function clearUpdates(project) {
 
 const help = [
   'node observer/status.mjs --enable --project <folder> --seat <n> --kind <kind> [--to <n>] --text "Short note"',
+  'node observer/status.mjs --enable --project <folder> --seat <n> --kind checks --result pass|fail [--text "Detail"]',
+  'node observer/status.mjs --enable --project <folder> --seat <n> --kind ready|rework|blocked [--text "Detail"]',
   'node observer/status.mjs --enable --project <folder> --seat <n> --inbox',
   'node observer/status.mjs --enable --project <folder> --clear',
-  'Kinds: ' + kinds.join(', ') + '. Only status can omit --to. Seats are 1 to 50.',
+  'Kinds: ' +
+    kinds.join(', ') +
+    '. Status accepts --to, stages omit it and other notes require it. Seats are 1 to 50.',
   'GARDEN_UPDATES=1 enables the CLI. GARDEN_SEAT sets the default seat. See docs/STATUS.md.',
 ].join('\n')
 
@@ -194,6 +205,7 @@ async function cli() {
         seat: str,
         to: str,
         kind: str,
+        result: str,
         text: str,
       },
     }).values
@@ -205,7 +217,8 @@ async function cli() {
     throw new RangeError('Updates are opt-in. Pass --enable or set GARDEN_UPDATES=1.')
   if (
     !args.project ||
-    ((args.clear || args.inbox) && [args.text, args.to, args.kind].some((value) => value !== undefined))
+    ((args.clear || args.inbox) &&
+      [args.text, args.to, args.kind, args.result].some((value) => value !== undefined))
   )
     throw new RangeError(help)
   if (args.clear) {
@@ -221,7 +234,7 @@ async function cli() {
   const to = args.to === undefined ? undefined : seatNumber(args.to)
   const sent = await publishUpdate(
     args.project,
-    { seat, to, kind: args.kind, text: args.text },
+    { seat, to, kind: args.kind, text: args.text, result: args.result },
     { enabled: true },
   )
   console.log(JSON.stringify({ id: sent.id, at: sent.at }))

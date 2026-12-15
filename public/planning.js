@@ -10,6 +10,39 @@ const footprints = {
   5: [15, 11.8],
   6: [17, 12],
 }
+// Explicit seat assignments let a reviewer come and go without giving the
+// next automatic arrival the reviewer's chair.
+export function ticketTeam(workers) {
+  if (!Number.isInteger(workers) || workers < 1 || workers > 48) throw new RangeError('Choose 1–48 workers.')
+  const roles = [
+    { room: 'planning', title: 'Lead', reason: 'Coordinate the work and collect decisions.' },
+    ...Array.from({ length: workers }, (_, i) => ({
+      room: 'studio',
+      title: 'Worker ' + (i + 1),
+      reason: 'One ticket per worker.',
+    })),
+    { room: 'review', title: 'Independent reviewer', reason: 'Read the pull request with fresh context.' },
+  ]
+  return {
+    roles,
+    count: roles.length,
+    reviewSeat: roles.length,
+    reason:
+      'One lead, ' +
+      workers +
+      (workers === 1 ? ' worker' : ' workers') +
+      ' and a separate reviewer. Roles only affect this office.',
+    coordination: [
+      'Use GARDEN_SEAT=1 for the lead. Select a numbered desk for each worker.',
+      'Desk ' +
+        roles.length +
+        ' stays open for review. Pin a reviewer or use GARDEN_SEAT=' +
+        roles.length +
+        '.',
+    ],
+  }
+}
+
 export function proposeFloors({ roles }) {
   const levels = Math.ceil(roles.length / 6)
   const capacity = Math.max(2, Math.ceil(roles.length / levels))
@@ -98,6 +131,7 @@ export function showPlan(root, rec, local) {
   )
   const steps = append(root, 'ul', '', 'coordination')
   for (const step of rec.coordination) append(steps, 'li', step)
+  if (!rec.summary) return
   const { commits, days } = rec.summary
   append(
     root,

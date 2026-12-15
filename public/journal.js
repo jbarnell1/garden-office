@@ -1,6 +1,7 @@
 import { activity, hosts } from './core.js'
 
-const esc = (s) => String(s).replace(/[<>&"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
+import { esc } from './studio-ui.js'
+import { stageLabel } from './review-stages.js'
 const clock = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
 const time = (at) =>
   `<time datetime="${new Date(at).toISOString()}" title="${esc(new Date(at).toLocaleString())}">${esc(clock.format(at))}</time>`
@@ -33,6 +34,7 @@ export function journal({ events, sessions, notes, reviewed, office, offline }) 
         host: e.host,
         parent: people.get(e.session),
         members: new Map(),
+        ids: [],
         history: [],
         fresh: 0,
       })
@@ -41,6 +43,7 @@ export function journal({ events, sessions, notes, reviewed, office, offline }) 
       person = people.get(id)
     const fresh = !seen.has(e.id)
     group.members.set(id, { id, person, where: current.get(id), event: e })
+    group.ids.push(e.id)
     group.at = e.at
     group.fresh += Number(fresh)
     const label = eventLabel(e)
@@ -76,6 +79,7 @@ export function journal({ events, sessions, notes, reviewed, office, offline }) 
   for (const note of notes)
     rows.push({
       id: note.id,
+      ids: [note.id],
       note,
       at: note.at,
       fresh: Number(!seen.has(note.id)),
@@ -90,7 +94,13 @@ export function journal({ events, sessions, notes, reviewed, office, offline }) 
   }
 }
 
-const tabs = { all: 'All', fresh: 'Catch up', needs: 'Needs you', active: 'Working', completed: 'Completed' }
+const tabs = {
+  all: 'All',
+  fresh: 'Catch up',
+  needs: 'Needs you',
+  active: 'Working',
+  completed: 'Stops & handoffs',
+}
 export function journalMarkup(book, tab, { reviewed, offline, icon, returnable, desktopReturn }) {
   const filtered = book.rows.filter((r) => tab === 'all' || r[tab])
   const selector = Object.entries(tabs)
@@ -101,7 +111,7 @@ export function journalMarkup(book, tab, { reviewed, offline, icon, returnable, 
     .join('')
   const card = (g) => {
     if (g.note)
-      return `<article class="thread paper"><div>${icon('messages-square')} Desk ${g.note.seat}${g.note.to ? ' → Desk ' + g.note.to : ''} · ${esc(g.note.kind)} ${time(g.at)}</div><p>${esc(g.note.text)}</p></article>`
+      return `<article class="thread paper" data-entry="${esc(g.id)}"><div>${icon('messages-square')} Desk ${g.note.seat}${g.note.to ? ' → Desk ' + g.note.to : ''} · ${esc([g.note.ticket, g.note.worktreeLabel, stageLabel(g.note) || g.note.kind].filter(Boolean).join(' · '))} ${time(g.at)}</div><p>${esc(g.note.text ?? '')}</p></article>`
     const owner = g.parent?.name || 'Parent session'
     const last = g.members[0]
     const model = g.parent?.model
@@ -130,19 +140,21 @@ export function journalMarkup(book, tab, { reviewed, offline, icon, returnable, 
       !offline && returnable.has(g.id)
         ? `<button data-return="${esc(g.id)}">${icon('arrow-up-right', 14)} ${desktopReturn ? 'Show terminal' : 'Select pane'}</button>`
         : ''
-    return `<article class="thread ${g.needs ? 'attention' : ''}">
+    return `<article class="thread ${g.needs ? 'attention' : ''}" data-entry="${esc(g.id)}">
       <div><b>${esc(owner)} · ${esc(headline)}</b>${time(g.at)}</div>
-      <small>${esc(hosts[g.host])}${model ? ' · ' + esc(model) : ''}${g.fresh ? ' · ' + g.fresh + ' new' : ''}</small>
+      <small>${esc([hosts[g.host], g.parent?.ticket, g.parent?.worktreeLabel].filter(Boolean).join(' · '))}${model ? ' · ' + esc(model) : ''}${g.fresh ? ' · ' + g.fresh + ' new' : ''}</small>
       ${entries}
       <div class="j-bottom"><details data-thread="${esc(g.id)}"><summary>Timeline · ${g.history.reduce((n, h) => n + h.count, 0)}</summary><ol>${history}</ol></details>${go}</div>
    </article>`
   }
   return `<section id="journal">
  <div class="j-tools"><span>${offline ? 'Feed unavailable · Last known activity' : reviewed.at ? 'Last review · ' + time(reviewed.at) : 'All floors · Last 12 hours'}</span>
- <button data-mark="all" ${!book.fresh || offline ? 'disabled' : ''}>Mark all seen</button></div>
+ <button data-mark="shown" ${!book.fresh || offline ? 'disabled' : ''}>Review shown</button></div>
+ <label class="history-search">${icon('search', 15)}<input id="history-search" type="search" aria-label="Search history" placeholder="Find a ticket, worker or activity" autocomplete="off"></label>
  <div class="j-filters">${selector}</div>
  <small role="status" id="journalStatus"></small>
  <div class="j-rows">${filtered.map(card).join('') || `<p>${!book.rows.length ? 'No recent activity. Connect a host and start work in this project.' : tab === 'fresh' ? 'You’re caught up. New activity will appear here.' : 'No matching sessions right now.'}</p>`}</div>
+ <p class="empty-search" hidden>No matching items.</p>
  <small class="j-foot">Last 12 hours · Up to 600 signals and 120 notes. A stopped turn may still need follow-up. Check requests in the host.</small>
  </section>`
 }

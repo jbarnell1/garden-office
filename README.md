@@ -29,8 +29,9 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 
 - **Find the person who needs you.** Pick an amber window to fly to that desk. The profile shows the host, model when available and recent activity.
 - **Follow a handoff.** See a briefing at a desk or ride the lift to a colleague upstairs. Quick exchanges get a short gesture and a place in the timeline.
-- **Catch up across floors.** Open *While you were away* to find requests and review finished subagents, even after their desks change hands.
-- **Plan the team.** Choose 1–50 desks or let the planner suggest roles and a floor plan from local Git history and recent activity.
+- **Catch up across floors.** [Try a morning return](https://jbarnell1.github.io/garden-office/#morning). Visit the worker with an open approval or follow a short standup, one change at a time.
+- **Bring worktrees together.** Connect individual Git worktrees to one building. Hover or focus a worker to see their ticket, recent activity, reported review stage and how many agents share the checkout.
+- **Plan the team.** Try a lead, workers and a reserved review desk. Choose 1–50 desks or let the planner suggest roles and a floor plan from local Git history and recent activity.
 - **Change the view.** Spend a misty morning in Cascadia, a sunny afternoon in San Diego or an autumn evening in New England.
 
 <p align="center">
@@ -85,7 +86,7 @@ node server.mjs
 
 The public demo has no connection to your machine’s sessions. Its tour uses simulated events in the current tab.
 
-The local viewer listens on `127.0.0.1` at a private address. It reads up to 600 signals from the last 12 hours. The observer keeps activity labels and opaque identifiers. It discards prompts, replies, commands, tool inputs, results and transcript paths. Only the original host can approve a request. The 3D planner can optionally remember daily activity categories and peak overlap for 14 days.
+The local viewer listens on `127.0.0.1` at a private address. It reads up to 600 signals from the last 12 hours. The observer keeps activity labels and opaque identifiers. It discards prompts, replies, commands, tool inputs, results and transcript paths. Only the original host can approve a request. Ticket keys, local Claude usage readings and chimes are optional. The 3D planner can optionally remember daily activity categories and peak overlap for 14 days.
 
 ## Documentation
 
@@ -95,7 +96,8 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | [Plan ahead](PLAN-AHEAD.md) | Working draft for return standups, character details and host integrations |
 | [Connecting a project](docs/CONNECT.md) | Hook setup, compatibility, retention and removal |
 | [3D terminal shortcuts](docs/RETURN.md) | Returning to a Windows Terminal window or tmux pane |
-| [3D desk notes](docs/STATUS.md) | Voluntary local updates and handoffs |
+| [3D desk notes](docs/STATUS.md) | Reported checks, review stages and voluntary handoffs |
+| [Claude Code usage](docs/USAGE.md) | Optional context and shared five-hour limit readings |
 | [Desktop app](docs/DESKTOP.md) | Project selection and the optional Electron shell |
 | [Landscapes](docs/LANDSCAPES.md) | The coastal artwork, weather and lighting |
 

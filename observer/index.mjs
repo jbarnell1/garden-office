@@ -1,8 +1,8 @@
-import { mkdir, lstat, readdir, readFile, realpath, unlink, appendFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { dirname, join, resolve, isAbsolute } from 'node:path'
+import { lstat, readdir, readFile, unlink, appendFile } from 'node:fs/promises'
+import { join, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { digest, isOpaque, fromDisk, fromHook } from './events.mjs'
+import { isOpaque, fromDisk, fromHook } from './events.mjs'
+import { projectKey, inProject, observerDirectory } from './project.mjs'
 import { returnTarget } from './return.mjs'
 
 const HOUR = 3_600_000
@@ -10,43 +10,6 @@ const RETAIN = 12 * HOUR
 const filePattern = /^\d{13}-\d{5}\.jsonl$/
 const maxSegment = 128 * 1024
 const limit = 600
-
-function key(path) {
-  return digest(process.platform === 'win32' ? path.toLowerCase() : path)
-}
-
-async function projectKey(path) {
-  const root = await realpath(resolve(path))
-  if (!(await lstat(root)).isDirectory()) throw new Error('Choose an existing project directory.')
-  return key(root)
-}
-
-// A copied snippet must never watch a different project. Permit subdirectories,
-// resolving symlinks first. Only a fingerprint of the selected path is configured.
-async function inProject(project, cwd) {
-  if (typeof cwd !== 'string' || !isAbsolute(cwd)) return false
-  let dir = await realpath(cwd)
-  while (true) {
-    if (key(dir) === project) return true
-    if (dirname(dir) === dir) return false
-    dir = dirname(dir)
-  }
-}
-
-async function directory(project, create = false) {
-  if (!isOpaque(project)) throw new Error('Invalid project id')
-  let dir = resolve(process.env.GARDEN_OFFICE_HOME || join(homedir(), '.garden-office'))
-  for (const part of ['', 'events', project]) {
-    dir = join(dir, part)
-    if (create) await mkdir(dir, { mode: 0o700, recursive: true })
-    const info = await lstat(dir).catch((error) => {
-      if (error.code !== 'ENOENT') throw error
-    })
-    if (!info) return
-    if (!info.isDirectory()) throw new Error('Unsafe observer directory')
-  }
-  return dir
-}
 
 async function segments(dir, now, clear = false) {
   const entries = await readdir(dir, { withFileTypes: true })
@@ -85,7 +48,7 @@ export async function recordHook(project, host, input, at = Date.now()) {
       if (process.env.GARDEN_RETURN.startsWith('window:')) value.windowReturn = true
     }
   }
-  const dir = await directory(project, true)
+  const dir = await observerDirectory(project, 'events', true)
   const last = (await segments(dir, at)).at(-1)
   const hour = String(at - (at % HOUR))
   let part = last?.startsWith(hour + '-') ? Number(last.slice(14, 19)) : 0
@@ -103,7 +66,7 @@ export async function recordHook(project, host, input, at = Date.now()) {
 }
 
 export async function readEvents(projectPath, { targets = false } = {}) {
-  const dir = await directory(await projectKey(projectPath))
+  const dir = await observerDirectory(await projectKey(projectPath), 'events')
   if (!dir) return []
   const now = Date.now()
   const files = await segments(dir, now)
@@ -134,8 +97,9 @@ export async function readEvents(projectPath, { targets = false } = {}) {
 }
 
 export async function clearEvents(projectPath) {
-  const dir = await directory(await projectKey(projectPath))
-  if (dir) await segments(dir, Date.now(), true)
+  const dir = await observerDirectory(await projectKey(projectPath), 'events')
+  const { clearUsage } = await import('./usage.mjs')
+  await Promise.all([dir && segments(dir, Date.now(), true), clearUsage(projectPath)])
 }
 
 const common = [

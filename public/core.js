@@ -159,6 +159,9 @@ export function observe(events, now = Date.now()) {
       host: event.host,
       role: event.agent ? 'Subagent' : seat ? 'Seat ' + seat : 'Session',
       model: event.model || prev?.model,
+      // Decorations are snapshots from the observer. A branch switch must clear the old ticket.
+      ...(event.worktree && { worktree: event.worktree, worktreeLabel: event.worktreeLabel }),
+      ...(event.ticket && state !== 'stale' && { ticket: event.ticket }),
       type: state,
       at: event.at,
       action: activity[state],

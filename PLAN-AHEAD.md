@@ -1,15 +1,21 @@
 # Garden Office · Plan ahead
 
-**Working draft for the 3D studio.** [Current implementation](PLAN.md) · [Character details](#character-details-without-a-dashboard) · [MCP decision](#who-owns-the-conversation) · [Add a proposal](#add-a-proposal)
+**Working draft for the 3D studio.** [Current implementation](PLAN.md) · [Overnight returns](#coming-back-the-next-morning) · [Ticket workflow](#ticket-driven-teams) · [MCP decision](#who-owns-the-conversation) · [Add a proposal](#add-a-proposal)
 
 When I return to the office, I want to know **who needs me**, **what changed**, and **where to pick up**. I should be able to answer the first question without opening anything.
 
 | When | What to build | How to tell it helped |
 | --- | --- | --- |
-| Next | A return standup and a much smaller written catch-up | One glance finds the open decision. A short visit explains the rest. |
-| Then | Character details and reliable jumps back to work | A person can inspect a worker and reach the correct host without hunting through tabs. |
-| Later | Project buildings, worktree wings and confirmed handoffs | A person can follow work across projects without mixing identities or permissions. |
+| Available | A return standup for short breaks and a compact morning view when history is incomplete | One glance finds the open decision. Missing time is clear. |
+| Available | Character details, optional ticket keys and reported review stages, reliable jumps back to work | A person can identify the change and reach the right host without hunting through tabs. |
+| Next to test | Project buildings and confirmed handoffs across projects | A person can follow work across projects without mixing identities or permissions. |
 | Hold | A messaging server, embedded terminal and full editor | Revisit only when a concrete task fails in the simpler design. |
+
+## Try the current build
+
+[Open the morning demo](https://jbarnell1.github.io/garden-office/#morning) or [connect a local checkout](docs/CONNECT.md#one-office-for-linked-git-worktrees). Each session gets a character. Multiple agents can share one worktree and see the same ticket key. Their previews show the count. This keeps the floor plan intact even when work switches branches.
+
+The scenarios below describe design intent. In this build, **History** holds the full timeline. **Recent activity** shows the compact summary. **Check in host** keeps uncertain requests separate from fresh ones. [Reported stages](docs/STATUS.md) come from voluntary desk notes. [Optional usage](docs/USAGE.md) is available for Claude Code. Codex usage, tracker access, remote control and MCP remain outside this release.
 
 ## Coming back after lunch
 
@@ -36,22 +42,48 @@ Keep the existing manual and scheduled standups. Offer the return edition via th
 
 **Pacing experiment.** Aim for 10–20 seconds total. Use a glance or a typing cue for a brief exchange, a walk or lift for a sustained one. Never delay a live status to finish the animation. Give the person pause, next, skip, replay and a direct route to the source. Reduced motion keeps the camera fixed and lets the reader advance each caption. Support keyboard, touch and screen readers from the first pass.
 
+## Coming back the next morning
+
+You leave at 6 PM and return at 8 AM. Finn asked for permission at 7:58 AM. Another worker asked at 2 AM and has been silent since. **Only Finn gets a live attention cue.** The earlier question stays available as **Last seen at 2 AM · Check in host**. Silence cannot tell us whether anyone answered.
+
+The ticket team proposed opening a written briefing automatically after a long absence. Try their grouping **on demand** instead. Keep the camera where it was. If a decision is waiting, the existing control goes straight to it. Beside it, offer **Morning check · Partial history**. Opening it reveals up to three collapsed groups, with the most urgent item first.
+
+| Group | Example | Source |
+| --- | --- | --- |
+| Needs you | Finn needs approval · GARDEN-12 | Fresh host request |
+| Ready for review | Desk 3 reported ready · 2h ago | Voluntary stage note |
+| Blocked | Desk 5 reported a blocker · 45m ago | Voluntary stage note |
+
+Hide empty groups. Keep older uncertain requests under **Check in host** within the detail view, outside the live count. Show a short explanation such as **Earlier activity may be missing · Oldest saved signal 2:00 AM**. If nothing survived, say **No recent history available**. Never infer that everything finished. Offer a short standup for the retained moments if useful. Skip the invitation when all it could do is repeat the list.
+
+**Copy as text** previews selected rows with their source, age and coverage warning. Exclude private note bodies, paths and identifiers by default. Copy only on request. The person chooses whether and where to share.
+
+<details>
+<summary>Why the morning view needs a separate test</summary>
+
+The [event feed](observer/index.mjs) returns up to 600 signals and the [desk board](observer/status.mjs) up to 120 notes, each within 12 hours. Both can lose older context sooner. The [review marker](lib/checkin.mjs) also expires after 12 hours. A missing marker alone cannot distinguish a first visit from an overnight return. The [session view](public/core.js) marks waiting signals stale after five minutes.
+
+Test a fourteen-hour absence, a busy hour exceeding either cap, and a first visit with no marker. Use known absence or truncation evidence to explain gaps. The oldest surviving event only tells us what we saved. If unsure, offer **Recent activity** without claiming a complete interval or a known absence. Keep retention unchanged for the trial. If important decisions usually disappear overnight, resolve that issue before expanding the briefing.
+
+</details>
+
 ## First build · turn the journal into a short story
 
-Build a small function that selects moments from existing events and voluntary notes. The same inputs should produce the same story, with zero new model calls, prompts or permissions.
+The [story selector](public/return-story.js) picks up to three moments from existing events and voluntary notes. With the same inputs and time, it produces the same story. See the [selection tests](test/return-story.test.mjs) and [studio workflow tests](test/studio-workflow.test.mjs). No model calls, prompts or additional host permissions are needed.
 
 <details>
 <summary>Implementation checklist and test cases</summary>
 
 
-- [ ] Derive a small return summary from [journal groups](public/journal.js), [sanitized hook events](observer/events.mjs), notes and [reviewed IDs](lib/checkin.mjs). Group children under their parent. Keep session identity independent of current desk occupants. Attribute seat-only notes to the desk unless the author is known.
-- [ ] Separate live attention from historical changes. Reconcile old requests against current state. A stop means a turn stopped. Only say a test passed, a file changed or a review finished when a source confirms it. On disconnect, label the last observation and suppress live urgency.
-- [ ] Collapse repeats. Prefer an explicit outcome or handoff over intermediate activity. Rank by consequence, then recency. Keep cause before effect within each story. Each caption retains the evidence IDs and time. A worker who left can be represented by a desk note without assigning their work to a replacement.
-- [ ] Feed a frozen selection into [the studio tour](public/studio.js) alongside the existing [current-roster recap](public/work.js). Keep polling while it plays. A new request immediately gets a quiet cue and a direct route. Preserve the remaining story if the user leaves to answer it.
-- [ ] Track seen, reviewed and resolved separately. Opening a standup or skipping it must never mark the entire journal read. Acknowledge only the items actually reviewed. A new event arriving mid-tour remains available. Only host evidence clears a live request.
-- [ ] Keep the full journal behind **History**. Rename ambiguous completion labels so a stopped turn cannot masquerade as a successful task. Use the same selection rules in the fictional Pages walkthrough and the local office.
+- [x] Derive a small return summary from [journal groups](public/journal.js), [sanitized hook events](observer/events.mjs), notes and [reviewed IDs](lib/checkin.mjs). Group children under their parent. Keep session identity independent of current desk occupants. Attribute seat-only notes to the desk unless the author is known.
+- [x] Use the same evidence for the standup and morning view. Keep the first pass useful with only host requests and existing notes. Add structured review groups once [stage reports](#ticket-driven-teams) exist. Never classify free text as a verified outcome.
+- [x] Separate live attention from historical changes. Reconcile old requests against current state. A stop means a turn stopped. Only say a test passed, a file changed or a review finished when a source confirms it. On disconnect, label the last observation and suppress live urgency.
+- [x] Collapse repeats. Prefer an explicit outcome or handoff over intermediate activity. Rank by consequence, then recency. Keep cause before effect within each story. Each caption retains the evidence IDs and time. A worker who left can be represented by a desk note without assigning their work to a replacement.
+- [x] Feed a frozen selection into [the studio tour](public/standup.js) alongside the existing [current-roster recap](public/work.js). Keep polling while it plays. A new request immediately gets a quiet cue and a direct route. Preserve the remaining story if the user leaves to answer it.
+- [x] Track seen, reviewed and resolved separately. Opening a standup or skipping it must never mark the entire journal read. Acknowledge only the items actually reviewed. A new event arriving mid-tour remains available. Only host evidence clears a live request.
+- [x] Keep the full journal behind **History**. Rename ambiguous completion labels so a stopped turn cannot masquerade as a successful task. Use the same selection rules in the fictional Pages walkthrough and the local office.
 
-**Gate before adding more.** Test zero changes, a burst of fifty edits, a resolved approval, a delayed duplicate, a new request mid-tour, a reused desk, a disconnected host and a return after history expired. With two floors and reduced motion, verify the user can find the one waiting worker without playing anything. Compare a screenshot of the idle room before and after. It should be equally quiet.
+**Regression checks for the next change.** Test zero changes, a burst of fifty edits, a resolved approval, a delayed duplicate, a new request mid-tour, a reused desk, a disconnected host and a return after history expired. With two floors and reduced motion, verify the user can find the one waiting worker without playing anything. Compare a screenshot of the idle room before and after. It should be equally quiet.
 
 </details>
 
@@ -66,15 +98,35 @@ Hover briefly, focus a worker from the keyboard or tap their name. Open a small 
 
 The figures are sample data. The first version can ship with host, model, current activity, age and up to three recent actions. Expand a parent to see known helpers and their states. Add optional metrics only after validating the source.
 
+For a ticket team, prioritize **GARDEN-12 · Reported ready for review · 2h ago**. These two facts answer which change this is and whether it needs a person. Move usage details one action deeper when space is tight. Keep live approvals above any stage report.
+
 | Fact | Candidate source and display rule |
 | --- | --- |
 | Context left | Per thread. [Claude Code status line](https://code.claude.com/docs/en/statusline) can expose `context_window.remaining_percentage`. [Codex App Server](https://learn.chatgpt.com/docs/app-server) reports active thread token usage. Validate its window and compaction semantics before showing a percentage. Never subtract lifetime tokens from a context window. |
 | Subscription usage | Account-wide. Claude's status line can expose eligible `rate_limits` windows. Codex App Server documents `account/rateLimits/read` and updates. Include the window and reset time when available. Never charge the same shared quota to each agent. |
 | Changes and checks | Show a file count, diff summary, PR state or test result only with an explicit source. A command invocation alone does not establish an outcome. |
 
-These are capability leads. The current hook feed does not supply those percentages. Prove an opt-in, read-only path for an **already running** session that preserves existing status lines and host settings. Hide unavailable details. Show the last update time for stale values and avoid estimates. If access would require owning the session, leave the metric out. Never scan transcripts or store credentials to fill a card.
+The regular activity hooks do not supply those percentages. An optional Claude Code helper now reads a copy of the existing status line input. It discards raw input, limits readings to five minutes and leaves the original renderer in place. Require an equivalent read-only path for an **already running** session before adding another provider. Hide unavailable details. Show the last update time for stale values and avoid estimates. If access would require owning the session, leave the metric out. Never scan transcripts or store credentials to fill a card.
 
-**Gate.** Try a known value, unknown model, missing quota, stale account, compaction and two sessions sharing one account. Confirm the card works on a small screen, never covers the selected face, and adds no permanent badges. Optional chimes for input or a finished turn come later, off by default with deduplication and quiet hours.
+**Gate.** Try a known value, unknown model, missing quota, stale account, compaction and two sessions sharing one account. Confirm the card works on a small screen, never covers the selected face, and adds no permanent badges. Optional chimes for input or a stopped turn are off by default and respect quiet hours.
+
+## Ticket-driven teams
+
+These five proposals came from a ticket-driven team. Their team works on one branch, worktree and pull request per ticket. A lead delegates to workers, a fresh reviewer reads the PR independently, and a person approves every merge. The following experiments preserve that separation.
+
+**First check the project boundary.** The [observer](docs/CONNECT.md) filters by connected directory. A sibling worktree outside it needs its own connection, and [desk boards](docs/STATUS.md) belong to individual project roots. The combined local view now supports explicitly selected siblings, each with its own hook configuration. Keep the boards separate and label each source. Never discover additional checkouts silently.
+
+| Proposal | Smallest experiment | Keep it if |
+| --- | --- | --- |
+| 1 · Ticket key | Opt in per project. Match a key such as `GARDEN-12` against the current Git branch in the session’s worktree. Allow only the key into [observer events](observer/events.mjs). Show it on the peek and waiting cue. | The right worker is easier to identify. Revalidate on later signals and clear ambiguous, detached, changed or stale matches. Never keep the branch, path or title. |
+| 2 · Review stages | Try four explicit [note kinds](docs/STATUS.md) named `checks`, `ready`, `rework` and `blocked`. Show one dated, reported stage. | People can distinguish a review request from a stopped turn without mistaking a report for verified CI or merge status. |
+| 3 · Overnight review | Try the [morning check](#coming-back-the-next-morning) with grouped decisions, reviews and blockers, plus optional copying. | People find the first action quickly and can tell which hours may be missing. |
+| 4 · Team preset | Compare **Assign desks** with an optional lead at the planning table, a configurable worker count and one review seat. | The team still prefers the preset after a week. Test a full floor. The [allocator](public/architect.js) fills free seats, so a reviewer label alone cannot guarantee a vacancy. |
+| 5 · Known desk on launch | Combine [numbered seats](docs/CONNECT.md#optional-numbered-seats) and [terminal return](docs/RETURN.md) in one documented launch. | Two sessions land at their intended desks and both return to the correct host. Test a duplicate seat and a manual pin before promising placement. |
+
+**How a report ages.** A check report needs an explicit pass or fail. It cannot make a PR ready by itself. A newer rework or blocker report supersedes ready for the same change. A branch switch, reused desk, conflicting identity or expired report removes the old stage from the peek. Preserve the historical note within normal retention. With only a seat number, report **Desk 3** and avoid attributing it to a particular worker or ticket. Notes never clear host requests.
+
+**What stays with the team.** People move tickets and approve merges. A tracker tool already reconciles ticket and PR status. Keep tracker credentials, status reconciliation and ticket writes out of Garden Office. A fresh reviewer should receive the PR alone, without the author’s desk notes or an injected briefing.
 
 ## Who owns the conversation?
 
@@ -88,7 +140,7 @@ These are capability leads. The current hook feed does not supply those percenta
 
 **MCP decision · defer.** MCP could expose a small tool to both hosts. It would still need an agreement about which project, sender, recipient and content can cross the boundary. It does not make another agent's private results available by itself.
 
-Test one real case first. Claude produces a review and a person wants Codex to act on one finding. Share a short, redacted reference in the same project. The recipient chooses to read it and replies through its normal workflow. Record what failed or required repeated manual copying. If this works, stop there.
+The ticket team found no missing exchange. The PR already carries the work across hosts, and preserving an independent review is intentional. If another workflow requires a handoff, try a short, redacted artifact reference in the same project. The recipient chooses to read it and replies through its normal workflow. Record what failed or required repeated manual copying. If this works, stop there.
 
 Reconsider a narrowly scoped adapter only after repeated failures with supported host features and the notes path. Require explicit project opt-in, revocation, bounded retention and a clear sender preview. Start with reading selected references. Exclude automatic prompt injection, full result forwarding, terminal typing, approvals, session launching and a second task scheduler. Retire the adapter if native support covers the need.
 
@@ -120,5 +172,6 @@ Append a short entry here before expanding the roadmap. Link the relevant host d
 Open questions for the next review
 
 - Should a return invitation live exclusively on the standup button, or also appear at the planning table when that area is in view?
-- Which two facts would make a peek useful enough to save a trip to the host?
-- Is there a real cross-host exchange that a project artifact and an explicit desk note cannot handle?
+- Can someone identify the right change from a ticket key and a reported stage without mistaking an old note for a current request?
+- In a real overnight run, how many decisions remain visible after the age and count limits apply?
+- After a week of use, does the reserved review chair still earn its space?

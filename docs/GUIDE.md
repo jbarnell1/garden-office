@@ -61,19 +61,32 @@ Choose **Local sessions → Connect a host** in the atelier or **Classic office 
 
 Select an agent to see their host, available model information, recent activity, linked sessions and local desk notes. Amber windows mark sessions that may need you. The profile follows the session across desk changes and closes when that session leaves. Check the original host for current questions and approvals. You can [opt into terminal selection](RETURN.md) for a dedicated Windows Terminal window or tmux pane.
 
-### While you were away
+### See who's working together
 
-Open **Local sessions → While you were away** from a floor, the building or a profile. The five filters count conversations and notes across the project. A thread can appear under several filters, for example when a subagent finishes and the parent continues to work.
+Go to **Connect a host → Worktrees & tickets** to bring selected [linked checkouts](CONNECT.md#one-office-for-linked-git-worktrees) into this building. Connect each host in its own checkout. Sessions remain independent. When two people share a checkout, their previews show the count. Their profiles link to other occupied desks. Seat numbers may repeat across worktrees, so the desk in the office can differ from the seat a worker uses on its local board.
 
-- **Needs you** brings recent questions and approval requests to the top. Choose a seated person to visit their floor and see their profile. **Working** shows current work.
-- **Catch up** shows threads with unseen signals. Expand a timeline to review a handoff, including subagents that came and went between refreshes. **Completed** includes reported ends, stopped turns and delivery notes. It does not verify that a task succeeded.
-- **Mark all seen** acknowledges the current snapshot across all filters. Incoming signals stay unread. Requests stay visible until a newer status arrives or they go stale. Opaque read markers survive a restart and apply only to recent activity.
+Hover a character or name, focus a worker with the keyboard or tap a name to preview. Expand **Recent actions** or select **View profile**. Escape closes a preview. Turn on ticket keys to include the current branch’s single matching key. [Claude Code usage](USAGE.md) can add fresh context and shared account readings. Missing information stays hidden.
+
+### Return to the office
+
+[Try a fictional morning](https://jbarnell1.github.io/garden-office/#morning). Finn is waiting upstairs. The small button beside his request opens the morning check. Choose **Standup** to hear from the team through short captions. The demo runs in your browser and has no access to local sessions.
+
+- **Go straight to a decision.** Select the amber request to visit its worker. Approvals stay in the original host. If a request goes quiet for over five minutes, look under **Check in host**. An old request could still need attention.
+- **Follow a short story.** A return after at least five minutes away can offer one to three moments from voluntary notes and observed helper activity. Pause, replay, open the source, review one update or visit its desk. A new request remains reachable. After visiting, close the profile and choose **Resume standup**. With ambient motion off, the camera stays still and you advance each caption.
+- **Check the morning.** After a known absence of at least twelve hours, the office flags partial history. Open the summary to see requests, reported reviews and blockers. **Copy as text** previews selected labels and ages. Ticket keys are optional. Note bodies stay out of the clipboard. Nothing posts to a team channel.
+- **Go deeper.** Open **History** and search by worker, ticket, checkout label or activity. **Review shown** acknowledges the matching conversations and notes in that snapshot. **Stops & handoffs** includes stopped turns and reported ends, which cannot establish success. **Recent activity** takes you to the short briefing.
+
+The viewer uses the most recent 12 hours with up to 600 signals and 120 notes. Busy offices may have less coverage. A local departure timestamp helps recognize a return in the same browser and origin. A new port, cleared storage or an expired review marker can leave the absence unknown. The office never assumes an empty history means the work succeeded.
+
+Under **Motion and display → Local session sounds**, you can opt into a chime for a new request or a stopped turn. Quiet hours default to 6 PM through 8 AM. Chimes require browser audio access after a gesture, and play only while the local office is visible.
 
 Choose **Edit character** on a worker’s profile to set a local name, role and preferred appearance. Automatic slots are reused by host and by parent or child role as sessions turn over. A stable numbered `GARDEN_SEAT` is best for recurring work. Each floor has six looks, so overlapping choices can use a spare. Conversations, notes and return targets stay separate from appearance.
 
-![A fast review and a test run in the parent session’s timeline](screenshots/timeline.webp)
+![A two-part morning standup with a live approval still available](screenshots/morning.webp)
 
 ### How floors grow
+
+**Layout → Ticket team preset** offers one lead, 1–48 workers and an independent reviewer. Preview the team, then apply it. In local mode, the review desk stays free between reviews. Use a numbered host seat or pin the reviewer in **Assign desks**. Uncheck **Keep the review desk free** to allow automatic arrivals there. The plan never starts sessions or sends role instructions.
 
 In **Local sessions**, start with zero reserved desks to follow activity. **Layout → Suggest team** uses local Git history and recent activity labels on demand. Preview the suggested floors and choose **Use these dimensions** to try the footprint. **Fit roles to size** keeps your chosen headcount. Applying the plan reserves those desks, including vacant ones. The example and local project have separate plans.
 
@@ -83,12 +96,12 @@ In **Local sessions**, start with zero reserved desks to follow activity. **Layo
 
 ### What happens when agents collaborate
 
-Garden Office checks the local feed about every 2.4 seconds while visible. **Signals** opens the full project timeline. An edit appears as **Editing**. A generic shell call appears as **Working**. No terminal output or conversation text is reconstructed.
+Garden Office checks the local feed about every 2.4 seconds while visible. **History** opens the full project timeline. An edit appears as **Editing**. A generic shell call appears as **Working**. No terminal output or conversation text is reconstructed.
 
 - Workers arrive, read, type, signal for help and leave as activity changes. A quick handoff can get a nod instead of a walk. Reduced motion keeps the states legible without staging the movement.
 - **Name tags** briefly show who exchanged a signal and which floor they are on. Short requests and replies stay on the tags. A reported subagent start waits 3.2 seconds before a possible briefing walk. A finish during that wait cancels the walk. Explicit reviews can bring two characters to the table. After a minute at rest a character may read or get coffee.
 - **Follow** replays an exchange across floors when both people are still seated. The camera changes floors only when you choose to follow. All visits are illustrations. The host can finish while the characters are walking. The viewer combines repeated signals, limits the queue to three, drops old walks and interrupts scenes for a waiting signal. You can disable automatic illustrations under **Motion and display**.
-- **Updates** is a voluntary project bulletin board. Post a short local request or reply in the viewer. Existing agents can explicitly publish status, briefing, review or delivery notes and read their inbox with the [local CLI](STATUS.md). Seat labels are shared and unauthenticated. Avoid secrets. Nothing is automatically sent to a model or added to a prompt.
+- **Desk notes** is a voluntary project bulletin board. Post a short local request or reply in the viewer. Existing agents can explicitly publish checks, ready, rework and blocked reports alongside status, briefing, review and delivery notes and read their inbox with the [local CLI](STATUS.md). Seat labels are shared and unauthenticated. Avoid secrets. Nothing is automatically sent to a model or added to a prompt.
 - **Standup** tours occupied desks using an observed activity or a recent voluntary update from a matching numbered seat. Times and sources are shown. The example uses fictional notes. Set a daily time under **Motion and display** for automatic playback while the office is visible. Clear the time to turn it off.
 
 The following features are in the classic office.

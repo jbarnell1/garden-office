@@ -5,6 +5,10 @@ export const digest = (...parts) =>
   createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 24)
 export const isOpaque = (value) => typeof value === 'string' && /^[0-9a-f]{24}$/.test(value)
 const isIdentifier = (value) => typeof value === 'string' && value.trim() && value.length <= 512
+export const sessionKey = (project, host, id) =>
+  isOpaque(project) && ['claude', 'codex'].includes(host) && isIdentifier(id)
+    ? digest(project, host, id)
+    : undefined
 const isModel = (value) =>
   typeof value === 'string' &&
   value.length <= 64 &&
@@ -38,7 +42,8 @@ function toolCategory(name) {
 }
 
 export function fromHook(project, host, input, at = Date.now()) {
-  if (!isOpaque(project) || !['claude', 'codex'].includes(host) || !isIdentifier(input?.session_id)) return
+  const session = sessionKey(project, host, input?.session_id)
+  if (!session) return
   const event = input.hook_event_name
   let type = activity.get(event)
   if (host === 'claude' && event === 'SessionEnd' && input.agent_id == null) type = 'end'
@@ -62,7 +67,6 @@ export function fromHook(project, host, input, at = Date.now()) {
     event === 'PermissionRequest' ||
     (event === 'Notification' && input.notification_type === 'permission_prompt')
 
-  const session = digest(project, host, input.session_id)
   const agent = input.agent_id ? digest(session, input.agent_id) : undefined
   const tool = ['PreToolUse', 'PostToolUse', 'PostToolUseFailure'].includes(event)
   const id =

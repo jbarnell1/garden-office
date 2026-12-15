@@ -868,6 +868,16 @@ export function createStudio(canvas) {
     render,
     reset,
     followActor,
+    // Snapshot targets rather than a transient easing frame.
+    saveView() {
+      const state = { az: desiredAz, el: desiredEl, zoom: desiredZoom, aim: [...aim] }
+      return () => {
+        desiredAz = state.az
+        desiredEl = state.el
+        desiredZoom = state.zoom
+        aim = state.aim
+      }
+    },
     get sequence() {
       return sequenceData
     },

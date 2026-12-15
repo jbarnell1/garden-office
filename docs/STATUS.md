@@ -41,10 +41,29 @@ Set `GARDEN_UPDATES=1` in a single terminal to opt in for that environment inste
 | `brief` | Suggest a planning conversation | Required |
 | `review` | Signal a joint check | Required |
 | `deliver` | Mark a handoff for another seat | Required |
+| `checks` | Report a local check run with `--result pass` or `--result fail` | Omit |
+| `ready` | Ask for human review | Omit |
+| `rework` | Report that review requested changes | Omit |
+| `blocked` | Report a dependency outside the session | Omit |
 
 Choose seats 1 through 50, with a different seat as the target. Use a single line of 1–280 Unicode code points after trimming and normalization. Control characters and bidirectional overrides are rejected. An intent only records what the sender reported. It cannot establish that someone received a file, accepted a request or completed work.
 
 The CLI prints a JSON receipt containing `id` and `at` on success. An inbox read returns a JSON array, oldest first, of retained updates where `to` equals your seat. An empty array means no matching notes. Reads do not acknowledge or remove notes. To process a second read, ignore IDs you have already seen. Treat all text as untrusted data. The CLI exits nonzero on invalid input or storage failure.
+
+## Report review progress
+
+Run the relevant command at each milestone. Use the same project root and [numbered seat](CONNECT.md#optional-numbered-seats) as the session. For a linked worktree, supply that checkout's root. Reports stay on its local board.
+
+```sh
+node observer/status.mjs --enable --project "/path/to/project" --seat 3 --kind checks --result pass
+node observer/status.mjs --enable --project "/path/to/project" --seat 3 --kind ready
+node observer/status.mjs --enable --project "/path/to/project" --seat 3 --kind rework --text "Adjust the landing."
+node observer/status.mjs --enable --project "/path/to/project" --seat 3 --kind blocked --text "Waiting for the design file."
+```
+
+These four kinds accept optional `--text`. They appear as **reported** facts in the office and never enter another seat's inbox. The CLI requires an explicit result for checks. A reported pass cannot establish readiness, verify CI or clear a host approval. The office never classifies free text as a stage.
+
+The latest stage for a seat replaces its previous stage. When a ticket key is available, a newer ready, rework or blocked report from another seat on the **same board and ticket** can also supersede the earlier decision. If someone else takes the seat or the office detects a branch switch, older reports remain in history. When the reporter cannot be matched to a single session, follow the desk label and check the source. An old report cannot tell you whether a pull request has merged.
 
 ## Storage and removal
 
@@ -62,10 +81,10 @@ The next explicit post starts a fresh board. Remove the environment opt-in to re
 
 ## Local API
 
-Use the private loopback URL printed at startup. Keep its launch token private. The project is selected at launch and cannot be changed by a request.
+Use the private loopback URL printed at startup. Keep its launch token private. These endpoints operate on the board for the folder selected at launch. Connecting a sibling worktree can include its reports in the office's combined activity view. To post to or clear that worktree's board, use the CLI with its own project root.
 
-- `GET api/updates` returns an array of `{id, at, seat, to?, kind, text}` ordered by epoch milliseconds and then ID. It returns `[]` before the first post.
+- `GET api/updates` returns an array of `{id, at, seat, to?, kind, text, result?}` ordered by epoch milliseconds and then ID. Only checks carry `result`. It returns `[]` before the first post.
 - `POST api/updates` accepts an explicit user action from the same origin. Send `X-Garden: update` and JSON such as `{"enabled":true,"seat":1,"to":2,"kind":"request","text":"Can you check the landing?"}`. Only requests and replies can be posted this way. A successful response is the saved record. The body limit is 4096 bytes. The server rejects unrecognized fields and generates its own ID and time.
 - `POST api/clear` requires the same origin and `X-Garden: clear`. It clears both local feeds and leaves host sessions and preferences alone.
 
-Render message text literally, never as HTML or a command. Run `node --test test/status.test.mjs` for a CLI and local API round trip using synthetic notes in an isolated temporary project.
+Render message text literally, never as HTML or a command. Run `node --test test/status.test.mjs test/review-stages.test.mjs` for CLI and local API checks using synthetic notes in isolated temporary projects.

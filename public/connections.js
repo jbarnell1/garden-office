@@ -27,7 +27,16 @@ export function signalHealth(events, host, since, now = Date.now()) {
   }
 }
 
-export function openConnections({ api, sheet, project, host, esc, icon, getEvents = () => api('events') }) {
+export function openConnections({
+  api,
+  sheet,
+  project,
+  host,
+  esc,
+  icon,
+  worktrees = [],
+  getEvents = () => api('events'),
+}) {
   const opened = Date.now()
   const providers = Object.keys(targets)
   sheet(
@@ -35,6 +44,10 @@ export function openConnections({ api, sheet, project, host, esc, icon, getEvent
     `
   <section id="connections">
     <div class="connection-project">${icon('folder', 15)}<span>${esc(project.name)}</span></div>
+    <div class="tree-setup">
+      ${worktrees.length > 1 ? `<select aria-label="Hook destination" id="hook-tree">${worktrees.map((t) => `<option value="${esc(t.id)}" ${t.missing && !t.current ? 'disabled' : ''}>${esc(t.label)}${t.missing ? ' · Unavailable' : ''}</option>`).join('')}</select>` : ''}
+      <button class="secondary" data-act="trees">${icon('git-branch', 15)} Worktrees &amp; tickets</button>
+    </div>
     <div class="connection-hosts" role="group" aria-label="Choose a host">
       ${providers
         .map(
@@ -53,14 +66,27 @@ export function openConnections({ api, sheet, project, host, esc, icon, getEvent
   const dialog = panel.closest('dialog')
   const guide = panel.querySelector('#connection-guide')
   const tabs = [...panel.querySelectorAll('[data-host]')]
+  const picker = panel.querySelector('#hook-tree')
   let selected, events, timer
+  let tree = worktrees.find((t) => t.current)?.id
+  if (picker)
+    picker.onchange = () => {
+      tree = picker.value
+      const key = selected
+      selected = null
+      choose(key)
+    }
   const active = () => panel.isConnected && dialog.open
 
   function display() {
     if (!active() || events === undefined) return
     for (const tab of tabs) {
       const key = tab.dataset.host
-      const { status, label, latest, fresh } = signalHealth(events, key, opened)
+      const { status, label, latest, fresh } = signalHealth(
+        events?.filter((e) => e.worktree === tree),
+        key,
+        opened,
+      )
       tab.dataset.status = status
       tab.querySelector('span').textContent = label
       if (key !== selected) continue
@@ -142,7 +168,7 @@ export function openConnections({ api, sheet, project, host, esc, icon, getEvent
     }
 
     try {
-      const config = await api('hooks?host=' + key)
+      const config = await api('hooks?host=' + key + (tree ? '&tree=' + encodeURIComponent(tree) : ''))
       if (!active() || !json.isConnected) return
       json.value = JSON.stringify(config, null, 2)
       copy.disabled = false

@@ -1,21 +1,26 @@
 import { request } from './api.js'
-import { journal, journalMarkup } from './journal.js'
+import { journal } from './journal.js'
 import { dress, roster } from './roster.js'
 import { openConnections } from './connections.js'
-import { showPlan } from './planning.js'
+import { openLayout } from './layout-editor.js'
 
 import { locations, skies, climate, passingLight } from './climate.js'
 import { profile } from './profile.js'
 import { buildOffice, transitions, recap, combine, exchange } from './work.js'
-import { rideSeconds, dimensions, capacityOf, zones, zoneNames, sampleRoles } from './architect.js'
-import icons from './icons.js'
+import { rideSeconds, zoneNames } from './architect.js'
+import { esc, icon, secondary, range, display, check } from './studio-ui.js'
+import { bindPeek, usageText } from './peek.js'
+import { watchAbsence } from './arrival.js'
+import { historyPanel } from './history-search.js'
+import { createChimes, chimeFor } from './chimes.js'
+import { returnStory, stageLabel } from './return-story.js'
+import { createTour, nextMoment, standupMarkup } from './standup.js'
+import { attentionRail, showBriefing } from './briefing.js'
+import { worktreePicker } from './worktree-picker.js'
 import { timeLabel, currentSeason, activity, hosts } from './core.js'
 import { dist } from './blocking.js'
 const $ = (s) => document.querySelector(s)
 const $$ = (s) => document.querySelectorAll(s)
-const esc = (s) => String(s).replace(/[<>&"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
-const icon = (id, n = 17) =>
-  `<svg width="${n}" height="${n}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">${icons[id] || ''}</svg>`
 const label = (id, value) => {
   const e = $(id)
   if (e.textContent !== value) e.textContent = value
@@ -51,6 +56,10 @@ const defaults = {
   season: 'Auto',
   setting: 'hillside',
   tags: true,
+  requests: false,
+  stops: false,
+  quietStart: '18:00',
+  quietEnd: '08:00',
   weather: true,
   region: 'cascadia',
   sky: 'auto',
@@ -97,6 +106,18 @@ const twoDigits = (n) => String(n).padStart(2, '0')
 const clockText = (at) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const config = () => (local ? (prefs.studio ?? {}) : (options.example ?? {}))
 
+const chimes = createChimes()
+let presented = new Set(),
+  returnedAt = Date.now(),
+  shownEvidence = []
+let peek,
+  story,
+  savedTour,
+  awaySince,
+  morning = false,
+  worktrees = [],
+  historyGap = false,
+  metrics = {}
 let overview = false,
   selectedId = null,
   flight = null,
@@ -167,7 +188,7 @@ function showContext() {
   const selected = locate(selectedId)
   const panel = $('#profile')
   panel.hidden = !selected
-  $('#people').hidden = !!selected || overview
+  $('#people').hidden = !!selected || overview || !!standup
   $('#labels').hidden = overview
   $('#windows').hidden = $('#directory').hidden = !overview
   $('#building').setAttribute('aria-pressed', String(overview))
@@ -188,6 +209,9 @@ function showContext() {
       disconnected,
       desktopReturn: project.windows,
       canReturn: returnable.has(p.history?.at(-1)?.session),
+      stage: local && story?.stages.get(p.id),
+      writable: !project.hosted && writableBoard(p),
+      usage: !disconnected && local && usageText(metrics[p.id], Date.now()),
     })
   } else {
     panel.replaceChildren()
@@ -294,6 +318,7 @@ async function returnHost(session = locate(selectedId)?.p.history?.at(-1)?.sessi
 }
 function connect(host = 'claude') {
   openConnections({
+    worktrees,
     api,
     sheet,
     project,
@@ -317,7 +342,7 @@ function floorMenu() {
     office.floors
       .map(({ plan, people }, i) => {
         const names = people.filter(Boolean).map((p) => p.name)
-        return `<button class="clip ${level === i ? 'on' : ''}" data-level="${i}"><span>${twoDigits(i + 1)}</span><div><b>${plan.name}${people.some((p) => p?.type === 'waiting') ? ' · Needs you' : ''}</b><small>${esc(names.join(' · ') || 'Open desks')}</small></div>${icon(level === i ? 'check' : 'chevron-right')}</button>`
+        return `<button class="clip ${level === i ? 'on' : ''}" data-level="${i}"><span>${twoDigits(i + 1)}</span><div><b>${plan.name}${people.some((p) => observedType(p) === 'waiting') ? ' · Needs you' : ''}</b><small>${esc(names.join(' · ') || 'Open desks')}</small></div>${icon(level === i ? 'check' : 'chevron-right')}</button>`
       })
       .join(''),
   )
@@ -470,11 +495,14 @@ function environment() {
   dirty = true
 }
 
+// Keep the last roster through a lost connection, but drop live poses and cues.
+function observedType(p) {
+  return local && disconnected && p ? 'stale' : p?.type
+}
 const isFeed = () => !!standup || (local && !liveReplay)
-const secondary = (id, title, symbol = '') =>
-  `<button class="secondary" data-act="${id}">${symbol ? icon(symbol) : ''}${title}</button>`
 function updatePanel() {
   const feed = isFeed()
+  refreshJournal()
   label('#floor', 'Floor ' + twoDigits(level + 1) + ' of ' + twoDigits(floorCount()))
   label('#studioName', floor().plan.name)
   const waiting = local && !disconnected && sessions.some((p) => p.type === 'waiting')
@@ -488,9 +516,17 @@ function updatePanel() {
   $('#observations').hidden = !local && !standup && !liveReplay
   $('#gather').hidden = !!standup || !!liveReplay
   $('#people').classList.toggle('dense', pair.filter(Boolean).length > 4)
-  $('#gather').disabled = !office.floors.some((f) => f.people.some(Boolean))
+  const highlights = local && offerStory()
+  $('#gather').disabled = !highlights && !office.floors.some((f) => f.people.some(Boolean))
+  $('#gather').innerHTML =
+    icon('messages-square') +
+    (highlights
+      ? savedTour
+        ? 'Resume standup'
+        : 'Standup · ' + story.moments.length + (story.moments.length === 1 ? ' update' : ' updates')
+      : 'Standup')
   label('#projectTitle', project.hosted ? 'Canopy · Demo' : local ? project.name : 'Canopy')
-  $('#simulation').hidden = !local || !project.simulation
+  $('#simulation').hidden = !local || !project.simulation || !!standup || selectedId !== null
   if (project.simulation) label('#local', project.hosted ? 'Guided demo' : 'Simulation')
   $('#clips').innerHTML = Object.entries(floorScenes())
     .map(
@@ -501,39 +537,57 @@ function updatePanel() {
   $('#labels').innerHTML = pair
     .map(
       (p, i) =>
-        `<button class="label ${p?.id === selectedId ? 'on' : ''} ${p?.type === 'waiting' ? 'ask' : ''}" data-person="${i}" ${!p || !options.tags ? 'hidden' : ''}>${esc(p?.name ?? '')}</button>`,
+        `<button class="label ${p?.id === selectedId ? 'on' : ''} ${observedType(p) === 'waiting' ? 'ask' : ''}" data-person="${i}" ${!p || !options.tags ? 'hidden' : ''}>${esc(p?.name ?? '')}</button>`,
     )
     .join('')
   $('#people').innerHTML = pair
     .map((p, i) => {
       if (!p) return ''
-      const desc = [hosts[p.host], p.model, activity[p.type]].filter(Boolean).join(' · ')
-      return `<button title="${esc('Desk ' + (floor().base + i + 1) + ' · ' + (zoneNames[floor().plan.zones[i]] ?? 'Visitor') + ' · ' + desc)}" class="person ${p.type === 'waiting' ? 'ask' : ''} ${person === i ? 'on' : ''}" data-person="${i}"><img class="portrait" src="${engine.portraits[i]}" alt=""><span><b>${esc(labelAt(p))}</b><small class="${local ? 'hostInfo' : ''}" id="state${i}"></small></span><span class="pip"></span></button>`
+      const desc = [hosts[p.host], p.model, activity[observedType(p)]].filter(Boolean).join(' · ')
+      return `<button title="${esc('Desk ' + (floor().base + i + 1) + ' · ' + (zoneNames[floor().plan.zones[i]] ?? 'Visitor') + ' · ' + desc)}" class="person ${observedType(p) === 'waiting' ? 'ask' : ''} ${person === i ? 'on' : ''}" data-person="${i}"><img class="portrait" src="${engine.portraits[i]}" alt=""><span><b>${esc(labelAt(p))}</b><small class="${local ? 'hostInfo' : ''}" id="state${i}"></small></span><span class="pip"></span></button>`
     })
     .join('')
   bubbles()
   const box = $('#observations')
   if (standup) {
-    const { rows, index } = standup
-    const row = rows[index]
-    box.innerHTML = `<h2>Standup · ${index + 1} of ${rows.length}</h2><b>${esc(row.name)} · Desk ${row.seat}</b><small>${esc(row.source)} ${row.at ? clockText(row.at) : ''}</small><p class="note">${esc(row.text)}</p><div class="duo">${secondary('advance', 'Next') + secondary('leave', 'End tour')}</div>`
+    const current = standup.rows[standup.index]
+    const spot = locate(current.personId)
+    const previousFocus = box.contains(document.activeElement) && document.activeElement.dataset.act
+    box.innerHTML = standupMarkup(standup, {
+      reviewed: review,
+      motion: options.motion,
+      offline: disconnected,
+      now: Date.now(),
+      canVisit: !!spot,
+      portrait: spot && engine.castPortraits[floor(spot.level).plan.looks[spot.index]],
+      saving: savingReview,
+      partial: story?.partial,
+    })
+    if (previousFocus) {
+      const buttons = [...box.querySelectorAll('button:enabled')]
+      const focus = buttons.find((b) => b.dataset.act === previousFocus) ?? buttons.at(-1)
+      focus?.focus({ preventScroll: true })
+    }
   } else if (local || liveReplay) {
     const link = visibleLink()
     const child = pair.find((p) => p?.parent && pair.some((q) => q?.id === p.parent))
-    const inspect = pair.some(Boolean) ? secondary('signals', 'Signals', 'history') : ''
+    const tools = [
+      secondary('signals', 'History', 'history'),
+      secondary('updates', 'Desk notes', 'messages-square'),
+    ]
+    if (sessions.length) tools.push(secondary('desks', 'Assign desks', 'layers'))
+    if (!project.simulation) tools.push(secondary('connect', 'Connect a host', 'monitor'))
     box.innerHTML = liveReplay
       ? `<h2>Illustration · ${actions[kind][0]}</h2><p>${esc(liveReplay.source)} · ${clockText(liveReplay.at)}. Movements are staged.</p>${liveReplay.trip ? '<p>' + esc(liveReplay.a.name) + ' · Floor ' + (liveReplay.a.level + 1) + ' → ' + esc(liveReplay.b.name) + ' · Floor ' + (liveReplay.b.level + 1) + '</p>' : ''}${secondary('feed', local ? 'Return to live view' : 'End visit')}`
       : `<h2>${disconnected ? 'Feed unavailable' : office.occupied.size + ' seated · ' + sessions.length + ' recent'}</h2>
-   <div class="duo">${inspect}${secondary('updates', 'Updates' + (updates.length ? ' · ' + updates.length : ''), 'messages-square')}</div>
+   <div class="office-tools">${tools.join('')}</div>
    ${link ? secondary('follow', 'Follow ' + esc(link.a.name) + ' → ' + esc(link.b.name) + ' · F' + (link.b.level + 1), 'layers') : ''}
-   ${sessions.length ? secondary('desks', 'Assign desks', 'layers') : ''}
    ${child ? secondary('handoff', 'Illustrate parent link') : ''}
-   <p>${esc(notice || (waiting ? 'A session needs you. Respond in its original app.' : sessions.length ? 'Questions and approvals stay in the original app.' : 'Connect Claude Code or Codex, then start a session in your usual app.'))}</p>
-   ${secondary('connect', 'Connect a host', 'monitor')}`
+   ${notice || !sessions.length || worktrees.some((t) => t.missing) ? `<p>${esc(notice || (worktrees.some((t) => t.missing) ? 'A worktree is unavailable. Check host connections.' : 'Connect Claude Code or Codex, then start a session in your usual app.'))}</p>` : ''}`
   }
   showContext()
   if (project.simulation) for (const el of document.querySelectorAll('[data-act=connect]')) el.hidden = true
-  refreshJournal()
+  peek?.refresh()
   controls()
   dirty = true
 }
@@ -576,7 +630,9 @@ function bubbles() {
     const p = pair[i]
     if (!p) continue
     const event = connections.find((e) => e.expires > now && (e.from === p.id || e.to === p.id))
-    const show = event && p.type !== 'waiting' && !standup
+    const show = !disconnected && event && p.type !== 'waiting' && !standup
+    tag.classList.toggle('speaking', standup?.speaker === i)
+    tag.classList.toggle('quiet-speaker', !options.motion)
     tag.classList.toggle('message', !!show)
     let value = labelAt(p)
     if (show) {
@@ -718,9 +774,22 @@ function pump() {
 function resume() {
   if (liveReplay?.trip) level = liveReplay.home
   if (!local) connections = []
+  const restore = standup?.restore
+  if (standup?.story && !savedTour) {
+    for (const row of standup.rows.slice(0, standup.index + 1)) presented.add(row.id)
+  }
   liveReplay = null
   standup = null
+  if (restore) {
+    level = restore.level
+    selectedId = restore.selectedId
+  }
   sync(config(), true)
+  restore?.view()
+  if (restore?.overview) {
+    overview = true
+    updatePanel()
+  }
   pump()
 }
 let polling = null,
@@ -738,14 +807,16 @@ function simCard(step) {
   const card = $('#simulation')
   if (card.dataset.step === String(step.index)) return
   card.dataset.step = step.index
-  card.innerHTML = `<div class="eyebrow">Simulation · ${step.index + 1} of ${step.total}</div><p>${esc(step.text)}</p><button data-act="step">${esc(step.action)} ${icon('chevron-right', 15)}</button>`
+  const intro =
+    step.index === -1 ? 'Morning · Fictional team' : 'Simulation · ' + (step.index + 1) + ' of ' + step.total
+  card.innerHTML = `<div class="eyebrow">${intro}</div><p>${esc(step.text)}</p><button data-act="step">${esc(step.action)} ${icon('chevron-right', 15)}</button>${project.hosted && step.index === 0 ? `<button data-act="morning">${icon('sunrise', 14)} Morning check</button>` : ''}`
 }
-async function simulate() {
-  const button = $('#simulation button')
+async function simulate(preview = false) {
+  const button = preview ? $('#simulation [data-act=morning]') : $('#simulation button')
   if (!button || button.disabled) return
   button.disabled = true
   try {
-    const res = await request('api/advance?from=' + $('#simulation').dataset.step, {
+    const res = await request('api/advance?from=' + (preview ? 'morning' : $('#simulation').dataset.step), {
       method: 'POST',
       headers: { 'X-Garden': 'advance' },
     })
@@ -761,10 +832,30 @@ async function simulate() {
 async function readActivity() {
   try {
     const [feed, links] = await Promise.all([api('activity'), local ? api('return').catch(() => null) : null])
-    if (feed.simulation) simCard(feed.simulation)
-    const notes = feed.notes ?? updates
+    if (feed.simulation) {
+      simCard(feed.simulation)
+      awaySince = feed.awaySince
+      morning = !!feed.awaySince
+    }
+    const metricsChanged = JSON.stringify(metrics) !== JSON.stringify(feed.metrics ?? {})
+    metrics = feed.metrics ?? {}
+    const notes = feed.notes ?? []
+    const priorGap = historyGap
+    historyGap = !feed.notes || !!feed.worktrees?.some((t) => t.missing)
+    const scopeChanged = JSON.stringify(worktrees) !== JSON.stringify(feed.worktrees ?? [])
+    worktrees = feed.worktrees ?? []
+    if (scopeChanged) {
+      presented.clear()
+      connections = []
+      pending = []
+      savedTour = null
+      if (local && (liveReplay || standup)) {
+        standup = liveReplay = null
+        camera(-1)
+      }
+    }
     const history = feed.events
-    const reviewChanged = feed.reviewed && feed.reviewed.at > review.at
+    const reviewChanged = feed.reviewed && (feed.reviewed.at > review.at || (!feed.reviewed.at && review.at))
     if (reviewChanged || (!history.length && !notes.length && feed.reviewed)) review = feed.reviewed
     const nextReturn = new Set(links?.sessions ?? [])
     const linkChange =
@@ -772,23 +863,39 @@ async function readActivity() {
     returnable = nextReturn
     const rows = roster(history, prefs, project.simulation ? history.at(-1)?.at : undefined)
     const changed =
+      scopeChanged ||
+      priorGap !== historyGap ||
       reviewChanged ||
+      metricsChanged ||
       JSON.stringify(historyLog) !== JSON.stringify(history) ||
       linkChange ||
       disconnected ||
       !loaded ||
       JSON.stringify(rows) !== JSON.stringify(sessions) ||
       JSON.stringify(notes) !== JSON.stringify(updates)
-    const events = loaded && local ? transitions(sessions, rows, notes, updates) : []
+    const events = loaded && local && !scopeChanged ? transitions(sessions, rows, notes, updates) : []
+    if (loaded && local && !project.simulation && !disconnected && !scopeChanged && !document.hidden)
+      chimes.play(chimeFor(sessions, rows, options))
     sessions = rows
     historyLog = history
     updates = notes
+    if (changed && (savedTour || standup?.story)) {
+      const retained = new Set([...history, ...notes].filter((e) => !e.branchChanged).map((e) => e.id))
+      const expired = (tour) => tour?.rows.some((row) => row.ids?.some((id) => !retained.has(id)))
+      if (expired(savedTour)) savedTour = null
+      if (local && standup?.story && expired(standup)) resume()
+    }
     if (changed && modal.open && $('#notes')) $('#notes').innerHTML = updateList()
     loaded = true
     disconnected = false
     if (local) {
       if (changed) notice = feed.notes ? '' : 'Local updates unavailable.'
-      if (changed && standup) refreshJournal()
+      if (changed && standup) {
+        // Keep the current speaker's frame stable while allowing the live cue to update.
+        const fresh = new Map(rows.map((p) => [p.id, p]))
+        pair = pair.map((p) => p && (fresh.get(p.id) || p))
+        updatePanel()
+      }
       const before = office
       let current
       if (events.length) {
@@ -805,12 +912,9 @@ async function readActivity() {
       const waiting = rows.some((p) => p.type === 'waiting')
       if (waiting || !rows.length) {
         pending = []
-        if (liveReplay || (standup && changed)) {
-          const attention = rows.find((p) => p.type === 'waiting')
-          if (attention && office.assigned[attention.id])
-            level = Math.floor((office.assigned[attention.id] - 1) / office.capacity)
+        if (liveReplay) {
+          if (liveReplay.trip) level = liveReplay.home
           liveReplay = null
-          standup = null
           camera(-1)
           sync(config(), true)
         }
@@ -843,16 +947,20 @@ async function readActivity() {
   } catch (error) {
     console.warn(error)
     if (!disconnected && local) {
+      if (standup?.story) savedTour = standup
       liveReplay = null
       standup = null
       playing = false
       disconnected = true
+      connections = []
+      pending = []
       rebuild(true)
       if (selectedId) camera(locate(selectedId)?.index ?? -1)
     }
   }
 }
 function source(useLocal) {
+  if (standup?.story) savedTour = standup
   overview = false
   flight = null
   selectedId = null
@@ -865,23 +973,38 @@ function source(useLocal) {
   pending = []
   sync(config(), true)
 }
-function advance() {
-  const row = standup.rows[++standup.index]
-  if (!row) {
-    resume()
-    return
-  }
-  standup.delay = Math.max(5, Math.min(22, row.text.length / 14))
-  if (level !== row.level) changeFloor(row.level, true)
-  camera(row.index)
-  updatePanel()
+function offerStory() {
+  return (
+    !disconnected &&
+    (savedTour ||
+      (story?.moments.length &&
+        (story.invited || (project.simulation && story.moments.some((row) => !presented.has(row.id))))))
+  )
 }
-function tour() {
-  const rows = recap(office, updates, !local)
-  if (!rows.length) return
-  standup = { rows, index: -1 }
+function advance() {
+  if (!nextMoment(standup, locate, level, options.motion)) return resume()
+  if (standup.level !== level) changeFloor(standup.level, true)
+  if (options.motion) camera(standup.speaker)
+  updatePanel()
+  if (matchMedia('(max-width:800px)').matches) $('main').scrollTop = 0
+  else
+    $('#observations').scrollIntoView({ block: 'nearest', behavior: options.motion ? 'smooth' : 'instant' })
+}
+function tour(highlights = false) {
+  const rows = highlights ? (savedTour?.rows ?? story.moments) : recap(office, updates, !local)
+  if (!rows.length || standup) return
+  if (modal.open) modal.close()
+  const restore = { level, overview, selectedId, view: engine.saveView() }
+  if (overview) overview = false
+  selectedId = null
+  pending = []
   liveReplay = null
   playing = false
+  standup = createTour(rows, { story: highlights, restore, motion: options.motion })
+  if (highlights && savedTour) {
+    standup.index = savedTour.index - 1
+    savedTour = null
+  }
   advance()
 }
 function draw(wall) {
@@ -893,7 +1016,7 @@ function draw(wall) {
   if (wall - last < 1000 / 61 && !dirty) return
   const dt = last ? Math.min(0.08, (wall - last) / 1000) : 0
   last = wall
-  if (standup && !modal.open && options.motion && (standup.delay -= dt) <= 0) advance()
+  if (standup && !standup.paused && !modal.open && options.motion && (standup.delay -= dt) <= 0) advance()
   const feed = isFeed()
   if (dirty) settle = wall + 1200
   if (overview) {
@@ -933,8 +1056,8 @@ function draw(wall) {
     destination: liveReplay?.destination,
     live: local && options.illustrate && !standup && !liveReplay && !disconnected,
     connections,
-    observed: feed ? pair.map((p) => p?.type) : null,
-    speaker: standup?.rows[standup.index]?.index,
+    observed: feed ? pair.map(observedType) : null,
+    speaker: standup?.speaker,
     occupied: pair,
     rain: air.rain,
     setting: options.setting,
@@ -963,7 +1086,7 @@ function draw(wall) {
     if (!$('#state' + i)) return
     const actor = result.actors[i]
     const state = local
-      ? [hosts[pair[i].host], pair[i].model].filter(Boolean).join(' · ') + ' · ' + activity[pair[i].type]
+      ? [hosts[pair[i].host], pair[i].model].filter(Boolean).join(' · ') + ' · ' + activity[observedType(pair[i])]
       : actor.walk > 0.06
         ? 'Walking'
         : actor.reading > 0.1
@@ -998,90 +1121,27 @@ function draw(wall) {
   dirty = false
 }
 
-const range = (id, title, min, max, step, value) =>
-  `<label class="formrow">${title}<input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}"><output>${display(id, value)}</output></label>`
-function display(id, v) {
-  return id === 'hour' ? timeLabel(v) : Number(v).toFixed(id === 'deskShift' ? 2 : 1) + ' m'
-}
-const check = (id, title, val) =>
-  `<label class="formrow">${title}<input id="${id}" type="checkbox" ${val ? 'checked' : ''}></label>`
 function sheet(title, body) {
   label('#heading', title)
   $('#contents').innerHTML = body
   if (!modal.open) modal.showModal()
 }
 
-function roleRows(roles, recommendation) {
-  return roles
-    .map(
-      (zone, i) =>
-        `<label class="role"><span>${i + 1} · ${esc(recommendation?.roles[i].title ?? ((office.settings.roles[i] === zone && office.settings.titles?.[i]) || 'Desk'))}${recommendation ? '<small>' + esc(recommendation.roles[i].reason) + '</small>' : ''}</span><select data-title="${esc(recommendation?.roles[i]?.title ?? (office.settings.roles[i] === zone ? office.settings.titles?.[i] || '' : ''))}" data-zone="${i}">${zones.map((z) => `<option value="${z}" ${zone === z ? 'selected' : ''}>${zoneNames[z]}</option>`).join('')}</select></label>`,
-    )
-    .join('')
-}
-function layout(reset = false) {
-  const v = reset ? dimensions(local ? project.id : 'canopy', level, 4) : floor().plan
-  const roles = reset ? (local ? [] : sampleRoles) : office.settings.roles
-  sheet(
-    'Office layout',
-    `<p>${local ? 'Plan your project or leave desks unreserved to follow active sessions.' : 'Try a new layout for the example office.'} Resizing applies to all floors.</p>
- ${range('width', 'Width', 9.6, 17.6, 0.2, v.width)}
- ${range('depth', 'Depth', 7.6, 12.6, 0.2, v.depth)}
- ${range('deskShift', 'Front bay', -0.28, 0.28, 0.14, v.deskShift)}
- ${check('glass', 'Glass study', reset ? true : (config().glass ?? true))}
- ${check('garden', 'Planter or drafting table', v.garden)}
- <h2>Team plan</h2>
- <label class="role">${local ? 'Reserved desks' : 'People'}<input type="number" id="count" min="${local ? 0 : 1}" max="50" value="${roles.length}"></label>
- <div class="duo">${secondary('suggest', 'Suggest team') + secondary('recommend', 'Fit roles to size')}</div>
- <small id="reason">${local && !project.simulation ? 'Suggestions use local Git history and recent activity labels. This never starts a session.' : 'Suggestions use example history.'}</small>
- <div id="proposal"></div><div id="roles">${roleRows(roles)}</div><div class="sticky"><strong id="estimate"></strong>
- <button class="primary" data-act="apply">Apply layout</button></div>${secondary('default', 'Preview defaults')}`,
-  )
-  estimate()
-}
-const selectedRoles = () => Array.from($$('[data-zone]'), (e) => e.value)
-function estimate() {
-  const count = $('#count').valueAsNumber
-  const cap = capacityOf($('#width').valueAsNumber, $('#depth').valueAsNumber)
-  const valid = $('#count').value && $('#count').checkValidity()
-  const total = Math.ceil(Math.max(1, count, ...office.occupied.keys()) / cap)
-  label(
-    '#estimate',
-    valid
-      ? cap + ' desks per floor · ' + total + (total === 1 ? ' floor' : ' floors')
-      : 'Choose a whole number up to 50',
-  )
-  $('[data-act=apply]').disabled = !valid
-  if (valid && selectedRoles().length !== count) {
-    $('#proposal').replaceChildren()
-    const roles = selectedRoles()
-    $('#roles').innerHTML = roleRows(
-      Array.from({ length: count }, (_, i) => roles[i] ?? sampleRoles[i] ?? 'studio'),
-    )
-  }
-}
-async function suggest(auto) {
-  const reason = $('#reason')
-  const size = auto ? 'auto' : $('#count').valueAsNumber
-  if (!auto && (!Number.isInteger(size) || size < 1 || size > 50)) {
-    reason.textContent = 'Choose 1–50 desks first.'
-    return
-  }
-  reason.textContent = 'Checking the change history…'
-  try {
-    const rec = await api('plan?refresh&size=' + size + (local ? '' : '&sample=1'))
-    if (!reason.isConnected) return
-    reason.textContent = rec.reason
-    $('#count').value = rec.count
-    $('#roles').innerHTML = roleRows(
-      rec.roles.map((r) => (r.room === 'front' ? 'intake' : r.room)),
-      rec,
-    )
-    estimate()
-    showPlan($('#proposal'), rec, local && !project.hosted)
-  } catch {
-    reason.textContent = 'Could not read the team plan.'
-  }
+function layout() {
+  openLayout({
+    sheet,
+    api,
+    office,
+    level,
+    local,
+    project,
+    config,
+    apply: (settings) => {
+      modal.close()
+      standup = liveReplay = null
+      sync(settings, true)
+    },
+  })
 }
 function assignDesks() {
   sheet(
@@ -1089,10 +1149,13 @@ function assignDesks() {
     `<p>Pin a recent session to keep it here, even after it finishes. Automatic seating frees desks after two idle minutes. Host seat numbers take priority over automatic placement.</p>${pair
       .map((p, i) => {
         const n = floor().base + i + 1
-        return `<label>Desk ${n} · ${zoneNames[floor().plan.zones[i]]}<select data-desk="${n}"><option value="">Automatic ${p ? '· ' + esc(p.name) : ''}</option>${sessions.map((q) => `<option value="${esc(q.id)}" ${config().pins?.[n] === q.id ? 'selected' : ''}>${esc(q.name)} · ${hosts[q.host]} · ${q.seat ? '#' + q.seat : q.id.slice(0, 5)} · ${activity[q.type]}</option>`).join('')}</select></label>`
+        return `<label>Desk ${n} · ${zoneNames[floor().plan.zones[i]]}<select data-desk="${n}"><option value="">${config().reviewSeat === n ? 'Open for review' : 'Automatic'} ${p ? '· ' + esc(p.name) : ''}</option>${sessions.map((q) => `<option value="${esc(q.id)}" ${config().pins?.[n] === q.id ? 'selected' : ''}>${esc([q.name, q.ticket, q.worktreeLabel].filter(Boolean).join(' · '))} · ${hosts[q.host]} · ${q.seat ? '#' + q.seat : q.id.slice(0, 5)} · ${activity[observedType(q)]}</option>`).join('')}</select></label>`
       })
       .join('')}<button class="primary" data-act="pin">Save assignments</button>`,
   )
+}
+function writableBoard(item) {
+  return !item.worktree || worktrees.some((t) => t.id === item.worktree && t.current)
 }
 function updateList() {
   if (!updates.length) return '<li><p>No updates yet.</p></li>'
@@ -1101,7 +1164,7 @@ function updateList() {
     .reverse()
     .map(
       (u) =>
-        `<li class="note"><small>Desk ${u.seat}${u.to ? ' → ' + u.to : ''} · ${esc(u.kind)} · ${clockText(u.at)}</small>${esc(u.text)}${u.to && !project.hosted ? `<button class="reply" data-reply="${u.seat}" data-from="${u.to}">Reply</button>` : ''}</li>`,
+        `<li class="note"><small>Desk ${u.seat}${u.to ? ' → ' + u.to : ''} · ${esc([u.worktreeLabel, stageLabel(u) || u.kind].filter(Boolean).join(' · '))} · ${clockText(u.at)}</small>${esc(u.text ?? '')}${u.to && !project.hosted && writableBoard(u) ? `<button class="reply" data-reply="${u.seat}" data-from="${u.to}">Reply</button>` : ''}</li>`,
     )
     .join('')
 }
@@ -1117,7 +1180,7 @@ function showUpdates(from = Math.min(50, floor().base + 1), to = from === 1 ? 2 
     )
   sheet(
     'Local updates',
-    `<p>Only the notes you choose to share appear here. Messages stay on this machine. A person or agent must explicitly read the inbox. Nothing enters a prompt automatically.</p>
+    `<p>Notes stay on this machine. A recipient chooses when to read them.${worktrees.length > 1 ? ' New notes go to the current checkout only. Other boards are read-only here.' : ''}</p>
  <form id="message">
  <div class="duo"><label>From desk<input type="number" min="1" max="50" required id="from" value="${from}"></label><label>To desk<input type="number" min="1" max="50" required id="to" value="${to}"></label>
  <label>Kind<select id="kind"><option value="request">Request</option><option value="reply">Reply</option></select></label></div>
@@ -1155,11 +1218,8 @@ function showUpdates(from = Math.min(50, floor().base + 1), to = from === 1 ? 2 
         body: JSON.stringify(body),
       })
       if (!result.ok) throw Error()
-      const note = await result.json()
-      if (!updates.some((u) => u.id === note.id)) {
-        for (const scene of transitions([], [], [note], [])) rememberEvent(scene)
-        updates = [...updates, note].slice(-120)
-      }
+      await polling
+      await poll()
       if (form.isConnected && modal.open) showUpdates(body.seat, body.to)
       updatePanel()
     } catch {
@@ -1237,6 +1297,18 @@ function more() {
       check('illustrate', 'Illustrate local events and breaks', options.illustrate) +
       check('tags', 'Name tags', options.tags) +
       check('loop', 'Loop example scenes', options.loop) +
+      (!project.simulation
+        ? '<details class="sounds"><summary>Local session sounds</summary>' +
+          check('requests', 'Chime for new requests', options.requests) +
+          check('stops', 'Chime when a turn stops', options.stops) +
+          '<label class="formrow">Quiet from<input type="time" id="quietStart" value="' +
+          esc(options.quietStart) +
+          '"></label>' +
+          '<label class="formrow">Until<input type="time" id="quietEnd" value="' +
+          esc(options.quietEnd) +
+          '"></label>' +
+          '<small>Only while the local office is visible. Clear either time to disable quiet hours.</small></details>'
+        : '') +
       '<label class="formrow">Daily standup<input type="time" id="daily" value="' +
       esc(options.daily ?? '') +
       '"></label><small>Plays once at local time while this project is visible and free of requests. Clear the time to turn it off.</small>' +
@@ -1249,73 +1321,103 @@ let historyLog = [],
   book,
   journalView = 'all',
   savingReview = false
+
+function briefing(refresh = false) {
+  showBriefing(
+    sheet,
+    story,
+    {
+      office,
+      now: Date.now(),
+      offline: disconnected,
+      returnable,
+      windows: project.windows,
+      morning,
+      canTour: !standup && !liveReplay && !disconnected && !!(story.moments.length || savedTour),
+      savedTour,
+    },
+    refresh,
+  )
+}
 function refreshJournal() {
-  $('#catchup').hidden = !local
+  $('#returnRail').hidden = !local
   if (!local) return
-  book = journal({
+  const snapshot = {
     events: historyLog,
     sessions,
     notes: updates,
     reviewed: review,
     office,
     offline: disconnected,
+  }
+  book = journal(snapshot)
+  story = returnStory({
+    ...snapshot,
+    awaySince,
+    returnedAt: project.simulation ? Date.now() : returnedAt,
+    historyGap,
   })
-  const badge = $('#catchup')
-  badge.classList.toggle('urgent', !!book.needs)
-  const content = `${icon('history', 18)}<span>While you were away</span><b>${disconnected ? 'Offline' : book.needs ? book.needs + (book.needs === 1 ? ' needs you' : ' need you') : book.fresh ? book.fresh + ' new' : 'All floors'}</b>`
-  if (badge.innerHTML !== content) badge.innerHTML = content
+  if (story.moments.every((row) => presented.has(row.id))) story.invited = false
+  if (worktrees.some((t) => t.missing)) {
+    story.partial = true
+    story.coverage = 'Some worktrees are unavailable'
+  }
+  attentionRail(story, disconnected, morning, selectedId)
   if (modal.open && $('#journal')) showJournal(journalView, true)
+  else if (modal.open && $('#briefing')) briefing(true)
 }
-function showJournal(tab = 'all', refresh = false) {
+let sourceIds
+function showJournal(tab = 'all', refresh = false, ids) {
+  if (!refresh) sourceIds = ids
   journalView = tab
-  const y = $('.j-rows')?.scrollTop || 0
-  const open = new Set([...$$('#journal details[open]')].map((el) => el.dataset.thread))
-  const focus = document.activeElement
-  const status = refresh ? $('#journalStatus')?.textContent : ''
-  sheet(
-    'While you were away',
-    journalMarkup(book, tab, {
-      reviewed: review,
-      offline: disconnected,
-      icon,
-      returnable,
-      desktopReturn: project.windows,
-    }),
-  )
-  for (const face of $$('#journal [data-portrait]')) face.src = engine.castPortraits[face.dataset.portrait]
-  for (const el of $$('#journal details')) el.open = open.has(el.dataset.thread)
-  if (savingReview) $('[data-mark]').disabled = true
-  label('#journalStatus', status || '')
-  if (refresh) {
-    const match = [...$$('#journal button, #journal summary')].find(
-      (el) =>
-        el.tagName === focus.tagName &&
-        (el.tagName === 'SUMMARY'
-          ? el.parentElement.dataset.thread === focus.parentElement?.dataset.thread
-          : JSON.stringify(el.dataset) === JSON.stringify(focus.dataset)),
-    )
-    match?.focus({ preventScroll: true })
-  } else $('#journal [aria-pressed=true]').focus({ preventScroll: true })
-  $('.j-rows').scrollTop = refresh ? y : 0
+  const current = sourceIds
+    ? journal({
+        events: historyLog.filter((e) => sourceIds.includes(e.id)),
+        notes: updates.filter((n) => sourceIds.includes(n.id)),
+        sessions,
+        reviewed: review,
+        office,
+        offline: disconnected,
+      })
+    : book
+  historyPanel({
+    book: current,
+    sheet,
+    modal,
+    tab,
+    review,
+    disconnected,
+    returnable,
+    windows: project.windows,
+    portraits: engine.castPortraits,
+    savingReview,
+    refresh,
+    onFilter: (ids) => (shownEvidence = ids),
+    canBrief: local && !standup && !liveReplay,
+    source: !!sourceIds,
+  })
 }
-async function markSeen() {
+async function markSeen(ids) {
   if (savingReview || disconnected) return
   savingReview = true
-  $('[data-mark]').disabled = true
+  if ($('[data-mark]')) $('[data-mark]').disabled = true
+  const tour = standup
+  if (tour) tour.paused = true
   try {
     const r = await request('api/review', {
       method: 'POST',
       headers: { 'X-Garden': 'review', 'Content-Type': 'application/json' },
-      body: JSON.stringify(book.ids),
+      body: JSON.stringify(ids),
     })
     if (!r.ok) throw Error()
     review = await r.json()
     if ($('#journalStatus')) label('#journalStatus', 'Reviewed. Pending requests stay visible.')
   } catch {
-    if ($('#journalStatus')) label('#journalStatus', 'Could not save your review. Try again.')
+    label($('#journalStatus') ? '#journalStatus' : '#returnStatus', 'Could not save your review. Try again.')
   } finally {
     savingReview = false
-    refreshJournal()
+    if (tour && standup === tour) updatePanel()
+    else refreshJournal()
   }
 }
 function editWorker() {
@@ -1371,21 +1473,39 @@ function handleAction(id) {
       returnHost()
       break
     case 'deskNotes': {
-      const n = locate(selectedId)?.seat
+      const m = locate(selectedId)
+      const n = m?.p.seat ?? m?.seat
       if (local && n) {
         showUpdates(n === 1 ? 2 : 1, n)
-        $('#text').focus()
+        $('#text')?.focus()
       }
       break
     }
+    case 'trees':
+      worktreePicker({
+        api,
+        sheet,
+        back: () => connect(),
+        save: async () => {
+          await polling
+          await poll()
+        },
+      })
+      break
     case 'connect':
       connect()
+      break
+    case 'morning':
+      simulate(true)
       break
     case 'step':
       simulate()
       break
+    case 'briefing':
+      briefing()
+      break
     case 'journal':
-      showJournal(book.needs ? 'needs' : book.fresh ? 'fresh' : 'all')
+      showJournal()
       break
     case 'worker':
       editWorker()
@@ -1396,28 +1516,6 @@ function handleAction(id) {
     case 'prevFloor':
       changeFloor((level + floorCount() - 1) % floorCount())
       break
-    case 'default':
-      layout(true)
-      break
-    case 'recommend':
-    case 'suggest':
-      suggest(id === 'suggest')
-      break
-    case 'apply': {
-      const settings = {
-        roles: selectedRoles(),
-        cast: config().cast,
-        titles: Array.from($$('[data-zone]'), (e) => e.dataset.title),
-        pins: config().pins,
-        assigned: config().assigned,
-      }
-      for (const key of ['width', 'depth', 'deskShift']) settings[key] = $('#' + key).valueAsNumber
-      for (const key of ['glass', 'garden']) settings[key] = $('#' + key).checked
-      modal.close()
-      standup = liveReplay = null
-      sync(settings, true)
-      break
-    }
     case 'follow': {
       const link = visibleLink()
       if (link) replayLink(link)
@@ -1464,8 +1562,25 @@ function handleAction(id) {
     case 'advance':
       advance()
       break
+    case 'story':
+      tour(true)
+      break
+    case 'restartTour':
+      standup.index = -1
+      advance()
+      break
+    case 'pauseTour':
+      standup.paused = !standup.paused
+      updatePanel()
+      break
+    case 'sourceMoment':
+      showJournal('all', false, standup.rows[standup.index].ids)
+      break
+    case 'reviewMoment':
+      markSeen(standup.rows[standup.index].ids)
+      break
     case 'gather':
-      tour()
+      tour(local && !!offerStory())
       break
     case 'play':
       if (t >= seq.duration && !liveReplay?.trip) t = 0
@@ -1512,12 +1627,41 @@ function handleAction(id) {
   }
   controls()
 }
+function pickTag(i) {
+  const tag = $('#labels').children[i]
+  return tag && !tag.hidden ? tag : $('#people [data-person="' + i + '"]')
+}
 function bind() {
+  peek = bindPeek({
+    pick(x, y) {
+      if (overview || standup || liveReplay || flight || modal.open || selectedId) return
+      const rect = canvas.getBoundingClientRect()
+      return pickTag(engine.pick(x - rect.left, y - rect.top))
+    },
+    resolve(button) {
+      if (standup || liveReplay || flight) return
+      const m = locate(button.dataset.peer || pair[+button.dataset.person]?.id)
+      if (!m || m.p.id === selectedId) return
+      return {
+        ...m,
+        office,
+        local,
+        disconnected,
+        zone: floor(m.level).plan.zones[m.index],
+        stage: local && story?.stages.get(m.p.id),
+        metrics: local && metrics[m.p.id],
+        portrait: engine.castPortraits[floor(m.level).plan.looks[m.index]],
+      }
+    },
+    open: (id) => enter(id),
+  })
   document.addEventListener('click', (e) => {
+    if ((options.requests || options.stops) && !project.simulation) chimes.unlock()
     const button = e.target.closest('button')
     if (!button) return
     dirty = true
-    const data = button.dataset
+    // The attention button can change its action while a visit redraws the panel.
+    const data = { ...button.dataset }
     if (button.id === 'levels') floorMenu()
     if (data.level !== undefined) changeFloor(+data.level)
     if (button.id === 'edit') layout()
@@ -1531,12 +1675,13 @@ function bind() {
     if (button.id === 'local' || button.id === 'example') source(button.id === 'local')
     if (data.person) inspect(+data.person)
     if (data.peer) enter(data.peer)
-    if (data.view) showJournal(data.view)
-    if (data.mark) markSeen()
+    if (data.view) showJournal(data.view, false, sourceIds)
+    if (data.mark) markSeen(shownEvidence)
     if (data.return) returnHost(data.return)
     if (data.visit) {
       modal.close()
       if (liveReplay || standup) {
+        if (standup?.story) savedTour = standup
         pending = []
         resume()
       }
@@ -1574,18 +1719,13 @@ function bind() {
         remember()
       }
     }
-    if (a.dataset.zone !== undefined) {
-      a.dataset.title = ''
-      a.previousElementSibling.textContent = +a.dataset.zone + 1 + ' · Desk'
-      $('#proposal').replaceChildren()
-    }
-    if ($('#estimate')) estimate()
-    if (a.id === 'daily') {
-      options.daily = a.value
+    if (['daily', 'quietStart', 'quietEnd'].includes(a.id)) {
+      options[a.id] = a.value
       remember()
     }
     if (a.type === 'checkbox' && a.id in defaults) {
       options[a.id] = a.checked
+      if (a.checked && ['requests', 'stops'].includes(a.id)) chimes.unlock()
       remember()
       updatePanel()
     }
@@ -1633,7 +1773,7 @@ function bind() {
         if (p) enter(p.id)
         else changeFloor(i.level)
       }
-    } else inspect(i)
+    } else if (!(e.pointerType === 'touch' && peek.tap(pickTag(i)))) inspect(i)
   }
   canvas.addEventListener(
     'wheel',
@@ -1648,7 +1788,8 @@ function bind() {
   document.addEventListener('keydown', (e) => {
     if (modal.open) return
     if (e.key === 'Escape') {
-      if (overview) toggleBuilding()
+      if (standup) resume()
+      else if (overview) toggleBuilding()
       else dismiss()
     }
     if (e.target !== canvas) return
@@ -1661,6 +1802,23 @@ function bind() {
     dirty = true
   })
   new ResizeObserver(() => (dirty = true)).observe(canvas)
+  if (!project.simulation)
+    watchAbsence(
+      storeKey + ':away',
+      () => local,
+      (visit, switched) => {
+        if (visit.awaySince || !switched) {
+          awaySince = visit.awaySince
+          morning = visit.morning
+          returnedAt = visit.returnedAt
+          presented.clear()
+        }
+        if (local)
+          poll().then(() => {
+            if (local) updatePanel()
+          })
+      },
+    )
 }
 async function start() {
   $$('[data-i]').forEach((b) => (b.innerHTML = icon(b.dataset.i)))
@@ -1682,6 +1840,7 @@ async function start() {
     saved = JSON.parse(localStorage.getItem(storeKey)) || {}
   } catch {}
   options = { ...defaults, ...saved }
+  if (project.morning) Object.assign(options, { minute: 515, sky: 'partly', region: 'cascadia' })
   if (!Object.hasOwn(locations, options.region) || Object.hasOwn(options, 'horizon')) {
     if (!Object.hasOwn(locations, options.region)) options.region = defaults.region
     delete options.horizon
@@ -1709,6 +1868,7 @@ async function start() {
       standup ||
       liveReplay ||
       $('#gather').disabled ||
+      (local && offerStory()) ||
       (local && sessions.some((p) => p.type === 'waiting'))
     )
       return

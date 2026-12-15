@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="journal.css" />
     <link rel="stylesheet" href="connections.css" />
     <link rel="stylesheet" href="planning.css" />
+    <link rel="stylesheet" href="briefing.css" />
+    <link rel="stylesheet" href="peek.css" />
   </head>
   <body>
     <header>
@@ -103,7 +105,10 @@
           <button id="example">Example</button><button id="local">Local sessions</button>
         </div>
         <section id="simulation" hidden></section>
-        <button id="catchup" data-act="journal" aria-haspopup="dialog" hidden></button>
+        <div id="returnRail" hidden>
+          <button id="catchup" data-act="briefing"></button>
+          <button id="moreNeeds" data-act="briefing" aria-haspopup="dialog" hidden></button>
+        </div>
         <section id="directory" hidden></section>
         <section id="profile" hidden></section>
         <div role="status" id="returnStatus"></div>

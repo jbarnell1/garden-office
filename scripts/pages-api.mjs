@@ -1,7 +1,9 @@
+import { morningOffice } from './morning.mjs'
 import { walkthrough } from './walkthrough.mjs'
 
 // No server, storage, hook installer or credentials. Each tab gets its own story.
-export async function createDemo(planFor, guided = false) {
+export async function createDemo(planFor, guided = false, preview = false) {
+  let morning = preview ? morningOffice() : null
   let events = [],
     notes = [],
     reviewed = { ids: [], at: 0 },
@@ -31,6 +33,9 @@ export async function createDemo(planFor, guided = false) {
         host,
         model,
         session,
+        ticket: 'GARDEN-12',
+        worktree: 'example-feature',
+        worktreeLabel: 'Worktree 1',
         type,
         ...(agent ? { agent, parent: session } : { seat }),
         ...(type === 'waiting' ? { request: 'permission' } : {}),
@@ -38,7 +43,17 @@ export async function createDemo(planFor, guided = false) {
     }
   }
   const note = (kind, seat, to, text) => {
-    const entry = { kind, seat, to, text, id: id(), at: Date.now() }
+    const entry = {
+      kind,
+      seat,
+      to,
+      text,
+      id: id(),
+      at: Date.now(),
+      worktree: 'example-feature',
+      worktreeLabel: 'Worktree 1',
+      ticket: 'GARDEN-12',
+    }
     notes = [...notes, entry].slice(-120)
     return entry
   }
@@ -66,6 +81,7 @@ export async function createDemo(planFor, guided = false) {
           explicit: guided,
           simulation: true,
           hosted: true,
+          morning: !!morning,
         })
       case 'api/preferences':
         return json({ studio, minute: 955, season: 'Spring' })
@@ -73,19 +89,30 @@ export async function createDemo(planFor, guided = false) {
         studio = body
         return json({ saved: true })
       case 'api/activity':
+        if (morning) return json({ ...morning, reviewed })
         return json({ events, notes, reviewed, simulation: story.status() })
       case 'api/events':
         return json([])
       case 'api/return':
         return json({ sessions: [] })
       case 'api/advance':
+        if (params.get('from') === 'morning') {
+          morning = morningOffice()
+          reviewed = { ids: [], at: 0 }
+          return json(morning.simulation)
+        }
+        if (morning && params.get('from') === '-1') {
+          morning = null
+          reviewed = { ids: [], at: 0 }
+          return json(story.status())
+        }
         if (params.get('from') !== String(story.status().index)) return json({}, 409)
         await story.advance()
         return json(story.status())
       case 'api/plan':
         return json(await planFor(params.get('size') || 'auto'))
       case 'api/review':
-        reviewed = { ids: body, at: Date.now() }
+        reviewed = { ids: [...new Set([...reviewed.ids, ...body])], at: Date.now() }
         return json(reviewed)
       case 'api/updates':
         return json(note(body.kind, body.seat, body.to, body.text))

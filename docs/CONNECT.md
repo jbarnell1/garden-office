@@ -26,6 +26,20 @@ Each command prints JSON on standard output and instructions on standard error. 
 
 The viewer only needs Node to capture events. If the desktop preview cannot locate Node through npm, use the commands above. Leave the host's permissions and sandbox unchanged. The integration skips Claude’s synchronous interrupt event and Codex’s synchronous session-end event. Claude’s optional background SessionEnd can be cancelled during teardown. The viewer also releases inactive desks.
 
+## One office for linked Git worktrees
+
+The 3D studio starts with the folder you opened. To see workers from other checkouts of the same repository together, use a recent Git installation and open the root of a working tree. A project opened at a subdirectory stays scoped to that subdirectory.
+
+1. Choose **Local sessions → Connect a host → Worktrees & tickets**. The picker asks local Git for linked worktrees and shows the folder names. Select the checkouts you want to include, up to 49 in addition to the current one. Save the connections.
+2. In **Connect a host**, select a checkout and host. Preview and review the hook entries for **that folder**. Follow the [connection steps](#connect) separately for each checkout that still needs hooks. If you already connected it as a standalone project, the same events work here. No second installation is needed.
+3. Run your workers normally. Each session gets a character. Several workers may share a worktree. Use a different [seat number](#optional-numbered-seats) for each simultaneous session if you want predictable placement. [Terminal selection](RETURN.md) follows the session's own launch binding.
+
+**Ticket keys** are optional and off by default. Enable **Show ticket keys** to look for a single uppercase key in each selected branch, including the current checkout. For example, a branch called `fix/GARDEN-12-path` contributes only `GARDEN-12`. The match requires 1–12 uppercase letters, a hyphen and 1–9 digits bounded by non-alphanumeric characters or the ends of the branch name. Detached HEAD, multiple distinct keys or an unavailable source yield no ticket. After a branch switch, wait for fresh activity. Items older than the modification time of Git's HEAD file stay in history without inheriting the new key. This is a local hint about the checkout, never a tracker lookup or proof of assignment.
+
+**Visibility and removal.** Selecting a checkout includes its retained activity and [voluntary desk notes](STATUS.md) in this office. Notes still belong to separate boards. Post and clear operations apply to the current folder only. To clear a linked folder, open it directly or run the [clear command](#disconnect-and-clear) for that path. The 3D studio keeps a combined view of up to 600 events and 120 notes from the last 12 hours. The classic viewer, team suggestions and optional trend collection remain local to the opened folder.
+
+The picker saves opaque checkout identifiers and the ticket preference under `~/.garden-office/worktrees/` or the configured Garden Office home. Branch names, worktree paths and ticket keys stay out of the saved selection and observer log. The activity view uses numbered labels for linked worktrees. Uncheck and save to remove a checkout, even if it has moved or vanished. Its own hooks and local history remain in place. Remove the original hooks to stop collection there.
+
 ## What you can see
 
 - Events can start partway through an existing conversation. A child gets a separate identity when the host includes its agent ID. Some clients omit child IDs or model names. An unknown model remains undisclosed.
@@ -34,6 +48,8 @@ The viewer only needs Node to capture events. If the desktop preview cannot loca
 - Host versions, managed policies and client surfaces differ. Events can be missing, reordered or delayed. Background processes may be cancelled when a session exits. The viewer cannot reconstruct missed events.
 
 For a direct route back to a conversation, see [optional Windows Terminal or tmux selection](RETURN.md). With this launch option the observer adds a private window or pane fingerprint to parent events only. It stays out of the browser's event feed. Otherwise, return to the session in your original terminal or app.
+
+For context remaining and the shared five-hour usage window in Claude Code, see [optional status-line readings](USAGE.md). This requires a separate opt-in. The activity hooks do not capture usage data.
 
 ## What stays local
 
@@ -49,7 +65,7 @@ Remove only your Garden Office hook entries containing `observer/capture.mjs` or
 node observer/setup.mjs --project "/path/to/my-project" --clear
 ```
 
-This clears the selected project's local observer logs for both hosts and all [voluntary local updates](STATUS.md). It also removes saved review markers and erases and disables optional daily trends. It leaves host conversations and configuration alone. If hooks remain installed, new activity will be captured again.
+This clears the selected project's local observer logs for both hosts, [voluntary local updates](STATUS.md) and [usage samples](USAGE.md). It also removes saved review markers and erases and disables optional daily trends. It leaves host conversations and configuration alone. If hooks remain installed, new activity will be captured again.
 
 ## Verify in isolation
 

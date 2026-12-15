@@ -1,3 +1,4 @@
+import { stageLabel } from './review-stages.js'
 import { allocate, generate, capacityOf, dimensions, inferZone, sampleRoles } from './architect.js'
 import { activity, hosts, names } from './core.js'
 
@@ -23,7 +24,7 @@ export function buildOffice(key, settings = {}, sessions = null, now = Date.now(
     deskShift = 0,
   } = settings
   const capacity = width && depth ? capacityOf(width, depth) : 4
-  const { assigned, occupied } = allocate(sessions ?? [], prev, capacity, now, pins)
+  const { assigned, occupied } = allocate(sessions ?? [], prev, capacity, now, pins, settings.reviewSeat)
   const size = Math.max(1, roles.length, ...occupied.keys())
   const inferred = [...(settings.inferred ?? [])]
   const bays = [...(settings.bays ?? [])]
@@ -102,7 +103,14 @@ export function transitions(before, after, updates, previous, now = Date.now()) 
   const kinds = { review: 'review', deliver: 'deliver', brief: 'brief', request: 'visit', reply: 'visit' }
   for (const u of updates) {
     if (!seen.has(u.id) && u.to && kinds[u.kind] && now - u.at < 30000)
-      scenes.push({ kind: kinds[u.kind], seat: u.seat, target: u.to, at: u.at, source: 'Local ' + u.kind })
+      scenes.push({
+        kind: kinds[u.kind],
+        seat: u.seat,
+        target: u.to,
+        at: u.at,
+        source: 'Local ' + u.kind,
+        worktree: u.worktree,
+      })
   }
   return scenes
 }
@@ -114,12 +122,20 @@ export function recap(office, updates, example) {
       const seat = base + index + 1
       const note = example
         ? null
-        : updates.findLast((u) => u.seat === seat && p.seat === seat && u.at >= p.history[0].at)
+        : updates.findLast(
+            (u) =>
+              u.worktree === p.worktree &&
+              u.seat === p.seat &&
+              u.at >= p.history[0].at &&
+              !u.branchChanged &&
+              !stageLabel(u),
+          )
       return [
         {
           level,
           index,
           seat,
+          personId: p.id,
           name: p.name,
           at: note?.at ?? p.at,
           source: example ? 'Example' : note ? 'Local ' + note.kind : hosts[p.host] + ' activity',
@@ -145,8 +161,19 @@ export function exchange(office, event, now = Date.now()) {
     // The child never occupied a desk. Only its parent needs a receipt.
     return { ...event, a: { name: event.finishedBetweenPolls }, received: now, expires: now + 9500 }
   }
-  const seat = event.seat ?? office.assigned[event.from],
-    target = event.target ?? office.assigned[event.to]
+  // A board's seat numbers are local to its checkout. A manually moved
+  // worker may no longer occupy that numbered desk in a combined office.
+  const resolve = (number, id) => {
+    if (!number) return office.assigned[id]
+    if (!event.worktree) return number
+    const matches = [...office.occupied].filter(
+      ([, p]) => p.worktree === event.worktree && p.seat === number && p.history?.[0]?.at <= event.at,
+    )
+    return matches.length === 1 ? matches[0][0] : undefined
+  }
+  const seat = resolve(event.seat, event.from),
+    target = resolve(event.target, event.to)
+  if (!seat || !target) return
   const locate = (n) => {
     const level = Math.floor((n - 1) / office.capacity)
     const index = (n - 1) % office.capacity

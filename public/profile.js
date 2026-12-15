@@ -1,11 +1,9 @@
 import { eventLabel } from './journal.js'
-import icons from './icons.js'
-import { activity, hosts, signalRows } from './core.js'
+import { esc, icon } from './studio-ui.js'
+import { stageLabel } from './review-stages.js'
+import { activity, hosts } from './core.js'
 import { zoneNames } from './architect.js'
 
-const esc = (s) => String(s).replace(/[<>&"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
-const icon = (id, size = 16) =>
-  `<svg width="${size}" height="${size}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">${icons[id]}</svg>`
 const pad = (n) => esc(String(n).padStart(2, '0'))
 
 // These six vignettes belong only to the fictional Canopy garden planner.
@@ -63,7 +61,7 @@ const canopy = {
 
 const signalTime = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
-function stamp(at, now, precise = false) {
+export function timeText(at, now, precise = false) {
   if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime())) return ''
   const age = Math.floor((now - at) / 1000)
   const date = new Date(at)
@@ -73,6 +71,14 @@ function stamp(at, now, precise = false) {
   else if (age >= 86400) text = Math.floor(age / 86400) + 'd ago'
   else if (age >= 3600) text = Math.floor(age / 3600) + 'h ago'
   else if (age >= 60) text = Math.floor(age / 60) + 'm ago'
+  else if (age >= 5) text = age + 's ago'
+  return text
+}
+
+export function stamp(at, now, precise = false) {
+  const text = timeText(at, now, precise)
+  if (!text) return ''
+  const date = new Date(at)
   return `<time datetime="${date.toISOString()}" title="${esc(date.toLocaleString())}">${esc(text)}</time>`
 }
 
@@ -89,7 +95,9 @@ function links(p, office, story) {
           ? 'Parent'
           : p.id && q.parent === p.id
             ? 'Subagent'
-            : ''
+            : p.worktree && p.worktree === q.worktree && peers.length < 4
+              ? 'Same worktree'
+              : ''
       if (relationship)
         peers.push(`<button data-peer="${esc(q.id)}">
         ${icon(story ? 'users-round' : 'git-fork')}<span>${relationship} · <b>${esc(q.name)}</b></span>
@@ -99,15 +107,22 @@ function links(p, office, story) {
   return peers.length ? `<div class="p-links">${peers.join('')}</div>` : ''
 }
 
-function deskNotes(p, updates, seat, now) {
+function deskNotes(p, updates, seat, now, writable) {
   // A desk can be reused. Only show notes from the current observation window.
   const since = p.history?.[0]?.at ?? p.at
   const notes = updates
-    .filter((u) => (u.seat === seat || u.to === seat) && u.at >= since)
+    .filter(
+      (u) =>
+        u.worktree === p.worktree &&
+        !u.branchChanged &&
+        !stageLabel(u) &&
+        (u.seat === seat || u.to === seat) &&
+        u.at >= since,
+    )
     .sort((a, b) => b.at - a.at)
     .slice(0, 2)
   return `<div class="p-notes"><div class="between"><h2>Desk notes</h2>
-    <button data-act="deskNotes" aria-haspopup="dialog">${icon('pen-line', 14)} New note</button></div>
+    ${writable ? '<button data-act="deskNotes" aria-haspopup="dialog">' + icon('pen-line', 14) + ' New note</button>' : ''}</div>
     ${
       notes
         .map((u) => {
@@ -116,6 +131,30 @@ function deskNotes(p, updates, seat, now) {
         })
         .join('') || '<small>No recent notes. Notes stay on this device.</small>'
     }</div>`
+}
+
+export function profileFacts({ p, local, seat, zone, disconnected }) {
+  const area = Object.hasOwn(zoneNames, zone) ? zone : 'studio'
+  const story = local ? null : canopy[area]
+  const provider = story ? (seat % 2 ? 'claude' : 'codex') : p.host
+  const host = Object.hasOwn(hosts, provider) ? hosts[provider] : ''
+  const model = story ? (provider === 'claude' ? 'Sonnet' : 'GPT') : p.model
+  const state = story
+    ? story[2]
+    : disconnected
+      ? 'Feed unavailable'
+      : Object.hasOwn(activity, p.type)
+        ? p.type === 'waiting' && p.history?.at(-1)?.request
+          ? eventLabel(p.history.at(-1))
+          : activity[p.type]
+        : 'Status unknown'
+  const timeline = story
+    ? [story[3], story[4]].map((title) => ({ title }))
+    : (p.history || [])
+        .slice(-3)
+        .reverse()
+        .map((e) => ({ title: eventLabel(e), at: e.at }))
+  return { area, story, host, model, state, timeline }
 }
 
 export function profile({
@@ -132,31 +171,24 @@ export function profile({
   now = Date.now(),
   desktopReturn = false,
   canReturn = false,
+  stage,
+  writable = true,
+  usage,
 }) {
   if (!p) return ''
   const desk = seat ?? office.floors[level].base + index + 1
   const name = esc(p.name || 'Desk ' + desk)
-  const area = Object.hasOwn(zoneNames, zone) ? zone : 'studio'
-  const story = local ? null : canopy[area]
+  const { area, story, host, model, state, timeline } = profileFacts({
+    p,
+    local,
+    seat: desk,
+    zone,
+    disconnected,
+  })
   const role = story ? story[0] : p.role && !/^Seat \d+$/.test(p.role) ? p.role : 'Session'
-  const provider = story ? (desk % 2 ? 'claude' : 'codex') : p.host
-  const host = Object.hasOwn(hosts, provider) ? hosts[provider] : ''
-  const model = story ? (provider === 'claude' ? 'Sonnet' : 'GPT') : p.model || 'Model unavailable'
   const face = /^data:image\/(?:png|webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(portrait)
     ? `<img alt="" width="66" height="66" src="${portrait}">`
     : icon('user-round', 30)
-  const state = story
-    ? story[2]
-    : disconnected
-      ? 'Feed unavailable'
-      : Object.hasOwn(activity, p.type)
-        ? p.type === 'waiting' && p.history?.at(-1)?.request
-          ? eventLabel(p.history.at(-1))
-          : activity[p.type]
-        : 'Status unknown'
-  const timeline = story
-    ? [story[3], story[4]].map((title) => ({ title }))
-    : signalRows([{ ...p, history: p.history || [] }], 3)
   const hostAction = local
     ? `
     ${canReturn === true && !disconnected ? `<button class="primary" data-act="returnHost">${icon('panels-top-left')} ${desktopReturn ? 'Show terminal window' : 'Select tmux pane'}</button>` : ''}
@@ -170,11 +202,14 @@ export function profile({
       <h3>${name}</h3><small>${esc(role)}${local ? ' · ' + esc(zoneNames[area]) : ''}</small></div>
       <button data-act="dismiss" aria-label="Close profile" title="Close profile">${icon('x', 17)}</button>
     </div>
-    <div class="p-source">${icon('monitor')}<span>${esc(host || 'Host unavailable')} · ${esc(model)}</span>
+    <div class="p-source">${icon('monitor')}<span>${esc(host || 'Host unavailable')} · ${esc(model || 'Model unavailable')}</span>
     ${story ? '<em>Fictional</em>' : ''}</div>
+    ${local && (p.ticket || p.worktreeLabel) ? `<div class="p-source">${icon('git-branch', 15)}<span>${esc([p.ticket, p.worktreeLabel].filter(Boolean).join(' · '))}</span></div>` : ''}
     <section class="p-activity">
     <div class="p-state${local && (disconnected || ['end', 'stale', 'idle'].includes(p.type)) ? ' quiet' : local && ['waiting', 'error'].includes(p.type) ? ' alert' : ''}">
       <b>${esc(state)}</b>${local ? stamp(p.at, now) : ''}</div>
+    ${local && stage ? `<div class="p-hint">${esc(stage.label)} · ${stamp(stage.at, now)}</div>` : ''}
+    ${local && usage ? '<div class="p-hint">' + esc(usage) + '</div>' : ''}
     ${hostAction}
     </section>
     ${
@@ -185,6 +220,6 @@ export function profile({
     }
     ${links(p, office, story)}
     ${local && p.worker ? '<button class="secondary" data-act="worker">' + icon('user-round', 15) + ' Edit character</button>' : ''}
-    ${story ? `<div class="p-paper"><h2>${icon('pin', 13)} Sample note</h2>${esc(story[5])}</div>` : deskNotes(p, updates, desk, now)}
+    ${story ? `<div class="p-paper"><h2>${icon('pin', 13)} Sample note</h2>${esc(story[5])}</div>` : deskNotes(p, updates, p.seat ?? desk, now, writable)}
     </div>`
 }

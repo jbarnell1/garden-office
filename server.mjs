@@ -12,6 +12,8 @@ import { returnSessions, selectSession } from './observer/return.mjs'
 import { workflowMemory } from './lib/workflow.mjs'
 import { checkIn } from './lib/checkin.mjs'
 import { preferences } from './lib/preferences.mjs'
+import { worktrees } from './lib/worktrees.mjs'
+import { readActivity } from './lib/activity.mjs'
 
 const types = {
   '.html': 'text/html',
@@ -21,6 +23,21 @@ const types = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
+}
+
+async function jsonBody(req, limit) {
+  const chunks = []
+  let bytes = 0
+  for await (const chunk of req) {
+    bytes += chunk.length
+    if (bytes > limit) throw Object.assign(new RangeError('Too large'), { code: 'BODY_TOO_LARGE' })
+    chunks.push(chunk)
+  }
+  try {
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)))
+  } catch {
+    throw new RangeError('Invalid JSON')
+  }
 }
 
 export async function startServer({ projectPath, port = 0, rehearsal } = {}) {
@@ -39,6 +56,7 @@ export async function startServer({ projectPath, port = 0, rehearsal } = {}) {
   const prefs = preferences(local.id)
   const memory = workflowMemory(local.id)
   const review = checkIn(local.id)
+  const connections = worktrees(root, local.id, !!rehearsal)
   let summary
   const server = createServer(async (req, res) => {
     const host = '127.0.0.1:' + server.address().port
@@ -65,10 +83,11 @@ export async function startServer({ projectPath, port = 0, rehearsal } = {}) {
       return send(403, 'Use the private address printed by Garden Office.')
     const [file, query] = req.url.slice(prefix.length).split('?')
     const params = new URLSearchParams(query)
+    const allows = (action) =>
+      req.method === 'POST' && req.headers.origin === origin && req.headers['x-garden'] === action
     try {
       if (rehearsal && file === 'api/advance') {
-        if (req.method !== 'POST' || req.headers.origin !== origin || req.headers['x-garden'] !== 'advance')
-          return send(403, 'Denied')
+        if (!allows('advance')) return send(403, 'Denied')
         if (advancing || params.get('from') !== String(rehearsal.status().index))
           return send(409, 'Already advanced')
         advancing = true
@@ -80,74 +99,45 @@ export async function startServer({ projectPath, port = 0, rehearsal } = {}) {
         }
       }
       if (file === 'api/memory') {
-        if (req.method !== 'POST' || req.headers.origin !== origin || req.headers['x-garden'] !== 'memory')
-          return send(403, 'Denied')
+        if (!allows('memory')) return send(403, 'Denied')
         const enable = params.get('enable')
         if (!['0', '1'].includes(enable)) return send(400, 'Choose a preference')
         return json(await memory.setEnabled(enable === '1'))
       }
+      if (file === 'api/worktrees') {
+        if (req.method === 'GET') return json(await connections.picker())
+        if (!allows('worktrees')) return send(403, 'Denied')
+        return json(await connections.picker(await jsonBody(req, 2048)))
+      }
       if (file === 'api/review') {
-        if (req.method !== 'POST' || req.headers.origin !== origin || req.headers['x-garden'] !== 'review')
-          return send(403, 'Denied')
-        let body = ''
-        req.setEncoding('utf8')
-        for await (const chunk of req) {
-          body += chunk
-          if (body.length > 21000) return send(413, 'Too large')
-        }
-        let ids
-        try {
-          ids = JSON.parse(body)
-        } catch {
-          return send(400, 'Invalid snapshot')
-        }
+        if (!allows('review')) return send(403, 'Denied')
+        const ids = await jsonBody(req, 21000)
         return json(
           await review.mark(ids, async () => {
-            const [events, notes] = await Promise.all([readEvents(root), readUpdates(root)])
+            const { events, notes } = await readActivity(connections)
+            if (!notes) throw new Error('Notes unavailable.')
             return [...events, ...notes].map((item) => item.id)
           }),
         )
       }
       if (file === 'api/return') {
         if (req.method === 'GET') {
-          return json({ sessions: await returnSessions(await readEvents(root, { targets: true })) })
+          const { events } = await readActivity(connections, { targets: true })
+          return json({ sessions: await returnSessions(events) })
         }
         if (req.method !== 'POST') return send(405, 'List or select a local pane.')
-        if (req.headers.origin !== origin || req.headers['x-garden'] !== 'return') return send(403, 'Denied')
-        let body = ''
-        req.setEncoding('utf8')
-        for await (const chunk of req) {
-          body += chunk
-          if (body.length > 128) return send(413, 'Too large')
-        }
-        let request
-        try {
-          request = JSON.parse(body)
-        } catch {
-          return send(400, 'Invalid session')
-        }
+        if (!allows('return')) return send(403, 'Denied')
+        const request = await jsonBody(req, 128)
         if (!isOpaque(request?.session) || Object.keys(request).length !== 1)
           return send(400, 'Invalid session')
-        const events = await readEvents(root, { targets: true })
+        const { events } = await readActivity(connections, { targets: true })
         return json({ selected: await selectSession(events, request.session) })
       }
       if (file === 'api/updates') {
         if (req.method === 'GET') return json(await readUpdates(root))
         if (req.method !== 'POST') return send(405, 'Read or post a local update.')
-        if (req.headers.origin !== origin || req.headers['x-garden'] !== 'update') return send(403, 'Denied')
-        const chunks = []
-        let bytes = 0
-        for await (const chunk of req) {
-          bytes += chunk.length
-          if (bytes > 4096) return send(413, 'Too large')
-          chunks.push(chunk)
-        }
-        let body
-        try {
-          body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)))
-        } catch {
-          return send(400, 'Invalid update')
-        }
+        if (!allows('update')) return send(403, 'Denied')
+        const body = await jsonBody(req, 4096)
         if (body?.enabled !== true) return send(403, 'Enable this update explicitly.')
         const { enabled, ...input } = body
         if (!['request', 'reply'].includes(input.kind)) return send(400, 'Choose a request or reply.')
@@ -155,43 +145,31 @@ export async function startServer({ projectPath, port = 0, rehearsal } = {}) {
       }
       if (file === 'api/preferences' || file === 'api/studio') {
         if (req.method === 'GET') return json(await prefs.load())
-        if (
-          req.method !== 'POST' ||
-          req.headers.origin !== origin ||
-          req.headers['x-garden'] !== 'preferences'
-        )
-          return send(403, 'Denied')
-        let body = ''
-        req.setEncoding('utf8')
-        for await (const chunk of req) {
-          body += chunk
-          if (body.length > 131072) return send(413, 'Too large')
-        }
-        await prefs.save(JSON.parse(body), file === 'api/studio')
+        if (!allows('preferences')) return send(403, 'Denied')
+        await prefs.save(await jsonBody(req, 131072), file === 'api/studio')
         return json({ saved: true })
       }
-      if (
-        req.method === 'POST' &&
-        file === 'api/clear' &&
-        req.headers.origin === origin &&
-        req.headers['x-garden'] === 'clear'
-      ) {
+      if (file === 'api/clear' && allows('clear')) {
         await Promise.all([clearEvents(root), clearUpdates(root), memory.clear(), review.clear()])
         return json({ cleared: true })
       }
       if (req.method !== 'GET') return send(405, 'Read only')
       if (file === 'api/project') return json(local)
-      if (file === 'api/events' || file === 'api/activity') {
+      if (file === 'api/events') {
         const events = await readEvents(root)
         memory.observe(events).catch(() => {})
-        if (file === 'api/events') return json(events)
-        const [notes, reviewed] = await Promise.all([
-          readUpdates(root).catch(() => null),
-          review.load().catch(() => null),
-        ])
-        return json({ events, notes, reviewed, simulation: rehearsal?.status() })
+        return json(events)
       }
-      if (file === 'api/hooks') return json(await hookConfig(root, params.get('host')))
+      if (file === 'api/activity') {
+        const { currentEvents, ...activity } = await readActivity(connections, { usage: !rehearsal })
+        memory.observe(currentEvents).catch(() => {})
+        const reviewed = await review.load().catch(() => null)
+        return json({ ...activity, reviewed, simulation: rehearsal?.status() })
+      }
+      if (file === 'api/hooks') {
+        const path = await connections.hookRoot(params.get('tree'))
+        return json(await hookConfig(path, params.get('host')))
+      }
       if (file === 'api/plan') {
         const sample = params.get('sample') === '1'
         if (!sample && !rehearsal && (!summary || params.has('refresh'))) summary = analyzeRepo(root)
@@ -211,6 +189,7 @@ export async function startServer({ projectPath, port = 0, rehearsal } = {}) {
       if (!/^(assets\/)?[\w-]+\.[a-z0-9]+$/.test(name) || !type) return send(404, 'Missing')
       return send(200, await readFile(new URL('./public/' + name, import.meta.url)), type)
     } catch (err) {
+      if (err.code === 'BODY_TOO_LARGE') return send(413, 'Too large')
       if (err.code === 'ENOENT') return send(404, 'Missing')
       send(err instanceof RangeError ? 400 : 500, 'Could not read local data.')
     }

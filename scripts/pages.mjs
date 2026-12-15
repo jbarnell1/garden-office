@@ -34,11 +34,11 @@ for (const [from, to] of [
     .replace(/<title>.*?<\/title>/, '<title>Garden Office · Interactive demo</title>')
   await write(to, html)
 }
+await write('morning.js', await readFile(new URL('morning.mjs', import.meta.url), 'utf8'))
 await write('walkthrough.js', await readFile(new URL('walkthrough.mjs', import.meta.url), 'utf8'))
-const api = (await readFile(new URL('pages-api.mjs', import.meta.url), 'utf8')).replace(
-  './walkthrough.mjs',
-  './walkthrough.js',
-)
+const api = (await readFile(new URL('pages-api.mjs', import.meta.url), 'utf8'))
+  .replace('./walkthrough.mjs', './walkthrough.js')
+  .replace('./morning.mjs', './morning.js')
 await write(
   'api.js',
   api +
@@ -47,7 +47,7 @@ let plans
 export const request=await createDemo(async size=>{
   plans??=fetch('./plans.json').then(r=>r.json())
   return (await plans)[size]
-},location.hash==='#tour')
+},['#tour','#morning'].includes(location.hash),location.hash==='#morning')
 `,
 )
 const sizes = ['auto', ...Array.from({ length: 50 }, (_, i) => i + 1)]
