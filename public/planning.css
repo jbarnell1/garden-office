@@ -1,0 +1,66 @@
+.floorProposal {
+  background: linear-gradient(125deg, #f1f6eb, #f9f4eb);
+  border: 1px solid var(--line);
+  padding: 14px;
+  border-radius: 16px;
+}
+.floorProposal .secondary {
+  width: 100%;
+  margin: 8px 0;
+  background: var(--white);
+}
+.floorStack {
+  margin-top: 9px;
+}
+.floorLine {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  border-top: 1px solid #30574318;
+  padding: 6px 0;
+  font-size: 12px;
+}
+.floorLine b {
+  color: var(--green);
+  min-width: 25px;
+}
+.floorLine > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.floorLine span {
+  background: #d9eadf;
+  border-radius: 7px;
+  padding: 5px 7px;
+}
+.floorLine [data-room='review'],
+.floorLine [data-room='planning'] {
+  background: #e7e3f4;
+}
+.floorLine [data-room='intake'],
+.floorLine [data-room='teams'] {
+  background: #fae2c9;
+}
+.floorLine [data-room='github'] {
+  background: #d9e9ef;
+}
+.coordination {
+  padding-left: 17px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.coordination li + li {
+  margin-top: 4px;
+}
+.trendSetting {
+  margin: 10px 0;
+  border-block: 1px solid var(--line);
+  padding: 6px 0;
+}
+.trendSetting button {
+  color: var(--green);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

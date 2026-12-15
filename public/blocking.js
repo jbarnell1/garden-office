@@ -19,6 +19,7 @@ export function floorPlan({
   zones,
   guest,
   castStart = 2 * floor,
+  looks,
 } = {}) {
   const w = width / 2,
     d = depth / 2
@@ -64,6 +65,7 @@ export function floorPlan({
     zones,
     guest,
     castStart,
+    looks: seats.map((_, i) => looks?.[i] ?? (castStart + i) % 6),
     lift: [w + 0.68, 0.41],
     floor,
     nook,
@@ -299,6 +301,38 @@ function distanceAlong(route, seconds) {
   return u < route.duration / 2
     ? accel(u) * route.speed
     : route.length - accel(route.duration - u) * route.speed
+}
+// Keep the last few steps of the route from the lift. Both directions use
+// the same floor contacts as a full walk, without rewinding the walk cycle.
+export function passage(plan, index, entering) {
+  const seat = plan.seats[index]
+  const chairs = plan.seats.map(([x, z], i) => seatBlock([x, z - (index === i ? 0.68 : 0)], i))
+  const path = route(plan, seat, plan.lift, [...chairs, ...plan.stools.map(seatBlock)])
+  const length = Math.min(path.length, 1.88)
+  const speed = 1.31
+  const r = { length, speed, duration: length / speed + 0.36, at: (s) => path.at(Math.min(length, s)) }
+  const stand = 1.73
+  const duration = stand + r.duration
+  return {
+    duration,
+    sample(seconds) {
+      const time = entering ? duration - seconds : seconds
+      const sit = 1 - smooth(time, 0.38, 1.31)
+      const slide = smooth(time, 0.17, 0.79)
+      const elapsed = Math.max(0, Math.min(time - stand, r.duration))
+      const s = distanceAlong(r, elapsed)
+      const [x, z] = r.at(s)
+      const heading = bearing(r.at(s - 0.34), r.at(s + 0.34)) + (entering ? Math.PI : 0)
+      const yaw = turn(0, heading, smooth(time, 1.26, stand + 0.15))
+      return {
+        position: [x, z - 0.29 * slide * sit],
+        chair: [seat[0], seat[1] - slide * (0.68 - 0.39 * sit)],
+        sit,
+        yaw,
+        ...walking(r, entering, elapsed, s, x, z, yaw),
+      }
+    },
+  }
 }
 function departures(routes) {
   const [a, b] = routes

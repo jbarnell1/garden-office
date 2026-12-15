@@ -1,0 +1,148 @@
+import { activity, hosts } from './core.js'
+
+const esc = (s) => String(s).replace(/[<>&"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
+const clock = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+const time = (at) =>
+  `<time datetime="${new Date(at).toISOString()}" title="${esc(new Date(at).toLocaleString())}">${esc(clock.format(at))}</time>`
+
+export function eventLabel(event) {
+  if (event.type === 'start' && event.agent) return 'Subagent started'
+  if (event.type === 'end') return event.agent ? 'Subagent finished' : 'Session ended'
+  if (event.type === 'idle') return 'Turn stopped'
+  if (event.type === 'waiting')
+    return { permission: 'Approval requested', question: 'Question received' }[event.request] || 'Needs you'
+  return activity[event.type]
+}
+
+// Work from the bounded host log, independent of desk allocation and the shorter profile trail.
+export function journal({ events, sessions, notes, reviewed, office, offline }) {
+  const seen = new Set(reviewed.ids)
+  const people = new Map(sessions.map((p) => [p.id, p]))
+  const groups = new Map()
+  const current = new Map()
+  for (const [seat, p] of office.occupied)
+    current.set(p.id, {
+      seat,
+      floor: Math.ceil(seat / office.capacity),
+      look: office.floors[Math.floor((seat - 1) / office.capacity)].plan.looks[(seat - 1) % office.capacity],
+    })
+  for (const e of events) {
+    if (!groups.has(e.session))
+      groups.set(e.session, {
+        id: e.session,
+        host: e.host,
+        parent: people.get(e.session),
+        members: new Map(),
+        history: [],
+        fresh: 0,
+      })
+    const group = groups.get(e.session)
+    const id = e.agent || e.session,
+      person = people.get(id)
+    const fresh = !seen.has(e.id)
+    group.members.set(id, { id, person, where: current.get(id), event: e })
+    group.at = e.at
+    group.fresh += Number(fresh)
+    const label = eventLabel(e)
+    const last = group.history.at(-1)
+    if (last && last.id === id && last.label === label && last.fresh === fresh) {
+      last.count++
+      last.at = e.at
+    } else
+      group.history.push({
+        id,
+        at: e.at,
+        name: person?.name,
+        label,
+        fresh,
+        count: 1,
+        completed: e.type === 'idle' || e.type === 'end',
+      })
+  }
+  const rows = [...groups.values()]
+  for (const g of rows) {
+    g.members = [...g.members.values()].sort(
+      (a, b) =>
+        Number(b.person?.type === 'waiting') - Number(a.person?.type === 'waiting') ||
+        b.event.at - a.event.at,
+    )
+    g.needs = !offline && g.members.some((m) => m.person?.type === 'waiting')
+    g.active =
+      !offline &&
+      g.members.some((m) => m.where && !['idle', 'end', 'stale', 'waiting'].includes(m.person?.type))
+    g.completed = g.history.some((h) => h.completed)
+  }
+  // Desk notes are never attributed to the person currently sitting there.
+  for (const note of notes)
+    rows.push({
+      id: note.id,
+      note,
+      at: note.at,
+      fresh: Number(!seen.has(note.id)),
+      completed: note.kind === 'deliver',
+    })
+  rows.sort((a, b) => Number(!!b.needs) - Number(!!a.needs) || b.at - a.at)
+  return {
+    rows,
+    ids: [...events, ...notes].map((e) => e.id),
+    fresh: rows.filter((r) => r.fresh).length,
+    needs: rows.filter((r) => r.needs).length,
+  }
+}
+
+const tabs = { all: 'All', fresh: 'Catch up', needs: 'Needs you', active: 'Working', completed: 'Completed' }
+export function journalMarkup(book, tab, { reviewed, offline, icon, returnable, desktopReturn }) {
+  const filtered = book.rows.filter((r) => tab === 'all' || r[tab])
+  const selector = Object.entries(tabs)
+    .map(
+      ([key, label]) =>
+        `<button data-view="${key}" aria-pressed="${key === tab}">${label} <b>${key === 'all' ? book.rows.length : book.rows.filter((r) => r[key]).length}</b></button>`,
+    )
+    .join('')
+  const card = (g) => {
+    if (g.note)
+      return `<article class="thread paper"><div>${icon('messages-square')} Desk ${g.note.seat}${g.note.to ? ' → Desk ' + g.note.to : ''} · ${esc(g.note.kind)} ${time(g.at)}</div><p>${esc(g.note.text)}</p></article>`
+    const owner = g.parent?.name || 'Parent session'
+    const last = g.members[0]
+    const model = g.parent?.model
+    const headline = g.needs ? eventLabel(last.event) : g.history.at(-1).label
+    const entries = g.members
+      .map(({ person: p, where, id, event }) => {
+        const destination = where && !offline
+        const current = offline ? 'Last known' : p.type === 'stale' ? 'Last seen' : eventLabel(event)
+        const tag = destination ? 'button' : 'div'
+        const relationship = p.parent ? ' ↗ ' + owner : ''
+        return `<${tag} class="j-person" ${destination ? 'data-visit="' + esc(id) + '"' : ''}>
+       <img data-portrait="${where?.look ?? p.sprite}" alt="">
+       <span><b>${esc(p.name)}</b>${esc(relationship)}<small>${esc(current)}${p.parent && p.model ? ' · ' + esc(p.model) : ''}</small></span>
+       ${destination ? `<small>Floor ${where.floor} · Desk ${where.seat}</small>${icon('chevron-right', 14)}` : time(event.at)}</${tag}>`
+      })
+      .join('')
+    const history = g.history
+      .slice()
+      .reverse()
+      .map(
+        (h) =>
+          `<li class="${h.fresh ? 'unread' : ''}"><span>${esc(h.name)} · ${esc(h.label)}${h.count > 1 ? ' × ' + h.count : ''}</span>${time(h.at)}</li>`,
+      )
+      .join('')
+    const go =
+      !offline && returnable.has(g.id)
+        ? `<button data-return="${esc(g.id)}">${icon('arrow-up-right', 14)} ${desktopReturn ? 'Show terminal' : 'Select pane'}</button>`
+        : ''
+    return `<article class="thread ${g.needs ? 'attention' : ''}">
+      <div><b>${esc(owner)} · ${esc(headline)}</b>${time(g.at)}</div>
+      <small>${esc(hosts[g.host])}${model ? ' · ' + esc(model) : ''}${g.fresh ? ' · ' + g.fresh + ' new' : ''}</small>
+      ${entries}
+      <div class="j-bottom"><details data-thread="${esc(g.id)}"><summary>Timeline · ${g.history.reduce((n, h) => n + h.count, 0)}</summary><ol>${history}</ol></details>${go}</div>
+   </article>`
+  }
+  return `<section id="journal">
+ <div class="j-tools"><span>${offline ? 'Feed unavailable · Last known activity' : reviewed.at ? 'Last review · ' + time(reviewed.at) : 'All floors · Last 12 hours'}</span>
+ <button data-mark="all" ${!book.fresh || offline ? 'disabled' : ''}>Mark all seen</button></div>
+ <div class="j-filters">${selector}</div>
+ <small role="status" id="journalStatus"></small>
+ <div class="j-rows">${filtered.map(card).join('') || `<p>${!book.rows.length ? 'No recent activity. Connect a host and start work in this project.' : tab === 'fresh' ? 'You’re caught up. New activity will appear here.' : 'No matching sessions right now.'}</p>`}</div>
+ <small class="j-foot">Last 12 hours · Up to 600 signals and 120 notes. A stopped turn may still need follow-up. Check requests in the host.</small>
+ </section>`
+}

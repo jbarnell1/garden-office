@@ -24,7 +24,7 @@ Each command prints JSON on standard output and instructions on standard error. 
 | [Claude Code](https://code.claude.com/docs/en/hooks) | `.claude/settings.local.json` | Requires background command hooks and exec-form `args`. Keep the executable and arguments together. Check installed hooks in `/hooks`. |
 | [Codex](https://developers.openai.com/codex/hooks/) | `.codex/hooks.json` | Requires local, trusted project hooks and `async` support. Review in `/hooks` or desktop Settings → Hooks. The proposed shell command targets a POSIX shell or Windows cmd. Check compatibility if your client uses a different shell. |
 
-The viewer only needs Node to capture events. If the desktop preview cannot locate Node through npm, use the commands above. Leave the host's permissions and sandbox unchanged. The integration skips Claude's synchronous interrupt event and Codex's synchronous session-end event.
+The viewer only needs Node to capture events. If the desktop preview cannot locate Node through npm, use the commands above. Leave the host's permissions and sandbox unchanged. The integration skips Claude’s synchronous interrupt event and Codex’s synchronous session-end event. Claude’s optional background SessionEnd can be cancelled during teardown. The viewer also releases inactive desks.
 
 ## What you can see
 
@@ -33,11 +33,11 @@ The viewer only needs Node to capture events. If the desktop preview cannot loca
 - Both hosts can report permission requests. Claude can also report notifications, including questions from integrations. Treat these as cues to **check the host**. Notifications can be late. Requests can already have been resolved by another hook. No decision is returned. A stop ends a turn, which may leave the session open.
 - Host versions, managed policies and client surfaces differ. Events can be missing, reordered or delayed. Background processes may be cancelled when a session exits. The viewer cannot reconstruct missed events.
 
-For a direct route back to a conversation, see [optional tmux pane selection](RETURN.md) on macOS and Linux. With this launch option the observer adds a private pane fingerprint to parent events only. It stays out of the browser's event feed. Otherwise, return to the session in your original terminal or app.
+For a direct route back to a conversation, see [optional Windows Terminal or tmux selection](RETURN.md). With this launch option the observer adds a private window or pane fingerprint to parent events only. It stays out of the browser's event feed. Otherwise, return to the session in your original terminal or app.
 
 ## What stays local
 
-The host sends a JSON payload to a background Node process. It can contain sensitive data. The process retains only a timestamp, opaque event and session IDs, optional opaque child relationship, host, an optional seat number, a recognized model slug and an activity category. It ignores command text, tool inputs, results, permission settings, prompts, responses and transcript paths. It never opens transcript files. Each invocation has a bounded lifetime and skips malformed input, payloads over 1 MiB and working directories outside the selected project. Working in a subdirectory counts toward the selected project. Use a separate preview for a worktree outside it.
+The host sends a JSON payload to a background Node process. It can contain sensitive data. The process retains only a timestamp, opaque event and session IDs, optional opaque child relationship, host, an optional seat number, a recognized model slug and an activity category. A waiting event can include a permission or question label. It ignores command text, tool inputs, results, permission settings, prompts, responses and transcript paths. It never opens transcript files. Each invocation has a bounded lifetime and skips malformed input, payloads over 1 MiB and working directories outside the selected project. Working in a subdirectory counts toward the selected project. Use a separate preview for a worktree outside it.
 
 The observer makes no network requests and produces no model context. Local activity continues to accumulate while the viewer is closed if the hooks remain installed. The viewer reads up to 600 recent events from a 12-hour window. Files live under `~/.garden-office/events/<project fingerprint>/` with at most 14 completed segments plus an active segment. Old hourly segments are pruned on later access to that project. If you stop using a project, clear its history explicitly. If set, `GARDEN_OFFICE_HOME` must refer to the same private absolute folder in the host and viewer environments.
 
@@ -49,7 +49,7 @@ Remove only your Garden Office hook entries containing `observer/capture.mjs` or
 node observer/setup.mjs --project "/path/to/my-project" --clear
 ```
 
-This clears the selected project's local observer logs for both hosts and all [voluntary local updates](STATUS.md). It leaves host conversations and configuration alone. If hooks remain installed, new activity will be captured again.
+This clears the selected project's local observer logs for both hosts and all [voluntary local updates](STATUS.md). It also removes saved review markers and erases and disables optional daily trends. It leaves host conversations and configuration alone. If hooks remain installed, new activity will be captured again.
 
 ## Verify in isolation
 

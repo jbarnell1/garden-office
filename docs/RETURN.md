@@ -1,8 +1,20 @@
-# Return to an agent in tmux
+# Return to a running agent
+
+Choose a worker from **While you were away** or select a character to open a profile. When a linked destination is available you can select it from either place. A subagent leads back to its parent.
+
+## Windows Terminal
+
+1. Open a dedicated Windows Terminal window running PowerShell. In the Garden Office checkout, review and run `.\observer\window.ps1` with that window in front.
+2. In that shell, change to the [connected project](CONNECT.md) and launch Claude Code or Codex as usual. Keep one session in that window. The link is inherited by processes started from the shell until you close it or run `Remove-Item Env:GARDEN_RETURN`.
+3. After a signal arrives, choose **Show terminal window** on the profile. Windows may decline the focus request. Switch to your terminal manually if so.
+
+This optional shortcut requires a supported main terminal window and local PowerShell script execution. It selects the whole window and cannot distinguish tabs or panes inside it. Use one window per session. Garden stores an opaque fingerprint of the process number, start time and window handle. While a link exists, the viewer checks numeric metadata of local terminal processes and rechecks the window before requesting focus. It reads no terminal text and sends no keys. A still-open window can outlive the agent, so check the conversation before typing.
+
+## macOS and Linux with tmux
 
 **Select tmux pane** switches to the window and pane where the agent is already running. Bring your terminal app to the front to continue there. Garden Office leaves typing, approvals, and permissions to Claude Code or Codex.
 
-## Opt in for one launch
+### Opt in for one launch
 
 1. [Connect the local observer](CONNECT.md) for this project. Run Garden Office and your CLI as the same user on the same machine.
 2. Use a fresh, dedicated pane in your default tmux server. Start in the project directory, using the pane's original Bash or Zsh shell. **The command replaces that shell. Quitting the CLI normally closes this pane.** Choose one command.
@@ -21,9 +33,9 @@ The opt-in lasts for this launch only. Launch the CLI normally next time to omit
 
 ## If the button is unavailable
 
-Return manually in the original terminal or host app. For a subagent, use the parent conversation. Garden Office cannot reopen a closed conversation or bring an OS window to the foreground.
+Return manually in the original terminal or host app. For a subagent, use the parent conversation. The tmux shortcut cannot reopen a closed conversation or bring an OS window to the foreground.
 
-The integration targets recent tmux versions on macOS or Linux with the default socket under `/tmp`. Garden looks for the client in `/usr/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. Native Windows, custom sockets, shared or detached sessions, windows linked across sessions, and launches that strip the opt-in environment are unsupported. After a pane closes, a new pane with the same display number won't match. If a check fails or the destination changes, use the original terminal.
+The integration targets recent tmux versions on macOS or Linux with the default socket under `/tmp`. Garden looks for the client in `/usr/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. For tmux, native Windows, custom sockets, shared or detached sessions, windows linked across sessions, and launches that strip the opt-in environment are unsupported. After a pane closes, a new pane with the same display number won't match. If a check fails or the destination changes, use the original terminal.
 
 ## What Garden Office checks
 

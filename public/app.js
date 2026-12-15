@@ -749,7 +749,7 @@ async function action(go) {
     case 'clear':
       open(
         'Clear activity?',
-        `<p>Remove local observation history and all local updates for ${esc(project.name)}. New events will still appear while hooks are installed. Original sessions are unaffected.</p><div class="between">${btn('close', 'Cancel')}${btn('confirmClear', 'Clear history', '', 'primary')}</div>`,
+        `<p>Remove observation history, review markers and all local updates for ${esc(project.name)}. This also erases and turns off daily trends. New events will still appear while hooks are installed. Original sessions are unaffected.</p><div class="between">${btn('close', 'Cancel')}${btn('confirmClear', 'Clear history', '', 'primary')}</div>`,
       )
       break
     case 'confirmClear':

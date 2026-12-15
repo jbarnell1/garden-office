@@ -33,7 +33,10 @@ export function buildOffice(key, settings = {}, sessions = null, now = Date.now(
     const config = dimensions(key, level, capacity)
     if (width && depth) Object.assign(config, { width, depth })
     Object.assign(config, { garden: garden ?? true, glass: glass ?? config.glass, deskShift })
-    const people = Array.from({ length: Math.min(capacity, Math.max(2, size - base)) }, (_, i) => {
+    // Keep established desks on a remaining floor when a worker checks
+    // out. Empty upper floors still close and a manual redesign resets bays.
+    const furnished = example ? size : Math.max(size, bays.length)
+    const people = Array.from({ length: Math.min(capacity, Math.max(2, furnished - base)) }, (_, i) => {
       const n = base + i + 1
       if (!example) {
         const p = occupied.get(n)
@@ -50,6 +53,7 @@ export function buildOffice(key, settings = {}, sessions = null, now = Date.now(
     const linked = people.map((p) => assigned[p?.parent] - base - 1)
     const plan = generate(key, level, zones, config, bays.slice(base, base + capacity), linked)
     plan.castStart = base % 6
+    plan.looks = people.map((_, i) => (base + i) % 6)
     plan.bays.forEach((v, i) => (bays[base + i] = v))
     floors.push({ base, plan, people })
   }
@@ -139,7 +143,7 @@ export function recap(office, updates, example) {
 export function exchange(office, event, now = Date.now()) {
   if (event.finishedBetweenPolls) {
     // The child never occupied a desk. Only its parent needs a receipt.
-    return { ...event, a: { name: event.finishedBetweenPolls }, expires: now + 9500 }
+    return { ...event, a: { name: event.finishedBetweenPolls }, received: now, expires: now + 9500 }
   }
   const seat = event.seat ?? office.assigned[event.from],
     target = event.target ?? office.assigned[event.to]
@@ -152,7 +156,16 @@ export function exchange(office, event, now = Date.now()) {
   const a = locate(seat),
     b = locate(target)
   if (!a || !b || a.id === b.id) return
-  return { ...event, from: a.id, to: b.id, a, b, across: a.level !== b.level, expires: now + 9500 }
+  return {
+    ...event,
+    from: a.id,
+    to: b.id,
+    a,
+    b,
+    across: a.level !== b.level,
+    received: now,
+    expires: now + 9500,
+  }
 }
 export function combine(queue, event, now = Date.now()) {
   const relevant = queue.filter((e) => now - e.queued < 18000)

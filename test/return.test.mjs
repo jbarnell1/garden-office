@@ -145,3 +145,26 @@ test('return route keeps the binding private and requires a bounded, intentional
   assert.equal(visible.includes(parent.returnTarget), false)
   assert.equal(visible.includes('returnTarget'), false)
 })
+
+test('Windows bindings match only the dedicated process, start time and window, and reject expired targets', async () => {
+  const key = '135:132456789012345600:345'
+  const token = returnTarget({ GARDEN_RETURN: 'window:' + key })
+  assert.ok(isOpaque(token))
+  assert.equal(returnTarget({ GARDEN_RETURN: 'window:' + key + ';echo' }), undefined)
+  const event = { ...parent, windowReturn: true, returnTarget: token }
+  const calls = []
+  const call = async (args) => {
+    calls.push(args)
+    return args[0] === 'List' ? key + '\r\n' : 'selected\n'
+  }
+  assert.deepEqual(await returnSessions([event], call, true), [event.session])
+  assert.equal(await selectSession([event], event.session, call, true), true)
+  assert.deepEqual(calls, [['List'], ['List'], ['Select', key]])
+  assert.deepEqual(await returnSessions([event, { ...event, type: 'end' }], call, true), [])
+  assert.deepEqual(await returnSessions([event], async () => key.replace('135:', '111:'), true), [])
+  assert.equal(
+    await selectSession([event], event.session, async (args) => (args[0] === 'List' ? key : ''), true),
+    false,
+  )
+  assert.deepEqual(await returnSessions([parent], call, true), [])
+})

@@ -1,3 +1,7 @@
+import { realpath } from 'node:fs/promises'
+import { digest } from './events.mjs'
+import { workflowMemory } from '../lib/workflow.mjs'
+import { checkIn } from '../lib/checkin.mjs'
 import { parseArgs } from 'node:util'
 import { clearUpdates } from './status.mjs'
 import { hookConfig, clearEvents } from './index.mjs'
@@ -13,7 +17,13 @@ try {
   })
   if (!values.project || Boolean(values.clear) === Boolean(values.host)) throw new Error(usage)
   if (values.clear) {
-    await Promise.all([clearEvents(values.project), clearUpdates(values.project)])
+    const id = digest(await realpath(values.project))
+    await Promise.all([
+      clearEvents(values.project),
+      clearUpdates(values.project),
+      workflowMemory(id).clear(),
+      checkIn(id).clear(),
+    ])
     console.error(
       'Local activity and updates cleared for this project. Configured hooks can record new events.',
     )

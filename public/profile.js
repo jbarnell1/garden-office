@@ -1,3 +1,4 @@
+import { eventLabel } from './journal.js'
 import icons from './icons.js'
 import { activity, hosts, signalRows } from './core.js'
 import { zoneNames } from './architect.js'
@@ -129,6 +130,7 @@ export function profile({
   updates = [],
   disconnected,
   now = Date.now(),
+  desktopReturn = false,
   canReturn = false,
 }) {
   if (!p) return ''
@@ -148,14 +150,16 @@ export function profile({
     : disconnected
       ? 'Feed unavailable'
       : Object.hasOwn(activity, p.type)
-        ? activity[p.type]
+        ? p.type === 'waiting' && p.history?.at(-1)?.request
+          ? eventLabel(p.history.at(-1))
+          : activity[p.type]
         : 'Status unknown'
   const timeline = story
     ? [story[3], story[4]].map((title) => ({ title }))
     : signalRows([{ ...p, history: p.history || [] }], 3)
   const hostAction = local
     ? `
-    ${canReturn === true && !disconnected ? `<button class="primary" data-act="returnHost">${icon('panels-top-left')} Select tmux pane</button>` : ''}
+    ${canReturn === true && !disconnected ? `<button class="primary" data-act="returnHost">${icon('panels-top-left')} ${desktopReturn ? 'Show terminal window' : 'Select tmux pane'}</button>` : ''}
     <small class="p-hint">${disconnected ? 'Check the original conversation for the latest status.' : `Reply and handle approvals in ${esc(host || 'the original app')}.`}</small>`
     : ''
 
@@ -180,6 +184,7 @@ export function profile({
         : ''
     }
     ${links(p, office, story)}
+    ${local && p.worker ? '<button class="secondary" data-act="worker">' + icon('user-round', 15) + ' Edit character</button>' : ''}
     ${story ? `<div class="p-paper"><h2>${icon('pin', 13)} Sample note</h2>${esc(story[5])}</div>` : deskNotes(p, updates, desk, now)}
     </div>`
 }

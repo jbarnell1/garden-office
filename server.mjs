@@ -9,6 +9,8 @@ import { clearUpdates, publishUpdate, readUpdates } from './observer/status.mjs'
 import { digest, isOpaque } from './observer/events.mjs'
 import { returnSessions, selectSession } from './observer/return.mjs'
 
+import { workflowMemory } from './lib/workflow.mjs'
+import { checkIn } from './lib/checkin.mjs'
 import { preferences } from './lib/preferences.mjs'
 
 const types = {
@@ -21,13 +23,22 @@ const types = {
   '.webp': 'image/webp',
 }
 
-export async function startServer({ projectPath, port = 0 } = {}) {
+export async function startServer({ projectPath, port = 0, rehearsal } = {}) {
   const explicit = Boolean(projectPath)
   const root = await realpath(resolve(projectPath || '.'))
   if (!(await stat(root)).isDirectory()) throw new Error('Choose a project folder.')
   const prefix = '/' + randomBytes(24).toString('hex') + '/'
-  const local = { id: digest(root), name: basename(root) || 'Local project', explicit }
+  const local = {
+    windows: process.platform === 'win32',
+    id: digest(root),
+    name: basename(root) || 'Local project',
+    explicit,
+  }
+  if (rehearsal) local.simulation = true
+  let advancing = false
   const prefs = preferences(local.id)
+  const memory = workflowMemory(local.id)
+  const review = checkIn(local.id)
   let summary
   const server = createServer(async (req, res) => {
     const host = '127.0.0.1:' + server.address().port
@@ -55,6 +66,48 @@ export async function startServer({ projectPath, port = 0 } = {}) {
     const [file, query] = req.url.slice(prefix.length).split('?')
     const params = new URLSearchParams(query)
     try {
+      if (rehearsal && file === 'api/advance') {
+        if (req.method !== 'POST' || req.headers.origin !== origin || req.headers['x-garden'] !== 'advance')
+          return send(403, 'Denied')
+        if (advancing || params.get('from') !== String(rehearsal.status().index))
+          return send(409, 'Already advanced')
+        advancing = true
+        try {
+          await rehearsal.advance()
+          return json(rehearsal.status())
+        } finally {
+          advancing = false
+        }
+      }
+      if (file === 'api/memory') {
+        if (req.method !== 'POST' || req.headers.origin !== origin || req.headers['x-garden'] !== 'memory')
+          return send(403, 'Denied')
+        const enable = params.get('enable')
+        if (!['0', '1'].includes(enable)) return send(400, 'Choose a preference')
+        return json(await memory.setEnabled(enable === '1'))
+      }
+      if (file === 'api/review') {
+        if (req.method !== 'POST' || req.headers.origin !== origin || req.headers['x-garden'] !== 'review')
+          return send(403, 'Denied')
+        let body = ''
+        req.setEncoding('utf8')
+        for await (const chunk of req) {
+          body += chunk
+          if (body.length > 21000) return send(413, 'Too large')
+        }
+        let ids
+        try {
+          ids = JSON.parse(body)
+        } catch {
+          return send(400, 'Invalid snapshot')
+        }
+        return json(
+          await review.mark(ids, async () => {
+            const [events, notes] = await Promise.all([readEvents(root), readUpdates(root)])
+            return [...events, ...notes].map((item) => item.id)
+          }),
+        )
+      }
       if (file === 'api/return') {
         if (req.method === 'GET') {
           return json({ sessions: await returnSessions(await readEvents(root, { targets: true })) })
@@ -123,19 +176,35 @@ export async function startServer({ projectPath, port = 0 } = {}) {
         req.headers.origin === origin &&
         req.headers['x-garden'] === 'clear'
       ) {
-        await Promise.all([clearEvents(root), clearUpdates(root)])
+        await Promise.all([clearEvents(root), clearUpdates(root), memory.clear(), review.clear()])
         return json({ cleared: true })
       }
       if (req.method !== 'GET') return send(405, 'Read only')
       if (file === 'api/project') return json(local)
-      if (file === 'api/events') return json(await readEvents(root))
+      if (file === 'api/events' || file === 'api/activity') {
+        const events = await readEvents(root)
+        memory.observe(events).catch(() => {})
+        if (file === 'api/events') return json(events)
+        const [notes, reviewed] = await Promise.all([
+          readUpdates(root).catch(() => null),
+          review.load().catch(() => null),
+        ])
+        return json({ events, notes, reviewed, simulation: rehearsal?.status() })
+      }
       if (file === 'api/hooks') return json(await hookConfig(root, params.get('host')))
       if (file === 'api/plan') {
         const sample = params.get('sample') === '1'
-        if (!sample && (!summary || params.has('refresh'))) summary = analyzeRepo(root)
-        const data = sample ? sampleSummary : await summary
+        if (!sample && !rehearsal && (!summary || params.has('refresh'))) summary = analyzeRepo(root)
+        const data = sample || rehearsal ? sampleSummary : await summary
         const size = params.get('size') || 'auto'
-        return json({ ...recommend(data, size === 'auto' ? 'auto' : Number(size)), summary: data })
+        return json({
+          ...recommend(
+            data,
+            size === 'auto' ? 'auto' : Number(size),
+            sample ? undefined : await memory.report(await readEvents(root)),
+          ),
+          summary: data,
+        })
       }
       const name = file || 'studio.html'
       const type = types[extname(name)]

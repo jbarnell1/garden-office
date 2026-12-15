@@ -18,6 +18,8 @@ node server.mjs
 
 Open the private address printed in your terminal. The example opens **Canopy**, a fictional project with eight people across two floors. The studio needs WebGL 2. Use the **Classic office** link if your browser cannot render 3D. The example needs no credentials or model calls. Stop the viewer with Ctrl+C. Use `--port 0` to request a free port if 4173 is busy.
 
+For a guided workflow across both hosts, run `npm run demo` and open the separate private link. **Simulation** walks through a review, a fast subagent, an upstairs handoff, an approval, a standup and a departure. Click the action in the lavender card to advance. The walkthrough uses fictional events, sample Git history and a fresh temporary folder. It needs no accounts or hooks. Replay clears the simulated signals and desk notes. Keep real notes out of the demo.
+
 1. Choose **Peer review** and turn on **Follow the scene** using the focus icon next to the zoom controls. The camera moves closer as the pair meet, then pulls back. Click a name tag to stay with one person instead.
 2. Drag to orbit, Shift-drag to pan, scroll or pinch to zoom, and press Escape to reset. With the canvas focused, use the arrow keys and + or −.
 3. Play **Desk visit**, **Coffee break** or **Reading break**. Pause, scrub the timeline, skip to the next part or compare motions at half speed.
@@ -61,11 +63,21 @@ node server.mjs --project "/path/to/your/project"
 
 Choose **Local sessions → Connect a host** in the atelier or **Classic office → Connect sessions** to review the proposed background hooks. Follow [the connection guide](docs/CONNECT.md) to merge them with existing settings, verify support, or remove them. The viewer does not modify those files. Use one instance per project or the [optional Electron desktop shell](docs/DESKTOP.md) to switch folders. Each coworker runs an independent copy.
 
-Select an agent to see their host, available model information, recent activity, linked sessions and local desk notes. Amber windows mark sessions that may need you. The profile follows the session across desk changes and closes when that session leaves. Check the original host for current questions and approvals. If you launch a CLI in a dedicated tmux pane, you can [opt into pane selection](docs/RETURN.md).
+Select an agent to see their host, available model information, recent activity, linked sessions and local desk notes. Amber windows mark sessions that may need you. The profile follows the session across desk changes and closes when that session leaves. Check the original host for current questions and approvals. You can [opt into terminal selection](docs/RETURN.md) for a dedicated Windows Terminal window or tmux pane.
+
+### While you were away
+
+Open **Local sessions → While you were away** from a floor, the building or a profile. The five filters count conversations and notes across the project. A thread can appear under several filters, for example when a subagent finishes and the parent continues to work.
+
+- **Needs you** brings recent questions and approval requests to the top. Choose a seated person to visit their floor and see their profile. **Working** shows current work.
+- **Catch up** shows threads with unseen signals. Expand a timeline to review a handoff, including subagents that came and went between refreshes. **Completed** includes reported ends, stopped turns and delivery notes. It does not verify that a task succeeded.
+- **Mark all seen** acknowledges the current snapshot across all filters. Incoming signals stay unread. Requests stay visible until a newer status arrives or they go stale. Opaque read markers survive a restart and apply only to recent activity.
+
+Choose **Edit character** on a worker’s profile to set a local name, role and preferred appearance. Automatic slots are reused by host and by parent or child role as sessions turn over. A stable numbered `GARDEN_SEAT` is best for recurring work. Each floor has six looks, so overlapping choices can use a spare. Conversations, notes and return targets stay separate from appearance.
 
 ### How floors grow
 
-In **Local sessions**, start with zero reserved desks to follow activity. **Layout → Suggest team** uses local Git history on demand. **Fit roles to size** keeps your chosen headcount. Applying the plan reserves those desks, including vacant ones. The example and local project have separate plans.
+In **Local sessions**, start with zero reserved desks to follow activity. **Layout → Suggest team** uses local Git history and recent activity labels on demand. Preview the suggested floors and choose **Use these dimensions** to try the footprint. **Fit roles to size** keeps your chosen headcount. Applying the plan reserves those desks, including vacant ones. The example and local project have separate plans.
 
 - A project seed varies the dimensions and desk placements within two architectural styles. The planner keeps the café, reading nook, central aisle and review table clear and scores open bays by role and proximity to collaborators. The footprint holds two to six desks. By default, desk 5 starts floor 2 and desk 9 starts floor 3.
 - A numbered host session claims its desk before automatic seating. A new subagent prefers a free spot on its parent's floor. Use **Assign desks** to pin a session manually. Pins take priority. Higher desk numbers reserve space up to that number, so a project can include empty floors.
@@ -73,8 +85,9 @@ In **Local sessions**, start with zero reserved desks to follow activity. **Layo
 
 ### What happens when agents collaborate
 
-Garden Office checks the local feed about every 2.4 seconds while visible. **Signals** displays the latest 12 activity labels for the floor. An edit appears as **Editing**. A generic shell call appears as **Working**. No terminal output or conversation text is reconstructed.
+Garden Office checks the local feed about every 2.4 seconds while visible. **Signals** opens the full project timeline. An edit appears as **Editing**. A generic shell call appears as **Working**. No terminal output or conversation text is reconstructed.
 
+- Workers arrive, read, type, signal for help and leave as activity changes. A quick handoff can get a nod instead of a walk. Reduced motion keeps the states legible without staging the movement.
 - **Name tags** briefly show who exchanged a signal and which floor they are on. Short requests and replies stay on the tags. A reported subagent start waits 3.2 seconds before a possible briefing walk. A finish during that wait cancels the walk. Explicit reviews can bring two characters to the table. After a minute at rest a character may read or get coffee.
 - **Follow** replays an exchange across floors when both people are still seated. The camera changes floors only when you choose to follow. All visits are illustrations. The host can finish while the characters are walking. The viewer combines repeated signals, limits the queue to three, drops old walks and interrupts scenes for a waiting signal. You can disable automatic illustrations under **Motion and display**.
 - **Updates** is a voluntary project bulletin board. Post a short local request or reply in the viewer. Existing agents can explicitly publish status, briefing, review or delivery notes and read their inbox with the [local CLI](docs/STATUS.md). Seat labels are shared and unauthenticated. Avoid secrets. Nothing is automatically sent to a model or added to a prompt.
@@ -92,11 +105,13 @@ The following features are in the classic office.
 
 **Compatibility.** The hook adapters are experimental. The test suite invokes the generated commands with synthetic payloads. It does not sign in to your hosts. Client versions, trust settings and managed policies affect which events arrive. A waiting signal can be stale. Check the original app before acting. The local ID is a fingerprint, not a host resume command.
 
-Garden Office never sends messages to a provider, accepts approvals, starts agents or takes control of a terminal. Return to the original tab to respond. GitHub and Teams rooms can reflect recognized tool categories. This release includes no independent service login, coworker presence or remote access.
+Garden Office never sends messages to a provider, accepts approvals, starts agents or enters terminal commands. Return to the original tab to respond. GitHub and Teams rooms can reflect recognized tool categories. This release includes no independent service login, coworker presence or remote access.
 
 ## How the planner chooses a team
 
-Open **Team planner** in a local project to inspect up to 120 recent non-merge commits in that directory. The planner counts categories of changed paths and how often each changes independently. It suggests a lead, a reviewer when supported by the history, and specialists for recurring independent work. Auto falls back to a generalist for sparse data. Refresh by reopening the planner.
+Use **Layout → Suggest team** or the classic **Team planner** in a local project to inspect up to 120 recent non-merge commits in that directory. The planner counts categories of changed paths and how often each changes independently. It suggests a lead, a reviewer when supported by the history, and specialists for recurring independent work. Auto falls back to a generalist for sparse data. Refresh by reopening the planner.
+
+The studio highlights areas that change together and suggests how to coordinate them. **Remember daily trends** is optional. The viewer records daily activity categories and peak overlap for up to 14 local calendar days in the workflows folder. Overlap counts workers active within 90 seconds. A repeated peak can increase the suggestion. Turning trends off erases the aggregates. It stores no prompts, session IDs or exact event times in those aggregates.
 
 These are estimates. Git history misses work outside version control and cannot establish that more workers will be faster. Nothing runs when you adjust the count. Saving a preview binds local character preferences to numbered seats. Role instructions are never sent automatically.
 
@@ -105,7 +120,7 @@ These are estimates. Git history misses work outside version control and cannot 
 - The viewer serves local assets on `127.0.0.1` under a random launch path. Keep the URL private. Do not publish the server through a tunnel.
 - Hooks receive host event payloads locally. They retain only allowed activity fields. They do not save prompt text, terminal commands, transcript paths, tool inputs or results. The UI requests up to 600 recent events within a 12-hour window. Old files are pruned on subsequent reads or writes.
 - The local project plan and seat preferences persist in the studios directory. Example layouts, lighting, playback and the 3D standup time use browser storage per project and origin. A new port or private desktop session resets those browser settings.
-- Event data and classic studio preferences live in `~/.garden-office` by default. Set `GARDEN_OFFICE_HOME` consistently in both the viewer and the host to change it. **Settings → Clear local activity** clears that project’s observer logs and local updates. Up to 120 voluntary notes are retained for 12 hours and pruned on subsequent access. Character choices remain in the studios directory.
+- Event data and classic studio preferences live in `~/.garden-office` by default. Set `GARDEN_OFFICE_HOME` consistently in both the viewer and the host to change it. **Settings → Clear local activity** clears that project’s observer logs, local updates, review markers and trend data. This also turns off trend collection. Up to 120 voluntary notes are retained for 12 hours and pruned on subsequent access. Character choices remain in the studios directory.
 - [Connection and removal instructions](docs/CONNECT.md) cover setup and limitations. [Design notes](PLAN.md) describe the boundaries and future work.
 
 ## Development

@@ -1,9 +1,14 @@
+import { journal, journalMarkup } from './journal.js'
+import { dress, roster } from './roster.js'
+import { openConnections } from './connections.js'
+import { showPlan } from './planning.js'
+
 import { locations, skies, climate, passingLight } from './climate.js'
 import { profile } from './profile.js'
 import { buildOffice, transitions, recap, combine, exchange } from './work.js'
 import { rideSeconds, dimensions, capacityOf, zones, zoneNames, sampleRoles } from './architect.js'
 import icons from './icons.js'
-import { timeLabel, currentSeason, activity, hosts, observe, signalRows } from './core.js'
+import { timeLabel, currentSeason, activity, hosts } from './core.js'
 import { dist } from './blocking.js'
 const $ = (s) => document.querySelector(s)
 const $$ = (s) => document.querySelectorAll(s)
@@ -180,6 +185,7 @@ function showContext() {
       local,
       updates,
       disconnected,
+      desktopReturn: project.windows,
       canReturn: returnable.has(p.history?.at(-1)?.session),
     })
   } else {
@@ -262,9 +268,9 @@ function drawBuilding(dt) {
   label('#percent', Math.round(result.zoom * 100) + '%')
   dirty = false
 }
-async function returnHost() {
+async function returnHost(session = locate(selectedId)?.p.history?.at(-1)?.session) {
   const id = selectedId
-  const session = locate(id)?.p.history?.at(-1)?.session
+  const out = modal.open && $('#journalStatus') ? '#journalStatus' : '#returnStatus'
   if (!local || !session || !returnable.has(session) || disconnected) return
   let selected = false
   try {
@@ -275,44 +281,27 @@ async function returnHost() {
     })
     selected = res.ok && (await res.json()).selected
   } catch {}
-  if (id === selectedId)
+  if (id === selectedId && $(out))
     label(
-      '#returnStatus',
+      out,
       selected
-        ? 'Pane selected in tmux. Switch to your terminal.'
-        : 'Pane unavailable. Open the original session.',
+        ? project.windows
+          ? 'Terminal window requested.'
+          : 'Pane selected in tmux. Switch to your terminal.'
+        : 'Target unavailable. Open the original session.',
     )
 }
 function connect(host = 'claude') {
-  const last = sessions.filter((p) => p.host === host)[0]
-  sheet(
-    'Connect a host',
-    `<div class="choices">${Object.entries(hosts)
-      .filter(([key]) => ['claude', 'codex'].includes(key))
-      .map(
-        ([key, name]) =>
-          `<button data-host="${key}" class="${key === host ? 'on' : ''}">${esc(name)}</button>`,
-      )
-      .join('')}</div>
- <p>${disconnected ? 'Feed unavailable' : last ? 'Last signal · ' + esc(new Date(last.at).toLocaleString()) : 'No recent signals'} · ${esc(project.name)}</p>
- <p>Review these hooks and merge them into <code>${host === 'claude' ? '.claude/settings.local.json' : '.codex/hooks.json'}</code> in the watched project. Keep existing hooks and exclude local settings from Git.</p>
- <textarea readonly aria-label="Hook configuration" id="connectionText">Loading…</textarea>
- <button class="secondary" data-act="copyHooks" disabled>Copy configuration</button>
- <p>Review hooks in your host with <code>/hooks</code>, then start a session. The office stores activity labels locally. Prompts, commands and file names stay out of the feed. Approvals and replies stay in the host.</p>
- <small>Remove the entries to disconnect. See docs/CONNECT.md for setup and retention.</small>${done}`,
-  )
-  const target = $('#connectionText')
-  api('hooks?host=' + host)
-    .then((data) => {
-      if (!target.isConnected) return
-      target.value = JSON.stringify(data, null, 2)
-      target.nextElementSibling.disabled = false
-    })
-    .catch(() => {
-      target.value = 'Configuration unavailable. Check the local server.'
-    })
+  openConnections({
+    api,
+    sheet,
+    project,
+    host,
+    esc,
+    icon,
+    getEvents: () => (disconnected ? null : historyLog),
+  })
 }
-
 function floorScenes() {
   const keys =
     pair.filter(Boolean).length > 1
@@ -386,7 +375,9 @@ function rebuild(reset = false) {
   }
 }
 function sync(settings = config(), reset = false) {
-  office = buildOffice(local ? project.id : 'canopy', settings, local ? sessions : null)
+  office = local
+    ? dress(buildOffice(project.id, settings, sessions), office)
+    : buildOffice('canopy', settings, null)
   const dest = locate(selectedId)
   if (!dest && selectedId) {
     selectedId = null
@@ -498,6 +489,8 @@ function updatePanel() {
   $('#people').classList.toggle('dense', pair.filter(Boolean).length > 4)
   $('#gather').disabled = !office.floors.some((f) => f.people.some(Boolean))
   label('#projectTitle', local ? project.name : 'Canopy')
+  $('#simulation').hidden = !local || !project.simulation
+  if (project.simulation) label('#local', 'Simulation')
   $('#clips').innerHTML = Object.entries(floorScenes())
     .map(
       ([key, [name, desc, symbol]]) =>
@@ -538,6 +531,8 @@ function updatePanel() {
    ${secondary('connect', 'Connect a host', 'monitor')}`
   }
   showContext()
+  if (project.simulation) for (const el of document.querySelectorAll('[data-act=connect]')) el.hidden = true
+  refreshJournal()
   controls()
   dirty = true
 }
@@ -622,7 +617,7 @@ function replayLink(connection) {
   }
   liveReplay = { ...connection, home, trip: Math.sign(b.level - a.level) }
   changeStory('lift', true, a.index, a.index === 0 ? 1 : 0)
-  const guest = (floor(a.level).plan.castStart + a.index) % 6
+  const guest = floor(a.level).plan.looks[a.index]
   prepareDestination({
     plan: { ...floor(b.level).plan, guest },
     people: floor(b.level).people,
@@ -727,27 +722,57 @@ function resume() {
   sync(config(), true)
   pump()
 }
-async function poll() {
+let polling = null,
+  pollTimer
+function poll() {
+  if (polling) return polling
+  clearTimeout(pollTimer)
+  polling = readActivity().finally(() => {
+    polling = null
+    pollTimer = setTimeout(poll, document.hidden ? 10000 : 2400)
+  })
+  return polling
+}
+function simCard(step) {
+  const card = $('#simulation')
+  if (card.dataset.step === String(step.index)) return
+  card.dataset.step = step.index
+  card.innerHTML = `<div class="eyebrow">Simulation · ${step.index + 1} of ${step.total}</div><p>${esc(step.text)}</p><button data-act="step">${esc(step.action)} ${icon('chevron-right', 15)}</button>`
+}
+async function simulate() {
+  const button = $('#simulation button')
+  if (!button || button.disabled) return
+  button.disabled = true
   try {
-    const [history, notes, links] = await Promise.all([
-      api('events'),
-      api('updates').catch(() => {
-        notice = 'Local updates unavailable.'
-        return updates
-      }),
-      local ? api('return').catch(() => null) : null,
-    ])
+    const res = await fetch('api/advance?from=' + $('#simulation').dataset.step, {
+      method: 'POST',
+      headers: { 'X-Garden': 'advance' },
+    })
+    if (!res.ok && res.status !== 409) throw Error()
+    await polling
+    await poll()
+  } catch {
+    button.textContent = 'Retry simulation'
+  } finally {
+    button.disabled = false
+  }
+}
+async function readActivity() {
+  try {
+    const [feed, links] = await Promise.all([api('activity'), local ? api('return').catch(() => null) : null])
+    if (feed.simulation) simCard(feed.simulation)
+    const notes = feed.notes ?? updates
+    const history = feed.events
+    const reviewChanged = feed.reviewed && feed.reviewed.at > review.at
+    if (reviewChanged || (!history.length && !notes.length && feed.reviewed)) review = feed.reviewed
     const nextReturn = new Set(links?.sessions ?? [])
     const linkChange =
       nextReturn.size !== returnable.size || [...nextReturn].some((id) => !returnable.has(id))
     returnable = nextReturn
-    const rows = observe(history)
-      .sort((a, b) => b.at - a.at)
-      .map((p) => {
-        const character = prefs.custom?.[p.seat ? 'seat' + (p.seat - 1) : p.id]
-        return { ...p, name: character?.name || p.name }
-      })
+    const rows = roster(history, prefs, project.simulation ? history.at(-1)?.at : undefined)
     const changed =
+      reviewChanged ||
+      JSON.stringify(historyLog) !== JSON.stringify(history) ||
       linkChange ||
       disconnected ||
       !loaded ||
@@ -755,12 +780,14 @@ async function poll() {
       JSON.stringify(notes) !== JSON.stringify(updates)
     const events = loaded && local ? transitions(sessions, rows, notes, updates) : []
     sessions = rows
+    historyLog = history
     updates = notes
     if (changed && modal.open && $('#notes')) $('#notes').innerHTML = updateList()
     loaded = true
     disconnected = false
     if (local) {
-      if (changed) notice = ''
+      if (changed) notice = feed.notes ? '' : 'Local updates unavailable.'
+      if (changed && standup) refreshJournal()
       const before = office
       let current
       if (events.length) {
@@ -823,7 +850,6 @@ async function poll() {
       if (selectedId) camera(locate(selectedId)?.index ?? -1)
     }
   }
-  setTimeout(poll, document.hidden ? 10000 : 2400)
 }
 function source(useLocal) {
   overview = false
@@ -904,6 +930,8 @@ function draw(wall) {
     minutes: minutes(),
     trip: liveReplay?.trip ?? 0,
     destination: liveReplay?.destination,
+    live: local && options.illustrate && !standup && !liveReplay && !disconnected,
+    connections,
     observed: feed ? pair.map((p) => p?.type) : null,
     speaker: standup?.rows[standup.index]?.index,
     occupied: pair,
@@ -986,7 +1014,7 @@ function roleRows(roles, recommendation) {
   return roles
     .map(
       (zone, i) =>
-        `<label class="role"><span>${i + 1} · ${esc(recommendation?.roles[i].title ?? 'Desk')}${recommendation ? '<small>' + esc(recommendation.roles[i].reason) + '</small>' : ''}</span><select data-zone="${i}">${zones.map((z) => `<option value="${z}" ${zone === z ? 'selected' : ''}>${zoneNames[z]}</option>`).join('')}</select></label>`,
+        `<label class="role"><span>${i + 1} · ${esc(recommendation?.roles[i].title ?? ((office.settings.roles[i] === zone && office.settings.titles?.[i]) || 'Desk'))}${recommendation ? '<small>' + esc(recommendation.roles[i].reason) + '</small>' : ''}</span><select data-title="${esc(recommendation?.roles[i]?.title ?? (office.settings.roles[i] === zone ? office.settings.titles?.[i] || '' : ''))}" data-zone="${i}">${zones.map((z) => `<option value="${z}" ${zone === z ? 'selected' : ''}>${zoneNames[z]}</option>`).join('')}</select></label>`,
     )
     .join('')
 }
@@ -1004,8 +1032,8 @@ function layout(reset = false) {
  <h2>Team plan</h2>
  <label class="role">${local ? 'Reserved desks' : 'People'}<input type="number" id="count" min="${local ? 0 : 1}" max="50" value="${roles.length}"></label>
  <div class="duo">${secondary('suggest', 'Suggest team') + secondary('recommend', 'Fit roles to size')}</div>
- <small id="reason">${local ? 'Suggestions use local Git history. This never starts a session.' : 'Suggestions use example history.'}</small>
- <div id="roles">${roleRows(roles)}</div><div class="sticky"><strong id="estimate"></strong>
+ <small id="reason">${local ? 'Suggestions use local Git history and recent activity labels. This never starts a session.' : 'Suggestions use example history.'}</small>
+ <div id="proposal"></div><div id="roles">${roleRows(roles)}</div><div class="sticky"><strong id="estimate"></strong>
  <button class="primary" data-act="apply">Apply layout</button></div>${secondary('default', 'Preview defaults')}`,
   )
   estimate()
@@ -1024,6 +1052,7 @@ function estimate() {
   )
   $('[data-act=apply]').disabled = !valid
   if (valid && selectedRoles().length !== count) {
+    $('#proposal').replaceChildren()
     const roles = selectedRoles()
     $('#roles').innerHTML = roleRows(
       Array.from({ length: count }, (_, i) => roles[i] ?? sampleRoles[i] ?? 'studio'),
@@ -1048,6 +1077,7 @@ async function suggest(auto) {
       rec,
     )
     estimate()
+    showPlan($('#proposal'), rec, local)
   } catch {
     reason.textContent = 'Could not read the team plan.'
   }
@@ -1205,28 +1235,120 @@ function more() {
   )
 }
 
-function showSignals() {
-  const rows = signalRows(pair)
-  const child = pair.find((p) => p?.parent && pair.some((parent) => parent?.id === p.parent))
-  const stamp = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })
-  const when = 'At the last refresh'
-  const note = child
-    ? `${esc(child.name)} is a subagent of ${esc(pair.find((p) => p?.id === child.parent).name)}. `
-    : ''
-  sheet(
-    'Recent signals',
-    `<p>${note}${when}, these were the latest events for the selected desks. Times are local.</p>
-  <ol class="signals">${rows
-    .map(
-      (
-        r,
-      ) => `<li><img src="${engine.portraits[r.desk]}" class="portrait" alt="Desk ${floor().base + r.desk + 1}"><div><b>${esc(r.name)} · ${esc(r.title)}</b><small>${esc(r.host)}${r.model ? ' · <span>' + esc(r.model) + '</span>' : ''}</small></div>
-    <time datetime="${new Date(r.at).toISOString()}">${esc(stamp.format(r.at))}</time></li>`,
-    )
-    .join('')}</ol>
-    <p>Only activity labels are shown. Check the original app for current requests and approvals.</p>${done}`,
-  )
+let historyLog = [],
+  review = { ids: [], at: 0 },
+  book,
+  journalView = 'all',
+  savingReview = false
+function refreshJournal() {
+  $('#catchup').hidden = !local
+  if (!local) return
+  book = journal({
+    events: historyLog,
+    sessions,
+    notes: updates,
+    reviewed: review,
+    office,
+    offline: disconnected,
+  })
+  const badge = $('#catchup')
+  badge.classList.toggle('urgent', !!book.needs)
+  const content = `${icon('history', 18)}<span>While you were away</span><b>${disconnected ? 'Offline' : book.needs ? book.needs + (book.needs === 1 ? ' needs you' : ' need you') : book.fresh ? book.fresh + ' new' : 'All floors'}</b>`
+  if (badge.innerHTML !== content) badge.innerHTML = content
+  if (modal.open && $('#journal')) showJournal(journalView, true)
 }
+function showJournal(tab = 'all', refresh = false) {
+  journalView = tab
+  const y = $('.j-rows')?.scrollTop || 0
+  const open = new Set([...$$('#journal details[open]')].map((el) => el.dataset.thread))
+  const focus = document.activeElement
+  const status = refresh ? $('#journalStatus')?.textContent : ''
+  sheet(
+    'While you were away',
+    journalMarkup(book, tab, {
+      reviewed: review,
+      offline: disconnected,
+      icon,
+      returnable,
+      desktopReturn: project.windows,
+    }),
+  )
+  for (const face of $$('#journal [data-portrait]')) face.src = engine.castPortraits[face.dataset.portrait]
+  for (const el of $$('#journal details')) el.open = open.has(el.dataset.thread)
+  if (savingReview) $('[data-mark]').disabled = true
+  label('#journalStatus', status || '')
+  if (refresh) {
+    const match = [...$$('#journal button, #journal summary')].find(
+      (el) =>
+        el.tagName === focus.tagName &&
+        (el.tagName === 'SUMMARY'
+          ? el.parentElement.dataset.thread === focus.parentElement?.dataset.thread
+          : JSON.stringify(el.dataset) === JSON.stringify(focus.dataset)),
+    )
+    match?.focus({ preventScroll: true })
+  } else $('#journal [aria-pressed=true]').focus({ preventScroll: true })
+  $('.j-rows').scrollTop = refresh ? y : 0
+}
+async function markSeen() {
+  if (savingReview || disconnected) return
+  savingReview = true
+  $('[data-mark]').disabled = true
+  try {
+    const r = await fetch('api/review', {
+      method: 'POST',
+      headers: { 'X-Garden': 'review', 'Content-Type': 'application/json' },
+      body: JSON.stringify(book.ids),
+    })
+    if (!r.ok) throw Error()
+    review = await r.json()
+    if ($('#journalStatus')) label('#journalStatus', 'Reviewed. Pending requests stay visible.')
+  } catch {
+    if ($('#journalStatus')) label('#journalStatus', 'Could not save your review. Try again.')
+  } finally {
+    savingReview = false
+    refreshJournal()
+  }
+}
+function editWorker() {
+  const p = locate(selectedId)?.p
+  if (!p?.worker || !local) return
+  const worker = p.worker
+  const current = config().cast?.[worker]
+  const labelText = p.seat
+    ? 'Host seat ' + p.seat
+    : hosts[p.host] + (p.parent ? ' subagent ' : ' worker ') + worker.match(/\d+$/)[0]
+  sheet(
+    'Worker identity',
+    `<form id="worker">
+  <p>${esc(labelText)} · This project reuses this character for the next session in this slot. Only the appearance and labels carry over.</p>
+  <label>Name<input type="text" name="nickname" maxlength="20" value="${esc(p.name)}" required></label>
+  <label>Role<input type="text" name="role" maxlength="34" placeholder="${esc(p.role)}" value="${esc(current?.role || '')}"></label>
+  <div class="cast-options">${engine.castPortraits.map((src, i) => `<label><input type="radio" name="look" aria-label="Appearance ${i + 1}" value="${i}" ${p.sprite === i ? 'checked' : ''}><img alt="" src="${src}"></label>`).join('')}</div>
+  <small>Each floor uses six distinct looks. A free one fills in if yours is taken. For a dedicated worker, set GARDEN_SEAT in the host.</small>
+  <button type="submit" class="primary">Save character</button><button type="reset" class="secondary">Restore default</button></form>`,
+  )
+  const form = $('#worker')
+  form.onsubmit = form.onreset = (e) => {
+    e.preventDefault()
+    const cast = { ...config().cast }
+    if (e.type === 'reset') delete cast[worker]
+    else {
+      const fields = new FormData(form)
+      const name = fields.get('nickname').trim()
+      if (!name) return form.elements.nickname.focus()
+      cast[worker] = { name, role: fields.get('role').trim(), sprite: Number(fields.get('look')) }
+    }
+    const settings = { ...config(), cast }
+    sessions = roster(
+      historyLog,
+      { ...prefs, studio: settings },
+      project.simulation ? historyLog.at(-1)?.at : undefined,
+    )
+    modal.close()
+    sync(settings)
+  }
+}
+
 function handleAction(id) {
   const seq = engine.sequence
   switch (id) {
@@ -1250,19 +1372,15 @@ function handleAction(id) {
     case 'connect':
       connect()
       break
-    case 'copyHooks': {
-      const el = $('#connectionText')
-      el.select()
-      navigator.clipboard
-        ?.writeText(el.value)
-        .then(() => {
-          el.nextElementSibling.textContent = 'Copied'
-        })
-        .catch(() => {
-          el.nextElementSibling.textContent = 'Select and copy manually'
-        })
+    case 'step':
+      simulate()
       break
-    }
+    case 'journal':
+      showJournal(book.needs ? 'needs' : book.fresh ? 'fresh' : 'all')
+      break
+    case 'worker':
+      editWorker()
+      break
     case 'nextFloor':
       changeFloor((level + 1) % floorCount())
       break
@@ -1277,7 +1395,13 @@ function handleAction(id) {
       suggest(id === 'suggest')
       break
     case 'apply': {
-      const settings = { roles: selectedRoles(), pins: config().pins, assigned: config().assigned }
+      const settings = {
+        roles: selectedRoles(),
+        cast: config().cast,
+        titles: Array.from($$('[data-zone]'), (e) => e.dataset.title),
+        pins: config().pins,
+        assigned: config().assigned,
+      }
       for (const key of ['width', 'depth', 'deskShift']) settings[key] = $('#' + key).valueAsNumber
       for (const key of ['glass', 'garden']) settings[key] = $('#' + key).checked
       modal.close()
@@ -1310,7 +1434,7 @@ function handleAction(id) {
       showUpdates()
       break
     case 'signals':
-      showSignals()
+      showJournal()
       break
     case 'handoff': {
       const child = pair.find((p) => p?.parent && pair.some((q) => q?.id === p.parent))
@@ -1398,7 +1522,17 @@ function bind() {
     if (button.id === 'local' || button.id === 'example') source(button.id === 'local')
     if (data.person) inspect(+data.person)
     if (data.peer) enter(data.peer)
-    if (data.host) connect(data.host)
+    if (data.view) showJournal(data.view)
+    if (data.mark) markSeen()
+    if (data.return) returnHost(data.return)
+    if (data.visit) {
+      modal.close()
+      if (liveReplay || standup) {
+        pending = []
+        resume()
+      }
+      if (data.visit !== selectedId) enter(data.visit)
+    }
     if (data.clip === 'lift') exampleTrip()
     else if (data.clip) changeStory(data.clip, true)
     if (data.act) handleAction(data.act)
@@ -1430,6 +1564,11 @@ function bind() {
         environment()
         remember()
       }
+    }
+    if (a.dataset.zone !== undefined) {
+      a.dataset.title = ''
+      a.previousElementSibling.textContent = +a.dataset.zone + 1 + ' · Desk'
+      $('#proposal').replaceChildren()
     }
     if ($('#estimate')) estimate()
     if (a.id === 'daily') {

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { readEvents, recordHook, hookConfig, clearEvents } from '../observer/index.mjs'
-import { fromHook, isOpaque } from '../observer/events.mjs'
+import { fromDisk, fromHook, isOpaque } from '../observer/events.mjs'
 
 const fixture = await mkdtemp(join(tmpdir(), 'garden-observer-'))
 const project = join(fixture, 'local files')
@@ -47,7 +47,8 @@ test('preview is local only and every configured hook can run in the background'
     assert.equal(result.status, 0)
     const preview = JSON.parse(result.stdout)
     assert.deepEqual(preview, await hookConfig(project, host))
-    assert.ok(!preview.hooks.SessionEnd)
+    if (host === 'claude') assert.equal(preview.hooks.SessionEnd[0].hooks[0].timeout, 1)
+    else assert.ok(!preview.hooks.SessionEnd)
     assert.ok(preview.hooks.PermissionRequest)
     if (host === 'claude') assert.ok(!preview.hooks.Interrupt)
     for (const group of Object.values(preview.hooks)) {
@@ -59,6 +60,31 @@ test('preview is local only and every configured hook can run in the background'
   }
   assert.deepEqual(await readdir(project), ['child'])
   assert.deepEqual(await readEvents(project), [])
+})
+
+test('Claude teardown is separate from turn completion, and never ends a subagent', () => {
+  const end = { ...base, hook_event_name: 'SessionEnd' }
+  assert.equal(fromHook(key, 'claude', end).type, 'end')
+  assert.equal(fromHook(key, 'claude', { ...end, agent_id: 'child' }), undefined)
+  assert.equal(fromHook(key, 'claude', { ...end, hook_event_name: 'Stop' }).type, 'idle')
+  assert.equal(fromHook(key, 'codex', end), undefined)
+})
+
+test('questions and permissions retain only a safe category, including after disk reads', () => {
+  for (const [host, hook_event_name, fields, kind] of [
+    ['codex', 'PermissionRequest', {}, 'permission'],
+    ['claude', 'Notification', { notification_type: 'permission_prompt' }, 'permission'],
+    ['claude', 'Notification', { notification_type: 'agent_needs_input' }, 'question'],
+    ['claude', 'PreToolUse', { tool_name: 'AskUserQuestion' }, 'question'],
+    ['codex', 'PreToolUse', { tool_name: 'request_user_input' }, 'question'],
+  ]) {
+    const event = fromHook(key, host, { ...base, ...fields, hook_event_name, message: secret })
+    assert.equal(event.type, 'waiting')
+    assert.equal(fromDisk(event).request, kind)
+    assert.equal(fromDisk({ ...event, type: 'idle' }).request, undefined)
+    assert.equal(fromDisk({ ...event, request: secret }).request, undefined)
+    assert.ok(!JSON.stringify(event).includes(secret))
+  }
 })
 
 test('only allowlisted metadata survives, with a child attached to the session', () => {

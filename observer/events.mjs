@@ -41,6 +41,7 @@ export function fromHook(project, host, input, at = Date.now()) {
   if (!isOpaque(project) || !['claude', 'codex'].includes(host) || !isIdentifier(input?.session_id)) return
   const event = input.hook_event_name
   let type = activity.get(event)
+  if (host === 'claude' && event === 'SessionEnd' && input.agent_id == null) type = 'end'
   if (
     event === 'Notification' &&
     ['permission_prompt', 'agent_needs_input', 'elicitation_dialog', 'elicitation_url_dialog'].includes(
@@ -51,10 +52,15 @@ export function fromHook(project, host, input, at = Date.now()) {
   }
   if (event === 'PreToolUse' || event === 'PostToolUse') {
     type = toolCategory(input.tool_name)
-    if (event === 'PreToolUse' && input.tool_name === 'AskUserQuestion') type = 'waiting'
+    if (event === 'PreToolUse' && ['AskUserQuestion', 'request_user_input'].includes(input.tool_name))
+      type = 'waiting'
   }
   if (!type || (input.agent_id != null && !isIdentifier(input.agent_id))) return
   if ((event === 'SubagentStart' || event === 'SubagentStop') && !input.agent_id) return
+  // Do not retain question text, approval details or raw notification names.
+  const permission =
+    event === 'PermissionRequest' ||
+    (event === 'Notification' && input.notification_type === 'permission_prompt')
 
   const session = digest(project, host, input.session_id)
   const agent = input.agent_id ? digest(session, input.agent_id) : undefined
@@ -68,6 +74,7 @@ export function fromHook(project, host, input, at = Date.now()) {
     session,
     host,
     ...(agent && { agent, parent: session }),
+    ...(type === 'waiting' && { request: permission ? 'permission' : 'question' }),
     ...(isModel(input.model) && { model: input.model }),
     type,
     at,
@@ -93,6 +100,8 @@ export function fromDisk(value) {
     session,
     host,
     ...(agent && { agent, parent: session }),
+    ...(type === 'waiting' &&
+      ['permission', 'question'].includes(value.request) && { request: value.request }),
     ...(!agent &&
       Number.isInteger(value.seat) &&
       value.seat >= 1 &&

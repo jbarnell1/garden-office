@@ -1209,6 +1209,14 @@ export function createPerson(index = 0) {
     ),
     shoe: makeShoe(root, p, side),
   }))
+  // The opaque rigs normally share one material. Give each person a
+  // private wash only while crossing the edge of an entrance or exit.
+  const wash = cloth.clone()
+  wash.transparent = true
+  const parts = []
+  root.traverse((part) => {
+    if (part.material === cloth) parts.push(part)
+  })
   const hip = v(),
     shoulder = v(),
     pole = v(),
@@ -1216,6 +1224,9 @@ export function createPerson(index = 0) {
     handEuler = new THREE.Euler()
   const pose = ({
     time = 0,
+    opacity = 1,
+    attention = 0,
+    nod = 0,
     walk = 0,
     stride = 0,
     feet,
@@ -1230,6 +1241,13 @@ export function createPerson(index = 0) {
     reading = 0,
     look = 0,
   } = {}) => {
+    if (wash.opacity !== opacity) {
+      for (const part of parts) {
+        part.material = opacity < 1 ? wash : cloth
+        part.castShadow = opacity >= 0.5
+      }
+      wash.opacity = opacity
+    }
     const t = time * (p.name === 'Ben' ? 0.88 : p.name === 'Iris' ? 1.09 : 1) + index * 1.76,
       breath = sin(2.08 * t)
     const phase = ((stride % TAU) + TAU) % TAU
@@ -1256,6 +1274,8 @@ export function createPerson(index = 0) {
     drape(sit, crouch, walk)
     head.rotation.set(
       -0.075 -
+        0.21 * attention +
+        0.22 * nod -
         0.48 * lean +
         0.03 * breath -
         0.05 * type -

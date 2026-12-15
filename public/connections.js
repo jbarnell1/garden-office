@@ -1,0 +1,169 @@
+import { hosts } from './core.js'
+import { eventLabel } from './journal.js'
+
+const targets = {
+  claude: '.claude/settings.local.json',
+  codex: '.codex/hooks.json',
+}
+
+// A quiet host is indistinguishable from a removed hook. Report observations,
+// never installation, authentication, or permission state.
+export function signalHealth(events, host, since, now = Date.now()) {
+  if (!events) return { status: 'offline', label: 'Feed unavailable' }
+  const latest = events.findLast((e) => e.host === host)
+  if (!latest) return { status: 'empty', label: 'No signals yet' }
+  const age = now - latest.at
+  const recent = age <= 300_000
+  return {
+    status: recent ? 'recent' : 'quiet',
+    label:
+      age < 60_000
+        ? 'Just now'
+        : age < 3_600_000
+          ? Math.floor(age / 60_000) + ' min ago'
+          : Math.floor(age / 3_600_000) + ' h ago',
+    fresh: latest.at > since,
+    latest,
+  }
+}
+
+export function openConnections({ api, sheet, project, host, esc, icon, getEvents = () => api('events') }) {
+  const opened = Date.now()
+  const providers = Object.keys(targets)
+  sheet(
+    'Connect a host',
+    `
+  <section id="connections">
+    <div class="connection-project">${icon('folder', 15)}<span>${esc(project.name)}</span></div>
+    <div class="connection-hosts" role="group" aria-label="Choose a host">
+      ${providers
+        .map(
+          (key) => `<button data-host="${key}" aria-pressed="false">
+        <b>${hosts[key]}</b><span>Checking…</span>
+      </button>`,
+        )
+        .join('')}
+    </div>
+    <div id="connection-guide"></div>
+    <button class="primary" data-act="close">Done</button>
+  </section>`,
+  )
+
+  const panel = document.querySelector('#connections')
+  const dialog = panel.closest('dialog')
+  const guide = panel.querySelector('#connection-guide')
+  const tabs = [...panel.querySelectorAll('[data-host]')]
+  let selected, events, timer
+  const active = () => panel.isConnected && dialog.open
+
+  function display() {
+    if (!active() || events === undefined) return
+    for (const tab of tabs) {
+      const key = tab.dataset.host
+      const { status, label, latest, fresh } = signalHealth(events, key, opened)
+      tab.dataset.status = status
+      tab.querySelector('span').textContent = label
+      if (key !== selected) continue
+      const report = guide.querySelector('[role="status"]')
+      const time = latest && new Date(latest.at).toLocaleTimeString()
+      report.dataset.status = fresh ? 'verified' : status
+      const result =
+        status === 'offline'
+          ? 'Unable to read local activity. Check the Garden Office server. Retrying…'
+          : fresh
+            ? 'Signal received · ' + eventLabel(latest) + ' · ' + time
+            : 'Listening for a new signal…' + (latest ? ' Last seen at ' + time + '.' : '')
+      if (report.textContent !== result) report.textContent = result
+    }
+  }
+
+  async function poll() {
+    if (!active()) return
+    try {
+      events = await getEvents()
+    } catch {
+      events = null
+    }
+    if (active()) {
+      display()
+      timer = setTimeout(poll, 2400)
+    }
+  }
+
+  async function choose(key) {
+    if (!Object.hasOwn(targets, key) || selected === key) return
+    selected = key
+    for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.host === key))
+    guide.innerHTML = `
+      <ol>
+        <li><b>Review the background hooks</b>
+          <p>Garden Office saves local activity labels. Prompts, replies and approvals stay in ${hosts[key]}.</p>
+          <details><summary>View configuration</summary>
+            <textarea readonly spellcheck="false" aria-label="Hook configuration" id="connectionText">Loading…</textarea>
+          </details>
+          <button class="secondary" data-copy-hooks disabled>${icon('copy', 15)} Copy configuration</button>
+        </li>
+        <li><b>Merge into this project</b>
+          <code>${targets[key]}</code>
+          <p>Paste the JSON into an empty file or append each event to the existing hooks once. Preserve other settings and keep local paths out of Git.</p>
+        </li>
+        <li><b>Check delivery</b>
+          <p>Review the entries in <code>/hooks</code>${key === 'codex' ? ' or Settings → Hooks' : ''}. Start a session in this project and watch for activity here.</p>
+          <div role="status">Checking local activity…</div>
+        </li>
+      </ol>
+      <details class="connection-help">
+        <summary>Return to a worker’s terminal</summary>
+        <p>${project.windows ? 'In a dedicated Windows Terminal window, run the script below from Garden Office before launching your CLI in the watched project. Keep one session per window.' : 'In the first shell of a dedicated tmux pane, run this in your project. Quitting the CLI normally closes the pane.'}</p>
+        <code>${project.windows ? '.\\observer\\window.ps1' : 'exec env GARDEN_RETURN=tmux:$$ ' + key}</code>
+        <p>When the window or pane is available, select it from the worker profile. To opt out, use another shell. See docs/RETURN.md.</p>
+      </details>
+      <details class="connection-help">
+        <summary>Troubleshooting and removal</summary>
+        <p>Check that the host allows background hooks and opens the same project. If Node or Garden Office moved, regenerate the entries. Both apps must use the same <code>GARDEN_OFFICE_HOME</code> if set.</p>
+        <p>For an isolated CLI check, run this from Garden Office. It ${key === 'codex' ? 'checks registration only' : 'checks session start delivery'}.</p>
+        <code>node observer/check-host.mjs ${key}</code>
+        <p>To disconnect, remove only the Garden Office <code>capture.mjs</code> entries and reload the host. See docs/CONNECT.md for clearing history.</p>
+      </details>`
+    display()
+    const json = guide.querySelector('textarea')
+    const copy = guide.querySelector('[data-copy-hooks]')
+    const details = guide.querySelector('details')
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(json.value)
+        copy.textContent = 'Configuration copied'
+      } catch {
+        details.open = true
+        json.focus()
+        json.select()
+        copy.textContent = 'Selected · Copy manually'
+      }
+    }
+
+    try {
+      const config = await api('hooks?host=' + key)
+      if (!active() || !json.isConnected) return
+      json.value = JSON.stringify(config, null, 2)
+      copy.disabled = false
+    } catch {
+      if (!active() || !json.isConnected) return
+      json.value =
+        'Could not generate the preview. Check the local server or use node observer/setup.mjs as described in docs/CONNECT.md.'
+      details.open = true
+      copy.textContent = 'Configuration unavailable'
+    }
+  }
+
+  dialog.addEventListener(
+    'close',
+    () => {
+      clearTimeout(timer)
+      panel.remove()
+    },
+    { once: true },
+  )
+  for (const tab of tabs) tab.onclick = () => choose(tab.dataset.host)
+  choose(Object.hasOwn(targets, host) ? host : 'claude')
+  poll()
+}

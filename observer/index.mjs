@@ -80,7 +80,10 @@ export async function recordHook(project, host, input, at = Date.now()) {
     const seat = process.env.GARDEN_SEAT
     if (/^(?:[1-9]|[1-4]\d|50)$/.test(seat)) value.seat = Number(seat)
     const target = returnTarget()
-    if (isOpaque(target)) value.returnTarget = target
+    if (isOpaque(target)) {
+      value.returnTarget = target
+      if (process.env.GARDEN_RETURN.startsWith('window:')) value.windowReturn = true
+    }
   }
   const dir = await directory(project, true)
   const last = (await segments(dir, at)).at(-1)
@@ -116,7 +119,10 @@ export async function readEvents(projectPath, { targets = false } = {}) {
         const record = JSON.parse(line)
         const event = fromDisk(record)
         if (!event || event.at < now - RETAIN || event.at > now) continue
-        if (targets && !event.agent && isOpaque(record.returnTarget)) event.returnTarget = record.returnTarget
+        if (targets && !event.agent && isOpaque(record.returnTarget)) {
+          event.returnTarget = record.returnTarget
+          if (record.windowReturn === true) event.windowReturn = true
+        }
         if (!found.has(event.id) || event.at < found.get(event.id).at) found.set(event.id, event)
       } catch {
         /* malformed or partial line */
@@ -143,7 +149,7 @@ const common = [
   'Stop',
 ]
 const extra = {
-  claude: ['Notification', 'PostToolUseFailure', 'StopFailure'],
+  claude: ['Notification', 'PostToolUseFailure', 'StopFailure', 'SessionEnd'],
   codex: ['PreModelRequest', 'Interrupt'],
 }
 
@@ -174,6 +180,13 @@ export async function hookConfig(projectPath, host) {
     timeout: 3,
   }
   return {
-    hooks: Object.fromEntries([...common, ...extra[host]].map((name) => [name, [{ hooks: [handler] }]])),
+    // Claude's teardown is best effort. Don't increase its default exit budget.
+    // Codex would run SessionEnd synchronously, so never register it there.
+    hooks: Object.fromEntries(
+      [...common, ...extra[host]].map((name) => [
+        name,
+        [{ hooks: [name === 'SessionEnd' ? { ...handler, timeout: 1 } : handler] }],
+      ]),
+    ),
   }
 }

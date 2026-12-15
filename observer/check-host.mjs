@@ -62,13 +62,21 @@ async function claude(config) {
   await mkdir(dir)
   await writeFile(join(dir, 'settings.local.json'), JSON.stringify(config))
   await waitForExit(launch(['--init-only', '--setting-sources', 'local', '--strict-mcp-config']))
+  let started
   for (let i = 0; i < 20; i++) {
     const events = await readEvents(project)
-    if (events.some((e) => e.host === host && e.type === 'start' && e.seat === 7)) {
-      console.log('Claude Code delivered SessionStart to the temporary observer on seat 7.')
+    started = events.find((e) => e.host === host && e.type === 'start' && e.seat === 7)
+    if (started && events.some((e) => e.session === started.session && !e.agent && e.type === 'end')) {
+      console.log('Claude Code delivered SessionStart and SessionEnd to the temporary observer on seat 7.')
       return
     }
     await delay(100)
+  }
+  if (started) {
+    console.log(
+      'Claude Code delivered SessionStart to the temporary observer on seat 7. SessionEnd was not observed.',
+    )
+    return
   }
   throw new Error('No start event received. Check local hook support and background process policy.')
 }

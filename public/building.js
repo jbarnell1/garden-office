@@ -219,7 +219,7 @@ export function createBuilding(renderer, portraits, dispose) {
         const actor = new T.Mesh(
           plane.clone(),
           new T.MeshBasicMaterial({
-            map: portraits[(seat - 1) % 6],
+            map: portraits[floors[level].plan.looks?.[index] ?? (seat - 1) % 6],
             transparent: true,
             alphaTest: 0.06,
             toneMapped: false,
@@ -349,7 +349,7 @@ export function createBuilding(renderer, portraits, dispose) {
     const { floors } = office
     const signature = JSON.stringify([
       season,
-      ...floors.map(({ plan, people }) => [plan.width, plan.depth, people.map(Boolean)]),
+      ...floors.map(({ plan, people }) => [plan.width, plan.depth, plan.looks, people.map(Boolean)]),
     ])
     if (key !== signature) {
       build(floors, season)

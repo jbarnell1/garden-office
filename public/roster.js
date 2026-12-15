@@ -1,0 +1,76 @@
+import { names, observe } from './core.js'
+
+// A character is a reusable visual role. It must never serve as a session,
+// a return target, or a key for reading a different conversation's notes.
+export function roster(events, prefs, now = Date.now()) {
+  const slots = new Map()
+  const siblings = new Map()
+  const rows = observe(events, now)
+  const byId = new Map(rows.map((p) => [p.id, p]))
+  for (const event of events) {
+    const p = byId.get(event.agent || event.session)
+    if (!p) continue
+    const prefix = p.seat ? 'seat' : p.host + (p.parent ? 'Child' : '')
+    let worker = p.worker
+    if (!worker || (!p.parent && slots.get(worker)?.id !== p.id)) {
+      let index = p.seat || 1
+      // Keep sibling runs distinct even when both finished between polls.
+      if (p.parent && !siblings.has(p.parent)) siblings.set(p.parent, new Set())
+      const family = siblings.get(p.parent)
+      while (!p.seat && (family?.has(index) || slots.get(prefix + index)?.until > event.at)) index++
+      family?.add(index)
+      worker = prefix + index
+      p.worker = worker
+      const n = p.seat ? index - 1 : (index - 1) * 4 + (p.host === 'codex' ? 1 : 0) + (p.parent ? 2 : 0)
+      const character = prefs.studio?.cast?.[worker] ?? prefs.custom?.[p.seat ? 'seat' + (p.seat - 1) : p.id]
+      p.name =
+        character?.name ||
+        (n < names.length ? names[n] : names[n % names.length] + ' ' + (Math.floor(n / names.length) + 1))
+      p.sprite =
+        character?.sprite ?? (p.seat ? n : index - 1 + (p.host === 'codex' ? 1 : 0) + (p.parent ? 2 : 0)) % 6
+      p.role = character?.role || (p.parent ? 'Subagent' : p.seat ? 'Seat ' + p.seat : 'Session')
+    }
+    slots.set(worker, { id: p.id, until: event.at + ({ end: 0, idle: 120000 }[event.type] ?? 300000) })
+  }
+  return rows.sort((a, b) => b.at - a.at)
+}
+
+// One rig of each look per floor. Resolve collisions in favor of people who
+// stayed in the same room. Leave empty seats alone for the departure animation.
+export function dress(office, previous) {
+  for (const [level, { plan, people, base }] of office.floors.entries()) {
+    const prior = previous?.floors[level]
+    const used = new Set()
+    const looks = Array(people.length).fill(null)
+    function use(i, look) {
+      if (look === undefined || used.has(look) || looks[i] !== null) return
+      used.add(look)
+      looks[i] = look
+    }
+    people.forEach((p, i) => {
+      if (!p) return
+      const old = prior?.people.findIndex((q) => q?.id === p.id && q.sprite === p.sprite)
+      if (old >= 0) use(i, prior.plan.looks?.[old])
+    })
+    people.forEach((p, i) => {
+      if (p) use(i, p.sprite)
+    })
+    people.forEach((p, i) => {
+      if (!p) use(i, prior?.plan.looks?.[i])
+    })
+    people.forEach((_, i) => {
+      for (let j = 0; looks[i] === null; j++) use(i, (base + i + j) % 6)
+    })
+    plan.looks = looks
+    people.forEach((p, i) => {
+      if (
+        p &&
+        !p.parent &&
+        office.settings.titles?.[base + i] &&
+        (!p.role || /^(Session|Seat \d+)$/.test(p.role))
+      )
+        p.role = office.settings.titles[base + i]
+    })
+  }
+  return office
+}

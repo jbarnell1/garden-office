@@ -13,6 +13,7 @@ import { buildAtelier } from './atelier.js'
 import { makeDesk, makeChair, makeCafe } from './furniture.js'
 import { growInside, outdoors } from './garden.js'
 import { floorPlan, smooth, mix, dist } from './blocking.js'
+import { liveMotion, seated } from './live-motion.js'
 
 function stamp(assembly) {
   // Batch furniture in object space. Chairs and desks always retain separate transforms.
@@ -342,6 +343,7 @@ export function createStudio(canvas) {
     canopy
   const cab = glassLift()
   const guests = new Map()
+  const liveDesk = liveMotion()
   const floorRoot = new T.Group()
   scene.add(floorRoot, cab)
   floorRoot.add(bar, ...stools)
@@ -459,7 +461,7 @@ export function createStudio(canvas) {
       chair.position.set(x, 0, z - (empty ? 0.68 : 0))
       root.add(desk, chair)
       if (empty || !destination.people[i]) return
-      const look = (next.castStart + i) % 6
+      const look = next.looks[i]
       if (!guests.has(look)) guests.set(look, createPerson(look))
       const actor = guests.get(look)
       actor.root.position.set(x, 0, z)
@@ -488,11 +490,12 @@ export function createStudio(canvas) {
       prev?.floor !== plan.floor ||
       prev?.guest !== plan.guest ||
       prev?.castStart !== plan.castStart ||
+      plan.looks.some((look, i) => look !== prev?.looks[i]) ||
       actors.length !== plan.seats.length
     ) {
       for (const obj of [...actors.map((a) => a.root), ...chairs, ...desks]) floorRoot.remove(obj)
       const start = plan.floor * 2
-      actors = plan.seats.map((_, i) => cast[(plan.castStart + i) % 6])
+      actors = plan.looks.map((look) => cast[look])
       if (plan.guest !== undefined) {
         if (!guests.has(plan.guest)) guests.set(plan.guest, createPerson(plan.guest))
         actors.push(guests.get(plan.guest))
@@ -623,6 +626,8 @@ export function createStudio(canvas) {
     ambientTime = now,
     minutes,
     observed,
+    live = false,
+    connections = [],
     weather = true,
     air,
     rain = false,
@@ -640,27 +645,9 @@ export function createStudio(canvas) {
     setTime(minutes, air)
     const frame = sequenceData.sample(t)
     if (observed)
-      frame.actors = observed.map((state, i) => {
-        const p = plan.seats[i]
-        const beat = (now + i * 12) % 39
-        return {
-          position: p,
-          chair: p,
-          yaw: 0,
-          swivel: 0,
-          meetingSlide: 0,
-          sit: 1,
-          wave: state === 'waiting' ? 1 : 0,
-          talk: i === speaker ? 1 : 0,
-          stretch:
-            !quiet && state === 'idle' && i !== speaker
-              ? smooth(beat, 5, 6.2) * (1 - smooth(beat, 7.4, 8.65))
-              : 0,
-          look: state === 'waiting' ? 0.31 : 0,
-          type: ['working', 'write', 'plan', 'github', 'test', 'teams'].includes(state) ? 1 : 0,
-          listen: state === 'read' ? 0.37 : 0,
-        }
-      })
+      frame.actors = observed.map((state, i) => seated(plan.seats[i], state, now, i, i === speaker, quiet))
+    if (live && observed && !quiet) liveDesk.animate(plan, level, occupied, frame.actors, now, connections)
+    else liveDesk.reset()
     const deploy = !trip
       ? 0
       : sequenceData.kind === 'lift'
@@ -679,7 +666,8 @@ export function createStudio(canvas) {
     for (let i = 0; i < actors.length; i++) {
       const pose = frame.actors[i],
         actor = actors[i]
-      actor.root.visible = occupied ? !!occupied[i] : !observed || !!observed[i]
+      actor.root.visible = occupied ? !!occupied[i] || !!pose.departing : !observed || !!observed[i]
+      actor.root.userData.departing = !!pose.departing
       if (!observed && !sequenceData.ids.includes(i)) {
         for (const other of frame.actors) {
           if (!other.walk) continue
@@ -689,6 +677,7 @@ export function createStudio(canvas) {
         }
       }
       footShade[i].visible = actor.root.visible
+      footShade[i].material.opacity = 0.47 * (pose.opacity ?? 1)
       actor.root.position.set(pose.position[0], 0, pose.position[1])
       actor.root.rotation.y = pose.yaw
       actor.pose({ ...pose, time: trip ? ambientTime : now })
@@ -831,13 +820,14 @@ export function createStudio(canvas) {
       ).project(camera)
       return {
         opacity:
-          i === rider
+          p.opacity ??
+          (i === rider
             ? 1
             : motion
               ? motion.outgoing
               : trip && sequenceData.kind !== 'lift'
                 ? smooth(t, 0, 0.45)
-                : 1,
+                : 1),
         left: ((1 + v.x) * width) / 2,
         top: ((1 - v.y) * height) / 2,
       }
@@ -856,6 +846,7 @@ export function createStudio(canvas) {
   }
   return {
     building,
+    castPortraits: portraits,
     loadView(region) {
       return new T.TextureLoader().loadAsync(region + '.webp')
     },
@@ -868,7 +859,7 @@ export function createStudio(canvas) {
       return building.render({ ...options, exterior, dusk, season })
     },
     get portraits() {
-      return actors.map((_, i) => portraits[i === plan.seats.length ? plan.guest : (plan.castStart + i) % 6])
+      return actors.map((_, i) => portraits[i === plan.seats.length ? plan.guest : plan.looks[i]])
     },
     rebuild,
     prepareLift,
@@ -895,7 +886,7 @@ export function createStudio(canvas) {
       const ray = new T.Raycaster()
       ray.setFromCamera(new T.Vector2((2 * x) / width - 1, 1 - (2 * y) / height), camera)
       const hit = ray.intersectObjects(
-        actors.filter((a) => a.root.visible).map((a) => a.root),
+        actors.filter((a) => a.root.visible && !a.root.userData.departing).map((a) => a.root),
         true,
       )[0]
       if (!hit) return -1
