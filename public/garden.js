@@ -1,3 +1,4 @@
+import { snowfall } from './snow.js'
 import { world } from './world.js'
 import { headland } from './hillside.js'
 import { panorama } from './vista.js'
@@ -497,21 +498,7 @@ export function outdoors(plan, season, region) {
   }
   finish()
   const nearbyTrees = [...root.children]
-  const array = []
-  for (let i = 0; i < 1050; i++) array.push((rnd() - 0.5) * 23, rnd() * 7 - 2, (rnd() - 0.5) * 23)
-  const flakes = new T.BufferGeometry()
-  flakes.setAttribute('position', new T.Float32BufferAttribute(array, 3))
-  const particles = new T.Points(
-    flakes,
-    new T.PointsMaterial({
-      color: cold ? 0xffffff : palette[1],
-      size: cold ? 3.1 : 3,
-      sizeAttenuation: false,
-      transparent: true,
-      opacity: 0.88,
-    }),
-  )
-  root.add(particles)
+  const drift = cold ? snowfall(scene, noise(182)) : petals(root, rnd, palette[1])
   if (plan.floor) root.position.y = -0.74
   const ambient = []
   root.traverse((obj) => {
@@ -540,26 +527,46 @@ export function outdoors(plan, season, region) {
       coast?.(clock, dusk, minutes, view, climate)
       hillside?.(!!view, dusk, minutes, view?.level, climate, clock, view?.motion)
       for (const child of nearbyTrees) child.visible = !view
-      particles.material.stencilWrite = !view
-      particles.material.opacity = view ? 0.52 : 0.88
-      particles.material.size = view ? 2.35 : cold ? 3.1 : 3
       if (last !== dusk) {
         const hue = C(0xffffff).lerp(C(0x726a98), dusk)
         for (const [mat, base] of ambient) mat.color.copy(base).multiply(hue)
         studioFog.color.copy(C(cold ? 0xe4f2ff : 0xfff5d3)).lerp(C(0x8477a1), dusk)
         last = dusk
       }
-      particles.visible =
-        weather && !quiet && season !== 'Summer' && !climate?.rain && (!cold || !climate || climate.snow)
-      if (particles.visible) {
-        const p = flakes.attributes.position
-        for (let i = 0; i < p.count; i++) {
-          const y = ((((i * 2933.216 - time * 0.52) % 7) + 7) % 7) - 1.5
-          p.setY(i, y)
-        }
-        particles.position.x = Math.sin(time * 0.68) * 0.25
-        p.needsUpdate = true
-      }
+      const enabled = weather && !quiet && season !== 'Summer' && !climate?.rain
+      drift(clock, view, enabled && (!cold || !climate || climate.snow))
     },
+  }
+}
+
+function petals(root, rnd, color) {
+  const array = []
+  for (let i = 0; i < 1050; i++) array.push((rnd() - 0.5) * 23, rnd() * 7 - 2, (rnd() - 0.5) * 23)
+  const flakes = new T.BufferGeometry()
+  flakes.setAttribute('position', new T.Float32BufferAttribute(array, 3))
+  const particles = new T.Points(
+    flakes,
+    new T.PointsMaterial({
+      color,
+      size: 3,
+      sizeAttenuation: false,
+      transparent: true,
+      opacity: 0.88,
+    }),
+  )
+  root.add(particles)
+  return (time, view, enabled) => {
+    particles.visible = enabled
+    particles.material.stencilWrite = !view
+    particles.material.opacity = view ? 0.52 : 0.88
+    particles.material.size = view ? 2.35 : 3
+    if (!enabled) return
+    const p = flakes.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const y = ((((i * 2933.216 - time * 0.52) % 7) + 7) % 7) - 1.5
+      p.setY(i, y)
+    }
+    particles.position.x = Math.sin(time * 0.68) * 0.25
+    p.needsUpdate = true
   }
 }

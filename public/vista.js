@@ -186,7 +186,6 @@ export function panorama(scene, plan, season) {
     cover: { value: 0 },
     fogAmount: { value: 0 },
     rain: { value: 0 },
-    snow: { value: 0 },
     crop: { value: new T.Vector4() },
   }
   for (const name of ['drift', 'tilt', 'tick', 'dusk', 'gold', 'phase', 'winter', 'autumn'])
@@ -232,7 +231,6 @@ export function panorama(scene, plan, season) {
     uniforms.cover.value = climate?.clouds ?? 0
     uniforms.fogAmount.value = climate?.fog ?? 0
     uniforms.rain.value = Number(!!climate?.rain)
-    uniforms.snow.value = Number(!!climate?.snow)
     uniforms.crop.value.set(width + depth, 1, width / 2 + depth, 0)
     uniforms.tick.value = time
     uniforms.dusk.value = dusk

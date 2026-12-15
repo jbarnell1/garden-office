@@ -2,7 +2,7 @@ export const atmosphere = `
 // Panorama samples stay in display space like the original painted sky.
 // ShaderMaterial writes directly to the canvas, bypassing ACES.
 uniform sampler2D painting;
-uniform float region, cover, fogAmount, rain, snow, offset, amount, shade;
+uniform float region, cover, fogAmount, rain, offset, amount, shade;
 uniform vec4 crop;
 
 float cloudField(vec2 p){
@@ -130,11 +130,6 @@ vec3 paintedSky(){
   if(rain>.5){
     vec2 drip=vec2(p.x-.09*p.y,p.y*.067);
     col+=vec3(.12,.14,.15)*(drops(drip,148.,2.26)+drops(drip,237.,2.8));
-  }
-  if(snow>.5){
-    vec2 flakes=p*vec2(70.,47.)+vec2(sin(tick*.44)*.38,tick*.98);
-    vec2 key=floor(flakes);
-    col+=.46*step(.94,hash(key))*(1.-smoothstep(.015,.095,length(fract(flakes)-.5)));
   }
   return col+.008*(hash(gl_FragCoord.xy)-.5);
 }
