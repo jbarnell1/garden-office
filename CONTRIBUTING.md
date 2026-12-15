@@ -6,4 +6,16 @@ For interface changes, check the example on a 1280 × 720 laptop and at 390 px w
 
 For observer changes, add a synthetic test for the host event and the unsupported case. Preserve silent background execution and the field allowlist. Do not include personal transcripts, project paths, real hook configurations or access tokens in issues, logs or fixtures.
 
+## Optional browser checks
+
+The [studio check](scripts/check-studio.mjs) builds a fresh Pages demo and opens it in a headless browser at laptop and phone sizes. It checks hover, touch, reduced motion, related windows, approval interruptions, the seven-step tour and public demo isolation. It uses only fictional sessions. Playwright is a development tool. These commands leave the app's runtime dependencies unchanged.
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node scripts/check-studio.mjs
+```
+
+For an installed Edge browser, skip the Chromium download and pass `--channel msedge`. To check the live GitHub Pages deployment after publishing, add `--published`. The check accepts only the built-in public site or the local static preview. A WebGL 2 capable browser is required.
+
 Contributions to the project are under the MIT license. Include source and redistribution terms for third-party materials.

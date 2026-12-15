@@ -1,0 +1,147 @@
+// Optional, run outside the dependency-free unit suite. Only visit the
+// fictional Pages build, never the user's private viewer or desktop links.
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { parseArgs } from 'node:util'
+import { chromium } from 'playwright'
+
+const { values } = parseArgs({
+  options: {
+    channel: { type: 'string' },
+    published: { type: 'boolean' },
+  },
+})
+const published = 'https://jbarnell1.github.io/garden-office/'
+const prefix = new URL(published).pathname
+const types = {
+  js: 'text/javascript',
+  css: 'text/css',
+  html: 'text/html',
+  json: 'application/json',
+  webp: 'image/webp',
+  woff2: 'font/woff2',
+  svg: 'image/svg+xml',
+  png: 'image/png',
+}
+
+async function preview() {
+  await import('./pages.mjs')
+  const server = createServer(async (req, res) => {
+    const path = req.url.slice(prefix.length) || 'index.html'
+    const type = types[path.split('.').at(-1)]
+    try {
+      if (
+        req.method !== 'GET' ||
+        !req.url.startsWith(prefix) ||
+        !type ||
+        !/^(?:assets\/)?[\w-]+\.[a-z0-9]+$/.test(path)
+      )
+        throw Error('Missing asset')
+      const body = await readFile(new URL('../dist/' + path, import.meta.url))
+      res.writeHead(200, { 'Content-Type': type })
+      res.end(body)
+    } catch {
+      res.writeHead(404)
+      res.end()
+    }
+  })
+  await new Promise((ok, fail) => server.once('error', fail).listen(0, '127.0.0.1', ok))
+  return { url: 'http://127.0.0.1:' + server.address().port + prefix, close: () => server.close() }
+}
+
+async function check(browser, url, touch) {
+  const page = await browser.newPage({
+    viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 720 },
+    hasTouch: touch,
+    reducedMotion: touch ? 'reduce' : 'no-preference',
+    serviceWorkers: 'block',
+  })
+  const issues = []
+  page.on('pageerror', (error) => issues.push(error.message))
+  page.on('response', (response) => {
+    if (response.status() >= 400) issues.push('Asset failed: ' + response.status())
+  })
+  await page.route('**/*', (route) => {
+    const req = route.request()
+    if (req.method() === 'GET' && req.url().startsWith(url) && !req.url().includes('/api/'))
+      return route.continue()
+    issues.push('Unexpected request outside static demo assets')
+    return route.abort()
+  })
+  const wait = (selector) => page.waitForSelector(selector)
+  const press = (selector) => (touch ? page.tap(selector) : page.click(selector))
+  const read = (selector) => page.innerText(selector)
+  const fit = async (selector) => {
+    const rect = await page.locator(selector).boundingBox()
+    const { width, height } = page.viewportSize()
+    assert.ok(
+      rect &&
+        rect.x >= 0 &&
+        rect.y >= 0 &&
+        rect.x + rect.width <= width + 1 &&
+        rect.y + rect.height <= height + 1,
+      selector + ' exceeds the viewport',
+    )
+  }
+  try {
+    await page.goto(url + '#morning')
+    await wait('#catchup[data-visit]')
+    await press('[data-act=codexChats]')
+    await wait('.codex-threads article')
+    assert.equal(await page.locator('.codex-list [data-chat],.codex-list a').count(), 0)
+    assert.match(await read('.codex-limit'), /Shared 7d limit/)
+    await press('.modalHead button')
+    await press('#building')
+    const ivy = page.locator('.directoryDesk').filter({ hasText: 'Ivy' })
+    if (touch) await ivy.tap()
+    else await ivy.hover()
+    await wait('.peek-related button')
+    await wait('.directoryDesk.linked.ask')
+    assert.match(await read('#peek'), /Same worktree · Finn/)
+    assert.match(await read('#peek'), /Context left 72%/)
+    await fit('#peek')
+    await press('.peek-related button')
+    await wait('#profile h3')
+    assert.equal(await read('#profile h3'), 'Finn')
+    await press('[data-act=dismiss]')
+    await press('#moreNeeds')
+    assert.match(await read('#briefing'), /Blocked/)
+    await press('[data-act=story]')
+    await wait('.standup-card')
+    if (touch) assert.equal(await page.locator('[data-act=pauseTour]').count(), 0)
+    else await press('[data-act=pauseTour]')
+    assert.match(await read('.standup-card'), /keyboard/)
+    await press('#catchup')
+    await wait('#profile h3')
+    assert.match(await read('#profile'), /Approval requested/)
+    await press('[data-act=dismiss]')
+    assert.match(await read('#gather'), /Resume standup/)
+    await press('#gather')
+    await press('[data-act=advance]')
+    assert.match(await read('.standup-card'), /month boundaries/)
+    await press('[data-act=advance]')
+    for (let step = 0; step <= 6; step++) {
+      await press('#simulation [data-act=step]')
+      await wait('#simulation[data-step="' + step + '"]')
+      if (step === 3) await wait('[data-act=follow]')
+      if (step === 4) await wait('#catchup[data-visit]')
+    }
+    assert.deepEqual(issues, [])
+    console.log(
+      touch ? 'Phone, touch and reduced motion passed.' : 'Laptop, hover and camera movement passed.',
+    )
+  } finally {
+    await page.close()
+  }
+}
+
+const site = values.published ? { url: published } : await preview()
+let browser
+try {
+  browser = await chromium.launch({ channel: values.channel, headless: true })
+  for (const touch of [false, true]) await check(browser, site.url, touch)
+} finally {
+  await browser?.close()
+  site.close?.()
+}
