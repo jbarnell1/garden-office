@@ -345,7 +345,7 @@ export function growInside(plan) {
 }
 
 // A stencil portal clips the distant grounds to the two window openings.
-export function outdoors(plan, season) {
+export function outdoors(plan, season, region) {
   const scene = new T.Scene(),
     root = new T.Group()
   const w = plan.width / 2,
@@ -527,10 +527,10 @@ export function outdoors(plan, season) {
   let last = -1
   return {
     scene,
-    update(time, dusk, weather, minutes, az, el, quiet = false, view) {
-      landscape(quiet ? 0 : time, dusk, minutes, az, el, view)
-      if (view && !hillside) hillside = headland(scene, plan, season)
-      hillside?.(!!view, dusk, minutes, view?.level)
+    update(time, dusk, weather, minutes, az, el, quiet = false, view, climate) {
+      landscape(quiet ? 0 : time, dusk, minutes, az, el, view, climate)
+      if (view && !hillside) hillside = headland(scene, plan, season, region)
+      hillside?.(!!view, dusk, minutes, view?.level, climate, el, quiet ? 0 : time)
       for (const child of nearbyTrees) child.visible = !view
       particles.material.stencilWrite = !view
       particles.material.opacity = view ? 0.52 : 0.88
@@ -541,7 +541,8 @@ export function outdoors(plan, season) {
         scene.fog.color.copy(C(cold ? 0xe4f2ff : 0xfff5d3)).lerp(C(0x8477a1), dusk)
         last = dusk
       }
-      particles.visible = weather && !quiet && season !== 'Summer'
+      particles.visible =
+        weather && !quiet && season !== 'Summer' && !climate?.rain && (!cold || !climate || climate.snow)
       if (particles.visible) {
         const p = flakes.attributes.position
         for (let i = 0; i < p.count; i++) {

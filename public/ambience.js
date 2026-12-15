@@ -1,3 +1,4 @@
+import { windowLight } from './daylight.js'
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
 
@@ -8,6 +9,7 @@ export function createAmbience(room, plan, inside) {
   room.add(group)
   group.name = 'Weather & keepsakes'
   const clock = { value: 0 }
+  const shafts = windowLight(group, plan)
   const desks = plan.desks.map(([x, z], i) => {
     const id = ((plan.floor || 0) * 2 + i) % 4
     return { x, z, id, task: id === 1 || id === 2 }
@@ -46,7 +48,7 @@ export function createAmbience(room, plan, inside) {
     fly(time, weather && !rain && !quiet && dusk < 0.8)
   }
   update()
-  return { update }
+  return { update, shafts }
 }
 
 // Batch the small, static pieces into one draw per visible collection.

@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { floorPlan } from '../public/blocking.js'
 import { outdoors } from '../public/garden.js'
+import { horizonAt } from '../public/vista.js'
+import { seaLevel } from '../public/inlet.js'
 import { terrainHeight } from '../public/hillside.js'
 import { MirroredRepeatWrapping } from '../public/three.js'
 import { observe, signalRows } from '../public/core.js'
@@ -103,4 +105,42 @@ test('the hillside shares a horizon, lowers the garden upstairs and restores the
   render(0)
   assert.equal(scene.getObjectByName('Alpine headland'), garden)
   assert.equal(garden.position.y + 0, 0)
+})
+
+test('pitch raises the horizon out of frame while the shore and sky stay registered', () => {
+  const { scene, update } = outdoors(floorPlan({ width: 12.6, depth: 10.4 }), 'Summer', 'cascadia')
+  const view = { camera: { right: 9, top: 7 }, target: { x: 0, y: 1.44, z: 0 }, level: 0 }
+  const draw = (angle, quiet = false) =>
+    update(13, 0.1, true, 660, 0.495, angle, quiet, view, { region: 'cascadia', fog: 0.1 })
+  const sky = scene.getObjectByName('Alpine horizon')
+  let previous = 0
+  for (const pitch of [0.038, 0.24, 0.51, 0.68, 0.8, 0.97, 1.57]) {
+    draw(pitch)
+    const { y, w } = sky.material.uniforms.crop.value
+    const screenHorizon = 0.5 + (0.51 - w) / y
+    assert.ok(screenHorizon > previous || previous > 1)
+    assert.ok(Math.abs(screenHorizon - horizonAt(pitch)) < 1e-6)
+    previous = screenHorizon
+  }
+  assert.ok(horizonAt(0.038) < 0.31 && horizonAt(0.51) > 0.63 && horizonAt(0.8) > 1)
+  assert.equal(sky.visible, false)
+  assert.equal(scene.getObjectByName('Valley mist').visible, false)
+  const sea = scene.getObjectByName('Tidal inlet')
+  const boat = scene.getObjectByName('Moored sloop')
+  const hillside = scene.getObjectByName('Alpine headland')
+  assert.ok(sea.visible && boat.visible && hillside.visible)
+  const positions = sea.geometry.attributes.position
+  let land = false,
+    water = false
+  for (let i = 0; i < positions.count; i++) {
+    land ||= positions.getY(i) > seaLevel
+    water ||= positions.getY(i) < seaLevel
+    assert.equal(positions.getY(i), hillside.geometry.attributes.position.getY(i))
+  }
+  assert.ok(land && water)
+  draw(0.51, true)
+  assert.equal(sea.material.uniforms.clock.value, 0)
+  assert.equal(sky.visible, true)
+  update(5, 0, true, 740, 0.5, 0.51)
+  assert.ok(!sea.visible && !boat.visible && !hillside.visible)
 })

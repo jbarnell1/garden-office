@@ -1,3 +1,4 @@
+import { locations, skies, climate, passingLight } from './climate.js'
 import { profile } from './profile.js'
 import { buildOffice, transitions, recap, combine, exchange } from './work.js'
 import { dimensions, capacityOf, zones, zoneNames, sampleRoles } from './architect.js'
@@ -45,7 +46,8 @@ const defaults = {
   setting: 'hillside',
   tags: true,
   weather: true,
-  rain: false,
+  region: 'cascadia',
+  sky: 'auto',
   loop: true,
   illustrate: true,
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -236,6 +238,7 @@ function drawBuilding(dt) {
     minutes: minutes(),
     time: elapsed,
     weather: options.weather,
+    air: atmosphere(),
     quiet: !options.motion,
     flight,
     disconnected: local && disconnected,
@@ -362,7 +365,7 @@ function rebuild(reset = false) {
   const plan = floor().plan
   const key = JSON.stringify(plan)
   if (roomKey !== key) {
-    engine.rebuild(plan, season())
+    engine.rebuild(plan, air.ground, air.region)
     roomKey = key
     reset = true
   }
@@ -439,7 +442,11 @@ function minutes() {
 function environment() {
   const time = minutes(),
     s = season()
-  engine.changeSeason(s)
+  refreshClimate()
+  engine.changeSeason(air.ground, air.region)
+  label('#place', locations[air.region])
+  $('#light').title = locations[air.region] + ' · ' + air.condition + ' · ' + s
+  if ($('#forecast')) label('#forecast', air.condition)
   label('#season', s)
   label('#clock', timeLabel(time))
   $('#sun').innerHTML = icon(
@@ -612,7 +619,7 @@ function arrive() {
   level = b.level
   pair = [...floor().people, guest]
   roomKey = null
-  engine.rebuild({ ...floor().plan, guest: look }, season())
+  engine.rebuild({ ...floor().plan, guest: look }, air.ground, air.region)
   changeStory(liveReplay.kind, true, pair.length - 1, b.index)
   $('#stage').animate(
     [
@@ -864,10 +871,11 @@ function draw(wall) {
     observed: feed ? pair.map((p) => p?.type) : null,
     speaker: standup?.rows[standup.index]?.index,
     occupied: pair,
-    rain: options.rain,
+    rain: air.rain,
     setting: options.setting,
     level,
     weather: options.weather,
+    air: atmosphere(),
     instant: !options.motion,
     quiet: !options.motion,
     director,
@@ -1082,29 +1090,70 @@ function showUpdates(from = Math.min(50, floor().base + 1), to = from === 1 ? 2 
   }
 }
 const done = '<button class="primary" data-act="close">Done</button>'
+
+let air
+const views = new Map()
+function atmosphere() {
+  return passingLight(air, options.motion ? elapsed : 0)
+}
+function refreshClimate() {
+  air = climate({ region: options.region, sky: options.sky, minutes: minutes(), season: season() })
+  const current = air.region
+  if (current === 'alpine') return
+  if (!views.has(current)) {
+    views.set(current, null)
+    engine
+      .loadView(current)
+      .then((texture) => {
+        views.set(current, texture)
+        if (air.region === current) {
+          air.painting = texture
+          dirty = true
+        }
+      })
+      .catch(() => {
+        views.delete(current)
+        if (air.region === current) label('#place', 'Alpine fallback')
+      })
+  }
+  air.painting = views.get(current)
+}
 function light() {
   const choices = (key, items, val) =>
     `<div class="choices">${Object.entries(items)
-      .map(([id, n]) => `<button class="${id === String(val) ? 'on' : ''}" data-${key}="${id}">${n}</button>`)
+      .map(
+        ([id, n]) =>
+          `<button class="${id === String(val) ? 'on' : ''}" data-${key}="${id}" aria-pressed="${id === String(val)}">${n}</button>`,
+      )
       .join('')}</div>`
+  const cards = Object.entries(locations)
+    .map(
+      ([id, name]) =>
+        `<button class="postcard" aria-pressed="${id === air.region}" data-region="${id}">${id === 'alpine' ? '<span class="alpineThumb"></span>' : `<img alt="" src="${id}.webp">`}<b>${name}</b></button>`,
+    )
+    .join('')
   sheet(
-    'Light and seasons',
-    `<h2>Setting</h2>
- ${choices('setting', { hillside: 'Hillside', studio: 'Studio' }, options.setting)}
+    'Light & landscape',
+    `<div id="landscapes">${cards}</div>
+ <div class="between"><h2>Weather</h2><small id="forecast">${air.condition}</small></div>
+ ${choices('sky', skies, air.sky)}
+ <small>Auto simulates regional weather through the day. No location access.</small>
  <h2>Time of day</h2>
- ${choices('minute', { local: 'Local time', early: 'Morning', gold: 'Sunset' }, options.minute === null ? 'local' : options.minute === 480 ? 'early' : options.minute === 980 ? 'gold' : '')}
+ ${choices('minute', { local: 'Local time', early: 'Morning', day: 'Noon', gold: 'Sunset' }, options.minute === null ? 'local' : options.minute === 480 ? 'early' : options.minute === 720 ? 'day' : options.minute === 980 ? 'gold' : '')}
  ${range('hour', 'Preview', 480, 1020, 5, Math.max(480, Math.min(1020, minutes())))}
  <h2>Season</h2>
  ${choices('season', { Auto: 'Auto', Spring: 'Spring', Summer: 'Summer', Autumn: 'Autumn', Winter: 'Winter' }, options.season)}
- <p>Auto follows the local calendar in the northern hemisphere. Golden hour peaks at 4:20 PM.</p>${done}`,
+ <h2>Setting</h2>
+ ${choices('setting', { hillside: 'Hillside', studio: 'Studio' }, options.setting)}
+ ${done}`,
   )
 }
+
 function more() {
   sheet(
     'Motion and display',
     check('motion', 'Ambient motion and camera easing', options.motion) +
       check('weather', 'Seasonal particles and birds', options.weather) +
-      check('rain', 'Rain on windows', options.rain) +
       check('illustrate', 'Illustrate local events and breaks', options.illustrate) +
       check('tags', 'Name tags', options.tags) +
       check('loop', 'Loop example scenes', options.loop) +
@@ -1312,10 +1361,12 @@ function bind() {
     if (data.clip === 'lift') exampleTrip()
     else if (data.clip) changeStory(data.clip, true)
     if (data.act) handleAction(data.act)
-    if (data.season || data.minute || data.setting) {
-      if (data.setting) options.setting = data.setting
+    if (data.region || data.sky || data.season || data.minute || data.setting) {
+      if (data.region) options.region = data.region
+      else if (data.sky) options.sky = data.sky
+      else if (data.setting) options.setting = data.setting
       else if (data.season) options.season = data.season
-      else options.minute = { early: 480, gold: 980, local: null }[data.minute]
+      else options.minute = { early: 480, day: 720, gold: 980, local: null }[data.minute]
       environment()
       remember()
       light()
@@ -1434,6 +1485,8 @@ async function start() {
   } catch {}
   options = { ...defaults, ...saved }
   engine = mod.createStudio(canvas)
+  if (saved.rain === true && !saved.sky) options.sky = 'rain'
+  refreshClimate()
   source(project.explicit)
   environment()
   bind()

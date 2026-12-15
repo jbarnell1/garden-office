@@ -4,7 +4,7 @@ A local, illustrated office for **Claude Code** and **OpenAI Codex**. See who’
 
 **Atelier 3D prototype** · This branch opens a real-time office with project-specific floor plans, a glass lift and animated handoffs. The [main branch](https://github.com/jbarnell1/garden-office) keeps the illustrated release.
 
-![Garden Office on a snowy rise above the lake](docs/hillside.png)
+![Cascadia from the atelier, looking over the inlet](docs/coast.webp)
 
 ## Take a tour
 
@@ -22,7 +22,7 @@ Open the private address printed in your terminal. The example opens **Canopy**,
 2. Drag to orbit, Shift-drag to pan, scroll or pinch to zoom, and press Escape to reset. With the canvas focused, use the arrow keys and + or −.
 3. Play **Desk visit**, **Coffee break** or **Reading break**. Pause, scrub the timeline, skip to the next part or compare motions at half speed.
 4. In **Layout**, choose a team size or use **Suggest team**. Assign each desk to reception, review, the studio, planning, GitHub or Teams. Resize the building, shift the front bay or change the planter and glass study. Applying a layout recalculates routes across the building.
-5. Open the clock to compare **Hillside**, the default view above the lake, with **Studio**, the original cutaway on a light background. Both follow the same clock and seasons. Auto follows the local calendar in the northern hemisphere. Try **Sunset** upstairs for the lake reflection. The distant mountain panorama uses layered terrain profiles, a seasonal tree line, moving water and a small sailboat. The motion menu controls rain on the glass, seasonal particles, name tags, looping, standups and camera easing.
+5. Open the clock for **Light & landscape**. Choose **Cascadia**, **San Diego**, **New England** or **Alpine lake**. Try **Partly cloudy** around noon and watch the light cross the desks. Tilt down by dragging downward to explore the shoreline, or up to look across the bay. Switch **Hillside** to **Studio** for a cutaway with the view confined to the windows.
 6. Try **Take the lift**. Maya walks to the glass lift and visits Aya upstairs. Use the floor directory to explore the planning loft or start **Standup** to visit each occupied desk.
 
 7. Select **Building** or zoom out again at 75%. Each window represents one desk. Select a window or use the floor directory to glide inside. Try Ivy upstairs, then follow the example handoff to Iris. With ambient motion disabled the jump is immediate.
@@ -30,6 +30,14 @@ Open the private address printed in your terminal. The example opens **Canopy**,
 ![The Canopy building and desk directory at golden hour](docs/building.png)
 
 ![Spring sunset in the planning loft](docs/planning-loft.png)
+
+## How the landscape works
+
+The camera looks over a 3D hillside, tidal water and wooded islands. At a low angle the sky opens up. As the camera rises the horizon moves out of view, leaving the modeled ground and coastline. The three coastal horizons use [locally bundled generated artwork](docs/LANDSCAPES.md). The alpine setting retains its procedural panorama.
+
+**Auto** simulates regional weather from the local calendar, season and office clock. Cascadia favors mist and clouds, San Diego gets marine mornings, and New England can turn snowy. No location data or live forecasts are used. Choose a weather override to keep a particular sky. Settings are saved per project on this device.
+
+The passing cloud, indoor shadows and window light share the same timing. The renderer approximates atmospheric scattering by sampling toward the sun and tracing light through the window openings. The 8 AM to 5 PM clock reaches golden hour around 4:20 PM. Disable ambient motion to freeze the weather.
 
 ## Classic office
 

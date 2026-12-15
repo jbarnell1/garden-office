@@ -331,7 +331,19 @@ export function createBuilding(renderer, portraits, dispose) {
     }
   }
 
-  function render({ office, season, exterior, dusk, minutes, time, weather, quiet, flight, disconnected }) {
+  function render({
+    office,
+    season,
+    exterior,
+    dusk,
+    minutes,
+    time,
+    weather,
+    quiet,
+    flight,
+    disconnected,
+    air,
+  }) {
     const { floors } = office
     const signature = JSON.stringify([
       season,
@@ -372,7 +384,8 @@ export function createBuilding(renderer, portraits, dispose) {
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     sky.intensity = 1.85 - dusk * 0.89
-    sun.intensity = 2.6 - dusk * 1.96
+    sun.intensity = (2.6 - dusk * 1.96) * (air?.direct ?? 1) * (1 - 0.82 * (air?.shade ?? 0))
+    sky.color.set(0xfff9f5).lerp(new T.Color(0xb1c9f4), 0.57 * (air?.shade ?? 0))
     if (sunMinute !== minutes) {
       sunMinute = minutes
       sun.position
@@ -395,11 +408,21 @@ export function createBuilding(renderer, portraits, dispose) {
       )
       if (waiting) back.material.color.multiplyScalar(1.72 + (quiet ? 0 : 0.49 * Math.sin(3 * time)))
     }
-    exterior.update(time, dusk, weather, minutes, angle, tilt, quiet, {
-      camera: { right: Math.min(camera.right, 14), top: Math.min(camera.top, 8) },
-      target: V(0, 1.44, 0),
-      level: 0,
-    })
+    exterior.update(
+      time,
+      dusk,
+      weather,
+      minutes,
+      angle,
+      tilt,
+      quiet,
+      {
+        camera: { right: Math.min(camera.right, 14), top: Math.min(camera.right, 14) / aspect },
+        target: V(0, 1.44, 0),
+        level: 0,
+      },
+      air,
+    )
     renderer.clear()
     renderer.render(exterior.scene, camera)
     renderer.clearDepth()
@@ -409,7 +432,7 @@ export function createBuilding(renderer, portraits, dispose) {
       return {
         left: ((1 + point.x) * W) / 2,
         top: ((1 - point.y) * H) / 2,
-        wide: (span * u * W) / (2 * camera.right),
+        wide: tilt > 1.26 ? 0 : (span * u * W) / (2 * camera.right),
       }
     })
     return { labels, zoom }
@@ -418,6 +441,7 @@ export function createBuilding(renderer, portraits, dispose) {
     render,
     reset,
     pick(x, y) {
+      if (el > 1.26) return
       const { clientWidth: w, clientHeight: h } = renderer.domElement
       ray.setFromCamera(new T.Vector2((x * 2) / w - 1, 1 - (y * 2) / h), camera)
       return ray.intersectObjects(
@@ -427,7 +451,7 @@ export function createBuilding(renderer, portraits, dispose) {
     },
     orbit(dx, dy) {
       az = clamp(az + 0.006 * dx, 0.025, 1.08)
-      el = clamp(el + 0.005 * dy, 0.075, 0.64)
+      el = clamp(el + 0.005 * dy, 0.038, Math.PI / 2 - 0.001)
     },
     pan(dx, dy) {
       const scale = (2 * camera.top) / renderer.domElement.clientHeight

@@ -252,6 +252,29 @@ export function createStudio(canvas) {
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.09
   renderer.setPixelRatio(Math.min(Math.max(1.28, devicePixelRatio), 2))
+  const shadowBand = { value: new T.Vector2() }
+  // Three computes vViewPosition before shading. Recover each surface
+  // position to sweep a soft cloud boundary over the solid room geometry.
+  function catchCloud(root) {
+    root.traverse(({ material: mat }) => {
+      if (!mat?.isMeshStandardMaterial || mat.transparent || mat.userData.cloud) return
+      mat.userData.cloud = true
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.cloudBand = shadowBand
+        shader.fragmentShader =
+          'uniform vec2 cloudBand;\n' +
+          shader.fragmentShader.replace(
+            '#include <lights_fragment_end>',
+            `#include <lights_fragment_end>
+          vec3 gardenPoint = cameraPosition - vViewPosition * mat3(viewMatrix);
+          float gap = abs(gardenPoint.x*.009 + gardenPoint.z*.003 - cloudBand.x);
+          float shadow = cloudBand.y * (1.-smoothstep(.056,.14,gap));
+          reflectedLight.directDiffuse *= 1. - shadow*.78;
+          reflectedLight.directSpecular *= 1. - shadow*.86;`,
+          )
+      }
+    })
+  }
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-6, 6, 4, -4, 0.1, 65)
   const hemi = new T.HemisphereLight(0xfff9f2, 0xf3cbb2, 2.25)
@@ -354,7 +377,7 @@ export function createStudio(canvas) {
   // Repeated trips between floors reuse the geometry, including shadow receivers.
   const rooms = [],
     grounds = []
-  function rebuild(options, climate) {
+  function rebuild(options, climate, region) {
     if (room) {
       scene.remove(room)
     }
@@ -425,18 +448,19 @@ export function createStudio(canvas) {
       desks[i].position.set(x, 0, z)
       if (i < 2) lights[3 + i].position.set(x + 0.58, 1.16, z + 0.14)
     })
-    changeSeason(climate)
+    changeSeason(climate, region)
+    catchCloud(room)
     setStory('coffee')
     minute = undefined
   }
-  function changeSeason(next) {
+  function changeSeason(next, region) {
     season = next
     const entry = grounds[plan.floor]
-    const key = [next, plan.width, plan.depth].join('/')
+    const key = [region, next, plan.width, plan.depth].join('/')
     if (entry?.key === key) exterior = entry.exterior
     else {
       if (entry) dispose(entry.exterior.scene)
-      exterior = outdoors(plan, next)
+      exterior = outdoors(plan, next, region)
       grounds[plan.floor] = { key, exterior }
     }
   }
@@ -447,8 +471,12 @@ export function createStudio(canvas) {
 
   let dusk = 0,
     hillside = false
-  function setTime(m) {
-    if (m === minute) return
+  function setTime(m, air) {
+    shadowBand.value.set(air?.offset ?? 0, air?.amount ?? 0)
+    const shade = air?.shade ?? 0
+    const direct = air?.direct ?? 1
+    if (m === minute && shade === sun.userData.shade && direct === sun.userData.direct) return
+    Object.assign(sun.userData, { shade, direct })
     minute = m
     dusk = smooth(m, 980, 1020) + (1 - smooth(m, 420, 480))
     const gold = smooth(m, 827, 984),
@@ -462,12 +490,13 @@ export function createStudio(canvas) {
       -Math.cos(bearing) * Math.cos(alt) * 15,
     )
     sun.color.set(0xfff0ce).lerp(new T.Color(0xffa249), gold + early * 0.36)
-    sun.intensity = (3.35 + gold * 2.4) * (1 - dusk)
+    sun.intensity = (3.35 + gold * 2.4) * (1 - dusk) * direct * (1 - 0.49 * shade)
     hemi.color.set(0xfffafe).lerp(new T.Color(0xafaaff), dusk)
-    hemi.intensity = mix(1.73, 0.85, dusk)
+    hemi.color.lerp(new T.Color(0xb3c6f3), (0.56 * shade + 0.48 * (1 - direct)) * (1 - dusk))
+    hemi.intensity = mix(1.73, 0.85, dusk) * (1 + 0.1 * (1 - direct))
     fill.intensity = mix(0.92, 0.48, dusk)
     fill.color.set(0xfffafa).lerp(new T.Color(0xa7c7ff), dusk)
-    structure.lighting(dusk + gold * 0.28)
+    structure.lighting(dusk + gold * 0.28 + (1 - dusk) * (1 - direct) * 0.38)
     lights.forEach((p, i) => {
       p.intensity = (i > 4 ? 2.34 : i > 2 ? 0.8 : 2.45) * (dusk + gold * 0.22)
     })
@@ -509,12 +538,12 @@ export function createStudio(canvas) {
     const H = sn * ((plan.width + extension) * v + plan.depth * u) + 3.47 * cs
     // Keep the room clear of the floating toolbar without cropping close-ups.
     const available = Math.max(h * 0.65, h - (w < 500 ? 82 : 67))
-    const margin = hillside ? (1 - smooth(zoom, 1, 1.8)) * (w < 540 ? 0.05 : 0.13) : 0
+    const margin = hillside ? (1 - smooth(zoom, 1, 1.8)) * (w < 540 ? 0.06 : 0.19) : 0
     const half = (Math.max((W * 1.065 * h) / w, (H * 1.07 * h) / available) * (1 + margin)) / (2 * zoom)
     const asp = w / h
     if (framing) offset.copy(framing.at)
     else if (focus) offset.set(focus.position[0], 1.05 - 0.16 * focus.sit, focus.position[1])
-    else offset.set(extension / 2, 1.44, 0)
+    else offset.set(extension / 2, hillside ? 1.97 : 1.44, 0)
     offset.addScaledVector(new T.Vector3(u, 0, -v), aim[0] * half)
     offset.addScaledVector(new T.Vector3(-v * sn, cs, -u * sn), aim[1] * half)
     target.lerp(offset, f)
@@ -533,6 +562,7 @@ export function createStudio(canvas) {
     minutes,
     observed,
     weather = true,
+    air,
     rain = false,
     setting = 'studio',
     level = 0,
@@ -544,7 +574,7 @@ export function createStudio(canvas) {
     director = false,
   }) {
     hillside = setting === 'hillside'
-    setTime(minutes)
+    setTime(minutes, air)
     const frame = sequenceData.sample(t)
     if (observed)
       frame.actors = observed.map((state, i) => {
@@ -646,6 +676,7 @@ export function createStudio(canvas) {
       }
     }
     nook.update(now)
+    ambience.shafts(sun, air, dusk)
     ambience.update({ time: ambientTime, dusk, season, weather, rain, quiet })
     exterior.update(
       ambientTime,
@@ -656,6 +687,7 @@ export function createStudio(canvas) {
       el,
       quiet,
       hillside ? { camera, target, level } : null,
+      air,
     )
     renderer.clear()
     renderer.render(exterior.scene, camera)
@@ -687,12 +719,15 @@ export function createStudio(canvas) {
   }
   return {
     building,
+    loadView(region) {
+      return new T.TextureLoader().loadAsync(region + '.webp')
+    },
     arriveAtWindow() {
       arrival = true
     },
     renderBuilding(options) {
       if (!resize()) return
-      setTime(options.minutes)
+      setTime(options.minutes, options.air)
       return building.render({ ...options, exterior, dusk, season })
     },
     get portraits() {
@@ -716,7 +751,7 @@ export function createStudio(canvas) {
     },
     orbit(x, y) {
       desiredAz = T.MathUtils.clamp(desiredAz + x * 0.008, 0.07, 1.49)
-      desiredEl = T.MathUtils.clamp(desiredEl + y * 0.006, 0.18, 1.22)
+      desiredEl = T.MathUtils.clamp(desiredEl + y * 0.006, 0.038, Math.PI / 2 - 0.001)
     },
     pick(x, y) {
       const ray = new T.Raycaster()

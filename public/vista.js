@@ -1,3 +1,4 @@
+import { atmosphere } from './atmosphere.js'
 import * as T from './three.js'
 
 // A continuous panorama wraps the corner. Each colour channel holds the profile
@@ -70,7 +71,9 @@ export function ridgeMap() {
 const vertexShader = `
  varying vec2 vista;
  uniform vec4 frame;
+ varying vec2 canvasUV;
  void main(){
+   canvasUV=uv;
    #ifdef HILLSIDE
    vista=(uv-.5)*frame.xy+frame.zw;
    gl_Position=vec4(position.xy,.999,1.);
@@ -97,6 +100,7 @@ const fragmentShader = `
  uniform sampler2D ridge;
  uniform float drift, tilt, tick, dusk, gold, phase, winter, autumn;
  ${noiseShader}
+ ${atmosphere}
  float soft(float limit,float y,float aa){
    return 1.-smoothstep(limit-aa,limit+aa,y);
  }
@@ -106,6 +110,7 @@ const fragmentShader = `
    return soft(width,length(q-v*clamp(dot(q,v)/dot(v,v),0.,1.)),aa);
  }
  void main(){
+   if(region>.5){gl_FragColor=vec4(paintedSky(),1.);return;}
    float x=vista.x, y=vista.y+tilt;
    float aa=max(.0012,fwidth(y)*.65);
    float sx=x+drift;
@@ -199,10 +204,29 @@ const fragmentShader = `
    gl_FragColor=vec4(col,1.);
  }
 `
+// Orthographic rooms have parallel rays. Give the distant landscape a
+// separate perspective horizon in screen coordinates (measured from bottom).
+// The virtual lens is shifted down so the crest is visible at the usual pitch.
+export function horizonAt(elevation, level = 0) {
+  return 0.262 + 0.74 * Math.tan(Math.min(1.14, elevation)) + 0.029 * (1 - Math.exp(-level * 0.68))
+}
 export function panorama(scene, plan, season) {
   const { width, depth } = plan
   const ridge = ridgeMap()
-  const uniforms = { ridge: { value: ridge }, frame: { value: new T.Vector4() } }
+  const uniforms = {
+    ridge: { value: ridge },
+    frame: { value: new T.Vector4() },
+    offset: { value: 0 },
+    amount: { value: 0 },
+    shade: { value: 0 },
+    painting: { value: null },
+    region: { value: 0 },
+    cover: { value: 0 },
+    fogAmount: { value: 0 },
+    rain: { value: 0 },
+    snow: { value: 0 },
+    crop: { value: new T.Vector4() },
+  }
   for (const name of ['drift', 'tilt', 'tick', 'dusk', 'gold', 'phase', 'winter', 'autumn'])
     uniforms[name] = { value: 0 }
   uniforms.winter.value = Number(season === 'Winter')
@@ -243,13 +267,14 @@ export function panorama(scene, plan, season) {
       void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
       fragmentShader: `
       varying vec2 st;
-      uniform float tick,dusk,gold,layer;
+      uniform float tick,dusk,gold,layer,fogAmount,overlook,lowView;
       uniform vec4 frame;
       ${noiseShader}
       void main(){
         vec2 v=(st-.5)*frame.xy+frame.zw;
         float edge=abs(st.x-.5)*2.;
         float high=st.y-.15*edge*edge-layer*.126;
+        high-=lowView*(.17-.085*edge);
         if(high>.42)discard;
         vec2 p=vec2(v.x*.71+tick*.015,v.y*8.);
         float cloud=.50*noise2(p)+.28*noise2(p*2.1-tick*.022)+.15*noise2(p*4.1)+.07*noise2(p*8.3);
@@ -260,13 +285,17 @@ export function panorama(scene, plan, season) {
         vec3 tint=mix(vec3(.838,.913,.98),vec3(.922,.777,.825),gold);
         vec3 c=mix(tint,milk,smoothstep(.13,.76,cloud));
         c=mix(c,vec3(.554,.567,.731)+.14*cloud,dusk);
-        gl_FragColor=vec4(c,min(.94,veil*.77+roll*.53)*(1.-smoothstep(.31,.42,high)));
+        float wisps=fogAmount*.38*smoothstep(.31,.71,cloud)*(1.-smoothstep(.18,.42,high));
+        gl_FragColor=vec4(c,(1.-overlook)*min(.96,veil*.73+roll*.48+wisps)*(1.-smoothstep(.31,.42,high)));
       }`,
       uniforms: {
         tick: uniforms.tick,
         dusk: uniforms.dusk,
         gold: uniforms.gold,
         frame: uniforms.frame,
+        lowView: { value: 0 },
+        overlook: { value: 0 },
+        fogAmount: uniforms.fogAmount,
         layer: { value: 0 },
       },
       transparent: true,
@@ -296,7 +325,19 @@ export function panorama(scene, plan, season) {
     panels.push(panel)
     scene.add(panel)
   }
-  return function update(time, dusk, minutes = 720, az = 0.495, el = 0.51, view) {
+  return function update(time, dusk, minutes = 720, az = 0.495, el = 0.51, view, climate) {
+    uniforms.painting.value = climate?.painting ?? null
+    uniforms.region.value = climate?.painting
+      ? ({ cascadia: 1, sandiego: 2, atlantic: 3 }[climate.region] ?? 0)
+      : 0
+    uniforms.offset.value = climate?.offset ?? 0
+    uniforms.amount.value = climate?.amount ?? 0
+    uniforms.shade.value = climate?.shade ?? 0
+    uniforms.cover.value = climate?.clouds ?? 0
+    uniforms.fogAmount.value = climate?.fog ?? 0
+    uniforms.rain.value = Number(!!climate?.rain)
+    uniforms.snow.value = Number(!!climate?.snow)
+    uniforms.crop.value.set(width + depth, 1, width / 2 + depth, 0)
     uniforms.tick.value = time
     uniforms.dusk.value = dusk
     uniforms.drift.value = (az - 0.495) * 1.9
@@ -310,6 +351,21 @@ export function panorama(scene, plan, season) {
       const x = target.x * Math.cos(az) - target.z * Math.sin(az)
       const y =
         (target.y - 1.44) * Math.cos(el) - (target.x * Math.sin(az) + target.z * Math.cos(az)) * Math.sin(el)
+      // Preserve the painted landmarks at the edges as the room moves.
+      // Dolly in slowly behind the much faster desk camera.
+      const horizon = horizonAt(el, level)
+      mist.material.uniforms.lowView.value = 1 - T.MathUtils.smoothstep(el, 0.055, 0.31)
+      mist.material.uniforms.overlook.value = T.MathUtils.smoothstep(el, 0.5, 0.93)
+      mist.visible = el < 0.93
+      sky.visible = el < 0.97
+      const aspect = camera.right / camera.top
+      const far = T.MathUtils.clamp(camera.right / (8 * scale), 0.42, 1)
+      const spanX = Math.min(0.966, 0.6 + 0.37 * aspect) * (0.79 + 0.21 * far)
+      const spanY = Math.min(0.99, (spanX * 1.5) / aspect)
+      const u = 0.5 + (az - 0.495) * 0.108 + x * 0.018
+      const waterline = climate?.region === 'sandiego' ? 0.485 : climate?.region === 'atlantic' ? 0.515 : 0.51
+      const v = waterline - (horizon - 0.5) * spanY + T.MathUtils.clamp(y * 0.012, -0.058, 0.058)
+      uniforms.crop.value.set(spanX, spanY, T.MathUtils.clamp(u, spanX / 2, 1 - spanX / 2), v)
       // One orthographic projection for both windows. Distant slopes move
       // more slowly than the building while the camera follows a worker.
       uniforms.frame.value.set(
@@ -318,7 +374,7 @@ export function panorama(scene, plan, season) {
         (x * 0.29) / scale,
         0.105 + (y * 0.091) / scale,
       )
-      uniforms.tilt.value = (0.51 - el) * 0.36 - 0.056 * (1 - Math.exp(-level * 0.68))
+      uniforms.tilt.value = 0.27 - (horizon - 0.5) * uniforms.frame.value.y
       uniforms.drift.value = (az - 0.495) * 3.2
     }
     uniforms.phase.value = T.MathUtils.clamp((minutes - 480) / 500, 0, 1)

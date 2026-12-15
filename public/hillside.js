@@ -1,3 +1,5 @@
+import { inlet, seaLevel } from './inlet.js'
+import { horizonAt } from './vista.js'
 import * as T from './three.js'
 import { RoundedBoxGeometry } from './merge.js'
 
@@ -5,7 +7,9 @@ const { sin, cos, PI, exp, max, min } = Math
 const vertexShader = `
   varying vec3 world;
   varying vec3 shade;
-  uniform float gold, dusk;
+  varying float waterY;
+  uniform float tide;
+  uniform float gold, dusk, transmission;
   uniform vec3 lightDir;
   void main(){
     world=(modelMatrix*vec4(position,1.)).xyz;
@@ -14,29 +18,38 @@ const vertexShader = `
     float up=n.y*.5+.5;
     vec3 ambient=mix(vec3(.38,.46,.58),vec3(.68,.76,.87),up);
     vec3 direct=mix(vec3(.44,.405,.30),vec3(.75,.36,.15),gold);
-    shade=color*(ambient+direct*light);
+    shade=color*(ambient+direct*light*transmission);
     shade=mix(shade,shade*vec3(.27,.31,.53),dusk);
     if(color.r>1.5) shade=vec3(1.6,.86,.32);
     if(color.b>1.5) shade=mix(vec3(.39,.57,.59),vec3(1.,.52,.19),gold*.29+dusk*.62);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    waterY=.5+.5*(projectionMatrix*modelViewMatrix*vec4(position.x,tide,position.z,1.)).y;
   }
 `
 const fragmentShader = `
  varying vec3 world;
  varying vec3 shade;
- uniform float dusk, gold;
+ varying float waterY;
+ uniform float dusk, gold, aerial, vapour, horizon;
  uniform vec2 halfSlab;
  void main(){
-   float distanceFog=smoothstep(24.,39.,distance(cameraPosition,world));
+   float distanceFog=smoothstep(10.,29.,length(world.xz));
    float low=smoothstep(.65,6.,-world.y);
    vec3 mist=mix(vec3(.86,.93,1.),vec3(1.,.78,.63),gold);
    mist=mix(mist,vec3(.32,.31,.50),dusk);
-   // The crest stays solid, while the foot of the slope dissolves into the
-   // lake when the camera looks down over the edge of the model.
-   vec2 falloff=abs(world.xz)-halfSlab;
-   float rim=length(max(vec2(0.),falloff));
-   float alpha=1.-smoothstep(3.4,7.8,rim+.14*sin(3.*world.x+world.z));
-   gl_FragColor=vec4(mix(shade,mist,.04+distanceFog*.47+low*(.75-.36*distanceFog)),alpha);
+   // Fade an entire headland according to the projected height of its
+   // waterline. Peaks can extend above the horizon without being cut off.
+   float rim=length(max(vec2(0.),abs(world.xz)-halfSlab));
+   float farLand=smoothstep(horizon-.175,horizon-.028,waterY)*(1.-aerial);
+   float edge=max(farLand,smoothstep(7.5+10.*aerial,14.+15.*aerial,rim)*(1.-aerial));
+   float lowAngle=1.-smoothstep(.28,.51,horizon);
+   float foreground=dot(normalize(cameraPosition.xz+vec2(.0001)),world.xz);
+   float closeBank=lowAngle*smoothstep(1.,5.7,rim)*smoothstep(3.,8.,foreground);
+   float alpha=(1.-edge)*(1.-closeBank);
+   if(alpha<.003)discard;
+   float haze=mix(.035+distanceFog*.22+low*(.13+vapour*.24),
+     .018+low*(.055+.16*vapour)+smoothstep(10.,40.,rim)*.24,aerial);
+   gl_FragColor=vec4(mix(shade,mist,mix(haze,.76,max(edge,closeBank))),alpha);
    #include <colorspace_fragment>
  }
 `
@@ -52,12 +65,36 @@ export function terrainHeight(x, z, w, d) {
     0.24 * sin(0.94 * x + 0.51 * z) + 0.13 * cos(z * 1.72 - x * 0.84) + 0.065 * sin(2.4 * x + z * 2.1)
   return -0.58 - 0.095 * radius - 0.115 * radius * radius - 0.9 * cliff + min(1, radius * 0.72) * ripple
 }
-export function headland(scene, plan, season) {
+export function headland(scene, plan, season, region) {
+  const pacific = region === 'sandiego' && season !== 'Winter'
   const w = plan.width / 2,
     d = plan.depth / 2
+  // Sheltered coves to the north and west leave an open channel behind
+  // the two glazed walls. Scaled from the footprint, not the camera.
+  const islands = [
+    [w * 0.4, -d - 8.95, 2.35, 1.76, 0.88],
+    [-w - 7.23, -d * 1.07, 1.96, 2.6, 0.96],
+    [-w - 4.7, -d - 11.1, 3.71, 1.8, 0.75],
+    [-w - 11, d * 0.88, 3.21, 1.78, 1.52],
+    [w + 4.9, -d - 9.57, 3.62, 2.68, 1.76],
+    [-w * 0.38, -d - 13.7, 1.65, 0.86, 0.38],
+  ]
   const path = (t) => -1.59 - 0.19 * t * t
   const height = (x, z) => {
-    const y = terrainHeight(x, z, w, d)
+    const r = Math.hypot(max(0, Math.abs(x) - w), max(0, Math.abs(z) - d))
+    const slope = terrainHeight(x, z, w, d)
+    const ripple =
+      0.27 * sin(x * 0.49 + 0.3 * z) + 0.36 * cos(z * 0.85 - x * 0.27) + 0.14 * sin(x * 1.8) * sin(z * 0.94)
+    const coastalDistance = min(x + w + 0.85 * sin(z * 0.71), z + d + 0.66 * cos(x * 0.86))
+    const inland = T.MathUtils.smoothstep(coastalDistance, -5.4, -1.9)
+    const valley = -7.2 + inland * 4.21 + ripple
+    const flatten = T.MathUtils.smoothstep(r, 2.35, 5.34)
+    let y = slope + (valley - slope) * flatten
+    if (coastalDistance < -3.6)
+      for (const [a, b, rx, rz, lift] of islands) {
+        const hill = ((x - a + 0.37 * sin(z * 1.91)) / rx) ** 2 + ((z - b + 0.29 * cos(x * 1.51)) / rz) ** 2
+        if (hill < 3) y = max(y, seaLevel + lift - (lift + 0.17) * hill + ripple * 0.44)
+      }
     const t = z - d
     if (t <= 0) return y
     const edge = Math.abs(x - path(t)) / Math.sqrt(1 + (0.38 * t) ** 2)
@@ -69,11 +106,11 @@ export function headland(scene, plan, season) {
   const winter = season === 'Winter',
     fall = season === 'Autumn',
     spring = season === 'Spring'
-  const earth = winter ? 0xe2edf4 : fall ? 0xd8b079 : spring ? 0xc4d89f : 0xaac489
+  const earth = pacific ? 0xe6bc88 : winter ? 0xe2edf4 : fall ? 0xd8b079 : spring ? 0xc4d89f : 0xaac489
   const shadow = winter ? 0xa6bed1 : fall ? 0xb69772 : 0x739479
   const grass = winter ? 0xfffdf2 : fall ? 0xf2cf8f : 0xe1e29a
   const pine = winter ? 0x628589 : fall ? 0x627f6d : 0x5f8876
-  const rock = winter ? 0x9aabbd : 0xaeaa9c
+  const rock = pacific ? 0xdca57a : winter ? 0x9aabbd : 0xaeaa9c
   let pos = [],
     norm = [],
     rgb = [],
@@ -160,30 +197,56 @@ export function headland(scene, plan, season) {
   }
   for (let j = 0; j < 10; j++) shadeSpots.push({ x: path(j * 0.38), z: d + j * 0.38, r: 0.82 })
   // Soft contact shadows are baked into the meadow, including under the eaves.
-  const nx = Math.ceil((plan.width + 16) * 5),
-    nz = Math.ceil((plan.depth + 16) * 5)
+  // A coarser outer grid continues beyond the crest. The camera can look
+  // vertically down and pan without falling off the edge of the meadow.
+  const border = 68
+  const grid = (i, count, half) => {
+    const edge = half + 5
+    const outer = (n) => 0.245 * min(n, 40) + max(0, n - 40) * 1.18
+    if (i < border) return -edge - outer(border - i)
+    if (i > count - border) return edge + outer(i - count + border)
+    return edge * ((2 * (i - border)) / (count - 2 * border) - 1)
+  }
+  const nx = Math.ceil((plan.width + 10) * 5) + 2 * border,
+    nz = Math.ceil((plan.depth + 10) * 5) + 2 * border
   for (let j = 0; j <= nz; j++)
     for (let i = 0; i <= nx; i++) {
-      const x = (i / nx - 0.5) * (plan.width + 16),
-        z = (j / nz - 0.5) * (plan.depth + 16),
+      const x = grid(i, nx, w),
+        z = grid(j, nz, d),
         y = height(x, z)
       const dx = height(x - 0.01, z) - height(x + 0.01, z),
         dz = height(x, z - 0.01) - height(x, z + 0.01)
       const n = vec(dx, 0.02, dz).normalize()
       let shade = 0.75 * exp(-max(Math.abs(x) - w, Math.abs(z) - d, 0) * 3.8)
-      for (const p of shadeSpots) {
-        if (Math.abs(x - p.x) > 2 * p.r || Math.abs(z - p.z) > 2 * p.r) continue
-        const r = ((x - p.x) ** 2 + (z - p.z) ** 2) / (p.r * p.r)
-        if (r < 4) shade = max(shade, 0.98 * exp(-r))
-      }
+      if (Math.abs(x) < w + 6 && Math.abs(z) < d + 6)
+        for (const p of shadeSpots) {
+          if (Math.abs(x - p.x) > 2 * p.r || Math.abs(z - p.z) > 2 * p.r) continue
+          const r = ((x - p.x) ** 2 + (z - p.z) ** 2) / (p.r * p.r)
+          if (r < 4) shade = max(shade, 0.98 * exp(-r))
+        }
       const c = color(earth)
         .lerp(color(grass), 0.28 + 0.12 * cos(x * 4 + z) + 0.11 * sin(z * 6))
         .lerp(color(rock), min(1, max(0, 1.4 - 1.64 * n.y)))
         .lerp(color(shadow), shade)
-      c.multiplyScalar(1 - 0.16 * shade)
+      const beach = 1 - T.MathUtils.smoothstep(y, seaLevel + 0.08, seaLevel + (pacific ? 0.84 : 0.33))
+      if (beach > 0) c.lerp(color(pacific ? 0xf2d5a5 : 0xb7afa5), beach * 0.86)
+      const lane = z - d - 3.39 + 1.36 * Math.sin(0.26 * (x + 3.85))
+      if (x < -3.4)
+        c.lerp(
+          color(winter ? 0xcac8bf : 0xd8b389),
+          (1 - T.MathUtils.smoothstep(Math.abs(lane), 0.3, 0.91)) * T.MathUtils.smoothstep(-x, 3.4, 4.35),
+        )
+      c.multiplyScalar(
+        (1 - 0.16 * shade) *
+          (1 +
+            T.MathUtils.smoothstep(-y, 1.8, 5) *
+              (0.054 * cos(x * 0.86 + z) + 0.08 * sin(z * 0.56 - x * 0.39))),
+      )
       const k = vertex(x, y, z, c, n)
       if (i && j) ind.push(k - nx - 2, k - 1, k, k - nx - 2, k, k - nx - 1)
     }
+  const seabed = pos.slice(),
+    shoreline = ind.slice()
   // A stone plinth with a recessed timber shadow line follows the footprint.
   box(0, -0.58, 0, 2 * w - 0.16, 0.68, 2 * d - 0.16, 0x998675)
   box(0, -0.271, 0, 2 * w - 0.045, 0.06, 2 * d - 0.045, 0x785e4d)
@@ -247,7 +310,43 @@ export function headland(scene, plan, season) {
       }
     }
   }
-  for (const tree of treeList) fir(tree)
+  // Tapered, bent fronds follow the same rounded shapes as the coastal skyline.
+  function palm({ x, y, z, h }) {
+    const trunk = new T.CylinderGeometry(0.019 * h, 0.032 * h, 0.89 * h, 9, 6)
+    const p = trunk.attributes.position
+    const lean = (rnd() - 0.5) * 0.26
+    for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + lean * h * (p.getY(i) / h + 0.445) ** 2)
+    trunk.computeVertexNormals()
+    add(trunk.translate(x, y + 0.422 * h, z), 0xb37b51)
+    for (let i = 0; i < 9; i++) {
+      const leaf = new T.SphereGeometry(1, 9, 9)
+      const v = leaf.attributes.position
+      const bend = i % 2 ? 0.36 : 0.24
+      for (let j = 0; j < v.count; j++) {
+        const t = (v.getY(j) + 1) / 2
+        v.setXYZ(j, h * (t * 0.258), h * (bend * t - 0.37 * t * t + 0.023 * v.getX(j)), h * 0.054 * v.getZ(j))
+      }
+      leaf.computeVertexNormals()
+      add(
+        leaf.rotateY(i * 2.4).translate(x + lean * h, y + h * 0.86, z),
+        [0x78974d, 0xa6b858, 0x64894e][i % 3],
+      )
+    }
+  }
+  for (const tree of treeList) {
+    if (tree.y < seaLevel + 0.15) continue
+    if (!pacific) fir(tree)
+    else if (tree.h > 3.2 && Math.abs(tree.x) > w * 0.55) palm({ ...tree, h: tree.h * 0.9 })
+    else
+      add(
+        new T.IcosahedronGeometry(Math.min(0.58, tree.h * 0.26), 1).translate(
+          tree.x,
+          tree.y + 0.16 * tree.h,
+          tree.z,
+        ),
+        0x7c9d6b,
+      )
+  }
   // Small alpine gardens sit at the two exposed edges of the slab.
   function stone(x, z, r, tone) {
     const g = new T.IcosahedronGeometry(r, 1)
@@ -337,6 +436,12 @@ export function headland(scene, plan, season) {
     return mesh
   }
   const uniforms = {
+    clock: { value: 0 },
+    horizon: { value: 0 },
+    tide: { value: seaLevel },
+    aerial: { value: 0 },
+    vapour: { value: 0 },
+    transmission: { value: 1 },
     dusk: { value: 0 },
     gold: { value: 0 },
     lightDir: { value: vec(0, 1, 0) },
@@ -351,8 +456,210 @@ export function headland(scene, plan, season) {
     forceSinglePass: true,
     side: T.DoubleSide,
   })
+  const sea = inlet(scene, seabed, shoreline, uniforms, region)
   const mesh = flush('Alpine headland')
+  function shadeGround(x, z, size) {
+    // Shade the meadow around each crown without a second shadow map.
+    const buffer = mesh.geometry.attributes
+    const nearest = (v, half, mid) =>
+      mid +
+      Math.round(
+        Math.sign(v) *
+          (Math.min(Math.abs(v), half) * 5 +
+            min(40, max(0, Math.abs(v) - half) / 0.245) +
+            max(0, Math.abs(v) - half - 9.8) / 1.18),
+      )
+    const col = nearest(x, w + 5, nx / 2),
+      row = nearest(z, d + 5, nz / 2)
+    for (let j = max(0, row - 11); j <= min(nz, row + 11); j++)
+      for (let m = max(0, col - 11); m <= min(nx, col + 11); m++) {
+        const id = j * (nx + 1) + m
+        const distance =
+          ((buffer.position.getX(id) - x) ** 2 + (buffer.position.getZ(id) - z) ** 2) / (size * size)
+        if (distance > 6) continue
+        const factor = 1 - 0.56 * exp(-0.68 * distance)
+        const c = buffer.color
+        c.setXYZ(id, c.getX(id) * factor, c.getY(id) * factor, c.getZ(id) * (0.21 + 0.79 * factor))
+      }
+  }
+  // Small groves, outcrops, fishing cabins and piers on the islands.
+  for (const [i, [a, b, rx, rz, h]] of islands.entries()) {
+    for (let j = 0; j < 45; j++) {
+      const angle = (2 * PI * j) / 45,
+        r = 0.83 + 0.25 * rnd()
+      const x = a + rx * cos(angle) * r,
+        z = b + rz * sin(angle) * r
+      if (height(x, z) > seaLevel - 0.32) stone(x, z, 0.085 + rnd() * 0.28, pacific ? 0xd69d68 : 0x948e87)
+    }
+    for (let j = 0; j < 30; j++) {
+      const angle = j * 2.4,
+        r = 0.79 * Math.sqrt(rnd())
+      const x = a + rx * cos(angle) * r,
+        z = b + rz * sin(angle) * r
+      const y = height(x, z)
+      if (y < seaLevel + 0.13 || (i < 2 && Math.abs(x - a) < 0.88 && z > b - 0.53)) continue
+      const size = (0.36 + 1.06 * rnd()) * min(1, h)
+      shadeGround(x, z, size * 0.42)
+      if (j % 6 === 0) {
+        const bush = spring ? 0xf1a8a0 : fall ? 0xe18e4c : 0x91b76e
+        for (let q = 0; q < 4; q++)
+          add(
+            new T.IcosahedronGeometry(0.13 + 0.09 * rnd(), 1).translate(
+              x + 0.18 * cos(q * 1.6),
+              y + 0.11,
+              z + 0.16 * sin(q * 1.6),
+            ),
+            bush,
+            true,
+          )
+      } else if (pacific) {
+        if (j % 5 === 0) palm({ x, y, z, h: size * 1.38 })
+        else
+          add(
+            new T.IcosahedronGeometry(size * 0.34, 1).translate(x, y, z),
+            [0x93ae64, 0xed8b75, 0x6c9656][j % 3],
+          )
+      } else {
+        const tint = color(pine).lerp(color(0x365d57), rnd() * 0.61)
+        add(new T.CylinderGeometry(0.022, 0.039, size * 0.65, 6).translate(x, y + size * 0.28, z), 0x956650)
+        for (let layer = 0; layer < 3; layer++) {
+          const r = size * (0.26 - layer * 0.049)
+          const shape = new T.ConeGeometry(r, r * 2.38, 10).translate(x, y + size * (0.35 + 0.235 * layer), z)
+          add(shape, tint.clone().multiplyScalar(0.71 + 0.22 * layer), true)
+        }
+      }
+    }
+    if (i > 1) continue
+    const y = height(a, b) + 0.02
+    if (i === 1) {
+      // A solitary lookout shelter across the channel from the cabin.
+      shadeGround(a, b, 0.94)
+      const sides = 8
+      add(new T.CylinderGeometry(0.65, 0.7, 0.19, sides).translate(a, y + 0.032, b), 0xc18b65)
+      for (let n = 0; n < sides; n++) {
+        const angle = (n * PI) / 4
+        box(a + 0.55 * cos(angle), y + 0.38, b + 0.55 * sin(angle), 0.056, 0.61, 0.056, 0xf7dbaa)
+      }
+      add(new T.ConeGeometry(0.79, 0.39, sides).translate(a, y + 0.844, b), winter ? 0xf0f9fd : 0x407d82)
+      add(new T.SphereGeometry(0.062, 9, 7).translate(a, y + 1.05, b), 0xd89b53)
+      for (let k = 0; k < 16; k++) {
+        const z = b + 0.59 + k * 0.144,
+          x = a + 0.46 * sin(0.238 * k)
+        add(new T.CylinderGeometry(0.135, 0.149, 0.072, 9).translate(x, height(x, z) + 0.01, z), 0xe3c79d)
+      }
+      continue
+    }
+    shadeGround(a, b, 0.67)
+    shadeGround(a - 0.3, b + 0.28, 0.38)
+    const cladding = pacific ? 0xffefcb : 0xb8533e
+    const roof = winter ? 0xf1fafb : pacific ? 0xba5639 : 0x4f5e5b
+    box(a, y + 0.13, b, 0.91, 0.63, 0.68, cladding)
+    for (const sign of [-1, 1]) {
+      const g = new T.BoxGeometry(1.04, 0.072, 0.509)
+      g.rotateX(sign * 0.63).translate(a, y + 0.523, b + sign * 0.2)
+      add(g, roof)
+      box(a + 0.264 * sign, y + 0.236, b + 0.35, 0.177, 0.17, 0.042, 0xffefac)
+      box(a + 0.264 * sign, y + 0.236, b + 0.377, 0.018, 0.17, 0.015, 0x906442)
+    }
+    box(a, y + 0.209, b + 0.359, 0.147, 0.36, 0.036, 0x446160)
+    box(a + 0.251, y + 0.626, b - 0.09, 0.132, 0.337, 0.148, 0x995c43)
+    // The pier follows the water level and the bank rather than the roof.
+    const start = b + rz * 0.79
+    for (let k = 0; k < 10; k++) {
+      const z = b + 0.36 + ((start - b - 0.36) * k) / 10
+      const h = height(a, z)
+      if (h > seaLevel + 0.05) box(a, h + 0.012, z, 0.29, 0.056, 0.102, 0xd7bea4)
+    }
+    for (let j = 0; j < 16; j++) {
+      box(a, seaLevel + 0.147, start + j * 0.091, 0.39, 0.052, 0.084, 0xc08a63)
+      if (j % 5 === 0)
+        for (const dir of [-1, 1])
+          box(a + 0.178 * dir, seaLevel - 0.045, start + j * 0.091, 0.051, 0.61, 0.051, 0x785746)
+    }
+  }
+  // Foothill groves below the rise become visible as the sightline drops.
+  for (let i = 0; i < 124; i++) {
+    const a = rnd() * 2 * PI
+    const r = 5.2 + Math.pow(rnd(), 1.45) * 17
+    const cx = cos(a) * (w + r),
+      cz = sin(a) * (d + r)
+    if (Math.abs(cx) < w + 4 && Math.abs(cz) < d + 4) continue
+    for (let k = 0; k < 4; k++) {
+      const x = cx + 1.35 * (rnd() - 0.5),
+        z = cz + 1.35 * (rnd() - 0.5)
+      if (x < -3.4 && Math.abs(z - d - 3.39 + 1.36 * sin(0.26 * (x + 3.85))) < 1.15) continue
+      const y = height(x, z),
+        size = 0.37 + 0.54 * rnd()
+      if (y < seaLevel + 0.6 || x < -w - 2 || z < -d - 2) continue
+      const tint = pacific
+        ? [0x92b078, 0x618663, 0xe88f71]
+        : fall
+          ? [0xb86741, 0xc69450, 0x7d9059]
+          : [0x699264, 0x86a468, 0x4b7e66]
+      shadeGround(x, z, size)
+      if (!pacific && k % 2 === 0) {
+        for (let layer = 0; layer < 4; layer++) {
+          const r = size * (1 - 0.17 * layer)
+          const cone = new T.ConeGeometry(r, 1.62 * r, 11)
+          add(
+            cone.translate(x, y + size * (0.69 + 0.65 * layer), z),
+            color(pine).multiplyScalar(0.66 + 0.18 * layer),
+            true,
+          )
+        }
+      } else {
+        for (let l = 0; l < 4; l++) {
+          const r = size * (l ? 0.63 : 0.82)
+          const v = l * 2.1
+          const center = l ? 0.55 * size : 0
+          const tone = color(tint[(i + k) % 3]).multiplyScalar(l ? 0.87 : 1.26)
+          add(
+            new T.IcosahedronGeometry(r, 1).translate(
+              x + center * cos(v),
+              y + (l ? 0.55 : 1.04) * size,
+              z + center * sin(v),
+            ),
+            tone,
+            true,
+          )
+        }
+      }
+    }
+  }
+  const forest = flush('Foothill groves')
+  forest.renderOrder = -1
   mesh.renderOrder = -2
+  // One moored sloop. Build the hull along its keel, taper both ends and
+  // billow the two sails away from the mast.
+  const hull = new T.SphereGeometry(1, 22, 12)
+  hull.scale(0.69, 0.166, 0.212).translate(0, seaLevel + 0.029, 0)
+  add(hull, 0xb6402f)
+  add(
+    new T.CylinderGeometry(1, 1, 0.045, 22).scale(0.597, 1, 0.186).translate(0, seaLevel + 0.128, 0),
+    0xfff3ce,
+  )
+  box(-0.09, seaLevel + 0.219, 0, 0.335, 0.14, 0.206, 0xf8dbc0)
+  box(-0.09, seaLevel + 0.24, 0.106, 0.223, 0.062, 0.013, 0x386779)
+  box(0.055, seaLevel + 0.76, 0, 0.022, 1.35, 0.018, 0x815748)
+  for (const dir of [-1, 1]) {
+    const sail = new T.PlaneGeometry(1, 1, 9, 11),
+      v = sail.attributes.position
+    for (let j = 0; j < v.count; j++) {
+      const u = v.getX(j) + 0.5,
+        t = v.getY(j) + 0.5
+      const h = dir < 0 ? 1.06 : 0.89
+      v.setXYZ(
+        j,
+        0.052 + dir * (0.03 + (0.024 + 0.51 * (1 - t)) * u),
+        seaLevel + 0.293 + t * h + 0.024 * u,
+        0.14 * sin(PI * u) * (1 - t),
+      )
+    }
+    sail.computeVertexNormals()
+    add(sail, dir < 0 ? 0xfffcde : 0xffb677)
+  }
+  const boat = flush('Moored sloop')
+  boat.renderOrder = -1
   // A cutaway of the storey below is enough to cue the changing floor height.
   box(0, -0.51, 0, 2 * w - 0.16, 1, 2 * d - 0.16, 0x5a6662)
   for (const side of [false, true]) {
@@ -372,12 +679,19 @@ export function headland(scene, plan, season) {
     for (const y of [-0.03, -0.24, -0.81, -0.97]) facade(0, y, 2 * span - 0.09, 0.038, 0.025, 0x9e886e)
   }
   const below = flush('Lower storey')
-  return (enabled, dusk, minutes, level = 0) => {
+  return (enabled, dusk, minutes, level = 0, air, el = 0.51, clock = 0) => {
+    uniforms.horizon.value = horizonAt(el, level)
+    uniforms.clock.value = clock
+    uniforms.aerial.value = T.MathUtils.smoothstep(el, 0.53, 0.96)
+    uniforms.vapour.value = air?.fog ?? 0
+    boat.visible = forest.visible = sea.visible = enabled
     mesh.visible = enabled
     below.visible = enabled && level > 0
     if (!enabled) return
     const rise = 2.87 * (1 - exp(-level * 0.72))
-    mesh.position.y = -rise
+    sea.position.y = forest.position.y = mesh.position.y = -rise
+    boat.position.set(-w - 5.5, -rise + 0.024 * sin(clock * 1.38), -1.7 + 0.32 * sin(clock * 0.25))
+    boat.rotation.y = -0.67 + 0.125 * sin(clock * 0.34)
     below.position.y = -0.225
     below.scale.y = rise || 1
     const t = T.MathUtils.clamp((minutes - 480) / 520, 0, 1),
@@ -387,6 +701,7 @@ export function headland(scene, plan, season) {
       T.MathUtils.smoothstep(minutes, 810, 980),
       0.56 * (1 - T.MathUtils.smoothstep(minutes, 480, 610)),
     )
+    uniforms.transmission.value = (air?.direct ?? 1) * (1 - 0.82 * (air?.shade ?? 0))
     uniforms.dusk.value = dusk
   }
 }
