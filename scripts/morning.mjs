@@ -56,6 +56,16 @@ export function morningOffice(now = Date.now()) {
     events,
     notes,
     metrics,
+    desktop: {
+      threads: [6, 2, 4].map((seat) => ({
+        session: sessions.get(seat),
+        model: 'gpt-5',
+        at: events.findLast((e) => e.seat === seat).at,
+        worktree: fields(seat).worktree,
+        worktreeLabel: fields(seat).worktreeLabel,
+      })),
+      usage: { at: ago(0.5), used: 23, windowMinutes: 10080, resetsAt: now + 172800000 },
+    },
     awaySince: ago(14 * 60),
     simulation: {
       index: -1,

@@ -9,7 +9,7 @@ export const sessionKey = (project, host, id) =>
   isOpaque(project) && ['claude', 'codex'].includes(host) && isIdentifier(id)
     ? digest(project, host, id)
     : undefined
-const isModel = (value) =>
+export const isModel = (value) =>
   typeof value === 'string' &&
   value.length <= 64 &&
   /^(?:claude-(?:opus|sonnet|haiku|fable)(?:-\d+)*(?:\[1m\])?|gpt-\d+(?:\.\d+)?(?:-(?:codex|mini|nano|pro|max|\d+))*|o[134](?:-mini)?|codex-mini-latest)$/.test(

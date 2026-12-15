@@ -11,7 +11,7 @@
 [![GitHub stars](https://img.shields.io/github/stars/jbarnell1/garden-office)](https://github.com/jbarnell1/garden-office/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/jbarnell1/garden-office/prototype%2Fatelier-3d)](https://github.com/jbarnell1/garden-office/commits/prototype/atelier-3d)
 
-**[Explore the office](https://jbarnell1.github.io/garden-office/)** &nbsp; · &nbsp; **[Take the guided tour](https://jbarnell1.github.io/garden-office/#tour)** &nbsp; · &nbsp; [Run it locally](#quick-start)
+**[Explore the office](https://jbarnell1.github.io/garden-office/)** &nbsp; · &nbsp; **[Try a morning return](https://jbarnell1.github.io/garden-office/#morning)** &nbsp; · &nbsp; [Run it locally](#quick-start)
 
 <a href="https://jbarnell1.github.io/garden-office/"><img src="docs/screenshots/hero.webp" alt="Four workers in the 3D garden studio overlooking Cascadia, with a desk visit in progress" width="960"></a>
 
@@ -31,6 +31,7 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 - **Follow a handoff.** See a briefing at a desk or ride the lift to a colleague upstairs. Quick exchanges get a short gesture and a place in the timeline.
 - **Catch up across floors.** [Try a morning return](https://jbarnell1.github.io/garden-office/#morning). Visit the worker with an open approval or follow a short standup, one change at a time.
 - **Bring worktrees together.** Connect individual Git worktrees to one building. Hover or focus a worker to see their ticket, recent activity, reported review stage and how many agents share the checkout.
+- **Return to Codex.** The optional [Codex Desktop reader](docs/CODEX.md) matches recent chats to desks and opens the original conversation on request.
 - **Plan the team.** Try a lead, workers and a reserved review desk. Choose 1–50 desks or let the planner suggest roles and a floor plan from local Git history and recent activity.
 - **Change the view.** Spend a misty morning in Cascadia, a sunny afternoon in San Diego or an autumn evening in New England.
 
@@ -86,7 +87,7 @@ node server.mjs
 
 The public demo has no connection to your machine’s sessions. Its tour uses simulated events in the current tab.
 
-The local viewer listens on `127.0.0.1` at a private address. It reads up to 600 signals from the last 12 hours. The observer keeps activity labels and opaque identifiers. It discards prompts, replies, commands, tool inputs, results and transcript paths. Only the original host can approve a request. Ticket keys, local Claude usage readings and chimes are optional. The 3D planner can optionally remember daily activity categories and peak overlap for 14 days.
+The local viewer listens on `127.0.0.1` at a private address. It reads up to 600 signals from the last 12 hours. The observer keeps activity labels and opaque identifiers. It discards prompts, replies, commands, tool inputs, results and transcript paths. Only the original host can approve a request. Ticket keys, Claude usage readings and chimes are optional. The Codex reader is off by default. Its optional shared limit check can contact OpenAI through Codex. The 3D planner can optionally remember daily activity categories and peak overlap for 14 days.
 
 ## Documentation
 
@@ -97,6 +98,7 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | [Connecting a project](docs/CONNECT.md) | Hook setup, compatibility, retention and removal |
 | [3D terminal shortcuts](docs/RETURN.md) | Returning to a Windows Terminal window or tmux pane |
 | [3D desk notes](docs/STATUS.md) | Reported checks, review stages and voluntary handoffs |
+| [Codex Desktop](docs/CODEX.md) | Recent chats, hook review, shared usage and desktop shortcuts |
 | [Claude Code usage](docs/USAGE.md) | Optional context and shared five-hour limit readings |
 | [Desktop app](docs/DESKTOP.md) | Project selection and the optional Electron shell |
 | [Landscapes](docs/LANDSCAPES.md) | The coastal artwork, weather and lighting |

@@ -65,7 +65,7 @@ Select an agent to see their host, available model information, recent activity,
 
 Go to **Connect a host → Worktrees & tickets** to bring selected [linked checkouts](CONNECT.md#one-office-for-linked-git-worktrees) into this building. Connect each host in its own checkout. Sessions remain independent. When two people share a checkout, their previews show the count. Their profiles link to other occupied desks. Seat numbers may repeat across worktrees, so the desk in the office can differ from the seat a worker uses on its local board.
 
-Hover a character or name, focus a worker with the keyboard or tap a name to preview. Expand **Recent actions** or select **View profile**. Escape closes a preview. Turn on ticket keys to include the current branch’s single matching key. [Claude Code usage](USAGE.md) can add fresh context and shared account readings. Missing information stays hidden.
+Hover a character or name, focus a worker with the keyboard or tap a name to preview. Expand **Recent actions** or select **View profile**. Escape closes a preview. Turn on ticket keys to include the current branch’s single matching key. [Claude Code usage](USAGE.md) can add fresh context and shared account readings. The optional [Codex Desktop reader](CODEX.md) adds a **Codex chats** directory, shared account limits and a shortcut to the original chat. Missing information stays hidden.
 
 ### Return to the office
 

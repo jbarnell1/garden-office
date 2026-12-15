@@ -25,7 +25,7 @@ Read stdin only once. Keep the full JSON out of logs, shell tracing and command-
 - Run the script as the same local user as the office, with the same private `GARDEN_OFFICE_HOME` if set.
 - Use a separate explicit project root for each approved worktree. The helper checks the reported `cwd` against that root after resolving symlinks. Subdirectories count.
 - After Claude reports fresh activity and usage, inspect the worker in **Local sessions**. The office matches the project, Claude Code host and parent session. A seat, name or subagent alone cannot receive a reading.
-- A missing figure can be normal. [Claude Code’s status-line data](https://code.claude.com/docs/en/statusline) can have a null context percentage early in a session. Rate limits depend on the account and which windows the host reports. There is no Codex usage reader in this integration.
+- A missing figure can be normal. [Claude Code’s status-line data](https://code.claude.com/docs/en/statusline) can have a null context percentage early in a session. Rate limits depend on the account and which windows the host reports. For the independent Codex account window, see [Codex Desktop](CODEX.md).
 
 ## What is kept
 

@@ -7,19 +7,30 @@ const percent = (n) => Number.isFinite(n) && n >= 0 && n <= 100
 export function usageText(metrics, now) {
   if (!metrics || !Number.isFinite(metrics.at) || metrics.at > now || now - metrics.at >= 300000) return
   const { contextLeft, used, windowHours, resetsAt } = metrics
+  const minutes = metrics.windowMinutes ?? (Number.isInteger(windowHours) ? windowHours * 60 : 0)
+  const period =
+    minutes % 1440 === 0 ? minutes / 1440 + 'd' : minutes % 60 === 0 ? minutes / 60 + 'h' : minutes + 'm'
   const windowValid =
     percent(used) &&
-    Number.isInteger(windowHours) &&
-    windowHours > 0 &&
+    Number.isInteger(minutes) &&
+    minutes > 0 &&
+    minutes <= 44640 &&
     (resetsAt === undefined || (Number.isFinite(resetsAt) && resetsAt > now))
   const reset =
     windowValid && resetsAt
-      ? new Date(resetsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+      ? new Date(resetsAt).toLocaleString([], {
+          ...(new Date(resetsAt).toDateString() !== new Date(now).toDateString() && {
+            month: 'short',
+            day: 'numeric',
+          }),
+          hour: 'numeric',
+          minute: '2-digit',
+        })
       : ''
   return (
     join(
       percent(contextLeft) && 'Context left ' + Math.round(contextLeft) + '%',
-      windowValid && 'Shared ' + windowHours + 'h limit ' + Math.round(used) + '% used',
+      windowValid && 'Shared ' + period + ' limit ' + Math.round(used) + '% used',
       reset && 'Resets ' + reset,
     ) || undefined
   )

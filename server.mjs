@@ -13,6 +13,7 @@ import { workflowMemory } from './lib/workflow.mjs'
 import { checkIn } from './lib/checkin.mjs'
 import { preferences } from './lib/preferences.mjs'
 import { worktrees } from './lib/worktrees.mjs'
+import { codexReader } from './lib/codex.mjs'
 import { readActivity } from './lib/activity.mjs'
 
 const types = {
@@ -40,7 +41,7 @@ async function jsonBody(req, limit) {
   }
 }
 
-export async function startServer({ projectPath, port = 0, rehearsal } = {}) {
+export async function startServer({ projectPath, port = 0, rehearsal, codex } = {}) {
   const explicit = Boolean(projectPath)
   const root = await realpath(resolve(projectPath || '.'))
   if (!(await stat(root)).isDirectory()) throw new Error('Choose a project folder.')
@@ -57,6 +58,9 @@ export async function startServer({ projectPath, port = 0, rehearsal } = {}) {
   const memory = workflowMemory(local.id)
   const review = checkIn(local.id)
   const connections = worktrees(root, local.id, !!rehearsal)
+  if (codex && (!explicit || rehearsal)) throw new RangeError('Codex requires an explicit local project.')
+  const reader = codex && codexReader(codex, connections)
+  if (reader) local.codex = true
   let summary
   const server = createServer(async (req, res) => {
     const host = '127.0.0.1:' + server.address().port
@@ -107,7 +111,18 @@ export async function startServer({ projectPath, port = 0, rehearsal } = {}) {
       if (file === 'api/worktrees') {
         if (req.method === 'GET') return json(await connections.picker())
         if (!allows('worktrees')) return send(403, 'Denied')
-        return json(await connections.picker(await jsonBody(req, 2048)))
+        const result = await connections.picker(await jsonBody(req, 2048))
+        reader?.reset()
+        return json(result)
+      }
+      if (file === 'api/codex' && reader) {
+        if (!allows('codex')) return send(403, 'Denied')
+        const body = await jsonBody(req, 128)
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return send(400, 'Invalid request')
+        if (!Object.keys(body).length) return json(await reader.snapshot(true))
+        if (!isOpaque(body.session) || Object.keys(body).length !== 1) return send(400, 'Invalid session')
+        const url = await reader.link(body.session)
+        return url ? json({ url }) : send(409, 'Check the original session.')
       }
       if (file === 'api/review') {
         if (!allows('review')) return send(403, 'Denied')
@@ -150,6 +165,7 @@ export async function startServer({ projectPath, port = 0, rehearsal } = {}) {
         return json({ saved: true })
       }
       if (file === 'api/clear' && allows('clear')) {
+        reader?.reset()
         await Promise.all([clearEvents(root), clearUpdates(root), memory.clear(), review.clear()])
         return json({ cleared: true })
       }
@@ -161,7 +177,11 @@ export async function startServer({ projectPath, port = 0, rehearsal } = {}) {
         return json(events)
       }
       if (file === 'api/activity') {
-        const { currentEvents, ...activity } = await readActivity(connections, { usage: !rehearsal })
+        const [{ currentEvents, ...activity }, desktop] = await Promise.all([
+          readActivity(connections, { usage: !rehearsal }),
+          reader?.snapshot(),
+        ])
+        if (desktop) activity.desktop = desktop
         memory.observe(currentEvents).catch(() => {})
         const reviewed = await review.load().catch(() => null)
         return json({ ...activity, reviewed, simulation: rehearsal?.status() })
@@ -206,7 +226,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     return i < 0 ? undefined : process.argv[i + 1]
   }
   const projectPath = flag('--project')
-  const app = await startServer({ projectPath, port: Number(flag('--port') || 4173) })
+  const limits = process.argv.includes('--codex-limits')
+  const codex = process.argv.includes('--codex') || limits ? { binary: flag('--codex'), limits } : undefined
+  const app = await startServer({ projectPath, codex, port: Number(flag('--port') || 4173) })
   console.log(
     '\n  Garden Office  ·  ' +
       (projectPath ? basename(resolve(projectPath)) : 'Example + local viewer') +

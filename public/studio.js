@@ -1,3 +1,4 @@
+import { codexLabel, codexThread, showCodex, prepareChat } from './codex.js'
 import { request } from './api.js'
 import { journal } from './journal.js'
 import { dress, roster } from './roster.js'
@@ -117,7 +118,11 @@ let peek,
   morning = false,
   worktrees = [],
   historyGap = false,
+  desktop,
   metrics = {}
+function usageFor(p) {
+  return codexThread(desktop, p) ? desktop.usage : metrics[p.id]
+}
 let overview = false,
   selectedId = null,
   flight = null,
@@ -208,10 +213,11 @@ function showContext() {
       updates,
       disconnected,
       desktopReturn: project.windows,
+      codexSession: local && project.codex && codexThread(desktop, p)?.session,
       canReturn: returnable.has(p.history?.at(-1)?.session),
       stage: local && story?.stages.get(p.id),
       writable: !project.hosted && writableBoard(p),
-      usage: !disconnected && local && usageText(metrics[p.id], Date.now()),
+      usage: !disconnected && local && usageText(usageFor(p), Date.now()),
     })
   } else {
     panel.replaceChildren()
@@ -575,6 +581,7 @@ function updatePanel() {
       secondary('signals', 'History', 'history'),
       secondary('updates', 'Desk notes', 'messages-square'),
     ]
+    if (local && desktop && !disconnected) tools.push(secondary('codexChats', codexLabel(desktop), 'monitor'))
     if (sessions.length) tools.push(secondary('desks', 'Assign desks', 'layers'))
     if (!project.simulation) tools.push(secondary('connect', 'Connect a host', 'monitor'))
     box.innerHTML = liveReplay
@@ -837,6 +844,8 @@ async function readActivity() {
       awaySince = feed.awaySince
       morning = !!feed.awaySince
     }
+    const desktopChanged = JSON.stringify(desktop) !== JSON.stringify(feed.desktop)
+    desktop = feed.desktop
     const metricsChanged = JSON.stringify(metrics) !== JSON.stringify(feed.metrics ?? {})
     metrics = feed.metrics ?? {}
     const notes = feed.notes ?? []
@@ -845,6 +854,7 @@ async function readActivity() {
     const scopeChanged = JSON.stringify(worktrees) !== JSON.stringify(feed.worktrees ?? [])
     worktrees = feed.worktrees ?? []
     if (scopeChanged) {
+      if (modal.open && $('.codex-target,.codex-list')) modal.close()
       presented.clear()
       connections = []
       pending = []
@@ -866,6 +876,7 @@ async function readActivity() {
       scopeChanged ||
       priorGap !== historyGap ||
       reviewChanged ||
+      desktopChanged ||
       metricsChanged ||
       JSON.stringify(historyLog) !== JSON.stringify(history) ||
       linkChange ||
@@ -952,6 +963,7 @@ async function readActivity() {
       standup = null
       playing = false
       disconnected = true
+      if (modal.open && $('.codex-target,.codex-list')) modal.close()
       connections = []
       pending = []
       rebuild(true)
@@ -1086,7 +1098,9 @@ function draw(wall) {
     if (!$('#state' + i)) return
     const actor = result.actors[i]
     const state = local
-      ? [hosts[pair[i].host], pair[i].model].filter(Boolean).join(' · ') + ' · ' + activity[observedType(pair[i])]
+      ? [hosts[pair[i].host], pair[i].model].filter(Boolean).join(' · ') +
+        ' · ' +
+        activity[observedType(pair[i])]
       : actor.walk > 0.06
         ? 'Walking'
         : actor.reading > 0.1
@@ -1469,6 +1483,20 @@ function handleAction(id) {
     case 'dismiss':
       dismiss()
       break
+    case 'codexChats':
+      if (local && desktop && !disconnected)
+        showCodex({
+          desktop,
+          sheet,
+          demo: !!project.simulation,
+          poll,
+          locate(id) {
+            const spot = locate(id)
+            if (spot)
+              return { ...spot, portrait: engine.castPortraits[floor(spot.level).plan.looks[spot.index]] }
+          },
+        })
+      break
     case 'returnHost':
       returnHost()
       break
@@ -1649,7 +1677,7 @@ function bind() {
         disconnected,
         zone: floor(m.level).plan.zones[m.index],
         stage: local && story?.stages.get(m.p.id),
-        metrics: local && metrics[m.p.id],
+        metrics: local && usageFor(m.p),
         portrait: engine.castPortraits[floor(m.level).plan.looks[m.index]],
       }
     },
@@ -1677,6 +1705,14 @@ function bind() {
     if (data.peer) enter(data.peer)
     if (data.view) showJournal(data.view, false, sourceIds)
     if (data.mark) markSeen(shownEvidence)
+    if (
+      data.chat &&
+      local &&
+      project.codex &&
+      !disconnected &&
+      desktop?.threads?.some((t) => t.session === data.chat)
+    )
+      prepareChat(data.chat, sheet)
     if (data.return) returnHost(data.return)
     if (data.visit) {
       modal.close()

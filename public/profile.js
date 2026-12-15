@@ -171,6 +171,7 @@ export function profile({
   now = Date.now(),
   desktopReturn = false,
   canReturn = false,
+  codexSession,
   stage,
   writable = true,
   usage,
@@ -191,6 +192,7 @@ export function profile({
     : icon('user-round', 30)
   const hostAction = local
     ? `
+    ${codexSession && !disconnected ? `<button class="primary" data-chat="${esc(codexSession)}">${icon('messages-square')} ${p.parent ? 'Parent chat in Codex' : 'Return to Codex'}</button>` : ''}
     ${canReturn === true && !disconnected ? `<button class="primary" data-act="returnHost">${icon('panels-top-left')} ${desktopReturn ? 'Show terminal window' : 'Select tmux pane'}</button>` : ''}
     <small class="p-hint">${disconnected ? 'Check the original conversation for the latest status.' : `Reply and handle approvals in ${esc(host || 'the original app')}.`}</small>`
     : ''

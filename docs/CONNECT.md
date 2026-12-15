@@ -2,6 +2,8 @@
 
 Garden Office is an optional viewer. Continue using Claude Code or Codex where you already work. Each person sets up their own copy. Only the original host can accept your instructions or approvals.
 
+For Codex Desktop, the [optional chat directory](CODEX.md) can match local conversations to workers and check whether project hooks still need review. The steps below work independently.
+
 ## Preview the hooks
 
 Use a trusted checkout and Node 20 or later. From the Garden Office directory, replace the example path with the project you want to watch. Run the command for your host, or both if you use both.

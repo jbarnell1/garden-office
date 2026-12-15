@@ -1,0 +1,78 @@
+.codex-list .chat-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: #f6f2e8;
+  color: var(--quiet);
+  border-radius: 50%;
+}
+.codex-list .portrait {
+  border-radius: 50%;
+  background: var(--soft);
+}
+.codex-list,
+.codex-target,
+.codex-threads {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.codex-list p,
+.codex-target p,
+.codex-target {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.codex-limit,
+.codex-threads article,
+.codex-threads button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.codex-threads article {
+  border-bottom: 1px solid var(--line);
+  padding: 3px 0 12px;
+}
+.codex-threads article > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.codex-threads small {
+  display: block;
+  color: var(--quiet);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.codex-threads button {
+  min-height: 42px;
+  color: var(--green);
+  background: var(--soft);
+  border-radius: 14px;
+  padding: 0 10px;
+  gap: 2px;
+}
+.codex-threads button:hover {
+  background: #d7e6cd;
+}
+.codex-limit,
+.codex-hooks {
+  background: #f6f2e8;
+  padding: 12px;
+  border-radius: 15px;
+}
+.codex-hooks b {
+  display: block;
+  color: var(--ink);
+}
+.codex-limit svg {
+  flex: none;
+}
+.codex-target a.primary {
+  justify-content: center;
+  text-decoration: none;
+  min-height: 44px;
+}

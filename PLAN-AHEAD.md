@@ -15,7 +15,7 @@ When I return to the office, I want to know **who needs me**, **what changed**, 
 
 [Open the morning demo](https://jbarnell1.github.io/garden-office/#morning) or [connect a local checkout](docs/CONNECT.md#one-office-for-linked-git-worktrees). Each session gets a character. Multiple agents can share one worktree and see the same ticket key. Their previews show the count. This keeps the floor plan intact even when work switches branches.
 
-The scenarios below describe design intent. In this build, **History** holds the full timeline. **Recent activity** shows the compact summary. **Check in host** keeps uncertain requests separate from fresh ones. [Reported stages](docs/STATUS.md) come from voluntary desk notes. [Optional usage](docs/USAGE.md) is available for Claude Code. Codex usage, tracker access, remote control and MCP remain outside this release.
+The scenarios below describe design intent. In this build, **History** holds the full timeline. **Recent activity** shows the compact summary. **Check in host** keeps uncertain requests separate from fresh ones. [Reported stages](docs/STATUS.md) come from voluntary desk notes. [Claude Code](docs/USAGE.md) can show context and shared usage. The optional [Codex chat directory](docs/CODEX.md) connects desks to recent conversations and can show an account limit. Per-chat Codex context, tracker access, remote control and MCP remain outside this release.
 
 ## Coming back after lunch
 
