@@ -2,19 +2,33 @@
 
 A local, illustrated office for **Claude Code** and **OpenAI Codex**. See who’s working, follow a subagent back to its parent and find sessions that may need you. Keep prompts and permissions in the apps where you already work.
 
-![Screenshot of the Canopy example at golden hour](docs/garden-office.png)
+**Atelier 3D prototype** · This branch opens a real-time, two-person studio. The [main branch](https://github.com/jbarnell1/garden-office) keeps the illustrated release.
+
+![Maya and Theo reviewing a plan in the winter studio](docs/atelier-preview.png)
 
 ## Take a tour
 
 Use Node.js 20 or newer. The browser edition has no runtime packages to install.
 
 ```sh
-git clone https://github.com/jbarnell1/garden-office.git
+git clone --branch prototype/atelier-3d https://github.com/jbarnell1/garden-office.git
 cd garden-office
 node server.mjs
 ```
 
-Open the private address printed in your terminal. A new checkout opens **Canopy**, a fictional project with six characters. The example needs no credentials or model calls. Stop the viewer with Ctrl+C. Use `--port 0` to request a free port if 4173 is busy.
+Open the private address printed in your terminal. The example opens **Canopy**, a fictional project with Maya and Theo. The studio needs WebGL 2. Use the **Classic office** link if your browser cannot render 3D. The example needs no credentials or model calls. Stop the viewer with Ctrl+C. Use `--port 0` to request a free port if 4173 is busy.
+
+1. Choose **Peer review** and turn on **Follow the scene** using the focus icon next to the zoom controls. The camera moves closer as the pair meet, then pulls back. Click a name tag to stay with one person instead.
+2. Drag to orbit, Shift-drag to pan, scroll or pinch to zoom, and press Escape to reset. With the canvas focused, use the arrow keys and + or −.
+3. Play **Desk visit** or **Coffee break**. Pause, scrub the timeline, skip to the next part or compare motions at half speed.
+4. Open **Layout** to resize the floor, shift Maya’s desk, or remove the central planter or glass study. Applying changes recalculates routes and restarts the scene. The room has a fixed two-seat layout with adjustable dimensions. Generated 3D floors are future work.
+5. Select the clock to change the light and the scenery outside. Auto follows the local calendar in the northern hemisphere. The motion menu controls weather particles, name tags, looping and camera easing.
+
+## Classic office
+
+Use the link at the top right for all six example characters, planning, multiple floors, standups and connection settings.
+
+![Classic Canopy office at golden hour](docs/garden-office.png)
 
 1. Select **Elias** under **Needs you**. Try one of the example answers. The camera follows the selected worker. Press Escape to return.
 2. Select **Theo** to see his handoff with Maya. Pan by dragging the floor and zoom with the wheel or the controls.
@@ -30,7 +44,11 @@ From the Garden Office checkout, specify a folder on your computer.
 node server.mjs --project "/path/to/your/project"
 ```
 
-Choose **Connect sessions** to review the proposed background hooks. Follow [the connection guide](docs/CONNECT.md) to merge them with existing settings, verify support, or remove them. The viewer does not modify those files. Use one instance per project or the [optional Electron desktop shell](docs/DESKTOP.md) to switch folders. Each coworker runs an independent copy.
+Open **Classic office** and choose **Connect sessions** to review the proposed background hooks. Follow [the connection guide](docs/CONNECT.md) to merge them with existing settings, verify support, or remove them. The viewer does not modify those files. Use one instance per project or the [optional Electron desktop shell](docs/DESKTOP.md) to switch folders. Each coworker runs an independent copy.
+
+In **Local sessions**, choose an observed session for each of the two desks. The 3D cast represents the selected seats. The viewer displays host activity and model names when available. **Illustrate parent link** appears only when the selected sessions have a reported parent–child relationship. It plays a staged visit. The viewer has no transcript or knowledge of the conversation. **Return to live view** restores current activity.
+
+The following features are in the classic office.
 
 | Feature | What to expect |
 | --- | --- |
@@ -54,12 +72,22 @@ These are estimates. Git history misses work outside version control and cannot 
 
 - The viewer serves local assets on `127.0.0.1` under a random launch path. Keep the URL private. Do not publish the server through a tunnel.
 - Hooks receive host event payloads locally. They retain only allowed activity fields. They do not save prompt text, terminal commands, transcript paths, tool inputs or results. The UI requests up to 600 recent events within a 12-hour window. Old files are pruned on subsequent reads or writes.
-- Event data and studio preferences live in `~/.garden-office` by default. Set `GARDEN_OFFICE_HOME` consistently in both the viewer and the host to change it. **Settings → Clear local activity** clears that project’s observer logs. Character choices remain in the studios directory.
+- 3D layout, light and playback preferences use browser local storage per project and origin. A new port or private desktop session starts with defaults.
+- Event data and classic studio preferences live in `~/.garden-office` by default. Set `GARDEN_OFFICE_HOME` consistently in both the viewer and the host to change it. **Settings → Clear local activity** clears that project’s observer logs. Character choices remain in the studios directory.
 - [Connection and removal instructions](docs/CONNECT.md) cover setup and limitations. [Design notes](PLAN.md) describe the boundaries and future work.
 
 ## Development
 
 Run `node --test` with Node and Git available. Tests use disposable projects. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md). For macOS materials and a native project picker, see [Desktop](docs/DESKTOP.md).
+
+The studio renders locally using [Three.js](docs/THREE-LICENSE.txt). To reproduce the checked-in browser modules from the repository root, run the following optional build steps.
+
+```sh
+npm install --no-save --package-lock=false --ignore-scripts three@0.180.0 esbuild@0.25.10
+node scripts/vendor-three.mjs
+```
+
+The floor plan and walking paths live in [blocking.js](public/blocking.js). [scene.js](public/scene.js) handles lighting, camera and playback. The room, furnishings, plants and articulated characters are built from geometry in the repository. The 3D tests cover all 8,736 layout and scene combinations for route clearance against static obstacles.
 
 ## License and art
 

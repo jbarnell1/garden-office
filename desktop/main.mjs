@@ -108,7 +108,10 @@ async function openProject(projectPath) {
     })
     const page = win.webContents
     page.setWindowOpenHandler(() => ({ action: 'deny' }))
-    page.on('will-navigate', (event) => event.preventDefault())
+    page.on('will-navigate', (event, target) => {
+      const pages = ['index.html', 'studio.html', ''].map((name) => server.url + name)
+      if (!pages.includes(target)) event.preventDefault()
+    })
     page.on('will-redirect', (event) => event.preventDefault())
     page.on('will-attach-webview', (event) => event.preventDefault())
     page.on('did-finish-load', () => {

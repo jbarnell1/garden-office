@@ -1548,3 +1548,8 @@ button.tag {
 .tag:not(.proposed):after {
   display: block;
 }
+.studio-link {color:var(--pine);text-decoration:none;font-weight:650;font-size:14px;white-space:nowrap;padding:8px 7px;border-radius:12px}
+.studio-link:hover{background:var(--wash)}
+@media(max-width:1020px){#project span{max-width:64px}.studio-link{padding:3px;font-size:12px}}
+@media(max-width:455px){#project{max-width:48px}.actions{gap:0}.actions button{width:30px}.brand{font-size:16px}}
+@media(max-width:368px){.brand img{display:none}}

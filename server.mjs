@@ -90,7 +90,7 @@ export async function startServer({ projectPath, port = 0 } = {}) {
         const size = params.get('size') || 'auto'
         return json({ ...recommend(data, size === 'auto' ? 'auto' : Number(size)), summary: data })
       }
-      const name = file || 'index.html'
+      const name = file || 'studio.html'
       const type = types[extname(name)]
       if (!/^(assets\/)?[\w-]+\.[a-z0-9]+$/.test(name) || !type) return send(404, 'Missing')
       return send(200, await readFile(new URL('./public/' + name, import.meta.url)), type)

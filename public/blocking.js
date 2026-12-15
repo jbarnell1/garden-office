@@ -1,0 +1,254 @@
+// All dimensions in metres, positions in floor (x,z) coordinates. +Z is forward.
+export const mix = (a, b, t) => a + (b - a) * t
+export const ramp = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)))
+export const ease = (t) => t * t * (3 - 2 * t)
+export const smooth = (t, a, b) => ease(ramp(t, a, b))
+export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+const between = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)]
+export const bearing = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1])
+export const turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t
+
+export function floorPlan({ width = 10, depth = 7.6, deskShift = 0, garden = true, glass = true } = {}) {
+  const w = width / 2,
+    d = depth / 2
+  const seats = [
+    [-w + 2.76 + deskShift, d - 2.66],
+    [w - 2.35, -d + 1.72],
+  ]
+  const desks = seats.map(([x, z]) => [x, z + 0.7])
+  const cafe = [-w + 0.39, 0.42],
+    coffee = [-w + 1.12, 0.48]
+  const table = [w - 2.15, d - 1.76]
+  const stools = [-1, 1].map((s) => [table[0] + s * 0.97, table[1]])
+  const visitor = [seats[1][0] - 0.99, seats[1][1] - 0.03]
+  const bed = [0, 0.79],
+    study = { x: w - 4.08, z: -d + 3.37 }
+  const blocks = []
+  function box(name, x, z, W, D) {
+    blocks.push({ name, x, z, w: W / 2, d: D / 2 })
+  }
+  for (const [i, [x, z]] of desks.entries()) box('desk' + i, x, z, 1.72, 0.8)
+  box('cafe', ...cafe, 0.65, 2.45)
+  if (garden) box('planter', ...bed, 1.48, 1.54)
+  if (glass) {
+    box('left back', study.x, -d + 0.47, 0.07, 0.94)
+    box('left front', study.x, -d + 2.92, 0.07, 0.9)
+    box('fixed front', study.x + 1.35, study.z, 2.7, 0.07)
+  }
+  box('meeting table', ...table, 1.38, 1.16)
+  box('shelves', -w + 0.21, -d + 1.2, 0.42, 2.4)
+  box('console', 0, -d + 0.25, 2.22, 0.5)
+  box('book palm', -w + 0.72, d - 0.66, 0.65, 0.65)
+  box('back palm', w - 0.6, -d + 0.63, 0.6, 0.6)
+  box('low garden', 0.24, d - 0.29, 1.92, 0.56)
+  return {
+    width,
+    depth,
+    desks,
+    seats,
+    cafe,
+    coffee,
+    table,
+    stools,
+    visitor,
+    bed,
+    garden,
+    glass,
+    study,
+    blocks,
+  }
+}
+
+// Segment against inflated AABBs, including oblique corners. Used for both
+// route planning and regression tests. No DOM or rendering dependencies.
+export function clear(a, b, boxes, r = 0.255) {
+  for (const { x, z, w, d } of boxes) {
+    let near = 0,
+      far = 1
+    for (const [axis, mid, half] of [
+      [0, x, w + r],
+      [1, z, d + r],
+    ]) {
+      const v = b[axis] - a[axis]
+      if (Math.abs(v) < 1e-8) {
+        if (Math.abs(a[axis] - mid) > half) {
+          near = 2
+          break
+        }
+      } else {
+        const lo = (mid - half - a[axis]) / v,
+          hi = (mid + half - a[axis]) / v
+        near = Math.max(near, Math.min(lo, hi))
+        far = Math.min(far, Math.max(lo, hi))
+      }
+    }
+    if (near <= far) return false
+  }
+  return true
+}
+
+// A visibility graph is small enough to rebuild for every furniture edit.
+export function route(plan, from, to, obstacles = []) {
+  const boxes = [...plan.blocks, ...obstacles]
+  let points = [from, to]
+  for (const { x, z, w, d } of boxes)
+    for (const i of [-1, 1])
+      for (const j of [-1, 1]) {
+        const corner = [x + i * (w + 0.33), z + j * (d + 0.33)]
+        if (
+          Math.abs(corner[0]) < plan.width / 2 - 0.27 &&
+          Math.abs(corner[1]) < plan.depth / 2 - 0.27 &&
+          clear(corner, corner, boxes)
+        )
+          points.push(corner)
+      }
+  const costs = points.map(() => Infinity),
+    prev = [],
+    seen = new Set()
+  costs[0] = 0
+  while (true) {
+    let a = -1
+    for (let i = 0; i < points.length; i++) if (!seen.has(i) && costs[i] < (costs[a] ?? Infinity)) a = i
+    if (a < 0) throw Error('No safe aisle to this station')
+    if (a === 1) break
+    seen.add(a)
+    for (let b = 0; b < points.length; b++) {
+      if (seen.has(b)) continue
+      const cost = costs[a] + dist(points[a], points[b])
+      if (cost < costs[b] && clear(points[a], points[b], boxes)) {
+        costs[b] = cost
+        prev[b] = a
+      }
+    }
+  }
+  const path = []
+  for (let n = 1; n != null; n = prev[n]) path.unshift(points[n])
+  const rounded = [from]
+  for (let i = 1; i < path.length - 1; i++) {
+    const a = path[i - 1],
+      b = path[i],
+      c = path[i + 1]
+    const rad = Math.min(0.24, dist(a, b) * 0.38, dist(b, c) * 0.38)
+    const p = between(b, a, rad / dist(a, b)),
+      q = between(b, c, rad / dist(b, c))
+    const arc = Array.from({ length: 9 }, (_, i) => {
+      const f = i / 8
+      return between(between(p, b, f), between(b, q, f), f)
+    })
+    if (arc.every((v, i) => !i || clear(arc[i - 1], v, boxes))) rounded.push(...arc)
+    else rounded.push(b)
+  }
+  rounded.push(to)
+  const lengths = [0]
+  for (let i = 1; i < rounded.length; i++) lengths.push(lengths.at(-1) + dist(rounded[i - 1], rounded[i]))
+  const length = lengths.at(-1)
+  function at(s) {
+    if (s <= 0) return from
+    if (s >= length) return to
+    const k = lengths.findIndex((n) => n >= s)
+    return between(rounded[k - 1], rounded[k], (s - lengths[k - 1]) / (lengths[k] - lengths[k - 1]))
+  }
+  return { length, points: rounded, at }
+}
+function seatBlock([x, z], i) {
+  return { name: 'chair' + i, x, z, w: 0.27, d: 0.27 }
+}
+function journey(plan, index, kind) {
+  const from = plan.seats[index],
+    dest = kind === 'review' ? plan.stools[index] : kind === 'coffee' ? plan.coffee : plan.visitor
+  const chairs = plan.seats.map(([x, z], i) => seatBlock([x, z - 0.68], i))
+  const other = 1 - index
+  chairs.push(seatBlock(plan.stools[other], other + 2))
+  if (kind !== 'review') chairs.push(seatBlock(plan.stools[index], index + 2))
+  else {
+    const [sx, sz] = dest
+    chairs.push(seatBlock([sx + (index ? 1 : -1) * 0.62, sz], index + 2))
+  }
+  const path = route(plan, from, dest, chairs)
+  const target = kind === 'review' ? plan.table : kind === 'coffee' ? plan.cafe : plan.seats[1]
+  return { ...path, dest, yaw: bearing(dest, target), duration: path.length / 1.14 + 0.36 }
+}
+export function sequence(plan, kind = 'visit') {
+  const meeting = kind === 'review'
+  const routes = [journey(plan, 0, kind), meeting ? journey(plan, 1, kind) : null]
+  const begin = 2.45
+  const reach = begin + Math.max(...routes.filter(Boolean).map((r) => r.duration))
+  const gather = reach + (meeting ? 1.65 : 0.45)
+  const depart = gather + (kind === 'coffee' ? 3.9 : 6.4)
+  const home = depart + (meeting ? 1.65 : 0.45)
+  const finish = home + reach - begin
+  const duration = finish + 3.4
+  const chapters = [0, begin - 1.75, gather, depart, duration - 1.85]
+  function sample(t) {
+    const chatting = smooth(t, gather - 0.35, gather + 0.4) * (1 - smooth(t, depart - 0.45, depart))
+    const stage = chapters.filter((n) => t >= n).length - 1
+    const actors = routes.map((r, i) => {
+      const origin = plan.seats[i]
+      const second = smooth(t, gather + 2.6, gather + 3.2)
+      const talk = kind === 'coffee' ? 0 : chatting * (i === 0 ? 1 - second : second)
+      const listen = kind === 'coffee' ? 0 : chatting - talk
+      const base = {
+        time: t,
+        walk: 0,
+        stride: 0,
+        sit: 1,
+        talk,
+        listen,
+        type: 0,
+        wave: 0,
+        coffee: 0,
+        look: 0,
+        position: origin,
+        yaw: 0,
+        chair: origin,
+        swivel: 0,
+        meetingSlide: 0,
+      }
+      if (!r) {
+        const swivel =
+          kind === 'visit' ? smooth(t, reach - 1.3, reach + 0.24) - smooth(t, home, home + 1.1) : 0
+        return {
+          ...base,
+          type: 1 - swivel,
+          swivel: -1.28 * swivel,
+          yaw: -1.28 * swivel,
+          look: -0.28 * swivel,
+        }
+      }
+      const back = t > (gather + depart) / 2
+      const clock = back ? begin + finish - t : t
+      const u = clock - begin
+      const onway = ramp(u, 0, r.duration)
+      const elapsed = Math.max(0, Math.min(r.duration, u))
+      const accel = (s) => (s < 0.36 ? (s * s) / 0.72 : s - 0.18)
+      const s = onway < 0.5 ? accel(elapsed) * 1.14 : r.length - accel(r.duration - elapsed) * 1.14
+      const walk = smooth(u, -0.08, 0.31) * (1 - smooth(u, r.duration - 0.31, r.duration + 0.08))
+      const sit = 1 - smooth(clock, 1.05, 2.05)
+      const slide = smooth(clock, 0.74, 1.34)
+      const homeShift = 0.29 * slide * sit
+      const meetSit = meeting ? smooth(u, r.duration + 0.42, r.duration + 1.48) : 0
+      const meetSlide = meeting ? 1 - smooth(u, r.duration + 0.86, r.duration + 1.62) : 0
+      const [x, z] = r.at(s)
+      const dir = bearing(r.at(s - 0.34), r.at(s + 0.34)) + (back ? Math.PI : 0)
+      const yaw = turn(
+        turn(0, dir, smooth(u, -0.44, 0.12)),
+        r.yaw,
+        smooth(u, r.duration - 0.11, r.duration + 0.42),
+      )
+      return {
+        ...base,
+        position: [x + (i ? 1 : -1) * meetSlide * meetSit * 0.26, z - homeShift],
+        yaw,
+        chair: [origin[0], origin[1] - 0.68 * slide + 0.39 * slide * sit],
+        sit: sit + meetSit,
+        type: 1 - smooth(clock, 0.55, 1),
+        walk,
+        stride: ((back ? r.length - s : s) * 2 * Math.PI) / 1.28,
+        meetingSlide: meetSlide,
+        coffee: kind === 'coffee' ? chatting : 0,
+      }
+    })
+    return { actors, stage }
+  }
+  return { duration, chapters, kind, routes, sample }
+}

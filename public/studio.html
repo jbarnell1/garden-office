@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Garden Office · Atelier</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="studio.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./"><img width="34" src="mark.svg" alt="" />Garden Office</a
+      ><span class="divider"></span><span class="projectName" id="projectTitle">Canopy</span>
+      <a class="classic" href="index.html"
+        ><span data-i="panels-top-left"></span><span>Classic office</span><span data-i="arrow-up-right"></span
+      ></a>
+    </header>
+    <main>
+      <section class="location" aria-label="3D studio">
+        <div class="top">
+          <button id="edit" class="pill">
+            <span data-i="layers"></span><span>Layout</span><span data-i="chevron-down"></span>
+          </button>
+          <button id="light" class="pill" aria-label="Light and seasons">
+            <span id="sun"></span><b id="clock"></b><i></i><span id="season"></span
+            ><span data-i="chevron-down"></span>
+          </button>
+        </div>
+        <div id="stage">
+          <canvas
+            id="scene"
+            tabindex="0"
+            aria-label="Office model. Drag to rotate, shift and drag to pan. Arrow keys rotate. Plus and minus zoom. Escape resets the camera."
+          ></canvas>
+          <div id="labels">
+            <button class="label" data-person="0" hidden></button
+            ><button class="label" data-person="1" hidden></button>
+          </div>
+        </div>
+        <div class="under">
+          <span class="hint">Drag to rotate <span>·</span> Shift + drag to pan</span>
+          <div class="pill tools">
+            <button data-act="out" aria-label="Zoom out" data-i="minus"></button>
+            <button data-act="reset" id="percent" title="Reset camera">100%</button>
+            <button data-act="in" aria-label="Zoom in" data-i="plus"></button>
+            <i></i
+            ><button
+              data-act="director"
+              title="Follow the scene"
+              aria-label="Follow the scene"
+              aria-pressed="false"
+              data-i="focus"
+            ></button
+            ><button data-act="reset" aria-label="Fit studio" data-i="scan"></button>
+            <button data-act="tags" aria-label="Toggle labels" data-i="eye"></button>
+          </div>
+        </div>
+        <div id="loading">
+          <img src="mark.svg" width="38" alt="" />
+          <p>Opening the atelier…</p>
+        </div>
+      </section>
+      <aside>
+        <div class="intro">
+          <div>
+            <div class="eyebrow">Floor <span id="floor">01</span></div>
+            <h1>Garden studio</h1>
+          </div>
+          <button
+            id="more"
+            title="Motion and display"
+            aria-label="Motion and display"
+            data-i="settings-2"
+          ></button>
+        </div>
+        <div class="choices">
+          <button id="example">Example</button><button id="local">Local sessions</button>
+        </div>
+        <section id="people"></section>
+        <section id="stories">
+          <h2>Watch a moment</h2>
+          <div id="clips"></div>
+        </section>
+        <section id="observations" hidden></section>
+        <footer id="player">
+          <div class="between"><span id="phase"></span><span id="timer"></span></div>
+          <input type="range" min="0" max="1000" step="1" id="timeline" aria-label="Moment timeline" />
+          <div class="playback">
+            <button data-act="replay" data-i="rotate-ccw" aria-label="Replay moment" title="Replay"></button>
+            <button id="play" data-act="play" aria-label="Play"></button>
+            <button data-act="next" data-i="skip-forward" title="Next beat" aria-label="Next beat"></button>
+            <button id="speed" data-act="speed" title="Playback speed">1×</button>
+          </div>
+        </footer>
+      </aside>
+    </main>
+    <dialog id="sheet">
+      <div class="modalHead">
+        <h1 id="heading"></h1>
+        <button data-act="close" aria-label="Close" data-i="x"></button>
+      </div>
+      <div id="contents"></div>
+    </dialog>
+    <script type="module" src="studio.js"></script>
+  </body>
+</html>
