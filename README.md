@@ -11,7 +11,7 @@
 [![GitHub stars](https://img.shields.io/github/stars/jbarnell1/garden-office)](https://github.com/jbarnell1/garden-office/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/jbarnell1/garden-office)](https://github.com/jbarnell1/garden-office/commits/main)
 
-**[Explore the office](https://jbarnell1.github.io/garden-office/)** &nbsp; · &nbsp; **[Take the guided tour](https://jbarnell1.github.io/garden-office/#tour)** &nbsp; · &nbsp; [Run it locally](#quick-start)
+**[Explore the office](https://jbarnell1.github.io/garden-office/)** &nbsp; · &nbsp; **[Try a morning return](https://jbarnell1.github.io/garden-office/#morning)** &nbsp; · &nbsp; [Run it locally](#quick-start)
 
 <a href="https://jbarnell1.github.io/garden-office/"><img src="docs/screenshots/hero.webp" alt="Four workers in the 3D garden studio overlooking Cascadia, with a desk visit in progress" width="960"></a>
 
@@ -29,8 +29,10 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 
 - **Find the person who needs you.** Pick an amber window to fly to that desk. The profile shows the host, model when available and recent activity.
 - **Follow a handoff.** See a briefing at a desk or ride the lift to a colleague upstairs. Quick exchanges get a short gesture and a place in the timeline.
-- **Catch up across floors.** Open *While you were away* to find requests and review finished subagents, even after their desks change hands.
-- **Plan the team.** Choose 1–50 desks or let the planner suggest roles and a floor plan from local Git history and recent activity.
+- **Catch up across floors.** [Try a morning return](https://jbarnell1.github.io/garden-office/#morning). Visit the worker with an open approval or follow a short standup, one change at a time.
+- **Bring worktrees together.** Connect individual Git worktrees to one building. Hover or focus a worker to see their ticket, recent activity, reported review stage and how many agents share the checkout.
+- **Return to Codex.** The optional [Codex Desktop reader](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CODEX.md) matches recent chats to desks and opens the original conversation on request.
+- **Plan the team.** Try a lead, workers and a reserved review desk. Choose 1–50 desks or let the planner suggest roles and a floor plan from local Git history and recent activity.
 - **Change the view.** Spend a misty morning in Cascadia, a sunny afternoon in San Diego or an autumn evening in New England.
 
 <p align="center">
@@ -62,7 +64,7 @@ From the Garden Office checkout, point the viewer at a project on the same compu
 node server.mjs --project "/path/to/your/project"
 ```
 
-In the 3D studio, choose **Local sessions → Connect a host**. In the classic office, choose **Connect sessions**. Follow the [connection guide](docs/CONNECT.md) to review the hooks and merge them into your project settings. Start a new session in your usual app to check delivery. Each coworker runs their own copy.
+In the 3D studio, choose **Local sessions → Connect a host**. In the classic office, choose **Connect sessions**. Follow the [connection guide](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CONNECT.md) to review the hooks and merge them into your project settings. Start a new session in your usual app to check delivery. Each coworker runs their own copy.
 
 ### Classic office
 
@@ -85,17 +87,21 @@ node server.mjs
 
 The public demo has no connection to your machine’s sessions. Its tour uses simulated events in the current tab.
 
-The local viewer listens on `127.0.0.1` at a private address. It reads up to 600 signals from the last 12 hours. The observer keeps activity labels and opaque identifiers. It discards prompts, replies, commands, tool inputs, results and transcript paths. Only the original host can approve a request. The 3D planner can optionally remember daily activity categories and peak overlap for 14 days.
+The local viewer listens on `127.0.0.1` at a private address. It reads up to 600 signals from the last 12 hours. The observer keeps activity labels and opaque identifiers. It discards prompts, replies, commands, tool inputs, results and transcript paths. Only the original host can approve a request. Ticket keys, Claude usage readings and chimes are optional. The Codex reader is off by default. Its optional shared limit check can contact OpenAI through Codex. The 3D planner can optionally remember daily activity categories and peak overlap for 14 days.
 
 ## Documentation
 
 | Guide | What it covers |
 | --- | --- |
-| [Office tour](docs/GUIDE.md) | Controls, lighting, standups and team planning on this branch |
-| [Connecting a project](docs/CONNECT.md) | Hook setup, compatibility, retention and removal |
+| [Classic guide](docs/GUIDE.md) | The illustrated office on this branch |
+| [Office tour](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/GUIDE.md) | Controls, lighting, standups and team planning in the 3D preview |
+| [Plan ahead](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/PLAN-AHEAD.md) | Working draft for return standups, character details and host integrations |
+| [Connecting a project](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CONNECT.md) | Hook setup, compatibility, retention and removal |
 | [3D terminal shortcuts](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/RETURN.md) | Returning to a Windows Terminal window or tmux pane |
-| [3D desk notes](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/STATUS.md) | Voluntary local updates and handoffs |
-| [Desktop app](docs/DESKTOP.md) | Project selection and the optional Electron shell |
+| [3D desk notes](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/STATUS.md) | Reported checks, review stages and voluntary handoffs |
+| [Codex Desktop](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CODEX.md) | Recent chats, hook review, shared usage and desktop shortcuts |
+| [Claude Code usage](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/USAGE.md) | Optional context and shared five-hour limit readings |
+| [Desktop app](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/DESKTOP.md) | Project selection and the optional Electron shell |
 | [Landscapes](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/LANDSCAPES.md) | The coastal artwork, weather and lighting |
 
 ## Development
