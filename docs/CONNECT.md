@@ -42,6 +42,15 @@ The 3D studio starts with the folder you opened. To see workers from other check
 
 The picker saves opaque checkout identifiers and the ticket preference under `~/.garden-office/worktrees/` or the configured Garden Office home. Branch names, worktree paths and ticket keys stay out of the saved selection and observer log. The activity view uses numbered labels for linked worktrees. Uncheck and save to remove a checkout, even if it has moved or vanished. Its own hooks and local history remain in place. Remove the original hooks to stop collection there.
 
+### On-demand checkout changes
+
+The [Changes card](GUIDE.md#compare-checkouts) requires an explicit project at a trusted Git checkout root. The viewer runs local [Git status](https://git-scm.com/docs/git-status) only on request, with optional index writes and filesystem monitoring disabled for the command. Use trusted repositories and Git configurations, since Git can run configured clean filters when checking files. The office does not request a diff, stage files or fetch missing objects.
+
+- A snapshot covers the entire checkout. Untracked files count individually. Ignored files and submodule contents are excluded. Rename detection is off, so a move can contribute an old and a new path.
+- **Compare** reads the two selected checkouts. It counts exact relative path matches among changed tracked files, including staged additions, deletions and unmerged entries. Untracked files stay out of the comparison. Committed differences between branches are outside this view.
+- Git returns pathnames to the local server. The server discards them after computing counts. Only numbers and a timestamp reach the browser. No result is stored in the journal, preferences or activity feed.
+- A failed, oversized or timed-out scan reports an unavailable snapshot. A comparison is a pair of observations. Changes during the scan can affect the result. Refresh after large edits complete.
+
 ## What you can see
 
 - Events can start partway through an existing conversation. A child gets a separate identity when the host includes its agent ID. Some clients omit child IDs or model names. An unknown model remains undisclosed.

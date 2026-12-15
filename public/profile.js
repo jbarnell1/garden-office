@@ -179,6 +179,7 @@ export function profile({
   desktopReturn = false,
   canReturn = false,
   codexSession,
+  canInspectGit = false,
   stage,
   writable = true,
   usage,
@@ -197,6 +198,8 @@ export function profile({
   const face = /^data:image\/(?:png|webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(portrait)
     ? `<img alt="" width="66" height="66" src="${portrait}">`
     : icon('user-round', 30)
+  const tree = [p.ticket, p.worktreeLabel].filter(Boolean).join(' · ')
+  const changes = local && canInspectGit && !disconnected
   const hostAction = local
     ? `
     ${codexSession && !disconnected ? `<button class="primary" data-chat="${esc(codexSession)}">${icon('messages-square')} ${p.parent ? 'Parent chat in Codex' : 'Return to Codex'}</button>` : ''}
@@ -213,7 +216,7 @@ export function profile({
     </div>
     <div class="p-source">${icon('monitor')}<span>${esc(host || 'Host unavailable')} · ${esc(model || 'Model unavailable')}</span>
     ${story ? '<em>Fictional</em>' : ''}</div>
-    ${local && (p.ticket || p.worktreeLabel) ? `<div class="p-source">${icon('git-branch', 15)}<span>${esc([p.ticket, p.worktreeLabel].filter(Boolean).join(' · '))}</span></div>` : ''}
+    ${local && (tree || changes) ? `<div class="p-source">${icon('git-branch', 15)}<span>${esc(tree || 'Current worktree')}</span>${changes ? '<button class="change-link" data-act="changes" aria-haspopup="dialog">Changes</button>' : ''}</div>` : ''}
     <section class="p-activity">
     <div class="p-state${local && (disconnected || ['end', 'stale', 'idle'].includes(p.type)) ? ' quiet' : local && ['waiting', 'error'].includes(p.type) ? ' alert' : ''}">
       <b>${esc(state)}</b>${local ? stamp(p.at, now) : ''}</div>

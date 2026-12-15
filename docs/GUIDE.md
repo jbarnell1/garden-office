@@ -71,6 +71,16 @@ In **Building**, hover a window, focus a directory entry or tap a name. The sele
 
 ![Ivy’s preview links to Finn upstairs without hiding his open request](screenshots/linked-desks.webp)
 
+### Compare checkouts
+
+Select a worker in **Local sessions** and choose **Changes** beside their checkout. Garden Office asks [Git for status](https://git-scm.com/docs/git-status) on demand. The card counts staged, unstaged, untracked and unmerged paths across the whole checkout. A staged file with additional edits counts once. The timestamp tells you when the snapshot was taken. Use **Refresh** for a new reading.
+
+If you connected another worktree, choose it from the list and select **Compare**. This reads both checkouts and counts matching tracked paths with local changes. Two workers can touch different parts of a shared file. Only Git’s unmerged state is labeled as such. The comparison cannot tell who made an edit or predict whether a merge will succeed.
+
+Try the [morning demo](https://jbarnell1.github.io/garden-office/#morning). Select **Finn needs approval → Changes → Compare** to see two paths shared with Worktree 1. Choose Worktree 2 to try a clean comparison. All counts in the demo are fictional.
+
+![A Git status summary with a comparison of two connected worktrees](screenshots/changes.webp)
+
 ### Return to the office
 
 [Try a fictional morning](https://jbarnell1.github.io/garden-office/#morning). Finn is waiting upstairs. The small button beside his request opens the morning check. Choose **Standup** to hear from the team through short captions. The demo runs in your browser and has no access to local sessions.

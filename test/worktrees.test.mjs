@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, mkdir, readFile, readdir, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { startServer } from '../server.mjs'
+import { countStatus } from '../lib/changes.mjs'
+import { changeSummary } from '../public/changes.js'
 import { ticketKey, worktrees } from '../lib/worktrees.mjs'
 import { officeEvents, readActivity } from '../lib/activity.mjs'
 import { digest, isOpaque } from '../observer/events.mjs'
@@ -275,4 +277,77 @@ test('missing selections can be revoked, and nested project viewers cannot expan
   await open(child)
   assert.equal((await read('worktrees')).git, false)
   assert.equal((await post('worktrees', { ids: [id], tickets: true })).status, 400)
+  assert.equal((await read('project')).git, undefined)
+  assert.notEqual((await post('changes', { tree: null })).status, 200)
+})
+
+test('Git status counts each path once including an unmerged index and unusual path bytes', () => {
+  const paths = new Set()
+  const counts = countStatus(
+    ' M file with spaces\0MM line\nbreak\0?? new\0UU conflict\0T  type\0A  \xff\0A  \xfe\0',
+    paths,
+  )
+  assert.deepEqual(counts, { staged: 3, unstaged: 1, both: 1, untracked: 1, conflicts: 1 })
+  assert.equal(paths.size, 6)
+  assert.ok(!paths.has('new'))
+  for (const malformed of [' M partial', 'R  unexpected\0old\0', '?? \0', 'UU?bad\0'])
+    assert.throws(() => countStatus(malformed))
+  const html = changeSummary({ counts, at: Date.now(), overlap: 1 }, '<private>')
+  assert.match(html, /7 paths changed/)
+  assert.match(html, /1 path in common/)
+  assert.doesNotMatch(html, /<private>|file with spaces/)
+  assert.match(changeSummary({ counts: countStatus(''), at: Date.now() }), /No changes reported/)
+})
+
+test('on-demand Git counts stay project-scoped and comparisons omit untracked files and all names', async (t) => {
+  const { root, sibling, read, git, get, post } = await fixture(t)
+  const tree = (await read('worktrees')).trees
+  const a = tree.find((t) => t.current).id
+  const b = tree.find((t) => !t.current).id
+  assert.equal((await read('project')).git, true)
+  assert.equal((await get('changes')).status, 403)
+  assert.equal((await post('changes', { tree: null }, { 'x-garden': 'other' })).status, 403)
+  for (const body of [
+    { tree: b },
+    { tree: '../checkout' },
+    { tree: null, compare: b },
+    { tree: null, path: 'checkout' },
+    { tree: a, compare: a },
+    {},
+  ])
+    assert.equal((await post('changes', body)).status, 400)
+  const initial = await post('changes', { tree: null })
+  assert.equal(initial.status, 200)
+  assert.deepEqual((await initial.json()).counts, countStatus(''))
+  for (const cwd of [root, sibling]) {
+    await writeFile(join(cwd, 'shared confidential.txt'), 'first\n')
+    git(cwd, 'add', '--', 'shared confidential.txt')
+    await writeFile(join(cwd, 'shared confidential.txt'), 'second version\n')
+    await writeFile(join(cwd, 'new confidential.txt'), 'local draft\n')
+  }
+  await writeFile(join(sibling, 'other.txt'), 'test\n')
+  git(sibling, 'add', '--', 'other.txt')
+  await post('worktrees', { ids: [b], tickets: true })
+  for (const [target, compare] of [
+    [a, b],
+    [b, a],
+  ]) {
+    const reply = await post('changes', { tree: target, compare })
+    assert.equal(reply.status, 200)
+    const result = await reply.json()
+    assert.deepEqual(Object.keys(result).sort(), ['at', 'counts', 'overlap'])
+    assert.deepEqual(result.counts, {
+      staged: target === a ? 0 : 1,
+      both: 1,
+      unstaged: 0,
+      untracked: 1,
+      conflicts: 0,
+    })
+    assert.equal(result.overlap, 1)
+    assert.doesNotMatch(JSON.stringify(result), /confidential|private|other\.txt|version|APP-42/)
+  }
+  assert.equal((await post('changes', { tree: null })).status, 400)
+  assert.equal((await read('activity')).counts, undefined)
+  await post('worktrees', { ids: [], tickets: false })
+  assert.equal((await post('changes', { tree: b })).status, 400)
 })

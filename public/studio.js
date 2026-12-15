@@ -1,3 +1,4 @@
+import { showChanges } from './changes.js'
 import { codexLabel, codexThread, showCodex, prepareChat } from './codex.js'
 import { request } from './api.js'
 import { journal } from './journal.js'
@@ -190,6 +191,14 @@ function zoom(factor) {
   if (!overview && factor < 1 && $('#percent').textContent === '75%') toggleBuilding()
   else controller().zoomBy(factor)
 }
+function canInspectGit(p) {
+  return (
+    local &&
+    !disconnected &&
+    (project.git || (project.hosted && morning)) &&
+    (!p.worktree || worktrees.some((t) => t.id === p.worktree && !t.missing))
+  )
+}
 function showContext() {
   const selected = locate(selectedId)
   const panel = $('#profile')
@@ -214,6 +223,7 @@ function showContext() {
       updates,
       disconnected,
       desktopReturn: project.windows,
+      canInspectGit: canInspectGit(p),
       codexSession: local && project.codex && codexThread(desktop, p)?.session,
       canReturn: returnable.has(p.history?.at(-1)?.session),
       stage: local && story?.stages.get(p.id),
@@ -857,7 +867,7 @@ async function readActivity() {
     const scopeChanged = JSON.stringify(worktrees) !== JSON.stringify(feed.worktrees ?? [])
     worktrees = feed.worktrees ?? []
     if (scopeChanged) {
-      if (modal.open && $('.codex-target,.codex-list')) modal.close()
+      if (modal.open && $('.codex-target,.codex-list,#changes')) modal.close()
       presented.clear()
       connections = []
       pending = []
@@ -966,7 +976,7 @@ async function readActivity() {
       standup = null
       playing = false
       disconnected = true
-      if (modal.open && $('.codex-target,.codex-list')) modal.close()
+      if (modal.open && $('.codex-target,.codex-list,#changes')) modal.close()
       connections = []
       pending = []
       rebuild(true)
@@ -1486,6 +1496,18 @@ function handleAction(id) {
     case 'dismiss':
       dismiss()
       break
+    case 'changes': {
+      const person = locate(selectedId)?.p
+      if (person && canInspectGit(person))
+        showChanges({
+          sheet,
+          person,
+          trees: worktrees,
+          demo: !!project.simulation,
+          workers: Array.from(office.occupied.values()),
+        })
+      break
+    }
     case 'codexChats':
       if (local && desktop && !disconnected)
         showCodex({

@@ -1,0 +1,107 @@
+#profile .p-source .change-link {
+  margin-left: auto;
+  font: inherit;
+  font-weight: 650;
+  color: var(--green);
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 7px 10px;
+  min-height: 34px;
+}
+#profile .change-link:hover {
+  background: #d8e8cf;
+}
+#changes {
+  font-size: 14px;
+  line-height: 1.45;
+}
+#changes p,
+#changes small,
+#changes .change-date {
+  font-size: 13px;
+  color: #57695d;
+}
+#changes .change-date {
+  margin-bottom: 3px;
+}
+#changes .change-paper {
+  padding: 18px;
+  background:
+    radial-gradient(ellipse at top right, #f7e5ce88, transparent 74%),
+    linear-gradient(140deg, #e4efe1, #f8f6eb);
+  border-radius: 18px;
+}
+#changes strong {
+  font:
+    500 23px Fraunces,
+    serif;
+  letter-spacing: -0.028em;
+}
+#changes [role='status'] {
+  margin: 14px 0;
+}
+#changes dl,
+#changes dd {
+  margin: 0;
+}
+#changes dl > div,
+#changes dt,
+#changes .change-match,
+.change-tools {
+  display: flex;
+  gap: 9px;
+}
+#changes dl > div {
+  justify-content: space-between;
+  padding: 3px 0;
+}
+#changes dt {
+  align-items: center;
+}
+#changes dd {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+#changes dt i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.change-stripe {
+  margin: 15px 0 9px;
+  height: 8px;
+  display: flex;
+  gap: 2px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.change-stripe i {
+  min-width: 3px;
+}
+#changes .change-match {
+  margin-top: 14px;
+  color: var(--green);
+}
+#changes svg {
+  flex: none;
+  margin-top: 2px;
+}
+#changes label {
+  display: grid;
+  gap: 6px;
+  margin-top: 17px;
+  font-weight: 600;
+}
+#changes select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 14px;
+}
+#changes .change-tools {
+  margin: 12px 0;
+}
+#changes .change-tools button {
+  margin: 0;
+  flex: 1;
+}

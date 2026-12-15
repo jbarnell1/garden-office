@@ -93,6 +93,23 @@ export async function createDemo(planFor, guided = false, preview = false) {
         return json({ events, notes, reviewed, simulation: story.status() })
       case 'api/events':
         return json([])
+      case 'api/changes': {
+        if (!morning) return json({}, 404)
+        const index = (id) => morning.worktrees.findIndex((t) => t.id === id)
+        const i = index(body?.tree)
+        const j = index(body?.compare)
+        if (i === -1 || (body.compare && (j === -1 || i === j))) return json({}, 400)
+        const counts = [
+          { staged: 3, both: 1, unstaged: 2, untracked: 1, conflicts: 0 },
+          { staged: 2, both: 0, unstaged: 1, untracked: 0, conflicts: 0 },
+          { staged: 0, both: 0, unstaged: 0, untracked: 0, conflicts: 0 },
+        ][i]
+        return json({
+          counts,
+          at: Date.now(),
+          ...(body.compare && { overlap: i === 2 || j === 2 ? 0 : 2 }),
+        })
+      }
       case 'api/return':
         return json({ sessions: [] })
       case 'api/advance':

@@ -31,6 +31,7 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 - **Follow a handoff.** See a briefing at a desk or ride the lift to a colleague upstairs. Quick exchanges get a short gesture and a place in the timeline.
 - **Catch up across floors.** [Try a morning return](https://jbarnell1.github.io/garden-office/#morning). Visit the worker with an open approval or follow a short standup, one change at a time.
 - **Bring worktrees together.** Connect individual Git worktrees to one building. Hover or focus a worker to see their ticket, recent activity, reported review stage and how many agents share the checkout. In **Building**, follow a preview shortcut to a related desk on another floor.
+- **Compare local changes.** Open **Changes** on a profile to check Git status and see how many tracked paths overlap with another connected checkout. Filenames stay out of the viewer.
 - **Return to Codex.** The optional [Codex Desktop reader](docs/CODEX.md) matches recent chats to desks and opens the original conversation on request.
 - **Plan the team.** Try a lead, workers and a reserved review desk. Choose 1–50 desks or let the planner suggest roles and a floor plan from local Git history and recent activity.
 - **Change the view.** Spend a misty morning in Cascadia, a sunny afternoon in San Diego or an autumn evening in New England.

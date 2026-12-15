@@ -1,8 +1,8 @@
 import { createServer } from 'node:http'
-import { readFile, realpath, stat } from 'node:fs/promises'
+import { readFile, realpath, stat, lstat } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
-import { basename, extname, resolve } from 'node:path'
+import { basename, extname, resolve, join } from 'node:path'
 import { analyzeRepo, recommend, sampleSummary } from './lib/staffing.mjs'
 import { hookConfig, readEvents, clearEvents } from './observer/index.mjs'
 import { clearUpdates, publishUpdate, readUpdates } from './observer/status.mjs'
@@ -14,6 +14,7 @@ import { checkIn } from './lib/checkin.mjs'
 import { preferences } from './lib/preferences.mjs'
 import { worktrees } from './lib/worktrees.mjs'
 import { codexReader } from './lib/codex.mjs'
+import { readChanges } from './lib/changes.mjs'
 import { readActivity } from './lib/activity.mjs'
 
 const types = {
@@ -53,7 +54,12 @@ export async function startServer({ projectPath, port = 0, rehearsal, codex } = 
     explicit,
   }
   if (rehearsal) local.simulation = true
-  let advancing = false
+  if (explicit && !rehearsal) {
+    const marker = await lstat(join(root, '.git')).catch(() => undefined)
+    if (marker?.isDirectory() || marker?.isFile()) local.git = true
+  }
+  let advancing = false,
+    scanning = false
   const prefs = preferences(local.id)
   const memory = workflowMemory(local.id)
   const review = checkIn(local.id)
@@ -107,6 +113,17 @@ export async function startServer({ projectPath, port = 0, rehearsal, codex } = 
         const enable = params.get('enable')
         if (!['0', '1'].includes(enable)) return send(400, 'Choose a preference')
         return json(await memory.setEnabled(enable === '1'))
+      }
+      if (file === 'api/changes' && local.git) {
+        if (!allows('changes')) return send(403, 'Denied')
+        const body = await jsonBody(req, 160)
+        if (scanning) return send(409, 'Already checking Git')
+        scanning = true
+        try {
+          return json(await readChanges(connections, body))
+        } finally {
+          scanning = false
+        }
       }
       if (file === 'api/worktrees') {
         if (req.method === 'GET') return json(await connections.picker())
