@@ -105,6 +105,7 @@ export function recordPlayer(ctx, destination) {
     clock,
     bar = 0,
     at = 0
+  const ahead = 2.9
   function schedule(region, index, when) {
     const measure = scoreBar(region, index)
     for (const note of measure.notes) {
@@ -127,16 +128,22 @@ export function recordPlayer(ctx, destination) {
       sound.start(start)
       sound.stop(start + hold + 0.69)
       active.add(sound)
-      sound.onended = () => active.delete(sound)
+      // A hidden window can delay ordinary timers by a minute. While
+      // background playback is enabled, the notes themselves keep time.
+      // Callbacks from a previous record must never start another bar.
+      sound.onended = () => {
+        if (active.delete(sound) && at < ctx.currentTime + ahead) queue()
+      }
     }
     return measure.duration
   }
-  // Queue only the current measure and its neighbour. A suspended context's
-  // clock stops with the audio. There is no activity while hidden.
+  // The timer also covers rests. A suspended context's clock stops with
+  // the audio. Keep just one timer even when a note ends first.
   function queue() {
     if (!visible || !playing || ctx.state === 'closed') return
+    clearTimeout(clock)
     if (at < ctx.currentTime) at = ctx.currentTime + 0.04
-    while (at < ctx.currentTime + 2.9) {
+    while (at < ctx.currentTime + ahead) {
       at += schedule(playing, bar, at)
       bar = (bar + 1) % songBars
     }

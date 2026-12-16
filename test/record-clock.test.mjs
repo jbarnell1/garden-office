@@ -1,0 +1,97 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { records, scoreBar, songBars } from '../public/score.js'
+import { recordPlayer } from '../public/turntable.js'
+
+// The test runs synchronously. No timer can fire, but the audio clock
+// advances, just as it does when a hidden tab is playing a record.
+function playerClock() {
+  const pending = []
+  const starts = []
+  const node = () => ({
+    connect: (to) => to,
+    pan: {},
+    delayTime: {},
+    frequency: {},
+    gain: { cancelScheduledValues() {}, setValueAtTime() {}, setTargetAtTime() {} },
+  })
+  const clock = {
+    currentTime: 0,
+    sampleRate: 24000,
+    createGain: node,
+    createStereoPanner: node,
+    createDelay: node,
+    createConvolver: node,
+    createBiquadFilter: node,
+    createBuffer: (_, length, rate) => ({
+      getChannelData: () => new Float32Array(length),
+      duration: length / rate,
+    }),
+    createBufferSource() {
+      return {
+        ...node(),
+        playbackRate: {},
+        start(time) {
+          starts.push(time)
+          this.naturalEnd = time + this.buffer.duration / this.playbackRate.value
+          pending.push(this)
+        },
+        stop(time) {
+          this.end = Math.min(time, this.naturalEnd)
+        },
+      }
+    },
+  }
+  const player = recordPlayer(clock, node())
+  function finish() {
+    pending.sort((a, b) => b.end - a.end)
+    const source = pending.pop()
+    assert.ok(source, 'The queue ran dry before another bar was scheduled')
+    clock.currentTime = Math.max(clock.currentTime, source.end + 0.05)
+    source.onended()
+  }
+  return { player, starts, pending, finish }
+}
+
+test('note endings keep the score on beat across a full loop without timer callbacks', () => {
+  for (const region of Object.keys(records)) {
+    const { player, starts, pending, finish } = playerClock()
+    try {
+      player.play(region, 55)
+      let beat = starts[0]
+      let index = 0
+      for (let bar = 0; bar <= songBars; bar++) {
+        const { duration, notes } = scoreBar(region, bar)
+        while (starts.length < index + notes.length) finish()
+        for (const note of notes) assert.ok(Math.abs(starts[index++] - beat - note.start) < 1e-6)
+        beat += duration
+        assert.ok(pending.length < 110)
+      }
+    } finally {
+      player.stop()
+    }
+  }
+})
+
+test('late endings cannot restart a suspended, muted or replaced record', () => {
+  const { player, starts, pending, finish } = playerClock()
+  try {
+    player.play('socal', 45)
+    player.visible(false)
+    const paused = starts.length
+    while (pending.length) finish()
+    assert.equal(starts.length, paused)
+    player.visible(true)
+    assert.ok(starts.length > paused)
+    const prior = pending.slice()
+    player.play('atlantic', 55)
+    const switched = starts.length
+    for (const old of prior) old.onended()
+    assert.equal(starts.length, switched)
+    player.stop()
+    while (pending.length) finish()
+    assert.equal(starts.length, switched)
+  } finally {
+    player.stop()
+  }
+})
