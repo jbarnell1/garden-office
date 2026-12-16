@@ -46,9 +46,11 @@ async function jsonBody(req, limit) {
   }
 }
 
-export async function startServer({ projectPath, port = 0, rehearsal, codex, native = false } = {}) {
+export async function startServer({ projectPath, exampleRoot, port = 0, rehearsal, codex, native = false } = {}) {
   const explicit = Boolean(projectPath)
-  const root = await realpath(resolve(projectPath || '.'))
+  // Finder can set cwd to the filesystem root. A packaged welcome window
+  // gets a private empty folder, without granting explicit project access.
+  const root = await realpath(resolve(projectPath || exampleRoot || '.'))
   if (!(await stat(root)).isDirectory()) throw new Error('Choose a project folder.')
   const prefix = '/' + randomBytes(24).toString('hex') + '/'
   const local = {
