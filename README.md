@@ -53,7 +53,7 @@ Run it locally alongside Claude Code, Codex or the Copilot preview. Optional hoo
 
 **[Go behind the build](https://jbarnell1.github.io/garden-office/#inside)** to follow a real change through three fictional desks. Choose **Try it yourself** to compare overlapping worktrees. Open the story menu to see [how portraits stay private](https://jbarnell1.github.io/garden-office/#inside=portrait). You can also [rehearse a reviewed change offline](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/REHEARSAL.md).
 
-Choose **Reading break**, turn on **Follow the scene** and look for [Marmalade](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/GUIDE.md), the tabby asleep on the window seat. Tap the leaf beside the zoom controls or press **Z** to fill the window with the garden. An amber button still lets you know if someone needs you. Press **Esc** to bring the controls back.
+[Follow Marmalade](https://jbarnell1.github.io/garden-office/#marmalade) from the sofa to her water bowl and up to the window perch. Tap the terracotta bowl for a snack, or choose **Reading break** to see her with Maya. Tap the leaf beside the zoom controls or press **Z** to fill the window with the garden. An amber button still lets you know if someone needs you. Press **Esc** to bring the controls back.
 
 | [Rain garden](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt) | [Sun terrace](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.2.isgpr) | [Snow day](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr) |
 | --- | --- | --- |
