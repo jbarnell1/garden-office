@@ -770,6 +770,20 @@ async function check(browser, url, touch) {
     await closeSheet()
     assert.equal(await page.isVisible('.inside-story'), false)
     assert.equal(await saved(), beforeLink)
+    // A song link borrows the postcard for this visit. Swapping the
+    // record keeps the room in place and waits for the power button.
+    await page.goto(url + '#listen=socal')
+    await wait('#recordDeck[data-ready] [data-stereo=socal][aria-pressed=true]')
+    await press('[data-stereo=atlantic]')
+    assert.equal(await page.getAttribute('[data-stereo=power]', 'aria-pressed'), 'false')
+    await closeSheet()
+    await wait('#light[title*="SoCal"]')
+    assert.equal(await read('#season'), 'Summer')
+    await press('#light')
+    await press('[data-region=atlantic]')
+    await closeSheet()
+    await wait('#light[title*="New England"]')
+    assert.equal(await saved(), beforeLink)
     assert.deepEqual(issues, [])
     console.log(
       touch ? 'Phone, touch and reduced motion passed.' : 'Laptop, hover and camera movement passed.',

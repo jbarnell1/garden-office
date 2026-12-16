@@ -27,7 +27,7 @@ import {
   captionTarget,
 } from './shortcuts.js'
 import { createCompanion } from './companion.js'
-import { readPostcard } from './postcards.js'
+import { postcards, readPostcard } from './postcards.js'
 import { assignDesks } from './desk-assignments.js'
 import { showChanges } from './changes.js'
 import { showWorktreeOverview } from './worktree-overview.js'
@@ -2527,11 +2527,16 @@ async function start() {
   options = { ...defaults, ...displayPrefs(saved), ...displayPrefs(config.display), example: saved.example }
   const portraitVisit = project.hosted && location.hash === '#portrait'
   const recordVisit = project.hosted && recordLink(location.hash)
-  const card = project.hosted && readPostcard(location.hash)
+  // Named records open on their matching postcard. The plain #listen
+  // shortcut keeps the visitor's own room, as does changing a sleeve.
+  const card =
+    project.hosted &&
+    (readPostcard(location.hash) || postcards.find(({ light }) => light.region === recordVisit))
   if (project.hosted) {
     window.addEventListener('hashchange', () => {
       if (
         postcardView ||
+        recordVisit ||
         project.inside ||
         chapterFor(location.hash) ||
         readPostcard(location.hash) ||

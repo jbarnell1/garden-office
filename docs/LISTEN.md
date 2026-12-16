@@ -17,7 +17,7 @@ These are original instrumental pieces. The timbres, including the piano and gui
 ## Mix it for the task
 
 - **Setting the level.** Drag the brass dial up or down for music volume. Click it for separate music and landscape sliders. Try leaving a little rain in the mix. Set Landscape to 0% for music alone.
-- **Visiting another coast.** The record follows the office region until you choose a sleeve. Click the dial and check **Follow region** to reconnect them. The links above put a specific record on the platter and wait for power.
+- **Visiting another coast.** The three song links open a rainy garden, a sun terrace or a snowy harbor for one visit. Your saved room stays as you left it. Changing a sleeve only changes the record. Click the dial and check **Follow region** to let the landscape choose the music again.
 - **Using the keyboard.** Press **R**, then **Tab** to reach power, each sleeve and the dial. Use **Enter** or **Space** to choose. Arrow keys turn the dial. **Esc** closes the mixer or takes you back to the office.
 - **Reading unfamiliar code.** Press **M** in the office to silence the player, or use the menu under the clock. Choose **Listen** under Weather for the landscape alone. If you start with the weather, turning the record player off leaves it playing. Local agent chimes have [their own settings](GUIDE.md#set-a-quiet-routine).
 - **Moving to another tab.** Playback normally pauses when you hide the office. While music is on, you can choose **Keep playing in other tabs**. This keeps the whole mix going. Your browser or OS can still suspend playback. Turning off the record player or muting the mix clears that permission. A fresh visit always starts silent.
