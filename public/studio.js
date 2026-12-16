@@ -4,6 +4,7 @@ import { bindProjects } from './projects.js'
 import { floorCards } from './miniature.js'
 import { createDirectory } from './directory.js'
 import { showChanges } from './changes.js'
+import { chatKey } from './codex-link.js'
 import { codexLabel, codexThread, showCodex, prepareChat, refreshCodex } from './codex.js'
 import { request } from './api.js'
 import { journal } from './journal.js'
@@ -239,7 +240,7 @@ function showContext() {
       disconnected,
       desktopReturn: project.windows,
       canInspectGit: canInspectGit(p),
-      codexSession: local && project.codex && codexThread(desktop, p)?.session,
+      codexSession: local && project.codex && chatKey(codexThread(desktop, p)),
       canReturn: returnable.has(p.history?.at(-1)?.session),
       stage: local && story?.stages.get(p.id),
       writable: !project.hosted && writableBoard(p),
@@ -1811,14 +1812,15 @@ function bind() {
     if (data.peer) visitDesk(data.peer, !e.detail)
     if (data.view) showJournal(data.view, false, sourceIds)
     if (data.mark) markSeen(shownEvidence)
-    if (
-      data.chat &&
-      local &&
-      project.codex &&
-      !disconnected &&
-      desktop?.threads?.some((t) => t.session === data.chat)
-    )
-      prepareChat(data.chat, sheet, button)
+    if (data.chat && local && project.codex) {
+      if (!disconnected && desktop?.threads?.some((t) => chatKey(t) === data.chat))
+        prepareChat(data.chat, sheet, button)
+      else
+        sheet(
+          'Return to Codex',
+          '<section class="codex-target" role="status">This chat is no longer listed. Refresh Codex chats or check the original conversation.</section>',
+        )
+    }
     if (data.return) returnHost(data.return)
     if (data.visit) {
       modal.close()

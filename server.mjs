@@ -11,7 +11,8 @@ import { returnSessions, selectSession } from './observer/return.mjs'
 
 import { workflowMemory } from './lib/workflow.mjs'
 import { checkIn } from './lib/checkin.mjs'
-import { preferences } from './lib/preferences.mjs'
+import { chatKey } from './public/codex-link.js'
+import { preferences, chatLabel } from './lib/preferences.mjs'
 import { worktrees } from './lib/worktrees.mjs'
 import { projectOptions } from './lib/launch.mjs'
 import { codexReader } from './lib/codex.mjs'
@@ -68,6 +69,23 @@ export async function startServer({ projectPath, port = 0, rehearsal, codex, nat
   if (codex && (!explicit || rehearsal)) throw new RangeError('Codex requires an explicit local project.')
   const reader = codex && codexReader(codex, connections)
   if (reader) local.codex = true
+  let labels = reader ? ((await prefs.load()).chatLabels ?? {}) : {}
+  // Keep private labels out of the ordinary settings API. Only attach one
+  // to a current, verified directory match for this exact conversation.
+  async function directory(refresh = false) {
+    const view = await reader?.snapshot(refresh)
+    if (!view || !Object.keys(labels).length) return view
+    return {
+      ...view,
+      hasLabels: true,
+      ...(view.threads && {
+        threads: view.threads.map((item) => {
+          const label = labels[chatKey(item)]
+          return label ? { ...item, label } : item
+        }),
+      }),
+    }
+  }
   let summary
   const server = createServer(async (req, res) => {
     const host = '127.0.0.1:' + server.address().port
@@ -133,11 +151,31 @@ export async function startServer({ projectPath, port = 0, rehearsal, codex, nat
         reader?.reset()
         return json(result)
       }
+      if (file === 'api/chat-label' && reader) {
+        if (!allows('chat-label')) return send(403, 'Denied')
+        const body = await jsonBody(req, 384)
+        if (body?.clear === true && Object.keys(body).length === 1) {
+          labels = await prefs.save({ clear: true }, 'chatLabels')
+        } else {
+          const { key, label } = body ?? {}
+          if (
+            !isOpaque(key) ||
+            typeof label !== 'string' ||
+            chatLabel(label) !== label ||
+            Object.keys(body).length !== 2
+          )
+            return send(400, 'Invalid label')
+          const view = await reader.snapshot()
+          if (!view.threads?.some((t) => chatKey(t) === key)) return send(409, 'Refresh chats')
+          labels = await prefs.save({ key, label }, 'chatLabels')
+        }
+        return json(await directory())
+      }
       if (file === 'api/codex' && reader) {
         if (!allows('codex')) return send(403, 'Denied')
         const body = await jsonBody(req, 128)
         if (!body || typeof body !== 'object' || Array.isArray(body)) return send(400, 'Invalid request')
-        if (!Object.keys(body).length) return json(await reader.snapshot(true))
+        if (!Object.keys(body).length) return json(await directory(true))
         // In the shell, only the main process may resolve a thread URL.
         if (native) return send(403, 'Use the native shortcut.')
         if (!isOpaque(body.session) || Object.keys(body).length !== 1) return send(400, 'Invalid session')
@@ -184,7 +222,10 @@ export async function startServer({ projectPath, port = 0, rehearsal, codex, nat
         return json({ saved: true })
       }
       if (file === 'api/preferences' || file === 'api/studio') {
-        if (req.method === 'GET') return json(await prefs.load())
+        if (req.method === 'GET') {
+          const { chatLabels, ...settings } = await prefs.load()
+          return json(settings)
+        }
         if (!allows('preferences')) return send(403, 'Denied')
         await prefs.save(await jsonBody(req, 131072), file === 'api/studio' ? 'studio' : 'preferences')
         return json({ saved: true })
@@ -204,7 +245,7 @@ export async function startServer({ projectPath, port = 0, rehearsal, codex, nat
       if (file === 'api/activity') {
         const [{ currentEvents, ...activity }, desktop] = await Promise.all([
           readActivity(connections, { usage: !rehearsal }),
-          reader?.snapshot(),
+          directory(),
         ])
         if (desktop) activity.desktop = desktop
         memory.observe(currentEvents).catch(() => {})

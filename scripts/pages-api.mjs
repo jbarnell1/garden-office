@@ -91,6 +91,19 @@ export async function createDemo(planFor, guided = false, preview = false) {
       case 'api/activity':
         if (morning) return json({ ...morning, reviewed })
         return json({ events, notes, reviewed, simulation: story.status() })
+      case 'api/chat-label': {
+        if (!morning || options.method !== 'POST') return json({}, 404)
+        const { desktop } = morning
+        if (body?.clear === true) {
+          for (const chat of desktop.threads) delete chat.label
+        } else {
+          const chat = desktop.threads.find((t) => t.session === body?.key)
+          if (!chat || typeof body.label !== 'string' || body.label.length > 32) return json({}, 400)
+          chat.label = body.label.trim()
+        }
+        desktop.hasLabels = desktop.threads.some((t) => t.label)
+        return json(desktop)
+      }
       case 'api/events':
         return json([])
       case 'api/changes': {

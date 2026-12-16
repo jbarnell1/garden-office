@@ -1,8 +1,8 @@
 import { hookCheck } from './hook-check.js'
-import { validDestination } from './codex-link.js'
+import { chatKey, validDestination } from './codex-link.js'
 import { request } from './api.js'
 import { esc, icon } from './studio-ui.js'
-import { timeText } from './profile.js'
+import { chatGroups, editChatLabel } from './chat-list.js'
 import { usageText } from './peek.js'
 
 export function codexThread(desktop, person) {
@@ -38,39 +38,17 @@ export function codexDirectory(desktop, locate, demo, now = Date.now()) {
       : !threads.length
         ? 'No recent chats found for these checkouts.'
         : demo
-          ? 'Fictional chats. Visit a desk to see how it connects to the office.'
-          : 'Recent chats in the last seven days. Only hook activity puts someone at a desk.'
+          ? 'Try a heart to label a fictional chat or visit a desk.'
+          : 'Past seven days. Use a heart to save a local label.'
+  const find = (t) => {
+    const candidate = locate(t.session)
+    return candidate && codexThread(desktop, candidate.p) === t ? candidate : undefined
+  }
   return `<section class="codex-list">
-    <p role="status">${esc(status)}</p>
+    <div class="chat-intro"><p role="status">${esc(status)}</p>
+      ${demo ? '' : `<button data-refresh title="Refresh chats" aria-label="Refresh chats">${icon('refresh-cw', 16)}</button>`}
+    </div>
     ${usage ? `<div class="codex-limit">${icon('clock-3', 15)}<span>${esc(usage)}</span></div>` : ''}
-    <div class="codex-threads">${threads
-      .map((t, i) => {
-        const candidate = locate(t.session)
-        const spot = candidate && codexThread(desktop, candidate.p) === t ? candidate : undefined
-        const portrait =
-          spot?.portrait && /^data:image\/(?:png|webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(spot.portrait)
-            ? `<img width="36" height="36" class="portrait" alt="" src="${spot.portrait}">`
-            : `<span class="chat-icon">${icon('message-circle')}</span>`
-        const name = spot ? spot.p.name : 'Chat ' + (i + 1)
-        const time = new Date(t.at).toLocaleString([], {
-          month: 'short',
-          day: 'numeric',
-          hour: 'numeric',
-          minute: '2-digit',
-        })
-        const place = [t.worktreeLabel, spot ? 'Desk ' + spot.seat : 'Away from desk']
-          .filter(Boolean)
-          .join(' · ')
-        return `<article>
-        ${portrait}
-        <div><b>${esc(name)} · ${esc(t.model || 'Codex')}</b>
-          <small title="${esc(time)}">${esc([place, timeText(t.at, now)].filter(Boolean).join(' · '))}</small>
-        </div>
-        ${spot ? `<button data-visit="${esc(t.session)}" aria-label="Visit ${esc(name)}">Visit</button>` : ''}
-        ${demo ? '' : `<button data-chat="${esc(t.session)}" aria-label="Return to ${esc(name)} in Codex">Return ${icon('chevron-right', 13)}</button>`}
-      </article>`
-      })
-      .join('')}</div>
     ${
       hooks
         ? `<button class="codex-hooks" data-act="connect" aria-haspopup="dialog">
@@ -78,7 +56,8 @@ export function codexDirectory(desktop, locate, demo, now = Date.now()) {
     </button>`
         : ''
     }
-    ${demo ? '' : `<button class="secondary" data-refresh>Refresh chats</button>`}
+    ${chatGroups(threads, find, demo, now)}
+    ${desktop?.hasLabels ? '<button class="chat-clear" data-clear-labels>Clear all local labels…</button>' : ''}
   </section>`
 }
 
@@ -91,19 +70,56 @@ export async function refreshCodex(poll) {
 export function showCodex({ desktop, locate, demo, sheet, poll }) {
   sheet('Codex chats', codexDirectory(desktop, locate, demo))
   const section = document.querySelector('.codex-list')
-  if (demo) return
   const refresh = section.querySelector('[data-refresh]')
   const dialog = section.closest('dialog')
+  section.onclick = (event) => {
+    const button = event.target.closest('[data-label-chat],[data-clear-labels]')
+    if (!button || refresh?.disabled) return
+    const key = button.dataset.labelChat
+    const thread = desktop?.threads?.find((t) => chatKey(t) === key)
+    if (key && !thread) return
+    const restore = (view) => {
+      showCodex({ desktop: view, locate, demo, sheet, poll })
+      const target = [...document.querySelectorAll('[data-label-chat]')].find(
+        (el) => el.dataset.labelChat === key,
+      )
+      const details = target?.closest('details')
+      if (details) details.open = true
+      ;(
+        target ?? document.querySelector('.codex-list [data-refresh], .codex-list [data-label-chat]')
+      )?.focus()
+    }
+    editChatLabel({
+      thread,
+      sheet,
+      demo,
+      back: () => restore(desktop),
+      saved: (view) => {
+        restore(view)
+        poll()
+      },
+    })
+  }
+  if (demo) return
   refresh.onclick = async () => {
     refresh.disabled = true
-    refresh.textContent = 'Checking Codex…'
+    refresh.setAttribute('aria-busy', 'true')
+    section.querySelector('[role=status]').textContent = 'Checking Codex…'
     let result
     try {
       result = await refreshCodex(poll)
     } catch {
       result = { unavailable: true }
     }
-    if (dialog.open && section.isConnected) showCodex({ desktop: result, locate, demo, sheet, poll })
+    if (dialog.open && section.isConnected) {
+      if (result.loading) {
+        refresh.disabled = false
+        refresh.removeAttribute('aria-busy')
+        return
+      }
+      showCodex({ desktop: result, locate, demo, sheet, poll })
+      document.querySelector('.codex-list [data-refresh]')?.focus()
+    }
   }
   if (desktop?.loading) refresh.click()
 }
