@@ -28,7 +28,7 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 ## Inside the 3D office
 
 - **Find the person who needs you.** Pick an amber window to fly to that desk. The profile shows the host, model when available and recent activity. Choose **Edit character** to personalize a worker’s name, role and knitwear.
-- **Follow a handoff.** See a briefing at a desk or ride the lift to a colleague upstairs. Quick exchanges get a short gesture and a place in the timeline.
+- **Follow a handoff.** Ride the lift to a colleague upstairs or [visit a helper](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/GUIDE.md) from the lead’s profile. If the helper has already left, open their short history.
 - **Catch up across floors.** [Try a morning return](https://jbarnell1.github.io/garden-office/#morning). Visit the worker with an open approval or follow a short standup, one change at a time.
 - **Find a worktree.** Choose **Building → Worktrees** to light up everyone sharing a checkout across floors. Search by name, host or ticket to jump to a desk.
 - **Compare local changes.** Open **Changes** on a profile to check Git status and see how many tracked paths overlap with another connected checkout. Filenames stay out of the viewer.
