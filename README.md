@@ -32,7 +32,7 @@ Run it locally alongside Claude Code, Codex or the Copilot CLI preview. Optional
 - **Catch up across floors.** [Try a morning return](https://jbarnell1.github.io/garden-office/#morning). Visit the worker with an open approval or follow a short standup, one change at a time.
 - **Find a desk.** Press **Ctrl+K** (**⌘K** on Mac) and search by worker, ticket or local chat label. Use the arrow keys to preview matches. Choose **Building → Worktrees** to light up everyone sharing a checkout across floors.
 - **Compare local changes.** Open **Changes** on a profile to check Git status and see how many tracked paths overlap with another connected checkout. Filenames stay out of the viewer.
-- **Check a pull request.** Choose **Changes → GitHub** at a desk to compare a PR with the checked-out commit. Read CI results and the review decision separately. Try Theo’s passing checks and Finn’s pending check in the [morning demo](https://jbarnell1.github.io/garden-office/#morning).
+- **Check a pull request.** Choose **Changes → GitHub** at a desk to compare a PR with the checked-out commit. Read CI results and the review decision separately. Follow one verified PR for up to 30 minutes while the office is visible. Try Theo’s passing checks and Finn’s pending check in the [morning demo](https://jbarnell1.github.io/garden-office/#morning).
 - **Watch Claude Code without hooks.** Select **Connect a host → Claude Code → Watch here** to see active sessions in the selected checkout. Add [optional hooks](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CONNECT.md) for tool activity and history.
 - **Try Copilot CLI.** A [local hook preview](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CONNECT.md) brings a third host into the same office. Find June by searching for Copilot in the morning demo.
 - **Return to Codex.** The optional [Codex Desktop reader](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CODEX.md) matches recent chats to desks. Search by worker, ticket or local label to reopen the original conversation. Tap a heart to label a chat locally. In the [desktop app](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/DESKTOP.md), choose **File → Codex reader** for one visit. **Connect a host** shows which hooks need review for each checkout.
@@ -48,7 +48,7 @@ Run it locally alongside Claude Code, Codex or the Copilot CLI preview. Optional
 
 ## Quick start
 
-**[Open the interactive demo](https://jbarnell1.github.io/garden-office/)** with no installation or account. Use the menu beside **Garden Office** to explore freely, try a morning return or follow a review in the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour). The [illustrated demo](https://jbarnell1.github.io/garden-office/classic.html) works without WebGL 2.
+**[Try your first visit](https://jbarnell1.github.io/garden-office/#firstday)** with no installation or account. Follow the amber request upstairs and check a fictional pull request in four steps. Use the menu beside **Garden Office** to explore freely, try a morning return or follow a review in the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour). The [illustrated demo](https://jbarnell1.github.io/garden-office/classic.html) works without WebGL 2.
 
 Choose **Reading break**, turn on **Follow the scene** and look for [Marmalade](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/GUIDE.md), the tabby asleep on the window seat. Tap the leaf beside the zoom controls or press **Z** to fill the window with the garden. An amber button still lets you know if someone needs you. Press **Esc** to bring the controls back.
 
@@ -72,7 +72,7 @@ For a native window, use Node.js 22.12 or newer and run `npm run desktop -- --pr
 
 Keep the garden beside your editor with **View → Companion view** (**⌘⇧M** on Mac or **Ctrl+Shift+M** on Windows). The sprout menu lets you return to a waiting desk. Pinning and native alerts are optional.
 
-[Build the Mac app](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/MAC.md) locally or try [Open Project from VS Code](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/VSCODE.md) with a packaged desktop app.
+[Build the Mac app](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/MAC.md) or a [portable Windows copy](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/WINDOWS.md) locally. Try [Open Project from VS Code](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/VSCODE.md) with a packaged desktop app.
 
 ### Watch your own project
 
@@ -105,7 +105,7 @@ node server.mjs
 
 The public demo has no connection to your machine’s sessions. Its tour uses simulated events in the current tab.
 
-The local viewer listens on `127.0.0.1` at a private address. It reads up to 600 signals from the last 12 hours. The observer keeps activity labels and opaque identifiers. It discards prompts, replies, commands, tool inputs, results and transcript paths. Only the original host can approve a request. Ticket keys, Claude usage readings and chimes are optional. Checking a PR is optional and contacts GitHub.com through your signed-in GitHub CLI only on request. The Codex reader is off by default. Its optional shared limit check can contact OpenAI through Codex. The 3D planner can optionally remember daily activity categories and peak overlap for 14 days.
+The local viewer listens on `127.0.0.1` at a private address. It reads up to 600 signals from the last 12 hours. The observer keeps activity labels and opaque identifiers. It discards prompts, replies, commands, tool inputs, results and transcript paths. Only the original host can approve a request. Ticket keys, Claude usage readings and chimes are optional. Checking a PR contacts GitHub.com through your signed-in GitHub CLI. Choosing **Follow** also checks it about once a minute while the window is visible for up to 30 minutes. The Codex reader is off by default. Its optional shared limit check can contact OpenAI through Codex. The 3D planner can optionally remember daily activity categories and peak overlap for 14 days.
 
 ## Documentation
 
@@ -121,6 +121,9 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | [Claude Code usage](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/USAGE.md) | Optional context and shared five-hour limit readings |
 | [Desktop app](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/DESKTOP.md) | Switch between projects and catch up on your return in the optional Electron shell |
 | [Mac build](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/MAC.md) | Stage the app, check paths and build an unsigned local preview on Mac |
+| [Windows build](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/WINDOWS.md) | Build and test a portable desktop folder on Windows |
+| [Internal adoption](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/ADOPTION.md) | Import a reviewed snapshot and keep pull requests inside your organization |
+| [Data flow](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/DATA-FLOW.md) | Review what is read, saved and sent for each connection |
 | [VS Code](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/VSCODE.md) | Open a trusted local workspace folder in the desktop app |
 | [Landscapes](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/LANDSCAPES.md) | The coastal artwork, weather and lighting |
 
