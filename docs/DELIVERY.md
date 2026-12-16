@@ -29,6 +29,14 @@ The local preview supports up to 100 tracked paths and 12,000 UTF-16 code units 
 - **Push one commit** needs a clean feature branch, one ordinary commit directly above the locally recorded origin default branch, and one unambiguous GitHub.com origin. The recorded feature branch must be absent or at that parent. Check the target and type the exact `owner/repository:branch`. A push can expose code and start workflows.
 - **Draft pull request** is a separate decision once the local remote-tracking feature branch matches HEAD. Verify the destination and base again. Check for an existing PR first. No merge is requested.
 
+### Verify a local commit
+
+After the worker responds, reopen **Review tracked changes** at the same desk or choose **Refresh**. The office remembers the most recent reviewed local commit request during that visit, even across follow-up messages. It checks the same checkout and branch, exactly one parent equal to the previous HEAD, and file paths, modes and object IDs matching the reviewed index.
+
+A match describes the commit at the displayed HEAD. Someone else could have made it. Check later edits separately. If HEAD is unchanged, read the worker’s response before deciding how to proceed. If the revision differs or verification is unavailable, inspect the branch and history. Refreshing never requests another commit.
+
+### Publishing limits
+
 The office reads local Git data without fetching. Publishing requests instruct the agent to verify the live destination and stop on a mismatch. The office cannot enforce provider behavior or guarantee a remote is unchanged. Protected branches, hooks, account permissions and organizational policies still apply. The guided flow excludes detached heads, ambiguous remotes, unsupported refs, submodules and multi-commit publication. An ordinary message has no delivery checks.
 
 ## Leave work intact

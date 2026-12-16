@@ -193,14 +193,21 @@ test('two desks reproduce an overlap, fix and request one local commit, then lea
   const authorization = { turn, delivery: step.expected }
   assert.equal(await builder.send(step.text + ' Also push.', authorization), 'staleReview')
   assert.equal(builder.host.sent.length, 2)
+  assert.equal((await builder.ask('review')).review.commit, undefined)
   assert.equal(await builder.send(step.text, authorization), 'ok')
   assert.deepEqual(builder.host.sent.at(-1), { text: step.text, images: [] })
   assert.doesNotMatch(step.text, /export const|Private scratch/)
   assert.equal(builder.git('rev-parse', 'HEAD'), review.head)
 
+  assert.equal((await builder.ask('review')).review.commit.status, 'unchanged')
   // Simulate the provider fulfilling precisely the approved local request.
   builder.git('commit', '-qm', 'Allow back-to-back meetings')
   builder.host.finish('Committed locally.')
+  const after = (await builder.ask('review')).review
+  assert.equal(after.status, 'empty')
+  assert.deepEqual(after.commit, { status: 'matched', head: builder.git('rev-parse', 'HEAD') })
+  assert.equal((await reviewer.ask('review')).review.commit, undefined)
+  assert.equal(builder.host.sent.length, 3)
   assert.equal(builder.git('rev-parse', 'HEAD^'), review.head)
   assert.equal(builder.git('show', 'HEAD:' + file), corrected.trim())
   assert.equal(builder.git('remote'), '')

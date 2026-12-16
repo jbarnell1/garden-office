@@ -270,6 +270,12 @@ test('six desks route nested work, collect four returns, review a planted bug an
   final.reply('Blocked on the shared endpoint defect. Fix before merging.')
   const snapshot = await f.status()
   assert.equal(snapshot.members.length, 6)
+  assert.deepEqual(snapshot.evidence, {
+    leadReplied: true,
+    review: 'returned',
+    contributors: 4,
+    incomplete: false,
+  })
   assert.equal(snapshot.budget.remaining.turns, 2)
   assert.equal(snapshot.budget.remaining.launches, 0)
   assert.equal(snapshot.events.at(-1).to, 'Office')
@@ -305,6 +311,8 @@ test('suspending a project holds a completed delegation until resume, then disco
   const snapshot = await f.status()
   assert.equal(snapshot.budget.state, 'paused')
   assert.equal(snapshot.members[1].state, 'closed')
+  assert.equal(snapshot.evidence.review, 'incomplete')
+  assert.equal(snapshot.evidence.incomplete, true)
   assert.equal(f.hosts.get(0).messages.length, 1)
   assert.doesNotMatch(JSON.stringify(snapshot), /Late result/)
   await f.stopped()
@@ -320,6 +328,10 @@ test('an exhausted turn budget blocks new delegations and direct sends, with no 
   assert.equal(state.budget.remaining.turns, 0)
   assert.equal(state.budget.state, 'paused')
   assert.equal(state.events.at(-2).state, 'blocked')
+  assert.equal(state.evidence.incomplete, true)
+  const message = (await f.desk(0)).messages.at(-1).text
+  assert.match(message, /Handoff blocked/)
+  assert.doesNotMatch(message, /Team request|gardenOffice/)
   await f.control('resume')
   assert.equal((await f.send(1, 'Another example')).status, 'limited')
   assert.equal(f.hosts.get(1).messages.length, 1)
@@ -335,6 +347,60 @@ test('pause does not extend the approved time and expiry closes an active provid
   assert.equal((await f.status()).budget.state, 'expired')
   const final = await f.stopped()
   assert.equal(final.budget.state, 'expired')
+})
+
+test('a late reply racing expiry cannot be counted as lead evidence', async (t) => {
+  const f = await fixture(t, { size: 2 })
+  await f.launch()
+  const lead = await f.task(0)
+  f.expire()
+  lead.reply('Too late to count this.')
+  const final = await f.stopped()
+  assert.equal(final.budget.state, 'expired')
+  assert.equal(final.evidence.leadReplied, false)
+  assert.equal(final.evidence.incomplete, true)
+  assert.doesNotMatch(JSON.stringify(final.events), /Too late to count this/)
+})
+
+test('a failed launch cannot leave a successful handoff receipt', async (t) => {
+  const f = await fixture(t, { size: 2 })
+  await f.launch()
+  const lead = await f.task(0)
+  f.adapters.stamp = 'changed'
+  lead.reply('Independent check.', [{ to: 1, text: 'Inspect the case.' }])
+  const state = await until(async () => {
+    const snapshot = await f.status()
+    return snapshot.budget.state === 'paused' && snapshot
+  }, 'blocked launch')
+  const text = (await f.desk(0)).messages.at(-1).text
+  assert.doesNotMatch(text, /Team request|gardenOffice/)
+  assert.match(text, /delivery incomplete/)
+  assert.equal(state.evidence.review, 'incomplete')
+  assert.equal(state.evidence.incomplete, true)
+  assert.equal(f.hosts.size, 1)
+  await f.stopped()
+})
+
+test('closing an idle desk after the last lead reply does not invalidate earlier deliveries', async (t) => {
+  const f = await fixture(t, { size: 2 })
+  await f.launch()
+  const lead = await f.task(0)
+  lead.reply('Check.', [{ to: 1, text: 'Review this case.' }])
+  const peer = await f.task(1)
+  peer.reply('One edge case is unresolved.')
+  const final = await f.task(0, 2)
+  final.reply('Further work needed.')
+  const { id } = await f.desk(1)
+  await f.chats.request({ action: 'close', id })
+  const state = await f.status()
+  assert.equal(state.budget.state, 'paused')
+  assert.deepEqual(state.evidence, {
+    leadReplied: true,
+    contributors: 0,
+    review: 'returned',
+    incomplete: false,
+  })
+  await f.stopped()
 })
 
 test('a revoked preview and a changed provider cannot be reused for a delayed worker launch', async (t) => {
@@ -421,5 +487,149 @@ test('a replayed handoff footer never dispatches a second job or opens another w
   assert.equal(state.budget.remaining.launches, 1)
   assert.equal(f.hosts.has(2), false)
   assert.doesNotMatch(JSON.stringify(state), /Wrong review/)
+  await f.stopped()
+})
+
+test('plain lead prose can report anything but never supplies reviewer or contributor evidence', async (t) => {
+  const f = await fixture(t, { size: 3 })
+  await f.launch()
+  const lead = await f.task(0)
+  const host = f.hosts.get(0)
+  const footer = JSON.stringify({
+    gardenOffice: lead.nonce,
+    requests: [{ to: 2, text: 'Never send commentary.' }],
+  })
+  host.emit({ type: 'text', text: 'Unfinished update.\n' + footer })
+  host.emit({ type: 'done', teamText: 'Everything is reviewed and complete.' })
+  await tick()
+  const state = await f.status()
+  assert.deepEqual(state.evidence, { leadReplied: true, review: 'none', contributors: 0, incomplete: false })
+  assert.equal(state.events.at(-1).text, 'Everything is reviewed and complete.')
+  assert.doesNotMatch(JSON.stringify(state), /Unfinished|Never send commentary/)
+  assert.doesNotMatch(JSON.stringify((await f.desk(0)).messages), /Team request|gardenOffice/)
+  assert.equal(f.hosts.size, 1)
+  assert.equal((await f.stopped()).evidence.incomplete, false)
+})
+
+test('a simultaneous review is distinct from a later review even if the reviewer replies last', async (t) => {
+  const f = await fixture(t, { size: 3 })
+  await f.launch()
+  const lead = await f.task(0)
+  const work = { to: 1, text: 'Build the UI.' }
+  const review = { to: 2, text: 'Review the evidence.' }
+  lead.reply('Start both.', [work, review])
+  const worker = await f.task(1)
+  const peer = await f.task(2)
+  assert.equal((await f.status()).evidence.review, 'requested')
+  worker.reply('A draft is ready.')
+  peer.reply('Unable to see the edit.')
+  const second = await f.task(0, 2)
+  assert.deepEqual((await f.status()).evidence, {
+    leadReplied: false,
+    review: 'parallel',
+    contributors: 1,
+    incomplete: false,
+  })
+  second.reply('Rework.', [work])
+  const next = await f.task(1, 2)
+  assert.equal((await f.status()).evidence.review, 'earlier')
+  next.reply('Correction done.')
+  const third = await f.task(0, 3)
+  third.reply('Please review again.', [review])
+  const later = await f.task(2, 2)
+  assert.equal((await f.status()).evidence.review, 'requested')
+  later.reply('A defect remains.')
+  const final = await f.task(0, 4)
+  final.reply('Do not ship yet.')
+  assert.deepEqual((await f.status()).evidence, {
+    leadReplied: true,
+    review: 'returned',
+    contributors: 1,
+    incomplete: false,
+  })
+  await f.stopped()
+})
+
+test('authoritative final output takes precedence over oversized streamed commentary', async (t) => {
+  const f = await fixture(t, { size: 2 })
+  await f.launch()
+  const lead = await f.task(0)
+  const host = f.hosts.get(0)
+  host.emit({ type: 'text', text: 'x'.repeat(65537) })
+  const route = JSON.stringify({ gardenOffice: lead.nonce, requests: [{ to: 1, text: 'Review now.' }] })
+  host.emit({ type: 'done', teamText: 'Ready.\n' + route })
+  const peer = await f.task(1)
+  assert.deepEqual(peer.inbox, [{ from: 0, text: 'Review now.' }])
+  const visible = (await f.desk(0)).messages.map((m) => m.text).join('\n')
+  assert.match(visible, /Ready\.\n\nTeam request/)
+  assert.ok(!visible.includes(lead.nonce))
+  const reviewer = f.hosts.get(1)
+  reviewer.emit({ type: 'text', text: 'Private progress, checking.' })
+  reviewer.emit({ type: 'done', teamText: 'Missing evidence.' })
+  const next = await f.task(0, 2)
+  assert.deepEqual(next.inbox, [{ from: 1, text: 'Missing evidence.' }])
+  assert.match((await f.desk(1)).messages.at(-1).text, /Private progress, checking\.\n\nMissing evidence\./)
+  next.reply('More work remains.')
+  assert.equal((await f.status()).evidence.contributors, 0)
+  await f.stopped()
+})
+
+for (const [reason, last] of [
+  ['empty final response', { type: 'done', teamText: '' }],
+  ['oversized final response', { type: 'done', teamText: 'x'.repeat(65537) }],
+  ['provider interruption', { type: 'error', text: 'Interrupted.' }],
+]) {
+  test(reason + ' cannot turn partial commentary into a review, even after resume', async (t) => {
+    const f = await fixture(t, { size: 2 })
+    await f.launch()
+    const lead = await f.task(0)
+    lead.reply('Please inspect.', [{ to: 1, text: 'Check the case.' }])
+    await f.task(1)
+    const reviewer = f.hosts.get(1)
+    reviewer.emit({ type: 'text', text: 'Premature approval.' })
+    reviewer.emit(last)
+    const paused = await f.status()
+    assert.equal(paused.budget.state, 'paused')
+    assert.deepEqual(paused.evidence, {
+      leadReplied: false,
+      contributors: 0,
+      review: 'incomplete',
+      incomplete: true,
+    })
+    assert.doesNotMatch(JSON.stringify(paused), /Premature approval/)
+    await f.control('resume')
+    await tick()
+    assert.deepEqual((await f.status()).evidence, paused.evidence)
+    assert.equal(f.hosts.get(0).messages.length, 1)
+    await f.stopped()
+  })
+}
+
+test('large combined results block the return without truncation, automatic retries or launch', async (t) => {
+  const f = await fixture(t, { size: 4 })
+  await f.launch()
+  const lead = await f.task(0)
+  lead.reply('Do both.', [
+    { to: 1, text: 'First.' },
+    { to: 2, text: 'Second.' },
+  ])
+  const one = await f.task(1)
+  const two = await f.task(2)
+  one.reply('A'.repeat(8000))
+  two.reply('B'.repeat(8000))
+  const paused = await until(async () => {
+    const state = await f.status()
+    return state.budget.state === 'paused' && state
+  }, 'oversized return')
+  assert.match(paused.events.at(-2).text, /did not fit/)
+  assert.deepEqual(paused.evidence, { leadReplied: false, contributors: 2, review: 'none', incomplete: true })
+  await f.control('resume')
+  await tick()
+  const resumed = await f.status()
+  assert.equal(resumed.budget.state, 'running')
+  assert.equal(resumed.budget.active.turns, 0)
+  assert.equal(resumed.evidence.incomplete, true)
+  assert.equal(f.hosts.get(0).messages.length, 1)
+  assert.equal(f.hosts.size, 3)
   await f.stopped()
 })

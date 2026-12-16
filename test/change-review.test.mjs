@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { digest, isOpaque } from '../observer/events.mjs'
 import { departure, reviewChanges } from '../lib/change-review.mjs'
 import { conversations } from '../lib/conversations.mjs'
-import { deliveryReview, matchesDelivery } from '../lib/delivery.mjs'
+import { checkedDelivery, deliveryReview, matchesDelivery, verifyLocalCommit } from '../lib/delivery.mjs'
 import { deliveryStep } from '../public/delivery-request.js'
 import { localBases, matchesBranch, leavingWorktrees } from '../lib/worktree-requests.mjs'
 import { branchStep } from '../public/branch-step.js'
@@ -159,11 +159,75 @@ test('a delivery decision binds to one exact index or a single-parent GitHub des
   const pr = deliveryStep(await review())
   assert.equal(pr.operation, 'pr')
   assert.equal(await matches(pr), true)
+  assert.deepEqual(await checkedDelivery(connections, null, { text: pr.text, delivery: pr.expected }), {
+    operation: 'pr',
+    commit: undefined,
+  })
   git('config', 'remote.origin.pushurl', 'https://github.com/example/other.git')
   assert.equal((await review()).status, 'destination')
   git('config', '--unset', 'remote.origin.pushurl')
   git('update-ref', 'refs/remotes/origin/trunk', 'HEAD')
   assert.equal((await review()).status, 'destination')
+})
+
+async function commitRequest(t) {
+  const fixtureData = await fixture(t)
+  const { root, sources, write, git } = fixtureData
+  const connections = { sources: async () => sources }
+  await mkdir(join(root, 'garden'))
+  await write('garden/🌱 notes.txt', 'Private reviewed content\n')
+  await write('garden.txt', 'Earlier in tree order\n')
+  git('add', '--all')
+  const review = await deliveryReview(connections, null)
+  const step = deliveryStep(review)
+  assert.equal(step?.operation, 'commit')
+  const checked = await checkedDelivery(connections, null, { delivery: step.expected, text: step.text })
+  assert.equal(checked.operation, 'commit')
+  const { commit } = checked
+  assert.deepEqual(Object.keys(commit).sort(), ['branch', 'head', 'identity', 'indexDigest'])
+  assert.ok(isOpaque(commit.identity))
+  assert.equal(commit.indexDigest, review.indexDigest)
+  assert.equal(commit.head, review.head)
+  assert.equal(commit.branch, review.branch)
+  assert.deepEqual(await verifyLocalCommit(connections, null, { ...commit, indexDigest: undefined }), {
+    status: 'unavailable',
+  })
+  const verify = () => verifyLocalCommit(connections, null, commit)
+  return { ...fixtureData, verify, commit }
+}
+
+test('verify an exact single local commit even after later working and staged edits', async (t) => {
+  const { git, sources, write, verify, commit } = await commitRequest(t)
+  assert.deepEqual(await verify(), { status: 'unchanged', head: commit.head })
+  git('commit', '-qm', 'Private commit message')
+  const head = git('rev-parse', 'HEAD').trim()
+  await write('office.txt', 'Next change\n')
+  git('add', 'office.txt')
+  await write('garden.txt', 'Unstaged\n')
+  await write('notes', 'Untracked\n')
+  assert.deepEqual(await verify(), { status: 'matched', head })
+  git('branch', '-m', 'other')
+  assert.deepEqual(await verify(), { status: 'mismatch' })
+  git('branch', '-m', commit.branch)
+  sources[0].row.id = digest('different checkout')
+  assert.deepEqual(await verify(), { status: 'mismatch' })
+  sources[0].row.missing = true
+  assert.deepEqual(await verify(), { status: 'unavailable' })
+})
+
+test('same parent with other contents, or the exact tree with extra parents, cannot match', async (t) => {
+  const { git, write, verify, commit } = await commitRequest(t)
+  const approvedTree = git('write-tree').trim()
+  await write('office.txt', 'Not reviewed\n')
+  git('add', 'office.txt')
+  git('commit', '-qm', 'Different content')
+  assert.deepEqual(await verify(), { status: 'mismatch' })
+  const later = git('commit-tree', approvedTree, '-p', 'HEAD', '-m', 'Different parent').trim()
+  git('update-ref', 'HEAD', later)
+  assert.deepEqual(await verify(), { status: 'mismatch' })
+  const merge = git('commit-tree', approvedTree, '-p', commit.head, '-p', 'HEAD', '-m', 'Extra parent').trim()
+  git('update-ref', 'HEAD', merge)
+  assert.deepEqual(await verify(), { status: 'mismatch' })
 })
 
 test('delivery rejects submodule pointers, untracked paths, detached HEAD and main', async (t) => {

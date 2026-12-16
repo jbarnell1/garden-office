@@ -114,6 +114,29 @@ export function reviewStatus(data) {
   return 'ok'
 }
 
+// A matching commit describes the reviewed revision only. It says nothing
+// about who made it, later working tree edits or any remote branch.
+export function commitNote(review) {
+  const proof = review?.commit
+  if (!proof) return ''
+  const unavailable = 'Couldn’t verify the requested local commit.'
+  const { head } = review
+  if (
+    !['ok', 'empty', 'conflicts', 'tooLarge'].includes(reviewStatus(review)) ||
+    typeof head !== 'string' ||
+    !hashes.test(head) ||
+    /^0+$/.test(head)
+  )
+    return unavailable
+  if (proof.head !== undefined && proof.head !== head)
+    return 'The revision changed between checks. Refresh to verify the local commit.'
+  if (proof.status === 'matched' && proof.head === head)
+    return 'Local commit matches the requested content, branch and parent.'
+  if (proof.status === 'unchanged') return 'HEAD is unchanged since the local commit request.'
+  if (proof.status === 'mismatch') return 'The local revision differs from the requested commit.'
+  return unavailable
+}
+
 const presets = {
   revision: 'Request revisions',
   tests: 'Ask for tests',
@@ -255,7 +278,7 @@ function markup(demo) {
       <button type="button" data-refresh>${icon('refresh-cw', 15)} Refresh</button>
     </div>
     <div class="cr-revision" hidden>
-      <b></b><code></code><small></small>
+      <b></b><code></code><small></small><small data-commit aria-live="polite"></small>
     </div>
     <small data-read role="status"></small>
     <section class="cr-changes" hidden>
@@ -332,6 +355,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
   const submit = get('[type=submit]')
   const confirm = get('[data-confirm]')
   const status = get('[data-read]')
+  const commit = get('[data-commit]')
   const outcome = get('[data-send]')
   const presets = [...form.querySelectorAll('[data-preset]')]
   const draft = reviewDraft()
@@ -386,7 +410,9 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
       phase = undefined
       confirm.checked = false
     }
-    summary(get('.cr-revision'), state === result?.status ? result : {})
+    const snapshot = state === result?.status ? result : {}
+    commit.textContent = demo ? '' : commitNote(snapshot)
+    summary(get('.cr-revision'), snapshot)
     changes.hidden = !valid
     follow.hidden = !field.value && (!current || !send)
     status.textContent = valid ? '' : statuses[state]
@@ -406,6 +432,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
     busy = true
     compose()
     status.textContent = 'Reading tracked edits…'
+    commit.textContent = ''
     outcome.textContent = ''
     try {
       const result = await read()
@@ -463,6 +490,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
       if (!active()) return
       current = undefined
       draft.accept(null, field.value)
+      commit.textContent = ''
       changes.hidden = true
       patch.replaceChildren()
       status.textContent = 'Refresh to review the current revision.'

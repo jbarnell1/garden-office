@@ -161,6 +161,18 @@ async function fixture(mode, threadId) {
           params: { ...scope, command: 'npm test', cwd: process.cwd(), itemId: 'b' },
         })
         stage = 'answer'
+      } else if (['commentary', 'finished', 'external'].includes(mode)) {
+        notify('item/agentMessage/delta', { itemId: 'a', delta: 'progress' })
+        notify('item/completed', {
+          item: { id: 'a', type: 'agentMessage', phase: 'commentary', text: 'progress' },
+        })
+        if (mode === 'finished') {
+          notify('item/agentMessage/delta', { itemId: 'b', delta: 'final' })
+          notify('item/completed', {
+            item: { id: 'b', type: 'agentMessage', phase: 'final_answer', text: 'final' },
+          })
+        }
+        completed(mode === 'external' ? 'interrupted' : 'completed')
       } else if (mode === 'failed') completed('failed')
       else if (mode === 'malformed') process.stdout.write('{malformed\n')
       else if (mode === 'interrupt') {
@@ -293,6 +305,25 @@ test('Codex resumes only an exact inactive thread with bounded display summaries
     ],
   })
   await h.close()
+})
+
+test('Codex team routing separates the final answer from progress and rejects external interruption', async (t) => {
+  const s = await setup(t)
+  if (!s) return
+  for (const mode of ['finished', 'commentary', 'external']) {
+    s.events.length = 0
+    const h = await openCodex({ ...s.opts, team: true }, s.launch(mode))
+    await h.send('hello')
+    if (mode === 'external') {
+      await s.wait('error')
+      assert.ok(!s.events.some((e) => e.type === 'done'))
+    } else {
+      const done = await s.wait('done')
+      assert.equal(done.teamText, mode === 'finished' ? 'final' : '')
+      assert.equal(s.events.find((e) => e.type === 'text').text, 'progress')
+    }
+    await h.close()
+  }
 })
 
 test('Codex scopes approvals and interrupts only a verified turn', async (t) => {

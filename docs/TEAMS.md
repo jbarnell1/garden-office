@@ -1,6 +1,6 @@
 # A team at the planning board
 
-**Experimental.** Try this in a private, trusted project. A team uses your existing Codex and Claude Code installations. The integration checks use simulated agents. Live team behavior, cost and the quality of the work will vary.
+**Experimental.** Try this in a private, trusted project. A team uses your existing Codex and Claude Code installations. The automated suite uses simulated agents. [Live trials](#live-trials) covered both providers on Windows. Behavior, cost and quality vary.
 
 ## Give the team one goal
 
@@ -18,6 +18,12 @@ Open **Conversations → Team planner**, or press **P** and select **Team planne
 The office sends the goal, optional context, roster, role and incoming task to each participating worker. A lead can ask one or more people to work in parallel. Helpers can ask peers. A reviewer gets requests only from the lead. The office collects the replies and returns them to the sender for another turn. A direct message from you can affect what that worker tells the team later. Keep sensitive information out of shared projects and conversations.
 
 The provider still owns its tools and permissions. A small message protocol connects separate processes and different providers. Only an assigned worker’s current automated turn can request delivery to a listed recipient. The server checks a single-use turn identifier and each address before accepting a batch. Routing never grants tool access. A malformed request pauses dispatch. Models can miss the protocol, misunderstand instructions or report incomplete results. Check the actual replies and the files before relying on a summary.
+
+## Read a team result
+
+**Lead replied** means the lead returned an answer. The planner counts distinct specialists who sent results, including replies to peers. It reports whether a reviewer replied and flags reviews requested alongside other work or followed by new assignments. Read the review itself before accepting a change. A reply can still describe a failure. The office does not grade the answer or know which files the reviewer read.
+
+Progress stays visible at the desk. When the provider distinguishes a final answer from progress, only that answer can trigger a handoff. If a handoff fails, inspect team activity and the affected desk. Resume continues queued work without repeating the failed step. During a connection problem the panel labels its last known status. Check for confirmation after asking the team to stop.
 
 ## Keep a limit
 
@@ -38,4 +44,17 @@ node --test test/team-budget.test.mjs test/team-messages.test.mjs test/team-inte
 node scripts/check-teams.mjs
 ```
 
-The optional browser check uses Playwright. The six-person server test exercises a lead, four contributors and a reviewer with a seeded defect. The scripted agents verify routing, accounting and refusals. A live team evaluation remains separate.
+The optional browser check uses Playwright. The six-person server test exercises a lead, four contributors and a reviewer with a seeded defect. The scripted agents verify routing, accounting and refusals. These tests do not need a signed-in account.
+
+## Live trials
+
+On December 16, 2026, we used Edge on Windows with Claude Code 2.1.346 and Codex CLI 0.177.1. Each run started in a new disposable Git repository with no remotes. A local test driver reviewed the plan and exercised the office through its interface and local API. The brief specified the desired handoffs. These trials test whether the providers could follow them.
+
+| Lead | Desks | Observed result |
+| --- | ---: | --- |
+| Codex | 6 | Four contributors returned results. Two exchanged a question and reply. A separate Claude reviewer identified the incorrect comparison. |
+| Claude Code | 6 | The same exchange worked with a Codex reviewer. A follow-up at the lead’s desk wrote the correction. The driver staged it and verified one local commit. |
+| Codex | 6 | A delegated Claude worker wrote the correction during the assignment. The driver staged it. After an initial request left it staged, a narrower follow-up produced one verified local commit. |
+| Codex | 3 | A Claude worker wrote the file and a Codex reviewer found the defect. The worker staged the file on request and committed after a narrower follow-up. Reopening the review at zero remaining turns confirmed the exact local commit without sending another message. |
+
+The sample checked whether two meetings overlap when touching endpoints are allowed. The driver independently checked both versions against 441 ordered pairs. The original failed 35 and the correction passed all 441. The driver allowed only narrowly matched permission requests in the fixture. No test pushed sample work or opened a pull request. The four runs used 20 Codex and 22 Claude Code submissions, including direct follow-ups.

@@ -71,11 +71,13 @@ async function checkDelivery({ git, head, page, click, shot, messages, requests,
   const root = page.locator('#delivery-review')
   const authorize = root.locator('[type=checkbox]')
   const request = root.locator('.dl-review button.primary')
+  const proof = page.locator('#review-desk [data-commit]')
+  assert.ok(await proof.isHidden())
   const target = repo + ':' + branch
   const steps = ['Local commit', 'Push one commit', 'Draft pull request']
   let committed
   for (const [index, step] of steps.entries()) {
-    await click(index ? '[data-delivery-refresh]' : '[data-delivery-open]')
+    await click(index === 2 ? '[data-delivery-refresh]' : '[data-delivery-open]')
     await root.locator('.dl-target strong').waitFor()
     assert.equal(await root.locator('.dl-target strong').innerText(), step)
     assert.match(await root.locator('.cr-patch').innerText(), /\+export const startHour = 9/)
@@ -115,13 +117,25 @@ async function checkDelivery({ git, head, page, click, shot, messages, requests,
       assert.notEqual(committed, head)
       assert.equal(git('show', '-s', '--format=%P', 'HEAD'), head)
       assert.equal(git('show', 'HEAD:calendar.js'), 'export const startHour = 9')
+      // The provider response alone cannot establish the new HEAD. Check
+      // only on an explicit ordinary refresh and when reopening the review.
+      assert.ok(await proof.isHidden())
+      for (const reopen of [false, true]) {
+        if (reopen) await page.keyboard.press('Escape')
+        await click(reopen ? '[data-chat=review]' : '#review-desk [data-refresh]')
+        await proof.waitFor()
+        assert.match(await proof.innerText(), /Local commit matches the requested content, branch and parent/)
+        assert.equal(await page.innerText('#review-desk .cr-revision code'), 'HEAD ' + committed)
+        assert.equal(messages.length, 1)
+      }
+      await shot('proof')
     } else assert.equal(git('rev-parse', remote + branch), committed)
     assert.equal(git('rev-parse', 'HEAD'), committed)
     assert.equal(git('status', '--porcelain'), '')
   }
   assert.deepEqual(
     requests.map((r) => r.action),
-    ['review', 'delivery', 'send', 'delivery', 'send', 'delivery', 'send'],
+    ['review', 'delivery', 'send', 'review', 'review', 'delivery', 'send', 'delivery', 'send'],
   )
   const sends = requests.filter((r) => r.action === 'send')
   assert.deepEqual(

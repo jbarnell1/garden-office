@@ -238,7 +238,17 @@
 #team-planner :is([data-offline], [data-delivery='failed'] small, [data-delivery='blocked'] small) {
   color: #98472c;
 }
-#team-planner [data-offline]:empty {
+#team-planner [data-feedback] {
+  color: #355b45;
+  overflow-wrap: anywhere;
+}
+#team-planner [data-feedback][data-blocked] {
+  color: #754421;
+  background: #fcf0df;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+#team-planner :is([data-offline], [data-advice], [data-feedback], [data-active]):empty {
   display: none;
 }
 @media (max-width: 520px) {

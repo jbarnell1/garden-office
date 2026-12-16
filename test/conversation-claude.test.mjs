@@ -160,6 +160,21 @@ async function fixture(t, options = {}, handshake = {}) {
   }
 }
 
+test('Claude team handoffs use the final result while progress remains visible at the desk', async (t) => {
+  const { handle, push, event, events } = await fixture(t, { team: true })
+  await handle.send('Please check.')
+  push(
+    {
+      type: 'assistant',
+      message: { id: 'm', role: 'assistant', content: [{ type: 'text', text: 'Checking.' }] },
+    },
+    { ...complete, result: 'Final result.' },
+  )
+  assert.equal((await event('done')).teamText, 'Final result.')
+  assert.equal(events.find((e) => e.type === 'text').text, 'Checking.')
+  await handle.close()
+})
+
 test('persistent Claude streams only assistant text and tool names once, with verbatim input and images', async (t) => {
   const { handle, input, args, events, hostId, push, written, event, cwd } = await fixture(t, {
     model: 'claude-sonnet-4-6',

@@ -385,6 +385,7 @@ export function teamUpdates({
   let timer,
     version = 0,
     busy = false,
+    stale = false,
     closed = false
   const live = () => !closed && active()
   function clear() {
@@ -393,10 +394,10 @@ export function teamUpdates({
     version++
   }
   function later() {
-    if (live() && !team.finished) timer = schedule(() => run('status'), 2000)
+    if (live() && (stale || !team.finished)) timer = schedule(() => run('status'), 2000)
   }
   async function run(action) {
-    if (!live() || busy) return
+    if (!live() || busy || (stale && action !== 'status' && action !== 'stop')) return
     if (action !== 'status') {
       if (
         (action === 'pause' && team.budget.state !== 'running') ||
@@ -419,9 +420,13 @@ export function teamUpdates({
         return
       }
       team = response.team
+      stale = false
       render(team)
     } catch (err) {
-      if (live() && request === version) warn(err.message, action)
+      if (live() && request === version) {
+        stale = true
+        warn(err.message, action)
+      }
     } finally {
       if (request === version) {
         busy = false
@@ -431,13 +436,70 @@ export function teamUpdates({
   }
   render(team)
   later()
-  return { run, clear }
+  return {
+    run,
+    clear,
+    get stale() {
+      return stale
+    },
+  }
 }
 
 const setText = (node, value) => {
   if (node.textContent !== value) node.textContent = value
 }
-export function teamHeading({ budget, members, events }) {
+// Use confirmed returns, not worker prose or the bounded activity list.
+export function teamEvidence({ members, evidence }) {
+  if (members.length < 2 || !evidence?.leadReplied) return ''
+  const { contributors, review } = evidence
+  if (!contributors && review === 'none') return 'No teammate replies recorded.'
+  const specialistCount = members.length - 2
+  if (specialistCount === 1 && contributors === 1 && review === 'returned')
+    return 'The specialist and reviewer both replied.'
+  let specialist = ''
+  if (specialistCount === 1)
+    specialist = contributors ? 'Specialist replied. ' : 'No specialist reply recorded. '
+  if (specialistCount > 1) specialist = contributors + ' of ' + specialistCount + ' specialists replied. '
+  const label = {
+    none: 'No reviewer reply recorded.',
+    requested: 'Review requested. No reply recorded yet.',
+    returned: 'Reviewer replied.',
+    earlier: 'More work was assigned after the reviewer replied.',
+    parallel: 'The reviewer was asked alongside other workers. Check the combined result.',
+    incomplete: 'Review incomplete.',
+  }[review]
+  return specialist + (label || 'Review status unknown.')
+}
+
+export function teamBlock({ budget, events, evidence }) {
+  if (!['running', 'paused'].includes(budget.state))
+    return evidence?.leadReplied === false
+      ? 'No final lead reply recorded. Check team activity before dismissing.'
+      : ''
+  const blocked = events.findLast((e) => e.state === 'blocked')
+  if (!(evidence?.incomplete ?? blocked)) return ''
+  const reason = blocked ? blocked.to + ' · ' + blocked.text : 'An assignment did not finish.'
+  const recovery = !budget.remaining.turns
+    ? 'Save your results before stopping.'
+    : budget.state === 'paused'
+      ? 'Resume continues queued work only. Check team activity before starting over.'
+      : 'This step won’t retry. Check team activity before starting over.'
+  return reason + ' ' + recovery
+}
+
+function teamAdvice({ budget, finished }, blocked) {
+  const { state, remaining, unconfirmed } = budget
+  if (unconfirmed) return number(unconfirmed, 'session') + ' still awaiting confirmation of closure.'
+  if (blocked && ['paused', 'running'].includes(state)) return 'Active turns and the clock continue.'
+  if (state === 'paused') return 'New messages are paused. Active work and the clock continue.'
+  if (state === 'running')
+    return remaining.turns
+      ? 'Visit a desk to read results or answer requests. Switching projects pauses new sends.'
+      : 'No turns left. Save the results at each desk before stopping.'
+  return finished ? 'All team sessions have ended.' : 'Waiting for team sessions to close.'
+}
+
+export function teamHeading({ budget, members, events, evidence }) {
   if (budget.state !== 'running')
     return (
       { paused: 'Team paused', stopped: 'Team stopped', expired: 'Time is up', failed: 'Team interrupted' }[
@@ -447,8 +509,12 @@ export function teamHeading({ budget, members, events }) {
   if (members.some((m) => m.state === 'waiting')) return 'Waiting for you'
   if (members.some((m) => m.state === 'starting')) return 'Opening a desk'
   if (budget.active.turns) return 'Team at work'
+  if (evidence?.incomplete) return 'Assignment incomplete'
   const last = events.at(-1)
-  if (last?.state === 'answered' && last.from === members[0].name && last.to === 'Office')
+  if (
+    evidence?.leadReplied ??
+    (last?.state === 'answered' && last.from === members[0].name && last.to === 'Office')
+  )
     return 'Lead replied'
   if (!budget.remaining.turns) return 'Turn limit reached'
   return 'Team ready'
@@ -483,7 +549,7 @@ function teamStatus({ root, modal, team, active, call, visit }) {
     <div class="tp-limits">
       <h2 tabindex="-1" data-state></h2><b data-counts></b><small data-active></small>
     </div>
-    <small data-advice></small><small role="status"></small><small data-offline></small>
+    <small data-feedback aria-live="polite"></small><small data-advice></small><small role="status" data-offline></small>
     <div class="tp-controls">
       <button class="secondary" data-control="pause">Pause</button><button class="secondary" data-control="resume">Resume</button>
       <button class="secondary" data-stop>Stop team</button>
@@ -502,7 +568,7 @@ function teamStatus({ root, modal, team, active, call, visit }) {
   modal.scrollTop = 0
   const get = (s) => root.querySelector(s)
   const buttons = [...root.querySelectorAll('[data-control]')]
-  const note = get('[role=status]')
+  const note = get('[data-offline]')
   const panel = get('.tp-confirm')
   const controls = get('.tp-controls')
   const links = team.members.map((member, i) => {
@@ -521,6 +587,12 @@ function teamStatus({ root, modal, team, active, call, visit }) {
   })
   const stop = get('[data-stop]')
   const back = get('[data-cancel]')
+  function availability(stale) {
+    for (const button of buttons) button.disabled = stale && button.dataset.control !== 'stop'
+    team.members.forEach((worker, i) => {
+      links[i].disabled = stale || !worker.id || worker.state === 'closed' || team.finished
+    })
+  }
   function confirm(show) {
     panel.hidden = !show
     controls.hidden = show
@@ -540,7 +612,7 @@ function teamStatus({ root, modal, team, active, call, visit }) {
       return
     }
     team = next
-    const { state, remaining, limits, active: work, unconfirmed } = team.budget
+    const { state, remaining, limits, active: work } = team.budget
     const running = state === 'running',
       paused = state === 'paused'
     const time =
@@ -548,6 +620,10 @@ function teamStatus({ root, modal, team, active, call, visit }) {
         ? number(Math.ceil(remaining.durationMs / 1000), 'second')
         : number(Math.ceil(remaining.durationMs / 60000), 'minute')
     setText(get('[data-state]'), teamHeading(team))
+    const blocked = teamBlock(team)
+    const feedback = get('[data-feedback]')
+    feedback.toggleAttribute('data-blocked', !!blocked)
+    setText(feedback, blocked || teamEvidence(team))
     setText(
       get('[data-counts]'),
       running || paused
@@ -556,28 +632,17 @@ function teamStatus({ root, modal, team, active, call, visit }) {
     )
     setText(
       get('[data-active]'),
-      number(work.workers, 'session') +
-        ' open · ' +
-        number(work.turns, 'turn') +
-        ' active · ' +
-        number(remaining.launches, 'launch') +
-        ' left',
+      running || paused
+        ? number(work.workers, 'session') +
+            (team.members.some((m) => m.state === 'starting') ? ' reserved · ' : ' open · ') +
+            number(work.turns, 'turn') +
+            ' active · ' +
+            number(remaining.launches, 'launch') +
+            ' left'
+        : '',
     )
-    setText(
-      get('[data-advice]'),
-      unconfirmed
-        ? number(unconfirmed, 'session') + ' still awaiting confirmation of closure.'
-        : paused
-          ? 'New messages are paused. Active work and the clock continue.'
-          : running
-            ? remaining.turns
-              ? 'Visit a desk to read results or answer requests. Switching projects pauses new sends.'
-              : 'No turns left. Save the results at each desk before stopping.'
-            : team.finished
-              ? 'All team sessions have ended.'
-              : 'Waiting for team sessions to close.',
-    )
-    setText(get('[data-offline]'), '')
+    setText(get('[data-advice]'), teamAdvice(team, blocked))
+    setText(note, '')
     const focused = document.activeElement
     for (const button of buttons)
       button.hidden = !{
@@ -590,11 +655,11 @@ function teamStatus({ root, modal, team, active, call, visit }) {
     if (stop.hidden) confirm(false)
     team.members.forEach((worker, i) => {
       const button = links[i]
-      button.disabled = !worker.id || worker.state === 'closed' || team.finished
       const label = worker.state || 'planned'
       setText(button.children[2], label)
       button.dataset.member = label
     })
+    availability(false)
     showEvents(root, team.events)
     if (root.contains(focused) && focused.closest('[hidden]'))
       get('[data-state]').focus({ preventScroll: true })
@@ -604,20 +669,24 @@ function teamStatus({ root, modal, team, active, call, visit }) {
     call,
     active,
     render,
-    warn(message, action) {
-      setText(action === 'status' ? get('[data-offline]') : note, message)
+    warn(_message, action) {
+      availability(true)
+      setText(get('[data-state]'), 'Last known status · ' + teamHeading(team))
+      setText(get('[data-advice]'), '')
+      const name = { pause: 'Pause', resume: 'Resume', stop: 'Stop', dismiss: 'Dismissal' }[action]
+      setText(note, (name ? name + ' wasn’t confirmed. ' : '') + 'Checking for a status update…')
     },
   })
   for (const button of buttons)
     button.onclick = async () => {
       if (!active() || button.disabled || button.closest('[hidden]')) return
       const action = button.dataset.control
-      note.textContent = ''
       controls.setAttribute('aria-busy', 'true')
       for (const el of [...buttons, stop, back]) el.disabled = true
       await updates.run(action)
       if (!active() || !controls.isConnected) return
-      for (const el of [...buttons, stop, back]) el.disabled = false
+      stop.disabled = back.disabled = false
+      availability(updates.stale)
       controls.setAttribute('aria-busy', 'false')
       if (document.activeElement === document.body) get('[data-state]').focus({ preventScroll: true })
     }

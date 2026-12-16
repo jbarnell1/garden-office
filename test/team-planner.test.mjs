@@ -9,6 +9,8 @@ import {
   suggestTeam,
   teamUpdates,
   teamHeading,
+  teamEvidence,
+  teamBlock,
 } from '../public/team-planner.js'
 
 const project = { folder: 'Studio', trees: [], occupied: new Map([[2, { name: 'Maya' }]]) }
@@ -160,6 +162,65 @@ test('only active turns count as working, with human requests and pauses taking 
   assert.equal(teamHeading(team), 'Team paused')
 })
 
+test('lead prose and activity labels cannot stand in for a routed reviewer reply', () => {
+  const team = {
+    members: [{ name: 'Lead' }, { name: 'Office' }, { name: 'Reviewer' }],
+    budget: { state: 'running', active: { turns: 0 }, remaining: { turns: 3 } },
+    events: [{ state: 'answered', from: 'Lead', to: 'Office', text: 'Everyone approved the result.' }],
+    evidence: { leadReplied: false, contributors: 0, review: 'none', incomplete: false },
+  }
+  assert.equal(teamHeading(team), 'Team ready')
+  assert.equal(teamEvidence(team), '')
+  team.evidence.leadReplied = true
+  assert.equal(teamHeading(team), 'Lead replied')
+  assert.equal(teamEvidence(team), 'No teammate replies recorded.')
+  team.evidence.contributors = 1
+  assert.equal(teamEvidence(team), 'Specialist replied. No reviewer reply recorded.')
+  for (const [review, label] of Object.entries({
+    earlier: /after the reviewer replied/,
+    parallel: /alongside other workers/,
+    incomplete: /Review incomplete/,
+    requested: /No reply recorded yet/,
+    returned: /specialist and reviewer both replied/,
+  })) {
+    team.evidence.review = review
+    assert.match(teamEvidence(team), label)
+    assert.doesNotMatch(teamEvidence(team), /approved|verified/i)
+  }
+  team.evidence.contributors = 0
+  assert.match(teamEvidence(team), /No specialist reply recorded/)
+  assert.equal(teamEvidence({ ...team, members: team.members.slice(0, 2) }), 'Reviewer replied.')
+  assert.equal(teamEvidence({ ...team, members: team.members.slice(0, 1) }), '')
+  assert.match(teamEvidence({ ...team, members: prepare(4).members }), /^0 of 2 specialists replied/)
+})
+
+test('a failed handoff stays incomplete across pause notes, resume and activity rollover', () => {
+  const budget = { state: 'paused', remaining: { turns: 2 }, active: { turns: 0 } }
+  const team = {
+    budget,
+    members: [{ name: 'Ivy' }],
+    events: [
+      { state: 'blocked', to: 'Ivy', text: 'Invalid team request.' },
+      { state: 'note', to: 'Ivy', text: 'Paused.' },
+    ],
+    evidence: { incomplete: true },
+  }
+  assert.match(teamBlock(team), /^Ivy · Invalid team request\. Resume continues queued work only/)
+  budget.state = 'running'
+  assert.equal(teamHeading(team), 'Assignment incomplete')
+  assert.match(teamBlock(team), /won’t retry/)
+  team.events = []
+  assert.match(teamBlock(team), /did not finish/)
+  budget.remaining.turns = 0
+  assert.match(teamBlock(team), /Save your results/)
+  budget.state = 'stopped'
+  assert.equal(teamBlock(team), '')
+  team.evidence.leadReplied = false
+  assert.match(teamBlock(team), /No final lead reply/)
+  team.evidence.leadReplied = true
+  assert.equal(teamBlock(team), '')
+})
+
 function fixture() {
   let open = true
   const requests = [],
@@ -253,6 +314,51 @@ test('failed commands are never replayed, and dismissal waits for confirmed work
   await dismiss
   assert.equal(renders.at(-1), null)
   assert.equal(tasks.size, 0)
+})
+
+test('stale status blocks resume and pause but leaves explicit stop available', async () => {
+  const { updates, requests, tick, team } = fixture()
+  const failed = tick()
+  requests[0].reject(Error('Offline'))
+  await failed
+  assert.ok(updates.stale)
+  await updates.run('pause')
+  assert.equal(requests.length, 1)
+  const fresh = tick()
+  requests[1].resolve({ team: team('paused') })
+  await fresh
+  assert.equal(updates.stale, false)
+  const resume = updates.run('resume')
+  requests[2].reject(Error('No confirmation'))
+  await resume
+  assert.ok(updates.stale)
+  await updates.run('resume')
+  const stop = updates.run('stop')
+  assert.deepEqual(
+    requests.map((r) => r.body.action),
+    ['status', 'status', 'resume', 'stop'],
+  )
+  requests[3].resolve({ team: team('stopped', true) })
+  await stop
+  assert.equal(updates.stale, false)
+})
+
+test('an unconfirmed dismissal only polls status even after the sessions have ended', async () => {
+  const { updates, requests, tick, team, tasks } = fixture()
+  const closed = tick()
+  requests[0].resolve({ team: team('stopped', true) })
+  await closed
+  const dismiss = updates.run('dismiss')
+  requests[1].reject(Error('Offline'))
+  await dismiss
+  await updates.run('dismiss')
+  assert.equal(requests.length, 2)
+  const check = tick()
+  assert.deepEqual(requests[2].body, { action: 'status' })
+  requests[2].resolve({ team: team('stopped', true) })
+  await check
+  assert.equal(tasks.size, 0)
+  assert.equal(updates.stale, false)
 })
 
 test('clearing, hiding or replacing the sheet invalidates late results and every follow-up timer', async () => {

@@ -306,7 +306,7 @@ Observation is the default. [New conversation](CONVERSATIONS.md) lets you respon
 
 ## Run an assignment
 
-Use **Conversations → Team planner** or press **P** in a trusted local project. Describe the goal, review the suggested people and choose each one's provider and worktree. Set a time and turn budget before approving the brief. Automatic handoffs can share work between providers. [Read the limits and controls](TEAMS.md).
+Use **Conversations → Team planner** or press **P** in a trusted local project. Describe the goal, review the suggested people and choose each one's provider and worktree. Set a time and turn budget before approving the brief. Automatic handoffs can share work between providers. After the lead replies, check how many specialists replied and when the review was requested. Visit the reviewer’s desk for the actual findings. After requesting a local commit, reopen **Review tracked changes** at the same desk to check the saved revision against the request. [Read the limits and controls](TEAMS.md).
 
 ## How the planner chooses a team
 

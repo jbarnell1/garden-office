@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { followUp, patchLines, patchText, reviewDraft, reviewStatus } from '../public/change-review.js'
+import {
+  commitNote,
+  followUp,
+  patchLines,
+  patchText,
+  reviewDraft,
+  reviewStatus,
+} from '../public/change-review.js'
 
 const patch = {
   status: 'ok',
@@ -13,6 +20,38 @@ const patch = {
   unstaged: 'diff --git a/readme b/readme\n--- a/readme\n+++ b/readme\n@@ -0,0 +1 @@\n+Hello\n',
 }
 const changed = { ...patch, digest: 'c'.repeat(24) }
+
+test('local commit proof must match the displayed HEAD, independently of working tree edits', () => {
+  const { head } = patch
+  const commit = { status: 'matched', head }
+  assert.equal(commitNote(patch), '')
+  for (const review of [
+    { ...patch, commit },
+    { status: 'empty', head, commit },
+    { status: 'conflicts', head, commit },
+  ]) {
+    const note = commitNote(review)
+    assert.match(note, /matches the requested content, branch and parent/)
+    assert.doesNotMatch(note, /clean|push|publish|author|worker/i)
+  }
+  assert.match(commitNote({ ...patch, head: 'b'.repeat(40), commit }), /Refresh/)
+  for (const review of [
+    { status: 'empty', commit },
+    { ...patch, status: 'changed', commit },
+    { ...patch, commit: { status: 'matched' } },
+    { ...patch, commit: { status: 'unavailable' } },
+    { ...patch, commit: { status: 'other', head } },
+    ...['main', '0'.repeat(40), null].map((head) => ({
+      ...patch,
+      status: 'empty',
+      head,
+      commit: { ...commit, head },
+    })),
+  ])
+    assert.match(commitNote(review), /Couldn’t verify/)
+  assert.match(commitNote({ ...patch, commit: { status: 'unchanged' } }), /HEAD is unchanged/)
+  assert.match(commitNote({ ...patch, commit: { status: 'mismatch', head } }), /differs/)
+})
 
 test('show file headers separately and count only unified hunk changes', () => {
   const { rows, added, removed } = patchLines(patch.staged)
