@@ -38,6 +38,41 @@ const signal = (name, patch = {}, at = now) =>
   fromHook(key, 'claude', { ...input, hook_event_name: name, ...patch }, at)
 const main = (name, at) => signal(name, { agent_id: undefined }, at)
 
+test('Claude model switches use only verified session and model fields', () => {
+  const change = {
+    session_id: raw,
+    hook_event_name: 'PostModelSwitch',
+    from_model: secret,
+    requested_model: secret,
+    to_model: 'claude-opus-5[1m]',
+    model: 'claude-sonnet-5',
+    context_tokens: 12345,
+    pricing: secret,
+  }
+  const emit = (patch = {}, host = 'claude') => fromHook(key, host, { ...change, ...patch }, now)
+  const row = emit()
+  assert.deepEqual(row, {
+    id: row.id,
+    session: sessionKey(key, 'claude', raw),
+    host: 'claude',
+    type: 'model',
+    at: now,
+    model: change.to_model,
+  })
+  assert.deepEqual(fromDisk({ ...row, seat: 1, returnTarget: key, task: secret }), row)
+  for (const update of [{ agent: key }, { host: 'codex' }, { model: secret }, { model: 'gpt-5' }])
+    assert.equal(fromDisk({ ...row, ...update }), undefined)
+  for (const to_model of [undefined, '', ' ', false, {}, null]) assert.equal(emit({ to_model }), undefined)
+  for (const to_model of [secret, 'gpt-5', 'claude-opus-5/private']) {
+    const unknown = emit({ to_model })
+    assert.equal(unknown.model, null)
+    assert.deepEqual(fromDisk(unknown), unknown)
+  }
+  for (const host of ['codex', 'copilot']) assert.equal(emit({}, host), undefined)
+  assert.equal(emit({ agent_id: secret }), undefined)
+  assert.equal(emit({ hook_event_name: 'PreModelSwitch' }), undefined)
+})
+
 test('task lifecycle uses explicit worker IDs and skips ambiguous reports', () => {
   for (const [name, label] of [
     ['TaskCreated', 'Creating a task'],
@@ -362,6 +397,7 @@ test('three command adapters and a nested worktree keep identities, approvals an
     assert.equal(result.stdout + result.stderr, '')
   }
   for (const host of agents) run(host, host === 'copilot' ? 'sessionStart' : 'SessionStart')
+  run('claude', 'PostModelSwitch', { to_model: 'claude-opus-5', requested_model: secret })
   run('claude', 'TaskCreated', input)
   run('claude', 'PermissionRequest', input)
   run('claude', 'TaskCompleted', input)
@@ -384,6 +420,10 @@ test('three command adapters and a nested worktree keep identities, approvals an
     ),
   }
   const people = roster(withClaude(events, snapshot, worktrees, at), {}, at)
+  assert.deepEqual(
+    people.filter((p) => p.model).map((p) => [p.id, p.model]),
+    [[sessionKey(currentKey, 'claude', raw), 'claude-opus-5']],
+  )
   assert.equal(people.length, 7)
   assert.equal(new Set(people.map((p) => p.worker)).size, 7)
   assert.equal(new Set(people.map((p) => p.id)).size, 7)

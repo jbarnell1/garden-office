@@ -15,6 +15,7 @@ export const isModel = (value) =>
   /^(?:claude-(?:opus|sonnet|haiku|fable)(?:-\d+)*(?:\[1m\])?|gpt-\d+(?:\.\d+)?(?:-(?:codex|mini|nano|pro|max|\d+))*|o[134](?:-mini)?|codex-mini-latest)$/.test(
     value,
   )
+const isClaudeModel = (value) => isModel(value) && value.startsWith('claude-')
 
 const activity = new Map([
   ['SessionStart', 'start'],
@@ -52,6 +53,13 @@ export function fromHook(project, host, input, at = Date.now()) {
   const session = sessionKey(project, host, input?.session_id)
   if (!session) return
   const event = input.hook_event_name
+  if (event === 'PostModelSwitch') {
+    if (host !== 'claude' || input.agent_id != null || !isIdentifier(input.to_model)) return
+    // This is session metadata. An unrecognized replacement clears the old
+    // badge without ever recording the new name, request, tokens or pricing.
+    const model = isClaudeModel(input.to_model) ? input.to_model : null
+    return { id: digest(randomUUID()), session, host, type: 'model', at, model }
+  }
   let type = activity.get(event)
   const task = host === 'claude' && tasks.get(event)
   const teammateIdle = host === 'claude' && event === 'TeammateIdle'
@@ -111,12 +119,14 @@ export function fromDisk(value) {
     !isOpaque(value?.id) ||
     !isOpaque(value.session) ||
     !supported(value.host) ||
-    !categories.has(value.type) ||
     !Number.isSafeInteger(value.at) ||
     (value.agent !== undefined && !isOpaque(value.agent))
   )
     return
   const { id, session, host, agent, model, type, at } = value
+  if (type === 'model' && host === 'claude' && !agent && (model === null || isClaudeModel(model)))
+    return { id, session, host, type, at, model }
+  if (!categories.has(type)) return
   const task =
     host === 'claude' &&
     agent &&

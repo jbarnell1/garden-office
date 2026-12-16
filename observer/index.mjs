@@ -41,7 +41,7 @@ async function segments(dir, now, clear = false, prune = true) {
 export async function recordHook(project, host, input, at = Date.now()) {
   const value = fromHook(project, host, input, at)
   if (!value || !(await inProject(project, input.cwd))) return
-  if (!value.agent) {
+  if (!value.agent && value.type !== 'model') {
     const seat = process.env.GARDEN_SEAT
     if (/^(?:[1-9]|[1-4]\d|50)$/.test(seat)) value.seat = Number(seat)
     const target = returnTarget()
@@ -67,12 +67,38 @@ export async function recordHook(project, host, input, at = Date.now()) {
   await appendFile(filename(), '\n' + JSON.stringify(value) + '\n', { mode: 0o600 })
 }
 
+// Project the current session model onto the last ordinary signal without
+// changing the model reported at the time of that action. A switch alone
+// cannot create a worker, answer a question or advance an activity clock.
+function applySwitches(records) {
+  const active = new Map()
+  const last = new Map()
+  const events = []
+  for (const row of records) {
+    if (row.type === 'model') {
+      active.set(row.session, row.model)
+      continue
+    }
+    if (row.host === 'claude' && !row.agent) {
+      if (row.model) active.delete(row.session)
+      last.set(row.session, row)
+    }
+    events.push(row)
+  }
+  for (const [session, model] of active) {
+    const row = last.get(session)
+    if (row) row.sessionModel = model
+  }
+  return events
+}
+
 export async function readEvents(projectPath, { targets = false, prune = true } = {}) {
   const dir = await observerDirectory(await projectKey(projectPath), 'events')
   if (!dir) return []
   const now = Date.now()
   const files = await segments(dir, now, false, prune)
   const found = new Map()
+  let switches = 0
   for (const file of files.reverse()) {
     const path = join(dir, file)
     const info = await lstat(path).catch(() => undefined)
@@ -84,18 +110,23 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
         const record = JSON.parse(line)
         const event = fromDisk(record)
         if (!event || event.at < now - RETAIN || event.at > now) continue
-        if (targets && !event.agent && isOpaque(record.returnTarget)) {
+        if (targets && !event.agent && event.type !== 'model' && isOpaque(record.returnTarget)) {
           event.returnTarget = record.returnTarget
           if (record.windowReturn === true) event.windowReturn = true
         }
-        if (!found.has(event.id) || event.at < found.get(event.id).at) found.set(event.id, event)
+        const prior = found.get(event.id)
+        if (prior && prior.at <= event.at) continue
+        if (prior?.type === 'model') switches--
+        if (event.type === 'model') switches++
+        found.set(event.id, event)
       } catch {
         /* malformed or partial line */
       }
     }
-    if (found.size >= limit) break
+    if (found.size - switches >= limit) break
   }
-  return [...found.values()].sort((a, b) => a.at - b.at).slice(-limit)
+  const records = [...found.values()].sort((a, b) => a.at - b.at)
+  return (switches ? applySwitches(records) : records).slice(-limit)
 }
 
 export async function clearEvents(projectPath) {
@@ -117,6 +148,7 @@ const common = [
 const extra = {
   claude: [
     'Notification',
+    'PostModelSwitch',
     'PostToolUseFailure',
     'StopFailure',
     'SessionEnd',

@@ -28,6 +28,12 @@ node observer/setup.mjs --project "/path/to/my-project" --host copilot
 
 Each command prints JSON on standard output and instructions on standard error. It changes no files. Read the proposal and [capture script](../observer/capture.mjs) before installing. The commands refer to the **current local checkout** and Node executable. Review changes to that checkout before using updated hooks. Regenerate the proposal if you move the checkout, change Node installations or move the watched project.
 
+## Claude model changes
+
+Claude Code can report the session model at startup and on [PostModelSwitch](https://code.claude.com/docs/en/hooks#postmodelswitch). On a compatible version, merge just the missing `PostModelSwitch` entry from the preview to follow changes such as `/model`. Garden Office returns no text to Claude. The badge reflects the session model, so a temporary fallback for one turn may differ.
+
+Only recognized Claude model IDs from `to_model` appear on switches. An unfamiliar replacement clears the badge. The observer discards requested aliases, prices and token counts. Changes use the same rotating local files as other hooks. A switch alone cannot start a worker, update their last activity or dismiss a request. The watcher without hooks does not supply model changes.
+
 ## Claude teammates
 
 Claude Code v2.1.290 and later can supply a stable `agent_id` on [task hooks](https://code.claude.com/docs/en/hooks#taskcompleted-input) and [TeammateIdle](https://code.claude.com/docs/en/hooks#teammateidle-input). Preview the configuration in each participating checkout. Merge only missing entries for `TaskCreated`, `TaskCompleted` and `TeammateIdle`. Leave your Claude team and permission settings as they are.

@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { readEvents, recordHook, hookConfig, clearEvents } from '../observer/index.mjs'
 import { fromDisk, fromHook, isOpaque } from '../observer/events.mjs'
+import { observe } from '../public/core.js'
+import { transitions } from '../public/work.js'
 
 const fixture = await mkdtemp(join(tmpdir(), 'garden-observer-'))
 const project = join(fixture, 'local files')
@@ -117,6 +119,8 @@ test('preview is local only and every configured hook can run in the background'
     assert.equal(result.status, 0)
     const preview = JSON.parse(result.stdout)
     assert.deepEqual(preview, await hookConfig(project, host))
+    assert.equal(!!preview.hooks.PostModelSwitch, host === 'claude')
+    assert.equal(preview.hooks.PreModelSwitch, undefined)
     if (host === 'claude') assert.equal(preview.hooks.SessionEnd[0].hooks[0].timeout, 1)
     else assert.ok(!preview.hooks.SessionEnd)
     assert.ok(preview.hooks.PermissionRequest)
@@ -285,6 +289,67 @@ test('a discovered Claude hook drops Copilot envelopes and mismatched launch met
     const data = await readFile(join(cache, part), 'utf8')
     assert.ok(!data.includes(secret) && !data.includes(timestamp))
   }
+  await clearEvents(project)
+})
+
+test('model changes leave pending requests, activity clocks and real actions untouched', async () => {
+  const at = Date.now()
+  const send = (hook_event_name, fields, delta) =>
+    recordHook(key, 'claude', { cwd, session_id: secret, hook_event_name, ...fields }, at + delta)
+  const change = { to_model: 'claude-opus-5', requested_model: secret, from_model: secret }
+  await send('PostModelSwitch', { ...change, session_id: 'no-session' }, -100)
+  assert.deepEqual(await readEvents(project), [])
+  await send('SessionStart', { model: 'claude-sonnet-5' }, -90)
+  await send('SubagentStart', { agent_id: secret, model: 'claude-haiku-4' }, -80)
+  await send('PermissionRequest', {}, -70)
+  const logged = await readEvents(project)
+  const before = observe(logged, at)
+  await send('PostModelSwitch', change, -60)
+  const switched = await readEvents(project)
+  assert.deepEqual(switched, [...logged.slice(0, -1), { ...logged.at(-1), sessionModel: change.to_model }])
+  const after = observe(switched, at)
+  assert.deepEqual(transitions(before, after, [], [], at), [])
+  assert.equal(after[0].model, change.to_model)
+  assert.equal(after[0].history[0].model, 'claude-sonnet-5')
+  assert.equal(after[0].type, 'waiting')
+  assert.equal(after[0].at, before[0].at)
+  assert.equal(after[1].model, 'claude-haiku-4')
+  assert.equal(observe(switched, at + 300000)[0].type, 'stale')
+  await send('Stop', {}, -50)
+  assert.equal(observe(await readEvents(project), at)[0].model, change.to_model)
+  await send('PostModelSwitch', { to_model: secret }, -40)
+  assert.equal(observe(await readEvents(project), at)[0].model, undefined)
+  await send('SessionStart', { model: 'claude-sonnet-5' }, -30)
+  assert.equal(observe(await readEvents(project), at)[0].model, 'claude-sonnet-5')
+  for (const file of await readdir(cache)) {
+    const data = await readFile(join(cache, file), 'utf8')
+    assert.ok(!data.includes(secret))
+  }
+  await clearEvents(project)
+})
+
+test('a metadata-only segment does not count toward the 600 activity limit or replace an older request', async () => {
+  const now = Date.now()
+  await recordHook(
+    key,
+    'claude',
+    { cwd, session_id: secret, hook_event_name: 'PermissionRequest' },
+    now - 3600000,
+  )
+  const change = fromHook(
+    key,
+    'claude',
+    { ...base, hook_event_name: 'PostModelSwitch', to_model: 'claude-opus-5' },
+    now,
+  )
+  const switches = Array.from({ length: 600 }, (_, i) =>
+    JSON.stringify({ ...change, id: String(i).padStart(24, '0') }),
+  )
+  await appendFile(join(cache, now - (now % 3600000) + '-00000.jsonl'), switches.join('\n'))
+  const seen = await readEvents(project)
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0].type, 'waiting')
+  assert.equal(seen[0].sessionModel, change.model)
   await clearEvents(project)
 })
 
