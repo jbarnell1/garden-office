@@ -11,6 +11,16 @@ export const episode = {
   result: 'Current and Worktree 1 share two changed paths, and Git reports no conflicts.',
   more: [
     {
+      title: 'A song for every coast',
+      date: '2026-12-16',
+      revision: '5851a707fd4f327552d9ba3297ee668cd568f01f',
+      linkToPublicCommit: true,
+      try: 'records',
+      question: 'Could we put on a record without adding another toolbar?',
+      approach: 'There’s room on the back cabinet. Each sleeve could be a tiny picture of its coast.',
+      result: 'Pick a sleeve, then press power. Drag the brass dial to find a comfortable level.',
+    },
+    {
       title: 'A portrait for each desk',
       date: '2026-12-16',
       revision: 'a8259f0c4d9cbb582ce0dd0b1de81c1d13f761f7',

@@ -1879,10 +1879,11 @@ function handleAction(id) {
       break
     }
     case 'tryShortcuts':
+    case 'tryRecords':
     case 'tryLandscape':
       if (!standup?.inside) return
       resume()
-      runCommand(id === 'tryLandscape' ? 'light' : 'guide')
+      runCommand({ tryLandscape: 'light', tryRecords: 'records', tryShortcuts: 'guide' }[id])
       break
     case 'worktreeOverview':
       if (standup?.inside) resume()

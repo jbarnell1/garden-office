@@ -8,7 +8,7 @@
 
 **[Rehearse your own change offline](REHEARSAL.md)** · A separate local build can now turn three reviewed captions into a playable scene tied to an exact Git revision. The hosting, independent approval and external jobs below remain proposals.
 
-In the public example, open **Behind the build** on the replay card to choose another story. Try [portrait privacy](https://jbarnell1.github.io/garden-office/#inside=portrait), [the keyboard tour](https://jbarnell1.github.io/garden-office/#inside=shortcuts) or [three coastlines](https://jbarnell1.github.io/garden-office/#inside=landscape). Each reenactment points to its own commit. A private rehearsal has just the one reviewed change and no public commit link.
+In the public example, open **Behind the build** on the replay card to choose another story. Try [a song for every coast](https://jbarnell1.github.io/garden-office/#inside=records), [portrait privacy](https://jbarnell1.github.io/garden-office/#inside=portrait), [the keyboard tour](https://jbarnell1.github.io/garden-office/#inside=shortcuts) or [three coastlines](https://jbarnell1.github.io/garden-office/#inside=landscape). Each reenactment points to its own commit. A private rehearsal has just the one reviewed change and no public commit link.
 
 ## What a visitor sees
 

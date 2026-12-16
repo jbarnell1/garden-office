@@ -12,6 +12,8 @@
 
 These are original instrumental pieces. The timbres, including the piano and guitar, are synthesized locally. No samples to download, streaming service, microphone access or account. Garden Office starts silent.
 
+[How did the turntable get here?](https://jbarnell1.github.io/garden-office/#inside=records) Follow the three desks behind this change, then try the player. The short replay uses fictional people and links to the change in the public repository.
+
 ## Mix it for the task
 
 - **Setting the level.** Drag the brass dial up or down for music volume. Click it for separate music and landscape sliders. Try leaving a little rain in the mix. Set Landscape to 0% for music alone.

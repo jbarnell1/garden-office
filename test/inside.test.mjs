@@ -76,6 +76,7 @@ test('each checked-in story leads to a working action and its own public commit'
   for (const [hash, action] of [
     ['#inside', 'worktreeOverview'],
     ['#inside=portrait', 'tryPortrait'],
+    ['#inside=records', 'tryRecords'],
     ['#inside=landscape', 'tryLandscape'],
     ['#inside=shortcuts', 'tryShortcuts'],
   ]) {
@@ -97,7 +98,7 @@ test('each checked-in story leads to a working action and its own public commit'
     assert.ok(final.includes('/commit/' + chapter.revision))
     revisions.add(chapter.revision)
   }
-  assert.equal(revisions.size, 4)
+  assert.equal(revisions.size, 5)
   for (const hash of [
     '#inside=unknown',
     '#inside=__proto__',

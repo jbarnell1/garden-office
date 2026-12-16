@@ -6,6 +6,7 @@ const chapters = [episode, ...(episode.more ?? [])]
 const actions = {
   worktrees: 'worktreeOverview',
   shortcuts: 'tryShortcuts',
+  records: 'tryRecords',
   landscape: 'tryLandscape',
   portrait: 'tryPortrait',
 }
