@@ -27,7 +27,7 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 
 ## Inside the 3D office
 
-- **Find the person who needs you.** Pick an amber window to fly to that desk. The profile shows the host, model when available and recent activity.
+- **Find the person who needs you.** Pick an amber window to fly to that desk. The profile shows the host, model when available and recent activity. Choose **Edit character** to personalize a worker’s name, role and knitwear.
 - **Follow a handoff.** See a briefing at a desk or ride the lift to a colleague upstairs. Quick exchanges get a short gesture and a place in the timeline.
 - **Catch up across floors.** [Try a morning return](https://jbarnell1.github.io/garden-office/#morning). Visit the worker with an open approval or follow a short standup, one change at a time.
 - **Find a worktree.** Choose **Building → Worktrees** to light up everyone sharing a checkout across floors. Search by name, host or ticket to jump to a desk.

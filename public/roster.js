@@ -1,3 +1,4 @@
+import { faceOf, dressedLook } from './wardrobe.js'
 import { names, observe } from './core.js'
 
 // A character is a reusable visual role. It must never serve as a session,
@@ -31,6 +32,7 @@ export function roster(events, prefs, now = Date.now()) {
       const offset = tree ? 1 + (parseInt(tree.slice(0, 6), 16) % (names.length - 1)) : 0
       const name = names[(n + offset) % names.length]
       p.name = character?.name || (n < names.length ? name : name + ' ' + (Math.floor(n / names.length) + 1))
+      if (character?.knit) p.knit = character.knit
       p.sprite =
         character?.sprite ??
         (offset + (p.seat ? n : index - 1 + (p.host === 'codex' ? 1 : 0) + (p.parent ? 2 : 0))) % 6
@@ -49,9 +51,9 @@ export function dress(office, previous) {
     const used = new Set()
     const looks = Array(people.length).fill(null)
     function use(i, look) {
-      if (look === undefined || used.has(look) || looks[i] !== null) return
-      used.add(look)
-      looks[i] = look
+      if (look === undefined || used.has(faceOf(look)) || looks[i] !== null) return
+      used.add(faceOf(look))
+      looks[i] = people[i] ? dressedLook(look, people[i].knit) : look
     }
     people.forEach((p, i) => {
       if (!p) return

@@ -123,7 +123,11 @@ Open **Motion and display** beside the floor name. The local viewer remembers th
 
 ### Personalize a worker
 
-Choose **Edit character** on a worker’s profile to set a local name, role and preferred appearance. Automatic slots are reused by host and by parent or child role as sessions turn over. A stable numbered `GARDEN_SEAT` is best for recurring work. Each floor has six looks, so overlapping choices can use a spare. Conversations, notes and return targets stay separate from appearance.
+In the [morning demo](https://jbarnell1.github.io/garden-office/#morning), visit Finn upstairs and choose **Edit character**. Try Rosehip or Bluebell under **Knitwear**. The preview shows the sweater’s collar and seams. Choose **Save character** to see the new color at the desk, in portraits and through the windows in **Building**. Select **Original** to change just the sweater back. **Restore default** resets the whole character.
+
+![Finn previews a Rosehip sweater beside six character portraits and a row of knitwear colors](screenshots/knitwear.webp)
+
+The public demo forgets changes when you reload. In the private viewer, the worker’s name, role, preferred appearance and sweater stay with this checkout. Automatic slots are reused by host and by parent or child role as sessions turn over. A stable numbered `GARDEN_SEAT` is best for recurring work. Each floor has six faces. If another worker is using the one you chose, your worker wears the selected sweater with an available face. Conversations, notes and return targets stay separate from appearance.
 
 ### How floors grow
 

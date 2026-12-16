@@ -201,10 +201,87 @@
   padding: 5px 0;
   display: block;
 }
+#worker .wardrobe-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 16px;
+}
+.wardrobe-actions button {
+  margin: 0;
+  font-size: 13px;
+  padding: 4px;
+}
+#worker .wardrobe {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  margin: 16px 0;
+}
+.wardrobe .fitting {
+  border-radius: 26px;
+  width: 100%;
+  height: auto;
+}
+.knit-title,
+.knit-title output {
+  font-size: 12px;
+  color: var(--quiet);
+}
+.knit-title {
+  margin: 6px 0 2px;
+}
+#worker .skeins {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+#worker .skeins label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  margin: 0;
+  min-height: 34px;
+}
+.skeins span {
+  width: 24px;
+  height: 24px;
+  background: var(--yarn, #f3ede1);
+  color: var(--green);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.skeins label:not(:first-child) svg {
+  color: white;
+  visibility: hidden;
+}
+.skeins input:checked + span svg {
+  visibility: visible;
+}
+.skeins input:checked + span {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.skeins input:focus-visible + span {
+  outline: 2px solid #a36637;
+  outline-offset: 2px;
+}
+@media (max-width: 440px) {
+  #worker .wardrobe {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .wardrobe .fitting {
+    max-width: 110px;
+    justify-self: center;
+  }
+}
 #worker .cast-options {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  margin: 16px 0;
+  margin: 0;
 }
 #worker .cast-options label {
   position: relative;
@@ -212,6 +289,7 @@
   margin: 0;
   min-width: 0;
 }
+.skeins input,
 .cast-options input {
   position: absolute;
   opacity: 0;

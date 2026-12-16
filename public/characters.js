@@ -1,5 +1,6 @@
 // Authored in metres, +Y up. The actor's forward direction is local +Z.
 import * as THREE from './three.js'
+import { outfit, faceOf } from './wardrobe.js'
 import { footfall } from './blocking.js'
 
 const TAU = Math.PI * 2
@@ -118,17 +119,23 @@ palettes.push(
 class Tailor {
   xyz = []
   colors = []
+  yarn = []
   indices = []
 
   surface(n, m, color, sample, closed = true) {
     const offset = this.xyz.length / 3
     const cols = closed ? n : n + 1
-    const c = new THREE.Color(color)
+    // Record only the garment panels. Preserve the original woven shading
+    // when changing colours, including on skinned sleeves and cuffs.
+    const c = new THREE.Color(color.base ?? color)
+    const panel = color.yarn && { offset, key: color.yarn, shade: [] }
+    if (panel) this.yarn.push(panel)
     for (let j = 0; j <= m; ++j) {
       for (let i = 0; i < cols; ++i) {
         const [x, y, z, shade = 1] = sample(i / n, j / m)
         this.xyz.push(x, y, z)
         this.colors.push(c.r * shade, c.g * shade, c.b * shade)
+        if (panel) panel.shade.push(shade)
         if (i === n || j === m) continue
         const a = offset + j * cols + i
         const b = offset + j * cols + ((i + 1) % cols)
@@ -177,6 +184,7 @@ class Tailor {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.xyz, 3))
     geo.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3))
+    if (this.yarn.length) geo.userData.yarn = this.yarn
     geo.setIndex(this.indices)
     geo.computeVertexNormals()
     return geo
@@ -1184,9 +1192,12 @@ function makeBook(root, index) {
   return b.attach(root, 'Field guide')
 }
 
-export function createPerson(index = 0) {
+export function createPerson(look = 0) {
+  const index = faceOf(look)
   const theo = index % 2 === 1
-  const p = palettes[index % palettes.length]
+  const original = palettes[index]
+  const p = { ...original }
+  for (const key of ['knit', 'seam', 'rib']) p[key] = { base: original[key], yarn: key }
   const root = new THREE.Group()
   root.name = p.name
   const pelvis = add(root, new THREE.Bone(), 'Pelvis')
@@ -1217,6 +1228,23 @@ export function createPerson(index = 0) {
   root.traverse((part) => {
     if (part.material === cloth) parts.push(part)
   })
+  const garments = parts.filter((part) => part.geometry.userData.yarn)
+  let wearing = outfit(index)
+  function wear(next) {
+    const swatch = outfit(next)
+    if (wearing === swatch) return
+    wearing = swatch
+    for (const { geometry } of garments) {
+      const colors = geometry.attributes.color
+      for (const { offset, key, shade } of geometry.userData.yarn) {
+        const c = new THREE.Color(swatch[key] ?? original[key])
+        for (let i = 0; i < shade.length; i++)
+          colors.setXYZ(offset + i, c.r * shade[i], c.g * shade[i], c.b * shade[i])
+      }
+      colors.needsUpdate = true
+    }
+  }
+  wear(look)
   const hip = v(),
     shoulder = v(),
     pole = v(),
@@ -1434,5 +1462,5 @@ export function createPerson(index = 0) {
     }
   }
   pose()
-  return { root, pose }
+  return { root, pose, wear }
 }

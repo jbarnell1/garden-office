@@ -8,6 +8,8 @@ import { furnishZones } from './zones.js'
 import { readingNook, maquette, draftingTable } from './nook.js'
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
+import { portraitStudio } from './portrait-studio.js'
+import { faceOf } from './wardrobe.js'
 import { createPerson } from './characters.js'
 import { buildAtelier } from './atelier.js'
 import { makeDesk, makeChair, makeCafe } from './furniture.js'
@@ -295,42 +297,8 @@ export function createStudio(canvas) {
   const indices = [0, 1, 2, 3, 4, 5]
   const cast = indices.map(createPerson)
   const workstations = indices.map((i) => stamp(makeDesk(i % 4)))
-  const elevations = []
-  const portraits = cast.map(({ root, pose }, index) => {
-    const i = index % 2
-    const view = new T.Scene()
-    const eye = new T.OrthographicCamera(-0.33, 0.33, 0.33, -0.33, 0.01, 10)
-    eye.position.set(i ? -1.35 : 1.15, 1.98, 3.5)
-    eye.lookAt(0, i ? 1.525 : 1.57, 0)
-    pose({ look: i ? -0.24 : 0.24, time: 0.14 })
-    view.add(root, hemi.clone(), fill.clone())
-    renderer.setSize(128, 128, false)
-    renderer.setClearColor(i ? 0xdee8dc : 0xefe2e3, 1)
-    renderer.clear()
-    renderer.render(view, eye)
-    const portrait = canvas.toDataURL()
-    // Render the same rig and workstation once for distant windows.
-    const desk = workstations[index].clone()
-    desk.position.z = 0.69
-    view.add(desk)
-    pose({ sit: 1, time: 0.4 })
-    const front = new T.OrthographicCamera(-1.2, 1.2, 0.96, -0.96, 0.1, 10)
-    front.position.set(1.25, 1.58, 4)
-    front.lookAt(0, 0.84, 0)
-    renderer.setClearColor(0, 0)
-    renderer.setSize(300, 240, false)
-    renderer.clear()
-    renderer.render(view, front)
-    const image = document.createElement('canvas')
-    image.width = 300
-    image.height = 240
-    image.getContext('2d').drawImage(canvas, 0, 0, 300, 240)
-    const tex = new T.CanvasTexture(image)
-    tex.colorSpace = T.SRGBColorSpace
-    tex.userData.shared = true
-    elevations.push(tex)
-    return portrait
-  })
+  const photos = portraitStudio(renderer, cast, workstations, hemi, fill)
+  const { portraits, elevations } = photos
   renderer.setClearColor(0x000000, 0)
   const seating = indices.map((i) => stamp(makeChair(i % 4)))
   const stools = [0, 1].map((i) => stamp(makeChair(1 - i)))
@@ -343,6 +311,13 @@ export function createStudio(canvas) {
     canopy
   const cab = glassLift()
   const guests = new Map()
+  function visitor(look) {
+    const face = faceOf(look)
+    if (!guests.has(face)) guests.set(face, createPerson(face))
+    const actor = guests.get(face)
+    actor.wear(look)
+    return actor
+  }
   const liveDesk = liveMotion()
   const floorRoot = new T.Group()
   scene.add(floorRoot, cab)
@@ -463,15 +438,14 @@ export function createStudio(canvas) {
       root.add(desk, chair)
       if (empty || !destination.people[i]) return
       const look = next.looks[i]
-      if (!guests.has(look)) guests.set(look, createPerson(look))
-      const actor = guests.get(look)
+      const actor = visitor(look)
       actor.root.position.set(x, 0, z)
       actor.root.visible = true
       actor.root.rotation.y = 0
       root.add(actor.root)
       seated.push(actor)
     })
-    if (next.guest !== undefined && !guests.has(next.guest)) guests.set(next.guest, createPerson(next.guest))
+    if (next.guest !== undefined && !guests.has(faceOf(next.guest))) visitor(next.guest)
     landing = { destination, root, next, entry, seated }
     layers.prepare()
     // Request shader compilation before the first frame of the ride.
@@ -496,11 +470,12 @@ export function createStudio(canvas) {
     ) {
       for (const obj of [...actors.map((a) => a.root), ...chairs, ...desks]) floorRoot.remove(obj)
       const start = plan.floor * 2
-      actors = plan.looks.map((look) => cast[look])
-      if (plan.guest !== undefined) {
-        if (!guests.has(plan.guest)) guests.set(plan.guest, createPerson(plan.guest))
-        actors.push(guests.get(plan.guest))
-      }
+      actors = plan.looks.map((look) => {
+        const actor = cast[faceOf(look)]
+        actor.wear(look)
+        return actor
+      })
+      if (plan.guest !== undefined) actors.push(visitor(plan.guest))
       chairs = plan.seats.map((_, i) => seating[(start + i) % 4].clone())
       desks = plan.seats.map((_, i) => workstations[(start + i) % 4].clone())
       footShade.forEach((s) => (s.visible = false))
@@ -865,6 +840,8 @@ export function createStudio(canvas) {
   return {
     building,
     castPortraits: portraits,
+    preparePortraits: photos.prepare,
+    previewOutfit: photos.preview,
     loadView(region) {
       return new T.TextureLoader().loadAsync(region + '.webp')
     },

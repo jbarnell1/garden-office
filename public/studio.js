@@ -1,5 +1,6 @@
 import { displayControls, syncDisplayControls } from './display-controls.js'
 import { displayPrefs, localDay, motionEnabled } from './display.js'
+import { outfitPicker, bindOutfit } from './outfit-picker.js'
 import { bindProjects, readerShortcut } from './projects.js'
 import { floorCards } from './miniature.js'
 import { createDirectory } from './directory.js'
@@ -429,6 +430,7 @@ function sync(settings = config(), reset = false) {
   office = local
     ? dress(buildOffice(project.id, settings, sessions), office)
     : buildOffice('canopy', settings, null)
+  engine.preparePortraits(office.floors)
   const dest = locate(selectedId)
   if (!dest && selectedId) {
     selectedId = null
@@ -1517,16 +1519,17 @@ function editWorker() {
     ? 'Host seat ' + p.seat
     : hosts[p.host] + (p.parent ? ' subagent ' : ' worker ') + worker.match(/\d+$/)[0]
   sheet(
-    'Worker identity',
+    'Edit character',
     `<form id="worker">
-  <p>${esc([p.worktreeLabel, labelText].filter(Boolean).join(' · '))} · This character stays with this checkout’s slot. Only the appearance and labels carry over.</p>
+  <p>${esc([p.worktreeLabel, labelText].filter(Boolean).join(' · '))} · This look stays with the worker in this checkout.</p>
   <label>Name<input type="text" name="nickname" maxlength="20" value="${esc(p.name)}" required></label>
   <label>Role<input type="text" name="role" maxlength="34" placeholder="${esc(p.role)}" value="${esc(current?.role || '')}"></label>
-  <div class="cast-options">${engine.castPortraits.map((src, i) => `<label><input type="radio" name="look" aria-label="Appearance ${i + 1}" value="${i}" ${p.sprite === i ? 'checked' : ''}><img alt="" src="${src}"></label>`).join('')}</div>
-  <small>Each floor uses six distinct looks. A free one fills in if yours is taken. For a dedicated worker, set GARDEN_SEAT in the host.</small>
-  <button type="submit" class="primary">Save character</button><button type="reset" class="secondary">Restore default</button></form>`,
+  ${outfitPicker(p, engine.castPortraits)}
+  <small>If someone on this floor already uses that face, your character keeps the sweater and takes another look.</small>
+  <div class="wardrobe-actions"><button type="reset" class="secondary">Restore default</button><button type="submit" class="primary">Save character</button></div></form>`,
   )
   const form = $('#worker')
+  bindOutfit(form, engine.previewOutfit)
   form.onsubmit = form.onreset = (e) => {
     e.preventDefault()
     const cast = { ...config().cast }
@@ -1535,7 +1538,12 @@ function editWorker() {
       const fields = new FormData(form)
       const name = fields.get('nickname').trim()
       if (!name) return form.elements.nickname.focus()
-      cast[worker] = { name, role: fields.get('role').trim(), sprite: Number(fields.get('look')) }
+      cast[worker] = {
+        name,
+        role: fields.get('role').trim(),
+        sprite: Number(fields.get('look')),
+        ...(fields.get('knit') && { knit: fields.get('knit') }),
+      }
     }
     const settings = { ...config(), cast }
     sessions = roster(

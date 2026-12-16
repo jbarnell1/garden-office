@@ -1,3 +1,4 @@
+import { faceOf } from './wardrobe.js'
 import { passage, smooth } from './blocking.js'
 
 const typing = new Set(['working', 'write', 'plan', 'github', 'test', 'teams'])
@@ -71,7 +72,8 @@ export function liveMotion() {
       // One walking route at a time keeps simultaneous arrivals out of
       // each other's paths. Other desks greet from their chairs.
       for (const [i, track] of tracks) {
-        if (people[i]?.id !== track.id || moved || previous.plan.looks[i] !== plan.looks[i]) tracks.delete(i)
+        if (people[i]?.id !== track.id || moved || faceOf(previous.plan.looks[i]) !== faceOf(plan.looks[i]))
+          tracks.delete(i)
       }
       for (const [i, p] of people.entries()) {
         const old = previous.people[i]
