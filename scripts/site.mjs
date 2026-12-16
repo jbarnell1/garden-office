@@ -3,7 +3,7 @@ import { recommend, sampleSummary } from '../lib/staffing.mjs'
 
 const source = new URL('../public/', import.meta.url)
 
-// Both editions use the same static API, sample office and file filters.
+// A single studio uses the static API and sample office.
 // A private rehearsal is hashed in memory before anything is written.
 export async function assembleSite(tracked) {
   const files = new Map()
@@ -22,22 +22,15 @@ export async function assembleSite(tracked) {
   }
   const policy =
     "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'none'"
-  for (const [from, to] of [
-    ['studio.html', 'index.html'],
-    ['index.html', 'classic.html'],
-  ]) {
-    const html = (await readFile(new URL(from, source), 'utf8'))
-      .replace(
-        '<head>',
-        `<head>
+  const html = (await readFile(new URL('studio.html', source), 'utf8'))
+    .replace(
+      '<head>',
+      `<head>
     <meta http-equiv="Content-Security-Policy" content="${policy}">
     <meta name="description" content="Explore a miniature 3D office for Claude Code and Codex. Try a handoff across floors with a fictional team.">`,
-      )
-      .replaceAll('href="index.html"', 'href="classic.html"')
-      .replaceAll('href="studio.html"', 'href="./"')
-      .replace(/<title>.*?<\/title>/, '<title>Garden Office · Interactive demo</title>')
-    write(to, html)
-  }
+    )
+    .replace(/<title>.*?<\/title>/, '<title>Garden Office · Interactive demo</title>')
+  write('index.html', html)
   write('morning.js', await readFile(new URL('morning.mjs', import.meta.url), 'utf8'))
   write('walkthrough.js', await readFile(new URL('walkthrough.mjs', import.meta.url), 'utf8'))
   const api = (await readFile(new URL('pages-api.mjs', import.meta.url), 'utf8'))

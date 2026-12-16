@@ -11,7 +11,6 @@
 #projectSwitch .projectName {
   color: inherit;
 }
-header:has(#projectSwitch) .classic,
 header:has(#projectSwitch) .brand {
   flex: none;
 }
@@ -125,19 +124,6 @@ header:has(#projectSwitch) .brand {
     display: none;
   }
 }
-@media (max-width: 379px) {
-  header:has(.repo) .classic > span:nth-child(2) {
-    display: none;
-  }
-  header:has(.repo) .classic > span:first-child,
-  header:has(.repo) .classic > span:first-child svg {
-    display: block;
-  }
-  header:has(.repo) .classic {
-    min-width: 32px;
-  }
-}
-
 /* The demo shelf has six authored pictures. Local projects keep their
    compact list, including duplicate-name checks and removal controls. */
 #sheet:has(#projectShelf[data-demos]) {

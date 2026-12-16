@@ -3,7 +3,6 @@ name: Interactive demo
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +19,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: prototype/atelier-3d
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:

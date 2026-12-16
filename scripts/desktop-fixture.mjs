@@ -35,7 +35,7 @@ try {
     'studio.js',
     'three.js',
     'assets/dm.woff2',
-    'assets/day.png',
+    'assets/office-studio.webp',
     'mark.svg',
     'socal.webp',
   ]) {

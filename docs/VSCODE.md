@@ -4,7 +4,7 @@ The optional [Garden Office extension](../editors/vscode) adds one command to de
 
 ## Build a local VSIX
 
-Use a reviewed checkout of `prototype/atelier-3d` or its approved internal copy and Node.js 22 or newer. From the repository root, run the following commands. The second command uses Microsoft’s [VS Code extension packager](https://code.visualstudio.com/api/working-with-extensions/publishing-extension) and may download the tool and its build dependencies from your configured npm registry.
+Use a reviewed checkout of `main` or its approved internal copy and Node.js 22 or newer. From the repository root, run the following commands. The second command uses Microsoft’s [VS Code extension packager](https://code.visualstudio.com/api/working-with-extensions/publishing-extension) and may download the tool and its build dependencies from your configured npm registry.
 
 ```sh
 cd editors/vscode

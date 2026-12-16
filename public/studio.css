@@ -91,8 +91,7 @@ button {
   min-height: 36px;
   min-width: 36px;
 }
-button:hover,
-.classic:hover {
+button:hover {
   background: #366c5210;
 }
 button:focus-visible,
@@ -143,12 +142,6 @@ i {
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
-}
-.classic {
-  margin-left: auto;
-  padding: 10px 12px;
-  color: #546355;
-  white-space: nowrap;
 }
 main {
   position: relative;
@@ -643,13 +636,6 @@ select {
   }
   .projectName,
   .divider,
-  .classic > span:first-child {
-    display: none;
-  }
-  .classic {
-    font-size: 12px;
-    padding: 10px 2px;
-  }
   main {
     flex-direction: column;
     overflow: auto;
@@ -1525,6 +1511,7 @@ main[data-setting='hillside'] .location {
   }
 }
 .repo {
+  margin-left:auto;
   color: var(--green);
   font-weight: 650;
   white-space: nowrap;
@@ -1535,10 +1522,6 @@ main[data-setting='hillside'] .location {
     padding: 0 10px;
     gap: 4px;
   }
-  header:has(.repo) .classic {
-    padding: 6px 3px;
-  }
-  header:has(.repo) .classic svg,
   .repo svg {
     display: none;
   }

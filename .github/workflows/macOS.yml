@@ -6,7 +6,7 @@ on:
       source:
         description: Trusted Garden Office 3D branch, release tag or commit SHA
         required: true
-        default: prototype/atelier-3d
+        default: main
         type: string
       architecture:
         description: Mac hardware

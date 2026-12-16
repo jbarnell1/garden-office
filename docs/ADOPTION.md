@@ -25,7 +25,7 @@ When a second remote such as `upstream` exists, specify the destination explicit
 
 ## 1. Prepare a pinned release
 
-The following is for the **authorized intake reviewer** in an isolated environment. Start with a complete, trusted Git object store from the approved source channel. Check the repository owner and revision against the intake record. The 3D work is in [Garden Office](https://github.com/jbarnell1/garden-office) on `prototype/atelier-3d`. Branches move and application versions can repeat. Record the full 40-character commit ID.
+The following is for the **authorized intake reviewer** in an isolated environment. Start with a complete, trusted Git object store from the approved source channel. Check the repository owner and revision against the intake record. The 3D work is in [Garden Office](https://github.com/jbarnell1/garden-office) on `main`. Branches move and application versions can repeat. Record the full 40-character commit ID.
 
 If using a release tag, resolve it to its commit. Where required, [verify a signed tag](https://git-scm.com/docs/git-verify-tag) against an approved key or use your organization's provenance process. Do not assume a tag exists or has been signed.
 

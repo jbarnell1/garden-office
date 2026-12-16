@@ -6,7 +6,7 @@ Keep an office beside your editor without keeping a terminal open. Garden Office
 
 ## Build a local copy
 
-Start with the `prototype/atelier-3d` branch or its approved internal copy. Run `npm run` in the repository root and check for `windows:build` before installing anything.
+Start with the `main` branch or its approved internal copy. Run `npm run` in the repository root and check for `windows:build` before installing anything.
 
 Build on Windows with **Node.js 22.12 or newer**, npm, the Windows `tar.exe` utility and WebGL 2 support. The package uses the current Node architecture, either x64 or arm64. Run these in PowerShell from the repository root.
 

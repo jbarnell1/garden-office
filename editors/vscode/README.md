@@ -10,4 +10,4 @@ In the office, use **⌘K** or **Ctrl+K** to find a worker, ticket or worktree. 
 
 This command requires a trusted workspace in desktop VS Code. Remote, virtual and restricted workspaces are unavailable. The launcher never reads editor buffers or terminals, installs hooks, changes settings or opens a network connection. It cannot verify the software publisher. Use a trusted build approved for your computer.
 
-[Build and usage guide](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/VSCODE.md) · [Source](https://github.com/jbarnell1/garden-office)
+[Build and usage guide](https://github.com/jbarnell1/garden-office/blob/main/docs/VSCODE.md) · [Source](https://github.com/jbarnell1/garden-office)
