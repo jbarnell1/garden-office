@@ -85,9 +85,14 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus }
   trigger.onclick = async () => {
     sheet(
       hosted ? 'Explore the demos' : 'Project offices',
-      `<section id="projectShelf">
-    <button hidden class="campus-link" data-campus>${icon('building-2')} <span>Explore campus</span>${icon('arrow-up-right')}</button>
+      `<section id="projectShelf" ${hosted ? 'data-demos' : ''}>
+    ${hosted ? '' : `<button hidden class="campus-link" data-campus>${icon('building-2')} <span>Explore campus</span>${icon('arrow-up-right')}</button>`}
     <div class="officeRows"></div>
+    ${hosted ? `<button class="officeCard campusCard" data-campus hidden>
+      <img width="114" height="84" alt="" src="assets/office-campus.webp">
+      <span><b>Project campus</b><small>Hop between three islands and their regional studios.</small></span>
+      ${icon('arrow-up-right', 16)}
+    </button>` : ''}
     ${hosted ? '' : `<button class="primary" data-folder>${icon('folder-open')} Choose a folder</button>`}
     <p role="status"></p>
    </section>`,

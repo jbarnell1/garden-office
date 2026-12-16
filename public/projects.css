@@ -136,3 +136,82 @@ header:has(#projectSwitch) .brand {
     min-width: 32px;
   }
 }
+
+/* The demo shelf has six authored pictures. Local projects keep their
+   compact list, including duplicate-name checks and removal controls. */
+#sheet:has(#projectShelf[data-demos]) {
+  width: min(94vw, 780px);
+  max-height: 93dvh;
+}
+#projectShelf[data-demos] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+#projectShelf[data-demos] .officeRows {
+  display: contents;
+}
+#projectShelf[data-demos] .officeCard {
+  position: relative;
+  grid-template-columns: 1fr;
+  align-content: start;
+  padding: 7px 7px 14px;
+  gap: 12px;
+  height: 100%;
+}
+#projectShelf[data-demos] .officeCard > span {
+  padding: 0 8px;
+}
+#projectShelf[data-demos] .officeCard > svg {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 26px;
+  height: 26px;
+  background: #fffff2dd;
+  padding: 5px;
+  border-radius: 50%;
+}
+#projectShelf[data-demos] [aria-current] > svg {
+  color: white;
+  background: var(--green);
+}
+#projectShelf[data-demos] .officeCard img {
+  height: clamp(72px, 42dvh - 165px, 165px);
+  aspect-ratio: auto;
+}
+#projectShelf[data-demos] p {
+  grid-column: 1/-1;
+  text-align: center;
+}
+@media (max-width: 680px) {
+  #sheet:has(#projectShelf[data-demos]) {
+    padding: 18px;
+  }
+  #projectShelf[data-demos] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  #projectShelf[data-demos] .officeCard {
+    padding: 5px 5px 10px;
+    gap: 8px;
+  }
+  #projectShelf[data-demos] .officeCard > span {
+    padding: 0 5px;
+  }
+  #projectShelf[data-demos] .officeCard b {
+    font-size: 16px;
+  }
+  #projectShelf[data-demos] .officeCard img {
+    height: clamp(65px, 29dvh - 148px, 155px);
+  }
+}
+@media (max-height: 760px) and (max-width: 680px), (max-height: 540px) {
+  #projectShelf[data-demos] .officeCard small {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  #sheet:has(#projectShelf[data-demos]) {
+    padding: 14px;
+  }
+}
