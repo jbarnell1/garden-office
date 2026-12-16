@@ -31,7 +31,7 @@ export function printSet({ look, region, pose }) {
   const scene = new T.Scene()
   const actor = createPerson(look)
   const { x, yaw, tilt, gesture } = poses[pose]
-  actor.pose({ time: 0.14, ...gesture })
+  actor.pose({ still: true, time: 0.14, ...gesture })
   actor.root.position.x = x
   actor.root.rotation.y = yaw
   actor.root.getObjectByName('Head').rotation.z += tilt

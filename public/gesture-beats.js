@@ -12,6 +12,36 @@ function localPoint(actor, x, z) {
 
 export const pulse = (t, a, b, c, d) => smooth(t, a, b) * (1 - smooth(t, c, d))
 
+// When a visitor opens a profile, the eyes lead a brief glance up from
+// the screen. Approval waves, conversations and physical tasks take priority.
+export const greetingLength = 2.36
+export function deskGreeting(pose, time, azimuth, elevation) {
+  if (!(time >= 0 && time < greetingLength)) return
+  const free =
+    smooth(pose.sit, 0.85, 1) *
+    (1 -
+      Math.max(
+        pose.wave ?? 0,
+        pose.talk ?? 0,
+        pose.attention ?? 0,
+        pose.listen ?? 0,
+        pose.stretch ?? 0,
+        pose.ponder ?? 0,
+        pose.reading ?? 0,
+        pose.coffee ?? 0,
+        Math.abs(pose.offer ?? 0),
+      ))
+  if (!free) return
+  const turn = Math.max(-0.64, Math.min(0.64, azimuth - pose.yaw))
+  const face = free * pulse(time, 0.08, 0.58, 1.34, greetingLength)
+  return {
+    weight: face,
+    eyes: free * pulse(time, 0, 0.18, 1.24, 1.75),
+    yaw: turn * face,
+    pitch: -Math.min(elevation, 0.39) * face + 0.071 * free * pulse(time, 0.69, 0.89, 0.92, 1.19),
+  }
+}
+
 // The mug stays on the marble counter until the fingers close around its
 // handle. All beats come from the playhead, including the reverse walk.
 export function coffeeBreak(actor, plan, t) {

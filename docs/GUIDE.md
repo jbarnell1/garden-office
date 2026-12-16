@@ -38,7 +38,7 @@ For a guided workflow across both hosts, run `npm run demo` and open the separat
 Pause the pointer on a piece to discover what it does, or tap it directly. Dragging still moves the camera.
 
 - Tap the [turntable](LISTEN.md) on the back cabinet or press **R**. Use its power button and choose a sleeve. You can browse the artwork in silence.
-- Hover over a computer or the front of a desk to find its owner, even when they’re across the room. Click to visit. On a phone, tap once for a preview and again to visit.
+- Hover over a computer or the front of a desk to find its owner, even when they’re across the room. Click to visit. On a phone, tap once for a preview and again to visit. Someone typing may look up to greet you. A hand resting under the chin is a thinking pause. Look for the raised hand and amber light when the host needs you.
 - The framed landscape opens the weather and light controls. The planning board upstairs opens **Layout**.
 - Select the round table to start a standup. In [Morning return](https://jbarnell1.github.io/garden-office/#morning), a blue envelope on the table invites you to catch up. It clears when the standup ends. Hover over the table to see how many updates are waiting.
 - In the animated example, the coffee counter plays a coffee break.

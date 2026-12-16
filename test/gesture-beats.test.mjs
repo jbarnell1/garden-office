@@ -4,7 +4,7 @@ import { Group, Vector3 } from '../public/three.js'
 import { floorPlan } from '../public/blocking.js'
 import { choreography } from '../public/architect.js'
 import { createPerson } from '../public/characters.js'
-import { liveMotion, seated } from '../public/live-motion.js'
+import { backgroundDesks, liveMotion, seated } from '../public/live-motion.js'
 import { createAmbience } from '../public/ambience.js'
 import { sleepingCat } from '../public/marmalade.js'
 
@@ -22,6 +22,24 @@ function desks(wall, events, people = team) {
   liveMotion().animate(plan, 0, people, poses, wall / 1000, events, wall)
   return poses
 }
+
+test('a replay leaves uninvolved workers on their own clock and keeps waiting gestures visible', () => {
+  const states = ['working', 'waiting', 'read']
+  for (const kind of ['coffee', 'lift', 'read', 'returnLift', 'marmalade']) {
+    const scene = choreography(plan, kind, 0, 1)
+    const frame = scene.sample(0.2)
+    const first = structuredClone(frame.actors[0])
+    backgroundDesks(frame, states, 6, false)
+    assert.equal(frame.actors[1].wave, 1)
+    assert.equal(frame.actors[1].type, 0)
+    assert.equal(frame.actors[2].type, 0)
+    if (kind === 'marmalade') assert.equal(frame.actors[0].ponder, 1)
+    else assert.deepEqual(frame.actors[0], first)
+    backgroundDesks(frame, states, 6, true)
+    assert.equal(frame.actors[1].attention, 1)
+    assert.equal(frame.actors[0].ponder ?? 0, 0)
+  }
+})
 
 test('a sender opens one palm before a receipt, and overlapping exchanges stay paired', () => {
   const [sender, early] = desks(1600, [event()])

@@ -49,13 +49,13 @@ export function portraitStudio(renderer, cast, workstations, hemi, fill) {
       const eye = new T.OrthographicCamera(-r, r, r, -r, 0.01, 10)
       eye.position.set(side ? -1.35 : 1.15, 1.98, 3.5)
       eye.lookAt(0, fitting ? 1.36 : side ? 1.525 : 1.57, 0)
-      pose({ look: side ? -0.24 : 0.24, time: 0.14 })
+      pose({ still: true, look: side ? -0.24 : 0.24, time: 0.14 })
       const picture = take(eye, side ? 0xdee8dc : 0xefe2e3, 240, 240).toDataURL()
       if (fitting) return picture
       portraits[look] = picture
       desk.position.z = 0.69
       view.add(desk)
-      pose({ sit: 1, time: 0.4 })
+      pose({ still: true, sit: 1, time: 0.4 })
       const front = new T.OrthographicCamera(-1.2, 1.2, 0.96, -0.96, 0.1, 10)
       front.position.set(1.25, 1.58, 4)
       front.lookAt(0, 0.84, 0)

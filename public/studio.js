@@ -219,6 +219,7 @@ function quietView(on, focus = true) {
 }
 let overview = false,
   selectedId = null,
+  visitStarted = -Infinity,
   flight = null,
   returnable = new Map()
 const controller = () => (overview && !decorEditor?.active ? engine.building : engine)
@@ -265,6 +266,7 @@ function inspect(index) {
   }
   visitOrigin ??= bookmarkRoom()
   selectedId = p.id
+  visitStarted = options.motion ? performance.now() / 1000 : -Infinity
   label('#returnStatus', '')
   camera(index)
   updatePanel()
@@ -1320,6 +1322,8 @@ function draw(dt, dirty, reserve) {
     live: local && options.illustrate && !standup && !liveReplay && !disconnected,
     connections,
     observed: feed ? pair.map(observedType) : null,
+    bystanders: local && !feed ? pair.map(observedType) : null,
+    visitAge: selectedId && !detail && ambient ? player.time - visitStarted : undefined,
     speaker: detail ? undefined : standup?.speaker,
     occupied: pair,
     rain: air.rain,
@@ -1350,6 +1354,7 @@ function draw(dt, dirty, reserve) {
     result.cameraMoving ||
     result.playerMoving ||
     result.catMoving ||
+    result.greeting ||
     (!feed && playing) ||
     (ambient && (standup || result.actors.some((p) => p.walk > 0 || p.departing)))
   const hz = frameRate({ focused, reserve, quiet, moving: !modal.open && moving, animated: feed && ambient })

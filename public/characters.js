@@ -2,6 +2,7 @@
 import * as THREE from './three.js'
 import { outfit, faceOf } from './wardrobe.js'
 import { footfall } from './blocking.js'
+import { expression, speech } from './expression.js'
 
 const TAU = Math.PI * 2
 const { sin, cos, sqrt, exp, abs, max, min } = Math
@@ -247,6 +248,7 @@ function faceZ(x, y) {
 }
 
 function makeFace(head, p, theo) {
+  const ranges = []
   const f = new Tailor(),
     eyes = new Tailor(),
     mouth = new Tailor()
@@ -290,6 +292,7 @@ function makeFace(head, p, theo) {
     const x0 = side * 0.052,
       y0 = -0.009
     const arc = (x, y, d = 0) => [x, y, faceZ(x, y) + d]
+    const start = eyes.xyz.length / 3
     // Almond-shaped eyes curve around the skull. Lids share the blink rig.
     eyes.surface(
       18,
@@ -303,6 +306,7 @@ function makeFace(head, p, theo) {
       },
       false,
     )
+    const iris = eyes.xyz.length / 3
     const z = faceZ(x0, y0)
     eyes.round(x0, y0 + 0.001, z + 0.005, 0.0155, 0.0155, 0.0076, p.name === 'Iris' ? 0x437266 : 0x48291e, 16)
     eyes.round(x0, y0 + 0.002, z + 0.01, 0.0115, 0.0125, 0.004, 0x211c23)
@@ -310,8 +314,10 @@ function makeFace(head, p, theo) {
     const lid = Array.from({ length: 9 }, (_, i) =>
       arc(x0 + side * (i / 8 - 0.5) * 0.061, y0 + 0.017 * sin((i / 8) * Math.PI) ** 0.72, 0.0036),
     )
+    const lash = eyes.xyz.length / 3
     eyes.cord(lid, (t) => 0.001 + 0.0025 * sin(t * Math.PI), 0x321c21)
-    f.cord(
+    const brow = eyes.xyz.length / 3
+    eyes.cord(
       [
         arc(0.02 * side, 0.036, 0.004),
         arc(0.045 * side, 0.042, 0.004),
@@ -322,6 +328,7 @@ function makeFace(head, p, theo) {
       p.hair,
       8,
     )
+    ranges.push({ start, iris, lash, brow, end: eyes.xyz.length / 3, side })
     f.round(0.012 * side, -0.059, 0.157, 0.0045, 0.002, 0.003, 0x72372a, 8)
     if (p.name === 'Theo' || p.name === 'Finn') {
       const lens = Array.from({ length: 29 }, (_, i) => {
@@ -391,9 +398,24 @@ function makeFace(head, p, theo) {
       return [x, -0.088 + height * (1 - (x / 0.043) ** 2), 0.14 + depth - 0.01 * (x / 0.043) ** 2]
     })
   mouth.cord(smiles(-0.013, 0.001), (t) => 0.001 + 0.005 * sin(t * Math.PI), p.blush)
+  const upper = mouth.xyz.length / 3
   mouth.cord(smiles(-0.01, 0.0045), (t) => 0.001 + 0.003 * sin(t * Math.PI), p.lip)
+  const inside = mouth.xyz.length / 3
+  mouth.surface(
+    20,
+    1,
+    0x723737,
+    (u, row) => {
+      const x = (u - 0.5) * 0.086
+      return [x, -0.088 - (0.012 - 0.002 * row) * (1 - (x / 0.043) ** 2), 0.143 - 0.01 * (x / 0.043) ** 2]
+    },
+    false,
+  )
   f.attach(head, 'Face')
-  return { eyes: eyes.attach(head, 'Lids'), mouth: mouth.attach(head, 'Smile') }
+  return {
+    gaze: expression(eyes.attach(head, 'Lids'), ranges, faceZ),
+    speak: speech(mouth.attach(head, 'Smile'), upper, inside),
+  }
 }
 
 function makeHair(head, p, theo) {
@@ -1242,7 +1264,7 @@ export function createPerson(look = 0) {
   const head = add(chest, new THREE.Bone(), 'Head')
   head.position.set(0, 0.683, 0.015)
   head.scale.setScalar(0.94)
-  const { eyes, mouth } = makeFace(head, p, theo)
+  const { gaze, speak } = makeFace(head, p, theo)
   makeHair(head, p, theo)
   const cup = makeCup(root, p)
   const book = makeBook(root, index)
@@ -1289,6 +1311,8 @@ export function createPerson(look = 0) {
     handEuler = new THREE.Euler()
   const pose = ({
     time = 0,
+    still = false,
+    visitor,
     opacity = 1,
     attention = 0,
     nod = 0,
@@ -1300,6 +1324,7 @@ export function createPerson(look = 0) {
     sit = 0,
     transfer,
     talk = 0,
+    ponder = 0,
     listen = 0,
     type = 0,
     wave = 0,
@@ -1330,6 +1355,8 @@ export function createPerson(look = 0) {
     const crouch = 4 * sit * (1 - sit)
     const fold = transfer?.fold ?? crouch * 0.55
     const rest = clamp(stretch) * (1 - walk) * (1 - wave) * (1 - coffee)
+    const thinking = clamp(ponder) * sit
+    const keys = clamp(type + thinking)
     const read = clamp(reading) * (1 - coffee)
     const sip = brew?.sip ?? coffee * ease((sin(t * 1.69 - 0.65) + 0.45) * 0.85)
     pelvis.position.set(
@@ -1340,23 +1367,32 @@ export function createPerson(look = 0) {
     pelvis.rotation.set(0.083 * fold, -0.119 * swing, 0.044 * across)
     chest.position.y = 0.0025 * breath
     chest.rotation.set(
-      0.02 + lean + 0.085 * sit + 0.064 * type + 0.37 * fold + 0.031 * listen - 0.14 * rest,
+      0.02 +
+        lean +
+        0.085 * sit +
+        0.064 * keys +
+        0.071 * thinking +
+        0.37 * fold +
+        0.031 * listen -
+        0.14 * rest,
       0.119 * swing +
         0.122 * walk * cos(phase - 0.12) +
         0.19 * look +
         0.046 * sin(3 * t) * talk +
         0.51 * (brew?.lift ?? 0),
-      -0.079 * across + 0.014 * sin(1.7 * t) + 0.063 * rest * sin(t * 1.53),
+      -0.079 * across - 0.046 * thinking + 0.014 * sin(1.7 * t) + 0.063 * rest * sin(t * 1.53),
     )
     drape(sit, crouch, walk)
     head.rotation.set(
-      -0.075 -
+      (visitor?.pitch ?? 0) -
+        0.075 -
         0.21 * attention +
         0.22 * nod -
         0.48 * lean +
         incline +
         0.03 * breath -
-        0.05 * type -
+        0.05 * keys -
+        0.032 * thinking -
         0.29 * fold -
         0.025 * sit +
         0.116 * listen * sin(5 * t) +
@@ -1366,19 +1402,18 @@ export function createPerson(look = 0) {
         0.045 * wave * sin(t * 4) +
         0.31 * collect +
         max(0.65 * glance, read * (0.72 + 0.027 * sin(t * 1.84))),
-      look * 0.81 -
+      (visitor?.yaw ?? 0) +
+        look * 0.81 -
         0.106 * walk * cos(phase - 0.22) +
         0.044 * sin(1.23 * t) +
         read * 0.048 * sin(t * 2.24) +
         0.15 * (brew?.lift ?? 0),
-      0.028 * sin(1.8 * t) + 0.073 * listen + 0.071 * wave,
+      0.028 * sin(1.8 * t) - 0.103 * thinking + 0.073 * listen + 0.071 * wave,
       'YXZ',
     )
-    const blink = (1 - 0.95 * ease(1 - abs((t % 3.79) - 2.2) / 0.125)) * (1 - 0.59 * rest)
-    eyes.scale.y = blink
-    eyes.position.y = -0.009 * (1 - blink)
-    mouth.scale.y = 1 + talk * (0.76 + 0.55 * sin(15 * t) + 0.19 * sin(22 * t))
-    mouth.position.y = -0.088 * (1 - mouth.scale.y)
+    const keysActive = type * (1 - (visitor?.eyes ?? 0))
+    gaze(t, { look, attention, listen, talk, thinking, rest, read, typing: keysActive, still, visitor })
+    speak(t, talk)
     cup.visible = !!brew || coffee > 0.025
     if (!cup.visible) cup.position.copy(pelvis.position)
     book.visible = read > 0.27
@@ -1462,23 +1497,42 @@ export function createPerson(look = 0) {
       wrist.z += 0.105 * fold
       pitch -= 0.36 * crouch
       yaw += 0.15 * s * crouch
-      const tap = sin(t * 9.4 + s * 1.4 + 0.42 * sin(t * 3.2))
-      hand.morphTargetInfluences[0] = type * max(0, tap)
-      hand.morphTargetInfluences[1] = type * max(0, -tap)
+      const tap = sin(t * (9.4 + 0.54 * s) + s * 1.4 + 0.73 * sin(t * 3.2 + s))
+      hand.morphTargetInfluences[0] = keysActive * max(0, tap)
+      hand.morphTargetInfluences[1] = keysActive * max(0, -tap)
       reach(
-        type,
-        0.111 * s + 0.012 * sin(3 * t),
+        keys,
+        0.111 * s + 0.012 * sin(3 * t + 0.54 * s),
         0.817 + 0.001 * tap,
         0.368 + 0.007 * sin(3 * t + s),
         0.142,
         -0.21 * s,
         0,
       )
-      const release = sin(type * Math.PI)
+      const release = sin(keys * Math.PI)
       wrist.y += 0.079 * release
       wrist.z -= 0.056 * release
-      const beat = 0.5 + 0.5 * sin(t * 3.18)
-      const gesture = talk * (s > 0 ? 1 : 0.25)
+      const prop = s > 0 ? thinking : 0
+      if (prop) {
+        // Follow the chin through the lean and breath, bringing the hand
+        // back over the lip of the desk on an arc before turning it up.
+        const chin = target
+          .set(0.055, -0.139, 0.079)
+          .applyQuaternion(head.quaternion)
+          .add(head.position)
+          .applyQuaternion(chest.quaternion)
+          .add(chest.position)
+          .applyQuaternion(pelvis.quaternion)
+          .add(pelvis.position)
+        reach(prop, chin.x + 0.025, chin.y - 0.119, chin.z + 0.014, -1.38, -0.39, -1.29)
+        wrist.x += 0.055 * sin(prop * Math.PI)
+        wrist.z += 0.029 * sin(prop * Math.PI)
+      }
+      // Offer an open palm on the leading beat. The other wrist follows
+      // a moment later, then both soften between phrases.
+      const beat = 0.5 + 0.5 * sin(t * 3.18 - (s > 0 ? 0 : 0.85) + 0.43 * sin(t * 1.2))
+      const phrase = ease(0.5 + 0.5 * sin(t * 1.53 - 0.42))
+      const gesture = talk * (s > 0 ? 0.95 - 0.15 * phrase : 0.16 + 0.6 * phrase)
       reach(
         gesture,
         s * (0.228 + 0.07 * beat),
@@ -1486,7 +1540,7 @@ export function createPerson(look = 0) {
         0.356 + 0.043 * beat,
         -0.11 - 0.34 * beat,
         -s * 0.32,
-        -s * 2.68,
+        -s * (2.29 + 0.44 * beat),
       )
       const pass = max(0, s * offer)
       reach(pass, s * 0.448, shoulder.y + 0.012, 0.214, -0.23, s * 0.65, -s * 2.82)
@@ -1518,7 +1572,7 @@ export function createPerson(look = 0) {
       wrist.x += s * 0.292 * arc
       wrist.z += 0.09 * arc
       const drink = s > 0 ? coffee : 0
-      hand.morphTargetInfluences[2] = drink
+      hand.morphTargetInfluences[2] = max(drink, prop * 0.9)
       if (s > 0 && cup.visible) {
         const lip = target
           .set(0, -0.094, 0.146)
@@ -1551,9 +1605,9 @@ export function createPerson(look = 0) {
       // Support the forearm across the bevel without burying the cuff in
       // the desk. Let the elbow fold inward again as hands return to lap.
       pole.set(
-        s * (0.52 + 0.52 * drink + 0.63 * type),
-        -0.84 + (0.812 + 0.46 * abs(look)) * type,
-        -0.94 + 0.14 * type,
+        s * (0.52 + 0.52 * drink + 0.63 * keys - 0.59 * prop),
+        -0.84 + (0.812 + 0.46 * abs(look)) * keys - 1.2 * prop,
+        -0.94 + 0.14 * keys + 0.27 * prop,
       )
       arm(shoulder, wrist, pole, sit)
     }

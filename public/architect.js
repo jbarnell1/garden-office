@@ -198,6 +198,7 @@ export function choreography(plan, kind, first = 0, second = 1) {
     ;[first, second] = [second, first]
   }
   const ids = [first, second]
+  const participants = ['lift', 'returnLift', 'read', 'coffee'].includes(kind) ? [first] : ids
   const arrival = first === plan.seats.length
   const a = arrival ? plan.lift : plan.seats[first],
     b = plan.seats[second] ?? a
@@ -265,7 +266,7 @@ export function choreography(plan, kind, first = 0, second = 1) {
         kind === 'deliver' || kind === 'brief'
           ? handoffBeat(kind, actors[first], actors[second], since)
           : undefined
-      return { actors, stage: frame.stage, participants: ids, ride, card }
+      return { actors, stage: frame.stage, participants, ride, card }
     },
   }
 }

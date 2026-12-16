@@ -1,5 +1,5 @@
 import { faceOf } from './wardrobe.js'
-import { mix, passage, smooth } from './blocking.js'
+import { dist, mix, passage, smooth } from './blocking.js'
 import { pulse } from './gesture-beats.js'
 
 const typing = new Set(['working', 'write', 'plan', 'github', 'test', 'teams'])
@@ -11,7 +11,12 @@ export function seated(position, state, now, i, speaking, quiet) {
   const beat = (now + i * 12) % 39
   const focus = typing.has(state)
   const reading = state === 'read'
-  const check = !quiet && focus ? pulse((now + i * 1.7) % 8.9, 5.2, 5.8, 6.6, 7.1) : 0
+  // Offset each worker's pauses. Once in three, keep the other hand by
+  // the keys while the right knuckles come up to support the chin.
+  const phase = (now + i * 6.7) % 26.7
+  const breakTime = !quiet && focus && !speaking
+  const ponder = breakTime && phase < 8.9 ? pulse(phase, 5.05, 5.96, 7.16, 8.03) : 0
+  const check = breakTime && phase >= 8.9 ? pulse(phase % 8.9, 5.2, 5.8, 6.6, 7.1) : 0
   const waiting = state === 'waiting'
   return {
     position,
@@ -25,8 +30,29 @@ export function seated(position, state, now, i, speaking, quiet) {
     talk: speaking ? 1 : 0,
     stretch: !quiet && state === 'idle' && !speaking ? pulse(beat, 5, 6.2, 7.4, 8.65) : 0,
     look: waiting ? 0.31 : reading && !quiet ? Math.sin(1.8 * now + i) * 0.12 : check * -0.09,
-    type: focus && !speaking ? 1 - check : 0,
+    type: focus && !speaking ? 1 - check - ponder : 0,
+    ponder,
     listen: reading ? 0.37 : check * 0.3,
+  }
+}
+
+// A replay only borrows the desks in its cast. Keep every other worker
+// on their observed activity, including a request upstairs during a lift ride.
+// With no observed feed, use the example's reversible clock for those seats.
+export function backgroundDesks(frame, states, time, quiet) {
+  for (const [i, current] of frame.actors.entries()) {
+    if (frame.participants.includes(i)) continue
+    const pose = seated(current.position, states ? states[i] : 'working', time, i, false, quiet)
+    frame.actors[i] = pose
+    if (quiet || pose.attention) continue
+    for (const j of frame.participants) {
+      const other = frame.actors[j]
+      if (!other?.walk) continue
+      const near = (1 - smooth(dist(pose.position, other.position), 0.8, 1.8)) * other.walk
+      pose.look += 0.55 * Math.tanh((other.position[0] - pose.position[0]) * 3) * near
+      pose.listen = Math.max(pose.listen, 0.65 * near)
+      pose.ponder *= 1 - near
+    }
   }
 }
 
@@ -81,7 +107,14 @@ function transition(last, person, pose, entering, now) {
   let blend = same ? last.blend : undefined
   if ((same && (state !== last.state || (last.entering && !entering))) || (pose.departing && last?.id)) {
     const from = last.pose
-    const duration = from.stretch || pose.stretch ? 0.56 : from.wave || pose.wave ? 0.32 : 0.24
+    const duration =
+      from.stretch || pose.stretch
+        ? 0.56
+        : from.wave || pose.wave
+          ? 0.32
+          : from.ponder || pose.ponder
+            ? 0.46
+            : 0.24
     blend = { from, start: now, duration }
   }
   if (blend) {

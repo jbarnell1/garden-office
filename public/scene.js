@@ -25,7 +25,8 @@ import { cornerPots } from './architecture.js'
 import { makeDesk, makeChair, makeCafe } from './furniture.js'
 import { growInside, outdoors } from './garden.js'
 import { floorPlan, smooth, mix, dist } from './blocking.js'
-import { liveMotion, seated } from './live-motion.js'
+import { deskGreeting, greetingLength } from './gesture-beats.js'
+import { backgroundDesks, liveMotion, seated } from './live-motion.js'
 import { deliveryCard, invitation } from './delivery-card.js'
 
 function stamp(assembly) {
@@ -354,11 +355,13 @@ export function createStudio(canvas) {
     ambience,
     season
   let width, height
+  // Keep both sides of the studio visible past the citrus crown.
+  const homeAngle = { az: 0.39, el: 0.345 }
   let aim = [0, 0],
     zoom = 1,
     dolly = 0,
-    az = 0.495,
-    el = 0.285
+    az = homeAngle.az,
+    el = homeAngle.el
   let desiredZoom = 1,
     desiredAz = az,
     desiredEl = el
@@ -706,6 +709,8 @@ export function createStudio(canvas) {
     ambientTime = now,
     minutes,
     observed,
+    bystanders,
+    visitAge,
     live = false,
     connections = [],
     weather = true,
@@ -732,6 +737,7 @@ export function createStudio(canvas) {
     const frame = sequenceData.sample(t)
     if (observed)
       frame.actors = observed.map((state, i) => seated(plan.seats[i], state, now, i, i === speaker, quiet))
+    else backgroundDesks(frame, bystanders, bystanders ? ambientTime : t, quiet)
     if (live && observed && !quiet) liveDesk.animate(plan, level, occupied, frame.actors, now, connections)
     else liveDesk.reset()
     const deploy = !trip
@@ -748,25 +754,26 @@ export function createStudio(canvas) {
     const motion = progress ? ridePose(progress, trip, Math.min(level, destination.level)) : null
     const dockX = progress ? mix(plan.lift[0], landing.next.lift[0], progress) : plan.lift[0]
     cab.position.set(dockX, 0, plan.lift[1])
+    const greeting = follow >= 0 && visitAge >= 0 && visitAge < greetingLength
     if (progress) frame.actors[sequenceData.ids[0]].position = [dockX, plan.lift[1]]
     for (let i = 0; i < actors.length; i++) {
       const pose = frame.actors[i],
         actor = actors[i]
       actor.root.visible = occupied ? !!occupied[i] || !!pose.departing : !observed || !!observed[i]
       actor.root.userData.departing = !!pose.departing
-      if (!observed && !sequenceData.ids.includes(i)) {
-        for (const other of frame.actors) {
-          if (!other.walk) continue
-          const near = (1 - smooth(dist(pose.position, other.position), 0.8, 1.8)) * other.walk
-          pose.look = (pose.look ?? 0) + 0.55 * Math.tanh((other.position[0] - pose.position[0]) * 3) * near
-          pose.listen = Math.max(pose.listen ?? 0, 0.65 * near)
-        }
-      }
+      const watching = !observed && !frame.participants.includes(i)
       footShade[i].visible = actor.root.visible
       footShade[i].material.opacity = 0.47 * (pose.opacity ?? 1)
       actor.root.position.set(pose.position[0], 0, pose.position[1])
       actor.root.rotation.y = pose.yaw
-      actor.pose({ ...pose, time: trip ? ambientTime : now })
+      const visitor =
+        greeting && follow === i ? deskGreeting(pose, visitAge, desiredAz, desiredEl) : undefined
+      actor.pose({
+        ...pose,
+        visitor,
+        still: quiet,
+        time: trip || (watching && bystanders) ? ambientTime : now,
+      })
       footShade[i].position.set(pose.position[0], 0.021, pose.position[1])
       if (!chairs[i]) continue
       chairs[i].position.set(pose.chair[0], 0, pose.chair[1])
@@ -970,7 +977,7 @@ export function createStudio(canvas) {
         top: ((1 - v.y) * height) / 2,
       }
     })
-    return { ...frame, labels, zoom, cameraMoving, playerMoving, catMoving }
+    return { ...frame, labels, zoom, cameraMoving, playerMoving, catMoving, greeting }
   }
   function followActor(i) {
     decorFocus = undefined
@@ -980,8 +987,8 @@ export function createStudio(canvas) {
   }
   function reset() {
     followActor(-1)
-    desiredAz = 0.495
-    desiredEl = 0.285
+    desiredAz = homeAngle.az
+    desiredEl = homeAngle.el
   }
   function focusDecor(id) {
     const view = decorView(plan, id)
