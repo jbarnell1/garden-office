@@ -148,6 +148,34 @@ test('PR checks require a local preview and the connected origin and commit thro
   assert.equal(checked.status, 'matched')
   assert.deepEqual(checked.checks, { passed: 1 })
   assert.doesNotMatch(JSON.stringify(checked), /calendar|private|github|confidential/)
+  const cancelled = new AbortController()
+  const interrupted = await readPull(
+    connections,
+    body,
+    async (slug, number, signal) => {
+      assert.equal(signal, cancelled.signal)
+      cancelled.abort()
+      return {
+        number,
+        url: 'https://github.com/' + slug + '/pull/' + number,
+        headRefOid: commit,
+        state: 'OPEN',
+      }
+    },
+    cancelled.signal,
+  )
+  assert.deepEqual(interrupted, { status: 'cancelled' })
+  assert.deepEqual(await readPull(connections, body, query, cancelled.signal), interrupted)
+  for (const [code, status] of [
+    [4, 'unauthenticated'],
+    ['ENOENT', 'missing'],
+    [1, 'unavailable'],
+  ]) {
+    const failed = await readPull(connections, body, async () => {
+      throw Object.assign(Error('private CLI output'), { code })
+    })
+    assert.deepEqual(failed, { status })
+  }
   await assert.rejects(readPull(connections, { ...body, number: '--help' }, query), RangeError)
   const denied = await readPull(connections, { ...body, tree: digest('unlinked') }, query)
   assert.deepEqual(denied, { status: 'unsupported' })

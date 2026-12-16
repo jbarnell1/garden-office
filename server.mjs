@@ -155,9 +155,13 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
         const body = await jsonBody(req, 160)
         if (checkingPull) return send(409, 'Already checking a pull request')
         checkingPull = true
+        const job = new AbortController()
+        const cancel = () => job.abort()
+        res.once('close', cancel)
         try {
-          return json(await readPull(connections, body))
+          return json(await readPull(connections, body, undefined, job.signal))
         } finally {
+          res.off('close', cancel)
           checkingPull = false
         }
       }

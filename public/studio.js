@@ -13,6 +13,7 @@ import { shortcut, shortcutGuide, waitingDesk } from './shortcuts.js'
 import { createCompanion } from './companion.js'
 import { readPostcard } from './postcards.js'
 import { showChanges } from './changes.js'
+import { followedPull, refreshPullWatch } from './pull.js'
 import { chatKey } from './codex-link.js'
 import { codexLabel, codexThread, showCodex, prepareChat, refreshCodex } from './codex.js'
 import { request } from './api.js'
@@ -307,6 +308,7 @@ function refreshProfile(panel, input) {
   const scroll = $('aside').scrollTop
   panel.dataset.session = input.p.id
   panel.innerHTML = profile(input)
+  refreshPullWatch(input.p.worktree ?? null)
   const details = panel.querySelector('.family details')
   if (expanded && details) details.open = true
   if (focus) {
@@ -1027,6 +1029,7 @@ async function readActivity() {
       beforeFind = visitOrigin = undefined
       directory.reset()
       if (modal.open && $('.codex-target,.codex-list,#changes,#connections,#notes[data-board]')) modal.close()
+      followedPull.clear()
       presented.clear()
       connections = []
       pending = []
@@ -1067,6 +1070,8 @@ async function readActivity() {
     if (loaded && local && !project.simulation && !disconnected && !scopeChanged && !document.hidden)
       chimes.play(chimeFor(sessions, rows, options))
     sessions = rows
+    const watch = followedPull.current
+    if (watch && !rows.some((p) => (p.worktree ?? null) === watch.target.tree)) followedPull.clear()
     historyLog = history
     updates = notes
     if (changed) {
@@ -1146,6 +1151,7 @@ async function readActivity() {
     }
   } catch (error) {
     companion.reset()
+    followedPull.clear()
     console.warn(error)
     if (!disconnected && local) {
       if (standup?.story) savedTour = standup
@@ -1170,7 +1176,10 @@ function source(useLocal) {
   flight = null
   selectedId = null
   connections = []
-  if (!useLocal) claude.stop()
+  if (!useLocal) {
+    claude.stop()
+    followedPull.clear()
+  }
   local = useLocal
   if (loaded) desktopView()
   standup = null
@@ -2031,6 +2040,7 @@ function keyHints() {
   if ($('#shortcuts')) $('#shortcuts').dataset.enabled = String(options.keys)
 }
 function bind() {
+  window.addEventListener('pagehide', () => followedPull.clear())
   keyHints()
   peek = bindPeek({
     highlight: highlightWindows,

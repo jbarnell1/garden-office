@@ -95,6 +95,70 @@
   width: fit-content;
   padding: 8px 0;
 }
+[data-pull-watch],
+.follow-offer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+[data-pull-watch] {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--green);
+  padding: 4px 5px 4px 11px;
+  margin: 10px 0;
+  border-radius: 14px;
+  background: linear-gradient(112deg, #f7eedf, #edf1e7);
+  overflow-wrap: anywhere;
+}
+[data-pull-watch][data-tone='quiet'] {
+  background: #f2efec;
+  color: #675c66;
+}
+[data-pull-watch][data-tone='busy'] {
+  background: linear-gradient(112deg, #e2eef4, #f4eee4);
+}
+[data-pull-watch][data-tone='trouble'] {
+  background: #fbe8da;
+  color: #89472e;
+}
+[data-pull-watch] svg,
+[data-stop-pull] {
+  flex: none;
+}
+[data-stop-pull] {
+  font-size: 13px;
+  font-weight: 650;
+  padding: 0 10px;
+  margin-left: auto;
+  background: var(--white);
+}
+[data-stop-pull]:hover {
+  background: #d8e8cf;
+}
+#changes .follow-offer button {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+.follow-limit,
+#changes:has([data-stop-pull]) .follow-offer > :not(.follow-limit) {
+  display: none;
+}
+#changes:has([data-stop-pull]) .follow-limit {
+  display: block;
+}
+#pull-review > small {
+  display: block;
+  margin-top: 8px;
+}
+@media (max-width: 800px) {
+  #profile [data-stop-pull],
+  #profile .change-link {
+    scroll-margin-top: max(360px, 52dvh);
+    scroll-margin-bottom: 50px;
+  }
+}
 @media (max-height: 735px) {
   #sheet:has(#changes) {
     padding: 16px 19px;

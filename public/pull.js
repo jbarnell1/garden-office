@@ -1,3 +1,4 @@
+import { createPullWatch, followMinutes, openPull } from './pull-watch.js'
 import { request } from './api.js'
 import { reviewDesk } from './miniature.js'
 import { esc, icon } from './studio-ui.js'
@@ -44,6 +45,14 @@ function deskCard({ title, detail, tone }) {
 const messages = {
   changed: 'The checkout changed. Reopen Changes to check the new commit.',
   unsupported: 'Choose a connected checkout with a commit and a GitHub.com origin over HTTPS or SSH.',
+  unauthenticated: 'Sign in with gh auth login before checking again.',
+  cancelled: 'Check cancelled.',
+  busy: 'Another PR check is running.',
+  network: 'The local connection was interrupted.',
+  timeout: 'The check timed out.',
+  expired: 'The follow period ended. Check the PR again to restart.',
+  MERGED: 'This pull request was merged.',
+  CLOSED: 'This pull request was closed.',
   missing: 'Install GitHub CLI and sign in with gh auth login, then try again.',
   unavailable:
     'Couldn’t verify this pull request. Check its number, your connection and your GitHub CLI sign-in.',
@@ -71,24 +80,176 @@ export function pullResult(data) {
     ${data.partial ? '<small>GitHub CLI may have returned only part of the check history.</small>' : ''}`
 }
 
-async function lookUp(body) {
+async function lookUp(body, signal) {
+  const timeout = AbortSignal.timeout(20000)
   const response = await request('api/pull', {
     method: 'POST',
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     headers: { 'Content-Type': 'application/json', 'X-Garden': 'pull' },
     body: JSON.stringify(body),
-  })
-  if (!response.ok) throw Error()
-  return response.json()
+  }).catch(() => null)
+  if (timeout.aborted) return { status: 'timeout' }
+  if (!response) return { status: 'network' }
+  if (response.status === 409) return { status: 'busy' }
+  if (!response.ok) return { status: 'unavailable' }
+  return response.json().catch(() => ({ status: 'unavailable' }))
 }
 
-export async function mountReview(root, tree, demo, active) {
+export const followedPull = createPullWatch({
+  read: lookUp,
+  active: () => !document.hidden && document.hasFocus(),
+})
+
+let profileTree
+export function refreshPullWatch(tree) {
+  profileTree = tree
+  const slot = document.querySelector('#profile [data-pull-watch]')
+  if (slot) pullLine(slot, tree)
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('blur', followedPull.visibility)
+  window.addEventListener('focus', followedPull.visibility)
+  document.addEventListener('visibilitychange', followedPull.visibility)
+  followedPull.subscribe(() => refreshPullWatch(profileTree))
+}
+
+const cadence = `Every minute while active, up to ${followMinutes} min.`
+
+function progress({ mode, reason, result, minutes }) {
+  if (result) return checkSummary(result)
+  if (mode === 'stopped')
+    return {
+      tone: 'quiet',
+      title: 'Following stopped',
+      detail:
+        reason === 'different'
+          ? 'The PR head no longer matches the local commit.'
+          : (messages[reason] ?? messages.unavailable),
+    }
+  if (mode === 'retry')
+    return {
+      tone: 'quiet',
+      title: 'Check interrupted',
+      detail: 'Trying again in ' + minutes + ' minutes.',
+    }
+  if (mode === 'reading')
+    return { tone: 'busy', title: 'Checking…', detail: 'Verifying the PR and local commit.' }
+  return {
+    tone: 'quiet',
+    title: mode === 'paused' ? 'Checks paused' : 'Awaiting next check',
+    detail: 'Results are hidden until the commit is verified again.',
+  }
+}
+
+// One compact row per matching profile. Every Changes sheet can also stop
+// the watch, even if the original worker has left the office.
+function pullLine(slot, tree, onStop) {
+  const watch = followedPull.current
+  slot.hidden = !watch || (!onStop && watch.target.tree !== tree)
+  if (slot.hidden) {
+    slot.replaceChildren()
+    return
+  }
+  if (!slot.hasChildNodes()) {
+    slot.innerHTML = `${icon('git-pull-request', 16)}<span></span><button data-stop-pull></button>`
+    slot.querySelector('button').onclick = () => {
+      const anchor = slot.closest('#profile,#changes').querySelector('.change-link,[aria-pressed="true"]')
+      followedPull.clear()
+      onStop?.()
+      anchor?.focus({ preventScroll: true })
+    }
+  }
+  const { target, mode } = watch
+  const { title, detail, tone } = progress(watch)
+  const stopped = mode === 'stopped'
+  const same = target.tree === tree
+  const text = slot.querySelector('span')
+  slot.dataset.tone = same ? tone : 'quiet'
+  const expanded = onStop && !slot.closest('#changes').querySelector('#pull-review').hidden
+  const label = same ? title : stopped ? 'Stopped on another checkout' : 'Following on another checkout'
+  text.textContent =
+    same && expanded ? target.repo + ' #' + target.number : '#' + target.number + ' · ' + label
+  text.title = same ? [detail, verdicts[watch.result?.review]].filter(Boolean).join(' · ') : target.repo
+  const button = slot.querySelector('button')
+  button.textContent = stopped ? 'Dismiss' : 'Stop'
+  button.setAttribute('aria-label', (stopped ? 'Dismiss PR #' : 'Stop following PR #') + target.number)
+}
+
+function showResult(slot, data, { demo, repo, number }) {
+  slot.innerHTML = pullResult(data)
+  if (data.status === 'matched' && !demo && !window.gardenDesktop) {
+    const link = document.createElement('a')
+    link.href = 'https://github.com/' + repo + '/pull/' + number
+    link.rel = 'noopener noreferrer'
+    link.target = '_blank'
+    link.innerHTML = 'View on GitHub ' + icon('arrow-up-right', 15)
+    slot.append(link)
+  }
+}
+
+function renderFollow(root, watch) {
+  const { target, result, mode } = watch
+  if (!root.querySelector('[data-followed]')) {
+    root.innerHTML = `<div role="status" data-followed></div>
+      ${target.demo ? '<button class="secondary" data-next-pull>Next example update</button>' : ''}
+      <small>${target.demo ? 'Fictional updates only. No connection to GitHub.' : cadence}</small>`
+    const next = root.querySelector('[data-next-pull]')
+    if (next) next.onclick = followedPull.step
+  }
+  const status = root.querySelector('[data-followed]')
+  root.querySelector(':scope > small').hidden = mode === 'stopped'
+  if (result) showResult(status, result, target)
+  else status.innerHTML = deskCard(progress(watch))
+}
+
+// Closing Changes ends only its manual request. Following continues while
+// the window is active. A project disconnect must never start a new read.
+export function bindPullReview(panel, tree, demo, active) {
+  const root = panel.querySelector('#pull-review')
+  const line = panel.querySelector('[data-pull-watch]')
+  const session = new AbortController()
+  function select() {
+    pullLine(line, tree, select)
+    if (!root.hidden && !root.hasChildNodes() && active())
+      mountReview(root, tree, demo, active, session.signal)
+  }
+  select()
+  const unsubscribe = followedPull.subscribe((watch) => {
+    if (!active()) return
+    pullLine(line, tree, select)
+    if (watch?.target.tree === tree && root.hasChildNodes()) renderFollow(root, watch)
+    if (!watch && root.querySelector('[data-followed]')) root.replaceChildren()
+  })
+  panel.closest('dialog').addEventListener(
+    'close',
+    () => {
+      unsubscribe()
+      session.abort()
+    },
+    { once: true },
+  )
+  return select
+}
+
+async function mountReview(root, tree, demo, active, signal) {
+  const watch = followedPull.current
+  if (watch?.target.tree === tree && !watch.result) return renderFollow(root, watch)
   root.innerHTML = '<div role="status">Reading the local checkout…</div>'
-  const preview = await lookUp({ tree }).catch(() => null)
+  const preview = await lookUp({ tree }, signal)
   if (!active()) return
+  if (followedPull.current?.target.tree === tree) {
+    // A foreground refresh may already own the server's single CLI slot.
+    if (preview?.status !== 'busy' || followedPull.current.mode !== 'reading') {
+      const valid = preview?.status === 'ready'
+      followedPull.checkScope(tree, valid ? preview.scope : undefined, valid ? 'changed' : preview?.status)
+    }
+    return renderFollow(root, followedPull.current)
+  }
   if (preview?.status !== 'ready') {
-    root.innerHTML = `<p role="status">${preview ? messages.unsupported : 'Couldn’t read the checkout.'}</p>
+    root.innerHTML = `<p role="status">${messages[preview?.status] ?? 'Couldn’t read the checkout.'}</p>
       <button class="secondary">Try again</button>`
-    root.querySelector('button').onclick = () => mountReview(root, tree, demo, active)
+    root.querySelector('button').onclick = () => mountReview(root, tree, demo, active, signal)
     return
   }
   const idle = deskCard({
@@ -110,19 +271,28 @@ export async function mountReview(root, tree, demo, active) {
         ? 'Fictional data only. Try another number for a mismatched commit.'
         : 'Check PR contacts GitHub.com through your signed-in GitHub CLI. Nothing is posted.'
     }</div>
-    <div role="status">${idle}</div>`
+    <div role="status">${idle}</div>
+    <div class="follow-offer" hidden>
+      <button class="secondary" data-follow></button>
+      <small>${demo ? 'Step through fictional updates.' : cadence}</small>
+      <small class="follow-limit">Stop or dismiss the other PR first.</small>
+    </div>`
   const form = root.querySelector('form')
   const input = form.querySelector('input')
   const button = form.querySelector('button')
   const status = root.querySelector('[role=status]')
+  const offer = root.querySelector('.follow-offer')
+  const follow = offer.querySelector('button')
   if (demo) input.value = String(preview.number)
   input.oninput = () => {
+    offer.hidden = true
     status.innerHTML = idle
     button.textContent = demo ? 'Try example' : 'Check PR'
   }
   form.onsubmit = async (event) => {
     event.preventDefault()
     if (button.disabled || !active() || root.hidden) return
+    offer.hidden = true
     input.readOnly = button.disabled = true
     const number = Number(input.value)
     status.innerHTML = deskCard({
@@ -130,19 +300,33 @@ export async function mountReview(root, tree, demo, active) {
       title: 'Checking…',
       detail: 'Matching the PR to this commit.',
     })
-    const data = await lookUp({ tree, scope: preview.scope, number }).catch(() => ({ status: 'unavailable' }))
+    const target = { tree, scope: preview.scope, number, demo, repo: preview.repo }
+    const data = await lookUp({ tree, scope: preview.scope, number }, signal)
     if (!active()) return
-    status.innerHTML = pullResult(data)
+    showResult(status, data, target)
     if (data.status === 'changed' || data.status === 'unsupported') return
     button.textContent = 'Check again'
     input.readOnly = button.disabled = false
-    if (data.status === 'matched' && !demo && !window.gardenDesktop) {
-      const link = document.createElement('a')
-      link.href = 'https://github.com/' + preview.repo + '/pull/' + number
-      link.rel = 'noopener noreferrer'
-      link.target = '_blank'
-      link.innerHTML = 'View on GitHub ' + icon('arrow-up-right', 15)
-      status.append(link)
+    if (!openPull(data)) return
+    offer.hidden = false
+    follow.textContent = demo ? 'Follow example' : 'Follow #' + number
+    follow.onclick = () => {
+      if (!active() || root.hidden) return
+      if (followedPull.current) {
+        root.closest('#changes').querySelector('[data-stop-pull]')?.focus()
+        return
+      }
+      if (!followedPull.start(target, data)) {
+        offer.hidden = true
+        status.innerHTML = deskCard({
+          tone: 'quiet',
+          title: 'Check again',
+          detail: 'Confirm the latest commit before following.',
+        })
+        button.focus()
+        return
+      }
+      root.closest('#changes').querySelector('[data-stop-pull]')?.focus({ preventScroll: true })
     }
   }
 }

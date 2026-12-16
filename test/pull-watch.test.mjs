@@ -1,0 +1,268 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createPullWatch, followMinutes } from '../public/pull-watch.js'
+import { pullResult } from '../public/pull.js'
+
+const minute = 60_000
+const target = {
+  repo: 'Canopy/calendar',
+  tree: 'worktree',
+  scope: 'opaque-checkout',
+  number: 42,
+  demo: false,
+}
+const match = (at) => ({
+  status: 'matched',
+  state: 'OPEN',
+  number: 42,
+  review: 'REVIEW_REQUIRED',
+  checks: { passed: 4, pending: 1 },
+  at,
+})
+
+function fixture() {
+  let time = Date.UTC(2026, 10, 2),
+    visible = true,
+    alarm
+  const now = () => time
+  const controller = {
+    calls: [],
+    read: async () => match(time),
+    setVisible(value) {
+      visible = value
+      return watch.visibility()
+    },
+    delay() {
+      return alarm?.at - time
+    },
+    scheduled() {
+      return Boolean(alarm)
+    },
+    wait(ms) {
+      time += ms
+    },
+    tick() {
+      assert.ok(alarm)
+      time = Math.max(time, alarm.at)
+      const fn = alarm.fn
+      alarm = undefined
+      return fn()
+    },
+    result(overrides) {
+      return { ...match(time), ...overrides }
+    },
+    start() {
+      assert.equal(watch.start(target, match(time)), true)
+    },
+  }
+  const watch = createPullWatch({
+    now,
+    active: () => visible,
+    schedule(fn, delay) {
+      assert.ok(!alarm, 'only one timer is allowed')
+      return (alarm = { fn, at: time + delay })
+    },
+    cancel(timer) {
+      if (timer === alarm) alarm = undefined
+    },
+    read(body, signal) {
+      controller.calls.push({ body, signal })
+      return controller.read(body, signal)
+    },
+  })
+  return Object.assign(controller, { watch })
+}
+
+test('only an explicit, fresh, open PR can start a single foreground watch', async () => {
+  const f = fixture()
+  const { watch } = f
+  assert.equal(f.scheduled(), false)
+  watch.visibility()
+  assert.equal(f.calls.length, 0)
+  for (const invalid of [
+    { status: 'different' },
+    { status: 'changed' },
+    { status: 'missing' },
+    { state: 'CLOSED' },
+    { state: 'MERGED' },
+    { number: 41 },
+    { at: 0 },
+    { at: NaN },
+  ])
+    assert.equal(watch.start(target, f.result(invalid)), false)
+  f.setVisible(false)
+  assert.equal(watch.start(target, f.result()), false)
+  f.setVisible(true)
+  assert.equal(watch.start({ ...target, scope: null }, f.result()), false)
+  assert.equal(f.scheduled(), false)
+  assert.equal(watch.start(target, f.result({ state: 'DRAFT' })), true)
+  assert.equal(watch.start({ ...target, tree: 'sibling' }, f.result()), false)
+  assert.equal(f.calls.length, 0)
+  assert.equal(f.delay(), minute)
+  await f.tick()
+  assert.deepEqual(f.calls[0].body, { tree: target.tree, scope: target.scope, number: 42 })
+  assert.equal(watch.current.target.tree, target.tree)
+  assert.equal(f.delay(), minute)
+  watch.step()
+  assert.deepEqual(watch.current.result.checks, { passed: 4, pending: 1 })
+  watch.clear()
+  assert.equal(f.scheduled(), false)
+  assert.equal(watch.current, undefined)
+})
+
+test('a blur masks results and throttles refocus. A stop discards late work across project changes', async () => {
+  const f = fixture()
+  const { watch } = f
+  const modes = []
+  const unsubscribe = watch.subscribe((state) => modes.push(state?.mode))
+  f.start()
+  f.wait(10_000)
+  f.setVisible(false)
+  assert.equal(watch.current.result, undefined)
+  assert.equal(f.scheduled(), false)
+  f.setVisible(true)
+  assert.equal(f.delay(), 50_000)
+  let finish
+  f.read = () =>
+    new Promise((resolve) => {
+      finish = resolve
+    })
+  const interrupted = f.tick()
+  assert.equal(f.scheduled(), false)
+  assert.equal(watch.current.result, undefined)
+  f.setVisible(false)
+  assert.equal(f.calls[0].signal.aborted, true)
+  f.wait(2 * minute)
+  assert.equal(f.scheduled(), false)
+  const first = finish
+  const late = f.setVisible(true)
+  f.setVisible(true)
+  assert.equal(f.calls.length, 2)
+  first(f.result({ review: 'APPROVED' }))
+  await interrupted
+  assert.equal(watch.current.mode, 'reading')
+  assert.equal(f.scheduled(), false)
+  watch.clear()
+  assert.equal(f.calls[1].signal.aborted, true)
+  unsubscribe()
+  watch.start({ ...target, tree: 'other' }, f.result())
+  finish({ status: 'changed' })
+  await late
+  assert.equal(watch.current.target.tree, 'other')
+  assert.equal(watch.current.mode, 'following')
+  assert.deepEqual(modes, ['following', 'paused', 'waiting', 'reading', 'paused', 'reading', undefined])
+})
+
+test('a changed checkout interrupts pending checks without replacing the approved scope', async () => {
+  const f = fixture()
+  f.start()
+  f.watch.checkScope('other', 'elsewhere')
+  f.watch.checkScope(target.tree, target.scope)
+  assert.ok(f.scheduled())
+  const request = f.tick()
+  f.watch.checkScope(target.tree, 'new head')
+  await request
+  assert.equal(f.calls[0].signal.aborted, true)
+  assert.equal(f.watch.current.reason, 'changed')
+  assert.equal(f.watch.current.result, undefined)
+  assert.equal(f.scheduled(), false)
+})
+
+test('only known interruptions retry with bounded backoff and no inherited verdict', async () => {
+  const f = fixture()
+  f.start()
+  f.read = async () => ({ status: 'busy' })
+  await f.tick()
+  assert.equal(f.delay(), 2 * minute)
+  assert.equal(f.watch.current.result, undefined)
+  f.read = async () => {
+    throw Error('offline')
+  }
+  await f.tick()
+  assert.equal(f.delay(), 4 * minute)
+  f.read = async () => f.result()
+  await f.tick()
+  assert.equal(f.delay(), minute)
+  f.read = async () => ({ status: 'timeout' })
+  await f.tick()
+  assert.equal(f.delay(), 2 * minute)
+  await f.tick()
+  assert.equal(f.delay(), 4 * minute)
+  await f.tick()
+  assert.equal(f.scheduled(), false)
+  assert.equal(f.watch.current.mode, 'stopped')
+  assert.equal(f.watch.current.reason, 'timeout')
+})
+
+test('unverified results, revoked access, closed and merged PRs end following immediately', async () => {
+  for (const patch of [
+    { status: 'unauthenticated' },
+    { status: 'missing' },
+    { status: 'unavailable' },
+    { status: 'different' },
+    { status: 'unsupported' },
+    { status: 'cancelled' },
+    { status: 'changed' },
+    { number: 43 },
+    { state: 'CLOSED' },
+    { state: 'MERGED' },
+    { at: 1 },
+  ]) {
+    const f = fixture()
+    f.start()
+    f.read = async () => f.result(patch)
+    await f.tick()
+    f.setVisible(false)
+    f.setVisible(true)
+    assert.equal(f.watch.current.mode, 'stopped')
+    assert.equal(f.watch.current.result, undefined)
+    assert.equal(f.scheduled(), false)
+  }
+})
+
+test('an active, sleeping or backgrounded watch cannot outlive its opt-in', async () => {
+  for (const scenario of ['active', 'sleep', 'background', 'late']) {
+    const f = fixture()
+    f.start()
+    if (scenario === 'active') {
+      for (let i = 0; i < followMinutes; i++) await f.tick()
+      assert.equal(f.calls.length, followMinutes - 1)
+    } else if (scenario === 'late') {
+      f.read = async () => {
+        f.wait(followMinutes * minute)
+        return f.result()
+      }
+      await f.tick()
+    } else {
+      if (scenario === 'background') f.setVisible(false)
+      f.wait(followMinutes * minute)
+      if (scenario === 'background') f.setVisible(true)
+      else await f.tick()
+      assert.equal(f.calls.length, 0)
+    }
+    assert.equal(f.scheduled(), false)
+    assert.equal(f.watch.current.reason, 'expired')
+    assert.equal(f.watch.current.result, undefined)
+  }
+})
+
+test('demo updates are manual and passing checks are independent of approval', () => {
+  const f = fixture()
+  assert.ok(f.watch.start({ ...target, demo: true }, f.result()))
+  f.setVisible(false)
+  f.setVisible(true)
+  f.watch.step()
+  const first = pullResult(f.watch.current.result)
+  assert.match(first, /Checks passed/)
+  assert.match(first, /Review required/)
+  f.watch.step()
+  const second = pullResult(f.watch.current.result)
+  assert.match(second, /Checks passed/)
+  assert.match(second, /Changes requested/)
+  assert.doesNotMatch(second, /Approved/)
+  assert.equal(f.scheduled(), false)
+  assert.equal(f.calls.length, 0)
+  f.watch.clear()
+  f.watch.step()
+  assert.equal(f.watch.current, undefined)
+})

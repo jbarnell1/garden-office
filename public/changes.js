@@ -1,4 +1,4 @@
-import { mountReview } from './pull.js'
+import { bindPullReview } from './pull.js'
 import { request } from './api.js'
 import { esc, icon } from './studio-ui.js'
 
@@ -50,6 +50,7 @@ export function showChanges({ sheet, person, trees, demo, workers }) {
       <button aria-pressed="true" aria-controls="local-changes">${icon('git-branch', 16)} Local</button>
       <button aria-pressed="false" aria-controls="pull-review">${icon('git-pull-request', 16)} GitHub</button>
     </div>
+    <div data-pull-watch hidden></div>
     <section id="local-changes">
     <div role="status">Checking Git…</div>
     ${
@@ -71,12 +72,13 @@ export function showChanges({ sheet, person, trees, demo, workers }) {
   const changes = root.querySelector('#local-changes')
   const github = root.querySelector('#pull-review')
   const tabs = root.querySelectorAll('.change-switch button')
+  const selectReview = bindPullReview(root, tree, demo, active)
   for (const tab of tabs) {
     tab.onclick = () => {
       for (const button of tabs) button.setAttribute('aria-pressed', String(tab === button))
       changes.hidden = tab !== tabs[0]
       github.hidden = !changes.hidden
-      if (!github.hidden && !github.hasChildNodes()) mountReview(github, tree, demo, active)
+      selectReview()
     }
   }
   const status = changes.querySelector('[role=status]')

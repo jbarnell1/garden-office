@@ -230,6 +230,7 @@ export function profile({
     <div class="p-source">${icon('monitor')}<span>${esc(host || 'Host unavailable')} · ${esc(model || 'Model unavailable')}</span>
     ${story ? '<em>Fictional</em>' : ''}</div>
     ${local && (tree || changes) ? `<div class="p-source">${icon('git-branch', 15)}<span>${esc(tree || 'Current worktree')}</span>${changes ? '<button class="change-link" data-act="changes" title="Local changes and GitHub review" aria-haspopup="dialog">Changes</button>' : ''}</div>` : ''}
+    ${changes ? '<div data-pull-watch hidden></div>' : ''}
     <section class="p-activity">
     <div class="p-state${local && (disconnected || ['end', 'stale', 'idle'].includes(p.type)) ? ' quiet' : local && ['waiting', 'error'].includes(p.type) ? ' alert' : ''}">
       <b>${esc(state)}</b>${local ? stamp(p.at, now) : ''}</div>
