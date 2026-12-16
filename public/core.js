@@ -58,7 +58,7 @@ export const activity = {
   stale: 'Last seen',
   seat: 'Proposed seat',
 }
-export const hosts = { claude: 'Claude Code', codex: 'Codex' }
+export const hosts = { claude: 'Claude Code', codex: 'Codex', copilot: 'Copilot CLI' }
 const sample = [
   [
     'Intake lead',

@@ -3,10 +3,7 @@ import { bindHookCheck } from './hook-check.js'
 import { hosts } from './core.js'
 import { eventLabel } from './journal.js'
 
-const targets = {
-  claude: '.claude/settings.local.json',
-  codex: '.codex/hooks.json',
-}
+import { hookFiles as targets } from './host-files.js'
 
 // A quiet host is indistinguishable from a removed hook. Report observations,
 // never installation, authentication, or permission state.
@@ -139,6 +136,7 @@ export function openConnections({
     for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.host === key))
     const live = key === 'codex' && refreshDesktop
     const discover = key === 'claude' && claude
+    const copilot = key === 'copilot'
     guide.innerHTML = `
       ${
         discover
@@ -164,7 +162,7 @@ export function openConnections({
       }
       <details class="hook-setup" ${live || discover ? '' : 'open'}>
         <summary>${discover ? 'Optional hooks for detailed activity' : 'Review configuration'}</summary>
-        <p>Garden Office saves activity labels. Prompts and replies stay in ${hosts[key]}.</p>
+        <p>${copilot ? 'Preview for local Copilot CLI with exec hooks. Commands can add a short delay. No permission decisions or prompt changes.' : `Garden Office saves activity labels. Prompts and replies stay in ${hosts[key]}.`}</p>
         <details><summary>View JSON</summary>
           <textarea readonly spellcheck="false" aria-label="Hook configuration" id="connectionText">Loading…</textarea>
         </details>
@@ -174,7 +172,7 @@ export function openConnections({
       ${discover ? '<details class="connection-help"><summary>Check hook delivery</summary>' : ''}
       <div class="delivery">
         ${discover ? '' : '<b>Check delivery</b>'}
-        <p>${live ? 'After reviewing the hooks, start a turn in this checkout.' : `Review entries in <code>/hooks</code>${key === 'codex' ? ' or Settings → Hooks' : ''}, then start a session in this project.`}</p>
+        <p>${copilot ? 'Review the local file and start Copilot CLI in this checkout. Keep this file out of Git and cloud jobs.' : live ? 'After reviewing the hooks, start a turn in this checkout.' : `Review entries in <code>/hooks</code>${key === 'codex' ? ' or Settings → Hooks' : ''}, then start a session in this project.`}</p>
         <div role="status">Checking local activity…</div>
       </div>
       ${discover ? '</details>' : ''}
@@ -186,9 +184,13 @@ export function openConnections({
       </details>
       <details class="connection-help">
         <summary>Troubleshooting and removal</summary>
-        <p>Check that the host allows background hooks and opens the same project. If Node or Garden Office moved, regenerate the entries. Both apps must use the same <code>GARDEN_OFFICE_HOME</code> if set.</p>
-        <p>For an isolated CLI check, run this from Garden Office. It ${key === 'codex' ? 'checks registration only' : 'checks session start delivery'}.</p>
-        <code>node observer/check-host.mjs ${key}</code>
+        <p>Check that the host allows hooks and opens the same project. If Node or Garden Office moved, regenerate the entries. Both apps must use the same <code>GARDEN_OFFICE_HOME</code> if set.</p>
+        ${
+          copilot
+            ? '<p>Confirm your version supports command hooks with exec and args. Older versions may skip these entries.</p>'
+            : `<p>For an isolated CLI check, run this from Garden Office. It ${key === 'codex' ? 'checks registration only' : 'checks session start delivery'}.</p>
+        <code>node observer/check-host.mjs ${key}</code>`
+        }
         <p>To disconnect, remove only the Garden Office <code>capture.mjs</code> entries and reload the host. See docs/CONNECT.md for clearing history.</p>
       </details>`
     const setup = guide.querySelector('.hook-setup')

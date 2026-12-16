@@ -38,6 +38,70 @@ const observer = config.hooks.SessionStart[0].hooks[0]
 const key = observer.args.at(-1)
 const cache = join(home, 'events', key)
 
+test('Copilot preview uses direct commands and passes only status to the shared journal', async () => {
+  const { version, hooks } = await hookConfig(project, 'copilot')
+  assert.equal(version, 1)
+  assert.deepEqual(Object.keys(hooks).sort(), [
+    'agentStop',
+    'notification',
+    'postToolUse',
+    'postToolUseFailure',
+    'sessionEnd',
+    'sessionStart',
+  ])
+  assert.equal(hooks.notification[0].matcher, 'permission_prompt|elicitation_dialog')
+  const payload = {
+    sessionId: secret,
+    cwd,
+    toolName: 'view',
+    toolArgs: secret,
+    toolResult: secret,
+    message: secret,
+    initialPrompt: secret,
+    transcriptPath: secret,
+    hook_event_name: 'PermissionRequest',
+  }
+  const run = (event, patch = {}) => {
+    const handler = hooks[event][0]
+    assert.equal(handler.exec, process.execPath)
+    assert.equal(handler.args.at(-1), event)
+    assert.equal(handler.timeoutSec, 3)
+    for (const name of ['bash', 'powershell', 'command', 'env']) assert.equal(handler[name], undefined)
+    const r = spawnSync(handler.exec, handler.args, {
+      input: JSON.stringify({ ...payload, ...patch }),
+      encoding: 'utf8',
+      windowsHide: true,
+    })
+    assert.equal(r.status, 0)
+    assert.equal(r.stdout + r.stderr, '')
+  }
+  await clearEvents(project)
+  run('sessionStart')
+  run('postToolUse')
+  run('postToolUse', { toolName: 'edit' })
+  run('notification', { notification_type: 'agent_completed' })
+  run('notification', { notification_type: 'permission_prompt' })
+  run('notification', { notification_type: 'elicitation_dialog' })
+  run('postToolUseFailure')
+  run('agentStop')
+  run('sessionEnd')
+  run('sessionStart', { cwd: fixture })
+  const items = await readEvents(project)
+  assert.deepEqual(
+    items.map((row) => row.type),
+    ['start', 'read', 'write', 'waiting', 'waiting', 'error', 'idle', 'end'],
+  )
+  assert.deepEqual(
+    items.filter((row) => row.type === 'waiting').map((row) => row.request),
+    ['permission', 'question'],
+  )
+  assert.ok(items.every((row) => row.host === 'copilot' && row.session === items[0].session && !row.model))
+  for (const host of ['codex', 'claude']) assert.notEqual(items[0].session, fromHook(key, host, base).session)
+  for (const part of await readdir(cache))
+    assert.equal((await readFile(join(cache, part), 'utf8')).includes(secret), false)
+  await clearEvents(project)
+})
+
 test('preview is local only and every configured hook can run in the background', async () => {
   const cli = fileURLToPath(new URL('../observer/setup.mjs', import.meta.url))
   for (const host of ['claude', 'codex']) {

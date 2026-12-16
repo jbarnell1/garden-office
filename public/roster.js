@@ -31,11 +31,23 @@ export function roster(events, prefs, now = Date.now()) {
         (!tree ? prefs.custom?.[p.seat ? 'seat' + (p.seat - 1) : p.id] : undefined)
       const offset = tree ? 1 + (parseInt(tree.slice(0, 6), 16) % (names.length - 1)) : 0
       const name = names[(n + offset) % names.length]
-      p.name = character?.name || (n < names.length ? name : name + ' ' + (Math.floor(n / names.length) + 1))
+      // Leave existing saved characters in place when a new host joins.
+      const copilot = !p.seat && p.host === 'copilot'
+      p.name =
+        character?.name ||
+        (copilot
+          ? index === 1
+            ? 'Piper'
+            : 'Piper ' + index
+          : n < names.length
+            ? name
+            : name + ' ' + (Math.floor(n / names.length) + 1))
       if (character?.knit) p.knit = character.knit
       p.sprite =
         character?.sprite ??
-        (offset + (p.seat ? n : index - 1 + (p.host === 'codex' ? 1 : 0) + (p.parent ? 2 : 0))) % 6
+        (offset +
+          (p.seat ? n : index - 1 + (copilot ? 4 : p.host === 'codex' ? 1 : 0) + (p.parent ? 2 : 0))) %
+          6
       p.role = character?.role || (p.parent ? 'Subagent' : p.seat ? 'Seat ' + p.seat : 'Session')
     }
     slots.set(worker, { id: p.id, until: event.at + ({ end: 0, idle: 120000 }[event.type] ?? 300000) })

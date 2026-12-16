@@ -1,3 +1,4 @@
+import { hookFiles } from '../public/host-files.js'
 import { realpath } from 'node:fs/promises'
 import { digest } from './events.mjs'
 import { workflowMemory } from '../lib/workflow.mjs'
@@ -6,7 +7,7 @@ import { parseArgs } from 'node:util'
 import { clearUpdates } from './status.mjs'
 import { hookConfig, clearEvents } from './index.mjs'
 
-const usage = 'node observer/setup.mjs --project <directory> (--host claude|codex | --clear)'
+const usage = 'node observer/setup.mjs --project <directory> (--host claude|codex|copilot | --clear)'
 try {
   const { values } = parseArgs({
     options: {
@@ -29,7 +30,7 @@ try {
     )
   } else {
     const config = await hookConfig(values.project, values.host)
-    const target = values.host === 'claude' ? '.claude/settings.local.json' : '.codex/hooks.json'
+    const target = hookFiles[values.host]
     console.error('Preview only. In your selected project, merge these entries into ' + target + '.')
     console.error('Keep existing hooks and settings. Review in the host and keep machine paths private.')
     console.error('See docs/CONNECT.md for setup, version requirements and removal.')

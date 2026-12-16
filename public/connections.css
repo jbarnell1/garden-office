@@ -16,7 +16,7 @@
 }
 .connection-hosts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin: 16px 0 20px;
 }
@@ -27,6 +27,21 @@
   gap: 3px;
   background: #faf8f0;
   border: 1px solid var(--line);
+}
+@media (max-width: 475px) {
+  .connection-hosts {
+    gap: 4px;
+  }
+  .connection-hosts button {
+    padding: 8px 5px;
+    font-size: 12px;
+    min-width: 0;
+  }
+  #connections .connection-hosts span {
+    font-size: 11px;
+    text-align: left;
+    gap: 3px;
+  }
 }
 .connection-hosts button:hover {
   border-color: var(--accent);

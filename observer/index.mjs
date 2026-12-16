@@ -1,3 +1,4 @@
+import { copilotConfig } from './copilot.mjs'
 import { lstat, readdir, readFile, unlink, appendFile } from 'node:fs/promises'
 import { join, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -123,6 +124,7 @@ function command(host, project) {
     throw new Error('Generate the hook preview with Node from the command line. See docs/CONNECT.md.')
   }
   const path = fileURLToPath(new URL('./capture.mjs', import.meta.url))
+  if (host === 'copilot') return copilotConfig(node, [path, host, project])
   if (host === 'claude') return { command: node, args: [path, host, project] }
   const quote = (path) => {
     if (process.platform === 'win32') {
@@ -136,7 +138,8 @@ function command(host, project) {
 
 // Return a proposed object only. Do not write or read host settings.
 export async function hookConfig(projectPath, host) {
-  if (!Object.hasOwn(extra, host)) throw new Error('Choose claude or codex.')
+  if (host === 'copilot') return command(host, await projectKey(projectPath))
+  if (!Object.hasOwn(extra, host)) throw new Error('Choose claude, codex or copilot.')
   const handler = {
     type: 'command',
     ...command(host, await projectKey(projectPath)),

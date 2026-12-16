@@ -1,14 +1,14 @@
+import { hookFiles } from '../public/host-files.js'
 import { createHash, randomUUID } from 'node:crypto'
 
 // Only one way in. The viewer never receives the original event, even on parse failure.
 export const digest = (...parts) =>
   createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 24)
 export const isOpaque = (value) => typeof value === 'string' && /^[0-9a-f]{24}$/.test(value)
+const supported = (host) => typeof host === 'string' && Object.hasOwn(hookFiles, host)
 const isIdentifier = (value) => typeof value === 'string' && value.trim() && value.length <= 512
 export const sessionKey = (project, host, id) =>
-  isOpaque(project) && ['claude', 'codex'].includes(host) && isIdentifier(id)
-    ? digest(project, host, id)
-    : undefined
+  isOpaque(project) && supported(host) && isIdentifier(id) ? digest(project, host, id) : undefined
 export const isModel = (value) =>
   typeof value === 'string' &&
   value.length <= 64 &&
@@ -46,7 +46,8 @@ export function fromHook(project, host, input, at = Date.now()) {
   if (!session) return
   const event = input.hook_event_name
   let type = activity.get(event)
-  if (host === 'claude' && event === 'SessionEnd' && input.agent_id == null) type = 'end'
+  if ((host === 'claude' || host === 'copilot') && event === 'SessionEnd' && input.agent_id == null)
+    type = 'end'
   if (
     event === 'Notification' &&
     ['permission_prompt', 'agent_needs_input', 'elicitation_dialog', 'elicitation_url_dialog'].includes(
@@ -92,7 +93,7 @@ export function fromDisk(value) {
   if (
     !isOpaque(value?.id) ||
     !isOpaque(value.session) ||
-    !['claude', 'codex'].includes(value.host) ||
+    !supported(value.host) ||
     !categories.has(value.type) ||
     !Number.isSafeInteger(value.at) ||
     (value.agent !== undefined && !isOpaque(value.agent))

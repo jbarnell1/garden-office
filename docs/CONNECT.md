@@ -23,9 +23,18 @@ Use a trusted checkout and Node 20 or later. From the Garden Office directory, r
 ```sh
 node observer/setup.mjs --project "/path/to/my-project" --host claude
 node observer/setup.mjs --project "/path/to/my-project" --host codex
+node observer/setup.mjs --project "/path/to/my-project" --host copilot
 ```
 
 Each command prints JSON on standard output and instructions on standard error. It changes no files. Read the proposal and [capture script](../observer/capture.mjs) before installing. The commands refer to the **current local checkout** and Node executable. Review changes to that checkout before using updated hooks. Regenerate the proposal if you move the checkout, change Node installations or move the watched project.
+
+## Copilot CLI preview
+
+In the 3D viewer, choose **Connect a host → Copilot CLI**. Review the generated command entries and the [event adapter](../observer/copilot.mjs). This is an optional local setup. Do not commit these entries, install them globally or use them in a cloud job. For a Git repository, add `/.github/hooks/garden-office.json` to your local Git exclude file before saving. Check `git check-ignore .github/hooks/garden-office.json`. If your organization manages hooks, follow its instructions.
+
+The preview reports session start and end, tool completion or failure, end of turn, and explicit permission or input notifications. It skips permission decisions, pre-tool hooks and prompt submission. The capture command emits no output. Some Copilot hooks wait for command completion and may add latency. The hook receives the host payload locally and discards prompts, results and message text. A missing model stays unknown. Ambiguous helper identities are omitted.
+
+A synthetic delivery test runs every generated command. Actual delivery depends on the installed Copilot CLI version and policy. After a normal session begins, confirm a fresh signal in **Check delivery**. A configuration preview alone does not confirm installation. Keep approvals, replies and all permission settings in Copilot.
 
 ## Connect
 
@@ -36,6 +45,7 @@ Each command prints JSON on standard output and instructions on standard error. 
 | Host | Local project file | Support to check |
 | --- | --- | --- |
 | [Claude Code](https://code.claude.com/docs/en/hooks) | `.claude/settings.local.json` | Requires background command hooks and exec-form `args`. Keep the executable and arguments together. Check installed hooks in `/hooks`. |
+| [Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference) · Preview | `.github/hooks/garden-office.json` | Local CLI only. Requires version 1 configuration and direct `exec` with `args`. Exclude this machine-specific file from Git before creating it. |
 | [Codex](https://developers.openai.com/codex/hooks/) | `.codex/hooks.json` | Requires local, trusted project hooks and `async` support. Review in `/hooks` or desktop Settings → Hooks. The proposed shell command targets a POSIX shell or Windows cmd. Check compatibility if your client uses a different shell. |
 
 The viewer only needs Node to capture events. If the desktop preview cannot locate Node through npm, use the commands above. Leave the host's permissions and sandbox unchanged. The integration skips Claude’s synchronous interrupt event and Codex’s synchronous session-end event. Claude’s optional background SessionEnd can be cancelled during teardown. The viewer also releases inactive desks.

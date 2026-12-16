@@ -25,8 +25,8 @@ export function morningOffice(now = Date.now()) {
       session: sessions.get(seat),
       at: ago(minutes),
       ...fields(seat),
-      host: claude ? 'claude' : 'codex',
-      model: claude ? 'claude-sonnet-4' : 'gpt-5',
+      host: seat === 5 ? 'copilot' : claude ? 'claude' : 'codex',
+      ...(seat !== 5 && { model: claude ? 'claude-sonnet-4' : 'gpt-5' }),
       type,
       ...(type === 'waiting' && { request: 'permission' }),
     })

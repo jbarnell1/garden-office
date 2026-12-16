@@ -144,6 +144,18 @@ test('hook and CLI share one worker, preserve tool details, and let newer host e
   assert.equal(withClaude([], { ...snapshot, tree }, [{ id: tree, missing: true }], now).length, 0)
 })
 
+test('unassigned sessions from three hosts keep distinct workers and costumes', () => {
+  const rows = ['claude', 'codex', 'copilot'].map((host) => ({
+    ...event,
+    session: sessionKey(project, host, id),
+    host,
+  }))
+  const cast = roster(rows, {}, now)
+  assert.equal(new Set(cast.map((p) => p.name)).size, 3)
+  assert.equal(new Set(cast.map((p) => p.sprite)).size, 3)
+  assert.equal(new Set(cast.map((p) => p.worker)).size, 3)
+})
+
 test('watching is opt-in, throttled and revocable even mid-read', async () => {
   const complete = []
   let at = now
