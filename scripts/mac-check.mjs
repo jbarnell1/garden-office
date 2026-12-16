@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { constants } from 'node:fs'
-import { access, lstat, mkdtemp, rm } from 'node:fs/promises'
+import { access, lstat, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { desktopId, manifest, stageDesktop, verifyDesktop } from './desktop-payload.mjs'
 
-export async function checkMac(app) {
+export async function checkMac(app, expectedIcon) {
   if (process.platform !== 'darwin') throw Error('Check an actual .app on macOS.')
   const contents = join(app, 'Contents')
   const info = join(contents, 'Info.plist')
@@ -30,7 +30,16 @@ export async function checkMac(app) {
   )
   const icon = value('CFBundleIconFile')
   assert.match(icon, /^[\w -]+(?:\.icns)?$/)
-  await access(join(contents, 'Resources', icon.endsWith('.icns') ? icon : icon + '.icns'))
+  const installed = join(contents, 'Resources', icon.endsWith('.icns') ? icon : icon + '.icns')
+  const bytes = await readFile(installed)
+  assert.equal(bytes.toString('ascii', 0, 4), 'icns', 'Expected a Mac Dock icon.')
+  if (expectedIcon) {
+    assert.ok(
+      bytes.equals(await readFile(expectedIcon)),
+      'The packaged icon differs from Garden Office artwork.',
+    )
+    console.log('Verified Garden Office Dock artwork (.icns).')
+  }
 }
 
 // A portable preflight. Passing a real .app on a Mac additionally checks

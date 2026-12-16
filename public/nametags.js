@@ -131,7 +131,7 @@ export function nameTags(root, redraw) {
       if (!p || !button || button.hidden) continue
       const ask = !disconnected && p.type === 'waiting'
       const note = ask || disconnected || standup ? '' : receipt(p.id, connections, now)
-      const title = name(p)
+      const title = (!disconnected && p.claudeName) || name(p)
       const speaking = standup?.speaker === i
       if (
         button.firstChild.textContent === title &&

@@ -1,7 +1,7 @@
 import { demoCampus, officeLabel, describeOffice, activityLabel, officeReading } from './campus.js'
 import { esc, icon } from './studio-ui.js'
 
-function markup(rows, hosted) {
+function markup(rows, hosted, claude, title) {
   const maps = rows
     .map((office, i) => {
       const label = officeLabel(office)
@@ -14,12 +14,12 @@ function markup(rows, hosted) {
     <div id="campus-plot">${maps}</div>
     <div class="campus-corner">
       <span class="campus-eyebrow">${hosted ? 'Fictional offices' : 'On this computer'}</span>
-      <h2>Project campus</h2>
+      <h2>${title}</h2>
     </div>
     <button type="button" data-act="close" class="campus-close pill" aria-label="Leave campus">${icon('x', 20)}</button>
     <div class="campus-dock">
       <div class="campus-readout" aria-live="polite"></div>
-      ${hosted ? '' : `<button class="secondary" data-survey title="Read local hooks once in visited offices and their connected worktrees">${icon('eye')} Check other offices</button>`}
+      ${claude ? (claude.length > 6 ? '<button type="button" class="secondary" data-next-offices>Next six</button>' : '') : hosted ? '' : `<button class="secondary" data-survey title="Read local hooks once in visited offices and their connected worktrees">${icon('eye')} Check other offices</button>`}
       <button class="primary" data-visit-site></button>
     </div>
     <div class="campus-status" role="status"></div>
@@ -42,9 +42,10 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
       if (readKey === design) readKey = undefined
     })
   }
-  function stop() {
+  function stop(paging = false) {
     if (!view) return
     const { model, root, tab, anchor, timer } = view
+    if (!paging && view.claude) desktop.leaveClaudeCampus().catch(() => {})
     view = undefined
     clearInterval(timer)
     anchor.after(canvas)
@@ -59,7 +60,7 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
       history.replaceState(null, '', location.pathname + location.search)
     refresh()
   }
-  modal.addEventListener('close', stop)
+  modal.addEventListener('close', () => stop())
 
   function canCheck() {
     const active = document.activeElement
@@ -73,18 +74,23 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
     })
   }
 
-  async function open(shortcut = false) {
+  async function open(shortcut = false, claude, offset = 0) {
     if (view || opening) return
     opening = true
     const hosted = !!project.hosted
     const canShow = () =>
-      hosted || (shortcut ? canCheck() : modal.open && modal.querySelector('#projectShelf'))
+      hosted || (shortcut ? canCheck() : modal.open && (claude || modal.querySelector('#projectShelf')))
     try {
-      const rows = hosted ? demoCampus(location.hash) : await desktop.campus()
+      const rows = hosted
+        ? demoCampus(location.hash)
+        : claude
+          ? claude.slice(offset, offset + 6)
+          : await desktop.campus()
       // A new dialog might have opened while the shelf was loading. Never
       // replace another editor, or reopen a sheet the user just closed.
       if (!rows?.length || !canShow()) return
-      sheet('Project campus', markup(rows, hosted))
+      const title = claude ? 'Claude campus' : 'Project campus'
+      sheet(title, markup(rows, hosted, claude, title))
       const root = document.querySelector('#campus')
       const plot = root.querySelector('#campus-plot')
       const model = engine.createCampus(rows)
@@ -104,7 +110,7 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
         ),
         busy = false
       let reading
-      const state = (view = { root, model, anchor, tab, pins, time: 0 })
+      const state = (view = { root, model, anchor, tab, pins, time: 0, claude: !!claude })
       const current = () => view === state && modal.open && root.isConnected
       function describe(index) {
         chosen = index
@@ -113,20 +119,32 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
         target.innerHTML = `<strong dir="auto">${esc(officeLabel(row))}</strong><span>${esc(describeOffice(row))}</span>`
         if (hosted) status.textContent = row.description
         go.innerHTML =
-          (row.active ? 'Back to office' : row.duplicate ? 'Check location' : 'Visit office') +
-          icon('arrow-up-right')
+          (claude
+            ? 'Review folder'
+            : row.active
+              ? 'Back to office'
+              : row.duplicate
+                ? 'Check location'
+                : 'Visit office') + icon('arrow-up-right')
       }
       function counts() {
         const now = Date.now()
+        if (claude && !activityLabel(rows[0].counts, now)) {
+          stop()
+          sheet('Claude campus', '<p>Folder list expired. Choose Claude across folders again to refresh.</p>')
+          modal.querySelector('[data-act="close"]')?.focus()
+          return
+        }
         if (reading && !reading.fresh(now)) {
           reading = undefined
           status.textContent = 'Counts expired. Check again for a fresh view.'
         }
         for (const [i, row] of rows.entries()) {
-          const info = row.active ? live() : reading?.counts.get(row.key)
+          const info = claude ? row.counts : row.active ? live() : reading?.counts.get(row.key)
           const label = hosted ? undefined : activityLabel(info, now)
           const hint = pins[i].querySelector('.campus-hint')
           let text = label
+          if (claude && !info.waiting && !info.working) text = 'Idle'
           if (row.active) text = label && (info.waiting || info.working) ? 'Here · ' + label : 'Here'
           if (hint.textContent !== (text ?? '')) {
             hint.textContent = text ?? ''
@@ -150,7 +168,11 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
         busy = true
         try {
           await beforeSwitch()
-          if (current()) await desktop.visitProject(row.key)
+          if (!current()) return
+          if (claude) {
+            if (!(await desktop.visitClaude(row.key)))
+              status.textContent = 'Folder not opened. Check again if the session changed.'
+          } else await desktop.visitProject(row.key)
         } catch {
           status.textContent = 'Open this folder again from Project offices.'
         } finally {
@@ -168,6 +190,24 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
         }
       }
       go.onclick = () => visit(chosen)
+      if (claude) {
+        const pager = root.querySelector('[data-next-offices]')
+        if (pager) {
+          const next = offset + rows.length < claude.length ? offset + rows.length : 0
+          pager.textContent = next ? 'Next folders' : 'First folders'
+          pager.onclick = () => {
+            if (!busy && current()) {
+              stop(true)
+              open(false, claude, next)
+            }
+          }
+        }
+        const summary = pager
+          ? `${offset + 1}–${offset + rows.length} of ${claude.length} folders`
+          : 'Active Claude sessions'
+        status.textContent = summary + ' · Snapshot clears in one minute'
+        state.timer = setInterval(counts, 1000)
+      }
       if (survey) {
         survey.disabled = rows.length < 2
         status.textContent =
@@ -232,6 +272,7 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
       }
       describe(chosen)
       counts()
+      if (!current()) return
       root.querySelector('.campus-close').focus({ preventScroll: true })
       refresh()
       if (shortcut) state.check?.(true)

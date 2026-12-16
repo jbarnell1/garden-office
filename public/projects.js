@@ -89,12 +89,17 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus }
       hosted ? 'Explore the demos' : 'Project offices',
       `<section id="projectShelf" ${hosted ? 'data-demos' : ''}>
     ${hosted ? '' : `<button hidden class="campus-link" data-campus>${icon('building-2')} <span>Explore campus</span>${icon('arrow-up-right')}</button>`}
+    ${!hosted && !project.simulation && showCampus && desktop?.claudeCampus ? `<button class="campus-link" data-claude-campus>${icon('eye')} <span>Claude across folders…</span>${icon('arrow-up-right')}</button>` : ''}
     <div class="officeRows"></div>
-    ${hosted ? `<button class="officeCard campusCard" data-campus hidden>
+    ${
+      hosted
+        ? `<button class="officeCard campusCard" data-campus hidden>
       <img width="114" height="84" alt="" src="assets/office-campus.webp">
       <span><b>Project campus</b><small>Hop between three islands and their regional studios.</small></span>
       ${icon('arrow-up-right', 16)}
-    </button>` : ''}
+    </button>`
+        : ''
+    }
     ${hosted ? '' : `<button class="primary" data-folder>${icon('folder-open')} Choose a folder</button>`}
     <p role="status"></p>
    </section>`,
@@ -105,7 +110,8 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus }
     let busy = false
     async function refresh() {
       const items = hosted ? demoOffices(location.hash) : await desktop.projects()
-      root.querySelector('[data-campus]').hidden = !showCampus || (!hosted && (!desktop.campus || !items.length))
+      root.querySelector('[data-campus]').hidden =
+        !showCampus || (!hosted && (!desktop.campus || !items.length))
       list.innerHTML = projectCards(items, hosted)
       status.textContent = hosted
         ? 'Each visit starts a fresh scene with a fictional team.'
@@ -132,7 +138,20 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus }
       busy = true
       root.setAttribute('aria-busy', 'true')
       try {
-        if (forget) {
+        if (button.hasAttribute('data-claude-campus')) {
+          status.textContent = 'Checking active Claude sessions…'
+          const rows = await desktop.claudeCampus()
+          if (!root.isConnected || !root.closest('dialog')?.open) {
+            await desktop.leaveClaudeCampus()
+            return
+          }
+          if (!rows) await refresh()
+          else if (rows.error)
+            status.textContent =
+              rows.error === 'missing' ? 'Claude CLI not found.' : 'Couldn’t read Claude sessions.'
+          else if (!rows.length) status.textContent = 'No active Claude sessions found in local folders.'
+          else await showCampus(false, rows)
+        } else if (forget) {
           const index = [...list.querySelectorAll('[data-forget]')].indexOf(button)
           await desktop.forgetProject(forget)
           await refresh()

@@ -25,7 +25,7 @@ try {
   }
   execFileSync('/usr/bin/iconutil', ['-c', 'icns', '-o', icon, iconset])
   const { app, release } = await packageDesktop({ platform: 'darwin', icon })
-  await checkMac(app)
+  await checkMac(app, icon)
   const zip = join(release, 'Garden-Office-' + manifest.version + '-mac-' + process.arch + '.zip')
   execFileSync('/usr/bin/ditto', ['-c', '-k', '--keepParent', app, zip])
   await verifyBuiltArchive(app, zip)

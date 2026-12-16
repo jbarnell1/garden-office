@@ -34,6 +34,7 @@ export function officeLabel(row) {
   return row.duplicate ? row.name + ' · ' + row.number : row.name
 }
 export function describeOffice(row) {
+  if (row.counts && row.count) return row.count + (row.count === 1 ? ' Claude session' : ' Claude sessions')
   const region = locations[regionKey(row.region)] ?? 'Garden Office'
   return row.floors ? region + ' · ' + row.floors + (row.floors === 1 ? ' floor' : ' floors') : region
 }

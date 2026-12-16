@@ -158,8 +158,8 @@ export function companionController({ positions, menu, status, busy, otherOffice
     ])
   }
 
-  // Invalidate links as navigation starts. A tab reload, Classic, or a
-  // different project must never inherit the old notification subscription.
+  // Invalidate links as navigation starts. A reload or different project
+  // must never inherit the old notification subscription.
   function reset() {
     listening = alerts = false
     if (small && win && !win.isDestroyed()) {

@@ -8,7 +8,7 @@ Use **Node.js 22.12 or newer**, npm and a Mac with WebGL 2 support. On Apple sil
 
 ## Build
 
-Use the `prototype/atelier-3d` branch or its approved internal copy. Run `npm run` in the repository root and look for `mac:build`. If it’s missing, check the branch before installing anything.
+Use `main` or its approved internal copy. Run `npm run` in the repository root and look for `mac:build`. If it’s missing, check the branch before installing anything.
 
 From that same directory, run
 
@@ -22,6 +22,8 @@ The first command runs on any supported development platform. It stages the runt
 The second command runs only on Mac. It installs [Electron Packager](https://electron.github.io/packager/main/) from the [separate build lockfile](../desktop/packaging/package-lock.json) with npm dependency scripts disabled. The first build needs access to the npm registry and an Electron runtime download. The app uses the same [pinned Electron version](../desktop/package.json) as the source launch. Built-in macOS tools convert the artwork to a Dock icon, check bundle metadata and CPU architecture, and create an archive. Leave temporary disk space for another copy of the ZIP and app.
 
 Each build checks the ZIP entries against the app, extracts a temporary copy and compares both trees. Keep the **ZIP SHA-256** and **Application SHA-256** from the trusted build log alongside the revision and architecture in your internal review record. The two output paths are in a fresh folder under `desktop/dist/`. **Managed Macs may block an unsigned build.** Follow your organization's software approval process. For distribution, review [signing and notarization](https://www.electronjs.org/docs/latest/tutorial/code-signing).
+
+Packager may warn that an optional `.icon` file is missing. [Packager checks that format separately from the regular Dock icon](https://github.com/electron/packager/blob/v20.3.1/src/mac.ts#L480-L519). Look for **Verified Garden Office Dock artwork (.icns)** in a successful build. It means the icon named in the app’s plist matches the generated artwork byte for byte.
 
 To compare a built app with the same checkout, pass its full path.
 
@@ -42,7 +44,7 @@ node scripts/check-package.mjs "/path/to/Garden Office.app" "<Application SHA-25
 1. **Check the application.** The script compares the entire tree with the approved digest and verifies a private copy. A digest mismatch can mean changed files, broken framework links or different executable permissions. Stop and check the original build. A checksum alone cannot authenticate a publisher.
 2. **Check the checkout.** The private copy must match the source, plist, executable architecture and icon. A synthetic hook runs in a disposable profile. Use the exact source revision and line endings used by the build.
 3. **Exercise the app.** The copied executable runs the original desktop entry through a temporary test bootstrap. It opens the welcome view, checks the Mac title bar and opaque edges, selects Node for a preview and visits a waiting desk. Folder and file selections are simulated. Login settings, the tray and real notifications stay out of the test.
-4. **Confirm shutdown.** The check switches projects, opens Classic and removes its private copy. If step 3 stops, check application approval and WebGL 2 support before trying again.
+4. **Confirm shutdown.** The check switches projects, reloads the studio, verifies that the old request was cleared and removes its private copy. If step 3 stops, check application approval and WebGL 2 support before trying again.
 
 The script uses temporary app storage, loopback traffic and fictional projects. It never installs a hook, starts a host or edits the supplied app. The operating system may still record a process launch or update caches. Use a disposable test account or VM if your policy requires full isolation. For review without launching Electron, use `mac:check` above.
 
@@ -56,9 +58,15 @@ The JavaScript files live under `Contents/Resources/app`. This lets a host launc
 
 1. Open **Garden Office** in Finder. The welcome example starts with a private empty folder under Electron's app data directory. It never infers a project from Finder's working directory.
 2. Use **⌘O** and choose one local project. Follow the [connection guide](CONNECT.md) for Claude Code, Codex or Copilot CLI. The Codex reader has a separate native picker under **File → Codex reader…**.
-3. Use **⌘⇧M** to keep a [small companion](DESKTOP.md#keep-a-companion-beside-your-editor) beside your editor. Choose **Keep companion on top** from the sprout menu if you like. Press **⌘⇧J** in Garden Office to visit the first waiting desk. Replies and permissions remain in the original app.
+3. Use **⌘⇧M** to keep a [small companion](DESKTOP.md#keep-a-companion-beside-your-editor) beside your editor. Choose **Keep companion on top** from the sprout menu if you like. Press **⌘⇧J** in Garden Office to visit the first waiting desk. Approvals remain in the original app.
 
-**File → Open at login** is optional in the packaged app. Choosing it requests the change from macOS. Check **System Settings → General → Login Items** if macOS requires approval. Login starts at the welcome view without a project, reader or saved request destination.
+Choose **File → Reopen last project on launch** to return to this folder on a normal launch. This starts off. [Resume for this project](DESKTOP.md#keep-watching-a-project) separately restores Claude’s read-only watch. To choose a specific local project from Terminal, run the following command with your installed paths.
+
+```sh
+"/Applications/Garden Office.app/Contents/MacOS/Garden Office" --project "$HOME/Work/Garden Studio"
+```
+
+**File → Open at login** is optional in the packaged app. Choosing it requests the change from macOS. Check **System Settings → General → Login Items** if macOS requires approval. When [macOS reports an automatic login launch](https://www.electronjs.org/docs/latest/api/app#appgetloginitemsettingsoptions-macos-windows), the welcome view opens without a project or reader. Login items can require a signed, notarized app.
 
 ### When a tool works only in Terminal
 
@@ -70,9 +78,9 @@ If Node lives elsewhere, run `node -p process.execPath` in your usual trusted te
 
 | Try | Look for |
 | --- | --- |
-| Optionally run `npm run desktop:check` from source | This may download the development Electron runtime. It checks two temporary projects, a synthetic approval, companion and Classic navigation, and a clean exit. |
-| Launch the built app from Finder | The sprout appears in the Dock and menu bar. The welcome project opens with no reader connected. |
-| Resize both studios and drag the header | Traffic lights stay clear of controls. Clicking a project or link still works. |
+| Optionally run `npm run desktop:check` from source | This may download the development Electron runtime. It checks two temporary projects, a synthetic approval, companion mode, reload isolation and a clean exit. |
+| Launch the built app from Finder | The sprout appears in the Dock and menu bar. On a fresh install, the welcome studio opens with no reader connected. |
+| Resize the studio and drag the header | Traffic lights stay clear of controls. Clicking a project or link still works. |
 | Toggle Reduce Transparency and Reduce Motion | The edges become opaque and the garden respects system motion preferences. |
 | Pin, resize and unpin the companion | The full window returns to its own position. Move the companion to another display, disconnect it, then relaunch and check both windows are reachable. |
 | Switch from one approved folder to another | A previous request cannot visit a desk in the new project. Notification consent starts off. |

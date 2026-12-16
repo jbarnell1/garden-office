@@ -30,7 +30,7 @@ In the 3D studio, choose **Motion and display → Open companion** or **View →
 
 This shrinks the same window, preserving the camera, scene and local feed. Choose **View → Keep companion on top** if you want it to stay above other apps. Move or resize it to fit. The office and companion remember separate positions. If a display disappears, Garden Office fits the saved rectangle onto an available display. The next launch starts in the regular office with pinning off.
 
-Press the same shortcut to return to your prior view, including [Quiet view](GUIDE.md#quiet-view). **Back to office**, **Esc**, **Z** or a desk visit brings back the full controls. **Z** on its own in a regular office keeps the current window size. Classic uses the regular window.
+Press the same shortcut to return to your prior view, including [Quiet view](GUIDE.md#quiet-view). **Back to office**, **Esc**, **Z** or a desk visit brings back the full controls. **Z** on its own in a regular office keeps the current window size.
 
 Camera moves and illustrated trips can draw up to 60 frames per second. A settled live office targets 30, a compact or unfocused one 20, and a desktop on battery or under a CPU limit 15. Hidden, minimized and off-screen scenes pause drawing. A still view repaints when something changes. Activity checks run independently, so a waiting desk can still reach the sprout.
 
@@ -46,7 +46,7 @@ Select **Visit waiting desk** in the sprout menu or **View**, or use **⌘⇧J**
 
 **View → Notify for this project** starts off. Enable it while connected to get a silent desktop alert for a new request when the window is in the background. The message says “Someone needs your attention.” Project names, agent names, host details and prompt text stay out of the notification. Clicking the alert uses the same verified visit. Approvals always stay in the original host.
 
-The first poll, reconnects, repeated signals for a person who is already waiting and [quiet hours](GUIDE.md#set-a-quiet-routine) stay silent. The tray still shows pending requests during quiet hours. Notifications are limited to one every 15 seconds. The active route expires after 90 seconds without a valid feed update. A project switch, reload, switch to Classic or quit clears notification consent.
+The first poll, reconnects, repeated signals for a person who is already waiting and [quiet hours](GUIDE.md#set-a-quiet-routine) stay silent. The tray still shows pending requests during quiet hours. Notifications are limited to one every 15 seconds. The active route expires after 90 seconds without a valid feed update. A project switch, reload or quit clears notification consent.
 
 System notification settings also apply. [Electron requires code signing for notifications on Mac](https://www.electronjs.org/docs/latest/api/notification), and [Windows normally needs a registered Start menu shortcut](https://www.electronjs.org/docs/latest/tutorial/notifications#windows). An unsigned local build may have only the sprout and in-app request cue.
 
@@ -57,6 +57,26 @@ Open the folder menu beside **Garden Office** and select **Choose a folder**. Yo
 ![Three example project shortcuts in the desktop viewer](screenshots/projects.webp)
 
 The menu keeps up to six projects opened during this run. The pictures are illustrations of fictional offices. Select a shortcut to return, or use **×** to forget it without touching the project or its preferences. If two folders have the same name, a native confirmation shows the location before opening. If a folder was moved or replaced, choose it again. Quitting the app clears the shortcuts.
+
+In a packaged Mac or Windows app, choose **File → Reopen last project on launch** to remember one folder. This starts off. A supplied `--project` takes priority. If the saved folder is missing or its identity has changed, the welcome studio opens. Turn the option off to clear the saved path. Returning to a project does not reconnect the Codex reader or grant permission to send messages.
+
+A plain local folder works too. Choose it as usual to watch Claude or use the planner. Without Git history, the planner starts with one generalist unless you have enabled workflow memory and it finds repeated overlap. You can always choose your own team size.
+
+### Watch Claude across folders
+
+1. Open the project menu and select **Claude across folders…**. Review the native prompt and choose **Show campus**. This runs [`claude agents --json`](https://code.claude.com/docs/en/agent-view#list-sessions-as-json) once. It needs a compatible Claude Code CLI on the desktop app’s search path.
+2. The map groups active sessions by their exact working folder. Parent folders and nested projects get separate buildings. Waiting folders come first. Use **Next folders** for groups beyond the first six. The snapshot clears after one minute or when you leave.
+3. Choose a building and review the full path in the native prompt. **Open and watch** rechecks for a matching session in that folder before opening it. A new watch lasts for this visit unless you explicitly save it. Approvals stay in Claude Code.
+
+The map reads the session list without scanning the listed folders. It shows folder names and counts, never session titles. Rows need an unambiguous session UUID and a supported interactive or background state. The list supplies no documented parent–helper link. Use [hooks](CONNECT.md) to see those relationships.
+
+### Keep watching a project
+
+Choose **Local sessions → Connect a host → Claude Code → Watch here**. The desktop app checks the selected folder about every 20 seconds, including when minimized. Waiting sessions reach the sprout and any [notifications you enabled](#optional-notifications). The office pauses drawing while hidden.
+
+- **Resume for this project** remembers one selected folder or connected worktree. Returning to Local sessions, reloading or reopening that project restores the watch after checking the folder identity. **Switch here** changes the saved target. A missing or disconnected worktree cannot silently transfer the watch to another folder.
+- **Use session names on tags** replaces the floating cast labels for matching workers. A title can include details from a prompt. This setting starts off. If you save the watch, the choice is saved with it. Titles stay in memory and never become cast names or activity records.
+- **Disconnect** stops the current watch and clears its saved choice. To keep watching just for this visit, clear **Resume for this project**. Leaving Local sessions pauses the watch. The public demo never checks Claude.
 
 ### Project campus
 
@@ -78,7 +98,7 @@ Leave **Local sessions** in the 3D studio to work in another project. If you ret
 
 ![A fictional project return with one caption and a partial history reminder](screenshots/return.webp)
 
-The app keeps a departure time and a fingerprint of the selected worktrees in memory with each shortcut. It checks retained activity only when you reopen that project. A quick switch stays quiet. Leaving from **Example** or **Classic office** skips this marker. Changing which checkouts are connected invalidates it. Forgetting a shortcut or quitting clears it. Live requests and your separate review history still apply.
+The app keeps a departure time and a fingerprint of the selected worktrees in memory with each shortcut. It checks retained activity only when you reopen that project. A quick switch stays quiet. Leaving from **Example** skips this marker. Changing which checkouts are connected invalidates it. Forgetting a shortcut or quitting clears it. Live requests and your separate review history still apply.
 
 ## Return to Codex
 
@@ -115,13 +135,15 @@ Choose **Motion and display → Translucent edges** or **View → Translucent ed
 
 ## Local boundaries
 
-Each project opens in an isolated in-memory browser partition with cache disabled. Browser storage does not carry over when switching projects. The local server saves the project’s layout, characters, scenery, motion choices, quiet hours and standup settings separately on disk. The 3D and classic views keep their own display choices and share the Mac window material. The shell limits page requests to the local launch URL and its resources, blocks downloads and child windows, and permits clipboard writes for copying text from the viewer. It does not expose the filesystem or agent controls to the page. The native process holds the folder paths in memory. On opening the project menu, the page receives folder names, random shortcut keys and display information. A page cannot supply a filesystem path to open. A Codex return follows the same pattern. The renderer passes a project-scoped session key. Only the main process resolves and [opens the verified destination](https://www.electronjs.org/docs/latest/tutorial/security#15-do-not-use-shellopenexternal-with-untrusted-content). The page cannot supply a URL to open.
+Each project opens in an isolated in-memory browser partition with cache disabled. Browser storage does not carry over when switching projects. The local server saves the project’s layout, characters, scenery, motion choices, quiet hours and standup settings separately on disk. The shell limits page requests to the local launch URL and its resources, blocks downloads and child windows, and permits clipboard writes for copying text from the viewer.
+
+The native process holds project paths in memory. The optional `garden-startup.json` in Electron’s user data directory stores opaque identities for remembered watches, the session-name preference and, only when reopening is enabled, the last project path. On opening the project menu, the page receives folder names, random shortcut keys and display information. A page cannot supply a filesystem path to open. A Codex return follows the same pattern. The renderer passes a project-scoped session key. Only the main process resolves and [opens the verified destination](https://www.electronjs.org/docs/latest/tutorial/security#15-do-not-use-shellopenexternal-with-untrusted-content). The page cannot supply a URL to open.
 
 The main entry is an ES module. The [sandboxed preload](https://www.electronjs.org/docs/latest/tutorial/esm#sandboxed-preload-scripts-cant-use-esm-imports) is deliberately a plain script. It exposes the platform, project shortcuts, local view registration, verified chat return, companion and material controls through `window.gardenDesktop`. The sprout receives opaque request and person identifiers, a quiet-hours flag and a separate flag for whether sound is on. These stay in memory. The host shell writes the two window rectangles to `garden-windows.json` in Electron's user data directory.
 
 ## Verify
 
-Run `npm run desktop:check` on a computer with a graphical desktop and WebGL 2. The check opens two hidden windows using temporary projects, verifies the sandbox and hook preview, visits a simulated request from companion mode, restores window bounds, cancels a folder selection, changes offices and checks Classic isolation and shutdown. It runs without an account, real projects, installed hooks, OS notifications or a visible tray icon.
+Run `npm run desktop:check` on a computer with a graphical desktop and WebGL 2. The check opens two hidden windows using temporary projects, verifies the sandbox and hook preview, visits a simulated request from companion mode, restores window bounds, cancels a folder selection, changes offices and checks reload isolation and shutdown. It runs without an account, real projects, installed hooks, OS notifications or a visible tray icon.
 
 After `npm run desktop:setup`, run `node scripts/check-frames.mjs` for an optional offscreen Electron benchmark with 52 synthetic desks across 13 floors. It counts drawn frames, animation callbacks, JavaScript time and activity polls while exercising focus, compact sizing, simulated power changes, reduced motion and WebGL recovery where supported. The measurements cover this renderer on your machine. They cannot predict battery life.
 

@@ -1,6 +1,6 @@
 # Watch a local project
 
-Garden Office is an optional viewer. Continue using Claude Code, Codex or Copilot where you already work. Each person sets up their own copy. Only the original host can accept your instructions or approvals.
+Garden Office is an optional viewer. Continue using Claude Code, Codex or Copilot where you already work. Each person sets up their own copy. You can also [invite a Claude Code session](INVITE.md) from a desk. The original host always handles approvals.
 
 For a missing desk, [check local connections](DOCTOR.md) across selected projects. The command can compare project hook files to the expected configuration without running any hooks.
 
@@ -12,11 +12,11 @@ Open a trusted project with the desktop app or `node server.mjs --project "/path
 
 ![Claude Code reports one fictional session without installing a hook](screenshots/claude-watch.webp)
 
-- Requires a native `claude` executable on your PATH with [agent view JSON support](https://code.claude.com/docs/en/agent-view#read-session-state-from-a-script). The local server runs `claude agents --json --cwd <checkout>` on request and roughly every 20 seconds while the local tab is visible. It does not launch an agent, submit a prompt or change the host’s permissions.
+- Requires a native `claude` executable on your PATH with [agent view JSON support](https://code.claude.com/docs/en/agent-view#read-session-state-from-a-script). The local server runs `claude agents --json --cwd <checkout>` on request and roughly every 20 seconds. Browser tabs pause when hidden. An active desktop watch also checks for blocked sessions while hidden. It does not launch an agent, submit a prompt or change the host’s permissions.
 - Up to 50 active interactive or background sessions with a valid session UUID can appear. An active session can be idle. A blocked worker may need a decision, a sign-in or a first prompt. Only an explicit permission prompt is labeled as an approval. Handle it in Claude Code.
-- The CLI can return names, paths, process IDs and sessions in nested projects. The server checks exact working directories and returns only a project-scoped opaque identity, session kind and coarse status. No listing is written to the activity log. Two conflicting reports of the same identity are omitted. Sessions without a listing disappear on refresh unless the hooks also have activity for them.
+- The CLI can return names, paths, process IDs and sessions in nested projects. The server checks exact working directories and returns a project-scoped opaque identity, session kind and coarse status. **Use session names on tags** can also display titles, which may contain private information. No listing is written to the activity log. Two conflicting reports of the same identity are omitted. Sessions without a listing disappear on refresh unless the hooks also have activity for them.
 - Hooks remain useful for recent actions, helper relationships, history and [terminal shortcuts](RETURN.md). Matching signals share one desk. During a visit, active workers keep their look when a list changes order. Repeated checks of an idle session let its automatic desk go after two minutes. **Check hook delivery** tests the separate hook stream.
-- Select **Watching Claude → Disconnect** to end the check. Leaving Local sessions, switching worktrees, reloading the tab or losing the connection to the CLI also stops the subscription. The public demo never runs a host command.
+- Select **Watching Claude → Disconnect** to end the check. In a browser, leaving Local sessions or reloading stops the subscription. In the desktop app, **Resume for this project** restores a saved watch after verifying the folder. Use [Claude across folders](DESKTOP.md#watch-claude-across-folders) for an on-demand campus of exact working directories. Non-Git folders can be watched, with a simpler plan when no Git history is available. The public demo never runs a host command.
 
 ## Preview the hooks
 

@@ -17,6 +17,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { startServer } from '../server.mjs'
 import { projectShelf, identifyFolder } from './projects.mjs'
 import { readOfficeCounts } from './campus.mjs'
+import { claudeCampus } from './claude.mjs'
+import { startupChoices } from './startup.mjs'
 import { readerMenu } from './reader.mjs'
 import { placement, minimum, watchDisplay } from './placement.mjs'
 import { companionController } from './companion.mjs'
@@ -35,6 +37,8 @@ const isWindows = process.platform === 'win32'
 const titleStyle = isMac ? readFileSync(new URL('./title.css', import.meta.url), 'utf8') : undefined
 const pendingClose = new Set()
 const projects = projectShelf()
+const claude = claudeCampus()
+let startup
 let configureReader
 let companion
 let exampleRoot
@@ -98,6 +102,72 @@ ipcMain.handle(
   (event, region, floors) => !!(trusted(event) && active.folder && projects.design({ region, floors })),
 )
 ipcMain.handle('garden:campus', (event) => (trusted(event) ? projects.campus() : []))
+const liveStudio = (event, page) => !quitting && trusted(event) && !!page && active.studio === page
+function leaveStudio() {
+  active.studio = undefined
+  clearInterval(active.pulse)
+  claude.clear()
+}
+ipcMain.handle('garden:claude-choice', async (event, page) => {
+  if (!liveStudio(event, page) || !active.folder) return
+  const saved = await startup.watch(active).catch(() => ({ unavailable: true }))
+  if (!liveStudio(event, page)) return
+  if (!active.startWatch) return saved
+  active.startWatch = false
+  return saved?.tree === null ? saved : { once: true, tree: null }
+})
+ipcMain.handle('garden:claude-save', async (event, page, choice) => {
+  if (!liveStudio(event, page) || choosing || !active.folder) return false
+  const request = (active.watchRequest = {})
+  const current = () => liveStudio(event, page) && active.watchRequest === request
+  try {
+    return await startup.remember(active, choice, current)
+  } catch {
+    return false
+  }
+})
+// Chromium can throttle hidden timers to once a minute. Send one wake-up
+// only to a watching studio. Its existing feed and request checks still
+// apply. No background rendering or host command runs in this timer.
+ipcMain.handle('garden:claude-watching', (event, page, on) => {
+  if (!liveStudio(event, page) || !active.folder || typeof on !== 'boolean') return
+  clearInterval(active.pulse)
+  const { win } = active
+  if (on)
+    active.pulse = setInterval(() => {
+      if (!win.isDestroyed() && !win.isFocused()) win.webContents.send('garden:claude-check')
+    }, 20000)
+})
+ipcMain.handle('garden:claude-campus', async (event, page) => {
+  const current = () => liveStudio(event, page)
+  if (!current() || choosing || returning) return
+  choosing = true
+  try {
+    const answer = await dialog.showMessageBox(active.win, {
+      type: 'question',
+      message: 'Show Claude sessions across folders?',
+      detail:
+        'Run claude agents --json once on this computer. The map shows folder names and counts for one minute. Choose a building to review its full path before opening.',
+      buttons: ['Cancel', 'Show campus'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    })
+    if (answer.response === 1 && current()) return await claude.scan(current)
+  } catch (error) {
+    return { error: error.code === 'ENOENT' ? 'missing' : 'unavailable' }
+  } finally {
+    choosing = false
+  }
+})
+ipcMain.handle('garden:claude-leave', (event, page) => {
+  if (liveStudio(event, page)) claude.clear()
+})
+ipcMain.handle('garden:claude-visit', (event, page, key) =>
+  liveStudio(event, page) && typeof key === 'string'
+    ? chooseProject(key, () => liveStudio(event, page))
+    : false,
+)
 let checkingOffices = false
 ipcMain.handle('garden:check-offices', async (event) => {
   if (!trusted(event) || !active.folder || choosing || quitting || checkingOffices) return
@@ -178,7 +248,7 @@ function closeServer(server) {
   stop.finally(() => pendingClose.delete(stop))
 }
 
-async function openProject(options, folder) {
+async function openProject(options, folder, startWatch = false) {
   if (!folder && options.projectPath) folder = await identifyFolder(options.projectPath)
   const server = await startServer({
     ...options,
@@ -213,7 +283,10 @@ async function openProject(options, folder) {
       },
     })
     win.once('close', () => {
-      if (active?.win === win) companion.close()
+      if (active?.win === win) {
+        leaveStudio()
+        companion.close()
+      }
     })
     win.once('closed', () => {
       if (active?.win === win) active = undefined
@@ -235,8 +308,9 @@ async function openProject(options, folder) {
     page.on('will-attach-webview', (event) => event.preventDefault())
     const refreshDisplay = watchDisplay(win, screen, powerMonitor)
     function ready() {
-      const studio = [server.url, server.url + 'studio.html'].includes(page.getURL())
+      const studio = pages.includes(page.getURL())
       const generation = companion.attach(win, studio, !!folder)
+      active.studio = studio ? generation : undefined
       page.send('garden:ready', generation)
       refreshDisplay()
       applyGlass()
@@ -247,11 +321,16 @@ async function openProject(options, folder) {
         details.isMainFrame &&
         !details.isSameDocument &&
         pages.includes(details.url)
-      )
+      ) {
+        leaveStudio()
         companion.reset()
+      }
     })
     page.on('render-process-gone', () => {
-      if (active?.win === win) companion.reset()
+      if (active?.win === win) {
+        leaveStudio()
+        companion.reset()
+      }
     })
     page.on('did-navigate', () => {
       if (active?.win === win) projects.view(null)
@@ -262,9 +341,11 @@ async function openProject(options, folder) {
     await win.loadURL(server.url)
     if (quitting || win.isDestroyed()) return
     const previous = active?.win
+    if (previous) leaveStudio()
     if (folder) projects.visit(folder)
     active = {
       win,
+      startWatch,
       folder,
       allows,
       resolveChat: server.resolveChat,
@@ -273,6 +354,14 @@ async function openProject(options, folder) {
     }
     const item = Menu.getApplicationMenu().getMenuItemById('reader')
     item.enabled = !!folder
+    const reopen = Menu.getApplicationMenu().getMenuItemById('reopen')
+    if (reopen) {
+      reopen.enabled = !!folder || reopen.checked
+      if (folder && reopen.checked)
+        await startup.reopen(folder).catch(() => {
+          dialog.showErrorBox('Garden Office', 'Could not save the new startup project.')
+        })
+    }
     requestedGlass = glass
     ready()
     win.show()
@@ -336,12 +425,31 @@ async function confirmFolder(path) {
   return result.response === 1
 }
 
-async function chooseProject(key) {
+async function chooseProject(key, fromClaude) {
   if (choosing || returning || !active || quitting) return false
   choosing = true
   try {
     let folder
-    if (key !== undefined) folder = await projects.reopen(key, confirmFolder)
+    if (fromClaude) {
+      folder = await claude.visit(
+        key,
+        async (path) => {
+          const answer = await dialog.showMessageBox(active.win, {
+            type: 'question',
+            message: 'Open this folder and watch Claude here?',
+            detail:
+              path +
+              '\n\nGarden Office will recheck this location and show active Claude sessions for this visit. Any connected reader will disconnect.',
+            buttons: ['Cancel', 'Open and watch'],
+            defaultId: 0,
+            cancelId: 0,
+            noLink: true,
+          })
+          return answer.response === 1
+        },
+        fromClaude,
+      )
+    } else if (key !== undefined) folder = await projects.reopen(key, confirmFolder)
     else {
       const result = await dialog.showOpenDialog(active.win, {
         title: 'Choose a Garden Office project',
@@ -352,7 +460,7 @@ async function chooseProject(key) {
     }
     if (!folder || quitting || !active) return false
     // A new project never inherits the previous host reader, limits or storage.
-    await openProject({}, folder)
+    await openProject({}, folder, !!fromClaude)
     return true
   } catch {
     if (!quitting)
@@ -381,6 +489,25 @@ const menuTemplate = (tools) => [
     label: 'File',
     submenu: [
       { label: 'Open project…', accelerator: 'CmdOrCtrl+O', click: () => chooseProject() },
+      ...(app.isPackaged
+        ? [
+            {
+              id: 'reopen',
+              label: 'Reopen last project on launch',
+              type: 'checkbox',
+              checked: startup.reopening(),
+              async click(item) {
+                try {
+                  await startup.reopen(item.checked ? active?.folder : undefined)
+                } catch {
+                  dialog.showErrorBox('Garden Office', 'Could not save the startup project choice.')
+                }
+                item.checked = startup.reopening()
+                item.enabled = !!active?.folder || item.checked
+              },
+            },
+          ]
+        : []),
       ...(isMac || isWindows ? [{ id: 'node', label: 'Node for hooks…', click: nodeForHooks }] : []),
       {
         id: 'reader',
@@ -431,6 +558,7 @@ app
   .then(async () => {
     if (packagedMac) exampleRoot = await finderEnvironment(app.getPath('userData'))
     if (isWindows && app.isPackaged) exampleRoot = await windowsEnvironment(app.getPath('userData'))
+    startup = startupChoices(app.getPath('userData'))
     companion = companionController({
       positions: placement(screen, app.getPath('userData')),
       menu: () => Menu.getApplicationMenu(),
@@ -441,7 +569,17 @@ app
     Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(companion.viewItems)))
     const launch = projectOptions(process.argv)
     configureReader = readerMenu({ dialog, initial: launch.codex?.binary })
-    return openProject(launch)
+    let login = false
+    if (packagedMac) {
+      try {
+        login = app.getLoginItemSettings().wasOpenedAtLogin
+      } catch {
+        // A managed installation can deny access to login settings.
+        login = true
+      }
+    }
+    const last = app.isPackaged && !login ? await startup.resolveLast(launch) : undefined
+    return openProject(launch, last)
   })
   .catch(() => {
     if (!quitting)

@@ -80,6 +80,8 @@ function pageCheck(page) {
 async function welcomeCheck(page) {
   const { run, until } = pageCheck(page)
   assert.deepEqual(readdirSync(join(profile, 'Welcome')), [])
+  assert.equal(menuItem('reopen').checked, false)
+  assert.equal(menuItem('reopen').enabled, false)
   assert.equal(menuItem('reader').enabled, false)
   assert.ok(menuItem('node').enabled)
   if (process.platform === 'darwin') {
@@ -120,6 +122,18 @@ async function companionCheck(win) {
     "document.documentElement.dataset.companion==='false' && !document.body.classList.contains('quiet-view')"
   const initial = win.getBounds()
   await until("document.querySelector('#catchup[data-visit]')")
+  // Exercise the saved choice in the disposable profile. Do not reload
+  // with it set or run any actual session listing.
+  if (packaged) assert.equal(menuItem('reopen').enabled, true)
+  assert.equal(await run('gardenDesktop.claudeChoice()'), undefined)
+  assert.equal(await run("gardenDesktop.rememberClaude({tree:'path',names:true})"), false)
+  assert.ok(await run('gardenDesktop.rememberClaude({tree:null,names:true})'))
+  const watch = await run('gardenDesktop.claudeChoice()')
+  assert.equal(watch.names, true)
+  assert.equal(watch.tree, null)
+  assert.match(watch.match, /^[a-f0-9]{24}$/)
+  assert.equal(await run('gardenDesktop.rememberClaude(null)'), true)
+  assert.equal(await run('gardenDesktop.claudeChoice()'), undefined)
   assert.equal(menuItem('notify').checked, false)
   assert.equal(menuItem('notify').enabled, false)
   assert.equal(menuItem('visitWaiting').enabled, true)
@@ -266,14 +280,30 @@ async function verify(win, index) {
   assert.equal(await run('gardenDesktop.forgetProject(' + JSON.stringify(projects[1].key) + ')'), true)
   assert.equal(menuItem('checkOffices').enabled, false)
   assert.ok(!(await page.capturePage()).isEmpty())
-  const classic = new Promise((resolve) => page.once('did-finish-load', resolve))
-  await run("document.querySelector('a.classic').click()")
-  await classic
-  assert.match(page.getURL(), /index\.html$/)
-  assert.equal(menuItem('companion').enabled, false)
-  assert.equal(await run('gardenDesktop.setListening(true)'), false)
-  assert.equal(await run('gardenDesktop.setCompanion(true)'), false)
-  assert.equal(await run('gardenDesktop.attention([],false)'), false)
+  // The project survives a real renderer reload. In-flight routes, active
+  // companion mode and page state must belong only to the old document.
+  assert.equal(await run('gardenDesktop.setCompanion(true)'), true)
+  await until("document.documentElement.dataset.companion === 'true'")
+  assert.equal(
+    await run("gardenDesktop.attention([{id:'a'.repeat(24),personId:'b'.repeat(24)}],false)"),
+    true,
+  )
+  assert.equal(menuItem('visitWaiting').enabled, true)
+  await run('window.beforeReload = true')
+  const reloaded = new Promise((resolve) => page.once('did-finish-load', resolve))
+  page.reloadIgnoringCache()
+  await reloaded
+  await until(
+    "document.querySelector('#loading')?.hidden && document.documentElement.dataset.companion === 'false'",
+  )
+  assert.equal(await run('window.beforeReload'), undefined)
+  assert.equal(menuItem('companion').enabled, true)
+  assert.equal(menuItem('companion').checked, false)
+  assert.equal(menuItem('visitWaiting').enabled, false)
+  assert.equal(menuItem('notify').checked, false)
+  assert.equal(await run('gardenDesktop.claudeChoice()'), undefined)
+  assert.equal(await run('gardenDesktop.projects().then(rows=>rows[0].name)'), 'Orchard')
+  assert.equal(await run('gardenDesktop.attention([],false)'), true)
   writeFileSync(join(home, 'passed'), 'ok')
   win.close()
 }

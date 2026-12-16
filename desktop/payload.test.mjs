@@ -38,7 +38,16 @@ test('the native app stages only runtime code, works with spaces and rejects ext
   const desktop = await readdir(join(stage, 'desktop'))
   for (const file of ['node_modules', 'packaging', 'ensure.mjs', 'check.mjs', 'icons.mjs', 'policy.test.mjs'])
     assert.ok(!desktop.includes(file))
-  for (const file of ['main.mjs', 'campus.mjs', 'preload.cjs', 'title.css', 'finder.mjs', 'sprout.mjs'])
+  for (const file of [
+    'main.mjs',
+    'campus.mjs',
+    'claude.mjs',
+    'startup.mjs',
+    'preload.cjs',
+    'title.css',
+    'finder.mjs',
+    'sprout.mjs',
+  ])
     assert.ok(desktop.includes(file))
   await assert.rejects(stageDesktop(stage), /empty/)
   assert.ok((await verify(stage)) > 0)

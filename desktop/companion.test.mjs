@@ -259,8 +259,8 @@ test('player updates and mute actions cannot cross document or project boundarie
   assert.equal(controller.setListening(reloaded, false), false)
   assert.equal(controller.setListening(welcome, false), true)
   assert.equal(trayItem('mutePlayer'), undefined)
-  const classic = controller.attach(win, false, true)
-  assert.equal(controller.setListening(classic, true), false)
+  const unknown = controller.attach(win, false, true)
+  assert.equal(controller.setListening(unknown, true), false)
   controller.close()
 })
 
@@ -348,7 +348,7 @@ test('the first wait and a focused window stay silent, the next background reque
   controller.close()
 })
 
-test('a previous menu, alert or Classic page cannot steer a new project', (t) => {
+test('a previous menu, alert or unknown page cannot steer a new project', (t) => {
   const { controller, win, find, trayItem, notices, messages } = fixture(t)
   controller.attention([], false)
   find('notify').click()

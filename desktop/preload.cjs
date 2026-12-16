@@ -32,6 +32,12 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
     return ipcRenderer.invoke('garden:design', region, floors)
   },
   campus: () => ipcRenderer.invoke('garden:campus'),
+  claudeCampus: async () => ipcRenderer.invoke('garden:claude-campus', await active),
+  leaveClaudeCampus: async () => ipcRenderer.invoke('garden:claude-leave', await active),
+  visitClaude: async (key) => ipcRenderer.invoke('garden:claude-visit', await active, key),
+  claudeChoice: async () => ipcRenderer.invoke('garden:claude-choice', await active),
+  rememberClaude: async (choice) => ipcRenderer.invoke('garden:claude-save', await active, choice),
+  watchingClaude: async (on) => ipcRenderer.invoke('garden:claude-watching', await active, on),
   checkOffices: () => ipcRenderer.invoke('garden:check-offices'),
   visitProject: (key) => ipcRenderer.invoke('garden:visit', key),
   forgetProject: (key) => ipcRenderer.invoke('garden:forget', key),
@@ -54,6 +60,7 @@ ipcRenderer.on('garden:request', (_event, { id, personId }) => {
 })
 
 ipcRenderer.on('garden:campus-check', () => window.dispatchEvent(new Event('garden-campus-check')))
+ipcRenderer.on('garden:claude-check', () => window.dispatchEvent(new Event('garden-claude-check')))
 ipcRenderer.on('garden:sound-stop', () => window.dispatchEvent(new Event('garden-sound-stop')))
 
 ipcRenderer.on('garden:material', (_event, enabled, requested, reduced) => {
