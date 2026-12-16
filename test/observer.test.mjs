@@ -205,7 +205,7 @@ test('seat numbers accept plain decimal assignments for parent sessions only', a
   ]) {
     const result = spawnSync(observer.command, observer.args, {
       input: JSON.stringify({ ...base, agent_id, hook_event_name: 'SessionStart' }),
-      env: { ...process.env, GARDEN_SEAT: value },
+      env: { ...process.env, GARDEN_SEAT: value, CLAUDE_CODE_SESSION_ID: base.session_id },
     })
     assert.equal(result.status, 0)
     const events = await readEvents(project)
@@ -220,7 +220,7 @@ test('real child process is silent on errors, drops oversized payloads and ignor
     const result = spawnSync(observer.command, observer.args, {
       input,
       encoding: 'utf8',
-      env: { ...process.env, ...extra },
+      env: { ...process.env, CLAUDE_CODE_SESSION_ID: base.session_id, ...extra },
     })
     assert.equal(result.status, 0)
     assert.equal(result.stdout, '')
@@ -240,6 +240,51 @@ test('real child process is silent on errors, drops oversized payloads and ignor
   assert.ok(!text.includes(secret))
   assert.ok(!text.includes('child'))
   assert.deepEqual(await readEvents(fixture), [])
+  await clearEvents(project)
+})
+
+test('a discovered Claude hook drops Copilot envelopes and mismatched launch metadata silently', async () => {
+  const env = { GARDEN_OFFICE_HOME: home }
+  for (const name of ['SystemRoot', 'WINDIR', 'PATH', 'PATHEXT'])
+    if (process.env[name]) env[name] = process.env[name]
+  const launch = (fields, marker) => {
+    const r = spawnSync(observer.command, observer.args, {
+      env: marker ? { ...env, CLAUDE_CODE_SESSION_ID: marker } : env,
+      input: JSON.stringify({ cwd, ...fields }),
+      windowsHide: true,
+      encoding: 'utf8',
+    })
+    assert.equal(r.status, 0)
+    assert.equal(r.stdout + r.stderr, '')
+  }
+  const start = { session_id: secret, hook_event_name: 'SessionStart', source: 'startup' }
+  const timestamp = '2026-12-15T08:00:00.123Z'
+  await clearEvents(project)
+  launch(start, 'inherited-different-session')
+  launch({ ...start, timestamp, initial_prompt: secret })
+  launch({ ...start, timestamp, hook_event_name: 'Stop', transcript_path: secret })
+  launch({
+    ...start,
+    timestamp,
+    hook_event_name: 'PostToolUse',
+    tool_result: { text_result_for_llm: secret },
+  })
+  launch({ ...start, timestamp, hook_event_name: 'SubagentStop', agent_id: secret })
+  launch({ ...start, sessionId: 'mixed', timestamp: Date.now() })
+  assert.deepEqual(await readEvents(project), [])
+  launch(start)
+  launch({ ...start, timestamp }, secret)
+  const seen = await readEvents(project)
+  assert.deepEqual(
+    seen.map((event) => event.type),
+    ['start', 'start'],
+  )
+  assert.equal(seen[0].session, seen[1].session)
+  assert.ok(seen.every((event) => event.host === 'claude'))
+  for (const part of await readdir(cache)) {
+    const data = await readFile(join(cache, part), 'utf8')
+    assert.ok(!data.includes(secret) && !data.includes(timestamp))
+  }
   await clearEvents(project)
 })
 

@@ -1,6 +1,6 @@
 # Watch a local project
 
-Garden Office is an optional viewer. Continue using Claude Code, Codex or Copilot CLI where you already work. Each person sets up their own copy. Only the original host can accept your instructions or approvals.
+Garden Office is an optional viewer. Continue using Claude Code, Codex or Copilot where you already work. Each person sets up their own copy. Only the original host can accept your instructions or approvals.
 
 For Codex Desktop, the [optional chat directory](CODEX.md) can match local conversations to workers and [check hook registration and delivery](CODEX.md#check-a-connection) separately for each selected checkout. The steps below work independently.
 
@@ -38,11 +38,26 @@ Claude Code v2.1.290 and later can supply a stable `agent_id` on [task hooks](ht
 
 ## Copilot CLI preview
 
-In the 3D viewer, choose **Connect a host → Copilot CLI**. Review the generated command entries and the [event adapter](../observer/copilot.mjs). This is an optional local setup. Do not commit these entries, install them globally or use them in a cloud job. For a Git repository, add `/.github/hooks/garden-office.json` to your local Git exclude file before saving. Check `git check-ignore .github/hooks/garden-office.json`. If your organization manages hooks, follow its instructions.
+In the 3D viewer, choose **Connect a host → Copilot**. Review the generated command entries and the [event adapter](../observer/copilot.mjs). This is an optional local setup. Do not commit these entries, install them globally or use them in a cloud job. For a Git repository, add `/.github/hooks/garden-office.json` to your local Git exclude file before saving. Check `git check-ignore .github/hooks/garden-office.json`. If your organization manages hooks, follow its instructions.
 
 The preview reports session start and end, tool completion or failure, end of turn, and explicit permission or input notifications. It skips permission decisions, pre-tool hooks and prompt submission. The capture command emits no output. Some Copilot hooks wait for command completion and may add latency. The hook receives the host payload locally and discards prompts, results and message text. A missing model stays unknown. A supported tool or notification with an explicit child ID can reveal a helper. A [subagentStop](https://docs.github.com/en/copilot/reference/hooks-reference#subagentstop--subagentstop) event can also show a short visit in History, even if the helper finished between polls. The viewer skips name-only starts and nested relationships that it cannot verify. Copilot’s built-in general-purpose agent can omit lifecycle events.
 
-A synthetic delivery test runs every generated command. Actual delivery depends on the installed Copilot CLI version and policy. After a normal session begins, confirm a fresh signal in **Check delivery**. A configuration preview alone does not confirm installation. Keep approvals, replies and all permission settings in Copilot.
+A synthetic delivery test runs every generated command. Actual delivery depends on the installed client and policy. After a normal session begins, confirm a fresh signal in **Check delivery**. A configuration preview alone does not confirm installation. Keep approvals, replies and all permission settings in Copilot.
+
+### Copilot in desktop VS Code
+
+[VS Code's Copilot session target](https://code.visualstudio.com/docs/agent-customization/hooks#choose-the-hook-implementation-for-your-session) shares its hook format with Copilot CLI. The office uses the same **Copilot** badge for both. The hook does not establish which client sent a signal.
+
+1. Use a trusted local checkout where your organization permits repository hooks. Select **Copilot** in the session target picker. Claude, Codex and the older Local target have different hook behavior. Skip remote, container and cloud sessions.
+2. Open **Agent Customizations → Hooks**. Look for existing entries first. If you already use the CLI preview in that checkout, review that same file. Install each entry only once. The [optional desktop launcher](VSCODE.md) is independent.
+3. Check support for direct `exec` and `args`. [VS Code documents this form](https://code.visualstudio.com/docs/agent-customization/hooks), while [GitHub's command-hook table](https://docs.github.com/en/copilot/reference/hooks-reference#command-hooks) labels it CLI-only. Treat editor support as version-dependent. Leave the event names in camelCase to keep the expected payload shape.
+4. Open **Check delivery** and try one client at a time with other Copilot sessions in this checkout quiet. A fresh event verifies delivery for the host and checkout. If your client rejects the format, skip this integration. Keep trust, sandbox and organizational controls in place.
+
+### When Claude and Copilot share a checkout
+
+Copilot can [read several hook sources](https://docs.github.com/en/copilot/reference/hooks-reference), including repository `.claude/settings.local.json`. Check for duplicate commands. A discovered Claude entry does not establish that your Copilot version can run it.
+
+The Claude capture command drops a mismatched [Claude session marker](https://code.claude.com/docs/en/env-vars) and ignores Copilot's camelCase `sessionId`. Without a marker it skips the [ISO-timestamped PascalCase payload](https://docs.github.com/en/copilot/reference/hooks-reference#hook-event-input-payloads) used by Copilot. Older [Claude inputs](https://code.claude.com/docs/en/hooks#common-input-fields) can still work without that marker. These checks reduce accidental double counting. They cannot authenticate a hook sender. If delivery is inconsistent, check the selected harness and installed entries or use [Claude watch](#watch-claude-code-without-hooks).
 
 ## Connect
 
@@ -53,7 +68,7 @@ A synthetic delivery test runs every generated command. Actual delivery depends 
 | Host | Local project file | Support to check |
 | --- | --- | --- |
 | [Claude Code](https://code.claude.com/docs/en/hooks) | `.claude/settings.local.json` | Requires background command hooks and exec-form `args`. Keep the executable and arguments together. Check installed hooks in `/hooks`. |
-| [Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference) · Preview | `.github/hooks/garden-office.json` | Local CLI only. Requires version 1 configuration and direct `exec` with `args`. Exclude this machine-specific file from Git before creating it. |
+| [Copilot](https://docs.github.com/en/copilot/reference/hooks-reference) · Preview | `.github/hooks/garden-office.json` | Local CLI or [compatible VS Code versions](#copilot-in-desktop-vs-code). Requires version 1 configuration and direct `exec` with `args`. Exclude this machine-specific file from Git before creating it. |
 | [Codex](https://developers.openai.com/codex/hooks/) | `.codex/hooks.json` | Requires local, trusted project hooks and `async` support. Review in `/hooks` or desktop Settings → Hooks. The proposed shell command targets a POSIX shell or Windows cmd. Check compatibility if your client uses a different shell. |
 
 The viewer only needs Node to capture events. If the desktop preview cannot locate Node through npm, use the commands above. Leave the host's permissions and sandbox unchanged. The integration skips Claude’s synchronous interrupt event and Codex’s synchronous session-end event. Claude’s optional background SessionEnd can be cancelled during teardown. The viewer also releases inactive desks.

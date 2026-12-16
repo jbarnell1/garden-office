@@ -46,6 +46,7 @@ try {
   assert.equal(command, process.execPath)
   assert.equal(args[0], join(app, 'observer', 'capture.mjs'))
   execFileSync(command, args, {
+    env: { ...process.env, CLAUDE_CODE_SESSION_ID: 'synthetic-test' },
     input: JSON.stringify({
       cwd: projectPath,
       hook_event_name: 'SessionStart',

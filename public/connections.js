@@ -39,7 +39,7 @@ export function openConnections({
   refreshDesktop,
   claude,
 }) {
-  const opened = Date.now()
+  let opened = Date.now()
   const providers = Object.keys(targets)
   sheet(
     'Connect a host',
@@ -132,6 +132,7 @@ export function openConnections({
 
   function choose(key) {
     if (!Object.hasOwn(targets, key) || selected === key) return
+    opened = Date.now()
     selected = key
     for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.host === key))
     const live = key === 'codex' && refreshDesktop
@@ -162,22 +163,31 @@ export function openConnections({
       }
       <details class="hook-setup" ${live || discover ? '' : 'open'}>
         <summary>${discover ? 'Optional hooks for detailed activity' : 'Review configuration'}</summary>
-        <p>${copilot ? 'Preview for local Copilot CLI with exec hooks. Commands can add a short delay. No permission decisions or prompt changes.' : `Garden Office saves activity labels. Prompts and replies stay in ${hosts[key]}.`}</p>
+        <p>${copilot ? 'Local preview for Copilot CLI and compatible VS Code versions. Use one hook file for both. Hooks can add a short delay.' : `Garden Office saves activity labels. Prompts and replies stay in ${hosts[key]}.`}</p>
         <details><summary>View JSON</summary>
           <textarea readonly spellcheck="false" aria-label="Hook configuration" id="connectionText">Loading…</textarea>
         </details>
         <button class="secondary" data-copy-hooks disabled>${icon('copy', 15)} Copy configuration</button>
         <p>Merge only missing entries into <code>${targets[key]}</code>. Preserve other settings and keep local paths out of Git.</p>
       </details>
+      ${
+        copilot
+          ? `<details class="connection-help" data-copilot-editor>
+        <summary>Use with VS Code</summary>
+        <p>Choose the Copilot session target in a trusted local workspace. Check Agent Customizations → Hooks for this checkout. Your version must support exec and args.</p>
+        <p>Copilot can also load repository Claude settings. Check for duplicate entries before connecting. Keep hooks local and out of Git or cloud jobs.</p>
+      </details>`
+          : ''
+      }
       ${discover ? '<details class="connection-help"><summary>Check hook delivery</summary>' : ''}
       <div class="delivery">
         ${discover ? '' : '<b>Check delivery</b>'}
-        <p>${copilot ? 'Review the local file and start Copilot CLI in this checkout. Keep this file out of Git and cloud jobs.' : live ? 'After reviewing the hooks, start a turn in this checkout.' : `Review entries in <code>/hooks</code>${key === 'codex' ? ' or Settings → Hooks' : ''}, then start a session in this project.`}</p>
+        <p>${copilot ? 'Start a local Copilot session in this checkout. Test one app at a time. The signal identifies the shared host.' : live ? 'After reviewing the hooks, start a turn in this checkout.' : `Review entries in <code>/hooks</code>${key === 'codex' ? ' or Settings → Hooks' : ''}, then start a session in this project.`}</p>
         <div role="status">Checking local activity…</div>
       </div>
       ${discover ? '</details>' : ''}
       <details class="connection-help">
-        <summary>Return to a worker’s terminal</summary>
+        <summary>${copilot ? 'Return to Copilot CLI' : 'Return to a worker’s terminal'}</summary>
         <p>${project.windows ? 'In a dedicated Windows Terminal window, run the script below from Garden Office before launching your CLI in the watched project. Keep one session per window.' : 'In the first shell of a dedicated tmux pane, run this in your project. Quitting the CLI normally closes the pane.'}</p>
         <code>${project.windows ? '.\\observer\\window.ps1' : 'exec env GARDEN_RETURN=tmux:$$ ' + key}</code>
         <p>When the window or pane is available, select it from the worker profile. To opt out, use another shell. See docs/RETURN.md.</p>

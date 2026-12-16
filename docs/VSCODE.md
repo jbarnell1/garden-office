@@ -24,6 +24,10 @@ Use VS Code 1.90 or newer. If your organization permits a local extension, choos
 
 To assign your own shortcut, search for `gardenOffice.openProject` in Keyboard Shortcuts. The extension registers no default keybinding. The command accepts no arguments.
 
+## Optional Copilot activity
+
+Opening a folder and observing a session are separate choices. For an approved local Copilot session, review the [version-dependent hook preview](CONNECT.md#copilot-in-desktop-vs-code). The editor and CLI can share one checkout's existing configuration. Verify delivery one client at a time. The launcher itself never reads chat activity.
+
 ## Boundaries
 
 - The command runs in the [local UI extension host](https://code.visualstudio.com/api/advanced-topics/extension-host). [Restricted Mode](https://code.visualstudio.com/api/extension-guides/workspace-trust), remote windows, virtual workspaces and network file URIs are unsupported. If a workspace mixes local and remote roots, the whole command stays unavailable.
