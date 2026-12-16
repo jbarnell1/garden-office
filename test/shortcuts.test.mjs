@@ -1,6 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shortcut, shortcutGuide, waitingDesk, nearbyDesk, matchesAction } from '../public/shortcuts.js'
+import {
+  shortcut,
+  shortcutGuide,
+  waitingDesk,
+  nearbyDesk,
+  matchesAction,
+  captionTarget,
+} from '../public/shortcuts.js'
+
+test('a standup moves one caption at a time without taking the last action or changing desks', () => {
+  const tour = { rows: [{}, {}, {}], index: 0 }
+  assert.equal(shortcut({ key: 'j' }, tour), 'nextCaption')
+  assert.equal(shortcut({ key: 'K' }, tour), 'prevCaption')
+  assert.equal(shortcut({ key: 'p' }, tour), 'pauseTour')
+  assert.equal(shortcut({ key: 'p' }), undefined)
+  assert.equal(shortcut({ key: 'j', target: { isContentEditable: true } }, tour), undefined)
+  assert.equal(shortcut({ key: 'k', ctrlKey: true }, tour), undefined)
+  assert.equal(shortcut({ key: 'n' }, tour), 'attention')
+  assert.equal(captionTarget(tour, 'prevCaption'), undefined)
+  assert.equal(captionTarget(tour, 'nextCaption'), 1)
+  tour.index = 2
+  assert.equal(captionTarget(tour, 'prevCaption'), 1)
+  assert.equal(captionTarget(tour, 'nextCaption'), undefined)
+  const guide = shortcutGuide({ keys: true, tour, available: (id) => captionTarget(tour, id) !== undefined })
+  assert.match(guide, /data-command="nextCaption" disabled/)
+  assert.match(guide, /Previous caption/)
+  assert.doesNotMatch(guide, /occupied desk/)
+})
 
 test('local commands do not consume edits or other keyboard actions', () => {
   assert.equal(shortcut({ key: '?', shiftKey: true }), 'guide')

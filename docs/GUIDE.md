@@ -56,7 +56,8 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 | Key | Result |
 | --- | --- |
 | **N** | Visit the next waiting person, even upstairs. With no current requests the room stays still. |
-| **J** and **K** | Visit the next or previous occupied desk in floor order, skipping empty seats. |
+| **J** and **K** | Visit the next or previous occupied desk in floor order. During a standup or replay, step one caption forward or back and pause. |
+| **P** | Pause or resume automatic playback in a standup or replay. Reduced motion keeps captions manual. |
 | **W** | Check local Git status across connected worktrees. |
 | **H** | Read activity history in Local sessions. |
 | **G** | Start or resume a standup. |

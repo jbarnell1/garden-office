@@ -16,7 +16,14 @@ import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { claudeWatch, withClaude } from './claude.js'
 import { quietRequest, updateQuietBar } from './quiet.js'
-import { shortcut, shortcutGuide, bindShortcuts, nearbyDesk, waitingDesk } from './shortcuts.js'
+import {
+  shortcut,
+  shortcutGuide,
+  bindShortcuts,
+  nearbyDesk,
+  waitingDesk,
+  captionTarget,
+} from './shortcuts.js'
 import { createCompanion } from './companion.js'
 import { readPostcard } from './postcards.js'
 import { assignDesks } from './desk-assignments.js'
@@ -1221,8 +1228,9 @@ function offerStory() {
         (story.invited || (project.simulation && story.moments.some((row) => !presented.has(row.id))))))
   )
 }
-function advance() {
+function advance(manual = false) {
   if (!nextMoment(standup, locate, level, options.motion)) return resume()
+  if (manual) standup.paused = true
   if (standup.level !== level) changeFloor(standup.level, true)
   if (options.motion) camera(standup.speaker)
   updatePanel()
@@ -2119,7 +2127,12 @@ function cycleTarget(action) {
 function commandAvailable(action) {
   if (action === 'attention') return !!(local && !disconnected && story?.needs.length)
   if (['guide', 'quiet', 'light', 'companion'].includes(action)) return true
-  if (standup || liveReplay || flight) return false
+  if (standup) {
+    if (action === 'pauseTour')
+      return options.motion && (!standup.inside || standup.index + 1 < standup.rows.length)
+    return captionTarget(standup, action) !== undefined
+  }
+  if (liveReplay || flight) return false
   if (action === 'nextDesk' || action === 'prevDesk') return !!cycleTarget(action)
   if (action === 'worktreeOverview') return canInspectGit({})
   if (action === 'signals') return local
@@ -2136,6 +2149,7 @@ function runCommand(action) {
       'Keyboard shortcuts',
       shortcutGuide({
         mac: !!mac,
+        tour: standup,
         desktop: !!window.gardenDesktop?.setCompanion,
         keys: options.keys,
         available: commandAvailable,
@@ -2144,6 +2158,12 @@ function runCommand(action) {
     bindShortcuts($('#shortcuts'))
     return
   }
+  const target = captionTarget(standup, action)
+  if (target !== undefined) {
+    standup.index = target - 1
+    return advance(true)
+  }
+  if (action === 'pauseTour') return handleAction(action)
   if (action === 'nextDesk' || action === 'prevDesk') return visitRequest(cycleTarget(action))
   if (action === 'gather') quietView(false, false)
   if (action === 'attention') return visitRequest(waitingDesk(story.needs, selectedId))
@@ -2405,7 +2425,7 @@ function bind() {
       quietView(false)
       return
     }
-    const command = findDeskShortcut(e) ? 'find' : options.keys && shortcut(e)
+    const command = findDeskShortcut(e) ? 'find' : options.keys && shortcut(e, standup)
     if (command && commandAvailable(command)) {
       if (
         command === 'find' &&

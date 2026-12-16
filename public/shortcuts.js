@@ -19,6 +19,20 @@ const commands = [
   ['guide', 'Keyboard shortcuts', '?', 'keyboard'],
 ]
 
+const tourCommands = [
+  ['nextCaption', 'Next caption', 'J', 'chevron-right'],
+  ['prevCaption', 'Previous caption', 'K', 'chevron-left'],
+  ['pauseTour', 'Pause or play', 'P', 'pause'],
+  ...commands.filter(([id]) => ['attention', 'quiet', 'light', 'guide'].includes(id)),
+]
+const commandsFor = (tour) => (tour ? tourCommands : commands)
+
+export function captionTarget(tour, action) {
+  if (!tour || !['nextCaption', 'prevCaption'].includes(action)) return
+  const index = tour.index + (action === 'nextCaption' ? 1 : -1)
+  if (index >= 0 && index < tour.rows.length) return index
+}
+
 // Seat numbers stay in floor order regardless of session timestamps or the
 // directory filter. Starting from an empty floor looks in the same direction.
 export function nearbyDesk(floors, level, current, direction) {
@@ -35,7 +49,7 @@ export function nearbyDesk(floors, level, current, direction) {
   }
 }
 
-export function shortcut(event) {
+export function shortcut(event, tour) {
   if (
     event.repeat ||
     event.defaultPrevented ||
@@ -48,7 +62,7 @@ export function shortcut(event) {
     event.target?.matches?.('input,textarea,select,[role=textbox],[role=combobox],[role=slider]')
   )
     return
-  return commands.find(([id, , key]) => id !== 'find' && key === event.key?.toUpperCase())?.[0]
+  return commandsFor(tour).find(([id, , key]) => id !== 'find' && key === event.key?.toUpperCase())?.[0]
 }
 
 export function waitingDesk(needs, current) {
@@ -58,10 +72,10 @@ export function waitingDesk(needs, current) {
   return eligible[(index + 1) % eligible.length]?.personId
 }
 
-export function shortcutGuide({ mac, desktop, keys, available }) {
+export function shortcutGuide({ mac, desktop, keys, available, tour }) {
   const modifier = mac ? '⌘' : 'Ctrl + '
   const key = (name) => '<kbd>' + esc(name) + '</kbd>'
-  const rows = commands
+  const rows = commandsFor(tour)
     .filter(([id]) => id !== 'guide')
     .map(
       ([id, label, k, symbol]) =>
@@ -74,13 +88,16 @@ export function shortcutGuide({ mac, desktop, keys, available }) {
   return `<section id="shortcuts" data-enabled="${keys}">
     <div class="action-search">${icon('search')}<input type="search" autocomplete="off" spellcheck="false" placeholder="Find an action" aria-label="Find an action" aria-controls="shortcut-list"></div>
     <div class="shortcut-list" id="shortcut-list"><div role="status" hidden></div>${rows.join('')}</div>
-    <p>Focus the room to orbit with the arrows or zoom with <b>+</b> and <b>−</b>. Use <b>Esc</b> to go back.</p>
+    <p>${tour ? 'Moving by caption pauses the tour. Use <b>Esc</b> to leave it.' : 'Focus the room to orbit with the arrows or zoom with <b>+</b> and <b>−</b>. Use <b>Esc</b> to go back.'}</p>
     ${check('keys', 'Single-key shortcuts', keys)}
     <small>Reopen this guide in Motion and display.</small>
   </section>`
 }
 
 const synonyms = {
+  prevCaption: 'back previous standup speaker story',
+  nextCaption: 'forward advance standup speaker story',
+  pauseTour: 'pause play resume standup replay story',
   attention: 'approval question waiting permission',
   worktreeOverview: 'checkout branch changes shared conflicts',
   building: 'outside exterior',
