@@ -25,7 +25,7 @@ function playerClock() {
     createBiquadFilter: node,
     createBuffer(_, length, rate) {
       const pcm = new Float32Array(length)
-      return { getChannelData: () => pcm, duration: length / rate }
+      return { getChannelData: () => pcm, duration: length / rate, sampleRate: rate }
     },
     createBufferSource() {
       return {
@@ -71,6 +71,27 @@ test('each opening phrase has a gentle but audible drum part before the shared f
     // a brush even if its notes and velocity have stayed in the score.
     const db = 10 * Math.log10(energy / (clock.sampleRate * at))
     assert.ok(db > -53 && db < -43, region + ' percussion level ' + db)
+    player.stop()
+  }
+})
+
+test('short percussion rustles without a repeating pitched ring', () => {
+  for (const region of Object.keys(records)) {
+    const { player, pending } = playerClock()
+    player.schedule(region, 0, 0)
+    const hits = new Set(pending.map((source) => source.buffer).filter((buffer) => buffer.duration < 0.35))
+    assert.ok(hits.size)
+    for (const hit of hits) {
+      // A tuned tap repeats after its fundamental period. Check normalized
+      // autocorrelation at periods corresponding to 250–2000 Hz.
+      const pcm = hit.getChannelData(0)
+      const energy = pcm.reduce((sum, x) => sum + x * x, 0)
+      for (let lag = Math.ceil(hit.sampleRate / 2000); lag <= hit.sampleRate / 250; lag++) {
+        let sum = 0
+        for (let i = lag; i < pcm.length; i++) sum += pcm[i] * pcm[i - lag]
+        assert.ok(sum / energy < 0.3, region + ' repeats after ' + lag + ' samples')
+      }
+    }
     player.stop()
   }
 })
