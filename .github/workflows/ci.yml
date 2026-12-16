@@ -7,7 +7,11 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -16,3 +20,19 @@ jobs:
         with:
           node-version: 22
       - run: node --test
+
+  old-git:
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: git --version
+      - run: node --test test/git-version.test.mjs test/worktree-overview.test.mjs test/worktrees.test.mjs
+        env:
+          GARDEN_TEST_OLD_GIT: '1'

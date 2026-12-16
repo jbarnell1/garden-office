@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node
 import { basename, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { gitRequirement, worktreeSupport } from '../lib/git.mjs'
 import { startServer } from '../server.mjs'
 import { readPull } from '../lib/github.mjs'
 import { countStatus } from '../lib/changes.mjs'
@@ -47,6 +48,10 @@ test('a noisy worktree preserves a quiet request and the end of a helper’s par
 
 // Disposable synthetic repo. No checkouts, worktree registrations, host
 // settings or Git configuration from the user's project participate here.
+const linked = await worktreeSupport(process.cwd())
+function linkedTest(name, fn) {
+  test(name, { skip: !linked && gitRequirement }, fn)
+}
 async function fixture(t) {
   const base = await realpath(tmpdir())
   const dir = await mkdtemp(join(base, 'garden-worktrees-'))
@@ -119,7 +124,7 @@ async function fixture(t) {
   return { root, sibling, home, dir, git, open, get, read, post, emit, note, hookId }
 }
 
-test('native campus remembers opened checkouts privately and respects later withdrawal', async (t) => {
+linkedTest('native campus remembers opened checkouts privately and respects later withdrawal', async (t) => {
   const { root, sibling, dir, read, post, emit } = await fixture(t)
   const linked = (await read('worktrees')).trees.find((tree) => !tree.current)
   assert.equal((await post('worktrees', { ids: [linked.id], tickets: false })).status, 200)
@@ -155,7 +160,7 @@ test('native campus remembers opened checkouts privately and respects later with
   assert.equal(revoked.counts.incomplete, true)
 })
 
-test('PR checks require a local preview and the connected origin and commit throughout the request', async (t) => {
+linkedTest('PR checks require a local preview and the connected origin and commit throughout the request', async (t) => {
   const { root, git, get, post } = await fixture(t)
   assert.equal((await get('pull')).status, 403)
   assert.equal((await post('pull', { tree: null }, { 'x-garden': 'changes' })).status, 403)
@@ -232,7 +237,7 @@ test('PR checks require a local preview and the connected origin and commit thro
   assert.deepEqual(await preview(), { status: 'unsupported' })
 })
 
-test('only approved checkouts share the studio, with distinct workers, boards and target ownership', async (t) => {
+linkedTest('only approved checkouts share the studio, with distinct workers, boards and target ownership', async (t) => {
   const { root, sibling, home, dir, git, open, get, read, post, emit, note, hookId } = await fixture(t)
   const hidden = join(dir, 'another checkout')
   git(root, 'worktree', 'add', '-qb', 'private/OTHER-23', hidden)
@@ -324,7 +329,7 @@ test('only approved checkouts share the studio, with distinct workers, boards an
   assert.equal((await read('activity')).metrics, undefined)
 })
 
-test('branch changes drop ticket associations until new work is observed, including while closed', async (t) => {
+linkedTest('branch changes drop ticket associations until new work is observed, including while closed', async (t) => {
   const { root, sibling, git, open, read, post, emit, note } = await fixture(t)
   const { id } = (await read('worktrees')).trees.find((row) => !row.current)
   const config = { tickets: true, ids: [id] }
@@ -352,7 +357,7 @@ test('branch changes drop ticket associations until new work is observed, includ
   assert.doesNotMatch(JSON.stringify(await read('activity')), /APP-|ROOT-/)
 })
 
-test('a linked checkout can opt into ticket keys without granting access to the main checkout', async (t) => {
+linkedTest('a linked checkout can opt into ticket keys without granting access to the main checkout', async (t) => {
   const { root, sibling, open, post, emit, read } = await fixture(t)
   await emit(root)
   await emit(sibling)
@@ -373,7 +378,7 @@ test('a linked checkout can opt into ticket keys without granting access to the 
   assert.equal(separate.worktrees, undefined)
 })
 
-test('missing selections can be revoked, and nested project viewers cannot expand their scope', async (t) => {
+linkedTest('missing selections can be revoked, and nested project viewers cannot expand their scope', async (t) => {
   const { root, sibling, dir, git, read, open, post, emit } = await fixture(t)
   await emit(sibling)
   const { id } = (await read('worktrees')).trees.find((row) => !row.current)
@@ -417,7 +422,7 @@ test('Git status counts each path once including an unmerged index and unusual p
   assert.match(changeSummary({ counts: countStatus(''), at: Date.now() }), /No changes reported/)
 })
 
-test('on-demand Git counts stay project-scoped and comparisons omit untracked files and all names', async (t) => {
+linkedTest('on-demand Git counts stay project-scoped and comparisons omit untracked files and all names', async (t) => {
   const { root, sibling, read, git, get, post } = await fixture(t)
   const tree = (await read('worktrees')).trees
   const a = tree.find((t) => t.current).id

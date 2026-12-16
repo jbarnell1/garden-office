@@ -3,16 +3,19 @@ import { esc, icon } from './studio-ui.js'
 
 // Only ask Git for candidate folders after the user opens this picker.
 // The activity feed and saved preferences never need those folder names.
-export function worktreeMarkup({ git, trees, tickets }) {
+export function worktreeMarkup({ git, trees, tickets, unsupportedGit }) {
+  const notice = unsupportedGit
+    ? '<p>Linked worktrees require Git 2.36 or later. You can still observe this folder and disconnect previous selections.</p>'
+    : ''
   if (!git && !tickets && !trees.some((t) => !t.current && t.selected))
-    return '<p>This project has no linked Git worktrees. You can still observe local sessions.</p>'
+    return notice || '<p>This project has no linked Git worktrees. You can still observe local sessions.</p>'
   const siblings = trees.filter((t) => !t.current)
   const choice = (t) => `<label class="tree-option">
     <input type="checkbox" value="${esc(t.id)}" name="tree" ${t.selected ? 'checked' : ''}>
     <span><strong>${esc(t.folder || t.label)}</strong>
       <small>${t.missing ? 'Unavailable · Uncheck to remove' : esc(t.label)}</small></span>
     </label>`
-  return `<form id="tree-settings">
+  return `${notice}<form id="tree-settings">
     <p>Each session gets its own character. Choose which linked worktrees can share this office. Their desk notes and activity will be visible here.</p>
     <div class="tree-list">${siblings.map(choice).join('') || '<small>Only this checkout is available.</small>'}</div>
     <label class="tree-option ticket-option">

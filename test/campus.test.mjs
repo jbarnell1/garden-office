@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mkdtemp, mkdir, rename, rm, writeFile, readFile, lstat } from 'node:fs/promises'
+import { mkdtemp, mkdir, realpath, rename, rm, writeFile, readFile, lstat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { identifyFolder, projectShelf } from '../desktop/projects.mjs'
@@ -12,7 +12,7 @@ import { checkoutMarker } from '../lib/worktrees.mjs'
 import { campusPlan, demoCampus, activityLabel, describeOffice, officeReading } from '../public/campus.js'
 import { readPostcard } from '../public/postcards.js'
 async function pair(t) {
-  const home = await mkdtemp(join(tmpdir(), 'campus-'))
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'campus-')))
   const shelf = projectShelf()
   const prior = process.env.GARDEN_OFFICE_HOME
   process.env.GARDEN_OFFICE_HOME = join(home, 'events-home')

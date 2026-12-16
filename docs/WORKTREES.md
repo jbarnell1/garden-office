@@ -1,5 +1,7 @@
 # Check the whole office
 
+Linked checkout discovery requires **Git 2.36 or later**. [Git 2.36 added NUL-delimited worktree records](https://git-scm.com/docs/git-worktree/2.36.0), so paths with line breaks can be distinguished safely. On older versions you can still observe the current folder and revoke previous selections. Run `git --version` in the environment that launches Garden Office.
+
 Two agents are working on the same feature. A third checkout has edits left from yesterday, with no one at a desk. **Local sessions → Worktrees** gives you a snapshot of all three. With just one checkout the button reads **Git status**.
 
 Open a trusted Git project at its checkout root. [Connect any other worktrees](CONNECT.md#one-office-for-linked-git-worktrees) you want included. Each scan runs only when you open the sheet or choose **Refresh**. The time at the top shows when the check finished. Workers can keep editing during a scan.

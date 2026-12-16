@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { countStatus, readChanges } from '../lib/changes.mjs'
 import { readWorktreeOverview } from '../lib/worktree-overview.mjs'
+import { gitRequirement, worktreeSupport } from '../lib/git.mjs'
 import { worktrees } from '../lib/worktrees.mjs'
 import { digest } from '../observer/events.mjs'
 import { overviewCards } from '../public/worktree-overview.js'
@@ -209,6 +210,7 @@ test('morning demo keeps Changes and the worktree overview consistent', async ()
 })
 
 test('disposable Git checkouts exclude unselected worktrees, retain the index and handle a moved checkout', async (t) => {
+  if (!(await worktreeSupport(process.cwd()))) return t.skip(gitRequirement)
   const base = await realpath(tmpdir())
   const dir = await mkdtemp(join(base, 'garden-trees-'))
   const previous = process.env.GARDEN_OFFICE_HOME

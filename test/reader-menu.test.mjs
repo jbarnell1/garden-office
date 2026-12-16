@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { access, mkdtemp, mkdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { identifyFolder } from '../desktop/projects.mjs'
@@ -16,6 +17,13 @@ async function setup(t) {
   // Only a file header. No program is ever started by these tests.
   const magic = { win32: '4d5a0000', darwin: 'cffaedfe' }[process.platform] ?? '7f454c46'
   await writeFile(binary, Buffer.from(magic, 'hex'), { mode: 0o700 })
+  try {
+    await access(binary, constants.X_OK)
+  } catch (error) {
+    if (error.code !== 'EACCES') throw error
+    t.skip('The temp folder is not executable. Set TMPDIR to an executable test directory to run this test.')
+    return
+  }
   const state = { folder, binary, current: true, picks: 0, dialogs: [], reads: [], launches: [] }
   const dialog = {
     showOpenDialog: async (_, options) => {
@@ -46,6 +54,7 @@ async function setup(t) {
 
 test('native reader requires an explicit folder, a file choice and fresh consent on the active window', async (t) => {
   const s = await setup(t)
+  if (!s) return
   assert.equal(await s.run({}), false)
   assert.equal(s.picks, 0)
   s.pick = { canceled: true }
@@ -67,6 +76,7 @@ test('native reader requires an explicit folder, a file choice and fresh consent
 
 test('the reader remembers only the CLI. Limits, connection and folder consent expire', async (t) => {
   const s = await setup(t)
+  if (!s) return
   s.answer = () => ({ response: 1, checkboxChecked: true })
   assert.ok(await s.run())
   const { codex } = s.launches[0]
@@ -91,6 +101,7 @@ test('the reader remembers only the CLI. Limits, connection and folder consent e
 
 test('a launch CLI is a suggestion only and a changed file stops later reads', async (t) => {
   const s = await setup(t)
+  if (!s) return
   const menu = s.make(s.binary)
   s.answer = () => ({ response: 0 })
   assert.equal(await s.run(undefined, menu), false)
@@ -113,6 +124,7 @@ test('a launch CLI is a suggestion only and a changed file stops later reads', a
 
 test('a replacement project or CLI cannot take over an open confirmation', async (t) => {
   const s = await setup(t)
+  if (!s) return
   s.answer = async () => {
     await rename(s.folder.root, s.folder.root + '-previous')
     await mkdir(s.folder.root)
