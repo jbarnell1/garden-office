@@ -34,6 +34,64 @@ function sameSelection(rows, trees) {
   return rows.length === trees.length && rows.every((row, i) => row.tree === trees[i].id)
 }
 
+function fetchAge(when, now) {
+  if (!Number.isSafeInteger(when) || when <= 0 || when > now) return 'fetch time unknown'
+  const minutes = Math.floor((now - when) / 60000)
+  const age =
+    minutes < 1
+      ? 'just now'
+      : minutes < 60
+        ? minutes + 'm ago'
+        : minutes < 1440
+          ? Math.floor(minutes / 60) + 'h ago'
+          : Math.floor(minutes / 1440) + 'd ago'
+  return 'fetch record ' + age
+}
+
+// A separate, deliberate board read. It cannot stall the ordinary local
+// status scan or use a stale list of workers to decide what to inspect.
+export async function remoteMovement(trees, signal) {
+  const before = trees().map(({ id, missing }) => ({ id, missing }))
+  const started = Date.now()
+  try {
+    if (signal?.aborted) return []
+    const response = await request('api/worktree-overview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Garden': 'worktree-overview' },
+      body: JSON.stringify({ tracking: true }),
+      signal,
+    })
+    if (!response.ok) return []
+    const { rows, at } = await response.json()
+    const now = Date.now()
+    const current = trees()
+    if (
+      signal?.aborted ||
+      !Number.isSafeInteger(at) ||
+      at < started - 1000 ||
+      at > now + 1000 ||
+      !sameSelection(rows, before) ||
+      !sameSelection(rows, current)
+    )
+      return []
+    return rows.flatMap(({ tree, status, behind, fetchedAt }, i) => {
+      if (
+        before[i]?.missing ||
+        current[i]?.missing ||
+        status !== 'ready' ||
+        !Number.isSafeInteger(behind) ||
+        behind < 0
+      )
+        return []
+      const time = Number.isSafeInteger(fetchedAt) && fetchedAt > 0 && fetchedAt <= at ? fetchedAt : undefined
+      const caption = behind + (behind === 1 ? ' commit' : ' commits') + ' behind · ' + fetchAge(time, now)
+      return [{ tree, label: label(i), behind, ...(time && { fetchedAt: time }), caption }]
+    })
+  } catch {
+    return []
+  }
+}
+
 function breakdown(row, rows) {
   if (row.status !== 'ready') return gaps[row.status][1]
   const { staged, both, unstaged, conflicts, untracked } = row.counts

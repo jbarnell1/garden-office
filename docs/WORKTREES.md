@@ -19,6 +19,14 @@ Open a trusted Git project at its checkout root. [Connect any other worktrees](C
 
 Expand a row to see staged, unstaged, untracked and unmerged counts. A staged path with additional edits counts once in its own category. **Visit** takes you to a worker at a desk in this checkout. **Changes** opens [the full comparison](GUIDE.md#compare-checkouts) even for a checkout with no visible worker. With seven or more checkouts, filter by number, worker name, status or an enabled ticket hint.
 
+### Read the planning board
+
+The board checks local Git information for the same connected checkouts. **2 commits behind** means the [local remote-tracking branch](https://git-scm.com/docs/gitrevisions) contains two commits outside the checkout’s history. A checkout can also have its own commits. Zero means no missing commits in the local record. The remote may have changed since then.
+
+**Fetch record 35m ago** uses the modification time of that checkout’s [`FETCH_HEAD`](https://git-scm.com/docs/git-fetch). A fetch can update other refs, omit this file or run in a different worktree. Treat the time as a hint. Missing or unreliable timestamps show **fetch time unknown**.
+
+This check runs separately from Git status. It uses [`git rev-list --count`](https://git-scm.com/docs/git-rev-list) and never fetches or reads commit messages or the contents of `FETCH_HEAD`. The page receives checkout IDs, counts, status and available timestamps. Detached, shallow, missing, changing or untracked checkouts can have no reading. A missing reading never counts as zero. To update a tracking ref, use your normal Git tools and reopen the board.
+
 ### Try the fictional example
 
 Open the [morning demo](https://jbarnell1.github.io/garden-office/#morning) and choose **Worktrees**. Expand **Current**. Seven paths changed, including two tracked paths that also changed in **Worktree 1**. Expand **Worktree 1** to see its three changed paths. The same pair appears from either direction. If three worktrees change one tracked path, each shows **1 shared**, with a match for each of the other two.

@@ -17,6 +17,7 @@ import { worktrees } from './lib/worktrees.mjs'
 import { projectOptions } from './lib/launch.mjs'
 import { codexReader } from './lib/codex.mjs'
 import { readClaude } from './lib/claude.mjs'
+import { createDrive } from './lib/drive.mjs'
 import { readPull } from './lib/github.mjs'
 import { readChanges } from './lib/changes.mjs'
 import { readWorktreeOverview } from './lib/worktree-overview.mjs'
@@ -68,11 +69,13 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
   let advancing = false,
     checkingClaude = false,
     checkingPull = false,
+    checkingTracking = false,
     scanning = false
   const prefs = preferences(local.id)
   const memory = workflowMemory(local.id)
   const review = checkIn(local.id)
   const connections = worktrees(root, local.id, !!rehearsal)
+  const drive = explicit && !rehearsal ? createDrive(connections) : undefined
   const terminals = terminalReturns(async () => {
     if (rehearsal) return []
     const { events, worktrees } = await readActivity(connections, { targets: true })
@@ -149,6 +152,19 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
         if (!['0', '1'].includes(enable)) return send(400, 'Choose a preference')
         return json(await memory.setEnabled(enable === '1'))
       }
+      if (file === 'api/drive') {
+        if (!drive || !allows('drive') || query !== undefined) return send(403, 'Denied')
+        const body = await jsonBody(req, 16384)
+        if (res.destroyed) return
+        const job = new AbortController()
+        const cancel = () => job.abort()
+        res.once('close', cancel)
+        try {
+          return json(await drive.request(body, job.signal))
+        } finally {
+          res.off('close', cancel)
+        }
+      }
       if (file === 'api/claude' && explicit && !rehearsal) {
         if (!allows('claude')) return send(403, 'Denied')
         const body = await jsonBody(req, 96)
@@ -179,8 +195,10 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
         const overview = file === 'api/worktree-overview'
         if (!allows(overview ? 'worktree-overview' : 'changes')) return send(403, 'Denied')
         const body = await jsonBody(req, overview ? 32 : 160)
-        if (scanning) return send(409, 'Already checking Git')
-        scanning = true
+        const tracking = overview && body?.tracking === true
+        if (tracking ? checkingTracking : scanning) return send(409, 'Already checking Git')
+        if (tracking) checkingTracking = true
+        else scanning = true
         const job = new AbortController()
         const cancel = () => job.abort()
         res.once('close', cancel)
@@ -189,7 +207,8 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
           return json(await readChanges(connections, body))
         } finally {
           res.off('close', cancel)
-          scanning = false
+          if (tracking) checkingTracking = false
+          else scanning = false
         }
       }
       if (file === 'api/worktrees') {
@@ -330,7 +349,7 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
           summary: data,
         })
       }
-      const name = file || 'studio.html'
+      const name = !file || file === 'index.html' ? 'studio.html' : file
       const type = types[extname(name)]
       if (!/^(assets\/)?[\w-]+\.[a-z0-9]+$/.test(name) || !type) return send(404, 'Missing')
       return send(200, await readFile(new URL('./public/' + name, import.meta.url)), type)
@@ -350,6 +369,7 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
       saveGlass: (on) => prefs.save(on, 'glass'),
     }),
     close: async () => {
+      drive?.close()
       reader?.close()
       await new Promise((done) => server.close(done))
       await prefs.flush()
