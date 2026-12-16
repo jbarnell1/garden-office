@@ -221,7 +221,7 @@ export function panorama(scene, plan, season) {
     panels.push(panel)
     scene.add(panel)
   }
-  return function update(time, dusk, minutes = 720, az = 0.495, el = 0.51, view, climate) {
+  return function update(time, dusk, minutes = 720, az = 0.495, el = 0.51, view, climate, weather = true) {
     uniforms.painting.value = climate?.painting ?? null
     uniforms.region.value = climate?.painting
       ? ({ cascadia: 1, socal: 2, atlantic: 3 }[climate.region] ?? 0)
@@ -231,7 +231,7 @@ export function panorama(scene, plan, season) {
     uniforms.shade.value = climate?.shade ?? 0
     uniforms.cover.value = climate?.clouds ?? 0
     uniforms.fogAmount.value = climate?.fog ?? 0
-    uniforms.rain.value = Number(!!climate?.rain)
+    uniforms.rain.value = Number(!!(weather && climate?.rain))
     uniforms.crop.value.set(width + depth, 1, width / 2 + depth, 0)
     uniforms.tick.value = time
     uniforms.dusk.value = dusk

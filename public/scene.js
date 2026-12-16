@@ -4,6 +4,7 @@ import { fitLens, aimLens } from './lens.js'
 import { createBuilding } from './building.js'
 import { createCampus } from './campus-scene.js'
 import { createAmbience } from './ambience.js'
+import { scatteredLight } from './daylight.js'
 import { cleanDecor } from './decor.js'
 import { decorateRooms, decorSpots, decorView } from './decor-scene.js'
 import { choreography } from './architect.js'
@@ -548,21 +549,32 @@ export function createStudio(canvas) {
     dusk = 0,
     hillside = false
   function setTime(m, air) {
-    shadowBand.value.set(air?.offset ?? 0, air?.amount ?? 0)
-    const shade = air?.shade ?? 0
+    const scattered = scatteredLight(air)
+    shadowBand.value.set(air?.offset ?? 0, (air?.amount ?? 0) * (1 - scattered))
+    const shade = (air?.shade ?? 0) * (1 - scattered)
     const direct = air?.direct ?? 1
-    if (m === minute && shade === sun.userData.shade && direct === sun.userData.direct) return
-    Object.assign(sun.userData, { shade, direct })
+    if (
+      m === minute &&
+      shade === sun.userData.shade &&
+      direct === sun.userData.direct &&
+      scattered === sun.userData.scattered
+    )
+      return
+    Object.assign(sun.userData, { shade, direct, scattered })
     minute = m
     dusk = smooth(m, 980, 1020) + (1 - smooth(m, 420, 480))
     const gold = smooth(m, 827, 984),
       early = 1 - smooth(m, 480, 650)
-    sunlight(sun.position, m).multiplyScalar(15)
+    const elevation = sunlight(sun.position, m).y
+    sun.position.multiplyScalar(15)
     sun.color.set(0xfff0ce).lerp(new T.Color(0xffa249), gold + early * 0.36)
-    sun.intensity = (3.35 + gold * 2.4) * (1 - dusk) * direct * (1 - 0.49 * shade)
+    const beam = (3.35 + gold * 2.4) * (1 - dusk) * direct * (1 - 0.49 * shade)
+    sun.intensity = beam * (1 - scattered)
     hemi.color.set(0xfffafe).lerp(new T.Color(0xafaaff), dusk)
     hemi.color.lerp(new T.Color(0xb3c6f3), (0.56 * shade + 0.48 * (1 - direct)) * (1 - dusk))
     hemi.intensity = mix(1.73, 0.85, dusk) * (1 + 0.1 * (1 - direct))
+    // Return part of the scattered beam to the room as diffuse skylight.
+    hemi.intensity += beam * scattered * (0.1 + 0.3 * elevation)
     fill.intensity = mix(0.92, 0.48, dusk)
     fill.color.set(0xfffafa).lerp(new T.Color(0xa7c7ff), dusk)
     interiorLight = dusk + gold * 0.28 + (1 - dusk) * (1 - direct) * 0.38
@@ -657,7 +669,7 @@ export function createStudio(canvas) {
     connections = [],
     weather = true,
     air,
-    rain = false,
+    rain = air?.rain ?? false,
     setting = 'studio',
     level = 0,
     occupied,

@@ -22,7 +22,8 @@ export function createAmbience(room, plan, inside) {
     const [x, z] = plan.cafe
     cups.push([x + 0.17, 1.044, z - 0.005, 0.38], [x + 0.135, 1.07, z + 0.352, 0.2])
   }
-  const drops = rainOnGlass(group, plan, clock)
+  const beads = { value: 0 }
+  const drops = rainOnGlass(group, plan, beads)
   const vapour = steam(group, cups, clock)
   const glow = deskGlow(group, desks)
   const sway = breeze(inside)
@@ -41,6 +42,7 @@ export function createAmbience(room, plan, inside) {
     actors,
   } = {}) {
     clock.value = quiet ? 0 : time
+    beads.value = weather ? clock.value : 0
     drops.visible = !!rain
     vapour.visible = !quiet
     if (glow) {

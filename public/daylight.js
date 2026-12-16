@@ -1,6 +1,13 @@
 import * as T from './three.js'
 import { archLight, galleryEdge } from './architecture.js'
 
+// Thick cloud and marine fog scatter directional light. Keep the clear
+// and partly cloudy sky's existing moving penumbra at full contrast.
+export function scatteredLight(air) {
+  const veil = Math.max(air?.clouds ?? 0, 0.9 * (air?.fog ?? 0))
+  return 0.72 * T.MathUtils.smoothstep(veil, 0.6, 0.94)
+}
+
 // Integrate sunlight in thin horizontal layers. The depth buffer stops each
 // layer at real furniture, so glow behind a person cannot cover their face.
 export function windowLight(room, plan) {
@@ -72,13 +79,18 @@ export function windowLight(room, plan) {
   shafts.name = 'Window light'
   room.add(shafts)
   return (sun, air, dusk) => {
+    const beam = 1 - scatteredLight(air)
     uniforms.arcade.value = air?.region === 'socal'
     uniforms.sash.value = air?.region === 'atlantic'
     uniforms.direction.value.copy(sun.position).normalize()
-    uniforms.band.value.set(air?.offset ?? 0, air?.amount ?? 0)
+    uniforms.band.value.set(air?.offset ?? 0, (air?.amount ?? 0) * beam)
     uniforms.tint.value.copy(sun.color)
     uniforms.density.value =
-      (1 - dusk) * (0.016 + 0.028 * (air?.fog ?? 0)) * (air?.direct ?? 1) * (1 - 0.64 * (air?.shade ?? 0))
+      (1 - dusk) *
+      (0.016 + 0.028 * (air?.fog ?? 0)) *
+      (air?.direct ?? 1) *
+      (1 - 0.64 * (air?.shade ?? 0) * beam) *
+      beam
     shafts.visible = uniforms.density.value > 0.001
   }
 }

@@ -1,6 +1,6 @@
 import { winterGarden } from './climate.js'
 import { cornerPots } from './architecture.js'
-import { snowfall } from './snow.js'
+import { rainfall, snowfall } from './snow.js'
 import { world } from './world.js'
 import { headland } from './hillside.js'
 import { panorama } from './vista.js'
@@ -484,6 +484,7 @@ export function outdoors(plan, season, region) {
   finish()
   const nearbyTrees = [...root.children]
   const drift = snow ? snowfall(scene, noise(182)) : cold ? null : petals(root, rnd, palette[1])
+  let shower
   if (plan.floor) root.position.y = -0.74
   const ambient = []
   root.traverse((obj) => {
@@ -502,12 +503,13 @@ export function outdoors(plan, season, region) {
   return {
     scene,
     update(time, dusk, weather, minutes, az, el, quiet = false, view, climate) {
-      landscape(quiet ? 0 : time, dusk, minutes, az, el, view, climate)
+      const moving = weather && !quiet
+      const clock = quiet ? 0 : time
+      landscape(clock, dusk, minutes, az, el, view, climate, moving)
       if (view && !hillside) {
         hillside = headland(scene, plan, season, region)
         coast = world(scene, region, season)
       }
-      const clock = quiet ? 0 : time
       scene.fog = studioFog
       coast?.(clock, dusk, minutes, view, climate)
       hillside?.(!!view, dusk, minutes, view?.level, climate, clock, view?.motion)
@@ -518,8 +520,13 @@ export function outdoors(plan, season, region) {
         studioFog.color.copy(C(cold ? 0xe4f2ff : 0xfff5d3)).lerp(C(0x8477a1), dusk)
         last = dusk
       }
-      const enabled = weather && !quiet && season !== 'Summer' && !climate?.rain
+      const enabled = moving && season !== 'Summer' && !climate?.rain
       drift?.(clock, view, enabled && (!snow || !climate || climate.snow))
+      // Studio has its own rain in the panorama. In the open landscape
+      // draw the shower only in the exterior pass, behind both rooms.
+      const raining = !!(moving && view && climate?.rain)
+      if (raining && !shower) shower = rainfall(scene, noise(316))
+      shower?.(clock, view, raining, dusk)
     },
   }
 }
