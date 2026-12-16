@@ -1,4 +1,5 @@
 import { roomName } from './floor-names.js'
+import { preferredDesk, preferredDesks } from './preferred-desks.js'
 import { dist, sequence, smooth, turn } from './blocking.js'
 export const rideSeconds = 2.6
 export const zones = ['intake', 'review', 'studio', 'github', 'planning', 'teams']
@@ -27,7 +28,15 @@ function random(key) {
 }
 // Keep seat numbers stable through refreshes. A child tries its parent's floor
 // first, then the first open desk. A host reservation outranks automatic seating.
-export function allocate(sessions, previous = {}, capacity = 4, now = Date.now(), pins = {}, reviewSeat) {
+export function allocate(
+  sessions,
+  previous = {},
+  capacity = 4,
+  now = Date.now(),
+  pins = {},
+  reviewSeat,
+  homes,
+) {
   const active = sessions.filter((p) => isActive(p, now) || Object.values(pins).includes(p.id))
   const occupied = new Map(),
     assigned = {}
@@ -46,13 +55,25 @@ export function allocate(sessions, previous = {}, capacity = 4, now = Date.now()
   for (const p of active) if (p.seat && previous[p.id] === p.seat) take(p, p.seat, true)
   for (const p of active) take(p, p.seat, true)
   for (const p of active) take(p, previous[p.id])
-  for (const p of [...active].sort((a, b) => Number(!!a.parent) - Number(!!b.parent) || a.at - b.at)) {
+  const arrivals = active
+    .filter((p) => !assigned[p.id])
+    .sort((a, b) => Number(!!a.parent) - Number(!!b.parent) || a.at - b.at)
+  const nearby = (p, desk) => {
+    const base = Math.floor((desk - 1) / capacity) * capacity
+    for (let i = 1; i <= capacity; i++) take(p, base + i)
+  }
+  if (homes) {
+    // Keep continuing occupants. Try all exact matches before seating a
+    // second worker from the same checkout nearby. An empty home stays free.
+    const preferences = preferredDesks(homes)
+    const requests = arrivals.map((p) => [p, preferredDesk(p, preferences)]).filter(([, desk]) => desk)
+    for (const [p, desk] of requests) take(p, desk)
+    for (const [p, desk] of requests) if (!assigned[p.id]) nearby(p, desk)
+  }
+  for (const p of arrivals) {
     if (assigned[p.id]) continue
     const parent = assigned[p.parent]
-    if (parent) {
-      const base = Math.floor((parent - 1) / capacity) * capacity
-      for (let i = 1; i <= capacity; i++) take(p, base + i)
-    }
+    if (parent) nearby(p, parent)
     if (!assigned[p.id]) {
       let n = 1
       while (occupied.has(n) || n === reviewSeat) n++

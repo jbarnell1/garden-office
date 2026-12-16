@@ -143,6 +143,7 @@ export function openLayout({ sheet, api, office, level, local, project, sessions
       cast: config().cast,
       titles: Array.from($$('[data-zone]'), (e) => e.dataset.title),
       pins: config().pins,
+      ...(config().homes && { homes: config().homes }),
     }
     if ($('#reserveReview').checked) settings.reviewSeat = +$('#reserveReview').value
     for (const key of ['width', 'depth', 'deskShift']) settings[key] = $('#' + key).valueAsNumber

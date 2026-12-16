@@ -1,0 +1,77 @@
+#desk-assignments details {
+  background: linear-gradient(118deg, #eaf0e5, #f5f1e8);
+  color: var(--ink);
+  padding: 0 14px;
+  border-radius: 15px;
+  margin: 12px 0 16px;
+}
+#desk-assignments details[open] {
+  padding-bottom: 12px;
+}
+#desk-assignments summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 650;
+  font-size: 14px;
+  color: var(--green);
+}
+#desk-assignments summary::-webkit-details-marker {
+  display: none;
+}
+#desk-assignments [data-count] {
+  margin-left: auto;
+  font-size: 12px;
+}
+#desk-assignments details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+#desk-assignments summary:focus-visible {
+  outline: 3px solid #6fa885;
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+#desk-assignments details p,
+#desk-assignments details small {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #485c4f;
+}
+#desk-assignments label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+#desk-assignments select {
+  font-weight: 400;
+  margin: 4px 0 10px;
+  scroll-margin-bottom: 86px;
+}
+#desk-assignments .desk-actions {
+  position: sticky;
+  bottom: -24px;
+  background: var(--white);
+  border-top: 1px solid var(--line);
+  padding: 11px 0 16px;
+  margin: 14px 0 -16px;
+  font-size: 13px;
+}
+#desk-assignments [role='status']:not(:empty) {
+  margin-bottom: 8px;
+  color: #8b4232;
+}
+#desk-assignments .primary {
+  margin: 0;
+}
+@media (max-width: 460px) {
+  #sheet:has(#desk-assignments) {
+    padding: 14px;
+  }
+  #desk-assignments .desk-actions {
+    bottom: -14px;
+    padding-bottom: 12px;
+    margin-bottom: -12px;
+  }
+}

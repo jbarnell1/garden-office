@@ -27,7 +27,15 @@ export function buildOffice(key, settings = {}, sessions = null, now = Date.now(
     deskShift = 0,
   } = settings
   const capacity = width && depth ? capacityOf(width, depth) : 4
-  const { assigned, occupied } = allocate(sessions ?? [], prev, capacity, now, pins, settings.reviewSeat)
+  const { assigned, occupied } = allocate(
+    sessions ?? [],
+    prev,
+    capacity,
+    now,
+    pins,
+    settings.reviewSeat,
+    settings.homes,
+  )
   const size = Math.max(1, roles.length, ...occupied.keys())
   const inferred = [...(settings.inferred ?? [])]
   const bays = [...(settings.bays ?? [])]

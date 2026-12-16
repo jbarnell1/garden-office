@@ -51,11 +51,15 @@ The [desktop app](DESKTOP.md) shows the folders you opened this run. The map sha
 
 ## Keyboard shortcuts
 
-Press **?** to see the available commands and choose one. On a touch screen, use **Motion and display → Keyboard shortcuts**. Turn off **Single-key shortcuts** here if you use a screen reader or prefer pointer controls. Typing in a field never runs a single-key command.
+Press **?** to see available commands. Type a word like “weather” or “approval” and press **Enter** for the first available result. Use the arrow keys to choose another result. Escape clears the filter, then closes the guide. On a touch screen, use **Motion and display → Keyboard shortcuts**. Turn off **Single-key shortcuts** here if you use a screen reader or prefer pointer controls. Typing in a field never runs a single-key command.
 
 | Key | Result |
 | --- | --- |
 | **N** | Visit the next waiting person, even upstairs. With no current requests the room stays still. |
+| **J** and **K** | Visit the next or previous occupied desk in floor order, skipping empty seats. |
+| **W** | Check local Git status across connected worktrees. |
+| **H** | Read activity history in Local sessions. |
+| **G** | Start or resume a standup. |
 | **Ctrl+K** or **⌘K** | Find someone by name, ticket or connected checkout. |
 | **B** | Switch between your floor and the building. |
 | **[** and **]** | Move to the previous or next floor. |
@@ -157,6 +161,10 @@ Filtering stays in this window. A [local Codex chat label](CODEX.md#save-a-local
 ![Theo and Elias in the selected worktree, with Finn’s request visible upstairs](screenshots/worktrees.webp)
 
 ### Compare checkouts
+
+In an office with linked worktrees, open **Assign desks → Preferred desks** to give a checkout a familiar spot. New sessions try its preferred desk, then that floor. A worker already there, a pinned session or a seat supplied by the host takes priority. An unoccupied preferred desk is available to others. A preference follows the desk number when you resize the building. Only the location carries over between sessions.
+
+Press **W** or choose [Worktrees](WORKTREES.md) in Local sessions. For one checkout, the button reads **Git status**. The overview includes connected rooms without a worker. Expand a row to visit a worker or open **Changes** for that checkout.
 
 Select a worker in **Local sessions** and choose **Changes** beside their checkout. Garden Office asks [Git for status](https://git-scm.com/docs/git-status) on demand. The card counts staged, unstaged, untracked and unmerged paths across the whole checkout. A staged file with additional edits counts once. The timestamp tells you when the snapshot was taken. Use **Refresh** for a new reading.
 

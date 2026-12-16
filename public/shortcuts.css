@@ -12,10 +12,52 @@
     650 12px DM,
     sans-serif;
 }
+#sheet:has(#shortcuts) {
+  max-height: 94dvh;
+}
+#shortcuts .action-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 12px;
+  border-radius: 14px;
+  background: #f2f4eb;
+  border: 1px solid var(--line);
+  color: var(--green);
+  margin-bottom: 10px;
+}
+#shortcuts .action-search:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+#shortcuts .action-search input {
+  color: inherit;
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  min-width: 0;
+  background: none;
+  border: none;
+  outline: none;
+  padding: 8px 0;
+}
+#shortcuts [role='status'] {
+  padding: 12px 0;
+  font-size: 14px;
+}
 #shortcuts .shortcut-list {
   display: grid;
   gap: 2px;
   margin: 0 -5px;
+  padding: 4px;
+  height: clamp(102px, 94dvh - 325px, 478px);
+  align-content: start;
+  scrollbar-width: thin;
+  scrollbar-color: #c2cfc0 transparent;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 5px;
+  grid-auto-rows: max-content;
 }
 #shortcuts .shortcut-list button {
   justify-content: flex-start;
@@ -23,6 +65,7 @@
   color: var(--green);
   text-align: left;
   gap: 13px;
+  min-height: 42px;
 }
 #shortcuts .shortcut-list button:enabled:hover {
   background: #edf3e8;
@@ -61,8 +104,22 @@
   font-size: 13px;
   line-height: 1.5;
 }
-#shortcuts .check {
-  margin-bottom: 6px;
+#shortcuts[data-enabled='true'] small {
+  display: none;
+}
+#shortcuts .formrow {
+  margin: 6px 0;
+}
+@media (max-width: 370px) {
+  #sheet:has(#shortcuts) {
+    padding: 16px 18px;
+  }
+  #sheet:has(#shortcuts) h2 {
+    font-size: 21px;
+  }
+  #shortcuts p {
+    font-size: 13px;
+  }
 }
 @media (max-width: 1140px) {
   #shortcut-hint {

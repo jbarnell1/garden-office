@@ -113,7 +113,9 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | --- | --- |
 | [Office tour](docs/GUIDE.md) | Controls, lighting, standups and team planning on this branch |
 | [Plan ahead](PLAN-AHEAD.md) | Working draft for return standups, character details and host integrations |
+| [An office that maintains itself](docs/SELF-REVIEW.md) | A proposed pilot for research, human review and a replay of the project’s own improvements |
 | [Connecting a project](docs/CONNECT.md) | Hook setup, compatibility, retention and removal |
+| [Worktrees](docs/WORKTREES.md) | Check local edits across checkouts and find desks with shared work |
 | [3D terminal shortcuts](docs/RETURN.md) | Returning to a Windows Terminal window or tmux pane |
 | [3D desk notes](docs/STATUS.md) | Board seats, shared notes, reported checks and handoffs |
 | [Codex Desktop](docs/CODEX.md) | Recent chats, hook checks by worktree, shared usage and desktop shortcuts |

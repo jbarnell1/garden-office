@@ -5,14 +5,35 @@ import { check, esc, icon } from './studio-ui.js'
 const commands = [
   ['find', 'Find a desk', 'K', 'focus'],
   ['attention', 'Visit a waiting desk', 'N', 'messages-square'],
-  ['building', 'Switch between building and floor', 'B', 'layers'],
+  ['nextDesk', 'Next occupied desk', 'J', 'chevron-right'],
+  ['prevDesk', 'Previous occupied desk', 'K', 'chevron-left'],
+  ['building', 'Building or floor', 'B', 'layers'],
   ['prevFloor', 'Previous floor', '[', 'chevron-down'],
   ['nextFloor', 'Next floor', ']', 'chevron-up'],
+  ['worktreeOverview', 'Worktrees and Git status', 'W', 'git-branch'],
+  ['signals', 'Activity history', 'H', 'history'],
+  ['gather', 'Start or resume standup', 'G', 'messages-square'],
   ['quiet', 'Quiet view', 'Z', 'leaf'],
   ['light', 'Light and landscape', 'L', 'sunrise'],
   ['reset', 'Reset camera', '0', 'scan'],
   ['guide', 'Keyboard shortcuts', '?', 'keyboard'],
 ]
+
+// Seat numbers stay in floor order regardless of session timestamps or the
+// directory filter. Starting from an empty floor looks in the same direction.
+export function nearbyDesk(floors, level, current, direction) {
+  const people = floors.flatMap((f) => f.people)
+  const i = people.findIndex((p) => p && p.id === current)
+  const start =
+    i >= 0
+      ? i
+      : floors.slice(0, level + (direction < 0 ? 1 : 0)).reduce((count, f) => count + f.people.length, 0) -
+        (direction > 0 ? 1 : 0)
+  for (let offset = 1; offset <= people.length; offset++) {
+    const p = people[(start + direction * offset + people.length) % people.length]
+    if (p && p.id !== current) return p.id
+  }
+}
 
 export function shortcut(event) {
   if (
@@ -51,9 +72,67 @@ export function shortcutGuide({ mac, desktop, keys, available }) {
       `<button data-command="companion">${icon('panels-top-left')}<span>Companion view</span>${key(mac ? '⌘⇧M' : 'Ctrl + Shift + M')}</button>`,
     )
   return `<section id="shortcuts" data-enabled="${keys}">
-    <div class="shortcut-list">${rows.join('')}</div>
-    <p>With the room focused, use the arrow keys to orbit and <b>+</b> or <b>−</b> to zoom. Press <b>Esc</b> to go back.</p>
+    <div class="action-search">${icon('search')}<input type="search" autocomplete="off" spellcheck="false" placeholder="Find an action" aria-label="Find an action" aria-controls="shortcut-list"></div>
+    <div class="shortcut-list" id="shortcut-list"><div role="status" hidden></div>${rows.join('')}</div>
+    <p>Focus the room to orbit with the arrows or zoom with <b>+</b> and <b>−</b>. Use <b>Esc</b> to go back.</p>
     ${check('keys', 'Single-key shortcuts', keys)}
-    <small>Use ? to open this guide when shortcuts are on. You can always find it in Motion and display.</small>
+    <small>Reopen this guide in Motion and display.</small>
   </section>`
+}
+
+const synonyms = {
+  attention: 'approval question waiting permission',
+  worktreeOverview: 'checkout branch changes shared conflicts',
+  building: 'outside exterior',
+  gather: 'stand-up recap updates',
+  find: 'worker agent search',
+  light: 'landscape region weather season clock time',
+  quiet: 'hide controls',
+}
+
+export function matchesAction(id, text, query) {
+  const normalized = (text + ' ' + (synonyms[id] || '')).toLowerCase()
+  return query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => normalized.includes(word))
+}
+
+export function bindShortcuts(root) {
+  const field = root.querySelector('input[type=search]')
+  const list = root.querySelector('.shortcut-list')
+  const status = root.querySelector('[role=status]')
+  const buttons = [...list.querySelectorAll('button')]
+  const enabled = () => buttons.filter((b) => !b.hidden && !b.disabled)
+  function filter() {
+    for (const b of buttons) b.hidden = !matchesAction(b.dataset.command, b.textContent, field.value)
+    status.hidden = !field.value.trim() || enabled().length > 0
+    status.textContent = buttons.every((b) => b.hidden) ? 'No matching actions.' : 'Unavailable in this view.'
+    list.scrollTop = 0
+  }
+  field.oninput = filter
+  root.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.isComposing || e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) return
+    if (e.key === 'Escape' && field.value) {
+      e.preventDefault()
+      field.value = ''
+      filter()
+      field.focus()
+      return
+    }
+    if (e.target !== field && !list.contains(e.target)) return
+    const rows = enabled()
+    if (e.key === 'Enter' && e.target === field) {
+      e.preventDefault()
+      if (field.value.trim() && !e.repeat) rows[0]?.click()
+      return
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    e.preventDefault()
+    const targets = [field, ...rows]
+    const index = targets.indexOf(e.target)
+    targets[(index + (e.key === 'ArrowDown' ? 1 : -1) + targets.length) % targets.length].focus()
+  })
+  if (!window.matchMedia('(pointer: coarse)').matches) field.focus()
 }

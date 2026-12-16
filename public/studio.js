@@ -11,9 +11,10 @@ import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { claudeWatch, withClaude } from './claude.js'
 import { quietRequest, updateQuietBar } from './quiet.js'
-import { shortcut, shortcutGuide, waitingDesk } from './shortcuts.js'
+import { shortcut, shortcutGuide, bindShortcuts, nearbyDesk, waitingDesk } from './shortcuts.js'
 import { createCompanion } from './companion.js'
 import { readPostcard } from './postcards.js'
+import { assignDesks } from './desk-assignments.js'
 import { showChanges } from './changes.js'
 import { showWorktreeOverview } from './worktree-overview.js'
 import { followedPull, refreshPullWatch } from './pull.js'
@@ -735,7 +736,8 @@ function updatePanel() {
       secondary('updates', 'Desk notes', 'messages-square'),
     ]
     if (local && desktop && !disconnected) tools.push(secondary('codexChats', codexLabel(desktop), 'monitor'))
-    if (sessions.length) tools.push(secondary('desks', 'Assign desks', 'layers'))
+    if (sessions.length || worktrees.length > 1 || Object.keys(config().homes ?? {}).length)
+      tools.push(secondary('desks', 'Assign desks', 'layers'))
     if (canInspectGit({}))
       tools.push(
         secondary('worktreeOverview', worktrees.length > 1 ? 'Worktrees' : 'Git status', 'git-branch'),
@@ -1034,7 +1036,9 @@ async function readActivity() {
       directory.reset()
       if (
         modal.open &&
-        $('.codex-target,.codex-list,#changes,#tree-overview,#connections,#notes[data-board]')
+        $(
+          '.codex-target,.codex-list,#changes,#tree-overview,#desk-assignments,#connections,#notes[data-board]',
+        )
       )
         modal.close()
       followedPull.clear()
@@ -1165,7 +1169,8 @@ async function readActivity() {
       standup = null
       playing = false
       disconnected = true
-      if (modal.open && $('.codex-target,.codex-list,#changes,#tree-overview')) modal.close()
+      if (modal.open && $('.codex-target,.codex-list,#changes,#tree-overview,#desk-assignments'))
+        modal.close()
       connections = []
       pending = []
       rebuild(true)
@@ -1368,17 +1373,6 @@ function layout() {
       if (scene) environment()
     },
   })
-}
-function assignDesks() {
-  sheet(
-    'Assign desks',
-    `<p>Pin a recent session to keep it here, even after it finishes. Automatic seating frees desks after two idle minutes. Host seat numbers take priority over automatic placement.</p>${pair
-      .map((p, i) => {
-        const n = floor().base + i + 1
-        return `<label>Desk ${n} · ${zoneNames[floor().plan.zones[i]]}<select data-desk="${n}"><option value="">${config().reviewSeat === n ? 'Open for review' : 'Automatic'} ${p ? '· ' + esc(p.name) : ''}</option>${sessions.map((q) => `<option value="${esc(q.id)}" ${config().pins?.[n] === q.id ? 'selected' : ''}>${esc([q.name, q.ticket, q.worktreeLabel].filter(Boolean).join(' · '))} · ${hosts[q.host]} · ${q.seat ? '#' + q.seat : q.id.slice(0, 5)} · ${activity[observedType(q)]}</option>`).join('')}</select></label>`
-      })
-      .join('')}<button class="primary" data-act="pin">Save assignments</button>`,
-  )
 }
 function writableBoard(item) {
   return !item.worktree || worktrees.some((t) => t.id === item.worktree && t.current)
@@ -1867,21 +1861,20 @@ function handleAction(id) {
       break
     }
     case 'desks':
-      assignDesks()
+      assignDesks({
+        sheet,
+        floor,
+        office: () => office,
+        config,
+        sessions: () => sessions,
+        worktrees: () => worktrees,
+        observedType,
+        save: (settings) => {
+          modal.close()
+          sync(settings)
+        },
+      })
       break
-    case 'pin': {
-      const pins = { ...config().pins }
-      for (const s of $$('[data-desk]')) {
-        delete pins[s.dataset.desk]
-        if (s.value) {
-          for (const [n, id] of Object.entries(pins)) if (id === s.value) delete pins[n]
-          pins[s.dataset.desk] = s.value
-        }
-      }
-      modal.close()
-      sync({ ...config(), pins })
-      break
-    }
     case 'updates':
       showUpdates()
       break
@@ -2006,15 +1999,23 @@ function visitDesk(id, keyboard) {
   if (flight) flight.keyboard = keyboard
   else if (keyboard) $('#profile [data-act=dismiss]')?.focus({ preventScroll: true })
 }
+function cycleTarget(action) {
+  return nearbyDesk(office.floors, level, selectedId, action === 'prevDesk' ? -1 : 1)
+}
 function commandAvailable(action) {
   if (action === 'attention') return !!(local && !disconnected && story?.needs.length)
   if (['guide', 'quiet', 'light', 'companion'].includes(action)) return true
   if (standup || liveReplay || flight) return false
+  if (action === 'nextDesk' || action === 'prevDesk') return !!cycleTarget(action)
+  if (action === 'worktreeOverview') return canInspectGit({})
+  if (action === 'signals') return local
+  if (action === 'gather') return !disconnected && !$('#gather').disabled
   if (action === 'prevFloor' || action === 'nextFloor') return !overview && floorCount() > 1
   return ['building', 'find', 'reset'].includes(action)
 }
 function runCommand(action) {
   if (!commandAvailable(action)) return
+  invalidate()
   if (action === 'guide') {
     const mac = (window.gardenDesktop?.platform ?? navigator.platform).toLowerCase().match(/mac|darwin/)
     sheet(
@@ -2026,8 +2027,11 @@ function runCommand(action) {
         available: commandAvailable,
       }),
     )
+    bindShortcuts($('#shortcuts'))
     return
   }
+  if (action === 'nextDesk' || action === 'prevDesk') return visitRequest(cycleTarget(action))
+  if (action === 'gather') quietView(false, false)
   if (action === 'attention') return visitRequest(waitingDesk(story.needs, selectedId))
   if (action === 'light') return light()
   if (action === 'find') {
@@ -2045,7 +2049,7 @@ function runCommand(action) {
     return directory.find()
   }
   handleAction(action)
-  if (action !== 'quiet' && action !== 'companion') canvas.focus({ preventScroll: true })
+  if (!modal.open && !['quiet', 'companion', 'gather'].includes(action)) canvas.focus({ preventScroll: true })
 }
 function keyHints() {
   $('#shortcut-hint kbd').hidden = !options.keys

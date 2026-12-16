@@ -1,20 +1,47 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shortcut, shortcutGuide, waitingDesk } from '../public/shortcuts.js'
+import { shortcut, shortcutGuide, waitingDesk, nearbyDesk, matchesAction } from '../public/shortcuts.js'
 
 test('local commands do not consume edits or other keyboard actions', () => {
   assert.equal(shortcut({ key: '?', shiftKey: true }), 'guide')
-  assert.equal(shortcut({ key: 'K' }), undefined)
+  assert.equal(shortcut({ key: 'K' }), 'prevDesk')
+  assert.equal(shortcut({ key: 'k', metaKey: true }), undefined)
+  assert.equal(shortcut({ key: 'j' }), 'nextDesk')
+  assert.equal(shortcut({ key: 'g' }), 'gather')
+  assert.equal(shortcut({ key: 'w' }), 'worktreeOverview')
+  assert.equal(shortcut({ key: 'h' }), 'signals')
   assert.equal(shortcut({ key: 'N' }), 'attention')
   assert.equal(shortcut({ key: '[' }), 'prevFloor')
   assert.equal(shortcut({ key: ']' }), 'nextFloor')
-  for (const key of ['?', 'n', 'b', 'l', '0', '[', ']', 'z']) {
+  for (const key of ['?', 'n', 'j', 'k', 'g', 'h', 'w', 'b', 'l', '0', '[', ']', 'z']) {
     for (const prop of ['altKey', 'defaultPrevented', 'isComposing', 'repeat', 'metaKey', 'ctrlKey'])
       assert.equal(shortcut({ key, [prop]: true }), undefined)
     for (const tag of ['select', 'input', 'textarea', 'combobox', 'textbox', 'slider'])
       assert.equal(shortcut({ key, target: { matches: (value) => value.includes(tag) } }), undefined)
     assert.equal(shortcut({ key, target: { isContentEditable: true } }), undefined)
   }
+})
+
+test('J and K wrap by physical desk order and leave a single selection alone', () => {
+  const floors = [
+    { people: [null, { id: 'ivy' }, { id: 'may' }] },
+    { people: [null, null] },
+    { people: [{ id: 'theo' }, null] },
+  ]
+  assert.equal(nearbyDesk(floors, 0, null, 1), 'ivy')
+  assert.equal(nearbyDesk(floors, 0, null, -1), 'may')
+  assert.equal(nearbyDesk(floors, 1, 'gone', 1), 'theo')
+  assert.equal(nearbyDesk(floors, 1, null, -1), 'may')
+  assert.equal(nearbyDesk(floors, 2, 'theo', 1), 'ivy')
+  assert.equal(nearbyDesk(floors, 0, 'ivy', -1), 'theo')
+  assert.equal(nearbyDesk(floors.slice(1), 1, 'theo', -1), undefined)
+  assert.equal(nearbyDesk([], 0, null, 1), undefined)
+})
+
+test('action search uses plain words and discoverable alternatives', () => {
+  assert.ok(matchesAction('worktreeOverview', 'Worktrees and Git status', '   Shared  git '))
+  assert.ok(matchesAction('light', 'Light and landscape', 'Weather'))
+  assert.equal(matchesAction('building', 'Building', '*'), false)
 })
 
 test('N follows the sorted live requests by person, skipping stale cues and absent desks', () => {
