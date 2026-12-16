@@ -4,14 +4,18 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
-import { chromium } from 'playwright'
+import { chromium, firefox, webkit } from 'playwright'
 
 const { values } = parseArgs({
   options: {
     channel: { type: 'string' },
+    engine: { type: 'string', default: 'chromium' },
     published: { type: 'boolean' },
   },
 })
+const engines = { chromium, firefox, webkit }
+if (!Object.hasOwn(engines, values.engine) || (values.channel && values.engine !== 'chromium'))
+  throw new Error('Use --engine chromium, firefox or webkit. Only Chromium supports --channel.')
 const published = 'https://jbarnell1.github.io/garden-office/'
 const prefix = new URL(published).pathname
 const types = {
@@ -114,7 +118,13 @@ async function check(browser, url, touch) {
   try {
     await page.goto(url + '#morning')
     await wait('#catchup[data-visit]')
+    const audio = await page.evaluate(() => !!(window.AudioContext || window.webkitAudioContext))
     const key = (name) => page.keyboard.press(name)
+    // WebKit dispatches the dialog's cancel action asynchronously.
+    const closeSheet = async () => {
+      await key('Escape')
+      await page.waitForSelector('#sheet[open]', { state: 'detached' })
+    }
     await press('[data-act=worktreeOverview]')
     await wait('#tree-overview .tree-card')
     assert.equal(await page.locator('.tree-card').count(), 3)
@@ -125,7 +135,7 @@ async function check(browser, url, touch) {
     assert.match(await read(current), /in common with/)
     await press(current + ' [data-changes]')
     await wait('#changes .change-paper')
-    await key('Escape')
+    await closeSheet()
     await press('[data-act=worktreeOverview]')
     await press(current + ' summary')
     await press(current + ' [data-tree-visit]:has-text("Finn")')
@@ -144,22 +154,22 @@ async function check(browser, url, touch) {
     await page.fill(action, 'weather')
     await key('Enter')
     await wait('#forecast')
-    await key('Escape')
+    await closeSheet()
     await key('?')
     await page.uncheck('#keys')
-    await key('Escape')
+    await closeSheet()
     await key('z')
     assert.equal(await page.isVisible('#quiet-exit'), false)
     await press('#more')
     await press('#displayOptions [data-command=guide]')
     await page.check('#keys')
-    await key('Escape')
+    await closeSheet()
     await key('w')
     await wait('#tree-overview .tree-card')
-    await key('Escape')
+    await closeSheet()
     await key('h')
     await wait('#journal')
-    await key('Escape')
+    await closeSheet()
     await key('n')
     await wait('#profile h3')
     assert.equal(await read('#profile h3'), 'Finn')
@@ -197,7 +207,8 @@ async function check(browser, url, touch) {
     }
     await wait('#edit')
     await press('#light')
-    await press('[data-season=Winter]')
+    if (touch) await press('[data-season=Winter]')
+    else await page.locator('[data-season=Winter]').press('Enter')
     assert.equal(await page.getAttribute('[data-season=Winter]', 'aria-pressed'), 'true')
     if (!touch) assert.equal(await page.locator('[data-season=Winter]:focus').count(), 1)
     await press('[data-minute=gold]')
@@ -211,13 +222,18 @@ async function check(browser, url, touch) {
     assert.equal(await read('#soundTitle'), 'Wind in snow')
     assert.equal(await page.isVisible('#volume'), false)
     await press('#listen')
-    await wait('#volume')
-    await page.locator('#volume').press('ArrowRight')
-    assert.equal(await read('#soundLevel output'), '33%')
-    await press('[data-sky=rain]')
-    assert.equal(await read('#soundTitle'), 'Rain on glass')
-    assert.equal(await page.inputValue('#volume'), '33')
-    await press('#listen')
+    if (audio) {
+      await wait('#volume')
+      await page.locator('#volume').press('ArrowRight')
+      assert.equal(await read('#soundLevel output'), '33%')
+      await press('[data-sky=rain]')
+      assert.equal(await read('#soundTitle'), 'Rain on glass')
+      assert.equal(await page.inputValue('#volume'), '33')
+      await press('#listen')
+    } else {
+      await wait('#soundTitle:has-text("Audio unavailable")')
+      console.log('Web Audio unavailable. Verified silent fallback.')
+    }
     assert.equal(await page.isVisible('#volume'), false)
     await press('[data-sky=partly]')
     await press('[data-season=Spring]')
@@ -488,7 +504,7 @@ async function check(browser, url, touch) {
       if (step === 3) await wait('[data-act=follow]')
       if (step === 4) await wait('#catchup[data-visit]')
     }
-    if (!touch) await checkSound(page)
+    if (!touch && await page.evaluate(() => !!window.OfflineAudioContext)) await checkSound(page)
     const saved = () => page.evaluate(() => localStorage.getItem('atelier:canopy-public-demo'))
     const beforeLink = await saved()
     const publicURL = await page.evaluate(async () => (await import('./postcards.js')).postcards[1].link)
@@ -514,7 +530,7 @@ async function check(browser, url, touch) {
     await press('[data-spot=planter]')
     await wait('[data-piece=lanterns][aria-pressed=true]')
     await press('[data-back]')
-    await key('Escape')
+    await closeSheet()
     await wait('#stage #scene')
     assert.equal(await saved(), beforeLink)
     await page.keyboard.press('z')
@@ -580,7 +596,7 @@ async function check(browser, url, touch) {
     await press('.inside-story [data-act=worktreeOverview]')
     await wait('#tree-overview .tree-card')
     assert.match(await read('#tree-overview'), /2 shared/)
-    await key('Escape')
+    await closeSheet()
     assert.equal(await page.isVisible('.inside-story'), false)
     assert.equal(await saved(), beforeLink)
     assert.deepEqual(issues, [])
@@ -595,7 +611,7 @@ async function check(browser, url, touch) {
 const site = values.published ? { url: published } : await preview()
 let browser
 try {
-  browser = await chromium.launch({ channel: values.channel, headless: true })
+  browser = await engines[values.engine].launch({ channel: values.channel, headless: true })
   for (const touch of [false, true]) await check(browser, site.url, touch)
 } finally {
   await browser?.close()
