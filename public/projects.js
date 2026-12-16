@@ -1,4 +1,5 @@
 import { esc, icon } from './studio-ui.js'
+import { chapterFor } from './inside.js'
 
 // Only fixed demo routes are navigable. Native project keys are ephemeral and
 // are never put into a URL, browser history or storage.
@@ -31,6 +32,7 @@ const tours = [
 ]
 const photos = ['studio', 'dawn', 'coast', 'visit', 'inside']
 export function demoOffices(hash) {
+  if (chapterFor(hash)) hash = '#inside'
   const selected = tours.find((t) => t.key === hash) ?? tours[0]
   return tours.map((t) => ({ ...t, active: t === selected }))
 }

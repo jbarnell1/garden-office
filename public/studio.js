@@ -11,7 +11,7 @@ import { bindProjects, readerShortcut } from './projects.js'
 import { campusView } from './campus-view.js'
 import { firstDay } from './first-day.js'
 import { furnishingEditor } from './decor-editor.js'
-import { behindTheBuild } from './inside.js'
+import { behindTheBuild, chapterFor, chapterShelf } from './inside.js'
 import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { claudeWatch, withClaude } from './claude.js'
@@ -1232,7 +1232,7 @@ function advance() {
 }
 function tour(highlights = false, inside = false) {
   const rows = inside
-    ? behindTheBuild(office)
+    ? behindTheBuild(office, location.hash)
     : highlights
       ? (savedTour?.rows ?? story.moments)
       : recap(office, updates, !local, board)
@@ -1846,6 +1846,31 @@ function handleAction(id) {
       updatePanel()
       break
     }
+    case 'chapters':
+      if (!standup?.inside) return
+      standup.paused = true
+      updatePanel()
+      sheet('Behind the build', chapterShelf(standup.rows[0].chapter))
+      $('#chapters').onclick = (e) => {
+        const hash = e.target.closest('[data-chapter]')?.dataset.chapter
+        if (!standup?.inside || !chapterFor(hash)) return
+        window.history.replaceState(null, '', hash)
+        modal.close()
+        standup.rows = behindTheBuild(office, hash)
+        standup.index = -1
+        advance()
+        $('#observations [data-act=chapters]')?.focus({ preventScroll: true })
+      }
+      break
+    case 'tryPortrait': {
+      if (!standup?.inside) return
+      const id = standup.rows[standup.index].personId
+      resume()
+      if (selectedId !== id) enter(id, true)
+      $('#profile [data-act=portrait]')?.focus({ preventScroll: true })
+      handleAction('portrait')
+      break
+    }
     case 'tryShortcuts':
     case 'tryLandscape':
       if (!standup?.inside) return
@@ -2456,7 +2481,13 @@ async function start() {
   const card = project.hosted && readPostcard(location.hash)
   if (project.hosted) {
     window.addEventListener('hashchange', () => {
-      if (postcardView || readPostcard(location.hash) || ['#campus', '#portrait'].includes(location.hash))
+      if (
+        postcardView ||
+        project.inside ||
+        chapterFor(location.hash) ||
+        readPostcard(location.hash) ||
+        ['#campus', '#portrait'].includes(location.hash)
+      )
         location.reload()
     })
   }

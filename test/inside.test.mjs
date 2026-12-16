@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createDemo } from '../scripts/pages-api.mjs'
-import { behindTheBuild } from '../public/inside.js'
+import { behindTheBuild, chapterFor, chapterHash, chapterShelf } from '../public/inside.js'
 import { roster } from '../public/roster.js'
 import { createTour, nextMoment, standupMarkup } from '../public/standup.js'
 import { buildOffice } from '../public/work.js'
@@ -68,6 +68,45 @@ test('the final observation agrees with both the staged worktree overview and pa
   assert.match(rows.at(-1).text, /two changed paths.*no conflicts/)
   office.occupied.delete(2)
   assert.deepEqual(behindTheBuild(office), [])
+})
+
+test('each checked-in story leads to a working action and its own public commit', async () => {
+  const { office, locate } = await replay()
+  const revisions = new Set()
+  for (const [hash, action] of [
+    ['#inside', 'worktreeOverview'],
+    ['#inside=portrait', 'tryPortrait'],
+    ['#inside=landscape', 'tryLandscape'],
+    ['#inside=shortcuts', 'tryShortcuts'],
+  ]) {
+    const chapter = chapterFor(hash)
+    assert.equal(chapterHash(chapter), hash)
+    const shelf = chapterShelf(chapter.try)
+    assert.equal(shelf.match(/aria-current="true"/g).length, 1)
+    assert.ok(shelf.includes(chapter.title))
+    const tour = createTour(behindTheBuild(office, hash), { inside: true })
+    assert.equal(tour.rows.length, 3)
+    assert.deepEqual(
+      tour.rows.map((r) => r.text),
+      [chapter.question, chapter.approach, chapter.result],
+    )
+    assert.ok(tour.rows.every((r) => r.text.length <= 110))
+    for (const _ of tour.rows) nextMoment(tour, locate, 0, false)
+    const final = standupMarkup(tour, { motion: false })
+    assert.ok(final.includes('data-act="' + action + '"'))
+    assert.ok(final.includes('/commit/' + chapter.revision))
+    revisions.add(chapter.revision)
+  }
+  assert.equal(revisions.size, 4)
+  for (const hash of [
+    '#inside=unknown',
+    '#inside=__proto__',
+    '#inside=portrait?project=real',
+    '#inside=https://example.com',
+  ]) {
+    assert.equal(chapterFor(hash), undefined)
+    assert.deepEqual(behindTheBuild(office, hash), [])
+  }
 })
 
 test('the replay shares desk navigation, clearly labels the staging and holds the last stop', async () => {

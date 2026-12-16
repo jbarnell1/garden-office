@@ -51,7 +51,7 @@ Run it locally alongside Claude Code, Codex or the Copilot preview. Optional hoo
 
 **[Try your first visit](https://jbarnell1.github.io/garden-office/#firstday)** with no installation or account. Follow the amber request upstairs and check a fictional pull request in four steps. Use the menu beside **Garden Office** to explore freely, try a morning return or follow a review in the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour). The [illustrated demo](https://jbarnell1.github.io/garden-office/classic.html) works without WebGL 2.
 
-**[Go behind the build](https://jbarnell1.github.io/garden-office/#inside)** to see how a real Garden Office feature works. Three fictional workers trace an overlap across checkouts. Choose **Try it yourself** to compare those worktrees. You can also [rehearse a reviewed change offline](docs/REHEARSAL.md).
+**[Go behind the build](https://jbarnell1.github.io/garden-office/#inside)** to follow a real change through three fictional desks. Choose **Try it yourself** to compare overlapping worktrees. Open the story menu to see [how portraits stay private](https://jbarnell1.github.io/garden-office/#inside=portrait). You can also [rehearse a reviewed change offline](docs/REHEARSAL.md).
 
 Choose **Reading break**, turn on **Follow the scene** and look for [Marmalade](docs/GUIDE.md), the tabby asleep on the window seat. Tap the leaf beside the zoom controls or press **Z** to fill the window with the garden. An amber button still lets you know if someone needs you. Press **Esc** to bring the controls back.
 

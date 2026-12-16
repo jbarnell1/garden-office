@@ -1,3 +1,39 @@
+.inside-story button[data-act='chapters'] {
+  width: auto;
+  white-space: nowrap;
+  display: inline-flex;
+  min-height: 32px;
+  padding: 0 4px;
+  margin-left: -4px;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  border-radius: 8px;
+  gap: 3px;
+  vertical-align: middle;
+}
+#chapters button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  border-radius: 14px;
+}
+#chapters [aria-current='true'] {
+  background: #ecf1e6;
+  color: var(--green);
+}
+#chapters b,
+#chapters small {
+  display: block;
+  line-height: 1.4;
+}
+#chapters small {
+  color: var(--quiet);
+  font-size: 13px;
+  margin-top: 3px;
+}
 .inside-story .inside-trail {
   display: flex;
   gap: 4px;

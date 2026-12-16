@@ -47,11 +47,12 @@ export async function assembleSite(tracked) {
     'api.js',
     api +
       `
+import { chapterFor } from './inside.js'
 let plans
 export const request=await createDemo(async size=>{
   plans??=fetch('./plans.json').then(r=>r.json())
   return (await plans)[size]
-},['#tour','#morning','#firstday'].includes(location.hash),['#morning','#firstday'].includes(location.hash),location.hash==='#inside')
+},['#tour','#morning','#firstday'].includes(location.hash),['#morning','#firstday'].includes(location.hash),!!chapterFor(location.hash))
 `,
   )
   const sizes = ['auto', ...Array.from({ length: 50 }, (_, i) => i + 1)]
