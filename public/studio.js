@@ -20,7 +20,8 @@ import { profile, relatedDesks } from './profile.js'
 import { buildOffice, transitions, recap, combine, exchange, validLink } from './work.js'
 import { rideSeconds, zoneNames } from './architect.js'
 import { esc, icon, secondary, range, display } from './studio-ui.js'
-import { bindPeek, usageText } from './peek.js'
+import { helperEvidence } from './helpers.js'
+import { bindPeek, peekLinks, usageText } from './peek.js'
 import { returnWindow, watchAbsence } from './arrival.js'
 import { historyPanel } from './history-search.js'
 import { createChimes, chimeFor } from './chimes.js'
@@ -216,6 +217,28 @@ function canInspectGit(p) {
     (!p.worktree || worktrees.some((t) => t.id === p.worktree && !t.missing))
   )
 }
+// Preserve a disclosure and keyboard target through a live update. Never
+// carry them to the next person, even if that person inherited the desk.
+function refreshProfile(panel, input) {
+  const same = panel.dataset.session === input.p.id
+  const expanded = same && panel.querySelector('.family details')?.open
+  const focus = same && panel.contains(document.activeElement) ? document.activeElement : null
+  const scroll = $('aside').scrollTop
+  panel.dataset.session = input.p.id
+  panel.innerHTML = profile(input)
+  const details = panel.querySelector('.family details')
+  if (expanded && details) details.open = true
+  if (focus) {
+    const match = [...panel.querySelectorAll('button, summary')].find(
+      (b) =>
+        b.tagName === focus.tagName &&
+        Object.entries(focus.dataset).every(([key, id]) => b.dataset[key] === id),
+    )
+    const next = match ?? details?.querySelector('summary') ?? panel.querySelector('[data-act=dismiss]')
+    next?.focus({ preventScroll: true })
+  }
+  if (same) $('aside').scrollTop = scroll
+}
 function showContext() {
   const selected = locate(selectedId)
   const panel = $('#profile')
@@ -228,13 +251,15 @@ function showContext() {
   if (selected || overview) for (const node of $$('#stories,#observations,#gather')) node.hidden = true
   if (selected) {
     const { p, index, seat } = selected
-    panel.innerHTML = profile({
+    refreshProfile(panel, {
       p,
       index,
       seat,
       level,
       zone: floor().plan.zones[index],
       portrait: engine.portraits[index],
+      portraits: engine.castPortraits,
+      sessions,
       office,
       local,
       updates,
@@ -249,6 +274,7 @@ function showContext() {
       usage: !disconnected && local && usageText(usageFor(p), Date.now()),
     })
   } else {
+    delete panel.dataset.session
     panel.replaceChildren()
     label('#returnStatus', '')
   }
@@ -885,6 +911,15 @@ async function readActivity() {
   try {
     const [feed, links] = await Promise.all([api('activity'), local ? api('return').catch(() => null) : null])
     if (feed.simulation) {
+      // Each replay begins downstairs with the lead, even when a morning
+      // visit or the last guided step ended at the upstairs developer.
+      if (local && feed.simulation.index === 0 && $('#simulation').dataset.step !== '0') {
+        level = 0
+        liveReplay = standup = selectedId = null
+        pending = []
+        connections = []
+        camera(-1)
+      }
       simCard(feed.simulation)
       arrival = { awaySince: feed.awaySince, morning: !!feed.awaySince }
     }
@@ -1817,13 +1852,25 @@ function bind() {
         local,
         disconnected,
         zone,
-        links: overview ? relatedDesks({ p: m.p, office, zone, local, disconnected }) : [],
+        links: peekLinks(relatedDesks({ p: m.p, office, zone, local, disconnected }), office, overview),
         stage: local && story?.stages.get(m.p.id),
         metrics: local && usageFor(m.p),
         portrait: engine.castPortraits[floor(m.level).plan.looks[m.index]],
       }
     },
     open: visitDesk,
+  })
+  // On a phone the summary may be on the bottom edge. Reveal the first
+  // helpers on a deliberate expansion, never on a live refresh.
+  $('#profile').addEventListener('click', (event) => {
+    const summary = event.target.closest('.family summary')
+    if (!summary) return
+    const details = summary.parentElement
+    requestAnimationFrame(() => {
+      if (!details.isConnected || !details.open) return
+      const rows = details.querySelectorAll('button')
+      rows[Math.min(1, rows.length - 1)]?.scrollIntoView({ block: 'nearest' })
+    })
   })
   document.addEventListener('click', (e) => {
     if ((options.requests || options.stops) && !project.simulation) chimes.unlock()
@@ -1845,6 +1892,10 @@ function bind() {
     if (button.id === 'local' || button.id === 'example') source(button.id === 'local')
     if (data.person) inspect(+data.person)
     if (data.peer) visitDesk(data.peer, !e.detail)
+    if (data.helperLog && local && !disconnected) {
+      const ids = helperEvidence(historyLog, locate(selectedId)?.p, data.helperLog)
+      if (ids.length) showJournal('all', false, ids)
+    }
     if (data.view) showJournal(data.view, false, sourceIds)
     if (data.mark) markSeen(shownEvidence)
     if (data.chat && local && project.codex) {

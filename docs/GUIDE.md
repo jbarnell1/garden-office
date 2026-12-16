@@ -85,6 +85,16 @@ In **Building**, hover a window, focus a directory entry or tap a name. The sele
 
 ![Ivy’s preview links to Finn upstairs without hiding his open request](screenshots/linked-desks.webp)
 
+### Visit a helper
+
+In the [guided demo](https://jbarnell1.github.io/garden-office/#tour), choose **Start a review**. Open Ivy’s profile and expand **1 helper**. Select Elias to see what he’s doing. **Parent · Ivy** brings you back. Close the profile and choose **Finish the review**. Ivy’s **2 recent helpers** now lead to their separate histories.
+
+![Ivy’s helper list with Elias reading at the next desk](screenshots/helpers.webp)
+
+In a local office, look for a helper portrait just below the lead’s activity. Expand the list to see each seated helper’s task, floor and desk. Requests come first. Hover or focus a name for a shortcut. The last three helpers with a recorded end can open their own retained signals, even if their work happened between refreshes. An end signal says the session stopped. It does not establish that a task succeeded.
+
+Only host signals with an explicit parent can make this connection. If your host reports separate conversations with no parent, use **Building → Worktrees** to find people in the same checkout. Approvals and messages stay in the host.
+
 ### Find a desk
 
 In **Building**, switch **Floors** to **Worktrees** when you have linked checkouts. Select a worktree to light its windows across floors. Select it again to clear. The directory changes order while everyone keeps their desk. An amber request stays visible even outside the selected group.

@@ -1,4 +1,6 @@
+import { validPortrait } from './studio-ui.js'
 import { profileFacts, timeText } from './profile.js'
+import { familyMembers, isHelper } from './helpers.js'
 import { isActive } from './architect.js'
 
 const join = (...parts) => parts.filter(Boolean).join(' · ')
@@ -38,6 +40,22 @@ export function usageText(metrics, now) {
 
 // Only use the occupant's observed identity. Two desks on different floors may
 // share a worktree, while two labels with the same name may be unrelated.
+export function peekLinks(rows, office, overview) {
+  const family = familyMembers(rows, office).map(({ id, name, floor, seat, relationship, state }) => ({
+    id,
+    name,
+    floor,
+    seat,
+    relationship,
+    state,
+  }))
+  if (!overview) return family.slice(0, 1)
+  return [
+    ...family,
+    ...rows.filter((q) => q.relationship === 'Same worktree' || q.relationship === 'Handoff'),
+  ]
+}
+
 export function peekFacts(input, now = Date.now()) {
   const { p, local, stage, office, disconnected, metrics } = input
   const { host, model, state, timeline } = profileFacts(input)
@@ -67,7 +85,7 @@ export function peekFacts(input, now = Date.now()) {
 
   const peers = Array.from(office.occupied.values()).filter((q) => isActive(q, now))
   const shared = peers.filter((q) => q.worktree === p.worktree).length
-  const helpers = peers.filter((q) => q.parent === p.id).length
+  const helpers = peers.filter((q) => isHelper(p, q)).length
   facts.team = join(
     p.worktreeLabel === 'Current' ? 'Current worktree' : p.worktreeLabel || (shared > 1 && 'This checkout'),
     shared > 1 && shared + ' agents',
@@ -174,7 +192,7 @@ function makeCard() {
       const data = peekFacts(input)
       name.textContent = data.name
       source.textContent = data.source
-      face.hidden = !/^data:image\/(?:png|webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(input.portrait)
+      face.hidden = !validPortrait(input.portrait)
       if (!face.hidden && face.src !== input.portrait) face.src = input.portrait
       state.textContent = data.state
       age.textContent = data.age || ''
@@ -193,8 +211,15 @@ function makeCard() {
           const button = node('button', related)
           button.dataset.desk = row.id
           button.ariaLabel =
-            'Visit ' + row.name + ' · ' + row.relationship + ' · Floor ' + row.floor + ' · Desk ' + row.seat
-          node('span', button, '', row.relationship + ' · ' + row.name)
+            'Visit ' +
+            row.name +
+            ' · ' +
+            join(row.relationship, row.state) +
+            ' · Floor ' +
+            row.floor +
+            ' · Desk ' +
+            row.seat
+          node('span', button, '', join(row.relationship, row.name, row.state))
           node('small', button, '', 'F' + row.floor + ' ›')
         }
       }

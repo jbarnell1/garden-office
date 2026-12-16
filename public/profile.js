@@ -1,6 +1,7 @@
+import { familyPanel, familyRole } from './helpers.js'
 import { officeSeats, seatNotes } from './board.js'
 import { eventLabel } from './journal.js'
-import { esc, icon } from './studio-ui.js'
+import { esc, icon, validPortrait } from './studio-ui.js'
 import { stageLabel } from './review-stages.js'
 import { activity, hosts } from './core.js'
 import { zoneNames } from './architect.js'
@@ -94,10 +95,11 @@ export function relatedDesks({ p, office, zone, local, disconnected }) {
     for (const [i, q] of room.people.entries()) {
       if (!q?.id || q.id === p.id) continue
       const row = { id: q.id, name: q.name, floor: level + 1, seat: room.base + i + 1 }
+      const relationship = familyRole(p, q)
       if (story) {
         if (room.plan.zones[i] === story[1]) return [{ ...row, relationship: 'Handoff' }]
-      } else if (q.id === p.parent || q.parent === p.id) {
-        family.push({ ...row, relationship: q.id === p.parent ? 'Parent' : 'Subagent' })
+      } else if (relationship) {
+        if (q.type !== 'end' && p.type !== 'end') family.push({ ...row, relationship })
       } else if (p.worktree && q.worktree === p.worktree) {
         shared.push({ ...row, relationship: 'Same worktree' })
       }
@@ -106,12 +108,14 @@ export function relatedDesks({ p, office, zone, local, disconnected }) {
   return [...family, ...shared.slice(0, Math.max(0, 4 - family.length))]
 }
 
-function links(input) {
-  const peers = relatedDesks(input).map(
-    (q) => `<button data-peer="${esc(q.id)}">
-        ${icon(input.local ? 'git-fork' : 'users-round')}<span>${q.relationship} · <b>${esc(q.name)}</b></span>
+function links(rows, local) {
+  const peers = rows
+    .filter((q) => q.relationship === 'Same worktree' || q.relationship === 'Handoff')
+    .map(
+      (q) => `<button data-peer="${esc(q.id)}">
+        ${icon(local ? 'git-fork' : 'users-round')}<span>${q.relationship} · <b>${esc(q.name)}</b></span>
         <small>Floor ${pad(q.floor)} · Desk ${pad(q.seat)}</small>${icon('chevron-right', 14)}</button>`,
-  )
+    )
   return peers.length ? `<div class="p-links">${peers.join('')}</div>` : ''
 }
 
@@ -173,6 +177,8 @@ export function profile({
   seat,
   zone,
   portrait,
+  portraits,
+  sessions,
   office,
   local,
   updates = [],
@@ -198,9 +204,12 @@ export function profile({
     disconnected,
   })
   const role = story ? story[0] : p.role && !/^Seat \d+$/.test(p.role) ? p.role : 'Session'
-  const face = /^data:image\/(?:png|webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(portrait)
+  const face = validPortrait(portrait)
     ? `<img alt="" width="66" height="66" src="${portrait}">`
     : icon('user-round', 30)
+  const rows = relatedDesks({ p, office, zone, local, disconnected })
+  const family =
+    local && !disconnected ? familyPanel(rows, { p, office, portraits, sessions, now }, stamp) : ''
   const tree = [p.ticket, p.worktreeLabel].filter(Boolean).join(' · ')
   const changes = local && canInspectGit && !disconnected
   const hostAction = local
@@ -227,13 +236,14 @@ export function profile({
     ${local && usage ? '<div class="p-hint">' + esc(usage) + '</div>' : ''}
     ${hostAction}
     </section>
+    ${family}
     ${
       timeline.length
         ? `<h2>${story ? 'In this example' : 'Latest signals'}</h2>
     <ol class="p-trail">${timeline.map(({ title, at }) => `<li><span>${esc(title || 'Activity')}</span>${stamp(at, now, true)}</li>`).join('')}</ol>`
         : ''
     }
-    ${links({ p, office, zone, local, disconnected })}
+    ${links(rows, local)}
     ${local && p.worker ? '<button class="secondary" data-act="worker">' + icon('user-round', 15) + ' Edit character</button>' : ''}
     ${story ? `<div class="p-paper"><h2>${icon('pin', 13)} Sample note</h2>${esc(story[5])}</div>` : deskNotes(p, updates, desk, now, writable, board ?? officeSeats(office))}
     </div>`

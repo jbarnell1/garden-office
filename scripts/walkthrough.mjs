@@ -14,7 +14,7 @@ export async function walkthrough({ lead, coder, note, reset }) {
     ],
     [
       'Finish the review',
-      'A reviewer joins the lead. Give them a moment to meet or continue right away.',
+      'A reviewer joins the lead. Open the lead’s profile and expand the helper list to visit the reviewer.',
       async () => {
         await lead('SubagentStart', undefined, 'review')
         await lead('PreToolUse', 'Read', 'review')
@@ -22,7 +22,7 @@ export async function walkthrough({ lead, coder, note, reset }) {
     ],
     [
       'Send a handoff',
-      'A second check finished in a flash. Find both helpers in History.',
+      'A second check finished in a flash. Open the lead’s recent helpers to see both histories.',
       async () => {
         await lead('SubagentStop', undefined, 'review')
         await lead('SubagentStart', undefined, 'tests')

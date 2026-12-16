@@ -1,5 +1,5 @@
 import { chatKey } from './codex-link.js'
-import { esc, icon } from './studio-ui.js'
+import { esc, icon, validPortrait } from './studio-ui.js'
 import { timeText } from './profile.js'
 import { request } from './api.js'
 
@@ -15,10 +15,9 @@ function timestamp(at) {
 function renderRow({ thread: t, spot, number }, demo, now) {
   const name = t.label || spot?.p.name || 'Chat ' + number
   const key = esc(chatKey(t))
-  const portrait =
-    spot?.portrait && /^data:image\/(?:png|webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(spot.portrait)
-      ? `<img width="36" height="36" class="portrait" alt="" src="${spot.portrait}">`
-      : ''
+  const portrait = validPortrait(spot?.portrait)
+    ? `<img width="36" height="36" class="portrait" alt="" src="${spot.portrait}">`
+    : ''
   const action = (t.label ? 'Edit local label for ' : 'Label and save ') + name
   const badge = `<button class="chat-heart${t.label ? ' saved' : ''}" data-label-chat="${key}" aria-label="${esc(action)}" title="${esc(action)}">${portrait}${icon('heart', 16)}</button>`
   const time = timestamp(t.at)

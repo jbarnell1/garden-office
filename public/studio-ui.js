@@ -2,6 +2,8 @@ import { timeLabel } from './core.js'
 import icons from './icons.js'
 
 export const esc = (s) => String(s).replace(/[<>&"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
+export const validPortrait = (src) =>
+  typeof src === 'string' && /^data:image\/(?:png|webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(src)
 export const icon = (id, n = 17) =>
   `<svg width="${n}" height="${n}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">${icons[id] || ''}</svg>`
 export const secondary = (id, title, symbol = '') =>

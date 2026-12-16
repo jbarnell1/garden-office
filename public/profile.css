@@ -165,6 +165,92 @@
 #profile time {
   margin-left: auto;
 }
+#profile .family {
+  margin: 0 0 12px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--tint) 55%, white);
+}
+#profile .family summary,
+#profile .family-seat {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--green);
+  border-radius: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+#profile .family summary::-webkit-details-marker {
+  display: none;
+}
+#profile .family summary:hover,
+#profile .family-seat:hover {
+  background: var(--tint);
+}
+#profile .family-seat + .family-seat {
+  border-top: 1px solid var(--line);
+}
+#profile .family img {
+  flex: none;
+  border-radius: 50%;
+  background: var(--white);
+  border: 1px solid white;
+}
+#profile .family-faces {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+#profile .family-faces img {
+  width: 26px;
+  height: 26px;
+}
+#profile .family-faces img + img {
+  margin-left: -10px;
+}
+#profile .family summary small,
+#profile .family-seat > svg:last-child {
+  margin-left: auto;
+}
+#profile .family summary small {
+  text-align: right;
+}
+#profile .family small {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+#profile .family summary > svg:last-child {
+  flex: none;
+}
+#profile .family details[open] summary > svg:last-child {
+  transform: rotate(180deg);
+}
+#profile .family-seat > span {
+  display: grid;
+  gap: 2px;
+}
+#profile .family-location {
+  white-space: nowrap;
+}
+#profile .family-seat {
+  scroll-margin-bottom: 12px;
+}
+#profile .family .needs,
+#profile .family .needs small {
+  color: #894720;
+}
+#profile .family-seat.past {
+  color: var(--muted);
+}
+#profile .family-seat.past > svg:first-child {
+  margin-inline: 8px;
+}
 #profile .p-links button {
   width: 100%;
   justify-content: start;

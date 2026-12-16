@@ -223,6 +223,32 @@ async function check(browser, url, touch) {
     for (let step = 0; step <= 6; step++) {
       await press('#simulation [data-act=step]')
       await wait('#simulation[data-step="' + step + '"]')
+      if (step === 1 || step === 2) {
+        const lead = '#people [data-person="0"]'
+        if (touch) await press(lead)
+        else await page.hover(lead)
+        if (step === 1) {
+          await wait('.peek-related button')
+          assert.match(await read('#peek'), /Subagent · Elias · Reading/)
+        }
+        await press('.peek-visit')
+        await press('.family summary')
+        if (step === 1) {
+          await wait('.family [data-peer]')
+          await press('.family [data-peer]')
+          assert.equal(await read('#profile h3'), 'Elias')
+          assert.match(await read('.family'), /Parent · Ivy/)
+          await press('.family [data-peer]')
+          assert.equal(await read('#profile h3'), 'Ivy')
+        } else {
+          assert.equal(await page.locator('.family [data-helper-log]').count(), 2)
+          await press('.family [data-helper-log]')
+          await wait('#journal')
+          assert.match(await read('#journal'), /Subagent finished/)
+          await press('.modalHead button')
+        }
+        await press('#profile [data-act=dismiss]')
+      }
       if (step === 3) await wait('[data-act=follow]')
       if (step === 4) await wait('#catchup[data-visit]')
     }

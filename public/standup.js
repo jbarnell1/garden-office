@@ -1,4 +1,4 @@
-import { esc, icon } from './studio-ui.js'
+import { esc, icon, validPortrait } from './studio-ui.js'
 import { stamp } from './profile.js'
 
 // Only the story is frozen. The office continues to receive new signals.
@@ -29,7 +29,7 @@ export function nextMoment(tour, locate, level, motion) {
 export function standupMarkup(tour, { reviewed, motion, offline, now, canVisit, saving, partial, portrait }) {
   const row = tour.rows[tour.index]
   const name = row.name || 'Desk ' + row.seat
-  const face = /^data:image\/(?:png|webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(portrait)
+  const face = validPortrait(portrait)
     ? `<img src="${portrait}" alt="" class="portrait" width="36" height="36">`
     : ''
   const done = row.ids?.every((id) => reviewed.ids.includes(id))
