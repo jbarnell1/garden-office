@@ -6,7 +6,9 @@ Open the [window-seat demo](https://jbarnell1.github.io/garden-office/#conversat
 
 To give a parallel writer a clean folder, open **Review tracked changes → Prepare a separate worktree**. Git 2.36 or newer and an eligible local branch are required. The picker reads up to 200 eligible local branch names and commit IDs. Choose a base and a short name, then check the branch, destination and exact request. A changed branch list requires a fresh preview.
 
-The worker receives a request for one new checkout at that commit. Uncommitted changes stay behind. Your provider decides what it can do. Verify the resulting branch and path, then [connect that folder](CONNECT.md#one-office-for-linked-git-worktrees) and choose it when opening the next conversation. Existing workers stay in their original folders.
+The worker receives a request for one new checkout at that commit. Uncommitted changes stay behind. Your provider decides what it can do. Reopen or refresh the review table after the worker responds. **Verified** means Git shows one new linked worktree with the requested folder name and branch at the exact commit you approved. The office rechecks the source checkout, registry and links in both directions. It cannot tell who created the folder or certify its working files. If the check is inconclusive, inspect Git before repeating a request. A second registration or a moved branch can prevent confirmation.
+
+Check the full path, then [connect that folder](CONNECT.md#one-office-for-linked-git-worktrees) and choose it when opening the next conversation. Existing workers stay in their original folders.
 
 ## Check a real change
 

@@ -63,6 +63,13 @@ async function agent(mode, sessionId) {
         assert.deepEqual(params.prompt[1], { type: 'image', data: 'eA==', mimeType: 'image/png' })
       update('agent_message_chunk', 'Other session', 'foreign')
       update('agent_thought_chunk', 'Private')
+      if (mode === 'policy' || mode === 'ordinary') {
+        message('Err')
+        message('or: You are not authorized to use this Copilot feature')
+        if (mode === 'policy') message(', an organization policy is required. (Request ID: sample-only)')
+        reply({ stopReason: 'end_turn' })
+        continue
+      }
       message('Working')
       update('tool_call', 'checking')
       const toolCall = {
@@ -176,3 +183,24 @@ for (const mode of ['unsupported', 'wrong']) {
     assert.deepEqual(f.events, [])
   })
 }
+
+test('a policy denial in ACP text cannot complete a handoff or leak a request ID', async (t) => {
+  const f = await fixture(t, 'policy')
+  const h = await f.open()
+  await h.send('Please check')
+  const error = await f.wait('error')
+  assert.equal(error.reason, 'copilotPolicy')
+  assert.match(error.text, /administrator/)
+  assert.ok(!f.events.some((e) => e.type === 'done' || e.type === 'text'))
+  assert.doesNotMatch(JSON.stringify(f.events), /sample-only/)
+})
+
+test('similar text without a policy notice stays visible and is emitted once', async (t) => {
+  const f = await fixture(t, 'ordinary')
+  const h = await f.open()
+  await h.send('Please check')
+  const done = await f.wait('done')
+  const parts = f.events.filter((e) => e.type === 'text')
+  assert.equal(parts.length, 1)
+  assert.equal(done.teamText, parts[0].text)
+})

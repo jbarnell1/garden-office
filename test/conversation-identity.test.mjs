@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { digest } from '../observer/events.mjs'
 import { filterPrefs } from '../lib/preferences.mjs'
-import { overview } from '../lib/conversation-state.mjs'
+import { hostEvent, overview } from '../lib/conversation-state.mjs'
 import { conversationKey } from '../lib/conversation-history.mjs'
 import { applyPresence } from '../public/desk-chat.js'
 import { decisionLabel, providerChoices, providerName, waitingConversations } from '../public/desk-choice.js'
@@ -240,4 +240,24 @@ test('custom faces outrank generic faces and resolve same-floor conflicts consis
     assert.equal(new Set(looks.map(faceOf)).size, 4)
   }
   assert.equal(floor([b], first).floors[0].plan.looks[1], dressedLook(4, 'Mulberry'))
+})
+
+test('only a finished text reply from this visit is eligible for standup', () => {
+  const chat = { ...row('desk'), turn: 'old', length: 0, messages: [], prompts: new Map(), resume: true }
+  hostEvent(chat, { type: 'history', messages: [{ type: 'text', text: 'Previous visit' }] })
+  assert.equal(overview(chat).hasReply, undefined)
+  for (const outcome of ['success', 'empty', 'interrupted', 'error', 'no final']) {
+    chat.turn = outcome
+    chat.state = 'working'
+    chat.messages = [{ type: 'user', text: 'Hello' }]
+    if (outcome === 'interrupted') chat.interruptedTurn = chat.turn
+    if (outcome !== 'empty') hostEvent(chat, { type: 'text', text: 'Private' })
+    assert.equal(overview(chat).hasReply, undefined)
+    hostEvent(chat, {
+      type: outcome === 'error' ? 'error' : 'done',
+      ...(outcome === 'no final' && { teamText: '' }),
+    })
+    assert.equal(overview(chat).hasReply, outcome === 'success' ? true : undefined)
+    assert.doesNotMatch(JSON.stringify(overview(chat)), /Private/)
+  }
 })

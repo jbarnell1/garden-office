@@ -4,7 +4,7 @@ import { insideMarkup } from './inside.js'
 
 // Carry a non-actionable reference through the tour. Permission text,
 // approval keys and private drafts are only available at the desk.
-export function liveStandup(rows, waiting) {
+export function liveStandup(rows, waiting, replies = []) {
   const byPerson = new Map(rows.map((row) => [row.personId, row]))
   const first = []
   for (const request of waiting) {
@@ -27,8 +27,20 @@ export function liveStandup(rows, waiting) {
     })
     byPerson.delete(session)
   }
-  if (!first.length) return rows
-  return [...first, ...rows.filter((row) => row.kind === 'decision' || byPerson.has(row.personId))]
+  if (!first.length && !replies.length) return rows
+  const ready = new Map(replies.map((r) => [r.session, r]))
+  for (const row of rows) {
+    if (row.kind === 'decision') first.push(row)
+    else if (byPerson.has(row.personId)) {
+      const reply = ready.get(row.personId)
+      if (!reply) first.push(row)
+      else {
+        const { id, session, turn } = reply
+        first.push({ ...row, reply: { id, session, turn } })
+      }
+    }
+  }
+  return first
 }
 
 // Only the story is frozen. The office continues to receive new signals.
@@ -79,17 +91,27 @@ export function standupMarkup(
   if (tour.inside) return insideMarkup(tour, { motion, face, action })
   const done = row.ids?.every((id) => reviewed.ids.includes(id))
   const decision = row.kind === 'decision'
-  const withdrawn = row.request && row.withdrawn
+  const withdrawn = (row.request || row.reply) && row.withdrawn
   const detail = [
     row.worktreeLabel,
     row.ticket,
-    withdrawn ? 'Previous request' : row.to || decision ? row.label : row.source,
+    withdrawn
+      ? row.reply
+        ? 'Previous reply'
+        : 'Previous request'
+      : row.to || decision
+        ? row.label
+        : row.source,
   ]
     .filter(Boolean)
     .join(' · ')
   const count = tour.rows.length
   const more = tour.index + 1 < count
-  const text = withdrawn ? 'That request changed. Check Conversations for the latest.' : row.text
+  const text = withdrawn
+    ? row.reply
+      ? 'This conversation moved on. Check Conversations for the latest.'
+      : 'That request changed. Check Conversations for the latest.'
+    : row.text
   const letters = Array.from(text)
   const caption = letters.length > 128 ? letters.slice(0, 125).join('').trimEnd() + '…' : text
   return `<article class="standup-card">
@@ -109,7 +131,8 @@ export function standupMarkup(
       ${row.ids && !decision ? action('reviewMoment', done ? 'Reviewed' : 'Mark this update reviewed', done ? 'circle-check' : 'check', done || saving || offline ? 'disabled' : '') : ''}
       ${decision && !row.linked && !offline ? `<button data-decision="${esc(row.id)}" aria-haspopup="dialog">Answer</button>` : ''}
       ${row.request && !row.withdrawn && canVisit && !offline ? '<button data-act="openDecision">Open desk</button>' : ''}
-      ${!row.request && canVisit && !offline ? `<button data-visit="${esc(row.personId)}">Visit</button>` : ''}
+      ${row.reply && !row.withdrawn && canVisit && !offline ? '<button data-act="openReply">Read reply</button>' : ''}
+      ${!row.request && !row.reply && canVisit && !offline ? `<button data-visit="${esc(row.personId)}">Visit</button>` : ''}
       ${canOpenReview && !offline ? '<button data-act="reviewDesk">Review desk</button>' : ''}
       <button class="tour-next" data-act="advance">${more ? 'Next' : 'Done'} ${icon(more ? 'chevron-right' : 'check', 14)}</button>
     </div>

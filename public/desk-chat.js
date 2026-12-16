@@ -5,7 +5,13 @@ import { teamPlanner } from './team-planner.js'
 import { conversationName } from './roster.js'
 import { request } from './api.js'
 import { conversationPanel } from './conversation.js'
-import { conversationChooser, providerName, sameDecision, waitingConversations } from './desk-choice.js'
+import {
+  conversationChooser,
+  providerName,
+  sameDecision,
+  sameReply,
+  waitingConversations,
+} from './desk-choice.js'
 import { esc } from './studio-ui.js'
 
 const errors = {
@@ -91,6 +97,7 @@ function base64(file) {
 }
 
 export function deskChat({ root, modal, sheet, context, changed, focus, done, background, profile, plan }) {
+  const away = new Set()
   let rows = [],
     selected,
     detail,
@@ -327,6 +334,12 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       const old = rows
       revision = response.revision
       rows = response.rows
+      // A desk can end in another tab during a visit to the example.
+      for (const id of away) {
+        const row = lookup(id)
+        if (!row || row.state === 'closed') panel.clear(id)
+      }
+      away.clear()
       for (const r of old) {
         const now = lookup(r.id)
         if (!now || now.state === 'closed') panel.clear(r.id)
@@ -363,7 +376,10 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
     if (!value) {
       controller?.abort()
       clearTimeout(timer)
-      panel.clear()
+      // Switching to Example leaves this project's real conversations
+      // alone. Forget their drafts only after a confirmed end.
+      for (const row of rows) away.add(row.id)
+      panel.hide()
       detail = selected = revision = focusRequest = undefined
       rows = []
       ended = ''
@@ -389,17 +405,20 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
     lookup,
     person,
     waiting: () => (!paused && enabled ? waitingConversations(rows) : []),
-    async visitDecision(row, stillHere) {
+    replies: () => (!paused && enabled ? rows.filter((row) => sameReply(row, row)) : []),
+    async visitMoment(row, stillHere) {
       const latest = (await call({ action: 'status' })).rows
+      const decision = row.state === 'waiting'
+      const matches = decision ? sameDecision : sameReply
       if (
         !stillHere() ||
-        !sameDecision(
+        !matches(
           row,
           latest.find((r) => r.id === row.id),
         )
       )
         return false
-      visit(row.id, true)
+      visit(row.id, decision)
       return true
     },
     get ended() {

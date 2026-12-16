@@ -586,9 +586,10 @@ for (const [reason, last] of [
   ['empty final response', { type: 'done', teamText: '' }],
   ['oversized final response', { type: 'done', teamText: 'x'.repeat(65537) }],
   ['provider interruption', { type: 'error', text: 'Interrupted.' }],
+  ['Copilot policy refusal', { type: 'error', reason: 'copilotPolicy', text: 'Private diagnostic.' }],
 ]) {
   test(reason + ' cannot turn partial commentary into a review, even after resume', async (t) => {
-    const f = await fixture(t, { size: 2 })
+    const f = await fixture(t, { size: 2, providers: ['codex', 'copilot'] })
     await f.launch()
     const lead = await f.task(0)
     lead.reply('Please inspect.', [{ to: 1, text: 'Check the case.' }])
@@ -604,7 +605,8 @@ for (const [reason, last] of [
       review: 'incomplete',
       incomplete: true,
     })
-    assert.doesNotMatch(JSON.stringify(paused), /Premature approval/)
+    assert.doesNotMatch(JSON.stringify(paused), /Premature approval|Private diagnostic/)
+    if (last.reason === 'copilotPolicy') assert.match(JSON.stringify(paused), /GitHub blocked Copilot/)
     await f.control('resume')
     await tick()
     assert.deepEqual((await f.status()).evidence, paused.evidence)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { conversationSample } from '../scripts/conversation-demo.mjs'
+import { conversationSample } from '../public/conversation-demo.js'
 import { assembleSite } from '../scripts/site.mjs'
 
 function fixture(motion = true) {

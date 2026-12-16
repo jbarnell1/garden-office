@@ -33,10 +33,6 @@ export async function assembleSite(tracked) {
   write('index.html', html)
   write('morning.js', await readFile(new URL('morning.mjs', import.meta.url), 'utf8'))
   write('walkthrough.js', await readFile(new URL('walkthrough.mjs', import.meta.url), 'utf8'))
-  if (!tracked || tracked.has('scripts/conversation-demo.mjs')) {
-    const demo = await readFile(new URL('conversation-demo.mjs', import.meta.url), 'utf8')
-    write('conversation-demo.js', demo.replaceAll("from '../public/", "from './"))
-  }
   const api = (await readFile(new URL('pages-api.mjs', import.meta.url), 'utf8'))
     .replace('./walkthrough.mjs', './walkthrough.js')
     .replace('./morning.mjs', './morning.js')

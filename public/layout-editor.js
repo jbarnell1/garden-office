@@ -1,10 +1,14 @@
 import { bindPostcards, postcardControls } from './postcards.js'
+import { bindRooms, roomControls } from './room-templates.js'
 import { miniature } from './miniature.js'
 import { floorNames } from './floor-names.js'
 import { buildOffice } from './work.js'
 import { showPlan, ticketTeam } from './planning.js'
 import { esc, icon, secondary, range, check, display } from './studio-ui.js'
 import { dimensions, zones, zoneNames, sampleRoles } from './architect.js'
+
+const sliders = ['width', 'depth', 'deskShift']
+const switches = ['glass', 'garden']
 
 // Keep drafts inside the open editor. Only an explicit Apply changes the office.
 export function openLayout({
@@ -36,7 +40,22 @@ export function openLayout({
     initial,
     scene,
     decor,
+    clearRoom,
     edited
+  function geometry() {
+    const plan = {}
+    for (const key of sliders) plan[key] = $('#' + key).valueAsNumber
+    for (const key of switches) plan[key] = $('#' + key).checked
+    return plan
+  }
+  function resize(plan) {
+    for (const k of sliders) {
+      const slider = $('#' + k)
+      slider.value = plan[k]
+      slider.nextElementSibling.textContent = display(k, slider.value)
+    }
+    for (const k of switches) $('#' + k).checked = plan[k]
+  }
   function layout(reset = false) {
     scene = undefined
     decor = undefined
@@ -56,6 +75,7 @@ export function openLayout({
   </div><input type="text" id="floorName" aria-label="Floor name" maxlength="20" autocomplete="off"></div>
  </div>
  <button type="button" data-furnish>${icon('palette', 18)}<span>Furnishings</span><small>Decorate in 3D</small>${icon('chevron-right', 15)}</button>
+ ${roomControls()}
  ${postcardControls()}
  ${range('width', 'Width', 9.6, 17.6, 0.2, v.width)}
  ${range('depth', 'Depth', 7.6, 12.6, 0.2, v.depth)}
@@ -75,6 +95,27 @@ export function openLayout({
     )
     $('#reserveReview').value = reset ? '' : (config().reviewSeat ?? '')
     initial = reset ? null : JSON.stringify(controls())
+    clearRoom = bindRooms($('#room-templates'), {
+      current: () => ({ plan: geometry(), decor: decor ?? light.decor }),
+      preview(room) {
+        const label = $('#layoutEditor [data-furnish] small')
+        const before = { plan: geometry(), decor, initial, draftLevel, label: label.textContent }
+        edited()
+        initial = null
+        resize(room.plan)
+        decor = room.decor
+        label.textContent = 'Room preview'
+        estimate()
+        return () => {
+          resize(before.plan)
+          decor = before.decor
+          initial = before.initial
+          draftLevel = before.draftLevel
+          label.textContent = before.label
+          estimate()
+        }
+      },
+    })
     edited = bindPostcards($('#postcards'), {
       current() {
         if (!$('#count').checkValidity() || !$('#count').value) throw RangeError()
@@ -82,18 +123,14 @@ export function openLayout({
       },
       preview({ plan, light }) {
         recommendation++
+        clearRoom()
         scene = light
         decor = light.decor ?? {}
         $('#layoutEditor [data-furnish] small').textContent = 'From postcard'
         initial = null
         draftLevel = 0
         clearReservation()
-        for (const k of ['width', 'depth', 'deskShift']) {
-          const slider = $('#' + k)
-          slider.value = plan[k]
-          slider.nextElementSibling.textContent = display(k, slider.value)
-        }
-        for (const k of ['glass', 'garden']) $('#' + k).checked = plan[k]
+        resize(plan)
         $('#count').value = plan.roles.length
         $('#roles').innerHTML = roleRows(plan.roles)
         $('#proposal').replaceChildren()
@@ -156,15 +193,15 @@ export function openLayout({
   }
   function controls() {
     const settings = {
+      ...geometry(),
       roles: selectedRoles(),
       cast: config().cast,
+      ...(!local && config().costumes && { costumes: config().costumes }),
       titles: Array.from($$('[data-zone]'), (e) => e.dataset.title),
       pins: config().pins,
       ...(config().homes && { homes: config().homes }),
     }
     if ($('#reserveReview').checked) settings.reviewSeat = +$('#reserveReview').value
-    for (const key of ['width', 'depth', 'deskShift']) settings[key] = $('#' + key).valueAsNumber
-    for (const key of ['glass', 'garden']) settings[key] = $('#' + key).checked
     return settings
   }
   let recommendation = 0
@@ -215,12 +252,14 @@ export function openLayout({
         value: decor ?? light.decor,
         change: (value) => {
           decor = value
+          clearRoom()
           edited()
           root.querySelector('[data-furnish] small').textContent = 'Ready to apply'
         },
       })
     root.oninput = ({ target: a }) => {
-      if (a.closest('#postcards')) return
+      if (a.closest('#postcards, #room-templates')) return
+      if (sliders.includes(a.id) || switches.includes(a.id)) clearRoom()
       if (a.id === 'floorName') {
         names[draftLevel] = a.value
         return

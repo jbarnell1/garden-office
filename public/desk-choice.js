@@ -28,6 +28,19 @@ export function sameDecision(row, current) {
   )
 }
 
+export function sameReply(row, current) {
+  return (
+    !!row?.turn &&
+    !!row.session &&
+    row.id === current?.id &&
+    current?.hasReply === true &&
+    !current.missing &&
+    current.state === 'idle' &&
+    row.session === current.session &&
+    row.turn === current.turn
+  )
+}
+
 // Only the provider's live, actionable requests belong here. Use desk IDs,
 // never names or the appearance of an observed worker.
 export function waitingConversations(rows, current) {

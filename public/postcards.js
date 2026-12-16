@@ -1,7 +1,7 @@
 import { locations, regionKey, skies } from './climate.js'
 import { esc, icon } from './studio-ui.js'
 import { timeLabel } from './core.js'
-import { cleanDecor, decorChoices, validDecor } from './decor.js'
+import { roomFields, readRoomFields } from './room-code.js'
 
 // Keep the versioned alphabet independent of the planner's role order.
 // There is intentionally no field for arbitrary text or a project identifier.
@@ -10,24 +10,6 @@ const letters = Object.fromEntries(Object.entries(roles).map(([letter, name]) =>
 const base = 'https://jbarnell1.github.io/garden-office/'
 const prefix = '#postcard='
 const seasons = ['Spring', 'Summer', 'Autumn', 'Winter']
-// Version 2 adds exactly four indices. Keep this order stable, append new
-// items to each collection and preserve v1 when sharing the original room.
-const spots = ['gallery', 'planter', 'rug', 'nook']
-function accents(decor = {}) {
-  if (!validDecor(decor)) throw RangeError('Unknown decoration')
-  return spots
-    .map((spot) => {
-      const choices = decorChoices[spot]
-      return choices.indexOf(decor[spot] ?? choices[0])
-    })
-    .join('')
-}
-const step = (value, scale, min, max) => {
-  const n = Math.round(value * scale)
-  if (!Number.isInteger(n) || n < min || n > max || Math.abs(n - value * scale) > 0.00001)
-    throw RangeError('Invalid floor size')
-  return n
-}
 
 export function postcardLink(plan, light) {
   const { season, sky, minute } = light
@@ -50,20 +32,9 @@ export function postcardLink(plan, light) {
         return letters[role]
       })
       .join('') || 'sr'
-  const style = accents(light.decor)
+  const { shape, style } = roomFields(plan, light.decor)
   const decorated = style !== '0000'
-  const fields = [
-    decorated ? 2 : 1,
-    region,
-    season,
-    sky,
-    minute,
-    step(plan.width, 5, 48, 88),
-    step(plan.depth, 5, 38, 63),
-    step(plan.deskShift, 1 / 0.14, -2, 2) + 2,
-    (plan.glass ? 2 : 0) + (plan.garden ? 1 : 0),
-    desks,
-  ]
+  const fields = [decorated ? 2 : 1, region, season, sky, minute, ...shape, desks]
   if (decorated) fields.push(style)
   return base + prefix + fields.join('.')
 }
@@ -76,19 +47,11 @@ export function readPostcard(value) {
     .slice(base.length + prefix.length)
     .split('.')
   if (!['1', '2'].includes(version) || !/^[irsgpt]{1,50}$/.test(desks)) return
-  const plan = {
-    width: Number(w) / 5,
-    depth: Number(d) / 5,
-    deskShift: (Number(shift) - 2) * 0.14,
-    glass: !!(Number(flags) & 2),
-    garden: !!(Number(flags) & 1),
-    roles: Array.from(desks, (k) => roles[k]),
-  }
+  const room = readRoomFields([w, d, shift, flags, version === '2' ? style : '0000'])
+  if (!room) return
+  const plan = { ...room.plan, roles: Array.from(desks, (k) => roles[k]) }
   const light = { region: regionKey(region), season, sky, minute: Number(minute) }
-  if (version === '2') {
-    if (!/^[0-3]{4}$/.test(style)) return
-    light.decor = cleanDecor(Object.fromEntries(spots.map((k, i) => [k, decorChoices[k][+style[i]]])))
-  }
+  if (version === '2') light.decor = room.decor
   // Canonical round trip rejects trailing fields, script fragments, strange
   // numeric encodings, unsupported versions and values outside the editor.
   try {

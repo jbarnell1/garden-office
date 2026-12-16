@@ -28,7 +28,7 @@ Each desk starts one local `copilot --acp --stdio` process. The CLI handles mode
 
 Use **Recent** to request the same saved session when your version offers history replay. A failed load never creates a substitute conversation. Only office-started sessions are interactive. Watching an existing CLI or VS Code session through [hooks](CONNECT.md) is separate.
 
-The installed Windows CLI responded to an isolated ACP handshake and advertised session loading and image input. Scripted subprocess tests cover message streaming, declining and allowing once, interruption, resume, images and incomplete responses. No paid Copilot turn was used for those checks.
+The installed Windows CLI responded to an isolated ACP handshake and advertised session loading and image input. Scripted subprocess tests cover message streaming, declining and allowing once, interruption, resume, images and incomplete responses. A separate live trial opened a desk, but GitHub policy blocked the model response. The CLI can present this denial as a normal reply. Garden Office recognizes that message and pauses automatic handoffs so the denial cannot count as a completed review. Check [Copilot CLI access with your administrator](https://docs.github.com/en/copilot/how-tos/copilot-cli/administer-copilot-cli-for-your-enterprise) before retrying. Live replies, approvals, resume and team handoffs still need verification for Copilot.
 
 ## Start another agent in this folder
 

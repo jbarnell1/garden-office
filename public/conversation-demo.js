@@ -1,6 +1,5 @@
-import { conversationPanel } from '../public/conversation.js'
-
-import { reviewDesk } from '../public/change-review.js'
+import { conversationPanel } from './conversation.js'
+import { reviewDesk } from './change-review.js'
 
 const before = 'a.start === b.start'
 const after = 'a.start < b.end && b.start < a.end'
@@ -213,9 +212,9 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
   return { start, respond, interrupt, send, clear, review }
 }
 
-// The hosted studio has no live desk connections. Borrow the same aside
-// slot for this one visit, keeping the normal panel and its listeners intact.
-export function demoConversation({ root, profile, name, dismiss, motion, sheet, modal }) {
+// Keep the live panel and its listeners intact. A scripted visit never
+// receives the live transport, session, file picker or persisted drafts.
+export function demoConversation({ root, profile, name, dismiss, motion, sheet, modal, focusBack }) {
   const stage = root.cloneNode(false)
   const worker = profile.dataset.session
   root.replaceWith(stage)
@@ -260,9 +259,11 @@ export function demoConversation({ root, profile, name, dismiss, motion, sheet, 
   function leave() {
     clear()
     dismiss()
-    document.querySelector('#people [data-person="0"]')?.focus({ preventScroll: true })
+    if (focusBack) focusBack()
+    else document.querySelector('#people [data-person="0"]')?.focus({ preventScroll: true })
   }
   window.addEventListener('pagehide', clear)
   window.addEventListener('hashchange', clear)
   sample.start()
+  if (focusBack) stage.querySelector('[data-chat=back]')?.focus({ preventScroll: true })
 }

@@ -878,6 +878,11 @@ function updatePanel() {
         `<button class="clip ${kind === key ? 'on' : ''}" data-clip="${key}" aria-pressed="${kind === key}"><span>${icon(symbol, 19)}</span><div><b>${name}</b><small>${desc}</small></div>${icon(key === kind ? 'circle-dot' : 'chevron-right', 16)}</button>`,
     )
     .join('')
+  if (!local && !project.hosted && pair.some(Boolean))
+    $('#clips').insertAdjacentHTML(
+      'afterbegin',
+      `<button class="clip" data-act="practiceChat"><span>${icon('messages-square', 19)}</span><div><b>Practice chat</b><small>Fictional · No account</small></div>${icon('chevron-right', 16)}</button>`,
+    )
   tags.sync(pair, selectedId, options.tags)
   $('#people').innerHTML = pair
     .map((p, i) => {
@@ -937,6 +942,7 @@ function updatePanel() {
       else tools.push(connectButton)
     }
     if (driveAvailable()) {
+      if (empty && !chats.count) tools.unshift(secondary('practiceChat', 'Practice chat', 'sprout'))
       tools.unshift(secondary('conversations', 'Conversations', 'messages-square'))
       tools.unshift(secondary('invite', 'New conversation', 'plus'))
     }
@@ -947,7 +953,9 @@ function updatePanel() {
       claude.state.error ||
       (worktrees.some((t) => t.missing)
         ? 'A worktree is unavailable. Check host connections.'
-        : !sessions.length && !disconnected && connectionHint(desktop, shortcut && readerShortcut(shortcut)))
+        : empty && driveAvailable() && !chats.count
+          ? 'Try Practice chat with a fictional team, or start a New conversation in this folder.'
+          : !sessions.length && !disconnected && connectionHint(desktop, shortcut && readerShortcut(shortcut)))
     box.innerHTML = liveReplay
       ? `<h2>Illustration · ${actions[kind][0]}</h2><p>${esc(liveReplay.source)} · ${clockText(liveReplay.at)}. Movements are staged.</p>${liveReplay.trip ? '<p>' + esc(liveReplay.a.name) + ' · Floor ' + (liveReplay.a.level + 1) + ' → ' + esc(liveReplay.b.name) + ' · Floor ' + (liveReplay.b.level + 1) + '</p>' : ''}${secondary('feed', local ? 'Return to live view' : 'End visit')}`
       : `<h2>${disconnected ? 'Feed unavailable' : empty ? 'No one at a desk' : office.occupied.size + ' seated · ' + sessions.length + ' recent'}</h2>
@@ -1483,7 +1491,7 @@ function tour(highlights = false, inside = false) {
     ? behindTheBuild(office, location.hash)
     : highlights
       ? (savedTour?.rows ?? story.moments)
-      : liveStandup(recap(office, updates, !local, board), local ? chats.waiting() : [])
+      : liveStandup(recap(office, updates, !local, board), local ? chats.waiting() : [], local ? chats.replies() : [])
   if (!rows.length || standup) return
   if (modal.open) modal.close()
   const restore = { level, overview, selectedId, visitOrigin, view: engine.saveView() }
@@ -2088,6 +2096,49 @@ function chooseChapter(hash) {
   $('#observations [data-act=chapters]')?.focus({ preventScroll: true })
 }
 
+function showSample(start, backToProject = false) {
+  const index = pair.findIndex(Boolean)
+  if (index < 0) return
+  inspect(index)
+  start({
+    sheet,
+    modal,
+    root: $('#conversation'),
+    profile: $('#profile'),
+    name: labelAt(pair[index]),
+    dismiss: backToProject ? () => source(true) : dismiss,
+    motion: options.motion,
+    focusBack: project.hosted
+      ? undefined
+      : () => ($('[data-act=practiceChat]') ?? $('#local'))?.focus({ preventScroll: true }),
+  })
+}
+
+async function practiceChat() {
+  const fromProject = local
+  const available = () =>
+    !project.hosted &&
+    !resting &&
+    !modal.open &&
+    !selectedId &&
+    !overview &&
+    !standup &&
+    !liveReplay &&
+    local === fromProject &&
+    (!local || (driveAvailable() && !sessions.length && !chats.count))
+  if (!available()) return
+  let sample
+  try {
+    sample = await import('./conversation-demo.js')
+  } catch {
+    if (available()) sheet('Practice chat', '<p>Could not load the example. Try again later.</p>')
+    return
+  }
+  if (!available()) return
+  if (fromProject) source(false)
+  showSample(sample.demoConversation, fromProject)
+}
+
 function handleAction(id) {
   const seq = engine.sequence
   switch (id) {
@@ -2100,15 +2151,17 @@ function handleAction(id) {
     case 'changes':
       changesFor(locate(selectedId)?.p)
       break
+    case 'openReply':
     case 'openDecision': {
       const tour = standup
       const current = tour?.rows[tour.index]
-      if (!local || disconnected || !current?.request || current.withdrawn || current.checking) break
+      const target = id === 'openDecision' ? current?.request : current?.reply
+      if (!local || disconnected || !target || current.withdrawn || current.checking) break
       tour.paused = current.checking = true
       const stillHere = () =>
         standup === tour && tour.rows[tour.index] === current && !modal.open && !disconnected
       chats
-        .visitDecision(current.request, stillHere)
+        .visitMoment(target, stillHere)
         .catch(() => false)
         .then((opened) => {
           current.checking = false
@@ -2317,6 +2370,9 @@ function handleAction(id) {
       break
     case 'conversations':
       if (driveAvailable()) chats.list()
+      break
+    case 'practiceChat':
+      practiceChat()
       break
     case 'resumeConversation':
       profileOnly = undefined
@@ -2982,18 +3038,7 @@ async function start() {
   if (project.hosted && location.hash === '#campus') campus.open()
   if (recordVisit) sound.open(recordVisit)
   if (catVisit) changeStory('marmalade')
-  if (project.hosted && request.demoConversation && pair[0]) {
-    inspect(0)
-    request.demoConversation({
-      sheet,
-      modal,
-      root: $('#conversation'),
-      profile: $('#profile'),
-      name: labelAt(pair[0]),
-      dismiss,
-      motion: options.motion,
-    })
-  }
+  if (project.hosted && request.demoConversation) showSample(request.demoConversation)
   if (portraitVisit) {
     inspect(0)
     $('#profile [data-act=portrait]')?.focus({ preventScroll: true })

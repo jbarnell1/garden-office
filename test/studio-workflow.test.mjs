@@ -6,7 +6,7 @@ import { buildOffice, exchange, recap, transitions } from '../public/work.js'
 import { roster } from '../public/roster.js'
 import { returnStory } from '../public/return-story.js'
 import { briefingMarkup, invitation } from '../public/briefing.js'
-import { sameDecision } from '../public/desk-choice.js'
+import { sameDecision, sameReply } from '../public/desk-choice.js'
 import { createTour, liveStandup, nextMoment, standupMarkup } from '../public/standup.js'
 import { minimumAbsence, returnWindow } from '../public/arrival.js'
 import { chimeFor } from '../public/chimes.js'
@@ -244,4 +244,40 @@ test('a standup pauses at a live request without copying its payload or acceptin
   assert.doesNotMatch(markup(), /Private|first|same-turn|data-visit/)
   tour.rows[0].withdrawn = true
   assert.doesNotMatch(markup(), /openDecision|permission before/)
+})
+
+test('standup links only the same finished reply, without copying the conversation', () => {
+  const source = { personId: 'one', name: 'Piper', text: 'At the desk' }
+  const row = {
+    id: 'desk-1',
+    session: 'one',
+    turn: 'opaque',
+    state: 'idle',
+    hasReply: true,
+    topic: 'Private topic',
+    messages: [{ text: 'Private text' }],
+  }
+  const cards = liveStandup([source], [], [row])
+  assert.doesNotMatch(JSON.stringify(cards), /Private/)
+  assert.ok(sameReply(cards[0].reply, row))
+  for (const change of [
+    { state: 'working' },
+    { id: 'other' },
+    { session: 'other' },
+    { turn: 'second' },
+    { hasReply: false },
+    { missing: true },
+  ]) {
+    assert.equal(sameReply(cards[0].reply, { ...row, ...change }), false)
+  }
+  const tour = createTour(cards)
+  nextMoment(tour, () => undefined, 0, false)
+  const markup = () => standupMarkup(tour, { canVisit: true, motion: false, now })
+  assert.match(markup(), /Read reply/)
+  assert.doesNotMatch(markup(), /Private|opaque|data-visit/)
+  tour.rows[0].withdrawn = true
+  assert.match(markup(), /conversation moved on/)
+  assert.doesNotMatch(markup(), /openReply|data-visit/)
+  const [decision] = liveStandup([{ ...source, kind: 'decision' }], [], [row])
+  assert.equal(decision.reply, undefined)
 })

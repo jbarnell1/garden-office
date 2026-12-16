@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   commitNote,
+  worktreeNote,
   followUp,
   patchLines,
   patchText,
@@ -191,4 +192,21 @@ test('old generated HEAD references and a different checkout remain blocked even
   assert.equal(draft.accept({ ...next, tree: 'd'.repeat(24) }, current), 'changed')
   draft.confirm(true)
   assert.equal(draft.submission(current), undefined)
+})
+
+test('a desk distinguishes a worktree request from a verified local checkout', () => {
+  const proof = { branch: 'garden/window-seat', head: 'c'.repeat(40), status: 'matched' }
+  assert.equal(worktreeNote(), '')
+  assert.match(worktreeNote(proof), /Verified garden\/window-seat at c{12}/)
+  assert.match(worktreeNote({ ...proof, status: 'unchanged' }), /No new worktree/)
+  assert.match(worktreeNote({ ...proof, status: 'mismatch' }), /differs/)
+  for (const override of [
+    { head: undefined },
+    { head: '0'.repeat(40) },
+    { branch: 'main' },
+    { branch: 'garden/<img>' },
+    { status: 'other' },
+  ]) {
+    assert.match(worktreeNote({ ...proof, ...override }), /Couldn’t verify/)
+  }
 })

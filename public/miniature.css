@@ -89,43 +89,43 @@
   padding: 8px 12px;
   min-height: 124px;
 }
-#postcards {
+:is(#postcards, #room-templates) {
   margin: 10px 0 14px;
   border: 1px solid var(--line);
   border-radius: 15px;
   background: #fffcf4;
   padding: 0 12px;
 }
-#postcards summary,
+:is(#postcards, #room-templates) summary,
 .postcard-tools,
 .postcard-import:not([hidden]) {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-#postcards summary {
+:is(#postcards, #room-templates) summary {
   cursor: pointer;
   min-height: 42px;
   color: var(--green);
   font-size: 14px;
   font-weight: 650;
 }
-#postcards summary::-webkit-details-marker {
+:is(#postcards, #room-templates) summary::-webkit-details-marker {
   display: none;
 }
-#postcards summary svg:last-child {
+:is(#postcards, #room-templates) summary svg:last-child {
   margin-left: auto;
 }
-#postcards[open] summary svg:last-child {
+:is(#postcards, #room-templates)[open] summary svg:last-child {
   transform: rotate(180deg);
 }
-.postcard-row {
+:is(.postcard-row, .room-row) {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   margin: 5px 0 11px;
 }
-.postcard-row button {
+:is(.postcard-row, .room-row) button {
   flex-direction: column;
   background: #fff;
   box-shadow: 0 4px 9px #3c3e3213;
@@ -134,10 +134,10 @@
   font-size: 12px;
   min-width: 0;
 }
-.postcard-row button[aria-pressed='true'] {
+:is(.postcard-row, .room-row) button[aria-pressed='true'] {
   outline: 2px solid var(--green);
 }
-.postcard-row button:hover {
+:is(.postcard-row, .room-row) button:hover {
   background: var(--soft);
 }
 .postcard-row img {
@@ -146,8 +146,28 @@
   object-fit: cover;
   border-radius: 7px;
 }
-.postcard-row b {
+:is(.postcard-row, .room-row) b {
   font-weight: 620;
+}
+.room-row button {
+  gap: 2px;
+  color: var(--green);
+}
+.room-row span {
+  font-size: 11px;
+  color: var(--quiet);
+}
+.room-row svg {
+  aspect-ratio: 1.55;
+  background: linear-gradient(125deg, #fbefdd, #e9f2e4);
+  border-radius: 7px;
+}
+#room-templates .postcard-tools {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#room-templates .postcard-tools button {
+  padding: 5px 8px;
 }
 .postcard-tools button,
 .postcard-import button {
@@ -166,15 +186,15 @@
   flex: 1;
 }
 .postcard-import,
-.postcard-status:not(:empty) {
+:is(.postcard-status, .room-status):not(:empty) {
   margin-top: 10px;
 }
-.postcard-status {
+:is(.postcard-status, .room-status) {
   font-size: 13px;
   color: var(--green);
   font-weight: 600;
 }
-#postcards small {
+:is(#postcards, #room-templates) small {
   display: block;
   margin: 8px 0 13px;
   color: var(--quiet);

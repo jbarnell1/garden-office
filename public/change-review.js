@@ -137,6 +137,21 @@ export function commitNote(review) {
   return unavailable
 }
 
+// A requested base can be different from the original desk's HEAD.
+export function worktreeNote(proof) {
+  if (!proof) return ''
+  const unavailable = 'Couldn’t verify the requested worktree. Check Git before asking again.'
+  const { branch, head, status } = proof
+  if (typeof branch !== 'string' || branch.length > 47 || !/^garden\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(branch))
+    return unavailable
+  if (status === 'matched' && typeof head === 'string' && hashes.test(head) && !/^0+$/.test(head))
+    return 'Verified ' + branch + ' at ' + head.slice(0, 12) + '. Use Worktrees & tickets to connect it.'
+  if (status === 'unchanged') return 'No new worktree found for ' + branch + '. Check the worker’s reply.'
+  if (status === 'mismatch')
+    return 'The worktree or base differs from the request for ' + branch + '. Check Git before continuing.'
+  return unavailable
+}
+
 const presets = {
   revision: 'Request revisions',
   tests: 'Ask for tests',
@@ -278,7 +293,7 @@ function markup(demo) {
       <button type="button" data-refresh>${icon('refresh-cw', 15)} Refresh</button>
     </div>
     <div class="cr-revision" hidden>
-      <b></b><code></code><small></small><small data-commit aria-live="polite"></small>
+      <b></b><code></code><small></small><small data-commit aria-live="polite"></small><small data-worktree-proof aria-live="polite"></small>
     </div>
     <small data-read role="status"></small>
     <section class="cr-changes" hidden>
@@ -356,6 +371,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
   const confirm = get('[data-confirm]')
   const status = get('[data-read]')
   const commit = get('[data-commit]')
+  const worktree = get('[data-worktree-proof]')
   const outcome = get('[data-send]')
   const presets = [...form.querySelectorAll('[data-preset]')]
   const draft = reviewDraft()
@@ -412,6 +428,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
     }
     const snapshot = state === result?.status ? result : {}
     commit.textContent = demo ? '' : commitNote(snapshot)
+    worktree.textContent = demo ? '' : worktreeNote(snapshot.worktree)
     summary(get('.cr-revision'), snapshot)
     changes.hidden = !valid
     follow.hidden = !field.value && (!current || !send)
@@ -432,7 +449,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
     busy = true
     compose()
     status.textContent = 'Reading tracked edits…'
-    commit.textContent = ''
+    commit.textContent = worktree.textContent = ''
     outcome.textContent = ''
     try {
       const result = await read()
@@ -490,7 +507,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
       if (!active()) return
       current = undefined
       draft.accept(null, field.value)
-      commit.textContent = ''
+      commit.textContent = worktree.textContent = ''
       changes.hidden = true
       patch.replaceChildren()
       status.textContent = 'Refresh to review the current revision.'

@@ -52,6 +52,8 @@ The private viewer sends your text and files to the local server. Selected files
 
 ### Approved team assignments
 
+After a reviewed worktree request, the desk keeps a local fingerprint of the source and registered paths, the requested branch and the approved base in memory. Refreshing review compares the Git registry and checks bounded Git metadata for the matching new checkout (`.git`, `gitdir`, `commondir` and `HEAD`). This check never runs a command in the new checkout, reads its working files or connects it. The result shows a status, branch and matching revision when available.
+
 A [team plan](TEAMS.md) authorizes automatic launches and messages within the reviewed roster, folders and limits. Shared goals, context, roles, tasks and returned results can cross providers. The planner uses the provider default model. Copilot runs through its native CLI over standard I/O, without a separate listener. The server keeps the active plan and recent message events in memory until dismissal or shutdown. Files and provider history follow their own retention rules. The office can cap its own launches and turns. Provider-internal work and charges remain outside those counters.
 
 ### Where information can leave the machine

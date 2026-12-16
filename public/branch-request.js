@@ -94,7 +94,7 @@ export function mountBranch({ root, name, read, send }) {
             result?.status === 'ok'
               ? 'Request submitted to ' +
                 permissionText(name) +
-                '. Check the worker’s reply before connecting the folder in Worktrees & tickets.'
+                '. After the reply, refresh Review tracked changes to verify the new worktree.'
               : 'Submission was not confirmed. Check the desk before trying again.'
       } else {
         const data = await read()
