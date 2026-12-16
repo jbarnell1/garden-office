@@ -1,0 +1,78 @@
+# What crosses the office door
+
+Garden Office runs on one person's machine. Its viewer shows signals from existing coding tools. The host retains the conversation, permissions and approval decisions. The office does not submit prompts, start agent turns or accept approvals. A desk animation is an interpretation of a signal. Check the original host before acting on it.
+
+For a first evaluation, use the [local fictional walkthrough](ADOPTION.md#4-run-a-local-pilot). It runs in a temporary private state directory. No assistant account, hook installation, external API or real project is required.
+
+## Base viewer
+
+```text
+Selected local folder             Private per-user Garden state
+       │                                       │
+       └───────────────► Node viewer ◄──────────┘
+                            │   ▲
+                 private HTTP on 127.0.0.1
+                            ▼   │
+                  Browser or desktop window
+```
+
+- **Process permissions.** Run under a regular user account with approved local folders and trusted executables. The selected path scopes normal behavior. File access still depends on the OS user, Git configuration, environment and optional child programs. Avoid untrusted repositories, shared state directories and network mounts.
+- **Project selection.** `--project` resolves a local path. The page gets a project label and opaque identifier. A browser launch without a path uses the current directory. A packaged desktop welcome window uses a private example directory. Selecting a previously connected project can show existing history and linked worktrees immediately.
+- **Loopback boundary.** [The server](../server.mjs) listens on `127.0.0.1` and gives each launch a random 24-byte path token. It checks the Host header and any Origin header. Explicit mutations require the same origin, POST and an action-specific `X-Garden` header. API responses use `no-store`. Images and fonts can be cached privately for an hour.
+- **Local access.** Treat the launch address like a secret. It is printed in the terminal and may appear in browser history. A local process or extension that learns the address may access the viewer. Do not expose the server through a tunnel, remote port forwarding, reverse proxy or shared browser session.
+- **Presentation.** Fonts, images and scene assets are bundled. Weather and daylight use simulated settings and local time. The [desktop window](../desktop/main.mjs) uses an isolated session, restricts renderer requests to its private viewer and allows controlled clipboard writes. Browser extensions, screen recording, clipboard history, notification logs and OS backup policies remain separate.
+
+## Choose data sources individually
+
+These features have different trust requirements. Only use approved integrations. Local actions can invoke other programs under the current user's identity. Those programs retain their own credentials, logs, settings and network behavior.
+
+| Feature | Input and visible result | Review before enabling |
+| --- | --- | --- |
+| [Host hooks](CONNECT.md) | The host starts the local Node observer with event JSON on stdin. The signal becomes an activity category, host, time and opaque identity. A recognized model, seat, helper relationship, question, permission or task signal can accompany it. | Raw stdin can contain sensitive fields. Capture discards prompts, commands, inputs, results, responses and transcript paths. It does not open transcripts or make network calls. Hooks keep running while the viewer is closed. |
+| [Claude Code watch](CONNECT.md#watch-claude-code-without-hooks) | `claude agents --json --cwd` returns a live listing. Garden limits the result to the selected checkout and displays coarse state and session kind. | One checkout at a time. Refreshes about every 20 seconds while visible. Names, process IDs and paths can reach the local parser. No listing is written to the activity log. |
+| [Codex reader](CODEX.md) | A user-selected Codex executable runs a short-lived app server over standard I/O. `thread/list` and `hooks/list` return recent chat metadata and hook registrations for selected paths. | The response may include text previews, titles and unrelated hook details. The parser discards these fields. Directory data stays in memory. Optional shared account limits can contact OpenAI. A requested return link contains a raw thread ID and can pass to the registered OS handler. |
+| [Claude usage](USAGE.md) | A copy of status-line JSON can supply context remaining, five-hour usage and a reset time. | Enable separately in your renderer. Full input reaches a local helper. Keep it off the command line and out of logs. |
+| [Planning](../lib/staffing.mjs) | Local Git reads changed paths from up to 120 recent non-merge commits and computes area counts and recurring pairs. | Only summaries reach the planner. Optional daily trends use observed activity from the opened folder. |
+| [Linked worktrees](CONNECT.md#one-office-for-linked-git-worktrees) | Git's local registry supplies candidate checkout paths. The picker can show folder names. Selected checkouts contribute retained activity and notes. Optional ticket hints derive from branches. | Review each selection and its saved history. Removing a selection leaves the other checkout's data intact. |
+| [Changes](../lib/changes.mjs) | On request, local Git status reads tracked and untracked paths. The server returns counts and can compare tracked path overlap. | The [Git reader](../lib/git.mjs) disables optional locks, network protocols and lazy fetches. Git can still inspect files and use local Git configuration. The viewer does not stage or commit changes. |
+| [GitHub PR checks](../lib/github.mjs) | A local preview reads `origin` and HEAD. An explicit check runs `gh pr view` with a verified `github.com` repository and PR number. Results include state, review and aggregate check counts when the head matches. | This contacts GitHub with the CLI's credentials. Following a PR allows a read about once a minute while active, for up to 30 minutes. Stop the watch to end refreshes. Skip this integration for offline use, unapproved repositories and other GitHub hosts. |
+| [Local desk notes](STATUS.md) | A person or existing session explicitly writes a short question, reply or meeting signal. Anyone with board access can read it or use any seat number. | Notes are plaintext. Shell arguments and histories can retain them. If an agent reads a note, that text enters the host's context and may reach its provider. Never put secrets or customer data in notes. |
+| [Return shortcuts](RETURN.md) | An opt-in fingerprint links a host event to a dedicated Windows Terminal window or tmux pane. A click can request focus or select a pane. | The server checks process or pane metadata. It reads no terminal content and sends no keystrokes. Ordinary focus hooks can still run. |
+| [Desktop and campus](DESKTOP.md) | The desktop app holds recent project paths in memory. A manual campus check reads retained root events from previously visited offices. Optional notifications show a generic attention request. | Campus counts may be stale. The check does not start readers or run Git in other projects. Review desktop visibility, notifications and any login setting separately. |
+| [VS Code launcher](VSCODE.md) | After review, the extension passes a canonical local workspace path to a separately selected desktop application. | The path can appear in process arguments. No editor text, terminal capture or automatic hook changes. Use a trusted local workspace and an approved app installation. |
+
+### Where information can leave the machine
+
+The base viewer requires no external service. Independent tools such as npm, Electron installers, GitHub CLI, coding assistants and the browser can have network access. Use managed network controls to enforce restrictions across child processes. The in-app controls describe user choices and do not implement organization-wide policy.
+
+The public demo is a separate static [Pages build](../scripts/pages.mjs) with a fictional feed. Opening it, following external links or loading remote README badges generates ordinary web requests. A [postcard](../public/postcards.js) copies a public demo link with scene choices, room dimensions, features and a sequence of desk roles. It omits names, project IDs, tickets and notes. Review even the role mix before sharing. Clipboard sync, copied hook previews, recaps, screenshots and exported artifacts need the same handling as other project material.
+
+## What remains on disk
+
+Use a private local directory with appropriate OS access controls. The default is `~/.garden-office`. To change it, set `GARDEN_OFFICE_HOME` to the same absolute path in the viewer, hooks and helpers. Data is local **plaintext**. Stable fingerprints can link events over time. Treat them as sensitive metadata.
+
+| Directory | Stored information | Retention |
+| --- | --- | --- |
+| `events/` | Activity signals and any optional return-target fingerprints | The viewer reads up to 600 events from 12 hours. Storage rotates in hourly segments, up to 14 completed segments plus the active segment. |
+| `updates/` | Explicit local note text, seat and timing | Up to 120 shown from 12 hours. |
+| `usage/` | Validated numeric Claude readings and opaque keys | Latest sample per session, up to 50 sessions per project. Expires after five minutes. |
+| `reviews/` | Last review time and up to 720 opaque reviewed IDs | Updated on review or removed by project clear. |
+| `workflows/` | Optional daily peak counts and category flags | Up to 14 local calendar days. Disabling trends clears the saved summary. |
+| `studios/` | Layout, display choices, custom character names, roles and optional chat labels | Saved independently of activity history. Clear labels in the chat directory or retire the state separately. |
+| `worktrees/` | Selected checkout fingerprints and the ticket preference | Persists until changed or retired. Actual ticket hints are derived on read. |
+
+**A visibility window is not a deletion deadline.** Expired activity, updates, usage and trends are pruned during later access. There is no always-running cleanup job. The local walkthrough can leave a temporary folder with fictional state.
+
+Outside the Garden state folder, the browser can keep display preferences, example settings and absence timestamps in local storage. Desktop window positions live in `garden-windows.json` under Electron's user data directory. Host hook configuration, native app data, project files, OS logs, backups, browser storage and shell history follow their own retention policies.
+
+## Disconnect and retire
+
+1. Stop active watches and close the viewer. In each checkout, remove only the Garden Office entries you added to `.claude/settings.local.json`, `.codex/hooks.json` or `.github/hooks/garden-office.json`. Remove the optional status-line helper. Restart affected host sessions as needed. Remove terminal bindings and disable any separately enabled login item.
+2. If retention policy permits deletion, run the following **once per affected checkout**, using the same user, storage location and project path while the folder still exists.
+
+   ```sh
+   node observer/setup.mjs --project "/approved/local/sample-project" --clear
+   ```
+
+   This removes local activity for all hosts in that checkout, usage samples, updates, review markers and daily trends. It leaves host conversations, host configuration, linked checkout histories, preferences, chat labels and worktree selections alone.
+3. Apply your organization's retention procedure to remaining preferences, any dedicated private state folder, browser and application data, configuration backups and build artifacts. Uninstall the optional extension and desktop application through the approved channel. Keep unrelated host data intact.
