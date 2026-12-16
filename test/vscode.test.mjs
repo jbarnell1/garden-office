@@ -130,6 +130,31 @@ for (const platform of ['win32', 'darwin']) {
     assert.equal(calls.confirmation, 2)
     assert.deepEqual(calls.opened[1].args, ['--project', project])
   })
+
+  test('a moved ' + platform + ' app reopens the picker and still needs confirmation', async (t) => {
+    const { invoke, base, window, binary, selection, calls } = await fixture(t, platform)
+    await invoke()
+    const moved = join(base, 'New location — 旅行')
+    await rename(join(base, 'Applications'), moved)
+    const relocate = (path) => path.replace(join(base, 'Applications'), moved)
+    window.showOpenDialog = async () => {
+      calls.dialog++
+      return [uri(relocate(selection))]
+    }
+    window.showWarningMessage = async (_msg, options, cancel, open) => {
+      assert.ok(options.detail.includes(relocate(binary)))
+      return ++calls.confirmation === 2 ? cancel : open
+    }
+    await invoke()
+    assert.deepEqual(calls.errors, [])
+    assert.equal(calls.dialog, 2)
+    assert.equal(calls.confirmation, 2)
+    assert.equal(calls.opened.length, 1)
+    await invoke()
+    assert.equal(calls.dialog, 3)
+    assert.equal(calls.confirmation, 3)
+    assert.equal(calls.opened[1].bin, relocate(binary))
+  })
 }
 
 test('workspace, command and folder inputs must all be trusted and local', async (t) => {

@@ -62,8 +62,13 @@ function createProjectCommand(vscode, platform = process.platform, run) {
       const open = { title: 'Open Project' }
       const choose = { title: 'Choose Another App' }
       reason = 'Choose a packaged Garden Office app installed outside your workspace.'
+      // An app can move or be replaced between launches. Discard a stale
+      // choice and ask again. A fresh selection still needs the full review.
+      if (remembered) {
+        const current = await installation(remembered.path, roots, platform).catch(() => undefined)
+        if (!same(current, remembered)) remembered = undefined
+      }
       let app = remembered
-      if (app && !same(await installation(app.path, roots, platform), app)) app = undefined
       for (;;) {
         app ??= await chooseApp(vscode, roots, platform)
         if (!app || !same(paths, folders(vscode))) return
