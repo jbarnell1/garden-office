@@ -64,7 +64,9 @@ With two or more projects open in this session, use **View → Check other offic
 
 The map opens and focuses the first other office with a waiting desk. Repeat the shortcut to step through the waiting offices in that snapshot. Use the arrow keys for any island, **Enter** to visit the focused project or **Esc** to return. Opening the map keeps your current project connected. Visiting another office starts a fresh view.
 
-The current office shows its active requests. Counts for other offices expire after one minute or when you leave the map. Use **Check other offices** on the map for a fresh reading at any time. Each check reads only local hook logs for previously opened root folders. It excludes linked checkouts, Claude’s optional session listing and the Codex reader. Garden Office neither sends alerts for other projects nor keeps watching them. **No recent activity** can also mean the project has no hooks.
+The current office shows its active requests. Counts for other offices expire after one minute or when you leave the map. Use **Check other offices** on the map to refresh. It reads local hook logs for visited folders and connected worktrees that loaded in **Local sessions** during this run. It rechecks your saved selection and checkout identities each time. The check starts no Git command, host reader, notification or background watch.
+
+Shared checkouts count once. The current office takes priority, then each project’s own root, then the most recently visited office that connected the checkout. Two workers using the same seat in different checkouts still count separately. **Check incomplete** means some counts could not be confirmed. Reopen the project to pick up changed connections. **No recent activity** can also mean there are no hooks.
 
 ![An on-demand check shows a waiting desk in Juniper Studio while Orchard is open](screenshots/project-campus.webp)
 

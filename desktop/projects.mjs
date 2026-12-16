@@ -3,6 +3,7 @@ import { realpath, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { digest, isOpaque } from '../observer/events.mjs'
 import { regionKey } from '../public/climate.js'
+import { rememberCheckouts, checkOffices } from './campus.mjs'
 
 // Session-only addresses. No history file, directory watching or background reads.
 export async function identifyFolder(path) {
@@ -17,8 +18,10 @@ const commonName = (name) => name.normalize('NFC').toLowerCase()
 export function projectShelf() {
   let entries = [],
     next = 0
-  let scope
+  let scope,
+    revision = 0
   function visit(folder, now = Date.now()) {
+    revision++
     const previous = entries.find((e) => sameFolder(e.folder, folder))
     const current = entries[0]
     // Commit only after the new window loads. Canceled and failed switches
@@ -34,19 +37,25 @@ export function projectShelf() {
     let number = 1
     while (others.some((e) => e.number === number)) number++
     const entry = previous ?? { key: randomUUID(), name, number, folder, art: next++ % 3 }
+    delete entry.checkouts
     entries = [entry, ...entries].slice(0, 6)
   }
   // A departure belongs to one studio visit and one set of linked checkouts.
   // Consume it once, even if the user switches to Example or the scope changed.
-  function view(ids) {
+  function view(ids, loaded) {
     const current = entries[0]
     if (!current) return
+    const priorScope = scope
     const departure = current.departure
     delete current.departure
     scope =
       Array.isArray(ids) && ids.length <= 50 && ids.every(isOpaque)
         ? digest(...ids.slice().sort())
         : undefined
+    if (scope !== priorScope) {
+      revision++
+      current.checkouts = scope && ids.length > 1 ? rememberCheckouts(current.folder, ids, loaded) : undefined
+    }
     if (scope && departure?.scope === scope) return departure.at
   }
   function list() {
@@ -71,30 +80,19 @@ export function projectShelf() {
   }
   // Never let a caller supply a path. Discard a late reading if a directory
   // changed identity or the user forgot or switched the project in between.
-  async function glance(read) {
-    const start = entries[0]
-    const rows = []
-    for (const entry of entries.slice(1)) {
-      const { key, folder } = entry
-      if (start !== entries[0]) return []
-      if (!entries.includes(entry)) continue
-      let counts
-      try {
-        if (sameFolder(folder, await identifyFolder(folder.root))) {
-          const result = await read(folder.root)
-          if (sameFolder(folder, await identifyFolder(folder.root))) counts = result
-        }
-      } catch {
-        // No path or OS error details leave this process.
-      }
-      rows.push({ key, counts })
-    }
-    if (start !== entries[0]) return []
-    return rows.filter(({ key }) => entries.some((entry) => entry.key === key))
+  function glance(read) {
+    const start = revision
+    return checkOffices(
+      entries.slice(),
+      read,
+      () => revision === start,
+      async (folder) => sameFolder(folder, await identifyFolder(folder.root)),
+    )
   }
   function forget(key) {
     const index = entries.findIndex((e) => e.key === key)
     if (index <= 0) return false
+    revision++
     entries.splice(index, 1)
     return true
   }

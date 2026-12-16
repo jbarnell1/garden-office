@@ -86,7 +86,9 @@ ipcMain.handle('garden:attention', (event, rows, muted) =>
   trusted(event) ? companion.attention(rows, muted) : false,
 )
 ipcMain.handle('garden:choose', (event) => (trusted(event) ? chooseProject() : false))
-ipcMain.handle('garden:view', (event, ids) => (trusted(event) ? projects.view(ids) : undefined))
+ipcMain.handle('garden:view', (event, ids) =>
+  trusted(event) ? projects.view(ids, active.loadedCheckouts()) : undefined,
+)
 ipcMain.handle('garden:projects', (event) => (trusted(event) ? projects.list() : []))
 ipcMain.handle(
   'garden:design',
@@ -258,7 +260,14 @@ async function openProject(options, folder) {
     if (quitting || win.isDestroyed()) return
     const previous = active?.win
     if (folder) projects.visit(folder)
-    active = { win, folder, allows, resolveChat: server.resolveChat, saveGlass: server.saveGlass }
+    active = {
+      win,
+      folder,
+      allows,
+      resolveChat: server.resolveChat,
+      saveGlass: server.saveGlass,
+      loadedCheckouts: server.loadedCheckouts,
+    }
     const item = Menu.getApplicationMenu().getMenuItemById('reader')
     item.enabled = !!folder
     requestedGlass = glass

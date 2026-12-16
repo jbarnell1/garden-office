@@ -19,7 +19,7 @@ function markup(rows, hosted) {
     <button type="button" data-act="close" class="campus-close pill" aria-label="Leave campus">${icon('x', 20)}</button>
     <div class="campus-dock">
       <div class="campus-readout" aria-live="polite"></div>
-      ${hosted ? '' : `<button class="secondary" data-survey title="Read local hook counts once in each other project you opened">${icon('eye')} Check other offices</button>`}
+      ${hosted ? '' : `<button class="secondary" data-survey title="Read local hooks once in visited offices and their connected worktrees">${icon('eye')} Check other offices</button>`}
       <button class="primary" data-visit-site></button>
     </div>
     <div class="campus-status" role="status"></div>
@@ -173,7 +173,7 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
         status.textContent =
           rows.length < 2
             ? 'Open another project to add its building.'
-            : 'Check reads hook counts once in each previously opened folder.'
+            : 'Check reads local hooks once in visited offices and their connected worktrees.'
         function focusWaiting() {
           const next = reading.next(pins.indexOf(document.activeElement))
           if (next === undefined) return
@@ -195,17 +195,22 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
             counts()
             if (!reading) return
             const key = desktop.platform === 'darwin' ? '⌘⇧L' : 'Ctrl+Shift+L'
+            const partial = reading.missing || reading.partial
             const summary =
               reading.waiting === 0
-                ? 'No other requests found'
+                ? partial
+                  ? 'Partial check'
+                  : 'No other requests found'
                 : reading.waiting === 1
                   ? '1 other office needs you'
                   : reading.waiting + ' other offices need you'
-            const hint = reading.missing
-              ? 'Some offices unavailable'
+            const hint = partial
+              ? 'Some counts unavailable'
               : reading.waiting > 1
                 ? key + ' for next'
-                : 'Counts clear in one minute'
+                : reading.overlap
+                  ? 'Shared checkouts counted once'
+                  : 'Counts clear in one minute'
             status.textContent =
               reading.missing === rows.length - 1
                 ? 'Other offices unavailable. Reopen a folder to check it.'

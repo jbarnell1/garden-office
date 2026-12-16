@@ -46,6 +46,8 @@ export function activityLabel(counts, now) {
   if (!recent(at, now)) return
   if (waiting) return waiting + ' waiting'
   if (working) return working + ' working'
+  if (counts.incomplete) return 'Check incomplete'
+  if (counts.shared) return 'Counted elsewhere'
   return 'No recent activity'
 }
 
@@ -56,7 +58,9 @@ export function officeReading(rows, result, now = Date.now()) {
   const counts = new Map()
   const waiting = []
   let oldest = now
-  let missing = 0
+  let missing = 0,
+    partial = false,
+    overlap = false
   for (const [index, row] of rows.entries()) {
     if (row.active) continue
     const info = result.find((entry) => entry?.key === row.key)?.counts
@@ -68,13 +72,25 @@ export function officeReading(rows, result, now = Date.now()) {
       missing++
       continue
     }
-    counts.set(row.key, { at: info.at, waiting: info.waiting, working: info.working })
+    const incomplete = info.incomplete === true
+    const shared = Number.isSafeInteger(info.shared) && info.shared > 0 ? info.shared : 0
+    partial ||= incomplete
+    overlap ||= !!shared
+    counts.set(row.key, {
+      at: info.at,
+      waiting: info.waiting,
+      working: info.working,
+      ...(incomplete && { incomplete }),
+      ...(shared && { shared }),
+    })
     oldest = Math.min(oldest, info.at)
     if (info.waiting) waiting.push(index)
   }
   return {
     counts,
     missing,
+    partial,
+    overlap,
     waiting: waiting.length,
     fresh: (time) => time >= now && recent(oldest, time),
     next: (index) => waiting.find((i) => i > index) ?? waiting[0],

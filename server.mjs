@@ -98,7 +98,7 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
       }),
     }
   }
-  let summary
+  let summary, loadedCheckouts
   const server = createServer(async (req, res) => {
     // During a project switch the old listener can close just before Node
     // dispatches a request from an already accepted connection.
@@ -287,13 +287,29 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
         return json(events)
       }
       if (file === 'api/activity') {
+        // Retain only the native office's successfully loaded source paths.
+        // They stay in this process and are never part of the HTTP response.
+        let opened
+        const feed =
+          native && explicit && !rehearsal
+            ? { sources: async () => (opened = await connections.sources()) }
+            : connections
         const [{ currentEvents, ...activity }, desktop] = await Promise.all([
-          readActivity(connections, { usage: !rehearsal }),
+          readActivity(feed, { usage: !rehearsal }),
           directory(),
         ])
         if (desktop) activity.desktop = desktop
         memory.observe(currentEvents).catch(() => {})
         const reviewed = await review.load().catch(() => null)
+        if (opened) {
+          loadedCheckouts =
+            opened.length > 1
+              ? opened.map(({ row, path, gitDir, marker }, i) => ({
+                  id: row?.id,
+                  ...(!activity.worktrees?.[i]?.missing && { path, gitDir, marker }),
+                }))
+              : undefined
+        }
         return json({ ...activity, reviewed, simulation: rehearsal?.status() })
       }
       if (file === 'api/hooks') {
@@ -329,6 +345,7 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
     url: 'http://127.0.0.1:' + server.address().port + prefix,
     ...(reader && native && { resolveChat: reader.link }),
     ...(native && {
+      loadedCheckouts: () => loadedCheckouts,
       readGlass: async () => (await prefs.load()).glass !== false,
       saveGlass: (on) => prefs.save(on, 'glass'),
     }),

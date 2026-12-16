@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mkdtemp, mkdir, rename, rm, writeFile, readFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rename, rm, writeFile, readFile, lstat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { identifyFolder, projectShelf } from '../desktop/projects.mjs'
 import { readOfficeCounts } from '../desktop/campus.mjs'
 import { recordHook } from '../observer/index.mjs'
 import { projectKey } from '../observer/project.mjs'
+import { digest } from '../observer/events.mjs'
+import { checkoutMarker } from '../lib/worktrees.mjs'
 import { campusPlan, demoCampus, activityLabel, describeOffice, officeReading } from '../public/campus.js'
 import { readPostcard } from '../public/postcards.js'
 async function pair(t) {
@@ -97,6 +99,164 @@ test('a campus shortcut moves only among other waiting islands in shelf order', 
   assert.equal(reading.fresh(at - 1), false)
   assert.equal(reading.fresh(at + 59999), true)
   assert.equal(reading.fresh(at + 60000), false)
+})
+
+// These are only identity markers for the native scope. No Git command
+// or host is needed once an office has already supplied its loaded paths.
+async function linkedFixture(t) {
+  const { folders } = await pair(t)
+  const shelf = projectShelf()
+  const home = process.env.GARDEN_OFFICE_HOME
+  const settings = join(home, 'worktrees')
+  await mkdir(settings, { recursive: true })
+  const project = async (name) => {
+    const path = join(home, 'projects', name)
+    const gitDir = join(path, '.git')
+    await mkdir(gitDir, { recursive: true })
+    await writeFile(join(gitDir, 'HEAD'), 'head')
+    return {
+      path: (await identifyFolder(path)).root,
+      gitDir,
+      marker: checkoutMarker(await lstat(gitDir, { bigint: true })),
+    }
+  }
+  const visit = async (base, ...links) => {
+    const folder = await identifyFolder(base.path)
+    shelf.visit(folder)
+    const salt = digest(folder.root)
+    const sources = [base, ...links].map((tree) => ({ ...tree, id: digest(salt, tree.path) }))
+    const ids = sources.map((tree) => tree.id)
+    const save = (selected) =>
+      writeFile(join(settings, salt + '.json'), JSON.stringify({ ids: selected, tickets: false }))
+    await save(ids.slice(1))
+    shelf.view(ids, sources)
+    return { save, ids, sources }
+  }
+  return { shelf, project, visit, other: folders[1] }
+}
+
+test('the active office wins overlaps, followed by roots then the most recent linked office', async (t) => {
+  const { shelf, project, visit } = await linkedFixture(t)
+  const [a, b, c, nested, shared] = await Promise.all(
+    ['one', 'two', 'three', 'one/nested', 'shared'].map(project),
+  )
+  await visit(a, b, nested, shared)
+  await visit(b, shared)
+  await visit(c, a, nested)
+  const reads = []
+  const result = await shelf.glance(async (path) => {
+    reads.push(path)
+    return { working: 0, waiting: 1 }
+  })
+  assert.deepEqual(reads, [b.path, shared.path])
+  assert.deepEqual(
+    result.map(({ counts }) => [counts.waiting, counts.shared]),
+    [
+      [2, undefined],
+      [0, 4],
+    ],
+  )
+  assert.equal(activityLabel(result[1].counts, Date.now()), 'Counted elsewhere')
+  assert.equal(officeReading(shelf.campus(), result).overlap, true)
+  assert.doesNotMatch(JSON.stringify(result), /path|nested|worktree|\.git|sources/)
+  assert.ok(shelf.forget(result[0].key))
+  reads.length = 0
+  await shelf.glance(async (path) => {
+    reads.push(path)
+    return { working: 0, waiting: 1 }
+  })
+  // A shortcut can be forgotten while that checkout is still an
+  // independently selected worktree in another, retained office.
+  assert.deepEqual(reads.sort(), [b.path, shared.path].sort())
+})
+
+test('a replaced linked directory or missing registration yields a partial count, never a new path', async (t) => {
+  const { shelf, project, visit, other } = await linkedFixture(t)
+  const [a, b, c] = await Promise.all(['one', 'two', 'three'].map(project))
+  const { save, ids } = await visit(a, b, c)
+  shelf.visit(other)
+  const zero = async () => ({ working: 0, waiting: 0 })
+  assert.equal((await shelf.glance(zero))[0].counts.incomplete, undefined)
+  await rename(b.path, b.path + ' old')
+  await project('two')
+  await rm(join(c.gitDir, 'HEAD'))
+  await save([...ids.slice(1), digest('new selection')])
+  const reads = []
+  const result = await shelf.glance(async (path) => {
+    reads.push(path)
+    return zero()
+  })
+  assert.deepEqual(reads, [a.path])
+  assert.equal(result[0].counts.incomplete, true)
+  assert.equal(activityLabel(result[0].counts, Date.now()), 'Check incomplete')
+  assert.equal(officeReading(shelf.campus(), result).partial, true)
+})
+
+test('late linked readings are discarded after a selection, registration or shelf change', async (t) => {
+  const { shelf, project, visit, other } = await linkedFixture(t)
+  const [a, b, c] = await Promise.all(['one', 'two', 'three'].map(project))
+  const { save, ids } = await visit(a, b, c)
+  shelf.visit(other)
+  const [row] = await shelf.glance(async (path) => {
+    if (path === b.path) await save([ids[2]])
+    if (path === c.path) await rename(c.gitDir, c.gitDir + '-old')
+    return { waiting: 1, working: 0 }
+  })
+  assert.equal(row.counts.waiting, 1)
+  assert.equal(row.counts.incomplete, true)
+  await save([ids[1]])
+  const changed = await shelf.glance(async (path) => {
+    if (path === b.path) shelf.forget(row.key)
+    return { waiting: 1, working: 0 }
+  })
+  assert.deepEqual(changed, [])
+})
+
+test('an unconfirmed scope or a changed marker between load and activation grants no linked reads', async (t) => {
+  const { shelf, project, visit, other } = await linkedFixture(t)
+  const [a, b] = await Promise.all(['one', 'two'].map(project))
+  const { ids, sources } = await visit(a, b)
+  shelf.view([ids[0], digest('unverified')], sources)
+  shelf.visit(other)
+  const paths = []
+  const read = async (path) => {
+    paths.push(path)
+    return { working: 0, waiting: 0 }
+  }
+  assert.equal((await shelf.glance(read))[0].counts.incomplete, true)
+  await rename(b.gitDir, b.gitDir + '-old')
+  await project('two')
+  shelf.visit(await identifyFolder(a.path))
+  shelf.view(ids, sources)
+  shelf.visit(other)
+  assert.equal((await shelf.glance(read))[0].counts.incomplete, true)
+  assert.deepEqual(paths, [a.path, a.path])
+})
+
+test('a large linked office keeps at most four reads in flight and counts every checkout once', async (t) => {
+  const { shelf, project, visit, other } = await linkedFixture(t)
+  const trees = await Promise.all(Array.from({ length: 50 }, (_, index) => project('project' + index)))
+  for (const { path: cwd } of trees)
+    await recordHook(await projectKey(cwd), 'claude', {
+      cwd,
+      session_id: 'same',
+      hook_event_name: 'PermissionRequest',
+    })
+  await visit(...trees)
+  shelf.visit(other)
+  let pending = 0,
+    max = 0
+  const seen = new Set()
+  const [row] = await shelf.glance(async (path) => {
+    seen.add(path)
+    max = Math.max(max, ++pending)
+    const result = await readOfficeCounts(path)
+    pending--
+    return result
+  })
+  assert.equal(row.counts.waiting, 50)
+  assert.equal(seen.size, 50)
+  assert.ok(max <= 4)
 })
 
 test('a campus reading expires with its oldest count and skips missing or invalid observations', () => {

@@ -14,6 +14,8 @@ import { officeEvents, readActivity } from '../lib/activity.mjs'
 import { digest, isOpaque } from '../observer/events.mjs'
 import { hookConfig, recordHook, readEvents } from '../observer/index.mjs'
 import { publishUpdate, readUpdates } from '../observer/status.mjs'
+import { projectShelf, identifyFolder } from '../desktop/projects.mjs'
+import { readOfficeCounts } from '../desktop/campus.mjs'
 
 test('only a single, delimited and bounded uppercase ticket key leaves a branch', () => {
   assert.equal(ticketKey('feature/GARDEN-12-button'), 'GARDEN-12')
@@ -116,6 +118,42 @@ async function fixture(t) {
   const note = (project, text) => publishUpdate(project, { kind: 'status', seat: 2, text }, { enabled: true })
   return { root, sibling, home, dir, git, open, get, read, post, emit, note, hookId }
 }
+
+test('native campus remembers opened checkouts privately and respects later withdrawal', async (t) => {
+  const { root, sibling, dir, read, post, emit } = await fixture(t)
+  const linked = (await read('worktrees')).trees.find((tree) => !tree.current)
+  assert.equal((await post('worktrees', { ids: [linked.id], tickets: false })).status, 200)
+  for (const path of [root, sibling]) await emit(path, { hook_event_name: 'PermissionRequest' })
+  const app = await startServer({ projectPath: root, native: true })
+  const shelf = projectShelf()
+  shelf.visit(await identifyFolder(root))
+  try {
+    assert.equal(app.loadedCheckouts(), undefined)
+    const feed = await (await fetch(app.url + 'api/activity')).json()
+    assert.doesNotMatch(JSON.stringify(feed), /gitDir|\.git|linked folder|main project|confidential/)
+    assert.equal(feed.worktrees.length, 2)
+    shelf.view(
+      feed.worktrees.map((tree) => tree.id),
+      app.loadedCheckouts(),
+    )
+  } finally {
+    await app.close()
+  }
+  const other = join(dir, 'other')
+  await mkdir(other)
+  shelf.visit(await identifyFolder(other))
+  const [opened] = await shelf.glance(readOfficeCounts)
+  assert.equal(opened.counts?.waiting, 2)
+  assert.equal(opened.counts.incomplete, undefined)
+  assert.doesNotMatch(JSON.stringify(opened), /session|seat|project|folder|ticket|gitDir|worktree/)
+  assert.equal((await post('worktrees', { ids: [], tickets: false })).status, 200)
+  const [revoked] = await shelf.glance(async (path) => {
+    assert.equal(path, root)
+    return readOfficeCounts(path)
+  })
+  assert.equal(revoked.counts.waiting, 1)
+  assert.equal(revoked.counts.incomplete, true)
+})
 
 test('PR checks require a local preview and the connected origin and commit throughout the request', async (t) => {
   const { root, git, get, post } = await fixture(t)
