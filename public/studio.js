@@ -7,6 +7,7 @@ import { outfitPicker, bindOutfit } from './outfit-picker.js'
 import { bindProjects, readerShortcut } from './projects.js'
 import { campusView } from './campus-view.js'
 import { firstDay } from './first-day.js'
+import { behindTheBuild } from './inside.js'
 import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { claudeWatch, withClaude } from './claude.js'
@@ -684,7 +685,7 @@ function updatePanel() {
         ? 'Resume standup'
         : 'Standup · ' + story.moments.length + (story.moments.length === 1 ? ' update' : ' updates')
       : 'Standup')
-  label('#projectTitle', project.hosted ? 'Canopy · Demo' : local ? project.name : 'Canopy')
+  label('#projectTitle', project.hosted ? project.name + ' · Demo' : local ? project.name : 'Canopy')
   const need = story?.needs?.[0]
   const learning = practice?.display({
     active: local && arrival.morning && !standup && !disconnected,
@@ -966,8 +967,11 @@ function simCard(step) {
   const card = $('#simulation')
   if (card.dataset.step === String(step.index)) return
   card.dataset.step = step.index
-  const intro =
-    step.index === -1 ? 'Morning · Fictional team' : 'Simulation · ' + (step.index + 1) + ' of ' + step.total
+  const intro = project.inside
+    ? 'Behind the build · Replay'
+    : step.index === -1
+      ? 'Morning · Fictional team'
+      : 'Simulation · ' + (step.index + 1) + ' of ' + step.total
   card.innerHTML = `<div class="eyebrow">${intro}</div><p>${esc(step.text)}</p><button data-act="step">${esc(step.action)} ${icon('chevron-right', 15)}</button>${project.hosted && step.index === 0 ? `<button data-act="morning">${icon('sunrise', 14)} Morning check</button>` : ''}`
 }
 async function simulate(preview = false) {
@@ -1217,8 +1221,12 @@ function advance() {
   else
     $('#observations').scrollIntoView({ block: 'nearest', behavior: options.motion ? 'smooth' : 'instant' })
 }
-function tour(highlights = false) {
-  const rows = highlights ? (savedTour?.rows ?? story.moments) : recap(office, updates, !local, board)
+function tour(highlights = false, inside = false) {
+  const rows = inside
+    ? behindTheBuild(office)
+    : highlights
+      ? (savedTour?.rows ?? story.moments)
+      : recap(office, updates, !local, board)
   if (!rows.length || standup) return
   if (modal.open) modal.close()
   const restore = { level, overview, selectedId, visitOrigin, view: engine.saveView() }
@@ -1227,7 +1235,7 @@ function tour(highlights = false) {
   pending = []
   liveReplay = null
   playing = false
-  standup = createTour(rows, { story: highlights, restore, motion: options.motion })
+  standup = createTour(rows, { story: highlights, inside, restore, motion: options.motion })
   if (highlights && savedTour) {
     standup.index = savedTour.index - 1
     savedTour = null
@@ -1776,6 +1784,7 @@ function handleAction(id) {
       changesFor(locate(selectedId)?.p)
       break
     case 'worktreeOverview':
+      if (standup?.inside) resume()
       if (canInspectGit({}))
         showWorktreeOverview({
           sheet,
@@ -1838,7 +1847,8 @@ function handleAction(id) {
       simulate(true)
       break
     case 'step':
-      simulate()
+      if (project.inside) tour(false, true)
+      else simulate()
       break
     case 'briefing':
       briefing()
@@ -2384,7 +2394,9 @@ async function start() {
   invalidate = watchCanvas(canvas, draw)
   $('#loading').hidden = true
   if (project.hosted && location.hash === '#campus') campus.open()
-  poll()
+  poll().then(() => {
+    if (project.hosted && project.inside && local && !modal.open && !selectedId) tour(false, true)
+  })
   setInterval(environment, 30000)
   setInterval(() => {
     const now = new Date()

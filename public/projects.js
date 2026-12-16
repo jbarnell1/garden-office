@@ -22,8 +22,14 @@ const tours = [
     detail: 'Follow a review from start to finish in seven steps.',
     art: 2,
   },
+  {
+    key: '#inside',
+    name: 'Behind the build',
+    detail: 'Replay a real Garden Office improvement with a fictional team.',
+    art: 4,
+  },
 ]
-const photos = ['studio', 'dawn', 'coast', 'visit']
+const photos = ['studio', 'dawn', 'coast', 'visit', 'inside']
 export function demoOffices(hash) {
   const selected = tours.find((t) => t.key === hash) ?? tours[0]
   return tours.map((t) => ({ ...t, active: t === selected }))

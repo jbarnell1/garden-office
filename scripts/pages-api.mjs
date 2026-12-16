@@ -8,13 +8,41 @@ const morningCounts = [
 ]
 const morningOverlap = (i, j) => (i < 2 && j < 2 && i !== j ? 2 : 0)
 
+// Reuse the three example checkouts and the same pairwise comparison as
+// Morning. The replay has no inherited approvals, usage, notes or accounts.
+function insideOffice(now = Date.now()) {
+  const { worktrees } = morningOffice(now)
+  const events = worktrees.map(({ id, label }, i) => ({
+    id: (3000 + i).toString(16).padStart(24, '0'),
+    session: (4000 + i).toString(16).padStart(24, '0'),
+    seat: i + 1,
+    at: now - (3 - i) * 1000,
+    worktree: id,
+    worktreeLabel: label,
+    ticket: 'GARDEN-' + [12, 18, 25][i],
+    host: ['claude', 'codex', 'copilot'][i],
+    type: ['read', 'plan', 'test'][i],
+  }))
+  return {
+    worktrees,
+    events,
+    notes: [],
+    simulation: {
+      index: -2,
+      total: 3,
+      text: 'Three fictional desks trace the story behind Worktrees.',
+      action: 'Replay the story',
+    },
+  }
+}
+
 // No server, storage, hook installer or credentials. Each tab gets its own story.
-export async function createDemo(planFor, guided = false, preview = false) {
-  let morning = preview ? morningOffice() : null
+export async function createDemo(planFor, guided = false, preview = false, inside = false) {
+  let morning = inside ? insideOffice() : preview ? morningOffice() : null
   let events = [],
     notes = [],
     reviewed = { ids: [], at: 0 },
-    studio = {},
+    studio = inside ? { roles: ['intake', 'planning', 'review'] } : {},
     serial = 0
   const id = () => (++serial).toString(16).padStart(24, '0')
   const actor = (host, seat, model) => {
@@ -83,12 +111,13 @@ export async function createDemo(planFor, guided = false, preview = false) {
     switch (route) {
       case 'api/project':
         return json({
-          id: 'canopy-public-demo',
-          name: 'Canopy',
-          explicit: guided,
+          id: inside ? 'garden-inside-demo' : 'canopy-public-demo',
+          name: inside ? 'Behind the build' : 'Canopy',
+          explicit: inside || guided,
           simulation: true,
           hosted: true,
-          morning: !!morning,
+          morning: !inside && !!morning,
+          ...(inside && { inside: true, git: true }),
         })
       case 'api/preferences':
         return json({ studio, minute: 955, season: 'Spring' })
@@ -99,7 +128,7 @@ export async function createDemo(planFor, guided = false, preview = false) {
         if (morning) return json({ ...morning, reviewed })
         return json({ events, notes, reviewed, simulation: story.status() })
       case 'api/chat-label': {
-        if (!morning || options.method !== 'POST') return json({}, 404)
+        if (!morning?.desktop || options.method !== 'POST') return json({}, 404)
         const { desktop } = morning
         if (body?.clear === true) {
           for (const chat of desktop.threads) delete chat.label
@@ -158,6 +187,7 @@ export async function createDemo(planFor, guided = false, preview = false) {
       case 'api/return':
         return json({ sessions: [] })
       case 'api/advance':
+        if (inside) return json({}, 404)
         if (params.get('from') === 'morning') {
           morning = morningOffice()
           reviewed = { ids: [], at: 0 }

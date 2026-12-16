@@ -123,7 +123,7 @@ test('only demo routes appear on Pages and project names are escaped', () => {
   const rows = demoOffices('#morning')
   assert.deepEqual(
     rows.map((r) => r.key),
-    ['', '#firstday', '#morning', '#tour'],
+    ['', '#firstday', '#morning', '#tour', '#inside'],
   )
   const cards = projectCards(rows, true)
   assert.equal(rows.find((r) => r.active)?.key, '#morning')

@@ -1,13 +1,15 @@
 import { esc, icon, validPortrait } from './studio-ui.js'
 import { stamp } from './profile.js'
+import { insideMarkup } from './inside.js'
 
 // Only the story is frozen. The office continues to receive new signals.
 // Resolve a speaker by identity each time rather than trusting an old seat.
-export function createTour(rows, { story = false, restore, motion = true } = {}) {
+export function createTour(rows, { story = false, restore, motion = true, inside = false } = {}) {
   return {
     rows: rows.map((row) => ({ ...row, ids: row.ids?.slice() })),
     index: -1,
     story,
+    inside,
     paused: !motion,
     delay: 0,
     restore,
@@ -20,6 +22,13 @@ export function nextMoment(tour, locate, level, motion) {
   const target = row.personId && locate(row.personId)
   tour.level = motion && target ? target.level : level
   tour.speaker = target?.level === tour.level ? target.index : -1
+  if (tour.inside) {
+    if (tour.index === 0) tour.paused = !motion
+    // Leave the last result in view until the viewer chooses what to try.
+    if (tour.index === tour.rows.length - 1) tour.paused = true
+    tour.delay = 8
+    return true
+  }
   tour.delay = tour.story
     ? Math.min(6.5, Math.max(4.5, row.text.length / 14))
     : Math.max(5, Math.min(22, row.text.length / 14))
@@ -32,12 +41,13 @@ export function standupMarkup(tour, { reviewed, motion, offline, now, canVisit, 
   const face = validPortrait(portrait)
     ? `<img src="${portrait}" alt="" class="portrait" width="36" height="36">`
     : ''
+  const action = (act, title, image, extra = '') =>
+    `<button data-act="${act}" title="${title}" aria-label="${title}" ${extra}>${icon(image, 16)}</button>`
+  if (tour.inside) return insideMarkup(tour, { motion, face, action })
   const done = row.ids?.every((id) => reviewed.ids.includes(id))
   const detail = [row.worktreeLabel, row.ticket, row.to ? row.label : row.source].filter(Boolean).join(' · ')
   const count = tour.rows.length
   const more = tour.index + 1 < count
-  const action = (act, title, image, extra = '') =>
-    `<button data-act="${act}" title="${title}" aria-label="${title}" ${extra}>${icon(image, 16)}</button>`
   const letters = Array.from(row.text)
   const caption = letters.length > 128 ? letters.slice(0, 125).join('').trimEnd() + '…' : row.text
   return `<article class="standup-card">

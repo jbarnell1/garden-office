@@ -1,0 +1,42 @@
+.inside-story .inside-trail {
+  display: flex;
+  gap: 4px;
+  margin: 3px 0 14px;
+}
+.inside-story .inside-trail i {
+  height: 3px;
+  flex: 1;
+  border-radius: 3px;
+  background: #dce6d7;
+}
+.inside-story .inside-trail .lit {
+  background: #7ea889;
+}
+.inside-story .speaker small {
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: #ffffffab;
+}
+.inside-story .inside-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  gap: 5px;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.inside-story .inside-source:hover,
+.inside-story .inside-source:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.inside-story .tour-controls {
+  margin-top: 8px;
+}
+@media (max-width: 800px) {
+  .inside-story .inside-trail {
+    margin: 2px 0 8px;
+  }
+}
