@@ -39,6 +39,7 @@ test('enter at a requested drawing desk without forging a host seat or leaking l
   model.mark(people)
   const office = buildOffice('demo', {}, people, at + 180000)
   const guest = office.occupied.get(2)
+  assert.equal(office.floors[0].plan.zones[1], 'review')
   assert.equal(guest.id, session)
   assert.equal(guest.seat, undefined)
   assert.equal(guest.name, 'Willow')

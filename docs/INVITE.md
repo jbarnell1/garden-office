@@ -13,7 +13,7 @@ The local viewer requires a supported native Claude Code 2.1.346+ executable on 
 
 ## Continue
 
-Select an invited character. Enter up to 2,000 characters in **Say something**. Review the message, then choose **Send message**. To send subsequent lines with one Enter or click, select the option on the preview for this visit. It applies to the same executable, session and argument pattern. Closing the profile resets it. A slash command, shell shorthand or control character is refused. Leave host commands and approvals in the host.
+Select an invited character. Enter up to 2,000 characters in **Say something**. Review the message, then choose **Send message**. To send subsequent lines with one Enter or click, select the option on the preview for this visit. It applies to the same executable, session and argument pattern. Closing the profile or losing the project connection resets it. Closing a caption only hides that caption. If the server disconnects, unsent drafts and open reviews are discarded. Check the host for anything already submitted. A slash command, shell shorthand or control character is refused. Leave host commands and approvals in the host.
 
 - If the agent is working, a confirmed request can wait up to two minutes for idle. Keep the request open. Closing it cancels a pending wait. It cannot undo an already dispatched command. If the status is uncertain, check Claude before trying again. The office does not retry a turn.
 - **Latest output** is an explicit read of recent terminal lines from `claude logs`. It may contain tool output or sensitive text. A caption shows the end of the output as plain text. **Open in terminal** reveals the `claude attach` command for the full session. A waiting permission or question requires Claude Code.
@@ -31,4 +31,14 @@ Garden Office keeps drafts, confirmations, pending text and output in memory. Me
 
 ## Verify without an account
 
-Run `node --test test/drive.test.mjs test/drive-client.test.mjs` for the owner, queue and roster checks. With Playwright and Chromium installed, run `node scripts/check-invitations.mjs`. It intercepts the control route and supplies a simulated host to the actual controller. No real Claude turn is needed. Treat live operation as experimental until validated with your installed version and organization’s policies.
+Run `node --test test/drive.test.mjs test/drive-client.test.mjs` for the owner, queue and roster checks. With Playwright and Chromium installed, run `node scripts/check-invitations.mjs`. It intercepts the control route and supplies a simulated host to the actual controller. No real Claude turn is needed. The browser check covers a dropped connection on a phone and laptop. Treat live operation as experimental until validated with your installed version and organization’s policies.
+
+## First live check
+
+Use an approved, disposable folder with no sensitive data. A real turn may incur usage charges. Start with one invitation and a short request such as “Reply with the word fern. Do not use tools or edit files.”
+
+1. In Claude Code, verify the folder and background session. In the office, choose **Latest output** after it finishes. Compare the caption with the host’s output.
+2. Send one follow-up asking for the same word in uppercase. Verify that Claude continued the same session exactly once. If Claude reports a copy, a missing session or an unexpected approval, pause and check the host before submitting anything else.
+3. Confirm that any session started separately in a terminal has no office message or stop control. **Send home** the invited worker, verify the result in Claude Code and turn off invitations.
+
+For a compatibility report, record the OS, CLI version, step and observed status. Leave out command previews, folder names, session identifiers and terminal text.

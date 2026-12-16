@@ -278,6 +278,15 @@ function inspect(index) {
   camera(index)
   updatePanel()
   $('aside').scrollTop = 0
+  // The phone camera stays pinned. Expose the composer under it when
+  // opening an invited desk without stealing focus or opening the keyboard.
+  const input = $('#profile .drive-compose input')
+  const main = $('main')
+  if (input && main.scrollHeight > main.clientHeight) {
+    const overflow = input.getBoundingClientRect().bottom - main.getBoundingClientRect().bottom + 12
+    const room = $('#profile').getBoundingClientRect().top - $('.location').getBoundingClientRect().bottom - 8
+    main.scrollTop += Math.min(overflow, room)
+  }
 }
 function enter(id, instant = false) {
   quietView(false, false)
@@ -489,8 +498,8 @@ async function returnHost(grant) {
         : 'Target unavailable. Open the original session.',
     )
 }
-const driveAvailable = () =>
-  !!(local && project?.explicit && !project.simulation && !project.hosted && !disconnected)
+const supportsInvitations = () => !!(local && project?.explicit && !project.simulation && !project.hosted)
+const driveAvailable = () => supportsInvitations() && !disconnected
 let invitedVisit
 const invitations = deskControls({
   invalidate: () => invalidate(),
@@ -522,12 +531,12 @@ const invitations = deskControls({
     invalidate()
   },
 })
-function occupants(events, settings, previous) {
+function occupants(events, settings, previous, includeOwned = driveAvailable()) {
   const watched = withClaude(events, claude.state.snapshot, worktrees)
-  const visible = driveAvailable() ? invitations.client.merge(watched, worktrees) : watched
+  const visible = includeOwned ? invitations.client.merge(watched, worktrees) : watched
   const rows = roster(visible, settings, project.simulation ? events.at(-1)?.at : undefined, previous)
   claude.label(rows)
-  if (driveAvailable()) invitations.client.mark(rows)
+  if (includeOwned) invitations.client.mark(rows)
   return rows
 }
 function inviteAt(index) {
@@ -1143,6 +1152,8 @@ async function readActivity() {
       if (loaded && !project.simulation) arrival = returnWindow()
     }
     if (scopeChanged) {
+      invitations.reset()
+      invitedVisit = undefined
       companion.reset()
       if (loaded) claude.scopeChanged(worktrees)
       beforeFind = visitOrigin = undefined
@@ -1174,8 +1185,14 @@ async function readActivity() {
     returnable = nextReturn
     if (local && project.explicit && !project.simulation && (!document.hidden || window.gardenDesktop))
       claude.tick(worktrees)
-    if (driveAvailable()) invitations.client.tick()
-    const rows = occupants(history, prefs, scopeChanged ? [] : sessions)
+    // Restore only reverified ownership before rebuilding the first frame
+    // after a disconnect. Otherwise the selected desk disappears for a poll.
+    let includeOwned = driveAvailable()
+    if (disconnected && supportsInvitations()) {
+      const fresh = await invitations.client.tick(true)
+      includeOwned = fresh?.status === 'ok' && fresh.enabled && supportsInvitations()
+    } else if (includeOwned) invitations.client.tick()
+    const rows = occupants(history, prefs, scopeChanged ? [] : sessions, includeOwned)
     const changed =
       scopeChanged ||
       priorGap !== historyGap ||
@@ -1287,6 +1304,8 @@ async function readActivity() {
       standup = null
       playing = false
       disconnected = true
+      invitedVisit = undefined
+      invitations.reset()
       if (modal.open && $('.codex-target,.codex-list,#changes,#tree-overview,#desk-assignments'))
         modal.close()
       connections = []

@@ -14,18 +14,26 @@ const role = {
 }
 
 export function deskControls({ sheet, modal, changed, context, onStart, onBoard, api, invalidate }) {
-  const client = driveClient(changed)
+  const client = driveClient(() => {
+    if (!client.enabled) reset()
+    changed()
+  })
   const caption = document.getElementById('desk-caption')
   const output = caption.querySelector('span')
   const drafts = new Map()
-  let owner, operation, directSession
+  let owner, operation, directSession, reading
   const current = () => context().available && client.enabled
-  function clear() {
-    owner = directSession = undefined
+  function hideCaption() {
+    owner = undefined
     output.textContent = ''
     caption.hidden = true
   }
-  caption.querySelector('button').onclick = clear
+  function clear() {
+    directSession = undefined
+    reading?.abort()
+    hideCaption()
+  }
+  caption.querySelector('button').onclick = hideCaption
   function say(session, who, text) {
     if (!current() || !client.get(session)) return
     owner = session
@@ -47,6 +55,7 @@ export function deskControls({ sheet, modal, changed, context, onStart, onBoard,
   }
   function reset() {
     operation?.abort()
+    if (modal.open && modal.querySelector('#drive-invite, #drive-review')) modal.close()
     clear()
     drafts.clear()
   }
@@ -59,7 +68,6 @@ export function deskControls({ sheet, modal, changed, context, onStart, onBoard,
       notice.textContent = driveProblem(result.status)
       return
     }
-    if (!client.enabled) reset()
     return client.enabled
   }
   function setup(root) {
@@ -146,6 +154,12 @@ export function deskControls({ sheet, modal, changed, context, onStart, onBoard,
       submit.disabled = false
       submit.onclick = async () => {
         if (!active() || submit.disabled) return
+        if (body.action === 'start' && !context().vacant(seat)) {
+          problem({ status: 'changed' })
+          note.textContent = 'This seat is now occupied. Choose another desk.'
+          return
+        }
+        reading?.abort()
         submit.disabled = true
         submit.onclick = null
         cancel.textContent = 'Cancel request'
@@ -279,9 +293,13 @@ export function deskControls({ sheet, modal, changed, context, onStart, onBoard,
     form.querySelector('[data-stop]').onclick = () => review({ action: 'stop', session: id })
     latest.onclick = async () => {
       latest.disabled = true
-      const result = await client.send({ action: 'answer', session: id })
-      if (!current() || context().selected !== id) return
+      reading?.abort()
+      const controller = new AbortController()
+      reading = controller
+      const result = await client.send({ action: 'answer', session: id }, controller.signal)
       latest.disabled = false
+      if (controller.signal.aborted || !current() || context().selected !== id) return
+      reading = undefined
       if (result.status !== 'ok') status.textContent = driveProblem(result.status)
       else say(id, 'Latest output', result.caption || 'No recent output.')
     }

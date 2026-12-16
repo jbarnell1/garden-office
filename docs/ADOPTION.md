@@ -80,7 +80,7 @@ The report lists package manifests, direct dependencies, v3 lockfile counts, mis
 
 ## Verify a private static demo
 
-Host only the static build directory at the root or under a path. Serve JS modules with the correct MIME type. With Playwright and its browser binaries installed for testing, run `node scripts/check-studio.mjs --base-url https://HOST/office/`. Use a trusted static site without credentials or query strings. The test opens temporary laptop and phone browser contexts and blocks calls outside that site. It also recognizes [reviewed private replays](REHEARSAL.md). Do not pass a local viewer URL or expose that server to the network.
+Build in a fresh checkout with `npm run build:pages` and publish only `dist/`. Replace the previous deployment as a unit so old HTML and assets cannot remain reachable. Host the site at the root or under a path. Serve JS modules with the correct MIME type. With Playwright and its browser binaries installed for testing, run `node scripts/check-studio.mjs --base-url https://HOST/office/`. Use a trusted static site without credentials or query strings. The test opens temporary laptop and phone browser contexts and blocks calls outside that site. It also recognizes [reviewed private replays](REHEARSAL.md). Do not pass a local viewer URL or expose that server to the network.
 
 ## 4. Run a local pilot
 

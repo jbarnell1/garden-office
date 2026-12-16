@@ -59,12 +59,17 @@ async function exercise(touch) {
   const drive = createDrive({ sources: () => [{ path }] }, { discover: () => cli, pollMs: 60 })
   const app = await startServer({ projectPath: path })
   const p = await browser.newPage({
-    viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 720 },
+    viewport: touch ? { width: 360, height: 700 } : { width: 1280, height: 720 },
     hasTouch: touch,
     reducedMotion: touch ? 'reduce' : 'no-preference',
     serviceWorkers: 'block',
   })
   const issues = []
+  let offline = false
+  const inView = async (selector) => {
+    const box = await p.locator(selector).boundingBox()
+    assert.ok(box && box.y > 0 && box.y + box.height <= p.viewportSize().height, selector)
+  }
   const check = (selector) => p.waitForSelector(selector)
   const press = (selector) => (touch ? p.tap(selector) : p.click(selector))
   const turns = () => calls.filter((args) => args[0] === '--bg')
@@ -74,6 +79,7 @@ async function exercise(touch) {
     await p.route('**/*', async (route) => {
       const req = route.request()
       if (!req.url().startsWith(app.url)) return route.abort()
+      if (offline && req.url() === app.url + 'api/activity') return route.fulfill({ status: 503 })
       if (req.url() !== app.url + 'api/drive') return route.continue()
       assert.equal(req.method(), 'POST')
       assert.equal(req.headers()['x-garden'], 'drive')
@@ -88,6 +94,7 @@ async function exercise(touch) {
     await press('#drive-invite [data-drive-toggle]')
     await p.fill('#drive-invite [name=nickname]', 'Finch')
     await p.fill('#drive-invite [name=line]', first)
+    await inView('#drive-invite form button')
     await press('#drive-invite form button')
     await check('#drive-review [data-confirm]:enabled')
     assert.deepEqual(JSON.parse(await p.innerText('#drive-review pre')), [
@@ -103,6 +110,8 @@ async function exercise(touch) {
     await check('.drive-compose')
     assert.equal(turns().length, 1)
     assert.equal(await p.innerText('#profile h3'), 'Finch')
+    assert.match(await p.innerText('#profile'), /Reception/)
+    await inView('.drive-compose input')
     await check('#desk-caption')
     assert.ok((await p.innerText('#desk-caption')).includes(first))
     await p.fill('.drive-compose input', second)
@@ -118,6 +127,8 @@ async function exercise(touch) {
     assert.equal(turns().length, 2)
     assert.equal(turns()[1][1], '--resume')
     assert.equal(turns()[1].at(-1), second)
+    // Closing just the caption keeps the explicit one-visit send preference.
+    await press('#desk-caption button')
     await p.fill('.drive-compose input', 'One more message')
     await p.keyboard.press('Enter')
     await check('#desk-caption:has-text("One more message")')
@@ -134,6 +145,23 @@ async function exercise(touch) {
     await press('#drive-review [data-confirm]')
     await check('#desk-caption:has-text("planning board")')
     assert.equal(turns().length, 4)
+    // Losing the local server must discard an open preview and reset
+    // quick send, even if the same session comes back immediately.
+    await p.keyboard.press('p')
+    await press('#planning-board form button')
+    await check('#drive-review [data-confirm]:enabled')
+    offline = true
+    await p.waitForSelector('#sheet[open]', { state: 'detached' })
+    assert.equal(turns().length, 4)
+    offline = false
+    await check('.drive-compose input:enabled')
+    assert.equal(await p.innerText('#profile h3'), 'Finch')
+    assert.equal(await p.inputValue('.drive-compose input'), '')
+    await p.fill('.drive-compose input', 'Needs fresh review')
+    await p.keyboard.press('Enter')
+    await check('#drive-review [data-confirm]:enabled')
+    await press('#drive-review [data-cancel]')
+    assert.equal(turns().length, 4)
     await press('[data-stop]')
     await press('#drive-review [data-confirm]:enabled')
     await check('[data-act=invite]')
@@ -146,7 +174,7 @@ async function exercise(touch) {
     const prefs = await p.evaluate(() => JSON.stringify([localStorage, sessionStorage]))
     for (const s of [first, second, answer]) assert.ok(!prefs.includes(s))
     assert.deepEqual(issues, [])
-    console.log(touch ? 'Phone' : 'Laptop', 'passed. Preview, invite, cancel, send, output, stop.')
+    console.log(touch ? 'Phone' : 'Laptop', 'passed. Invite, cancel, quick send, output, board, reconnect, stop and clear.')
   } finally {
     if (issues.length) console.error(issues)
     drive.close()

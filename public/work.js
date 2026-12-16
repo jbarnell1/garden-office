@@ -61,7 +61,9 @@ export function buildOffice(key, settings = {}, sessions = null, now = Date.now(
     const zones = people.map((p, i) => {
       const k = base + i
       if (roles[k]) return roles[k]
-      if (p && (!inferred[k] || inferred[k] === 'studio')) inferred[k] = inferZone(p)
+      // An invitation uses the role shown at the empty desk. A generic
+      // background status carries no evidence to reclassify that desk.
+      if (p && !p.invited && (!inferred[k] || inferred[k] === 'studio')) inferred[k] = inferZone(p)
       return inferred[k] ?? (i === 0 ? 'intake' : i === 1 ? 'review' : 'studio')
     })
     const linked = people.map((p) => assigned[p?.parent] - base - 1)

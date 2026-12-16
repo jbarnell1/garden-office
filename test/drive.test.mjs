@@ -361,6 +361,18 @@ test('cancellation, stop, server close and opt-out abandon outstanding messages 
   }
 })
 
+test('a late idle response cannot release an expired submission', async (t) => {
+  const { submit, host, send, sends } = await fake(t, { maxWaitMs: 50 })
+  await submit(start)
+  const run = host.run.bind(host)
+  host.run = async (args) => {
+    if (args[0] === 'agents') await wait(75)
+    return run(args)
+  }
+  assert.deepEqual(await submit(send), { status: 'busy' })
+  assert.equal(sends().length, 0)
+})
+
 test('no duplicate turn on a copy notice, timeout, ambiguous dispatch or CLI failure', async (t) => {
   const { submit, row, host, send, sends, request } = await fake(t, { maxWaitMs: 25 })
   host.version = '2.1.50 (Claude Code)'

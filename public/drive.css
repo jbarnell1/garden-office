@@ -14,7 +14,7 @@
   font-size: 13px;
   line-height: 1.45;
   transform: translate(-50%, -100%);
-  margin-top: -8px;
+  margin-top: -13px;
   margin-left: 0;
   overflow-wrap: anywhere;
 }
@@ -42,15 +42,28 @@
   display: grid;
   gap: 12px;
 }
-.drive-sheet label {
+#contents .drive-sheet label {
+  display: grid;
+  margin: 0;
   gap: 6px;
   font-weight: 600;
   font-size: 14px;
 }
-.drive-sheet label.drive-option {
+#contents .drive-sheet label.drive-option {
   display: flex;
   align-items: center;
   font-weight: 500;
+}
+.drive-sheet .drive-option input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0 4px 0 0;
+  accent-color: var(--green);
+}
+.drive-sheet :is(.secondary, .primary, p, pre),
+.drive-compose .primary {
+  margin: 0;
 }
 .drive-sheet input:not([type='checkbox']),
 .drive-sheet select,
