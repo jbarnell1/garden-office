@@ -151,6 +151,14 @@ The ticket team found no missing exchange. The PR already carries the work acros
 
 Reconsider a narrowly scoped adapter only after repeated failures with supported host features and the notes path. Require explicit project opt-in, revocation, bounded retention and a clear sender preview. Start with reading selected references. Exclude automatic prompt injection, full result forwarding, terminal typing, approvals, session launching and a second task scheduler. Retire the adapter if native support covers the need.
 
+## An office that maintains itself
+
+**Proposed internal pilot.** [The maintenance loop](docs/SELF-REVIEW.md) starts with a real change to this project. A scout brings a primary source, a reviewer checks whether the idea fits the code, and a maintainer decides whether to try it. One approved experiment runs in its own checkout. An independent reviewer can decline it. A successful change can become a short, replayable story on an access-controlled site.
+
+The first test should answer a practical question from [Anthropic’s report on scaling agents](https://www.anthropic.com/institute/scaling-agents). When more work happens in parallel, can the office show which checkouts overlap without making someone read every message? Show the source, the experiment and the decision at the relevant desks. An unchanged architecture is a valid outcome.
+
+Keep scheduled reviews, approved HTTP destinations and authenticated chat intake in the hosting environment. The local viewer needs no company credentials. Begin with a static replay and a single team, then test outbound delivery, a single chat entry point and bounded handoffs in that order. Keep the public demo fictional and all company work in the private environment.
+
 ## Later experiments
 
 These are candidates inspired in part by [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents#features). Each should earn its place in a real workflow.
