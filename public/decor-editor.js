@@ -2,7 +2,7 @@ import { icon } from './studio-ui.js'
 import { cleanDecor, decorChoices } from './decor.js'
 
 const cabinets = [
-  ['gallery', 'Gallery', 'palette', ['Books', 'Record player', 'Terrarium', 'Model house']],
+  ['gallery', 'Gallery', 'palette', ['Books', 'Record crate', 'Terrarium', 'Model house']],
   ['planter', 'Planter', 'sprout', ['Seasonal', 'Herbs', 'Birdhouses', 'Lanterns']],
   ['rug', 'Meeting rug', 'layers', ['Classic', 'Sunrise', 'Tide', 'Quilt']],
   ['nook', 'Reading nook', 'coffee', ['Linen', 'Indigo', 'Rose', 'Moss']],

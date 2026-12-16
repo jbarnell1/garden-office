@@ -1,0 +1,157 @@
+#scene.over-stereo {
+  cursor: pointer;
+}
+#sheet:has(#recordDeck) {
+  position: fixed;
+  margin: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  animation: none;
+}
+#sheet:has(#recordDeck)::backdrop {
+  background: #263d350e;
+  backdrop-filter: none;
+}
+#sheet:has(#recordDeck) .modalHead,
+body:has(#sheet[open] #recordDeck) :is(#labels, #windows, .location .top, .under, #quiet-bar, #first-day) {
+  visibility: hidden;
+}
+body:has(#sheet[open] #recordDeck) main aside {
+  opacity: 0.56;
+}
+#recordDeck {
+  position: fixed;
+  outline: none;
+  overflow: hidden;
+  container-type: size;
+  border-radius: 20px;
+}
+#recordDeck .pill,
+#recordCaption,
+#recordMix {
+  position: absolute;
+  background: rgba(255, 254, 249, 0.94);
+  box-shadow:
+    0 4px 24px #28162216,
+    0 1px 4px #2816220d;
+  color: var(--green);
+  backdrop-filter: blur(14px);
+}
+#leaveDeck {
+  left: 16px;
+  top: 16px;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 10px 15px;
+  gap: 7px;
+  border-radius: 22px;
+}
+#recordCaption {
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 17px;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#recordDeck [data-stereo] {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 8%;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  touch-action: manipulation;
+}
+#recordDeck :is([data-stereo='power'], [data-stereo='volume']) {
+  border-radius: 50%;
+}
+#recordDeck [data-stereo='volume'] {
+  touch-action: none;
+  cursor: ns-resize;
+}
+#recordDeck [data-stereo]:focus-visible {
+  outline: 3px solid #f8fef1;
+  box-shadow: 0 0 0 6px #396f60;
+  outline-offset: 0;
+}
+@media (hover: hover) {
+  #recordDeck[data-ready] [data-stereo]:hover {
+    box-shadow: 0 0 18px #ffe4a462;
+    background: rgba(255, 245, 204, 0.09);
+  }
+}
+#recordMix {
+  right: 4%;
+  bottom: 6%;
+  max-width: min(285px, 92%);
+  width: 100%;
+  max-height: 88%;
+  overflow: auto;
+  border-radius: 20px;
+  padding: 12px 18px 16px;
+  font-size: 13px;
+}
+#recordMix .mix-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#closeMix {
+  border-radius: 50%;
+  padding: 6px;
+}
+#recordMix .mix-fader {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 6em minmax(0, 1fr) 3em;
+  align-items: center;
+}
+#recordMix .mix-fader output {
+  text-align: right;
+}
+#recordMix input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+#contents #recordMix label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  margin: 3px 0;
+  cursor: pointer;
+}
+#recordMix input[type='checkbox'] {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--green);
+}
+@container (height < 350px) {
+  #recordCaption {
+    bottom: 2%;
+    font-size: 12px;
+    padding: 6px 11px;
+  }
+  #leaveDeck {
+    left: 8px;
+    top: 8px;
+    padding: 8px 10px;
+  }
+}

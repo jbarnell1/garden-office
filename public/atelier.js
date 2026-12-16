@@ -6,8 +6,7 @@ import { buildGallery } from './gallery.js'
 
 // Fine grain stays attached to the boards and stone as the sun moves.
 // Grayscale, linear-space multipliers keep material colors predictable.
-function surface(wood) {
-  const size = 192
+export function surface(wood, size = 192) {
   const pixels = new Uint8Array(size * size * 4)
   const sin = Math.sin
   let seed = 7
@@ -217,12 +216,14 @@ export function buildAtelier(
   }
 
   const u = X + gallery
+  // The stereo uses the left end. Wide cabinets also have a space
+  // between the player and the interchangeable gallery object.
+  const vaseX = galleryEnd >= 1.16 ? 0.184 : null
   const cabinet = buildGallery(
-    { region, x: gallery, z: -Z, width: 2 * half, loft },
+    { region, x: gallery, z: -Z, width: 2 * half, loft, vaseX },
     { block, place, turned, ash, stone, metal, clay, paper, glass },
   )
-  const vaseX = gallery - half + 0.455
-  if (loft) {
+  if (vaseX !== null && loft) {
     // Pencil cup below the board's chalk rail.
     turned(clay, jade, vaseX, 0.519, -Z + 0.258, [
       [0.056, 0],
@@ -235,7 +236,7 @@ export function buildAtelier(
       const tip = [vaseX + i * 0.043, 0.796 + Math.cos(i * 3) * 0.044, -Z + 0.258 + Math.sin(i) * 0.043]
       wire([vaseX, 0.546, -Z + 0.258], tip, 0.013, clay, inks[i + 2])
     }
-  } else if (cedar) {
+  } else if (vaseX !== null && cedar) {
     turned(clay, 0x9d8775, vaseX, 0.519, -Z + 0.258, [
       [0.045, 0],
       [0.082, 0.05],

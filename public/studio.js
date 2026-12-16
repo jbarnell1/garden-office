@@ -1,3 +1,4 @@
+import { recordLink } from './record-session.js'
 import { soundPanel } from './sound-panel.js'
 import { frameRate, watchCanvas } from './frame-clock.js'
 import { nameTags } from './nametags.js'
@@ -147,7 +148,16 @@ const clockText = (at) => new Date(at).toLocaleTimeString([], { hour: 'numeric',
 const config = () => (local ? (prefs.studio ?? {}) : (options.example ?? {}))
 
 const chimes = createChimes()
-const sound = soundPanel({ $, label, modal, minutes })
+const sound = soundPanel({
+  $,
+  label,
+  modal,
+  minutes,
+  sheet,
+  canvas,
+  invalidate: () => invalidate(),
+  keys: () => options.keys,
+})
 let presented = new Set(),
   arrival = returnWindow(),
   shownEvidence = []
@@ -1262,14 +1272,16 @@ function draw(dt, dirty, reserve) {
   const focused = document.hasFocus()
   if (campus.draw(dt, dirty)) return frameRate({ focused, reserve, campus: true, animated: options.motion })
   const furnishing = decorEditor.active
+  const player = sound.scene(performance.now() / 1000, options.motion)
+  const detail = furnishing || player.focused
   if (standup && !standup.paused && !modal.open && options.motion && (standup.delay -= dt) <= 0) advance()
   const feed = isFeed()
   const ambient = !modal.open && options.motion && !standup?.paused
-  if (overview && !furnishing) {
+  if (overview && !detail) {
     if (dirty || flight || ambient) drawBuilding(dt)
     return frameRate({ focused, reserve, quiet, moving: flight, animated: ambient })
   }
-  if (modal.open && !dirty && !furnishing) return 0
+  if (modal.open && !dirty && !detail) return 0
   const active = playing && !feed && !modal.open
   let { duration } = engine.sequence
   if (active) {
@@ -1298,12 +1310,13 @@ function draw(dt, dirty, reserve) {
     now: feed ? elapsed : t,
     ambientTime: elapsed,
     minutes: minutes(),
-    trip: furnishing ? 0 : (liveReplay?.trip ?? 0),
-    destination: !furnishing && liveReplay?.destination,
+    player,
+    trip: detail ? 0 : (liveReplay?.trip ?? 0),
+    destination: !detail && liveReplay?.destination,
     live: local && options.illustrate && !standup && !liveReplay && !disconnected,
     connections,
     observed: feed ? pair.map(observedType) : null,
-    speaker: furnishing ? undefined : standup?.speaker,
+    speaker: detail ? undefined : standup?.speaker,
     occupied: pair,
     rain: air.rain,
     setting: options.setting,
@@ -1312,15 +1325,26 @@ function draw(dt, dirty, reserve) {
     air: atmosphere(),
     instant: !options.motion,
     quiet: !options.motion,
-    labels: !quiet && !furnishing,
-    director: !furnishing && director,
+    labels: !quiet && !detail,
+    director: !detail && director,
   })
+  if (player.focused) {
+    sound.position(engine.recordSpots(), !result.cameraMoving)
+    return frameRate({
+      focused,
+      reserve,
+      quiet: true,
+      moving: (result.cameraMoving || result.playerMoving) && options.motion,
+      animated: player.power && options.motion,
+    })
+  }
   if (furnishing) {
     decorEditor.position()
     return result.cameraMoving && options.motion ? 60 : 0
   }
   const moving =
     result.cameraMoving ||
+    result.playerMoving ||
     (!feed && playing) ||
     (ambient && (standup || result.actors.some((p) => p.walk > 0 || p.departing)))
   const hz = frameRate({ focused, reserve, quiet, moving: !modal.open && moving, animated: feed && ambient })
@@ -2100,7 +2124,7 @@ function cycleTarget(action) {
 function commandAvailable(action) {
   if (action === 'mute') return sound.enabled
   if (action === 'attention') return !!(local && !disconnected && story?.needs.length)
-  if (['guide', 'quiet', 'light', 'companion'].includes(action)) return true
+  if (['guide', 'quiet', 'light', 'records', 'companion'].includes(action)) return true
   if (standup) {
     if (action === 'pauseTour')
       return options.motion && (!standup.inside || standup.index + 1 < standup.rows.length)
@@ -2142,7 +2166,8 @@ function runCommand(action) {
   if (action === 'gather') quietView(false, false)
   if (action === 'attention') return visitRequest(waitingDesk(story.needs, selectedId))
   if (action === 'light') return light()
-  if (action === 'mute') return sound.toggle()
+  if (action === 'mute') return sound.mute()
+  if (action === 'records') return sound.open()
   if (action === 'find') {
     quietView(false, false)
     if (!overview) {
@@ -2287,6 +2312,7 @@ function bind() {
     }
   })
   modal.addEventListener('click', (e) => {
+    if (sound.active && e.target === modal) return modal.close()
     const rect = modal.getBoundingClientRect()
     if (
       e.target === modal &&
@@ -2346,7 +2372,14 @@ function bind() {
   }
   canvas.onpointermove = (e) => {
     const p = pointers.get(e.pointerId)
-    if (!p) return
+    if (!p) {
+      const hovered = !overview && !modal.open && !flight && engine.onStereo(e.offsetX, e.offsetY)
+      if (hovered !== canvas.classList.contains('over-stereo')) {
+        canvas.classList.toggle('over-stereo', hovered)
+        canvas.title = hovered ? 'Visit the turntable' : ''
+      }
+      return
+    }
     const q = [e.clientX, e.clientY]
     if (!moved && dist(p, q) < 3) return
     if (!decorEditor.active) direct(false)
@@ -2363,7 +2396,10 @@ function bind() {
     pointers.delete(e.pointerId)
     if (moved || decorEditor.active) return
     const r = canvas.getBoundingClientRect()
-    const i = controller().pick(e.clientX - r.left, e.clientY - r.top)
+    const x = e.clientX - r.left,
+      y = e.clientY - r.top
+    if (!overview && !flight && engine.onStereo(x, y)) return sound.open()
+    const i = controller().pick(x, y)
     if (overview) {
       if (i) {
         const p = floor(i.level).people[i.index]
@@ -2464,6 +2500,7 @@ async function start() {
   } catch {}
   options = { ...defaults, ...displayPrefs(saved), ...displayPrefs(config.display), example: saved.example }
   const portraitVisit = project.hosted && location.hash === '#portrait'
+  const recordVisit = project.hosted && recordLink(location.hash)
   const card = project.hosted && readPostcard(location.hash)
   if (project.hosted) {
     window.addEventListener('hashchange', () => {
@@ -2472,7 +2509,8 @@ async function start() {
         project.inside ||
         chapterFor(location.hash) ||
         readPostcard(location.hash) ||
-        ['#campus', '#portrait', '#listen'].includes(location.hash)
+        recordLink(location.hash) ||
+        ['#campus', '#portrait'].includes(location.hash)
       )
         location.reload()
     })
@@ -2525,10 +2563,7 @@ async function start() {
   invalidate = watchCanvas(canvas, draw)
   $('#loading').hidden = true
   if (project.hosted && location.hash === '#campus') campus.open()
-  if (project.hosted && location.hash === '#listen') {
-    light()
-    $('#listen').focus()
-  }
+  if (recordVisit) sound.open(recordVisit)
   if (portraitVisit) {
     inspect(0)
     $('#profile [data-act=portrait]')?.focus({ preventScroll: true })

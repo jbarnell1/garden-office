@@ -65,7 +65,8 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 | **B** | Switch between your floor and the building. |
 | **[** and **]** | Move to the previous or next floor. |
 | **Z** | Toggle Quiet view. |
-| **L** | Choose the light, region, weather and music. |
+| **L** | Choose the light, region and weather. |
+| **R** | Visit the turntable. Press Tab to reach the power button. |
 | **M** | Mute music and landscape sounds. Another press leaves them muted. |
 | **0** | Reset the camera. |
 | **Esc** | Close the current view or return from a visit. |
@@ -116,7 +117,7 @@ Hillside uses one perspective camera for the office, garden, inlet, islands and 
 
 Choose **Listen** below Weather to hear the landscape. Switch from rain in Cascadia to clear skies in SoCal to hear the patter fade into surf. Snow softens the wind. The office synthesizes stereo sound locally, without streaming audio or using a microphone.
 
-For [instrumental music](LISTEN.md), choose **Music → Follow region**, or pick a piece by name to keep it when the scenery changes. Music and landscape have separate volume sliders. Set the landscape to 0% for music alone.
+Click the turntable on the cabinet along the back wall or press **R** to [play a record](LISTEN.md). Press the power button and tap an illustrated sleeve. Drag the dial for volume, or click it to mix the music and landscape. The music note in **Light & landscape** also takes you to the turntable. Choose **Back** to return to your previous view.
 
 While sound is on, the clock shows a speaker. Open it to adjust the mix or choose **Mute**. Playback pauses when you hide the tab unless you choose **Keep playing in other tabs**. Every visit starts silent. Quiet hours apply to [session chimes](#set-a-quiet-routine), independently of this player.
 

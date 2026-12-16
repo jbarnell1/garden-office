@@ -4,7 +4,7 @@ import { finish } from './architecture.js'
 // A fitted cabinet and original relief in the solid bay of the window wall.
 // Keep everything inside the existing 50 cm console footprint. Each layer
 // uses one of the room's own finishes so a detailed print costs no new draw.
-export function buildGallery({ region, x, z, width, loft }, kit) {
+export function buildGallery({ region, x, z, width, loft, vaseX }, kit) {
   const { block, place, turned, ash, stone, metal, clay, paper, glass } = kit
   const palette = finish(region)
   const { shade, trim, post, swatches } = palette
@@ -252,16 +252,17 @@ export function buildGallery({ region, x, z, width, loft }, kit) {
       const a = (k * Math.PI) / 4
       disk(metal, brass, Math.cos(a) * (r + 0.079), cy + Math.sin(a) * (r + 0.079), 0.262, 0.014)
     }
-    const cx = -cabinet / 2 + 0.351
+    if (vaseX === null) return
+    const cx = vaseX - x
     panel(ash, shade, cx, 0.547, 0.273, 0.367, 0.054, 0.163)
     panel(metal, brass, cx, 0.791, 0.273, 0.015, 0.46, 0.015)
     cut(
       trim,
       [
-        [cx - 0.266, 0.655],
+        [cx - 0.218, 0.655],
         [cx - 0.152, 0.572],
         [cx + 0.131, 0.572],
-        [cx + 0.276, 0.665],
+        [cx + 0.225, 0.665],
       ],
       0.286,
     )
@@ -359,7 +360,8 @@ export function buildGallery({ region, x, z, width, loft }, kit) {
         leaf.quadraticCurveTo(dx * 0.568, 0.016 + h * 0.44, 0, 0)
         relief(clay, j === 1 ? 0x385761 : 0x4c7668, a, 1.757, 0.187 + j * 0.003, new T.ShapeGeometry(leaf, 6))
       }
-    const cx = -cabinet / 2 + 0.317
+    if (vaseX === null) return
+    const cx = vaseX - x
     const bowl = [
       [0, 0],
       [0.095, 0],

@@ -38,13 +38,14 @@ test('local commands do not consume edits or other keyboard actions', () => {
   assert.equal(shortcut({ key: 'g' }), 'gather')
   assert.equal(shortcut({ key: 'w' }), 'worktreeOverview')
   assert.equal(shortcut({ key: 'h' }), 'signals')
+  assert.equal(shortcut({ key: 'r' }), 'records')
   assert.equal(shortcut({ key: 'm' }), 'mute')
-  assert.ok(matchesAction('light', 'Light and landscape', 'music'))
+  assert.ok(matchesAction('records', 'Visit the turntable', 'music'))
   assert.ok(matchesAction('mute', 'Mute music and landscape', 'silence'))
   assert.equal(shortcut({ key: 'N' }), 'attention')
   assert.equal(shortcut({ key: '[' }), 'prevFloor')
   assert.equal(shortcut({ key: ']' }), 'nextFloor')
-  for (const key of ['?', 'n', 'j', 'k', 'g', 'h', 'w', 'b', 'l', 'm', '0', '[', ']', 'z']) {
+  for (const key of ['?', 'n', 'j', 'k', 'g', 'h', 'w', 'b', 'l', 'r', 'm', '0', '[', ']', 'z']) {
     for (const prop of ['altKey', 'defaultPrevented', 'isComposing', 'repeat', 'metaKey', 'ctrlKey'])
       assert.equal(shortcut({ key, [prop]: true }), undefined)
     for (const tag of ['select', 'input', 'textarea', 'combobox', 'textbox', 'slider'])

@@ -15,6 +15,7 @@ const commands = [
   ['gather', 'Start or resume standup', 'G', 'messages-square'],
   ['quiet', 'Quiet view', 'Z', 'leaf'],
   ['light', 'Light and landscape', 'L', 'sunrise'],
+  ['records', 'Visit the turntable', 'R', 'music'],
   ['mute', 'Mute music and landscape', 'M', 'volume-x'],
   ['reset', 'Reset camera', '0', 'scan'],
   ['guide', 'Keyboard shortcuts', '?', 'keyboard'],
@@ -24,7 +25,7 @@ const tourCommands = [
   ['nextCaption', 'Next caption', 'J', 'chevron-right'],
   ['prevCaption', 'Previous caption', 'K', 'chevron-left'],
   ['pauseTour', 'Pause or play', 'P', 'pause'],
-  ...commands.filter(([id]) => ['attention', 'quiet', 'light', 'mute', 'guide'].includes(id)),
+  ...commands.filter(([id]) => ['attention', 'quiet', 'light', 'records', 'mute', 'guide'].includes(id)),
 ]
 const commandsFor = (tour) => (tour ? tourCommands : commands)
 
@@ -104,7 +105,8 @@ const synonyms = {
   building: 'outside exterior',
   gather: 'stand-up recap updates',
   find: 'worker agent search',
-  light: 'landscape region weather season clock time music listen volume rain surf audio sound',
+  light: 'landscape region weather season clock time rain surf sound',
+  records: 'music vinyl radio record player album listen audio soundtrack mix volume',
   mute: 'silence stop player sound audio',
   quiet: 'hide controls',
 }

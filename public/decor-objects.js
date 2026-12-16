@@ -73,31 +73,27 @@ export function galleryObject(kind = 'books', region = 'cascadia') {
       block(0.017, 0.046, 0.008, 0xb36551, w * 0.28, y, 0.115)
     }
   } else if (kind === 'vinyl') {
-    round(0.468, 0.074, 0.264, 0.016, 0xa46743, 0, 0.043, 0.011)
-    round(0.442, 0.011, 0.247, 0.005, teal, 0, 0.082, 0.021)
-    for (const s of [-1, 1]) block(0.068, 0.02, 0.144, dark, s * 0.165, 0.01, 0.015)
-    add(new T.CylinderGeometry(0.113, 0.113, 0.016, 40), dark, -0.077, 0.096, 0.022)
-    for (const r of [0.058, 0.073, 0.089, 0.103])
-      add(new T.RingGeometry(r, r + 0.0028, 36), 0x616476, -0.077, 0.105, 0.022, -Math.PI / 2)
-    rod(0.04, 0.004, 0xf7a667, -0.077, 0.105, 0.022)
-    rod(0.007, 0.012, porcelain, -0.077, 0.112, 0.022)
-    rod(0.027, 0.029, dark, 0.134, 0.101, -0.05)
-    block(0.015, 0.014, 0.173, porcelain, 0.088, 0.12, 0.015, 0, -0.63)
-    block(0.036, 0.022, 0.043, 0xf7b451, 0.037, 0.117, 0.083, 0, -0.63)
-    for (const a of [0.136, 0.19]) rod(0.014, 0.011, porcelain, a, 0.045, 0.147, Math.PI / 2)
-    // A record jacket propped in the slot behind the deck.
-    block(0.281, 0.281, 0.016, 0x384e70, 0.078, 0.161, -0.119)
-    block(0.25, 0.251, 0.004, 0xffcb8e, 0.078, 0.161, -0.109)
-    add(new T.CircleGeometry(0.065, 22), 0xd76b45, 0.07, 0.205, -0.106)
-    for (const side of [-1, 1])
-      add(
-        new T.CircleGeometry(0.077, 20, 0, Math.PI).scale(1, 0.59, 1),
-        side < 0 ? teal : dark,
-        0.078 + side * 0.049,
-        0.155,
-        -0.102 + 0.001 * side,
-      )
-    block(0.251, 0.121, 0.006, teal, 0.078, 0.094, -0.099)
+    // Keep the existing postcard choice, but leave only one playable
+    // turntable in the room. A fruit crate holds favourite singles.
+    round(0.342, 0.028, 0.238, 0.007, copper, 0, 0.014, 0)
+    for (const s of [-1, 1]) {
+      block(0.018, 0.181, 0.234, 0x906044, s * 0.16, 0.105, 0)
+      for (const [i, tint] of [0xdc975e, 0xeaa568, 0xe7ad74].entries()) {
+        const y = 0.048 + i * 0.058
+        block(0.337, 0.051, 0.014, tint, 0, y, s * 0.114)
+        if (s > 0) for (const x of [-0.149, 0.149]) rod(0.005, 0.004, dark, x, y, 0.122, Math.PI / 2)
+      }
+    }
+    block(0.102, 0.024, 0.005, copper, 0, 0.164, 0.122)
+    block(0.091, 0.014, 0.005, dark, 0, 0.164, 0.124)
+    const jackets = [0xe37958, 0xf7c46f, porcelain, 0x79bca1, 0xb26b71, 0xf09261, 0x577d90]
+    for (const [i, tint] of jackets.entries()) {
+      const angle = 0.044 * Math.sin(i * 4)
+      block(0.277, 0.277, 0.019, tint, 0, 0.17 + i * 0.005, 0.078 - i * 0.026, 0, 0, angle)
+    }
+    add(new T.CircleGeometry(0.071, 28), porcelain, 0, 0.212, 0.089)
+    for (const i of [-1, 0, 1])
+      add(new T.CircleGeometry(0.025, 16), i ? teal : dark, 0.045 * i, 0.214, 0.093 + i * 0.002)
   } else if (kind === 'terrarium') {
     add(
       lathe(

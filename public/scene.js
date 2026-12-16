@@ -1,3 +1,5 @@
+import { createStereo, updateStereo, stereoView } from './stereo.js'
+import { recordSpots, onStereo } from './stereo-picking.js'
 import { liftLayers, ridePose } from './ride.js'
 import { sunlight } from './climate.js'
 import { daylight } from './core.js'
@@ -336,7 +338,7 @@ export function createStudio(canvas) {
   }
   const footShade = [...indices, 6].map(() => shade(floorRoot, 0, 0, 0.98, 0.75, 0.47))
   for (const obj of [...seating, ...stools]) shade(obj, 0, 0, 0.88, 0.88, 0.39)
-  let plan, structure, exterior, room, partition, sequenceData, minute, ambience, season
+  let plan, structure, exterior, room, stereo, partition, sequenceData, minute, ambience, season
   let width, height
   let aim = [0, 0],
     zoom = 1,
@@ -416,6 +418,8 @@ export function createStudio(canvas) {
     if (plan.floor && plan.garden) roomGroup.add(draftingTable(plan.bed))
     const partition = plan.glass ? study(roomGroup, plan) : null
     addTable(roomGroup, plan)
+    const stereo = createStereo(plan)
+    roomGroup.add(stereo)
     const nook = readingNook(plan)
     roomGroup.add(nook.root)
     shade(roomGroup, ...plan.nook, 3.28, 1.73, 0.6)
@@ -431,7 +435,11 @@ export function createStudio(canvas) {
     for (const [x, z] of cornerPots(plan.width, plan.depth)) shade(roomGroup, x, z, 1.2, 1.26, 0.53)
     catchCloud(roomGroup)
     const dressing = roomDecor(plan, roomGroup, nook)
-    const built = shell({ room: roomGroup, canopy, partition, nook, ambience, dressing }, plan, region)
+    const built = shell(
+      { room: roomGroup, stereo, canopy, partition, nook, ambience, dressing },
+      plan,
+      region,
+    )
     rooms.set(key, built)
     return built
   }
@@ -508,7 +516,7 @@ export function createStudio(canvas) {
       footShade.forEach((s) => (s.visible = false))
       floorRoot.add(...actors.map((a) => a.root), ...desks, ...chairs)
     }
-    ;({ room, structure, canopy, partition, nook, ambience } = roomFor(plan, region))
+    ;({ room, stereo, structure, canopy, partition, nook, ambience } = roomFor(plan, region))
     floorRoot.add(room)
     const [bx, bz] = plan.cafe
     bar.position.set(bx, 0, bz)
@@ -617,8 +625,9 @@ export function createStudio(canvas) {
     // Land on the exact target once the remaining movement is subpixel.
     // A still view can then stop scheduling frames, even on slow displays.
     const approach = (from, to) => (Math.abs(from - to) < 0.0001 || f === 1 ? to : mix(from, to, f))
-    const goalAz = mix(desiredAz, 0.88, reading)
-    const goalEl = mix(desiredEl, 0.76, reading)
+    const listening = framing?.listening
+    const goalAz = listening ? framing.detail.az : mix(desiredAz, 0.88, reading)
+    const goalEl = listening ? framing.detail.el : mix(desiredEl, 0.76, reading)
     az = approach(az, goalAz)
     el = approach(el, goalEl)
     const v = Math.sin(az),
@@ -642,17 +651,22 @@ export function createStudio(canvas) {
     const close = span / Math.max(1.36, 1.6 / lens.aspect)
     const detail = framing?.detail
     const goalZoom = detail
-      ? (span * decorScale) / Math.max(detail.halfHeight, detail.halfWidth / lens.aspect)
+      ? (span * (listening ? 1 : decorScale)) / Math.max(detail.halfHeight, detail.halfWidth / lens.aspect)
       : reading
         ? close ** reading
         : (framing?.zoom ?? desiredZoom)
-    zoom = approach(zoom, goalZoom)
+    // For a tabletop detail ease the width of the view along with its
+    // centre. Linear zoom would magnify a desk before the pan reached it.
+    zoom = listening || zoom > 4.25 ? 1 / approach(1 / zoom, 1 / goalZoom) : approach(zoom, goalZoom)
+    if (Math.abs(zoom - goalZoom) < 1e-7) zoom = goalZoom
     const half = span / zoom
     if (framing) offset.copy(framing.at)
     else if (focus) offset.set(focus.position[0], 1.05 - 0.16 * focus.sit, focus.position[1])
     else offset.set(extension / 2, centre, 0)
-    offset.addScaledVector(new T.Vector3(u, 0, -v), aim[0] * half)
-    offset.addScaledVector(new T.Vector3(-v * sn, cs, -u * sn), aim[1] * half)
+    if (!listening) {
+      offset.addScaledVector(new T.Vector3(u, 0, -v), aim[0] * half)
+      offset.addScaledVector(new T.Vector3(-v * sn, cs, -u * sn), aim[1] * half)
+    }
     if (f === 1 || target.distanceToSquared(offset) < 1e-7) target.copy(offset)
     else target.lerp(offset, f)
     aimLens(camera, lens, target, zoom)
@@ -681,6 +695,7 @@ export function createStudio(canvas) {
     quiet = false,
     labels: projectLabels = true,
     director = false,
+    player,
   }) {
     hillside = setting === 'hillside'
     occupants = occupied
@@ -786,6 +801,11 @@ export function createStudio(canvas) {
     }
     const detail = !trip && decorFocus && decorView(plan, decorFocus)
     if (detail) framing = { at: detail.at, detail }
+    if (player?.focused) {
+      const view = stereoView(plan)
+      framing = { at: view.at, detail: view, listening: true }
+    }
+    const playerMoving = !!player && updateStereo(stereo, player)
     const cameraMoving = adjustCamera(dt, frame.actors, instant, framing, progress)
     if (trip) {
       // Keep the car higher in frame after ascending, through the visit.
@@ -876,7 +896,7 @@ export function createStudio(canvas) {
       floorRoot.add(actors[rider].root, footShade[rider])
       floorRoot.visible = true
     }
-    if (!projectLabels) return { ...frame, zoom, cameraMoving }
+    if (!projectLabels) return { ...frame, zoom, cameraMoving, playerMoving }
     const labels = frame.actors.map((p, i) => {
       const v = new T.Vector3(
         p.position[0],
@@ -905,7 +925,7 @@ export function createStudio(canvas) {
         top: ((1 - v.y) * height) / 2,
       }
     })
-    return { ...frame, labels, zoom, cameraMoving }
+    return { ...frame, labels, zoom, cameraMoving, playerMoving }
   }
   function followActor(i) {
     decorFocus = undefined
@@ -962,6 +982,8 @@ export function createStudio(canvas) {
     setDecor,
     focusDecor,
     decorSpots: () => decorSpots(plan, camera, width, height),
+    recordSpots: () => recordSpots(stereo, camera, width, height),
+    onStereo: (x, y) => onStereo(stereo, camera, width, height, x, y),
     // Snapshot targets rather than a transient easing frame.
     saveView({ keepFollow = false } = {}) {
       // Only an editor borrowing this exact room may resume a seat. Other

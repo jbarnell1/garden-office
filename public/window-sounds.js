@@ -130,6 +130,7 @@ export function windowSounds(
     inBackground = false
     music?.stop()
     ctx?.close().catch(() => {})
+    station = 'off'
     ctx = output = music = undefined
     enabled = false
   }
@@ -171,12 +172,13 @@ export function windowSounds(
     clearTimeout(timer)
     if (enabled) {
       enabled = false
+      station = 'off'
       inBackground = false
       music?.stop()
       output.level(0)
       timer = setTimeout(close, 200)
     } else {
-      failed = false
+      failed = musicFailed = false
       try {
         if (!ctx) {
           ctx = create()
