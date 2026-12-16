@@ -8,7 +8,9 @@ Use **Node.js 22.12 or newer**, npm and a Mac with WebGL 2 support. On Apple sil
 
 ## Build
 
-From the root of the 3D checkout, run
+Use the `prototype/atelier-3d` branch or its approved internal copy. Run `npm run` in the repository root and look for `mac:build`. If it’s missing, check the branch before installing anything.
+
+From that same directory, run
 
 ```sh
 npm run mac:check

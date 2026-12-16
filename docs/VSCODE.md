@@ -4,7 +4,7 @@ The optional [Garden Office extension](../editors/vscode) adds one command to de
 
 ## Build a local VSIX
 
-Use a reviewed checkout and Node.js 22 or newer. From the repository root, run the following commands. The second command uses Microsoft’s [VS Code extension packager](https://code.visualstudio.com/api/working-with-extensions/publishing-extension) and may download the tool and its build dependencies from your configured npm registry.
+Use a reviewed checkout of `prototype/atelier-3d` or its approved internal copy and Node.js 22 or newer. From the repository root, run the following commands. The second command uses Microsoft’s [VS Code extension packager](https://code.visualstudio.com/api/working-with-extensions/publishing-extension) and may download the tool and its build dependencies from your configured npm registry.
 
 ```sh
 cd editors/vscode
@@ -21,6 +21,8 @@ Use VS Code 1.90 or newer. If your organization permits a local extension, choos
 2. Choose your installed **Garden Office.app** on macOS or **Garden Office.exe** on Windows. Keep the complete unpacked desktop distribution outside every folder in the workspace. A source checkout, script or generic Electron runtime will not work.
 3. Review the resolved folder and application paths. Choose **Open Project**. To change your selection, choose **Choose Another App**. The launcher remembers the application in memory until this extension host reloads. Each launch still requires review.
 4. Inside the office press **⌘K** or **Ctrl+K** to [find a worker, ticket or worktree](GUIDE.md#find-a-desk). If this is your first visit, open **Connect a host** to review the [optional integrations](CONNECT.md).
+
+Each launch starts a separate viewer. To keep several projects on [one campus](DESKTOP.md#project-campus), open the first from VS Code, then use **⌘O** or **Ctrl+O** inside that viewer to open the others.
 
 To assign your own shortcut, search for `gardenOffice.openProject` in Keyboard Shortcuts. The extension registers no default keybinding. The command accepts no arguments.
 
