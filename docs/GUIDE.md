@@ -262,7 +262,7 @@ The viewer uses the most recent 12 hours with up to 600 signals and 120 notes. B
 Open **Motion and display** beside the floor name. The local viewer remembers these choices per project. If your system reduces motion, the office pauses ambient movement and camera easing while keeping your personal preference. You can still advance a standup or play an example manually.
 
 - **Local session sounds** offers optional chimes for new requests and stopped turns. Chimes need browser audio access after a gesture and play only while the local office is visible. Quiet hours default to 6 PM through 8 AM. Choose **Clear hours** to remove that interval.
-- **Daily standup** uses local time. The viewer checks for a visible, available room during the chosen minute. A waiting request takes priority. The last scheduled standup date is saved locally to prevent a repeat on reopening. Select **×** beside the time to turn off the schedule.
+- **Daily standup** uses local time. The viewer checks for a visible, available room during the chosen minute. Set a time to reveal **Weekdays only** and **Wait up to 30 minutes for a quiet moment**. Waiting ends at local midnight. A desk visit, a pending request or a paused project takes priority. The schedule runs while the office is open and never contacts a provider. The last scheduled standup date is saved locally to prevent a repeat on reopening. Select **×** beside the time to turn off the schedule.
 
 ![The motion controls, optional local sounds, quiet hours and daily standup time](screenshots/display.webp)
 

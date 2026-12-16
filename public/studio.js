@@ -4,6 +4,7 @@ import { soundPanel } from './sound-panel.js'
 import { frameRate, watchCanvas } from './frame-clock.js'
 import { nameTags } from './nametags.js'
 import { displayControls, syncDisplayControls } from './display-controls.js'
+import { standupDue } from './standup-schedule.js'
 import { displayPrefs, localDay, motionEnabled } from './display.js'
 import { outfitPicker, bindOutfit } from './outfit-picker.js'
 import { changeCostume } from './example-cast.js'
@@ -114,6 +115,8 @@ const defaults = {
   sky: 'auto',
   loop: true,
   illustrate: true,
+  weekdays: false,
+  deferStandup: false,
   motion: true,
 }
 const modal = $('#sheet'),
@@ -2987,8 +2990,13 @@ async function start() {
       byWindow ||
       peek?.active ||
       quiet ||
-      options.daily !== now.toTimeString().slice(0, 5) ||
-      options.lastTour === localDay(now) ||
+      !standupDue(options, now) ||
+      chatVisit ||
+      invitedVisit ||
+      flight ||
+      disconnected ||
+      decorEditor.active ||
+      canvas.matches(':active') ||
       modal.open ||
       document.hidden ||
       resting ||

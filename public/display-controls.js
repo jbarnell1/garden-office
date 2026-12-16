@@ -32,6 +32,11 @@ export function displayControls(options, { mac, simulation, companion }) {
       <button title="Clear daily standup" aria-label="Clear daily standup" data-clear="daily">${icon('x', 16)}</button>
     </div>
     <small>Uses local time. Plays once while the office is visible and no request is waiting.</small>
+    <div data-schedule ${options.daily ? '' : 'hidden'}>
+      ${check('weekdays', 'Weekdays only', options.weekdays)}
+      ${check('deferStandup', 'Wait up to 30 minutes for a quiet moment', options.deferStandup)}
+      <small>Without a wait, a busy office skips that day. The schedule ends at midnight.</small>
+    </div>
   </section>`
 }
 
@@ -48,6 +53,7 @@ export function syncDisplayControls(reduced) {
     find('#edgeReason').hidden = !find('#edges').disabled
   }
   function update() {
+    find('[data-schedule]').hidden = !find('#daily').value
     find('[data-clear=daily]').disabled = !find('#daily').value
     const hours = find('[data-clear=hours]')
     if (hours) hours.disabled = !find('#quietStart').value && !find('#quietEnd').value

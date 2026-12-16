@@ -7,7 +7,18 @@ export function displayPrefs(value) {
   const out = {}
   if (!value || typeof value !== 'object' || Array.isArray(value)) return out
   if (validDecor(value.decor)) out.decor = cleanDecor(value.decor)
-  for (const field of ['tags', 'requests', 'stops', 'weather', 'loop', 'illustrate', 'motion', 'keys']) {
+  for (const field of [
+    'tags',
+    'requests',
+    'stops',
+    'weather',
+    'loop',
+    'illustrate',
+    'motion',
+    'keys',
+    'weekdays',
+    'deferStandup',
+  ]) {
     if (typeof value[field] === 'boolean') out[field] = value[field]
   }
   for (const field of ['quietStart', 'quietEnd', 'daily']) {

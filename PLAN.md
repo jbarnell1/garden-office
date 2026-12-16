@@ -35,6 +35,8 @@ Both first attempts checked the screen before the new reply had arrived. The cor
 
 **Milestone 4 is in progress.** The [review table](docs/DELIVERY.md) compares staged and unstaged work and supports guarded follow-ups and separate provider requests for a local commit, single-commit push and draft PR. The planner can suggest available linked worktrees. A two-folder test reproduced an overlap, caught a failing boundary case, verified the corrected tests, committed locally in the fixture and preserved the other folder’s dirty files after interruption. Desktop and touch browser checks used simulated providers and local tracking refs. No live delivery or remote mutation was tested. A desk can request a separate worktree from a chosen local base. The test verified the exact message and rejection of stale bases. The picker reviews remaining edits and open conversations before disconnecting. Connections and assignment are deliberate. Automatic isolation, live worktree creation and destructive cleanup remain unverified or unimplemented. End and disconnect preserve files and commits. The public demo now teaches review with a fictional change.
 
+**Office refinement.** The existing daily standup now has opt-in weekday scheduling and a 30-minute window to avoid interrupting a busy desk. The original exact-minute behavior remains the default. No provider runs are scheduled.
+
 ## What belongs where
 
 | Surface | Everyday action | Details on demand |
