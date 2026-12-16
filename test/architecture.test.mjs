@@ -13,10 +13,10 @@ const sizes = [
 ]
 
 test('regional cutaways keep the slab level, windows transparent and all walkways clear', () => {
-  for (const plan of sizes) {
+  for (const plan of [...sizes, ...sizes.map((p) => ({ ...p, floor: 1 - p.floor }))]) {
     const profiles = new Set()
     for (const region of regions) {
-      const { root } = buildAtelier(Object.freeze(plan), region)
+      const { root, lighting } = buildAtelier(Object.freeze(plan), region)
       const bounds = new Box3().setFromObject(root)
       profiles.add(bounds.max.y)
       assert.equal(root.userData.architecture, finish(region).name)
@@ -24,6 +24,7 @@ test('regional cutaways keep the slab level, windows transparent and all walkway
       let triangles = 0
       const glass = root.children.filter(({ material }) => material.transparent)
       assert.equal(glass.length, 1)
+      assert.equal(glass[0].material.color.getHex(), finish(region).glass)
       assert.equal(glass[0].material.depthWrite, false)
       assert.ok(glass[0].material.opacity < 0.2)
       for (const mesh of root.children) {
@@ -39,13 +40,50 @@ test('regional cutaways keep the slab level, windows transparent and all walkway
           const alongRear = vertices.getZ(i) < 1.1 - plan.depth / 2
           const alongLeft = vertices.getX(i) < 1.1 - plan.width / 2
           assert.ok(alongRear || alongLeft)
+          if (Math.abs(vertices.getX(i)) < 1.12 && vertices.getY(i) < 2.5)
+            assert.ok(vertices.getZ(i) <= 0.5 - plan.depth / 2, 'cabinet detail must fit within the console')
         }
       }
       assert.ok(triangles < 30000)
       assert.ok(bounds.min.y > -0.25 && bounds.max.y < 4.2)
+      const lamps = root.children.filter(({ material }) => material.emissive.getHex() !== 0)
+      assert.equal(lamps.length, 1, 'all interior lamps use the same circuit')
+      const lamp = lamps[0].material
+      assert.equal(lamp.emissive.getHex(), finish(region).light)
+      const noon = lamp.emissiveIntensity
+      lighting(1)
+      const night = lamp.emissiveIntensity
+      lighting(0.5)
+      assert.ok(noon < lamp.emissiveIntensity && lamp.emissiveIntensity < night)
+      lighting(0)
+      assert.equal(lamp.emissiveIntensity, noon)
     }
     assert.equal(profiles.size, regions.length)
   }
+})
+
+test('pendants, hall windows and entry lamps share one exterior draw, independent of region switches', () => {
+  const lights = new Set()
+  for (const region of regions) {
+    const kit = facadeKit(region, 'Winter')
+    for (let i = 0; i < 50; i++) kit.lamp(i, 2.5, 0, 0.22, 0.15, 0.22)
+    kit.part('lamp', 0xb7d2c6, 0, 2.1, 0, 0.91, 0.43, 0.05)
+    const group = kit.finish(new Group())
+    assert.equal(group.children.length, 1)
+    const [batch] = group.children
+    assert.equal(batch.count, 51)
+    assert.equal(batch.castShadow, false)
+    assert.equal(batch.receiveShadow, false)
+    assert.equal(batch.material.emissiveIntensity, 0)
+    kit.lighting(0.5)
+    const sunset = batch.material.emissiveIntensity
+    kit.lighting(1)
+    assert.ok(sunset > 0 && batch.material.emissiveIntensity > sunset && batch.material.emissiveIntensity < 1)
+    lights.add(batch.material.emissive.getHex())
+    kit.lighting(0)
+    assert.equal(batch.material.emissiveIntensity, 0)
+  }
+  assert.equal(lights.size, regions.length)
 })
 
 function roof(region, plan, season) {

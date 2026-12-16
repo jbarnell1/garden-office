@@ -37,13 +37,22 @@ test('vacant windows keep their position when a different session takes a desk',
 
 test('projected labels pick their own 3D windows after orbit, seasonal changes and resizing', (t) => {
   const gradient = () => ({ addColorStop() {} })
-  const ctx = { createRadialGradient: gradient, createLinearGradient: gradient, fillRect() {} }
+  const ctx = {
+    createRadialGradient: gradient,
+    createLinearGradient: gradient,
+    fillRect() {},
+    beginPath() {},
+    arc() {},
+    lineTo() {},
+    fill() {},
+    stroke() {},
+  }
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
   t.after(() => {
     delete globalThis.document
   })
   const renderer = {
-    domElement: { clientWidth: 1060, clientHeight: 800 },
+    domElement: Object.assign(new EventTarget(), { clientWidth: 1060, clientHeight: 800 }),
     clear() {},
     clearDepth() {},
     render() {},

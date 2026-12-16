@@ -41,6 +41,9 @@ export function createBuilding(renderer, portraits, dispose) {
   sun.shadow.bias = -0.00018
   sun.shadow.intensity = 0.62
   sun.shadow.autoUpdate = false
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    sun.shadow.needsUpdate = true
+  })
   let sunMinute
   const ray = new T.Raycaster()
   const plane = new T.PlaneGeometry(1, 1)
@@ -57,16 +60,41 @@ export function createBuilding(renderer, portraits, dispose) {
     [1, '#73504b'],
   ])
     gradient.addColorStop(step, c)
-  ctx.fillStyle = gradient
-  ctx.fillRect(0, 0, 256, 256)
   const glow = ctx.createRadialGradient(186, 106, 4, 186, 106, 92)
   glow.addColorStop(0, '#fffbe9')
   glow.addColorStop(1, '#fff9e600')
-  ctx.fillStyle = glow
-  ctx.fillRect(0, 0, 256, 256)
   const bounce = new T.CanvasTexture(light)
   bounce.colorSpace = T.SRGBColorSpace
   bounce.userData.shared = true
+  const evening = new T.Color(0xffce98)
+  let painted, lighting
+  function panelling(region) {
+    if (painted === region) return
+    painted = region
+    ctx.fillStyle = gradient
+    ctx.fillRect(0, 0, 256, 256)
+    ctx.fillStyle = '#45292920'
+    if (region === 'socal') {
+      ctx.beginPath()
+      ctx.arc(128, 123, 102, Math.PI, 2 * Math.PI)
+      ctx.lineTo(230, 256)
+      ctx.lineTo(26, 256)
+      ctx.fill()
+      ctx.strokeStyle = '#ffe9cc75'
+      ctx.lineWidth = 6
+      ctx.stroke()
+    } else if (region === 'atlantic') {
+      for (let k = 3; k < 256; k += 12) ctx.fillRect(k, 0, 1.5, 256)
+      ctx.fillRect(0, 152, 256, 104)
+      ctx.fillStyle = '#ffffff88'
+      ctx.fillRect(0, 149, 256, 5)
+    } else {
+      for (const start of [0, 204]) for (let k = 0; k < 52; k += 9) ctx.fillRect(start + k, 0, 5, 256)
+    }
+    ctx.fillStyle = glow
+    ctx.fillRect(0, 0, 256, 256)
+    bounce.needsUpdate = true
+  }
   const hitMaterial = new T.MeshBasicMaterial({ visible: false })
   let halfSpan = 1
   let key, model, layout, windows, az, el, zoom, offsetX, offsetY
@@ -114,16 +142,20 @@ export function createBuilding(renderer, portraits, dispose) {
     const sand = 0xffda99,
       cream = 0xffedce
     const kit = facadeKit(region, season)
-    const { box, part, trough, leaf } = kit
+    const { box, part, trough, leaf, lamp } = kit
+    lighting = kit.lighting
+    panelling(region)
     function sideWall(side, y) {
-      const at = (tint, inset, height, along, thickness, high, wide) =>
-        box(tint, side * (x + inset), y + height, along, thickness, high, wide)
+      const at = (tint, inset, height, along, thickness, high, wide, glow = false) =>
+        part(glow ? 'lamp' : 'box', tint, side * (x + inset), y + height, along, thickness, high, wide)
+      // A few transoms catch warm light from the hall after closing.
+      const hall = (i) => (i + Math.round(y / step)) % 3 === 1
       at(cedar ? trim : wall, -0.04, 1.72, 0, 0.16, 3.22, d)
       if (cedar) {
         for (let i = 0; i < 5; i++) {
           const along = ((i - 2) * d) / 5
           at(i % 2 ? 0x71989a : 0x5b7c80, 0.05, 1.66, along, 0.055, 2.83, d / 5 - 0.06)
-          at(0xacc3b5, 0.08, 2.72, along, 0.05, 0.44, d / 5 - 0.1)
+          at(0xacc3b5, 0.08, 2.72, along, 0.05, 0.44, d / 5 - 0.1, hall(i))
           for (let j = 0; j < (i % 2 ? 5 : 1); j++)
             at(j % 2 ? 0xc1885d : 0x955632, 0.15, 1.78, along - d / 10 + (j * d) / 25, 0.26, 3.26, 0.083)
         }
@@ -141,7 +173,7 @@ export function createBuilding(renderer, portraits, dispose) {
           const u = (i + 0.5 - bays / 2) * span
           const wide = span * (coastal ? 0.52 : 0.693)
           at(i % 2 ? 0x7499a3 : 0x7d9faa, 0.081, 1.765, u, 0.061, 2.11, wide)
-          at(0xb7d2c6, 0.105, 2.373, u, 0.046, 0.758, wide)
+          at(0xb7d2c6, 0.105, 2.373, u, 0.046, 0.758, wide, hall(i))
           at(wood, 0.139, 1.76, u, 0.062, 2.166, 0.046)
           at(wood, 0.132, 1.86, u, 0.078, 0.051, wide)
           for (const dir of [-1, 1]) at(wood, 0.135, 1.75, u + (dir * wide) / 2, 0.151, 2.16, 0.095)
@@ -234,10 +266,24 @@ export function createBuilding(renderer, portraits, dispose) {
         trough(a + span * 0.31, y + 1.58, z - 1.5, 1)
       }
       box(bronze, a, y + 0.4, z, span, 0.15, 0.14)
-      // Pendant and a shelf of books in the recess.
-      box(bronze, a + 0.23 * span, y + 2.92, z - 0.89, 0.027, 0.96, 0.027)
-      box(sand, a + 0.23 * span, y + 2.48, z - 0.89, 0.47, 0.135, 0.4)
-      box(0xfff9d3, a + 0.23 * span, y + 2.396, z - 0.89, 0.34, 0.05, 0.32)
+      // A timber lantern, enamel shade or fired clay pendant. Keep the
+      // practical above the actor and well below the brightness of alerts.
+      const hook = a + 0.23 * span
+      const inset = z - 0.89
+      box(bronze, hook, y + 2.98, inset, 0.027, 0.82, 0.027)
+      if (cedar) {
+        lamp(hook, y + 2.531, inset, 0.331, 0.257, 0.331)
+        for (const h of [2.383, 2.681]) box(trim, hook, y + h, inset, 0.375, 0.043, 0.375)
+        for (const side of [-1, 1])
+          box(wood, hook + side * 0.157, y + 2.531, inset + 0.17, 0.025, 0.263, 0.025)
+      } else {
+        box(bronze, hook, y + 2.636, inset, 0.137, 0.158, 0.135)
+        if (coastal) {
+          box(trim, hook, y + 2.562, inset, 0.296, 0.15, 0.257)
+          box(trim, hook, y + 2.482, inset, 0.533, 0.044, 0.397)
+        } else part('tile', bronze, hook, y + 2.544, inset, 0.492, 0.19, 0.355)
+        lamp(hook, y + 2.417, inset, 0.248, 0.121, 0.25)
+      }
       box(wood, a - 0.25 * span, y + 1.63, z - 1.52, 0.92, 0.07, 0.34)
       for (let j = 0; j < 5; j++)
         box(
@@ -275,7 +321,7 @@ export function createBuilding(renderer, portraits, dispose) {
     for (const side of [-1, 1]) {
       const X = -1.59 + side * 0.75
       box(trim, X, 0.5, z + 0.31, 0.082, 0.74, 0.082)
-      box(0xffe4b2, X, 0.916, z + 0.31, 0.14, 0.185, 0.14)
+      lamp(X, 0.916, z + 0.31, 0.14, 0.185, 0.14)
       box(bronze, X, 1.024, z + 0.31, 0.176, 0.042, 0.176)
     }
     box(wood, -1.59, 0.06, z + 0.53, 1.54, 0.18, 0.36)
@@ -338,6 +384,8 @@ export function createBuilding(renderer, portraits, dispose) {
         .add(sun.target.position)
       sun.shadow.needsUpdate = true
     }
+    lighting(dusk)
+    const { offices } = finish(region)
     for (const { level, index, back } of windows) {
       const p = floors[level].people[index]
       const waiting = !disconnected && p?.type === 'waiting'
@@ -348,10 +396,11 @@ export function createBuilding(renderer, portraits, dispose) {
             ? 0xffa310
             : p.type === 'idle'
               ? 0xafaaa3
-              : [0xffe1af, 0xffccb0, 0xffeacb][(level + index) % 3],
+              : offices[(level + index) % offices.length],
       )
       if (waiting) back.material.color.multiplyScalar(1.72 + (quiet ? 0 : 0.49 * Math.sin(3 * time)))
       else if (p && !disconnected) {
+        if (p.type !== 'idle') back.material.color.lerp(evening, dusk * 0.44)
         if (p.id === highlight?.id) back.material.color.set(0xc5ffe1).multiplyScalar(1.9)
         else if (highlight?.peers.has(p.id) || lights?.has(p.id))
           back.material.color.set(0xe5ffc4).multiplyScalar(1.45)

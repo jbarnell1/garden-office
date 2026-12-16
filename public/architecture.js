@@ -12,6 +12,12 @@ const finishes = {
     shade: 0x59433a,
     wall: 0xf4dfc5,
     rail: 0x52685e,
+    light: 0xffae64,
+    glass: 0xb9e7dd,
+    bookcase: [0x735039, 0xae7351, 0xdaa16b],
+    gallery: [0xd4a777, 0x91876e],
+    swatches: [0xe58c6a, 0xf2b85b, 0x769887, 0x355651],
+    offices: [0xffd8a7, 0xf7c294, 0xffe2ba],
     floor: [0xf0d9bc, 0xf2dec5, 0xf1d5b6, 0xf7e4cd, 0xf4ddbf],
     loft: [0xedd4b8, 0xe7c6a2, 0xeacaa5, 0xf2d9bc, 0xe4bf9f],
   },
@@ -23,6 +29,12 @@ const finishes = {
     shade: 0x627d97,
     wall: 0x91b0bd,
     rail: 0x35556b,
+    light: 0xffcf89,
+    glass: 0xb1d7f2,
+    bookcase: [0x42637b, 0xfdf6e1, 0xf4ead6],
+    gallery: [0x7092a4, 0x85a6b4],
+    swatches: [0xce674f, 0xf5e8cd, 0x87bfc4, 0x365c7a],
+    offices: [0xe1eaf6, 0xffead5, 0xcddedb],
     floor: [0xf0e8d8, 0xece0cb, 0xf6eada, 0xf7efde, 0xe9dfcf],
     loft: [0xe5cfaf, 0xefd5b6, 0xe2c6ac, 0xe6d2b9, 0xf3ddc6],
   },
@@ -34,6 +46,12 @@ const finishes = {
     shade: 0xaf5839,
     wall: 0xffedd0,
     rail: 0x605054,
+    light: 0xffb171,
+    glass: 0xf5e3ce,
+    bookcase: [0xc26d4f, 0xefae75, 0xffe1b6],
+    gallery: [0xffead3, 0xecc7a3],
+    swatches: [0xd16945, 0xffb24d, 0x4bada3, 0x415f78],
+    offices: [0xffd2b6, 0xffe5bc, 0xffc0a8],
     floor: [0xf0c9af, 0xecc3ab, 0xf4d1b4, 0xf5d6bc, 0xf6d2b5],
     loft: [0xf0d4b7, 0xf3e0c9, 0xf4d6be, 0xf5dbc3, 0xf8e2ce],
   },
@@ -87,6 +105,7 @@ export function detailGeometry(kind) {
       return new T.IcosahedronGeometry(1, 1)
     case 'stem':
       return new T.CylinderGeometry(0.264, 0.5, 1, 7)
+    case 'lamp':
     case 'box':
       return new T.BoxGeometry()
     default:
@@ -200,11 +219,13 @@ export function facadeKit(region, season = 'Spring') {
     Autumn: 0xb35835,
   }[season]
   const pieces = new Map()
+  let lamps
   function part(kind, c, a, b, f, u, v, r, pitch = 0, turn = 0, roll = 0) {
     if (!pieces.has(kind)) pieces.set(kind, [])
     pieces.get(kind).push([c, a, b, f, u, v, r, pitch, turn, roll])
   }
   const box = (...args) => part('box', ...args)
+  const lamp = (...args) => part('lamp', 0xffefc3, ...args)
   const bloom = coastal ? [0xa9b8f0, 0xc4b2e4, 0xffc5d4] : patio ? [0xff8da6, 0xfe736e, 0xffbb9a] : [0xffb296]
   function trough(a, b, f, length) {
     box(coastal ? 0x466982 : 0x96533b, a, b + 0.14, f, length, 0.28, 0.42)
@@ -229,7 +250,7 @@ export function facadeKit(region, season = 'Spring') {
           part('leaf', leaf, X + 0.055 * Math.sin(k), y - k * 0.117, f + 0.26, 0.088, 0.14, 0.07, k)
     }
   }
-  function finish(parent) {
+  function assemble(parent) {
     // One draw per solid profile, shared across all storeys.
     for (const [kind, parts] of pieces) {
       const geometry = detailGeometry(kind)
@@ -243,12 +264,20 @@ export function facadeKit(region, season = 'Spring') {
         batch.setMatrixAt(i, item.matrix)
         batch.setColorAt(i, new T.Color(c))
       })
-      batch.castShadow = batch.receiveShadow = true
+      batch.castShadow = batch.receiveShadow = kind !== 'lamp'
+      if (kind === 'lamp') {
+        lamps = batch.material
+        lamps.emissive.set(finish(region).light)
+        lamps.emissiveIntensity = 0
+      }
       batch.name = 'Facade ' + kind
       parent.add(batch)
     }
     pieces.clear()
     return parent
   }
-  return { box, part, leaf, accent, trough, finish }
+  function lighting(dusk) {
+    if (lamps) lamps.emissiveIntensity = T.MathUtils.smoothstep(dusk, 0, 1) * 0.8
+  }
+  return { box, part, leaf, accent, trough, lamp, lighting, finish: assemble }
 }

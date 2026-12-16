@@ -2,6 +2,7 @@ import * as THREE from './three.js'
 import { mergeGeometries } from './merge.js'
 import { finish } from './architecture.js'
 import { buildEnvelope } from './envelope.js'
+import { buildGallery } from './gallery.js'
 
 // Fine grain stays attached to the boards and stone as the sun moves.
 // Grayscale, linear-space multipliers keep material colors predictable.
@@ -58,8 +59,14 @@ export function buildAtelier(
   const ash = material({ map: surface(true), roughness: 0.62 })
   const clay = material()
   const metal = material({ metalness: 0.32, roughness: 0.42 })
-  const glass = material({ transparent: true, opacity: 0.105, depthWrite: false, roughness: 0.24 })
-  const paper = material({ emissive: 0xffbf76 })
+  const glass = material({
+    color: finishSet.glass,
+    transparent: true,
+    opacity: 0.108,
+    depthWrite: false,
+    roughness: 0.24,
+  })
+  const paper = material({ emissive: finishSet.light })
   const oak = loft ? 0xb47d59 : 0xe2b488,
     blonde = loft ? 0xe7b481 : 0xf0cea5,
     bronze = loft ? 0x52736c : 0x837261,
@@ -67,9 +74,11 @@ export function buildAtelier(
   const cream = 0xfff3db,
     peach = 0xd99378,
     jade = 0x759788
+  const [lining, stile, shelf] = finishSet.bookcase
+  const [red, honey, green, blue] = finishSet.swatches
   const inks = loft
-    ? [0x945942, 0x88a5a6, 0xe1b065, 0x867f97, 0xfaf0d7, 0x4b766d, 0xc58464]
-    : [0x4e6366, 0x8daaa7, 0xeac795, 0xd69679, 0xebe3cf, 0xa7aba0, 0x998799]
+    ? [red, green, honey, 0xb098a9, cream, blue, 0xc58464]
+    : [blue, 0x96acae, honey, red, cream, green, 0x998799]
 
   // Bake static detail into one draw per surface finish.
   function place(geo, mat, color, x, y, z) {
@@ -148,18 +157,18 @@ export function buildAtelier(
   }
 
   // The library is recessed into the opaque end of the side wall.
-  left(ash, 0xb0825f, 1.165, 1.48, 0.07, 2.04, 2.96, 0.08)
+  left(ash, lining, 1.165, 1.48, 0.07, 2.04, 2.96, 0.08)
   const bayWidth = 0.65
   for (let i = 0; i < 4; i++) {
     const u = 0.25 + i * bayWidth
-    left(ash, oak, u, 1.47, 0.219, 0.04, 2.94, 0.28)
+    left(ash, stile, u, 1.47, 0.219, 0.04, 2.94, 0.28)
     if (i === 3) break
-    left(ash, i === 1 ? oak : blonde, u + bayWidth / 2, 0.316, 0.24, bayWidth - 0.045, 0.488, 0.245)
+    left(ash, i === 1 ? finishSet.trim : stile, u + bayWidth / 2, 0.316, 0.24, bayWidth - 0.045, 0.488, 0.245)
     left(metal, brass, u + 0.325, 0.474, 0.375, 0.151, 0.015, 0.019)
   }
   const shelves = [0.57, 1.04, 1.49, 1.95, 2.43, 2.89]
   for (const h of shelves) {
-    left(ash, blonde, 1.225, h, 0.236, 1.997, 0.034, 0.285)
+    left(ash, shelf, 1.225, h, 0.236, 1.997, 0.034, 0.285)
     left(paper, cream, 1.225, h - 0.024, 0.334, 1.94, 0.013, 0.016)
   }
   for (let level = 0; level < shelves.length - 1; level++) {
@@ -169,7 +178,7 @@ export function buildAtelier(
       const variation = (level * 7 + bay * 3) % 5
       if (variation === 0) {
         // Pale celadon vases in the open bays.
-        turned(clay, level === 1 ? cream : jade, -X + 0.24, base, -Z + u + 0.264, [
+        turned(clay, level === 1 ? cream : green, -X + 0.24, base, -Z + u + 0.264, [
           [0.054, 0],
           [0.093, 0.058],
           [0.096, 0.108],
@@ -207,29 +216,11 @@ export function buildAtelier(
     }
   }
 
-  // Warm linen pinboard, brass rails, low fluted cabinet and framed prints.
-  const u = X + gallery,
-    cabinet = 2 * half - 0.215
-  back(
-    clay,
-    coastal ? 0x96b4bb : patio ? 0xf4d2ae : loft ? 0x97ab9d : 0xe2d0b9,
-    u,
-    1.27,
-    0.079,
-    2 * half - 0.04,
-    2.54,
-    0.118,
+  const u = X + gallery
+  const cabinet = buildGallery(
+    { region, x: gallery, z: -Z, width: 2 * half, loft },
+    { block, place, turned, ash, stone, metal, clay, paper, glass },
   )
-  back(glass, 0xd0f1eb, u, 2.742, 0.067, 2 * half - 0.01, 0.408, 0.008)
-  back(metal, bronze, u, 2.54, 0.084, 2 * half - 0.01, 0.042, 0.094)
-  for (const offset of [-half / 3, half / 3])
-    back(metal, bronze, u + offset, 2.738, 0.068, 0.032, 0.413, 0.079)
-  back(ash, oak, u, 0.264, 0.244, cabinet, 0.437, 0.264)
-  back(ash, blonde, u, 0.5, 0.25, cabinet + 0.02, 0.038, 0.296)
-  back(paper, cream, u, 0.06, 0.38, cabinet - 0.085, 0.015, 0.012)
-  const flutes = Math.round(cabinet / 0.05)
-  for (let i = 0; i < flutes; i++)
-    back(ash, blonde, u + ((i + 0.5) / flutes - 0.5) * cabinet, 0.264, 0.383, 0.022, 0.405, 0.014)
   for (let i = 0; i < 3; i++)
     back(clay, inks[i], u + half - 0.49, 0.543 + i * 0.049, 0.262, 0.386 - 0.031 * i, 0.047, 0.22)
   const vaseX = gallery - half + 0.455
@@ -246,7 +237,7 @@ export function buildAtelier(
       const tip = [vaseX + i * 0.043, 0.796 + Math.cos(i * 3) * 0.044, -Z + 0.258 + Math.sin(i) * 0.043]
       wire([vaseX, 0.546, -Z + 0.258], tip, 0.013, clay, inks[i + 2])
     }
-  } else {
+  } else if (cedar) {
     turned(clay, 0x9d8775, vaseX, 0.519, -Z + 0.258, [
       [0.045, 0],
       [0.082, 0.05],
@@ -283,135 +274,13 @@ export function buildAtelier(
     }
   }
 
-  function print(x, y, w, h, sky, sun, ink) {
-    back(ash, bronze, X + x, y, 0.17, w, h, 0.056)
-    back(clay, cream, X + x, y, 0.199, w - 0.044, h - 0.044, 0.008)
-    const plane = -Z + 0.205
-    place(new THREE.PlaneGeometry(w * 0.81, h * 0.854), clay, sky, x, y, plane)
-    place(new THREE.CircleGeometry(w * 0.175, 28), clay, sun, x + w * 0.115, y + h * 0.204, plane + 0.003)
-    if (w > 0.5 && x <= gallery) {
-      // A cut-paper view of the same coast seen through the windows.
-      let layer = 0
-      const cut = (tint, points) => {
-        const path = new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a * w, b * h)))
-        place(new THREE.ShapeGeometry(path), clay, tint, x, y, plane + 0.005 + 0.002 * layer++)
-      }
-      const sea = (tint, edge) => cut(tint, [[-0.404, -0.426], ...edge, [0.404, -0.426]])
-      if (cedar) {
-        sea(0x9eaea2, [
-          [-0.404, -0.07],
-          [-0.13, 0.185],
-          [0.042, 0.055],
-          [0.126, 0.104],
-          [0.404, -0.117],
-        ])
-        cut(cream, [
-          [-0.243, 0.078],
-          [-0.13, 0.185],
-          [-0.007, 0.093],
-          [-0.093, 0.112],
-          [-0.136, 0.078],
-          [-0.164, 0.105],
-        ])
-        sea(0x789897, [
-          [-0.404, -0.117],
-          [0.404, -0.117],
-        ])
-        sea(0x547169, [
-          [-0.404, -0.066],
-          [0.404, -0.357],
-        ])
-        for (let i = 0; i < 3; i++) {
-          const p = 0.075 + i * 0.096
-          cut(0x38554b, [
-            [p - 0.094, -0.338],
-            [p, 0.052 - i * 0.046],
-            [p + 0.094, -0.338],
-          ])
-        }
-      } else if (coastal) {
-        sea(0x638da2, [
-          [-0.404, -0.074],
-          [0.404, -0.074],
-        ])
-        cut(cream, [
-          [-0.249, -0.259],
-          [-0.188, 0.11],
-          [-0.076, 0.11],
-          [-0.02, -0.259],
-        ])
-        cut(0xbd5949, [
-          [-0.22, -0.093],
-          [-0.209, -0.022],
-          [-0.056, -0.022],
-          [-0.045, -0.093],
-        ])
-        cut(ink, [
-          [-0.24, 0.106],
-          [-0.132, 0.204],
-          [-0.024, 0.106],
-        ])
-        sea(0x405e73, [
-          [-0.404, -0.204],
-          [-0.175, -0.17],
-          [0.404, -0.347],
-        ])
-      } else {
-        sea(0xcf7757, [
-          [-0.404, -0.061],
-          [-0.175, -0.061],
-          [-0.175, -0.187],
-          [0.404, -0.187],
-        ])
-        sea(0xe9a261, [
-          [-0.404, -0.318],
-          [0.404, -0.209],
-        ])
-        cut(ink, [
-          [0.024, -0.267],
-          [0.054, 0.025],
-          [0.104, -0.267],
-        ])
-        for (const side of [-1, 1]) {
-          for (const m of [0, 0.11])
-            cut(ink, [
-              [0.055, -0.011],
-              [0.055 + side * 0.105, 0.025 + m],
-              [0.055 + side * 0.241, -0.119 + 1.47 * m],
-              [0.055 + side * 0.116, -0.047 + m],
-            ])
-        }
-      }
-      return
-    }
-    // A printed olive sprig. Its tapered leaves share the same silhouette
-    // across all three prints, like a small series from one printmaker.
-    for (let i = 0; i < 7; i++) {
-      const side = i % 2 ? 1 : -1
-      const stem = x + (i / 6 - 0.5) * w * 0.19
-      const v = y - h * 0.391 + i * h * 0.086
-      const length = w * (i === 6 ? 0.153 : 0.237)
-      const leaf = new THREE.Shape()
-      leaf.moveTo(0, 0)
-      leaf.quadraticCurveTo(length * 0.24, length * 0.93, length, length * 0.83)
-      leaf.quadraticCurveTo(length * 0.65, length * 0.08, 0, 0)
-      const shape = new THREE.ShapeGeometry(leaf, 6)
-      if (side < 0) {
-        shape.scale(-1, 1, 1)
-        shape.index.array.reverse()
-      }
-      place(shape, clay, ink, stem, v, plane + 0.009)
-    }
-    const stem = new THREE.PlaneGeometry(w * 0.012, h * 0.64).rotateZ(-Math.atan((0.19 * w) / (0.516 * h)))
-    place(stem, clay, ink, x + w * 0.021, y - h * 0.082, plane + 0.006)
-  }
   function planningBoard() {
     const w = cabinet - 0.085,
       h = 1.395,
       mid = 1.635
-    back(ash, oak, u, mid, 0.168, w + 0.062, h + 0.062, 0.054)
-    back(stone, 0xcaa789, u, mid, 0.193, w, h, 0.019)
-    back(ash, blonde, u, mid - h / 2 - 0.025, 0.226, w + 0.061, 0.052, 0.162)
+    back(ash, stile, u, mid, 0.168, w + 0.062, h + 0.062, 0.054)
+    back(stone, coastal ? 0x728e9f : patio ? 0xd7946b : 0xcaa789, u, mid, 0.193, w, h, 0.019)
+    back(ash, shelf, u, mid - h / 2 - 0.025, 0.226, w + 0.061, 0.052, 0.162)
     for (let i = 0; i < 3; i++) {
       back(clay, inks[i], u + 0.21 + i * 0.026, mid - h / 2 + 0.014, 0.222 + i * 0.029, 0.181, 0.021, 0.022)
     }
@@ -446,7 +315,7 @@ export function buildAtelier(
         rect(0, 0.489, 0.36, 0.121, 0xf6d99d, 5, -0.104)
       }
     }
-    const ink = 0x536d67
+    const ink = blue
     // A landscape reference, a gridded courtyard plan and fabric samples.
     sheet(
       -0.276,
@@ -456,13 +325,13 @@ export function buildAtelier(
       0.065,
       0xfff9e9,
       (rect, disc) => {
-        rect(0, 0.03, 0.88, 0.812, 0xbdd5d6)
-        disc(0.128, 0.22, 0.145, 0xffb678, 2)
+        rect(0, 0.03, 0.88, 0.812, patio ? 0xffdcac : 0xbdd5d6)
+        disc(0.128, 0.22, 0.145, red, 2)
         for (let i = 0; i < 28; i++) {
           const x = (i + 0.5) / 28
           const a = 0.32 + 0.19 * Math.sin(4.85 * x)
           const b = 0.16 - 0.13 * Math.sin(4.85 * x)
-          rect((x - 0.5) * 0.88, -0.375 + a / 2, 0.032, a, 0x8ba891, 3)
+          rect((x - 0.5) * 0.88, -0.375 + a / 2, 0.032, a, green, 3)
           rect((x - 0.5) * 0.88, -0.375 + b / 2, 0.032, b, ink, 4)
         }
       },
@@ -484,8 +353,7 @@ export function buildAtelier(
       disc(-0.121, -0.055, 0.092, 0x73959a, 3)
     })
     sheet(0.366, 0.205, 0.161, 0.393, -0.08, cream, (rect) => {
-      for (const [i, color] of [peach, 0xefc474, jade, 0x566877].entries())
-        rect(0, 0.3 - 0.2 * i, 0.82, 0.186, color)
+      for (const [i, color] of finishSet.swatches.entries()) rect(0, 0.3 - 0.2 * i, 0.82, 0.186, color)
     })
     const notes = [0xf4d4cf, 0xffe39e, 0xc2dbc7, 0xd7cce6]
     for (let i = 0; i < notes.length; i++) {
@@ -510,18 +378,7 @@ export function buildAtelier(
     back(metal, brass, u, 2.42, 0.317, w * 0.873, 0.05, 0.075)
     back(paper, cream, u, 2.388, 0.317, w * 0.846, 0.018, 0.057)
   }
-  if (loft) {
-    planningBoard()
-  } else if (half < 0.79) {
-    print(gallery, 1.58, 0.77, 1.02, 0xf4d9bb, peach, 0x637565)
-  } else if (half < 1) {
-    print(gallery - 0.31, 1.58, 0.55, 0.8, 0xf4d9bb, peach, 0x637565)
-    print(gallery + 0.31, 1.58, 0.55, 0.8, 0xd8e2d3, 0xf8f1df, 0x768e81)
-  } else {
-    print(gallery - 0.53, 1.58, 0.68, 0.94, 0xf4d9bb, peach, 0x637565)
-    print(gallery + 0.101, 1.58, 0.43, 0.66, 0xd8e2d3, 0xf8f1df, 0x768e81)
-    print(gallery + 0.636, 1.58, 0.43, 0.66, 0xe6d5c9, 0xe3b17c, 0x78676d)
-  }
+  if (loft) planningBoard()
 
   // Suspended paper lanterns with bronze collars and bamboo rings.
   function lantern(x, y, r) {
