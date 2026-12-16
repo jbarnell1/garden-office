@@ -32,8 +32,86 @@ function collect(data, ids = [], offline = false, notes = []) {
     returnable: new Set(),
     offline,
   })
-  return { book, html, sessions, office }
+  return { book, html, sessions, office, events }
 }
+
+const checkout = { worktree: 'tree', worktreeLabel: 'Worktree 1' }
+const earlier = { ...checkout, branchChanged: true }
+const live = { ...checkout, ticket: 'BR-42', model: 'claude-sonnet-4' }
+function source(data, select = () => true) {
+  const { events, sessions, office } = collect(data)
+  const reviewed = { ids: [] }
+  const book = journal({ events: events.filter(select), sessions, office, reviewed, notes: [] })
+  const html = journalMarkup(book, 'all', {
+    reviewed,
+    icon: () => '',
+    returnable: new Map([['parent', 'new-grant']]),
+  })
+  return { thread: book.rows[0], html }
+}
+
+test('an earlier source cannot borrow the new ticket, model, current request or terminal', () => {
+  const { thread, html } = source(
+    [
+      ['read', 'parent', null, earlier],
+      ['end', 'parent', 'helper', earlier],
+      ['waiting', 'parent', null, { ...live, request: 'permission' }],
+    ],
+    (e) => e.branchChanged,
+  )
+  assert.deepEqual(thread.ids, [digest(0), digest(1)])
+  assert.equal(thread.needs, false)
+  assert.equal(thread.active, false)
+  assert.match(html, /Worktree 1/)
+  assert.match(html, /Subagent finished/)
+  assert.match(html, /Before checkout change/)
+  assert.doesNotMatch(html, /BR-42|claude-sonnet-4|Approval requested|data-return|new-grant|data-visit/)
+})
+
+test('mixed history keeps the live destination and separates identical actions across checkout changes', () => {
+  const data = [
+    ['read', 'parent', null, earlier],
+    ['read', 'parent', null, live],
+    ['read', 'parent', null, live],
+    ['waiting', 'parent', null, { ...live, request: 'question' }],
+  ]
+  const { thread, html } = source(data)
+  assert.deepEqual(
+    thread.history.map((h) => h.count),
+    [1, 2, 1],
+  )
+  assert.equal(thread.fresh, 4)
+  assert.equal(thread.needs, true)
+  assert.match(html, /Before checkout change/)
+  for (const result of [html, source(data, (e) => !e.branchChanged).html]) {
+    assert.match(result, /BR-42 · Worktree 1/)
+    assert.match(result, /Question received/)
+    assert.match(result, /data-return="new-grant"/)
+    assert.match(result, /data-visit="parent"/)
+  }
+})
+
+test('current helper evidence stays searchable by checkout and ticket with no parent in the log', () => {
+  const helper = ['end', 'parent', 'helper', live]
+  const alone = source([helper])
+  assert.match(alone.html, /Parent session/)
+  const previous = source(
+    [['read', 'parent', null, { ...earlier, model: 'claude-opus-4' }], helper],
+    (e) => !!e.agent,
+  )
+  for (const { html } of [alone, previous]) {
+    assert.match(html, /BR-42 · Worktree 1/)
+    assert.doesNotMatch(html, /data-return|data-visit|Before checkout change|claude-opus-4/)
+  }
+})
+
+test('an exact still-open request remains visible without offering a pre-switch shortcut', () => {
+  const { thread, html } = source([['waiting', 'parent', null, { ...earlier, request: 'permission' }]])
+  assert.equal(thread.needs, true)
+  assert.match(html, /Approval requested/)
+  assert.doesNotMatch(html, /data-return|data-visit/)
+})
+
 test('the full journal keeps a between-polls child after the parent trail rolls over and its desk changes hands', () => {
   const { book, html } = collect([
     ['start', 'parent'],

@@ -154,13 +154,15 @@ function conversations(ctx, owner) {
 function helpers(ctx) {
   const groups = new Map()
   for (const event of ctx.latest.values()) {
-    if (event.type !== 'end' || !event.agent || !ctx.fresh(event)) continue
+    if (event.type !== 'end' || !event.agent || event.branchChanged || !ctx.fresh(event)) continue
     if (!groups.has(event.session)) groups.set(event.session, [])
     groups.get(event.session).push(event)
   }
   return Array.from(groups, ([session, items]) => {
     const last = items.sort(newest)[0]
-    const parent = ctx.people.get(session)
+    // The helper may be the first signal on the new checkout. Its finish
+    // is still evidence, but an earlier parent cannot lead this visit.
+    const parent = ctx.latest.get(session)?.branchChanged ? undefined : ctx.people.get(session)
     const label = items.length === 1 ? 'One helper finished' : items.length + ' helpers finished'
     const row = {
       ...rowFor(last, parent, ctx.office),

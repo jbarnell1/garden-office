@@ -180,6 +180,27 @@ test('helper endings group by parent with no assumption of success, even between
   assert.deepEqual(next.moments[0].ids, ['b'])
 })
 
+test('a helper finish before a checkout change stays out of the next standup and its source', () => {
+  const old = event('before', 'end', 700, { agent: 'a1', parent: 'alice', branchChanged: true })
+  const parent = event('current', 'read', 500, { ticket: 'BR-42' })
+  const after = event('after', 'end', 400, { agent: 'a2', parent: 'alice', ticket: 'BR-42' })
+  const absence = { awaySince: now - 10 * minute }
+  const quiet = collect([old, parent], [], absence)
+  assert.equal(quiet.invited, false)
+  assert.deepEqual(quiet.moments, [])
+  const mixed = collect([old, parent, after], [], absence)
+  assert.equal(mixed.invited, true)
+  assert.deepEqual(mixed.moments[0].ids, ['after'])
+  assert.equal(mixed.moments[0].ticket, 'BR-42')
+  assert.equal(mixed.moments[0].personId, 'alice')
+  for (const events of [[after], [{ ...parent, branchChanged: true }, after]]) {
+    const missing = collect(events, [], absence)
+    assert.deepEqual(missing.moments[0].ids, ['after'])
+    assert.equal(missing.moments[0].personId, undefined)
+    assert.equal(missing.moments[0].level, undefined)
+  }
+})
+
 test('reused seats, ambiguous identities and switched branches cannot inherit old reports', () => {
   const original = event('a', 'start', 5 * minute)
   const replacement = event('b', 'start', 2 * minute, { session: 'bob' })

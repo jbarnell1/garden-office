@@ -19,6 +19,8 @@ export function eventLabel(event) {
   return activity[event.type]
 }
 
+const historyLabel = (event) => eventLabel(event) + (event.branchChanged ? ' · Before checkout change' : '')
+
 // Work from the bounded host log, independent of desk allocation and the shorter profile trail.
 export function journal({ events, sessions, notes, reviewed, office, offline }) {
   const seen = new Set(reviewed.ids)
@@ -46,11 +48,24 @@ export function journal({ events, sessions, notes, reviewed, office, offline }) 
     const id = e.agent || e.session,
       person = people.get(id)
     const fresh = !seen.has(e.id)
-    group.members.set(id, { id, person, where: current.get(id), event: person?.pendingSignal ?? e })
     group.ids.push(e.id)
+    // Source can be a narrow slice of a session that continued on another
+    // checkout. Use only the included evidence for its label and shortcuts.
+    group.worktreeLabel = e.worktreeLabel
+    group.historical = !!e.branchChanged
+    group.ticket = e.branchChanged || person?.type === 'stale' ? undefined : e.ticket
+    const waiting =
+      person?.type === 'waiting' && (!e.branchChanged || group.ids.includes(currentSignal(person)?.id))
+    group.members.set(id, {
+      id,
+      person,
+      waiting,
+      where: e.branchChanged ? undefined : current.get(id),
+      event: e.branchChanged && !waiting ? e : (person?.pendingSignal ?? e),
+    })
     group.at = e.at
     group.fresh += Number(fresh)
-    const label = eventLabel(e)
+    const label = historyLabel(e)
     const last = group.history.at(-1)
     if (last && last.id === id && last.label === label && last.fresh === fresh) {
       last.count++
@@ -69,11 +84,9 @@ export function journal({ events, sessions, notes, reviewed, office, offline }) 
   const rows = [...groups.values()]
   for (const g of rows) {
     g.members = [...g.members.values()].sort(
-      (a, b) =>
-        Number(b.person?.type === 'waiting') - Number(a.person?.type === 'waiting') ||
-        b.event.at - a.event.at,
+      (a, b) => Number(b.waiting) - Number(a.waiting) || b.event.at - a.event.at,
     )
-    g.needs = !offline && g.members.some((m) => m.person?.type === 'waiting')
+    g.needs = !offline && g.members.some((m) => m.waiting)
     g.active =
       !offline &&
       g.members.some((m) => m.where && !['idle', 'end', 'stale', 'waiting'].includes(m.person?.type))
@@ -118,17 +131,22 @@ export function journalMarkup(book, tab, { reviewed, offline, icon, returnable, 
       return `<article class="thread paper" data-entry="${esc(g.id)}"><div>${icon('messages-square')} Desk ${g.note.seat}${g.note.to ? ' → Desk ' + g.note.to : ''} · ${esc([g.note.ticket, g.note.worktreeLabel, stageLabel(g.note) || g.note.kind].filter(Boolean).join(' · '))} ${time(g.at)}</div><p>${esc(g.note.text ?? '')}</p></article>`
     const owner = g.parent?.name || 'Parent session'
     const last = g.members[0]
-    const model = g.parent?.model
-    const headline = g.needs ? eventLabel(currentSignal(last.person) ?? last.event) : g.history.at(-1).label
+    const currentParent = !g.historical && g.parent && !g.parent.history?.at(-1)?.branchChanged
+    const model = currentParent && g.parent.model
+    const headline = g.needs ? historyLabel(currentSignal(last.person) ?? last.event) : g.history.at(-1).label
     const entries = g.members
       .map(({ person: p, where, id, event }) => {
         const destination = where && !offline
-        const current = offline ? 'Last known' : p.type === 'stale' ? 'Last seen' : eventLabel(event)
+        const current = offline
+          ? 'Last known'
+          : !event.branchChanged && p.type === 'stale'
+            ? 'Last seen'
+            : historyLabel(event)
         const tag = destination ? 'button' : 'div'
         const relationship = p.parent ? ' ↗ ' + owner : ''
         return `<${tag} class="j-person" ${destination ? 'data-visit="' + esc(id) + '"' : ''}>
        <img data-portrait="${where?.look ?? p.sprite}" alt="">
-       <span><b>${esc(p.name)}</b>${esc(relationship)}<small>${esc(current)}${p.parent && p.model ? ' · ' + esc(p.model) : ''}</small></span>
+       <span><b>${esc(p.name)}</b>${esc(relationship)}<small>${esc(current)}${!event.branchChanged && p.parent && p.model ? ' · ' + esc(p.model) : ''}</small></span>
        ${destination ? `<small>Floor ${where.floor} · Desk ${where.seat}</small>${icon('chevron-right', 14)}` : time(event.at)}</${tag}>`
       })
       .join('')
@@ -141,12 +159,12 @@ export function journalMarkup(book, tab, { reviewed, offline, icon, returnable, 
       )
       .join('')
     const go =
-      !offline && returnable.has(g.id)
+      !offline && currentParent && returnable.has(g.id)
         ? `<button data-return="${esc(returnable.get(g.id))}">${icon('arrow-up-right', 14)} ${desktopReturn ? 'Show terminal' : 'Select pane'}</button>`
         : ''
     return `<article class="thread ${g.needs ? 'attention' : ''}" data-entry="${esc(g.id)}">
       <div><b>${esc(owner)} · ${esc(headline)}</b>${time(g.at)}</div>
-      <small>${esc([hosts[g.host], g.parent?.ticket, g.parent?.worktreeLabel].filter(Boolean).join(' · '))}${model ? ' · ' + esc(model) : ''}${g.fresh ? ' · ' + g.fresh + ' new' : ''}</small>
+      <small>${esc([hosts[g.host], g.ticket, g.worktreeLabel].filter(Boolean).join(' · '))}${model ? ' · ' + esc(model) : ''}${g.fresh ? ' · ' + g.fresh + ' new' : ''}</small>
       ${entries}
       <div class="j-bottom"><details data-thread="${esc(g.id)}"><summary>Timeline · ${g.history.reduce((n, h) => n + h.count, 0)}</summary><ol>${history}</ol></details>${go}</div>
    </article>`
