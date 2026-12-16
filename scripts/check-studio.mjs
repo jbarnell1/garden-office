@@ -59,21 +59,32 @@ async function preview() {
 async function checkSound(page) {
   const peaks = await page.evaluate(async () => {
     const { windowMix } = await import('./window-sounds.js')
+    const { recordPlayer } = await import('./turntable.js')
     const { climate } = await import('./climate.js')
     const values = []
-    for (const [region, sky] of [
+    for (const [region, sky, mode = 'weather'] of [
       ['cascadia', 'clear'],
       ['socal', 'clear'],
       ['atlantic', 'clear'],
       ['cascadia', 'rain'],
       ['atlantic', 'snow'],
+      ...['cascadia', 'socal', 'atlantic'].flatMap((region) => [
+        [region, 'clear', 'music'],
+        [region, 'rain', 'both'],
+      ]),
     ]) {
-      const ctx = new OfflineAudioContext(2, 44100 * 3, 44100)
-      windowMix(ctx, climate({ region, sky, minutes: 720, season: 'Winter' }), 100)
+      const seconds = mode === 'weather' ? 3 : 12
+      const ctx = new OfflineAudioContext(2, 44100 * seconds, 44100)
+      if (mode !== 'music') windowMix(ctx, climate({ region, sky, minutes: 720, season: 'Winter' }), 100)
+      if (mode !== 'weather') {
+        const music = recordPlayer(ctx, ctx.destination)
+        music.level(100)
+        for (let t = 0, bar = 0; t < seconds; bar++) t += music.schedule(region, bar, t)
+      }
       const audio = await ctx.startRendering()
       for (const channel of [0, 1]) {
         const peak = audio.getChannelData(channel).reduce((max, v) => Math.max(max, Math.abs(v)), 0)
-        values.push({ region, sky, channel, peak })
+        values.push({ region, sky, mode, channel, peak })
       }
     }
     return values
@@ -224,11 +235,42 @@ async function check(browser, url, touch) {
     await press('#listen')
     if (audio) {
       await wait('#volume')
+      assert.equal(await page.inputValue('#station'), 'off')
+      assert.equal(await page.isVisible('#musicVolume'), false)
       await page.locator('#volume').press('ArrowRight')
       assert.equal(await read('#soundLevel output'), '33%')
       await press('[data-sky=rain]')
       assert.equal(await read('#soundTitle'), 'Rain on glass')
       assert.equal(await page.inputValue('#volume'), '33')
+      await page.selectOption('#station', 'auto')
+      assert.match(await read('#followRegion'), /Cedar Shade/)
+      await page.locator('#musicVolume').press('ArrowLeft')
+      assert.equal(await read('#musicLevel output'), '61%')
+      await press('[data-region=socal]')
+      assert.match(await read('#followRegion'), /Courtyard Air/)
+      await page.selectOption('#station', 'atlantic')
+      await page.locator('#volume').press('Home')
+      await press('[data-region=cascadia]')
+      assert.equal(await page.inputValue('#station'), 'atlantic')
+      assert.equal(await page.inputValue('#musicVolume'), '61')
+      assert.equal(await page.inputValue('#volume'), '0')
+      assert.match(await page.getAttribute('#light', 'aria-label'), /Playing Glass Floats$/)
+      assert.equal(await page.isChecked('#backgroundMusic'), false)
+      await page.check('#backgroundMusic')
+      await press('#listen')
+      assert.equal(await page.isVisible('#station'), false)
+      await press('#listen')
+      assert.equal(await page.isChecked('#backgroundMusic'), false)
+      await page.check('#backgroundMusic')
+      await closeSheet()
+      await press('#light')
+      assert.equal(await page.isChecked('#backgroundMusic'), true)
+      assert.equal(await page.inputValue('#station'), 'atlantic')
+      await page.evaluate(() => window.dispatchEvent(new Event('garden-sound-stop')))
+      assert.equal(await page.isVisible('#station'), false)
+      await press('#listen')
+      assert.equal(await page.isChecked('#backgroundMusic'), false)
+      await page.selectOption('#station', 'off')
       await press('#listen')
     } else {
       await wait('#soundTitle:has-text("Audio unavailable")')

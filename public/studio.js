@@ -1,4 +1,4 @@
-import { soundProfile, windowSounds } from './window-sounds.js'
+import { soundPanel } from './sound-panel.js'
 import { frameRate, watchCanvas } from './frame-clock.js'
 import { nameTags } from './nametags.js'
 import { displayControls, syncDisplayControls } from './display-controls.js'
@@ -147,7 +147,7 @@ const clockText = (at) => new Date(at).toLocaleTimeString([], { hour: 'numeric',
 const config = () => (local ? (prefs.studio ?? {}) : (options.example ?? {}))
 
 const chimes = createChimes()
-const sounds = windowSounds(syncWindowSound)
+const sound = soundPanel({ $, label, modal, minutes })
 let presented = new Set(),
   arrival = returnWindow(),
   shownEvidence = []
@@ -645,14 +645,13 @@ function environment() {
     s = season()
   refreshClimate()
   campus?.remember(air.region, floorCount())
-  sounds.weather(air)
   engine.changeSeason(air.ground, air.region, footprint(floor().plan))
   label('#place', locations[air.region])
   $('#light').title = locations[air.region] + ' · ' + air.condition + ' · ' + s
   if (modal.open && $('#forecast')) syncLightControls(time)
   label('#season', s)
   label('#clock', timeLabel(time))
-  syncWindowSound()
+  sound.weather(air)
   const main = $('main')
   main.dataset.setting = options.setting
   main.style.setProperty(
@@ -1555,25 +1554,6 @@ function syncLightControls(time) {
   slider.nextElementSibling.textContent = caption
 }
 
-function syncWindowSound() {
-  const time = minutes()
-  const playing = sounds.enabled
-  const title = soundProfile(air).title
-  const symbol = time >= 1000 || time < 450 ? 'moon' : time >= 930 ? 'sunset' : time < 555 ? 'sunrise' : 'sun'
-  $('#sun').innerHTML = icon(playing ? 'volume-2' : symbol, 19)
-  $('#light').setAttribute(
-    'aria-label',
-    'Light, landscape and weather' + (playing ? ' · Playing ' + title : ''),
-  )
-  const listen = $('#listen')
-  if (!listen) return
-  label('#soundTitle', sounds.failed ? 'Audio unavailable' : title)
-  const action = playing ? 'Mute' : 'Listen'
-  if (listen.textContent !== action) listen.innerHTML = icon(playing ? 'volume-x' : 'volume-2', 16) + action
-  listen.setAttribute('aria-label', (playing ? 'Mute ' : 'Listen to ') + title)
-  $('#soundLevel').hidden = !playing
-}
-
 function light() {
   const choices = (key, items) =>
     `<div class="choices">${Object.entries(items)
@@ -1591,14 +1571,7 @@ function light() {
  <div class="between"><h2>Weather</h2><small id="forecast" aria-live="polite"></small></div>
  ${choices('sky', skies)}
  <small>Auto simulates weather without location access.</small>
- <div id="windowSound">
-   <b id="soundTitle" aria-live="polite"></b>
-   <button id="listen" aria-controls="soundLevel"></button>
-   <div id="soundLevel" hidden>
-     <input type="range" id="volume" aria-label="Landscape volume" aria-valuetext="${sounds.volume}%" min="1" max="100" value="${sounds.volume}">
-     <output for="volume">${sounds.volume}%</output>
-   </div>
- </div>
+ ${sound.controls()}
  <h2>Time of day</h2>
  ${choices('minute', { local: 'Local time', early: 'Morning', day: 'Noon', gold: 'Sunset' })}
  ${range('hour', 'Preview', 480, 1020, 5, previewMinute(minutes()))}
@@ -1609,7 +1582,7 @@ function light() {
  ${done}`,
   )
   syncLightControls(minutes())
-  syncWindowSound()
+  sound.sync()
 }
 
 function applyMotion() {
@@ -2276,7 +2249,7 @@ function bind() {
       $('#text').focus()
     }
     if (button.id === 'light') light()
-    if (button.id === 'listen') sounds.toggle(air)
+    if (button.id === 'listen') sound.toggle()
     if (button.id === 'more') more()
     if (button.id === 'local' || button.id === 'example') source(button.id === 'local')
     if (data.person) inspect(+data.person)
@@ -2319,11 +2292,6 @@ function bind() {
     )
       modal.close()
   })
-  document.addEventListener('visibilitychange', () => sounds.visible(!document.hidden))
-  window.addEventListener('pagehide', () => sounds.close())
-  window.addEventListener('pageshow', (e) => {
-    if (e.persisted && air) syncWindowSound()
-  })
   reducedMotion.addEventListener('change', applyMotion)
   window.addEventListener('garden-material-change', () => syncDisplayControls(reducedMotion.matches))
   modal.addEventListener('change', ({ target: a }) => {
@@ -2331,12 +2299,8 @@ function bind() {
     if (a.id === 'hour') remember('minute')
   })
   modal.addEventListener('input', ({ target: a }) => {
-    if (a.type === 'range') {
+    if (a.type === 'range' && !a.closest('#windowSound')) {
       a.nextElementSibling.textContent = display(a.id, a.valueAsNumber)
-      if (a.id === 'volume') {
-        a.setAttribute('aria-valuetext', a.nextElementSibling.textContent)
-        sounds.setVolume(a.valueAsNumber)
-      }
       if (a.id === 'hour') {
         options.minute = a.valueAsNumber
         environment()
@@ -2506,7 +2470,7 @@ async function start() {
         project.inside ||
         chapterFor(location.hash) ||
         readPostcard(location.hash) ||
-        ['#campus', '#portrait'].includes(location.hash)
+        ['#campus', '#portrait', '#listen'].includes(location.hash)
       )
         location.reload()
     })
@@ -2559,6 +2523,10 @@ async function start() {
   invalidate = watchCanvas(canvas, draw)
   $('#loading').hidden = true
   if (project.hosted && location.hash === '#campus') campus.open()
+  if (project.hosted && location.hash === '#listen') {
+    light()
+    $('#listen').focus()
+  }
   if (portraitVisit) {
     inspect(0)
     $('#profile [data-act=portrait]')?.focus({ preventScroll: true })

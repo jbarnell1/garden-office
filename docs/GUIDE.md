@@ -115,7 +115,9 @@ Hillside uses one perspective camera for the office, garden, inlet, islands and 
 
 Choose **Listen** below Weather to hear the landscape. Switch from rain in Cascadia to clear skies in SoCal to hear the patter fade into surf. Snow softens the wind. The office synthesizes stereo sound locally, without streaming audio or using a microphone.
 
-While sound is on, the clock shows a speaker. Open it to adjust the volume or choose **Mute**. Playback pauses when you hide the tab and starts off on each new visit. Quiet hours apply to [session chimes](#set-a-quiet-routine), independently of this player.
+For [instrumental music](LISTEN.md), choose **Music → Follow region**, or pick a piece by name to keep it when the scenery changes. Music and landscape have separate volume sliders. Set the landscape to 0% for music alone.
+
+While sound is on, the clock shows a speaker. Open it to adjust the mix or choose **Mute**. Playback pauses when you hide the tab unless you choose **Keep playing in other tabs**. Every visit starts silent. Quiet hours apply to [session chimes](#set-a-quiet-routine), independently of this player.
 
 For a winter sunset, choose **Cascadia → Partly cloudy → Sunset → Winter**. Look for red berries and straw-colored grasses along the steps. Choose **Snow** to cover the slopes and firs. In New England the snow stays on the ground under clear winter skies, while rain reveals a dormant garden. SoCal keeps its palms in the mild winter unless you choose snow.
 

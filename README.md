@@ -40,7 +40,7 @@ Run it locally alongside Claude Code, Codex or the Copilot preview. Optional hoo
 - **Plan the team.** Choose 1–50 desks or get suggestions from local Git history and recent activity. Preview each floor in miniature, name the rooms and reserve a review desk.
 - **Furnish a studio.** Open **Layout → Furnishings** to try a record player by the window or pick a new blanket for Marmalade. [Visit a furnished office](https://jbarnell1.github.io/garden-office/#postcard=2.cascadia.Spring.rain.535.64.52.2.3.ipsgrt.1323). **Office postcards** share the floor shape, reserved desk roles, furnishings and scenery.
 - **Walk the [project campus](https://jbarnell1.github.io/garden-office/#campus).** Choose a cedar pavilion in Cascadia, a sunlit SoCal courtyard or a shingled New England boathouse. On desktop, each recently opened project gets its own island.
-- **Change the view.** Watch a [winter sunset](docs/GUIDE.md) over Cascadia’s blue firs, try a sunny afternoon in SoCal or bring snow to New England. Open the clock and choose **Listen** for soft surf, wind or rain. The local viewer remembers each project’s scenery, motion, quiet hours and standup time.
+- **Change the view.** Watch a [winter sunset](docs/GUIDE.md) over Cascadia’s blue firs, try a sunny afternoon in SoCal or bring snow to New England. [Listen](https://jbarnell1.github.io/garden-office/#listen) to surf, wind or rain, then mix in [original music](docs/LISTEN.md) for each coast. The local viewer remembers each project’s scenery, motion, quiet hours and standup time.
 
 <p align="center">
   <img src="docs/screenshots/worktrees.webp" width="49%" alt="The windows for Worktree 1 glow green while Finn’s request stays amber upstairs">

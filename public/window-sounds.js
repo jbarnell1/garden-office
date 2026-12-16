@@ -1,3 +1,6 @@
+import { records } from './score.js'
+import { fader, recordPlayer } from './turntable.js'
+
 // Ambient audio is a player. Only an explicit Listen gesture can create a
 // context. It is independent of notification chimes and never saved.
 export function soundProfile({ region, rain, snow, fog = 0, clouds = 0 }) {
@@ -97,24 +100,37 @@ export function windowMix(ctx, air, volume) {
     }
   }
   function level(value) {
-    master.gain.setTargetAtTime(value / 100, ctx.currentTime, value === 0 ? 0.026 : 0.12)
+    master.gain.setTargetAtTime(fader(value), ctx.currentTime, value === 0 ? 0.026 : 0.12)
   }
   weather(air)
   level(volume)
   return { weather, level }
 }
 
-export function windowSounds(changed, create = () => new AudioContext(), mix = windowMix) {
+export function windowSounds(
+  changed,
+  create = () => new AudioContext(),
+  mix = windowMix,
+  player = recordPlayer,
+) {
   let ctx,
     output,
+    music,
+    station = 'off',
+    inBackground = false,
+    isVisible = true,
+    musicVolume = 62,
+    musicFailed = false,
     timer,
     enabled = false,
     volume = 32,
     failed = false
   function close() {
     clearTimeout(timer)
+    inBackground = false
+    music?.stop()
     ctx?.close().catch(() => {})
-    ctx = output = undefined
+    ctx = output = music = undefined
     enabled = false
   }
   function unavailable(active) {
@@ -123,16 +139,40 @@ export function windowSounds(changed, create = () => new AudioContext(), mix = w
     failed = true
     changed()
   }
-  function visible(isVisible) {
+  function visible(show) {
+    isVisible = show
     if (!enabled) return
+    const playing = isVisible || inBackground
+    music?.visible(playing)
     const active = ctx
-    const pending = isVisible ? active.resume() : active.suspend()
+    const pending = playing ? active.resume() : active.suspend()
     pending.catch(() => unavailable(active))
+  }
+  function tune(air) {
+    if (!enabled || station === 'off') return
+    const region = station === 'auto' ? air.region : station
+    if (!Object.hasOwn(records, region)) return
+    try {
+      if (!music) {
+        music = player(ctx, ctx.destination)
+        if (!isVisible && !inBackground) music.visible(false)
+      }
+      music.play(region, musicVolume)
+    } catch {
+      music?.stop()
+      inBackground = false
+      musicFailed = true
+      if (!isVisible) visible(false)
+      station = 'off'
+      changed()
+    }
   }
   function toggle(air) {
     clearTimeout(timer)
     if (enabled) {
       enabled = false
+      inBackground = false
+      music?.stop()
       output.level(0)
       timer = setTimeout(close, 200)
     } else {
@@ -146,7 +186,8 @@ export function windowSounds(changed, create = () => new AudioContext(), mix = w
           output.level(volume)
         }
         enabled = true
-        visible(true)
+        visible(isVisible)
+        tune(air)
       } catch {
         unavailable(ctx)
         return
@@ -167,12 +208,47 @@ export function windowSounds(changed, create = () => new AudioContext(), mix = w
     get volume() {
       return volume
     },
+    get inBackground() {
+      return inBackground
+    },
+    allowBackground(allow) {
+      inBackground = enabled && station !== 'off' && allow === true
+      if (!isVisible) visible(false)
+    },
+    get station() {
+      return station
+    },
+    get musicVolume() {
+      return musicVolume
+    },
+    get musicFailed() {
+      return musicFailed
+    },
+    select(value, air) {
+      if (!enabled || (!['off', 'auto'].includes(value) && !Object.hasOwn(records, value))) return
+      station = value
+      musicFailed = false
+      if (station === 'off') {
+        music?.stop()
+        inBackground = false
+        if (!isVisible) visible(false)
+      } else tune(air)
+      changed()
+    },
+    setMusicVolume(value) {
+      if (!Number.isFinite(value)) return
+      musicVolume = Math.min(100, Math.max(1, value))
+      if (enabled && station !== 'off') music?.level(musicVolume)
+    },
     weather(air) {
-      if (enabled) output.weather(air)
+      if (enabled) {
+        output.weather(air)
+        tune(air)
+      }
     },
     setVolume(value) {
       if (!Number.isFinite(value)) return
-      volume = Math.min(100, Math.max(1, value))
+      volume = Math.min(100, Math.max(0, value))
       if (enabled) output.level(volume)
     },
   }

@@ -21,7 +21,7 @@ test('the simulated region, fog and precipitation shape the same window sound', 
   assert.ok(soundProfile(outside('cascadia', 'mist')).cutoff < woods.cutoff)
 })
 
-function fixture() {
+function fixture(player) {
   const calls = []
   const init = () => {
     calls.push('create')
@@ -35,7 +35,7 @@ function fixture() {
     calls.push([air.sky, volume])
     return { weather: ({ sky }) => calls.push(sky), level: (v) => calls.push(v) }
   }
-  return { player: windowSounds(() => {}, init, mix), calls }
+  return { player: windowSounds(() => {}, init, mix, player), calls }
 }
 
 test('no audio before Listen or on a hidden tab returning after Mute', () => {
@@ -95,4 +95,63 @@ test('a disabled device or blocked playback leaves the controls usable', async (
   assert.equal(blocked.enabled, false)
   assert.equal(blocked.failed, true)
   assert.equal(releases, 1)
+})
+
+test('follow the landscape or pin a record without changing the two faders', () => {
+  const music = []
+  const { player, calls } = fixture(() => {
+    music.push('create')
+    return {
+      play: (region, volume) => music.push([region, volume]),
+      stop: () => music.push('stop'),
+      visible: (value) => music.push(value),
+      level: (v) => music.push(v),
+    }
+  })
+  player.select('auto', outside())
+  player.toggle(outside())
+  player.select('constructor', outside())
+  assert.equal(player.station, 'off')
+  assert.deepEqual(music, [])
+  player.select('auto', outside())
+  player.setVolume(0)
+  assert.equal(player.volume, 0)
+  player.weather(outside('socal'))
+  player.setMusicVolume(44)
+  player.setMusicVolume(NaN)
+  player.select('atlantic', outside())
+  player.weather(outside('cascadia'))
+  assert.deepEqual(music, ['create', ['cascadia', 62], ['socal', 62], 44, ['atlantic', 44], ['atlantic', 44]])
+  assert.equal(player.musicVolume, 44)
+  player.visible(false)
+  assert.equal(calls.at(-1), 'pause')
+  player.visible(true)
+  player.allowBackground(true)
+  player.visible(false)
+  assert.equal(calls.at(-1), 'play')
+  player.select('off', outside())
+  assert.equal(calls.at(-1), 'pause')
+  assert.equal(player.inBackground, false)
+  player.visible(true)
+  player.select('auto', outside())
+  player.allowBackground(true)
+  player.toggle(outside())
+  assert.equal(player.inBackground, false)
+  assert.equal(music.at(-1), 'stop')
+  player.close()
+})
+
+test('a missing music node leaves the weather mix and its controls usable', () => {
+  const { player, calls } = fixture(() => {
+    throw new Error('Unsupported Web Audio node')
+  })
+  player.toggle(outside())
+  player.select('auto', outside())
+  assert.equal(player.station, 'off')
+  assert.equal(player.musicFailed, true)
+  assert.equal(player.failed, false)
+  assert.equal(player.enabled, true)
+  player.setVolume(16)
+  assert.equal(calls.at(-1), 16)
+  player.close()
 })
