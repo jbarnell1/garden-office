@@ -100,7 +100,11 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
   }
   let summary
   const server = createServer(async (req, res) => {
-    const host = '127.0.0.1:' + server.address().port
+    // During a project switch the old listener can close just before Node
+    // dispatches a request from an already accepted connection.
+    const address = server.address()
+    if (!address) return res.destroy()
+    const host = '127.0.0.1:' + address.port
     const origin = 'http://' + host
     const send = (code, data, mime = 'text/plain') => {
       res.writeHead(code, {
