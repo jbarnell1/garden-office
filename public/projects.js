@@ -48,6 +48,8 @@ export function projectCards(rows, hosted = false) {
     .join('')
 }
 
+export const readerShortcut = (platform) => (platform === 'darwin' ? '⌘⇧K' : 'Ctrl+Shift+K')
+
 export function bindProjects({ project, sheet, title, beforeSwitch }) {
   const desktop = window.gardenDesktop
   const hosted = project.hosted
@@ -89,7 +91,7 @@ export function bindProjects({ project, sheet, title, beforeSwitch }) {
         : project.codex
           ? 'Switching disconnects Codex. Use File → Codex reader to reconnect.'
           : items.length
-            ? `Shortcuts clear when you quit. Use ${desktop.platform === 'darwin' ? '⌘⇧K' : 'Ctrl+Shift+K'} to connect Codex for this visit.`
+            ? `Shortcuts clear when you quit. Use ${readerShortcut(desktop.platform)} to connect Codex for this visit.`
             : 'Choose a project to see its local sessions. Recent folders stay here until you quit.'
     }
     try {

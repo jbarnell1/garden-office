@@ -13,6 +13,8 @@
     "demo": "node scripts/demo.mjs",
     "test": "node --test",
     "build:pages": "node scripts/pages.mjs",
-    "desktop": "electron desktop/main.mjs"
+    "desktop:setup": "node desktop/ensure.mjs",
+    "desktop": "node desktop/ensure.mjs && node desktop/node_modules/electron/cli.js desktop/main.mjs",
+    "desktop:check": "node desktop/ensure.mjs && node scripts/check-desktop.mjs"
   }
 }

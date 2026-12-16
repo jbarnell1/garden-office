@@ -405,6 +405,15 @@
   padding: 4px 5px;
   margin: 0;
 }
+#observations .office-tools.welcome [data-act='connect'] {
+  grid-column: 1 / -1;
+  background: var(--soft);
+  color: var(--green);
+  font-weight: 600;
+}
+#observations .office-tools.welcome [data-act='connect']:hover {
+  background: #d7e6cd;
+}
 #observations .office-tools svg {
   width: 15px;
   flex: none;

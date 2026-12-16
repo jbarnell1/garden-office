@@ -24,7 +24,8 @@ export function hookCheck(hooks) {
   }
 }
 
-export function connectionHint(desktop) {
+export function connectionHint(desktop, shortcut) {
+  if (shortcut) return `Connect a host for live activity. To see recent Codex chats, press ${shortcut}.`
   const fallback = 'Connect Claude Code or Codex, then start a session in your usual app.'
   const hooks = desktop?.hooks
   if (!hooks) return fallback

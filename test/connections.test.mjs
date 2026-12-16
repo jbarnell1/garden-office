@@ -7,6 +7,8 @@ test('registration guides the next step without claiming that a live signal arri
   const hooks = { expected: 10, found: 10, pending: 0, disabled: 0 }
   const hint = (change) => connectionHint({ hooks: { ...hooks, ...change } })
   assert.match(connectionHint({ loading: true }), /Connect Claude Code/)
+  assert.match(connectionHint(undefined, 'Ctrl+Shift+K'), /recent Codex chats, press Ctrl\+Shift\+K/)
+  assert.doesNotMatch(connectionHint(undefined), /Shift|⌘/)
   assert.match(hint({ found: 4 }), /compare/)
   for (const field of ['disabled', 'pending', 'repeated'])
     assert.match(hint({ [field]: 1 }), /Codex Settings/)

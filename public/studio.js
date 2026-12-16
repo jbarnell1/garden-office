@@ -1,6 +1,6 @@
 import { displayControls, syncDisplayControls } from './display-controls.js'
 import { displayPrefs, localDay, motionEnabled } from './display.js'
-import { bindProjects } from './projects.js'
+import { bindProjects, readerShortcut } from './projects.js'
 import { floorCards } from './miniature.js'
 import { createDirectory } from './directory.js'
 import { showChanges } from './changes.js'
@@ -604,16 +604,23 @@ function updatePanel() {
     ]
     if (local && desktop && !disconnected) tools.push(secondary('codexChats', codexLabel(desktop), 'monitor'))
     if (sessions.length) tools.push(secondary('desks', 'Assign desks', 'layers'))
-    if (!project.simulation) tools.push(secondary('connect', 'Connect a host', 'monitor'))
+    const empty = !project.simulation && !sessions.length && !disconnected
+    const welcome = empty && !project.codex
+    if (!project.simulation) {
+      const connectButton = secondary('connect', 'Connect a host', 'monitor')
+      if (welcome) tools.unshift(connectButton)
+      else tools.push(connectButton)
+    }
+    const shortcut = welcome && project.explicit && window.gardenDesktop?.platform
     const hint =
       notice ||
       (worktrees.some((t) => t.missing)
         ? 'A worktree is unavailable. Check host connections.'
-        : !sessions.length && !disconnected && connectionHint(desktop))
+        : !sessions.length && !disconnected && connectionHint(desktop, shortcut && readerShortcut(shortcut)))
     box.innerHTML = liveReplay
       ? `<h2>Illustration · ${actions[kind][0]}</h2><p>${esc(liveReplay.source)} · ${clockText(liveReplay.at)}. Movements are staged.</p>${liveReplay.trip ? '<p>' + esc(liveReplay.a.name) + ' · Floor ' + (liveReplay.a.level + 1) + ' → ' + esc(liveReplay.b.name) + ' · Floor ' + (liveReplay.b.level + 1) + '</p>' : ''}${secondary('feed', local ? 'Return to live view' : 'End visit')}`
-      : `<h2>${disconnected ? 'Feed unavailable' : office.occupied.size + ' seated · ' + sessions.length + ' recent'}</h2>
-   <div class="office-tools">${tools.join('')}</div>
+      : `<h2>${disconnected ? 'Feed unavailable' : empty ? 'No one at a desk' : office.occupied.size + ' seated · ' + sessions.length + ' recent'}</h2>
+   <div class="office-tools${welcome ? ' welcome' : ''}">${tools.join('')}</div>
    ${link ? secondary('follow', 'Follow ' + esc(link.a.name) + ' → ' + esc(link.b.name) + ' · F' + (link.b.level + 1), 'layers') : ''}
    ${child ? secondary('handoff', 'Illustrate parent link') : ''}
    ${hint ? `<p>${esc(hint)}</p>` : ''}`

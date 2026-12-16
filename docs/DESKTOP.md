@@ -4,15 +4,17 @@ The optional desktop shell presents the same local viewer in a native window. Us
 
 ## Launch
 
-Use Node 22.12 or newer for the optional Electron install. The browser edition needs Node 20 or newer.
-
-From the repository root, run the following command with a local project folder. Omit `--project` and its value to open the default view.
+Use Node.js 22.12 or newer and npm for the first desktop launch. From the repository root, run the following command with a local project folder. Omit `--project` and its value to open the default view.
 
 ```sh
-npx electron@45.7.0 desktop/main.mjs --project "/path/to/your/project"
+npm run desktop -- --project "/path/to/your/project"
 ```
 
-The first run can ask to download Electron through npm. To keep the binary installed in this checkout, use `npm install --no-save electron@45.7.0` and then `npm run desktop`. See [Electron installation](https://www.electronjs.org/docs/latest/tutorial/installation) for platform and download options. Subsequent launches with a locally installed Electron binary can run offline.
+The first launch installs the [pinned Electron runtime](../desktop/package.json) in `desktop/node_modules`. npm uses the desktop lockfile and skips dependency scripts. Electron’s own installer then downloads the binary. This leaves the browser viewer and the tools in the repository root alone. To prepare for offline use, run `npm run desktop:setup` ahead of time. Subsequent launches reuse that version unless it changes or the installation is missing.
+
+If the setup fails, check your Node version with `node --version`, check access to npm and [Electron downloads](https://www.electronjs.org/docs/latest/tutorial/installation), then repeat `npm run desktop:setup`. You can also run `npm start` for the browser viewer on Node 20 or newer.
+
+![An empty fictional Juniper Studio at dusk with Connect a host and the shortcut for recent chats](screenshots/desktop-welcome.webp)
 
 Use [the connection guide](CONNECT.md) to enable activity from a host. If a desktop launch lacks npm's Node executable path, generate the observer preview from the Node command line. The observer requires Node, so a hook must never launch the desktop executable.
 
@@ -50,7 +52,7 @@ You can also opt in with command-line flags. In PowerShell, verify the path prin
 ```powershell
 $codex = (Get-Command codex.exe).Source
 $codex
-npx electron@45.7.0 desktop/main.mjs --project "C:\Work\garden" --codex $codex
+npm run desktop -- --project "C:\Work\garden" --codex $codex
 ```
 
 On macOS or Linux, use the same flags with the full path to the executable you verified. Add `--codex-limits` only if you want the optional shared account reading. Codex may contact OpenAI for that reading.
@@ -70,6 +72,8 @@ Each project opens in an isolated in-memory browser partition with cache disable
 The main entry is an ES module. The [sandboxed preload](https://www.electronjs.org/docs/latest/tutorial/esm#sandboxed-preload-scripts-cant-use-esm-imports) is deliberately a plain script. It exposes the platform, project shortcuts, local view registration, verified chat return and material toggle through `window.gardenDesktop`.
 
 ## Verify
+
+Run `npm run desktop:check` on a computer with a graphical desktop and WebGL 2. The check opens two hidden windows using temporary projects, verifies the sandbox and hook preview, cancels a folder selection, changes offices and checks shutdown. It runs without a Codex account, real projects or installed hooks.
 
 Run `node --test desktop/policy.test.mjs test/codex.test.mjs test/projects.test.mjs test/reader-menu.test.mjs` to check launch paths, origin restrictions, native confirmation, chat selection and transparency preferences without a GUI.
 

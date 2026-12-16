@@ -59,6 +59,8 @@ node server.mjs
 
 Open the private address printed in your terminal. To try the guided workflow locally, run `npm run demo` instead.
 
+For a native window, use Node.js 22.12 or newer and run `npm run desktop -- --project "/path/to/your/project"`. The [desktop launcher](docs/DESKTOP.md) installs Electron in its own folder on first use. Run `npm run desktop:check` to test it with two temporary projects.
+
 ### Watch your own project
 
 From the Garden Office checkout, point the viewer at a project on the same computer.
