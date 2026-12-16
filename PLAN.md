@@ -37,7 +37,7 @@ Both first attempts checked the screen before the new reply had arrived. The cor
 
 **Copilot preview.** The installed GitHub Copilot CLI completed an isolated ACP handshake on Windows. Subprocess simulations cover messages, approval decisions, cancellation, images and resume. Team tests exercise Copilot as lead and reviewer. Keep these results separate from the live Claude Code and Codex milestones above.
 
-**Office refinement.** The conversation list now highlights one waiting decision and rechecks it before opening the desk. The existing daily standup now has opt-in weekday scheduling and a 30-minute window to avoid interrupting a busy desk. The original exact-minute behavior remains the default. No provider runs are scheduled.
+**Office refinement.** The conversation list and manual standup now highlight a waiting decision and check its identity before opening the desk. A withdrawn request cannot redirect a visitor to its replacement. In the public demo, type **review** after the example decision to try a scripted Copilot review. The existing daily standup now has opt-in weekday scheduling and a 30-minute window to avoid interrupting a busy desk. The original exact-minute behavior remains the default. No provider runs are scheduled.
 
 ## What belongs where
 

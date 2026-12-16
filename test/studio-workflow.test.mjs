@@ -6,7 +6,8 @@ import { buildOffice, exchange, recap, transitions } from '../public/work.js'
 import { roster } from '../public/roster.js'
 import { returnStory } from '../public/return-story.js'
 import { briefingMarkup, invitation } from '../public/briefing.js'
-import { createTour, nextMoment, standupMarkup } from '../public/standup.js'
+import { sameDecision } from '../public/desk-choice.js'
+import { createTour, liveStandup, nextMoment, standupMarkup } from '../public/standup.js'
 import { minimumAbsence, returnWindow } from '../public/arrival.js'
 import { chimeFor } from '../public/chimes.js'
 import { peekFacts, usageText } from '../public/peek.js'
@@ -202,4 +203,45 @@ test('unknown checkouts cannot inject markup and an unavailable Git repo still a
   assert.doesNotMatch(html, /<script>/)
   assert.match(html, /name="tree" checked/)
   assert.match(worktreeMarkup({ git: false, tickets: true, trees: [] }), /name="tickets" checked/)
+})
+
+test('a standup pauses at a live request without copying its payload or accepting a replacement', () => {
+  const rows = [
+    { personId: 'one', name: 'Piper', text: 'Another update' },
+    { personId: 'two', name: 'Maya', text: 'Private note' },
+  ]
+  const ticket = {
+    id: 'desk-2',
+    session: 'two',
+    at: now,
+    turn: 'same-turn',
+    attention: 'approval',
+    attentionId: 'first',
+    state: 'waiting',
+    topic: 'Private topic',
+    prompts: [{ key: 'Private key' }],
+  }
+  const cards = liveStandup(rows, [ticket])
+  assert.equal(cards.length, 2)
+  assert.equal(cards[0].personId, 'two')
+  assert.equal(cards[1].personId, 'one')
+  assert.doesNotMatch(JSON.stringify(cards), /Private/)
+  assert.ok(sameDecision(cards[0].request, ticket))
+  for (const change of [
+    { state: 'idle' },
+    { attentionId: 'second' },
+    { session: 'different' },
+    { attention: 'question' },
+    { turn: 'new' },
+  ])
+    assert.equal(sameDecision(cards[0].request, { ...ticket, ...change }), false)
+  const tour = createTour(cards)
+  assert.ok(nextMoment(tour, () => ({ level: 2, index: 0 }), 0, true))
+  assert.equal(tour.level, 2)
+  assert.ok(tour.paused)
+  const markup = () => standupMarkup(tour, { canVisit: true, motion: true, now })
+  assert.match(markup(), /data-act="openDecision"/)
+  assert.doesNotMatch(markup(), /Private|first|same-turn|data-visit/)
+  tour.rows[0].withdrawn = true
+  assert.doesNotMatch(markup(), /openDecision|permission before/)
 })

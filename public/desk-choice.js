@@ -12,6 +12,22 @@ export function decisionLabel(row) {
   if (row.attention === 'question') return 'Question'
 }
 
+// A public rotation marker distinguishes even two same-millisecond
+// requests in one turn. It cannot answer the provider's native request.
+export function sameDecision(row, current) {
+  return (
+    !!decisionLabel(row) &&
+    !!current &&
+    row.id === current.id &&
+    row.session === current.session &&
+    row.turn === current.turn &&
+    row.at === current.at &&
+    !!row.attentionId &&
+    row.attentionId === current.attentionId &&
+    decisionLabel(row) === decisionLabel(current)
+  )
+}
+
 // Only the provider's live, actionable requests belong here. Use desk IDs,
 // never names or the appearance of an observed worker.
 export function waitingConversations(rows, current) {
@@ -238,12 +254,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
             const latest = (await call({ action: 'status' })).rows
             if (!active()) return
             const current = latest.find((r) => r.id === row.id)
-            if (
-              !current ||
-              current.turn !== row.turn ||
-              current.at !== row.at ||
-              decisionLabel(current) !== decision
-            ) {
+            if (!sameDecision(row, current)) {
               note.textContent = 'That request changed. Check the updated list.'
               refreshList?.(latest)
               return

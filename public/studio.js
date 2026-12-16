@@ -60,7 +60,7 @@ import { returnWindow, watchAbsence } from './arrival.js'
 import { historyPanel } from './history-search.js'
 import { createChimes, chimeFor } from './chimes.js'
 import { returnStory } from './return-story.js'
-import { createTour, nextMoment, standupMarkup } from './standup.js'
+import { createTour, liveStandup, nextMoment, standupMarkup } from './standup.js'
 import { attentionRail, showBriefing } from './briefing.js'
 import { worktreePicker } from './worktree-picker.js'
 import { timeLabel, currentSeason, activity, hosts } from './core.js'
@@ -854,7 +854,7 @@ function updatePanel() {
   $('#observations').hidden = !local && !standup && !liveReplay
   $('#gather').hidden = !!standup || !!liveReplay
   $('#people').classList.toggle('dense', pair.filter(Boolean).length > 4)
-  const highlights = local && offerStory()
+  const highlights = local && !chats.waiting().length && offerStory()
   $('#gather').disabled = !highlights && !office.floors.some((f) => f.people.some(Boolean))
   $('#gather').innerHTML =
     icon('messages-square') +
@@ -890,6 +890,8 @@ function updatePanel() {
   const box = $('#observations')
   if (standup) {
     const current = standup.rows[standup.index]
+    if (current.request && !chats.waiting().some((r) => r.attentionId === current.request.attentionId))
+      current.withdrawn = true
     const spot = locate(current.personId)
     const previousFocus = box.contains(document.activeElement) && document.activeElement.dataset.act
     box.innerHTML = standupMarkup(standup, {
@@ -1481,7 +1483,7 @@ function tour(highlights = false, inside = false) {
     ? behindTheBuild(office, location.hash)
     : highlights
       ? (savedTour?.rows ?? story.moments)
-      : recap(office, updates, !local, board)
+      : liveStandup(recap(office, updates, !local, board), local ? chats.waiting() : [])
   if (!rows.length || standup) return
   if (modal.open) modal.close()
   const restore = { level, overview, selectedId, visitOrigin, view: engine.saveView() }
@@ -2098,6 +2100,25 @@ function handleAction(id) {
     case 'changes':
       changesFor(locate(selectedId)?.p)
       break
+    case 'openDecision': {
+      const tour = standup
+      const current = tour?.rows[tour.index]
+      if (!local || disconnected || !current?.request || current.withdrawn || current.checking) break
+      tour.paused = current.checking = true
+      const stillHere = () =>
+        standup === tour && tour.rows[tour.index] === current && !modal.open && !disconnected
+      chats
+        .visitDecision(current.request, stillHere)
+        .catch(() => false)
+        .then((opened) => {
+          current.checking = false
+          if (!opened && stillHere()) {
+            current.withdrawn = true
+            updatePanel()
+          }
+        })
+      break
+    }
     case 'reviewDesk': {
       const beat = followedPull.current?.beat
       const row = standup?.rows[standup.index]
@@ -2302,7 +2323,7 @@ function handleAction(id) {
       updatePanel()
       break
     case 'gather':
-      tour(local && !!offerStory())
+      tour(local && !chats.waiting().length && !!offerStory())
       break
     case 'play':
       if (t >= seq.duration && !liveReplay?.trip) t = 0

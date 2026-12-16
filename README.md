@@ -23,7 +23,7 @@
 
 Pick an empty desk, choose Claude Code, Codex or the [GitHub Copilot CLI preview](docs/CONVERSATIONS.md#github-copilot-cli-preview) and start a conversation. While one worker fixes a bug, open a second conversation in the same folder to ask for a review. Switch between their desks, answer a permission request, or forward one reply after checking what you want to share.
 
-Select the branch icon to [review a change at the desk](docs/DELIVERY.md). Ask for a correction or tests, then review the result before requesting a commit, push or draft pull request. Try the sample review after allowing Maya’s calendar edit in the demo.
+Select the branch icon to [review a change at the desk](docs/DELIVERY.md). Ask for a correction or tests, then review the result before requesting a commit, push or draft pull request. In the [scripted demo](https://jbarnell1.github.io/garden-office/#conversation), allow or decline Maya’s edit, type **review**, then choose **Try every pair** and reply. June’s fictional Copilot review checks 441 booking pairs locally.
 
 **[Desk conversations](docs/CONVERSATIONS.md) are experimental.** They use the native tools on your computer, with their existing accounts and policies. Keep the launch address private. The [public demo](https://jbarnell1.github.io/garden-office/#conversation) is fictional and needs no account.
 

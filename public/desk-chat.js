@@ -5,7 +5,7 @@ import { teamPlanner } from './team-planner.js'
 import { conversationName } from './roster.js'
 import { request } from './api.js'
 import { conversationPanel } from './conversation.js'
-import { conversationChooser, providerName } from './desk-choice.js'
+import { conversationChooser, providerName, sameDecision, waitingConversations } from './desk-choice.js'
 import { esc } from './studio-ui.js'
 
 const errors = {
@@ -388,6 +388,20 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
     hide,
     lookup,
     person,
+    waiting: () => (!paused && enabled ? waitingConversations(rows) : []),
+    async visitDecision(row, stillHere) {
+      const latest = (await call({ action: 'status' })).rows
+      if (
+        !stillHere() ||
+        !sameDecision(
+          row,
+          latest.find((r) => r.id === row.id),
+        )
+      )
+        return false
+      visit(row.id, true)
+      return true
+    },
     get ended() {
       return ended
     },

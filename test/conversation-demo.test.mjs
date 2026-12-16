@@ -105,3 +105,24 @@ test('decline, interrupt and closing discard late callbacks and simulated inputs
   f.send('new text')
   assert.equal(f.view, before)
 })
+
+test('fictional Copilot review exercises the fixed sample without applying a declined change', () => {
+  const f = fixture(false)
+  f.flush()
+  f.choose('deny')
+  f.flush()
+  f.send('review')
+  f.flush()
+  const question = f.view.prompts[0]
+  assert.equal(question.type, 'question')
+  assert.match(JSON.stringify(f.view), /June · Copilot/)
+  f.sample.respond(f.view.id, question.key, { answer: question.choices[1] })
+  f.flush()
+  assert.match(f.last, /441 of 441/)
+  assert.match(f.last, /still unchanged/)
+  assert.equal(f.sample.review().status, 'unavailable')
+  const before = f.last
+  f.sample.respond(f.view.id, question.key, { answer: 'Another answer' })
+  f.flush()
+  assert.equal(f.last, before)
+})

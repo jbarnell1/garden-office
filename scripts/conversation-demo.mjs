@@ -10,7 +10,36 @@ const prompt = {
   detail: 'reservations.js\n− ' + before + '\n+ ' + after,
   options: ['allow', 'deny'],
 }
-const tip = 'Try “tests”, “show the diff” or “start over”.'
+const tip = 'Try “review”, “tests”, “show the diff” or “start over”.'
+const reviewQuestion = {
+  type: 'question',
+  title: 'Which check should June try?',
+  choices: ['Swap the bookings', 'Try every pair'],
+}
+
+// Exercise fixed, local functions only. No evaluation of chat or diff text.
+function sampleCheck(all) {
+  const original = (a, b) => a.start === b.start
+  const fixed = (a, b) => a.start < b.end && b.start < a.end
+  const intervals = []
+  for (let start = 0; start < 6; start++)
+    for (let end = start + 1; end <= 6; end++) intervals.push({ start, end })
+  const pairs = all
+    ? intervals.flatMap((a) => intervals.map((b) => [a, b]))
+    : [
+        [
+          { start: 9, end: 10 },
+          { start: 9.25, end: 9.75 },
+        ],
+        [
+          { start: 9.25, end: 9.75 },
+          { start: 9, end: 10 },
+        ],
+      ]
+  const failures = (rule) =>
+    pairs.filter(([a, b]) => rule(a, b) !== Math.max(a.start, b.start) < Math.min(a.end, b.end)).length
+  return { total: pairs.length, original: failures(original), fixed: failures(fixed) }
+}
 const turn = (type, text) => ({ type, text })
 
 // One tiny scripted scene. No transport, account, file, history or persistence
@@ -58,7 +87,7 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
       turn: session.turn,
     }
   }
-  function stream(text, decision = false) {
+  function stream(text, decision) {
     clearTimeout(timer)
     const token = ++session.turn
     session.prompts = []
@@ -73,7 +102,7 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
       session.messages[index] = turn('text', content)
       if (parts.length) timer = schedule(step, 126)
       else if (decision) {
-        session.prompts = [{ ...prompt, key: 'review-' + token }]
+        session.prompts = [{ ...decision, key: 'review-' + token }]
         session.state = 'waiting'
       } else session.state = 'idle'
       paint()
@@ -87,11 +116,37 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
       turn('user', 'Marmalade booked 9–10. How did I get her window seat at 9:15?'),
       turn('tool', 'Read · reservations.js'),
     ]
-    stream('Only equal start times clash. I can catch overlaps and keep 10 free.', true)
+    stream('Only equal start times clash. I can catch overlaps and keep 10 free.', prompt)
   }
-  function respond(id, key, { decision }) {
-    if (ended || session.id !== id || session.prompts[0]?.key !== key || !prompt.options.includes(decision))
-      return
+  function respond(id, key, { decision, answer }) {
+    const pending = session.prompts[0]
+    if (ended || session.id !== id || !pending || pending.key !== key) return
+    if (pending.type === 'question') {
+      if (decision === 'deny') return stream('I skipped the extra review. ' + tip)
+      if (typeof answer !== 'string' || !answer.trim()) return
+      const all = /every|all|441/i.test(answer)
+      const result = sampleCheck(all)
+      session.messages.push(turn('note', 'June · Copilot · Scripted review'))
+      const example = all
+        ? 'I paired 21 possible bookings in both orders.'
+        : 'I tried the 9:15 booking first, then Marmalade’s nap first.'
+      return stream(
+        example +
+          ' The original missed ' +
+          result.original +
+          ' of ' +
+          result.total +
+          ' cases. The ' +
+          (applied ? 'edited' : 'proposed') +
+          ' rule passed ' +
+          (result.total - result.fixed) +
+          ' of ' +
+          result.total +
+          '.' +
+          (applied ? '' : ' The sample file is still unchanged.'),
+      )
+    }
+    if (!prompt.options.includes(decision)) return
     applied = decision === 'allow'
     if (applied) {
       session.messages.push(
@@ -113,6 +168,10 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
     if (/^(?:start over|reset|replay)[.!]?$/i.test(text.trim())) return start()
     session.messages = session.messages.slice(-6)
     session.messages.push(turn('user', text))
+    if (/^(?:review|copilot|ask june|ask copilot)[.!]?$/i.test(text.trim())) {
+      session.messages.push(turn('note', 'Scripted handoff · ' + session.name + ' → June · Copilot'))
+      return stream('June can check whether the order of the bookings changes the answer.', reviewQuestion)
+    }
     if (/^Propose a delivery plan/m.test(text))
       return stream(
         'First, test the edges of the nap. Then review the calendar change. This fictional project stays in your browser.',

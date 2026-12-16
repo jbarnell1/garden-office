@@ -108,8 +108,11 @@ async function exercise(touch) {
       if (withdraw && req.url() === app.url + 'api/conversations') {
         const body = req.postDataJSON()
         if (body.action === 'status' && !body.id && !body.revision) {
+          const replace = withdraw === 'replace'
           withdraw = false
-          hosts[1].emit({ type: 'resolved', key: 4 })
+          hosts[1].emit({ type: 'resolved', key: replace ? 2 : 4 })
+          if (replace)
+            hosts[1].emit({ type: 'approval', title: 'Replacement?', key: 5, options: ['deny', 'allow'] })
         }
       }
       if (drop && req.url() === app.url + 'api/conversations' && req.postDataJSON().action === 'status') {
@@ -327,6 +330,22 @@ async function exercise(touch) {
     await wait('.cv-feed:has-text("coast is clear")')
     assert.deepEqual(piper.decisions, [[3, { answer: 'Meadow' }]])
     assert.equal(await p.inputValue(entry), 'Draft for Piper')
+    await click('[data-chat=back]')
+    await click('#gather')
+    await wait('.standup-card:has-text("Clover")')
+    assert.doesNotMatch(await p.innerText('.standup-card'), /Sample check|Draft for Piper/)
+    await wait('[data-act=openDecision]')
+    await shot('standup-request')
+    withdraw = 'replace'
+    await click('[data-act=openDecision]')
+    await wait('.standup-card:has-text("That request changed")')
+    assert.equal(await p.locator('[data-act=openDecision]').count(), 0)
+    assert.deepEqual(clover.decisions, [])
+    await click('[data-act=leave]')
+    await click('#gather')
+    await click('[data-act=openDecision]')
+    await worker('Clover')
+    await wait('.cv-action:has-text("Replacement?")')
     assert.deepEqual(clover.decisions, [])
     assert.deepEqual(issues, [])
     console.log(
