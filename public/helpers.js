@@ -1,4 +1,5 @@
 import { isActive } from './architect.js'
+import { currentSignal } from './core.js'
 import { eventLabel } from './journal.js'
 import { esc, icon, validPortrait } from './studio-ui.js'
 
@@ -16,8 +17,8 @@ export function isHelper(parent, child) {
 }
 
 export function familyRole(p, other) {
-  if (isHelper(p, other)) return 'Subagent'
-  if (isHelper(other, p)) return 'Parent'
+  if (isHelper(p, other)) return other.teammate ? 'Teammate' : 'Subagent'
+  if (isHelper(other, p)) return p.teammate ? 'Lead' : 'Parent'
 }
 
 export function helperEvidence(events, parent, id) {
@@ -31,7 +32,7 @@ export function helperEvidence(events, parent, id) {
 }
 
 function state(person) {
-  const last = person.history?.at(-1)
+  const last = currentSignal(person)
   return eventLabel(last?.type === person.type ? last : { type: person.type }) || 'Status unknown'
 }
 
@@ -45,13 +46,15 @@ function familyMember(row, office, portraits) {
   return { ...row, person, portrait, state: state(person) }
 }
 
+const primary = (row) => row.relationship === 'Parent' || row.relationship === 'Lead'
+const secondary = (row) => row.relationship === 'Subagent' || row.relationship === 'Teammate'
 function priority(row) {
-  return row.relationship === 'Parent' ? 0 : row.person.type === 'waiting' ? 1 : 2
+  return primary(row) ? 0 : row.person.type === 'waiting' ? 1 : 2
 }
 
 export function familyMembers(rows, office, portraits) {
   return rows
-    .filter((q) => q.relationship === 'Parent' || q.relationship === 'Subagent')
+    .filter((q) => primary(q) || secondary(q))
     .map((q) => familyMember(q, office, portraits))
     .filter(Boolean)
     .sort((a, b) => priority(a) - priority(b) || a.seat - b.seat)
@@ -65,7 +68,7 @@ function face(row) {
 }
 
 function visit(row) {
-  const title = row.relationship === 'Parent' ? 'Parent · ' : ''
+  const title = primary(row) || row.relationship === 'Teammate' ? row.relationship + ' · ' : ''
   return `<button class="family-seat${row.person.type === 'waiting' ? ' needs' : ''}" data-peer="${esc(row.id)}">
     ${face(row)}<span><b>${title}${esc(row.name)}</b><small>${esc(row.state)} · <span class="family-location">Floor ${pad(row.floor)} · Desk ${pad(row.seat)}</span></small></span>
     ${icon('chevron-right', 15)}</button>`
@@ -75,16 +78,17 @@ function visit(row) {
 // refreshes. A finished session links to evidence, never a replacement desk.
 export function familyPanel(rows, { p, office, portraits, sessions = [], now }, stamp) {
   const members = familyMembers(rows, office, portraits)
-  const parent = members.find((q) => q.relationship === 'Parent')
-  const helpers = members.filter((q) => q.relationship === 'Subagent' && isActive(q.person, now))
+  const parent = members.find(primary)
+  const helpers = members.filter((q) => secondary(q) && isActive(q.person, now))
   const recent = sessions.filter((q) => q.type === 'end' && isHelper(p, q)).sort((a, b) => b.at - a.at)
   if (!parent && !helpers.length && !recent.length) return ''
   const waiting = helpers.filter((q) => q.person.type === 'waiting').length
   const count = helpers.length || recent.length
+  const role = helpers.length && helpers.every((q) => q.relationship === 'Teammate') ? 'teammate' : 'helper'
   const label =
     !helpers.length && recent.length > 3
       ? 'Recent helpers'
-      : count + (helpers.length ? '' : ' recent') + (count === 1 ? ' helper' : ' helpers')
+      : count + (helpers.length ? '' : ' recent') + ' ' + role + (count === 1 ? '' : 's')
   const caption = waiting
     ? waiting === 1
       ? '1 needs you'

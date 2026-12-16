@@ -61,7 +61,7 @@ export function peekFacts(input, now = Date.now()) {
   const { host, model, state, timeline } = profileFacts(input)
   const facts = {
     name: p.name || 'Desk ' + input.seat,
-    source: join(!local && 'Example', host || 'Host unavailable', model),
+    source: join(!local && 'Example', host || 'Host unavailable', model, local && p.teammate && 'Teammate'),
     state,
     timeline,
   }
@@ -85,11 +85,13 @@ export function peekFacts(input, now = Date.now()) {
 
   const peers = Array.from(office.occupied.values()).filter((q) => isActive(q, now))
   const shared = peers.filter((q) => q.worktree === p.worktree).length
-  const helpers = peers.filter((q) => isHelper(p, q)).length
+  const children = peers.filter((q) => isHelper(p, q))
+  const helpers = children.length
+  const role = children.every((q) => q.teammate) ? 'teammate' : 'helper'
   facts.team = join(
     p.worktreeLabel === 'Current' ? 'Current worktree' : p.worktreeLabel || (shared > 1 && 'This checkout'),
     shared > 1 && shared + ' agents',
-    helpers && helpers + (helpers === 1 ? ' helper' : ' helpers'),
+    helpers && helpers + ' ' + role + (helpers === 1 ? '' : 's'),
   )
 
   // A shared plan limit must never be presented as an agent's own usage.

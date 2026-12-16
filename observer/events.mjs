@@ -29,6 +29,13 @@ const activity = new Map([
   ['PostToolUseFailure', 'error'],
 ])
 
+// These Claude events run before the host has accepted a task change.
+// Never record the task ID, title, body, team name or teammate name.
+const tasks = new Map([
+  ['TaskCreated', 'create'],
+  ['TaskCompleted', 'complete'],
+])
+
 function toolCategory(name) {
   if (typeof name !== 'string') return 'working'
   if (/^mcp__(?:github|github-mcp-server)__/.test(name)) return 'github'
@@ -46,6 +53,14 @@ export function fromHook(project, host, input, at = Date.now()) {
   if (!session) return
   const event = input.hook_event_name
   let type = activity.get(event)
+  const task = host === 'claude' && tasks.get(event)
+  const teammateIdle = host === 'claude' && event === 'TeammateIdle'
+  if (task || teammateIdle) {
+    // Older hosts omit agent_id. A name alone cannot distinguish workers,
+    // and a teammate's transition must never overwrite the parent session.
+    if (!isIdentifier(input.agent_id) || (task && !isIdentifier(input.task_id))) return
+    type = teammateIdle ? 'idle' : task === 'create' ? 'plan' : 'working'
+  }
   if ((host === 'claude' || host === 'copilot') && event === 'SessionEnd' && input.agent_id == null)
     type = 'end'
   if (
@@ -79,6 +94,8 @@ export function fromHook(project, host, input, at = Date.now()) {
     session,
     host,
     ...(agent && { agent, parent: session }),
+    ...(task && { task }),
+    ...((teammateIdle || (task && isIdentifier(input.teammate_name))) && { teammate: true }),
     ...(type === 'waiting' && { request: permission ? 'permission' : 'question' }),
     ...(isModel(input.model) && { model: input.model }),
     type,
@@ -100,11 +117,20 @@ export function fromDisk(value) {
   )
     return
   const { id, session, host, agent, model, type, at } = value
+  const task =
+    host === 'claude' &&
+    agent &&
+    ((value.task === 'create' && type === 'plan') || (value.task === 'complete' && type === 'working'))
   return {
     id,
     session,
     host,
     ...(agent && { agent, parent: session }),
+    ...(task && { task: value.task }),
+    ...(host === 'claude' &&
+      agent &&
+      value.teammate === true &&
+      (type === 'idle' || task) && { teammate: true }),
     ...(type === 'waiting' &&
       ['permission', 'question'].includes(value.request) && { request: value.request }),
     ...(!agent &&

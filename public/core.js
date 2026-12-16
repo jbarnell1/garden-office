@@ -137,18 +137,33 @@ export function assign(entries) {
     return { ...item, slot: slot % 6, floor: Math.floor(slot / 6) }
   })
 }
+// Task hooks describe an attempted change. They cannot answer a question,
+// grant permission or restart a worker who has already finished.
+export function nextSignal(previous, event) {
+  return event.task && (previous?.type === 'waiting' || previous?.type === 'end') ? previous : event
+}
+
+export function currentSignal(person) {
+  return person?.pendingSignal ?? person?.history?.at(-1)
+}
+
 export function observe(events, now = Date.now()) {
   const sessions = new Map()
+  const closed = new Map()
   for (const event of events) {
     const id = event.agent || event.session,
       prev = sessions.get(id)
-    if (prev && prev.at > event.at) continue
+    if (prev && prev.history.at(-1).at > event.at) continue
+    const signal = nextSignal(currentSignal(prev), event)
+    if (!event.agent && event.type === 'end') closed.set(id, event.at)
+    const inactiveParent = event.agent && sessions.get(event.session)?.type === 'end'
+    const teammate = event.teammate || prev?.teammate
     const seed = parseInt(id.slice(0, 6), 16) || 0
     const seat = event.seat ?? prev?.seat
     const identity = seat ? seat - 1 : seed
     const sprite = prev?.sprite ?? identity % 6
-    const type = event.type
-    const age = now - event.at
+    const type = signal.type
+    const age = now - signal.at
     const state = age > 300000 && !['end', 'idle'].includes(type) ? 'stale' : type
     sessions.set(id, {
       id,
@@ -157,19 +172,33 @@ export function observe(events, now = Date.now()) {
       seat,
       slot: prev?.slot ?? { github: 1, plan: 3, teams: 4 }[type] ?? sprite,
       host: event.host,
-      role: event.agent ? 'Subagent' : seat ? 'Seat ' + seat : 'Session',
+      role: teammate ? 'Teammate' : event.agent ? 'Subagent' : seat ? 'Seat ' + seat : 'Session',
+      ...(teammate && { teammate: true }),
+      ...(inactiveParent && { retired: true }),
+      ...(signal !== event && { pendingSignal: signal }),
       model: event.model || prev?.model,
       // Decorations are snapshots from the observer. A branch switch must clear the old ticket.
       ...(event.worktree && { worktree: event.worktree, worktreeLabel: event.worktreeLabel }),
       ...(event.linked && event.worktree && { linked: true }),
       ...(event.ticket && state !== 'stale' && { ticket: event.ticket }),
       type: state,
-      at: event.at,
+      at: signal.at,
       action: activity[state],
       parent: event.parent,
       note: activity[type],
       history: [...(prev?.history || []).slice(-11), event],
     })
+  }
+  // A late child signal must not resurrect an amber request after the host
+  // exits. Keep the actual history available without inventing a completion.
+  for (const p of sessions.values()) {
+    if (!p.parent || p.type === 'end') continue
+    const exit = closed.get(p.parent)
+    if (!p.retired && (exit === undefined || exit < p.at)) continue
+    p.retired = true
+    p.type = 'stale'
+    p.action = activity.stale
+    delete p.ticket
   }
   return [...sessions.values()]
 }

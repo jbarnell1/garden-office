@@ -3,7 +3,7 @@ import { officeSeats, seatNotes } from './board.js'
 import { eventLabel } from './journal.js'
 import { esc, icon, validPortrait } from './studio-ui.js'
 import { stageLabel } from './review-stages.js'
-import { activity, hosts } from './core.js'
+import { activity, hosts, currentSignal } from './core.js'
 import { zoneNames } from './architect.js'
 
 const pad = (n) => esc(String(n).padStart(2, '0'))
@@ -99,7 +99,8 @@ export function relatedDesks({ p, office, zone, local, disconnected }) {
       if (story) {
         if (room.plan.zones[i] === story[1]) return [{ ...row, relationship: 'Handoff' }]
       } else if (relationship) {
-        if (q.type !== 'end' && p.type !== 'end') family.push({ ...row, relationship })
+        if (!q.retired && !p.retired && q.type !== 'end' && p.type !== 'end')
+          family.push({ ...row, relationship })
       } else if (p.worktree && q.worktree === p.worktree) {
         shared.push({ ...row, relationship: 'Same worktree' })
       }
@@ -157,8 +158,8 @@ export function profileFacts({ p, local, seat, zone, disconnected }) {
     : disconnected
       ? 'Feed unavailable'
       : Object.hasOwn(activity, p.type)
-        ? p.type === 'waiting' && p.history?.at(-1)?.request
-          ? eventLabel(p.history.at(-1))
+        ? p.type === 'waiting' && currentSignal(p)?.request
+          ? eventLabel(currentSignal(p))
           : activity[p.type]
         : 'Status unknown'
   const timeline = story

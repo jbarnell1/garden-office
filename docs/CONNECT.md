@@ -1,6 +1,6 @@
 # Watch a local project
 
-Garden Office is an optional viewer. Continue using Claude Code or Codex where you already work. Each person sets up their own copy. Only the original host can accept your instructions or approvals.
+Garden Office is an optional viewer. Continue using Claude Code, Codex or Copilot CLI where you already work. Each person sets up their own copy. Only the original host can accept your instructions or approvals.
 
 For Codex Desktop, the [optional chat directory](CODEX.md) can match local conversations to workers and [check hook registration and delivery](CODEX.md#check-a-connection) separately for each selected checkout. The steps below work independently.
 
@@ -13,12 +13,12 @@ Open a trusted project with the desktop app or `node server.mjs --project "/path
 - Requires a native `claude` executable on your PATH with [agent view JSON support](https://code.claude.com/docs/en/agent-view#read-session-state-from-a-script). The local server runs `claude agents --json --cwd <checkout>` on request and roughly every 20 seconds while the local tab is visible. It does not launch an agent, submit a prompt or change the host’s permissions.
 - Up to 50 active interactive or background sessions with a valid session UUID can appear. An active session can be idle. A blocked worker may need a decision, a sign-in or a first prompt. Only an explicit permission prompt is labeled as an approval. Handle it in Claude Code.
 - The CLI can return names, paths, process IDs and sessions in nested projects. The server checks exact working directories and returns only a project-scoped opaque identity, session kind and coarse status. No listing is written to the activity log. Two conflicting reports of the same identity are omitted. Sessions without a listing disappear on refresh unless the hooks also have activity for them.
-- Hooks remain useful for recent actions, helper relationships, history and [terminal shortcuts](RETURN.md). Matching signals share one desk. **Check hook delivery** tests the separate hook stream.
+- Hooks remain useful for recent actions, helper relationships, history and [terminal shortcuts](RETURN.md). Matching signals share one desk. During a visit, active workers keep their look when a list changes order. Repeated checks of an idle session let its automatic desk go after two minutes. **Check hook delivery** tests the separate hook stream.
 - Select **Watching Claude → Disconnect** to end the check. Leaving Local sessions, switching worktrees, reloading the tab or losing the connection to the CLI also stops the subscription. The public demo never runs a host command.
 
 ## Preview the hooks
 
-Use a trusted checkout and Node 20 or later. From the Garden Office directory, replace the example path with the project you want to watch. Run the command for your host, or both if you use both.
+Use a trusted checkout and Node 20 or later. From the Garden Office directory, replace the example path with the project you want to watch. Run the command for each host you want to observe.
 
 ```sh
 node observer/setup.mjs --project "/path/to/my-project" --host claude
@@ -28,11 +28,19 @@ node observer/setup.mjs --project "/path/to/my-project" --host copilot
 
 Each command prints JSON on standard output and instructions on standard error. It changes no files. Read the proposal and [capture script](../observer/capture.mjs) before installing. The commands refer to the **current local checkout** and Node executable. Review changes to that checkout before using updated hooks. Regenerate the proposal if you move the checkout, change Node installations or move the watched project.
 
+## Claude teammates
+
+Claude Code v2.1.290 and later can supply a stable `agent_id` on [task hooks](https://code.claude.com/docs/en/hooks#taskcompleted-input) and [TeammateIdle](https://code.claude.com/docs/en/hooks#teammateidle-input). Preview the configuration in each participating checkout. Merge only missing entries for `TaskCreated`, `TaskCompleted` and `TeammateIdle`. Leave your Claude team and permission settings as they are.
+
+- A named teammate with a verified ID appears under **Teammate**. The name in the office comes from your local cast. Open their profile to visit the lead, or expand the lead’s helper list to find a waiting teammate first.
+- **Creating a task** and **Closing a task** show attempts. A task hook cannot resolve an approval, end the worker’s session or prove a task succeeded. An idle teammate can return. Only an observed helper start or stop can illustrate a host handoff.
+- If Claude provides only a name, the task or idle signal is skipped. Separate terminals may report separate sessions. The viewer never infers a relationship from similar names or a shared checkout.
+
 ## Copilot CLI preview
 
 In the 3D viewer, choose **Connect a host → Copilot CLI**. Review the generated command entries and the [event adapter](../observer/copilot.mjs). This is an optional local setup. Do not commit these entries, install them globally or use them in a cloud job. For a Git repository, add `/.github/hooks/garden-office.json` to your local Git exclude file before saving. Check `git check-ignore .github/hooks/garden-office.json`. If your organization manages hooks, follow its instructions.
 
-The preview reports session start and end, tool completion or failure, end of turn, and explicit permission or input notifications. It skips permission decisions, pre-tool hooks and prompt submission. The capture command emits no output. Some Copilot hooks wait for command completion and may add latency. The hook receives the host payload locally and discards prompts, results and message text. A missing model stays unknown. Ambiguous helper identities are omitted.
+The preview reports session start and end, tool completion or failure, end of turn, and explicit permission or input notifications. It skips permission decisions, pre-tool hooks and prompt submission. The capture command emits no output. Some Copilot hooks wait for command completion and may add latency. The hook receives the host payload locally and discards prompts, results and message text. A missing model stays unknown. A supported tool or notification with an explicit child ID can reveal a helper. A [subagentStop](https://docs.github.com/en/copilot/reference/hooks-reference#subagentstop--subagentstop) event can also show a short visit in History, even if the helper finished between polls. The viewer skips name-only starts and nested relationships that it cannot verify. Copilot’s built-in general-purpose agent can omit lifecycle events.
 
 A synthetic delivery test runs every generated command. Actual delivery depends on the installed Copilot CLI version and policy. After a normal session begins, confirm a fresh signal in **Check delivery**. A configuration preview alone does not confirm installation. Keep approvals, replies and all permission settings in Copilot.
 
@@ -77,7 +85,7 @@ The [Changes card](GUIDE.md#compare-checkouts) requires an explicit project at a
 
 - Events can start partway through an existing conversation. A child gets a separate identity when the host includes its agent ID. Some clients omit child IDs or model names. An unknown model remains undisclosed.
 - A user prompt or model request can indicate work in progress. Named tools can indicate reading, editing, planning or an integration. Generic shell tools stay generic. A tool call alone never proves success.
-- Both hosts can report permission requests. Claude can also report notifications, including questions from integrations. Treat these as cues to **check the host**. Notifications can be late. Requests can already have been resolved by another hook. No decision is returned. A stop ends a turn, which may leave the session open.
+- Claude Code and Codex can report permission requests. Copilot CLI can report permission prompts through notifications. Claude can also report notifications, including questions from integrations. Treat these as cues to **check the host**. Notifications can be late. Requests can already have been resolved by another hook. No decision is returned. A stop ends a turn, which may leave the session open.
 - Host versions, managed policies and client surfaces differ. Events can be missing, reordered or delayed. Background processes may be cancelled when a session exits. The viewer cannot reconstruct missed events.
 
 For a direct route back to a conversation, see [optional Windows Terminal or tmux selection](RETURN.md). With this launch option the observer adds a private window or pane fingerprint to parent events only. It stays out of the browser's event feed. Otherwise, return to the session in your original terminal or app.
@@ -86,23 +94,23 @@ For context remaining and the shared five-hour usage window in Claude Code, see 
 
 ## What stays local
 
-The host sends a JSON payload to a background Node process. It can contain sensitive data. The process retains only a timestamp, opaque event and session IDs, optional opaque child relationship, host, an optional seat number, a recognized model slug and an activity category. A waiting event can include a permission or question label. It ignores command text, tool inputs, results, permission settings, prompts, responses and transcript paths. It never opens transcript files. Each invocation has a bounded lifetime and skips malformed input, payloads over 1 MiB and working directories outside the selected project. Working in a subdirectory counts toward the selected project. Use a separate preview for a worktree outside it.
+The host sends a JSON payload to a background Node process. It can contain sensitive data. The process retains only a timestamp, opaque event and session IDs, optional opaque child relationship, host, an optional seat number, a recognized model slug and an activity category. A waiting event can include a permission or question label. Claude activity can include a teammate flag and an action label for a task. Names, task IDs and task descriptions stay out of the log. It ignores command text, tool inputs, results, permission settings, prompts, responses and transcript paths. It never opens transcript files. Each invocation has a bounded lifetime and skips malformed input, payloads over 1 MiB and working directories outside the selected project. Ordinary subdirectories count toward the selected project. A nested Git checkout, submodule or linked worktree has its own boundary at `.git`. Use its own preview to connect it.
 
 The observer makes no network requests and produces no model context. Local activity continues to accumulate while the viewer is closed if the hooks remain installed. The viewer reads up to 600 recent events from a 12-hour window. Files live under `~/.garden-office/events/<project fingerprint>/` with at most 14 completed segments plus an active segment. Old hourly segments are pruned on later access to that project. If you stop using a project, clear its history explicitly. If set, `GARDEN_OFFICE_HOME` must refer to the same private absolute folder in the host and viewer environments.
 
 ## Disconnect and clear
 
-Remove only your Garden Office hook entries containing `observer/capture.mjs` or its Windows path equivalent from both host files you changed. Leave the other settings alone, reload the host, and verify the entries are gone before moving or deleting the checkout.
+Remove only your Garden Office hook entries containing `observer/capture.mjs` or its Windows path equivalent from each host file you changed. Leave the other settings alone, reload the host, and verify the entries are gone before moving or deleting the checkout.
 
 ```sh
 node observer/setup.mjs --project "/path/to/my-project" --clear
 ```
 
-This clears the selected project's local observer logs for both hosts, [voluntary local updates](STATUS.md) and [usage samples](USAGE.md). It also removes saved review markers and erases and disables optional daily trends. It leaves host conversations and configuration alone. If hooks remain installed, new activity will be captured again.
+This clears the selected project's local observer logs for all hosts, [voluntary local updates](STATUS.md) and [usage samples](USAGE.md). It also removes saved review markers and erases and disables optional daily trends. It leaves host conversations and configuration alone. If hooks remain installed, new activity will be captured again.
 
 ## Verify in isolation
 
-Run `node --test test/observer.test.mjs` for synthetic hook invocations, project scoping, private field filtering and cache checks. These tests involve no live agent, authentication or approval.
+Run `node --test test/observer.test.mjs` for synthetic hook invocations, project scoping, private field filtering and cache checks. Run `node --test test/host-continuity.test.mjs` to exercise three hosts sharing one session ID across isolated checkouts, including a waiting teammate and a completed Copilot helper. These tests involve no live agent, authentication or approval.
 
 To check an installed native CLI, run the corresponding command from the Garden Office checkout. These optional checks launch the executable on your PATH with a temporary project, separate settings directories and no inherited API tokens. The checks request no model turn, change no trust decisions and remove their temporary files afterward. Machine-wide host policies can still apply.
 

@@ -4,6 +4,7 @@
 const events = {
   sessionStart: 'SessionStart',
   sessionEnd: 'SessionEnd',
+  subagentStop: 'SubagentStop',
   postToolUse: 'PostToolUse',
   postToolUseFailure: 'PostToolUseFailure',
   agentStop: 'Stop',
@@ -40,7 +41,16 @@ export function copilotConfig(exec, args) {
 }
 
 export function copilotSignal(event, input) {
-  if (!Object.hasOwn(events, event) || !input || input.agentId != null) return
+  if (!Object.hasOwn(events, event) || !input) return
+  // The start payload only documents a name. A child can first appear on
+  // a tool event or on completion. No guessed parent for nested agents.
+  if (input.parentAgentId != null || input.agent_id != null || input.parent_agent_id != null) return
+  if (input.agentId != null && ['sessionStart', 'sessionEnd', 'agentStop'].includes(event)) return
+  if (
+    input.agentId == null &&
+    (event === 'subagentStop' || input.agentType != null || input.agentName != null)
+  )
+    return
   if (
     event === 'notification' &&
     !['permission_prompt', 'elicitation_dialog'].includes(input.notification_type)
@@ -49,6 +59,7 @@ export function copilotSignal(event, input) {
   return {
     cwd: input.cwd,
     session_id: input.sessionId,
+    ...(input.agentId != null && { agent_id: input.agentId }),
     hook_event_name: events[event],
     ...(event === 'notification' && { notification_type: input.notification_type }),
     ...(event === 'postToolUse' && { tool_name: tools.get(input.toolName) }),

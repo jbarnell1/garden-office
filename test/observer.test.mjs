@@ -48,6 +48,7 @@ test('Copilot preview uses direct commands and passes only status to the shared 
     'postToolUseFailure',
     'sessionEnd',
     'sessionStart',
+    'subagentStop',
   ])
   assert.equal(hooks.notification[0].matcher, 'permission_prompt|elicitation_dialog')
   const payload = {
@@ -83,14 +84,19 @@ test('Copilot preview uses direct commands and passes only status to the shared 
   run('notification', { notification_type: 'permission_prompt' })
   run('notification', { notification_type: 'elicitation_dialog' })
   run('postToolUseFailure')
+  run('subagentStop', { agentName: secret, response: secret })
+  run('subagentStop', { agentId: secret, agentName: secret, response: secret })
   run('agentStop')
   run('sessionEnd')
   run('sessionStart', { cwd: fixture })
   const items = await readEvents(project)
   assert.deepEqual(
     items.map((row) => row.type),
-    ['start', 'read', 'write', 'waiting', 'waiting', 'error', 'idle', 'end'],
+    ['start', 'read', 'write', 'waiting', 'waiting', 'error', 'end', 'idle', 'end'],
   )
+  assert.equal(items[6].parent, items[0].session)
+  assert.ok(isOpaque(items[6].agent))
+  assert.equal(items.filter((e) => e.agent).length, 1)
   assert.deepEqual(
     items.filter((row) => row.type === 'waiting').map((row) => row.request),
     ['permission', 'question'],

@@ -1,6 +1,6 @@
 import { boardSeats, seatKey } from './board.js'
 import { minimumAbsence } from './arrival.js'
-import { hosts } from './core.js'
+import { hosts, nextSignal } from './core.js'
 import { stageLabel } from './review-stages.js'
 
 export { stageLabel }
@@ -54,7 +54,7 @@ function attention({ latest, people, office, offline }) {
     if (event.type !== 'waiting') continue
     const p = people.get(speaker(event))
     // An explicit parent close also ends its helper's lifetime.
-    if (event.agent && latest.get(event.session)?.type === 'end') continue
+    if (event.agent && (p?.retired || latest.get(event.session)?.type === 'end')) continue
     const stale = !!offline || p?.type !== 'waiting'
     const kind = event.request || 'waiting'
     const text =
@@ -210,7 +210,11 @@ export function returnStory({
   const history = retained(events, now)
   const reports = retained(notes ?? [], now)
   const people = new Map(sessions.map((p) => [p.id, p]))
-  const latest = new Map(history.map((event) => [speaker(event), event]))
+  const latest = new Map()
+  for (const event of history) {
+    const id = speaker(event)
+    latest.set(id, nextSignal(latest.get(id), event))
+  }
   // A live CLI snapshot may answer or surface a request, but it is never
   // part of the saved journal or an invented standup item.
   for (const person of sessions) {

@@ -1,4 +1,4 @@
-import { activity, hosts } from './core.js'
+import { activity, hosts, currentSignal } from './core.js'
 
 import { esc } from './studio-ui.js'
 import { stageLabel } from './review-stages.js'
@@ -7,6 +7,9 @@ const time = (at) =>
   `<time datetime="${new Date(at).toISOString()}" title="${esc(new Date(at).toLocaleString())}">${esc(clock.format(at))}</time>`
 
 export function eventLabel(event) {
+  if (event.task === 'create') return 'Creating a task'
+  if (event.task === 'complete') return 'Closing a task'
+  if (event.type === 'idle' && event.teammate) return 'Teammate going idle'
   if (event.type === 'start' && event.agent) return 'Subagent started'
   if (event.type === 'end') return event.agent ? 'Subagent finished' : 'Session ended'
   if (event.type === 'idle') return 'Turn stopped'
@@ -42,7 +45,7 @@ export function journal({ events, sessions, notes, reviewed, office, offline }) 
     const id = e.agent || e.session,
       person = people.get(id)
     const fresh = !seen.has(e.id)
-    group.members.set(id, { id, person, where: current.get(id), event: e })
+    group.members.set(id, { id, person, where: current.get(id), event: person?.pendingSignal ?? e })
     group.ids.push(e.id)
     group.at = e.at
     group.fresh += Number(fresh)
@@ -115,7 +118,7 @@ export function journalMarkup(book, tab, { reviewed, offline, icon, returnable, 
     const owner = g.parent?.name || 'Parent session'
     const last = g.members[0]
     const model = g.parent?.model
-    const headline = g.needs ? eventLabel(last.event) : g.history.at(-1).label
+    const headline = g.needs ? eventLabel(currentSignal(last.person) ?? last.event) : g.history.at(-1).label
     const entries = g.members
       .map(({ person: p, where, id, event }) => {
         const destination = where && !offline

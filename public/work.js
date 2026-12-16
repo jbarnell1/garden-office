@@ -3,6 +3,7 @@ import { nameFloors } from './floor-names.js'
 import { stageLabel } from './review-stages.js'
 import { allocate, generate, capacityOf, dimensions, inferZone, sampleRoles } from './architect.js'
 import { activity, hosts, names } from './core.js'
+import { isHelper } from './helpers.js'
 
 const cast = [
   'Maya',
@@ -74,25 +75,40 @@ export function buildOffice(key, settings = {}, sessions = null, now = Date.now(
 export function transitions(before, after, updates, previous, now = Date.now()) {
   const scenes = []
   const prior = new Map(before.map((p) => [p.id, p]))
+  const current = new Map(after.map((p) => [p.id, p]))
   for (const p of after) {
     const old = prior.get(p.id)
-    if (p.parent && p.type === 'end' && old?.type !== 'end' && now - p.at < 30000)
+    const parent = current.get(p.parent)
+    const linked =
+      isHelper(parent, p) &&
+      parent.host &&
+      parent.host === p.host &&
+      !p.retired &&
+      !['end', 'stale'].includes(parent.type) &&
+      !parent.history?.at(-1)?.branchChanged &&
+      !p.history?.at(-1)?.branchChanged
+    if (linked && p.type === 'end' && old?.type !== 'end' && now - p.at < 30000)
       scenes.push({
         kind: 'deliver',
         from: p.id,
         to: p.parent,
-        source: 'Subagent finished',
+        source: p.teammate ? 'Teammate finished' : 'Subagent finished',
         at: p.at,
         ...(!old ? { finishedBetweenPolls: p.name } : {}),
       })
     else if (
-      p.parent &&
+      linked &&
       !old &&
-      p.history.some((e) => e.type === 'start') &&
-      now - p.at < 30000 &&
+      p.history.some((e) => e.type === 'start' && now - e.at < 30000 && !e.branchChanged) &&
       p.type !== 'end'
     )
-      scenes.push({ kind: 'brief', from: p.parent, to: p.id, source: 'Subagent started', at: p.at })
+      scenes.push({
+        kind: 'brief',
+        from: p.parent,
+        to: p.id,
+        source: p.teammate ? 'Teammate started' : 'Subagent started',
+        at: p.at,
+      })
     if (p.type === 'idle' && now - p.at >= 60000 && now - p.at < 95000) {
       scenes.push({
         kind: parseInt(p.id.slice(-1), 16) % 2 ? 'read' : 'coffee',

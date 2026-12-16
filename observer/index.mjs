@@ -114,7 +114,15 @@ const common = [
   'Stop',
 ]
 const extra = {
-  claude: ['Notification', 'PostToolUseFailure', 'StopFailure', 'SessionEnd'],
+  claude: [
+    'Notification',
+    'PostToolUseFailure',
+    'StopFailure',
+    'SessionEnd',
+    'TaskCreated',
+    'TaskCompleted',
+    'TeammateIdle',
+  ],
   codex: ['PreModelRequest', 'Interrupt'],
 }
 

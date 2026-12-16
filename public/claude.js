@@ -13,7 +13,7 @@ async function read(tree) {
 // Observations are a separate, short-lived input to seating. Never append them
 // to the hook log, infer tool use, or record a synthetic completion on exit.
 export function withClaude(history, snapshot, trees, now = Date.now()) {
-  if (!snapshot?.rows?.length || now - snapshot.at > 45000) return history
+  if (!snapshot?.rows?.length || now < snapshot.at || now - snapshot.at > 45000) return history
   const source = trees.find((t) => !t.missing && t.id === snapshot.tree)
   if (!source && (snapshot.tree !== null || trees.length)) return history
   const last = new Map(history.filter((row) => !row.agent).map((row) => [row.session, row]))
@@ -23,6 +23,7 @@ export function withClaude(history, snapshot, trees, now = Date.now()) {
     if (prev) {
       if (prev.at >= snapshot.at || prev.host !== 'claude' || (prev.worktree ?? null) !== snapshot.tree)
         continue
+      if (row.type === 'idle' && prev.type === 'idle') continue
       // Hooks know the specific tool. Keep that detail while the CLI agrees
       // the worker is busy. Prefer a precise question over an unspecified wait.
       if (
@@ -39,7 +40,8 @@ export function withClaude(history, snapshot, trees, now = Date.now()) {
       host: 'claude',
       type: row.type,
       presence: row.kind,
-      at: snapshot.at,
+      // Polling a quiet session is not evidence of a new stopped turn.
+      at: row.idleSince !== undefined ? Math.max(row.idleSince, prev?.at ?? 0) : snapshot.at,
       ...(row.request && { request: row.request }),
       ...(source && {
         worktree: source.id,
@@ -70,7 +72,13 @@ export function claudeWatch(refresh, query = read, clock = Date.now) {
     if (pending !== job) return
     pending = undefined
     if (result?.status === 'ok' && Array.isArray(result.rows)) {
-      snapshot = { tree: target, rows: result.rows, at }
+      const prior = new Map(
+        snapshot && at - snapshot.at <= 45000 ? snapshot.rows.map((row) => [row.session, row.idleSince]) : [],
+      )
+      const rows = result.rows.map((row) =>
+        row.type === 'idle' ? { ...row, idleSince: prior.get(row.session) ?? at } : row,
+      )
+      snapshot = { tree: target, rows, at }
     } else {
       stop()
       error = result?.status === 'missing' ? 'Claude CLI not found.' : 'Couldn’t read Claude sessions.'

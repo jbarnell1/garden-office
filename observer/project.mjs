@@ -13,13 +13,19 @@ export async function projectKey(path) {
   return key(root)
 }
 
-// A copied snippet must never watch a different project. Permit subdirectories,
-// resolving symlinks first. Only a fingerprint of the selected path is configured.
+// Permit ordinary subdirectories, resolving symlinks first. A nested checkout
+// or linked worktree must use its own observer, even beneath a watched root.
 export async function inProject(project, cwd) {
   if (typeof cwd !== 'string' || !isAbsolute(cwd)) return false
   let dir = await realpath(cwd)
   while (true) {
     if (key(dir) === project) return true
+    try {
+      await lstat(join(dir, '.git'))
+      return false
+    } catch (error) {
+      if (error.code !== 'ENOENT') return false
+    }
     if (dirname(dir) === dir) return false
     dir = dirname(dir)
   }
