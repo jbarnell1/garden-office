@@ -28,4 +28,6 @@ node scripts/check-studio.mjs --engine webkit
 
 Use `node scripts/check-shift.mjs --quick` to exercise a disconnect, recovery and a stale request in one reduced-motion window. The test creates a temporary checkout and delivers synthetic events without starting any hosts. Drop `--quick` to observe the full five-minute timeout on the real clock. Add `--cycles 3` for one cycle each of Codex, Claude Code and Copilot CLI. The full check also supports longer sessions of up to 84 cycles.
 
+Run `node scripts/check-review.mjs` for the return standup after a pull request changes. It uses a disposable Git project and real local observer with a simulated GitHub response and browser visibility changes. The fast run advances the clock. Add `--realtime` for a five-minute absence, an interruption and the end of the 30-minute watch on the system clock. No GitHub credentials are needed. Both review and shift checks accept `--channel msedge`.
+
 Contributions to the project are under the MIT license. Include source and redistribution terms for third-party materials.

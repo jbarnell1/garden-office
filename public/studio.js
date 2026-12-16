@@ -2149,7 +2149,21 @@ function keyHints() {
 }
 function bind() {
   window.addEventListener('pagehide', () => followedPull.clear())
-  followedPull.subscribe(() => {
+  followedPull.subscribe((watch) => {
+    // Discard a withdrawn PR update even if a live request interrupted
+    // playback. A temporary pause or an in-flight check is not a withdrawal.
+    if (!watch || watch.mode === 'stopped' || watch.mode === 'following') {
+      for (const tour of new Set([savedTour, standup])) {
+        if (!tour?.story) continue
+        const last = tour.rows.at(-1)
+        if (!last?.reviewBeat || last.id === watch?.beat?.id) continue
+        tour.rows.pop()
+        if (tour.index < tour.rows.length) continue
+        for (const row of tour.rows) presented.add(row.id)
+        if (savedTour === tour) savedTour = null
+        if (standup === tour) resume()
+      }
+    }
     if (local && loaded && !disconnected) updatePanel()
   })
   keyHints()
