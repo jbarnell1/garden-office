@@ -7,8 +7,8 @@
 | Region | Piece | What to listen for |
 | --- | --- | --- |
 | Cascadia | [Cedar Shade](https://jbarnell1.github.io/garden-office/#listen=cascadia) · 72 bpm | Brushed snare on beats two and four, a soft bass drum and electric piano through the rain. |
-| SoCal | [Courtyard Air](https://jbarnell1.github.io/garden-office/#listen=socal) · 86 bpm | A lightly swung shaker and woody rim taps between the nylon guitar strokes. |
-| New England | [Glass Floats](https://jbarnell1.github.io/garden-office/#listen=atlantic) · 78 bpm | A low drum, a brush and a wooden tap keep time in three under the felt piano. |
+| SoCal | [Courtyard Air](https://jbarnell1.github.io/garden-office/#listen=socal) · 86 bpm | A shaker alternates quick and slow strokes between the nylon guitar chords. |
+| New England | [Glass Floats](https://jbarnell1.github.io/garden-office/#listen=atlantic) · 78 bpm | A low drum, a brush and a soft shaker keep time in three under the felt piano. |
 
 These are original instrumental pieces. The timbres, including the piano and guitar, are synthesized locally. No samples to download, streaming service, microphone access or account. Garden Office starts silent.
 

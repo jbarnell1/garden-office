@@ -63,7 +63,7 @@ test('each opening phrase has a gentle but audible drum part before the shared f
       at += player.schedule(region, i, at)
       for (const { voice, level } of notes) {
         const source = pending.shift()
-        if (!['drum', 'rim', 'brush', 'shaker'].includes(voice)) continue
+        if (!['drum', 'brush', 'shaker'].includes(voice)) continue
         for (const x of source.buffer.getChannelData(0)) energy += (x * level) ** 2 / source.playbackRate.value
       }
     }

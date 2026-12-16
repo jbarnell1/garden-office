@@ -117,8 +117,9 @@ export function scoreBar(region, bar) {
     // A light syncopation between the muted guitar upstrokes.
     add('drum', 0, 62, 0.48, 0.028)
     add('drum', 2, 62, 0.46, 0.023)
-    add('rim', 1.014, 58, 0.2, 0.015)
-    add('rim', turn % 2 ? 3.012 : 2.545, 59, 0.2, 0.013)
+    // Slower passes of the same unpitched seeds accent the backbeat.
+    add('shaker', 1.014, 49, 0.42, 0.017)
+    add('shaker', turn % 2 ? 3.012 : 2.545, 50, 0.42, 0.014)
     for (const t of [0, 0.52, 1.52, 2, 2.52, 3.52])
       add('shaker', t, Number.isInteger(t) ? 58 : 61, 0.24, Number.isInteger(t) ? 0.01 : 0.016 * lift)
     if (turn !== 0) add('reed', 0.52, upper[phase % 2 ? 1 : 2] + 12, 1.68, 0.013)
@@ -128,7 +129,7 @@ export function scoreBar(region, bar) {
     // One low beat and two soft replies to carry the rocking three.
     add('drum', 0, 60, 0.53, 0.025)
     add('brush', 1.017, 56, 0.4, 0.017)
-    add('rim', 2.016, 54, 0.24, 0.012)
+    add('shaker', 2.016, 47, 0.42, 0.014)
     if (turn % 2) add('shaker', 2.54, 56, 0.21, 0.008)
     chord('haze', 0, 3.66, 0.019 * lift, upper.slice(1))
     const line = [

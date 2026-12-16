@@ -15,7 +15,6 @@ const voices = {
   drum: { key: 60, attack: 0.003, decay: 10, pan: 0, hitLength: 0.58 },
   brush: { key: 60, attack: 0.008, decay: 12, pan: -0.1, hitLength: 0.47 },
   shaker: { key: 60, attack: 0.006, decay: 28, pan: 0.21, hitLength: 0.21 },
-  rim: { key: 60, attack: 0.002, decay: 34, pan: -0.13, hitLength: 0.2 },
   haze: { key: 60, attack: 0.6, decay: 0.39, pan: 0.02 },
 }
 
@@ -47,8 +46,6 @@ function sample(ctx, voice) {
         const phase = 86 * t + 11 * (1 - Math.exp(-time * 40))
         body = Math.sin(phase) + 0.55 * Math.sin(phase * 2.07) + 0.24 * Math.sin(phase * 3.19)
         body += 1.15 * tap * Math.exp(-time * 90)
-      } else if (voice === 'rim') {
-        body = Math.sin(526 * t) + 0.55 * Math.sin(1093 * t) + 0.46 * Math.sin(1637 * t) + 0.7 * tap
       } else if (voice === 'brush') {
         body = 1.8 * tap + (0.63 * Math.sin(202 * t) + 0.44 * Math.sin(351 * t)) * Math.exp(-time * 13)
       } else body = 1.9 * tap - 0.4 * low
