@@ -36,4 +36,26 @@ Opening a folder and observing a session are separate choices. For an approved l
 
 ## Verification
 
-From the repository root, run `node --test test/vscode.test.mjs`. Tests use disposable folders, simulated native applications and a fake VS Code interface. No real app launches. To verify a packaged installation on a supported computer, try two local roots with identical names. Cancel the first review. Choose the second folder and verify the correct project opens. Check that an untrusted or remote workspace cannot launch it.
+From the repository root, run `node --test test/vscode.test.mjs test/vscode-package.test.mjs`. Tests use disposable folders, simulated native applications and a fake VS Code interface. They check command registration without opening an editor.
+
+After building the VSIX, run `node scripts/check-vsix.mjs` on Mac or Windows. The built-in ZIP reader checks the archive entries and compares the manifest, launcher files, README and license with the checkout. The script prints the SHA-256 digest. This step requires no VS Code installation.
+
+### Optional installation check
+
+On a computer approved for local VSIX installation, supply the full path to the trusted [VS Code CLI](https://code.visualstudio.com/docs/configure/command-line). For a standard Mac installation, run
+
+```sh
+node scripts/check-vsix.mjs --cli "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
+```
+
+For a standard machine-wide Windows installation, run
+
+```powershell
+node scripts/check-vsix.mjs --cli "C:\Program Files\Microsoft VS Code\bin\code.cmd"
+```
+
+The check verifies temporary user data and an empty extension directory, installs the local VSIX there, compares the installed version, manifest and executable files, then removes the temporary profile. It opens no workspace and never invokes **Open Project**. [Portable mode](https://code.visualstudio.com/docs/setup/portable) can override isolation flags, so the script refuses it. If policy or CLI behavior prevents verification, use the static check.
+
+The disposable profile turns off telemetry and automatic updates. VS Code can use [other online services](https://code.visualstudio.com/docs/configure/telemetry#_managing-online-services). Use an approved offline environment for strict network isolation.
+
+For a manual check in an approved development profile, try two local roots with identical names. Cancel the first review. Choose the second folder and verify the correct project opens. Check that an untrusted or remote workspace cannot launch it.
