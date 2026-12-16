@@ -231,11 +231,15 @@ async function exercise(touch) {
       await worker('Clover')
       await click('[data-chat=discard]')
       await click('.cv-danger')
+      // The hidden file input itself is always writable to Playwright.
+      // Wait for the actual picker button to be usable after confirmation.
+      await wait('[data-chat=attach]:not([disabled])')
       await p.setInputFiles('#conversation input[type=file]', {
         name: 'fresh.txt',
         mimeType: 'text/plain',
         buffer: Buffer.from('new text'),
       })
+      await wait('.cv-files button:not([disabled]):has-text("fresh.txt")')
       await send('After reload')
       await wait('.cv-feed:has-text("After reload")')
       assert.match(hosts[1].messages.at(-1), /new text/)
