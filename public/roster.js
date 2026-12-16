@@ -1,5 +1,5 @@
 import { faceOf, dressedLook, faces } from './wardrobe.js'
-import { names, observe } from './core.js'
+import { hosts, names, observe } from './core.js'
 import { isActive } from './architect.js'
 
 // Current-project keys predate worktree support. Scope linked characters
@@ -16,7 +16,7 @@ function workerPrefix(p, tree) {
 // A live row has a different, temporary id. Only its verified character
 // field can refer to the same saved outfit, even during a resume.
 export function conversationWorker(row) {
-  if (!row || row.state === 'closed' || !['claude', 'codex'].includes(row.provider)) return
+  if (!row || row.state === 'closed' || !Object.hasOwn(hosts, row.provider)) return
   const key = row.state === undefined && row.session === undefined ? row.id : row.character
   if (typeof key === 'string' && /^[0-9a-f]{24}$/.test(key)) return 'chat:' + key
 }
@@ -32,7 +32,7 @@ function conversationCharacter(p, row, cast) {
     row.state === 'closed' ||
     row.session !== p.id ||
     row.provider !== p.host ||
-    !['claude', 'codex'].includes(row.provider) ||
+    !Object.hasOwn(hosts, row.provider) ||
     (row.tree === null ? p.linked : !p.linked || row.tree !== p.worktree)
   )
     return false

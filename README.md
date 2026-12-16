@@ -4,7 +4,7 @@
 
 # Garden Office
 
-**Talk to Claude Code and Codex in a little office on the coast.**
+**Talk to Claude Code, Codex and GitHub Copilot in a little office on the coast.**
 
 [![CI](https://github.com/jbarnell1/garden-office/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jbarnell1/garden-office/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/jbarnell1/garden-office)](LICENSE)
@@ -21,7 +21,7 @@
 
 ## What it is
 
-Pick an empty desk, choose Claude Code or Codex and start a conversation. While one worker fixes a bug, open a second conversation in the same folder to ask for a review. Switch between their desks, answer a permission request, or forward one reply after checking what you want to share.
+Pick an empty desk, choose Claude Code, Codex or the [GitHub Copilot CLI preview](docs/CONVERSATIONS.md#github-copilot-cli-preview) and start a conversation. While one worker fixes a bug, open a second conversation in the same folder to ask for a review. Switch between their desks, answer a permission request, or forward one reply after checking what you want to share.
 
 Select the branch icon to [review a change at the desk](docs/DELIVERY.md). Ask for a correction or tests, then review the result before requesting a commit, push or draft pull request. Try the sample review after allowing Maya’s calendar edit in the demo.
 
@@ -41,9 +41,9 @@ Prefer to watch existing sessions? Optional hooks show activity from Claude Code
 - **Compare local changes.** Open **Changes** on a profile to check Git status and see how many tracked paths overlap with another connected checkout. Filenames stay out of the viewer.
 - **Check a pull request.** Choose **Changes → GitHub** at a desk to compare a PR with the checked-out commit. Read CI results and the review decision separately. Follow one verified PR for up to 30 minutes while the office is visible. Try Theo’s passing checks and Finn’s pending check in the [morning demo](https://jbarnell1.github.io/garden-office/#morning).
 - **Watch Claude Code without hooks.** Select **Connect a host → Claude Code → Watch here** to see active sessions in the selected checkout. Add [optional hooks](docs/CONNECT.md) for tool activity and history.
-- **Try Copilot.** The [local hook preview](docs/CONNECT.md) supports Copilot CLI and compatible versions of VS Code’s Copilot target. Verify delivery in your own checkout. Find June by searching for Copilot in the morning demo.
+- **Try Copilot.** Start a conversation with an installed native Copilot CLI, or choose Copilot as the reviewer in a mixed team. The [local hook preview](docs/CONNECT.md) supports Copilot CLI and compatible versions of VS Code’s Copilot target. Verify delivery in your own checkout. Find June by searching for Copilot in the morning demo.
 - **Return to Codex.** The optional [Codex Desktop reader](docs/CODEX.md) matches recent chats to desks. Search by worker, ticket or local label to reopen the original conversation. Tap a heart to label a chat locally. In the [desktop app](docs/DESKTOP.md), choose **File → Codex reader** for one visit. **Connect a host** shows which hooks need review for each checkout.
-- **Give a lead a goal.** In the experimental [team planner](docs/TEAMS.md), mix Claude Code and Codex across up to 12 desks. See which teammates replied and whether more work followed the reviewer’s reply. Review the roster, shared context, folders, time and turn limits before starting. Provider usage charges may apply.
+- **Give a lead a goal.** In the experimental [team planner](docs/TEAMS.md), mix providers across up to 12 desks. The planner separates writers into clean connected worktrees when available. See which teammates replied and whether more work followed the reviewer’s reply. Review the roster, shared context, folders, time and turn limits before starting. Provider usage charges may apply.
 - **Plan the layout.** Choose 1–50 desks or get suggestions from local Git history and recent activity. Preview each floor in miniature, name the rooms and reserve a review desk.
 - **Furnish a studio.** Open **Layout → Furnishings** to try a record player by the window or pick a new blanket for Marmalade. [Visit a furnished office](https://jbarnell1.github.io/garden-office/#postcard=2.cascadia.Spring.rain.535.64.52.2.3.ipsgrt.1323). **Office postcards** share the floor shape, reserved desk roles, furnishings and scenery.
 - **Walk the [project campus](https://jbarnell1.github.io/garden-office/#campus).** Choose a cedar pavilion in Cascadia, a sunlit SoCal courtyard or a shingled New England boathouse. On desktop, each recently opened project gets its own island.

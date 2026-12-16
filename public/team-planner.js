@@ -1,4 +1,4 @@
-import { chooseSeat, nextName, providerName } from './desk-choice.js'
+import { chooseSeat, nextName, providerChoices, providerName } from './desk-choice.js'
 import { esc, icon } from './studio-ui.js'
 import { folderChoices, folderPanel } from './team-folders.js'
 
@@ -16,7 +16,6 @@ const specialties = [
   [/\b(accessibility|keyboard|a11y|contrast)\b/i, 'Accessibility reviewer'],
   [/\b(research|investigate|compare|sources)\b/i, 'Researcher'],
 ]
-const choices = ['claude', 'codex']
 const rank = (i, n) => (!i ? 'Lead' : i === n - 1 ? 'Independent reviewer' : 'Specialist')
 const assignment = (role, index, count) => {
   const position = rank(index, count)
@@ -33,8 +32,10 @@ function projectFolders(ctx) {
 }
 
 export function suggestTeam({ goal, size }, project, ctx, catalog) {
-  const provider = catalog.installed.find((p) => choices.includes(p))
-  if (!provider) throw Error('Connect Claude Code or Codex on this computer first.')
+  const provider =
+    catalog.installed.find((p) => p === 'claude' || p === 'codex') ??
+    catalog.installed.find((p) => p === 'copilot')
+  if (!provider) throw Error('Connect Claude Code, Codex or Copilot on this computer first.')
   if (!projectFolders(ctx).some((t) => t.id === null))
     throw Error('Reconnect the current folder before planning a team.')
   const live = catalog.rows.filter((r) => r.state !== 'closed')
@@ -110,7 +111,7 @@ export function planProblem({ members, goal, context = '', minutes, turns }, ctx
     if (names.has(m.name.toLowerCase())) return 'Use a different name for each person.'
     if (!m.role.trim() || m.role.length > 100 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(m.role))
       return 'Give each person a single-line role of up to 100 characters.'
-    if (!choices.includes(m.provider) || !catalog.installed.includes(m.provider))
+    if (!providerChoices(catalog.installed).includes(m.provider) || !catalog.installed.includes(m.provider))
       return 'Select an installed provider.'
     if (!folders.some((t) => t.id === m.tree)) return 'A folder is unavailable. Review the team again.'
     if (seats.has(m.seat) || chooseSeat(ctx.occupied, catalog.rows, m.seat) !== m.seat)
@@ -154,7 +155,7 @@ export function reviewTeam(data, locations, warnings = []) {
       .map(
         ({ folder, binary, rows }) => `<div class="tp-location">
       <strong>${providerName(rows[0].provider)}</strong>
-      ${rows.map((m) => `<div>Desk ${m.seat} · <b>${esc(m.name)}</b> · ${esc(m.role)}</div>`).join('')}
+      ${rows.map((m) => `<div>Desk ${m.seat} · <b>${esc(m.name)}</b> · ${esc(m.role)}${m.autoTree ? `<small>Auto · ${esc(m.autoBranch)} · ${esc(m.autoHead.slice(0, 12))}</small>` : ''}</div>`).join('')}
       <small>Working folder</small><code>${esc(folder)}</code>
       <small>Application</small><code>${esc(binary)}</code></div>`,
       )
@@ -164,6 +165,7 @@ export function reviewTeam(data, locations, warnings = []) {
     ${folders.size > 1 ? '<small>Worktrees keep edits separate. Plan how to combine and review them. The office does not merge changes.</small>' : ''}
     <p>The lead starts first. ${count > 1 ? 'Other workers can start automatically. The goal and context are shared. Team messages and results can pass automatically between providers. ' : ''}Work may continue until the limits are reached or you stop it. Switching projects automatically pauses new sends. Active turns can finish.</p>
     <p>Each application uses your account and its own permissions. Project settings and hooks may run commands, change files and use your plan.</p>
+    ${members.some((m) => m.provider === 'copilot') ? '<small>GitHub Copilot CLI uses the ACP preview. Check your CLI sign-in and project trust before starting.</small>' : ''}
     ${members.some((m) => m.provider === 'claude') ? '<small>Claude Code skips its usual folder trust dialog in this mode. Check the paths above.</small>' : ''}
     <label class="chat-save"><input type="checkbox" data-trust>I trust these folders and applications and approve this plan.</label>
     <small role="status"></small><div class="tp-controls"><button class="secondary" data-back>Back</button>
@@ -200,7 +202,12 @@ function rosterForm(draft, ctx, catalog) {
       <summary><span class="tp-seat">${seat}</span><span><strong>${esc(name)}</strong><small></small></span>${folders.length > 1 ? '<span class="tp-tree"></span>' : ''}${icon('chevron-down')}</summary>
       <fieldset><legend>${rank(i, n)} · Desk ${seat}</legend>
         <label>Name<input name="nickname" value="${esc(name)}" maxlength="32" required></label>
-        <label>Provider<select name="provider">${choices.map((p) => `<option value="${p}" ${p === provider ? 'selected' : ''} ${catalog.installed.includes(p) ? '' : 'disabled'}>${providerName(p)}</option>`).join('')}</select></label>
+        <label>Provider<select name="provider">${providerChoices(catalog.installed)
+          .map(
+            (p) =>
+              `<option value="${p}" ${p === provider ? 'selected' : ''} ${catalog.installed.includes(p) ? '' : 'disabled'}>${providerName(p)}</option>`,
+          )
+          .join('')}</select></label>
         <label>Role<textarea name="role" rows="2" maxlength="100" required>${esc(role)}</textarea></label>
         <label>Folder<select name="tree">${folders
           .map(
@@ -270,7 +277,7 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch }) {
           const label = role.value.trim()
           const badge = summary.querySelector('.tp-tree')
           const folder = tree.selectedOptions[0].textContent
-          if (badge) badge.textContent = folder
+          if (badge && !badge.hasAttribute('data-auto')) badge.textContent = folder
           summary.querySelector('small').textContent =
             assignment(label, i, rows.length) + (badge ? '' : ' · ' + folder)
         }
@@ -292,13 +299,29 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch }) {
           tree: f.tree.value || null,
           provider: f.provider.value,
         }))
-      const folders = folderChoices({ form, ctx, active, catalog, hosts, members })
+      change(form)
+      const folders = folderChoices({
+        form,
+        ctx,
+        active,
+        catalog,
+        hosts,
+        members,
+        update(i, pick) {
+          const row = rows[i]
+          const badge = row.previousElementSibling.querySelector('.tp-tree')
+          badge.toggleAttribute('data-auto', !!pick)
+          if (pick)
+            badge.textContent =
+              'Auto · ' + row.elements.tree.selectedOptions[0].textContent + ' · ' + pick.autoBranch
+          row.oninput()
+        },
+      })
       form.querySelector('[data-back]').onclick = () => {
         folders.clear()
         note.textContent = 'Suggesting again replaces your roster edits.'
         change(brief)
       }
-      change(form)
       form.onsubmit = async (event) => {
         event.preventDefault()
         if (!active() || form.hidden || form.getAttribute('aria-busy') === 'true') return
@@ -308,8 +331,9 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch }) {
           context: request.context,
           minutes: form.elements.minutes.valueAsNumber,
           turns: form.elements.turns.valueAsNumber,
-          members: members(),
+          members: folders.selection(),
         }
+        if (!data.members) return
         const problem = planProblem(data, ctx(), hosts)
         if (problem) {
           message.textContent = problem
@@ -544,7 +568,7 @@ function showEvents(root, events) {
   })
 }
 
-function teamStatus({ root, modal, team, active, call, visit }) {
+function teamStatus({ root, modal, team, active, call, visit, context }) {
   root.innerHTML = `<section class="tp-live">
     <div class="tp-limits">
       <h2 tabindex="-1" data-state></h2><b data-counts></b><small data-active></small>
@@ -656,6 +680,13 @@ function teamStatus({ root, modal, team, active, call, visit }) {
     team.members.forEach((worker, i) => {
       const button = links[i]
       const label = worker.state || 'planned'
+      if (worker.tree) {
+        const folder = context().folderLabel(worker.tree)
+        setText(
+          button.querySelector('small'),
+          folder + ' · ' + assignment(worker.role, i, team.members.length),
+        )
+      }
       setText(button.children[2], label)
       button.dataset.member = label
     })
@@ -705,7 +736,7 @@ export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit 
     const active = () => root.isConnected && modal.open && context().available
     modal.addEventListener('close', () => root.replaceChildren(), { once: true })
     const watch = (team) => {
-      if (team) teamStatus({ root, modal, team, active, call, visit })
+      if (team) teamStatus({ root, modal, team, active, call, visit, context })
       else root.textContent = 'Reopen the team planner to check the current status.'
     }
     try {

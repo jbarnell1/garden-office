@@ -409,6 +409,48 @@
 #tree-picker .secondary {
   font-size: 13px;
 }
+#tree-picker [data-cleanup] {
+  display: flex;
+  margin-top: 6px;
+  padding: 5px 10px;
+  border: 1px solid #cdddcf;
+  border-radius: 12px;
+  background: #fffdf7;
+  color: #325e45;
+  font-size: 13px;
+  font-weight: 600;
+}
+#tree-picker [data-cleanup]:hover {
+  background: #e2eddd;
+}
+#tree-picker .tree-cleanup textarea {
+  width: 100%;
+  height: clamp(180px, 35dvh, 360px);
+  padding: 12px 14px;
+  border: 1px solid #d8e2d2;
+  border-radius: 15px;
+  resize: vertical;
+  color: var(--ink);
+  background: #f3f6ef;
+  font:
+    13px/1.5 ui-monospace,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+#tree-picker .tree-cleanup textarea:focus-visible {
+  outline: 3px solid #6fa885;
+  outline-offset: 2px;
+}
+#tree-picker .tree-cleanup small {
+  margin-top: 8px;
+}
+@media (max-width: 520px) {
+  #tree-picker .tree-cleanup textarea {
+    font-size: 16px;
+  }
+}
 #observations .office-tools {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

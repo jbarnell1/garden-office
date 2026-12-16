@@ -31,6 +31,14 @@ This check runs separately from Git status. It uses [`git rev-list --count`](htt
 
 Open the [morning demo](https://jbarnell1.github.io/garden-office/#morning) and choose **Worktrees**. Expand **Current**. Seven paths changed, including two tracked paths that also changed in **Worktree 1**. Expand **Worktree 1** to see its three changed paths. The same pair appears from either direction. If three worktrees change one tracked path, each shows **1 shared**, with a match for each of the other two.
 
+## Keep or park a worktree
+
+In **Worktrees & tickets**, uncheck a linked folder and save. Review open conversations and local changes. **Keep connected** leaves the folder in this office. **Park and save** closes its office chats and disconnects it. Save drafts before parking. Files, branches, hooks and history stay in place. Select the folder again to reconnect.
+
+For a clean, idle folder, **Review cleanup request** checks the branch and local merge ancestry, ignored files, locked or interrupted operations and known workers. If eligible, read the exact request. **Copy request** checks again and puts the request on your clipboard, including both absolute paths, branch and revisions. Park the folder, then paste the request into a conversation in the original project if you want to proceed. The request asks for another check and separate confirmation before removal. Provider permissions still apply. The office never sends the copied text or removes a folder itself.
+
+The [team planner](TEAMS.md) makes a separate planning scan that includes eligible branch names and revisions. Automatic choices are suggestions to review. A worktree is not locked or reserved by a suggestion.
+
 ## Scope and limits
 
 - The overview uses the same [local status check](CONNECT.md#on-demand-checkout-changes) as Changes. [Git status](https://git-scm.com/docs/git-status) excludes ignored files and submodule contents. Rename detection is off. Untracked files count individually but never contribute to shared counts.

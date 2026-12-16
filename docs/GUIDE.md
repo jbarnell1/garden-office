@@ -156,7 +156,7 @@ In a Git project, select the **branch icon** in a conversation to [review work a
 
 [Try a scripted desk conversation](https://jbarnell1.github.io/garden-office/#conversation) with Maya. Decline or allow the proposed calendar fix, ask “show the diff” and try “start over”.
 
-For your own work open a project, choose **New conversation**, review Claude Code or Codex and confirm the folder. The **+** beside the worker’s name opens another independent conversation in that folder. You can switch agents without stopping the first turn. Search by person, task, folder or provider in **Conversations**. The [conversation guide](CONVERSATIONS.md) covers attachments, permission requests, private links, interruption, forwarding and limits.
+For your own work open a project, choose **New conversation**, review Claude Code, Codex or the GitHub Copilot CLI preview and confirm the folder. The **+** beside the worker’s name opens another independent conversation in that folder. You can switch agents without stopping the first turn. Open **Conversations** for a pending decision under **Waiting for you**, or search by person, task, folder or provider. The [conversation guide](CONVERSATIONS.md) covers attachments, permission requests, private links, interruption, forwarding and limits.
 
 ## Watch your own project
 
@@ -306,7 +306,7 @@ Observation is the default. [New conversation](CONVERSATIONS.md) lets you respon
 
 ## Run an assignment
 
-Use **Conversations → Team planner** or press **P** in a trusted local project. Describe the goal, review the suggested people and choose each one's provider and worktree. Set a time and turn budget before approving the brief. Automatic handoffs can share work between providers. After the lead replies, check how many specialists replied and when the review was requested. Visit the reviewer’s desk for the actual findings. After requesting a local commit, reopen **Review tracked changes** at the same desk to check the saved revision against the request. [Read the limits and controls](TEAMS.md).
+Use **Conversations → Team planner** or press **P** in a trusted local project. Describe the goal, review the suggested people and choose each one's provider and worktree. **Separate editing desks** uses available clean worktrees at the current commit. Override any choice before starting. Set a time and turn budget before approving the brief. Automatic handoffs can share work between providers. After the lead replies, check how many specialists replied and when the review was requested. Visit the reviewer’s desk for the actual findings. After requesting a local commit, reopen **Review tracked changes** at the same desk to check the saved revision against the request. [Read the limits and controls](TEAMS.md).
 
 ## How the planner chooses a team
 

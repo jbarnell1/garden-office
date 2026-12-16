@@ -5,6 +5,7 @@ import { filterPrefs } from '../lib/preferences.mjs'
 import { overview } from '../lib/conversation-state.mjs'
 import { conversationKey } from '../lib/conversation-history.mjs'
 import { applyPresence } from '../public/desk-chat.js'
+import { decisionLabel, providerChoices, providerName, waitingConversations } from '../public/desk-choice.js'
 import { conversationName, conversationWorker, dress, roster } from '../public/roster.js'
 import { dressedLook, faceOf, outfit } from '../public/wardrobe.js'
 import { buildOffice } from '../public/work.js'
@@ -68,7 +69,7 @@ test('live, resumed and Recent names resolve through the same verified character
   }
   for (const r of [
     { ...first, state: 'closed' },
-    { ...first, provider: 'copilot' },
+    { ...first, provider: 'unknown' },
     { ...first, character: 'invalid' },
     { ...first, character: first.character + ':codex1' },
     { ...first, state: 'starting', id: first.character, character: undefined },
@@ -77,6 +78,44 @@ test('live, resumed and Recent names resolve through the same verified character
     assert.equal(conversationName(r, cast), first.name)
   }
   assert.equal(conversationWorker(undefined), undefined)
+})
+
+test('Copilot appears only when installed and has a separate verified desk identity', () => {
+  assert.deepEqual(providerChoices(['claude']), ['claude', 'codex'])
+  assert.deepEqual(providerChoices(['copilot']), ['claude', 'codex', 'copilot'])
+  assert.equal(providerName('copilot'), 'Copilot')
+  assert.equal(providerName('constructor'), 'Agent')
+  const agent = row('acp', { provider: 'copilot' })
+  const key = 'chat:' + agent.character
+  const cast = { [key]: style, copilot1: { ...style, name: 'Observed' } }
+  const host = { host: 'copilot', session: digest('hook'), at: now, type: 'start' }
+  const roster = people([agent], { studio: { cast } }, [host])
+  assert.equal(person(roster, agent.session).worker, key)
+  assert.equal(person(roster, agent.session).name, style.name)
+  assert.equal(person(roster, host.session).name, 'Observed')
+})
+
+test('waiting conversations cycle by desk, excluding stale, recent, missing and inactive entries', () => {
+  const a = row('a', { state: 'waiting', attention: 'approval' })
+  const b = row('b', { state: 'waiting', attention: 'question', at: now + 1 })
+  const c = row('c', { state: 'waiting', attention: 'approval', at: now + 2 })
+  const rows = [
+    c,
+    a,
+    b,
+    { ...a, state: 'closed' },
+    { ...a, state: 'idle' },
+    { ...a, missing: true },
+    { ...b, state: undefined },
+    { ...b, attention: undefined },
+    { ...b, attention: 'unknown' },
+  ]
+  assert.equal(decisionLabel(a), 'Permission request')
+  assert.equal(decisionLabel(b), 'Question')
+  assert.deepEqual(waitingConversations(rows), [a, b, c])
+  assert.deepEqual(waitingConversations(rows, a.id), [b, c, a])
+  assert.deepEqual(waitingConversations(rows, c.id), [a, b, c])
+  assert.equal(rows[0], c)
 })
 
 test('restarting in reverse order keeps edits with the exact conversation and never consumes a host slot', () => {

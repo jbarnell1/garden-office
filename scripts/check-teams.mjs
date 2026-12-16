@@ -1,16 +1,21 @@
 // Optional browser smoke with the real project server, team planner, budget
 // and message routing. Provider processes and accounts are never used.
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
 import { startServer } from '../server.mjs'
+import { worktrees } from '../lib/worktrees.mjs'
+import { digest } from '../observer/events.mjs'
 
-const { values } = parseArgs({ options: { channel: { type: 'string' }, shots: { type: 'string' } } })
+const { values } = parseArgs({
+  options: { channel: { type: 'string' }, shots: { type: 'string' }, worktrees: { type: 'boolean' } },
+})
 const home = await mkdtemp(join(await realpath(tmpdir()), 'garden-planner-'))
 const goal = 'Check the calendar for overlapping meetings and add a boundary test.'
 const context = 'Meetings may touch at an endpoint. Keep the calendar in local time.'
@@ -21,14 +26,58 @@ const reviewTask = 'Check the strict comparison independently against the calend
 const verdict = 'Verified both boundaries. Adjacent slots pass, and a one-minute overlap fails.'
 const summary = 'The calendar allows adjacent meetings. Both boundary checks passed independent review.'
 
-function fixture(folder) {
+// Optional --worktrees. A single clean, explicitly connected worktree on
+// the same commit. No clone, network access or existing Git repository.
+async function checkout(folder) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/i.test(k)))
+  Object.assign(env, {
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: join(home, 'absent'),
+    GIT_CEILING_DIRECTORIES: home,
+    GIT_AUTHOR_NAME: 'Sample',
+    GIT_AUTHOR_EMAIL: 'sample@example.invalid',
+    GIT_COMMITTER_NAME: 'Sample',
+    GIT_COMMITTER_EMAIL: 'sample@example.invalid',
+    GIT_ALLOW_PROTOCOL: '',
+  })
+  const git = (...args) =>
+    execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], {
+      cwd: folder,
+      env,
+      windowsHide: true,
+      encoding: 'utf8',
+      stdio: 'pipe',
+    }).trim()
+  git('init', '--template=', '-q', '-b', 'main')
+  assert.equal(await realpath(git('rev-parse', '--show-toplevel')), folder)
+  git('config', 'core.autocrlf', 'false')
+  const linked = folder + ' branch'
+  const branch = 'feature/calendar'
+  const original = 'export const startHour = 9\n'
+  await writeFile(join(folder, 'calendar.js'), original)
+  git('add', 'calendar.js')
+  git('commit', '-qm', 'Calendar')
+  git('worktree', 'add', '-qb', branch, linked)
+  const trees = worktrees(folder, digest(folder))
+  const id = (await trees.picker()).trees.find((t) => !t.current).id
+  await trees.picker({ ids: [id], tickets: false })
+  return {
+    linked,
+    id,
+    branch,
+    head: git('rev-parse', 'HEAD'),
+    dirty: (value) => writeFile(join(linked, 'calendar.js'), value ? 'changed\n' : original),
+  }
+}
+
+function fixture(folder, tree) {
   const hosts = []
   let approved = false
   const adapters = {
     find: async (provider) => ({ file: 'sample-' + provider, stamp: 'fixture' }),
     async open(provider, { cwd, signal, emit }) {
       assert.ok(approved)
-      assert.equal(cwd, folder)
+      assert.equal(cwd, tree && hosts.length === 1 ? tree.linked : folder)
       assert.equal(provider, providers[hosts.length])
       const host = { emit, signal, closed: 0, messages: [] }
       hosts.push(host)
@@ -91,7 +140,8 @@ async function exercise(browser, touch) {
   const label = touch ? 'Phone' : 'Laptop'
   const folder = join(home, label + ' calendar')
   await mkdir(folder)
-  const { hosts, adapters, turn, approve } = fixture(folder)
+  const tree = values.worktrees ? await checkout(folder) : undefined
+  const { hosts, adapters, turn, approve } = fixture(folder, tree)
   const app = await startServer({ projectPath: folder, conversationAdapters: adapters })
   const page = await browser.newPage({
     viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 800 },
@@ -101,7 +151,8 @@ async function exercise(browser, touch) {
     serviceWorkers: 'block',
   })
   const errors = [],
-    actions = []
+    actions = [],
+    previews = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.setDefaultTimeout(18000)
   const find = (selector) => page.locator(selector)
@@ -131,6 +182,7 @@ async function exercise(browser, touch) {
       }
       if (request.url() === app.url + 'api/team') {
         const { action } = request.postDataJSON()
+        if (action === 'preview') previews.push(request.postDataJSON().members)
         if (action !== 'status') actions.push(action)
       }
       return route.continue()
@@ -158,12 +210,59 @@ async function exercise(browser, touch) {
       names.push(await person.locator('[name=nickname]').inputValue())
     }
     assert.equal(new Set(names).size, 3)
+    if (tree) {
+      const specialist = people.nth(1)
+      const choice = specialist.locator('[name=tree]')
+      const autoBadge = specialist.locator('[data-auto]')
+      await autoBadge.waitFor()
+      assert.equal(await choice.inputValue(), tree.id)
+      assert.ok((await autoBadge.innerText()).includes(tree.branch))
+      if (touch) {
+        await click(specialist.locator('summary'))
+        await choice.selectOption('')
+        await click('[data-check-trees]')
+        await wait('[data-check-trees]:enabled')
+        assert.equal(await choice.inputValue(), '')
+        await choice.selectOption(tree.id)
+        await click(specialist.locator('summary'))
+      }
+      await click('[data-auto-trees]')
+      assert.equal(await choice.inputValue(), touch ? tree.id : '')
+      await click('[data-auto-trees]')
+      await wait('[data-check-trees]:enabled')
+      assert.equal(await choice.inputValue(), tree.id)
+      assert.equal(await autoBadge.count(), touch ? 0 : 1)
+      if (!touch) {
+        await tree.dirty(true)
+        await click('.tp-roster [type=submit]')
+        await wait('.tp-roster [role=status]:has-text("automatic folder")')
+        assert.equal(hosts.length, 0)
+        await tree.dirty(false)
+        await click('[data-check-trees]')
+        await wait('[data-check-trees]:enabled')
+        assert.equal(await find('.tp-roster [role=status]').textContent(), '')
+      }
+    }
     await find('.tp-budget [name=minutes]').fill('15')
     await find('.tp-budget [name=turns]').fill('8')
     await stage('roster')
     assert.equal(hosts.length, 0)
     await click('.tp-roster [type=submit]')
     await wait('.tp-review')
+    if (tree) {
+      const planned = previews.at(-1)
+      assert.equal(planned[1].tree, tree.id)
+      assert.deepEqual(
+        planned.map((m) => !!m.autoTree),
+        [false, !touch, false],
+      )
+      if (touch) assert.ok(!('autoBranch' in planned[1] || 'autoHead' in planned[1]))
+      else {
+        assert.equal(planned[1].autoBranch, tree.branch)
+        assert.equal(planned[1].autoHead, tree.head)
+        assert.ok((await find('.tp-review').innerText()).includes(tree.branch))
+      }
+    }
     assert.equal(await find('.tp-location').count(), 2)
     assert.match(await find('.tp-review').innerText(), /8 turns total · 15 minutes/)
     assert.ok(await find('.tp-review [data-start]').isDisabled())
@@ -171,11 +270,13 @@ async function exercise(browser, touch) {
     await stage('review')
     await click('.tp-review [data-trust]')
     assert.ok(await find('.tp-review [data-start]').isEnabled())
-    assert.deepEqual(actions, ['preview'])
+    const checks = tree && !touch ? ['preview', 'preview'] : ['preview']
+    assert.deepEqual(actions, checks)
     assert.equal(hosts.length, 0)
     approve()
     await click('.tp-review [data-start]')
     await wait('.tp-live')
+    if (tree) assert.match(await find('.tp-members button').nth(1).innerText(), /Worktree 1/)
     const lead = await turn(0, 1, [])
     assert.equal(hosts.length, 1)
     lead('I’ll ask for a boundary test.', { to: 1, text: testTask })
@@ -245,7 +346,7 @@ async function exercise(browser, touch) {
     await planner()
     await wait('.tp-goal')
     assert.equal(await find('.tp-goal [name=goal]').inputValue(), '')
-    assert.deepEqual(actions, ['preview', 'start', 'pause', 'resume', 'stop', 'dismiss'])
+    assert.deepEqual(actions, [...checks, 'start', 'pause', 'resume', 'stop', 'dismiss'])
     assert.deepEqual(errors, [])
     console.log(
       label +

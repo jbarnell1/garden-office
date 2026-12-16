@@ -9,6 +9,8 @@ import { conversationChooser, providerName } from './desk-choice.js'
 import { esc } from './studio-ui.js'
 
 const errors = {
+  noImages: 'This Copilot CLI doesn’t support images. Remove the image and send again.',
+  folderChanged: 'An automatic folder changed or is in use. Go back and check worktrees again.',
   staleReview: 'The tracked changes or revision changed. Refresh the patch before sending.',
   limited: 'Check the team plan. This assignment is paused, busy or out of turns.',
   changed: 'This conversation or folder changed. Review the current desk before trying again.',
@@ -116,8 +118,10 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
     if (!ctx().available) throw Error(errors.offline)
     return conversationRequest(body, signal)
   }
-  const visit = (id) => {
+  let focusRequest
+  const visit = (id, decision = false) => {
     if (lookup(id)?.state === 'closed') return
+    focusRequest = decision ? id : undefined
     focus(id)
     refresh()
   }
@@ -170,6 +174,11 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       name: office.name(data),
       folderLabel: office.folderLabel(data.tree),
     })
+    if (focusRequest === data.id) {
+      focusRequest = undefined
+      if (!modal.open && data.state === 'waiting')
+        root.querySelector('.cv-action:not([hidden])')?.focus({ preventScroll: true })
+    }
   }
   function requireRow(id) {
     const row = lookup(id)
@@ -330,7 +339,10 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       }
       const needsUpdate = paused || JSON.stringify(old) !== JSON.stringify(rows)
       paused = false
-      if (needsUpdate) changed()
+      if (needsUpdate) {
+        chooser.update(rows)
+        changed()
+      }
       if (!rows.some((r) => r.state !== 'closed')) delay = 3200
     } catch {
       if (job.signal.aborted) return
@@ -352,7 +364,7 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       controller?.abort()
       clearTimeout(timer)
       panel.clear()
-      detail = selected = revision = undefined
+      detail = selected = revision = focusRequest = undefined
       rows = []
       ended = ''
       paused = false
@@ -364,7 +376,7 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       paused = true
       controller?.abort()
       clearTimeout(timer)
-      detail = revision = undefined
+      detail = revision = focusRequest = undefined
       panel.hide()
     } else if (enabled) refresh()
     else paused = false

@@ -13,18 +13,30 @@ node server.mjs --project "/path/to/your/project"
 ```
 
 1. In **Local sessions**, click an empty desk or choose **New conversation**. No observer hooks are required.
-2. Choose [Claude Code](CLAUDE-SESSION.md) or [Codex](CODEX-SESSION.md). Check the folder, give the person a name and optionally enter a supported model ID. Leave the model blank for the provider default. The provider can reject an unavailable model.
+2. Choose [Claude Code](CLAUDE-SESSION.md), [Codex](CODEX-SESSION.md) or [GitHub Copilot CLI](#github-copilot-cli-preview). Check the folder, give the person a name and optionally enter a supported model ID. Leave the model blank for the provider default. The provider can reject an unavailable model.
 3. For easier recall, give the conversation an optional task label. **Keep a local link in Recent** saves a shortcut after work starts. Keep personal or sensitive details out of names and labels.
 4. Choose **Review and connect**. Check the absolute path and native program before trusting them. The CLI runs as you. Project configuration and hooks may run. Your account, tool policies and provider history apply. A request may incur usage and change files.
 5. Send a message. Use **Shift+Enter** for a new line. Expand tool activity for details, select the worker’s name for their profile or use the back arrow to leave them working. **Escape** backs out of a confirmation or conversation.
 
 The [Codex desktop sign-in flow](CODEX-SESSION.md#connect-an-account) opens the provider’s browser login. Configure Claude Code separately with an approved account. Keep secrets out of the conversation and model fields.
 
+## GitHub Copilot CLI preview
+
+Use an approved, signed-in [GitHub Copilot CLI with ACP support](https://docs.github.com/en/copilot/reference/copilot-cli-reference/acp-server). Restart the local viewer after installation. **Copilot** appears when the office finds a native executable on PATH or inside a supported npm installation. Check the actual program shown before you connect. Detection cannot tell you whether your account is signed in or permitted by your organization.
+
+Each desk starts one local `copilot --acp --stdio` process. The CLI handles models, credentials, tools and policies. The office offers one-time decisions only when the CLI provides a displayable request and a one-time option. Incomplete actions cannot be approved. There is no additional client terminal or filesystem service. A model or attachment your version cannot handle may be rejected. Leave the model blank for the provider default.
+
+Use **Recent** to request the same saved session when your version offers history replay. A failed load never creates a substitute conversation. Only office-started sessions are interactive. Watching an existing CLI or VS Code session through [hooks](CONNECT.md) is separate.
+
+The installed Windows CLI responded to an isolated ACP handshake and advertised session loading and image input. Scripted subprocess tests cover message streaming, declining and allowing once, interruption, resume, images and incomplete responses. No paid Copilot turn was used for those checks.
+
 ## Start another agent in this folder
 
 Use **+** beside the person’s name. It opens a separate thread in the same checkout by default. You can pick another provider or connected worktree before connecting. The desktop shortcut is **Ctrl+Shift+O** or **⌘⇧O**. Some browsers reserve this shortcut.
 
 The first person keeps working. The office assigns an open desk and adds a floor when needed. Switch between people with **Switch agent**, **Conversations** or their characters. Drafts stay with the conversation during the visit. An office can have up to 24 open conversation processes, subject to available desks and machine resources.
+
+**Waiting for you** brings up a pending permission or question at the top of Conversations. The picker checks the desk again before jumping to it. A withdrawn request disappears. Opening a desk never answers a question or accepts a tool call.
 
 **Shared files matter.** A new worker receives no earlier messages from Garden Office. Both workers can still see changes in the same folder, project instructions and anything their provider makes available. Prefer separate connected worktrees for parallel edits. To share a specific answer, use **Forward**, pick a ready worker, review or edit the text and choose **Send to desk**. This sends one message to that worker’s provider. Attachments and earlier turns stay behind. A local desk note is separate.
 
@@ -55,7 +67,7 @@ A session opened elsewhere remains observational. [Background invitations](INVIT
 Run the offline tests from the checkout. The browser check needs Playwright and Chromium, or add `--channel msedge`. It uses the real local server with simulated providers and temporary folders.
 
 ```sh
-node --test test/conversations.test.mjs test/conversation-panel.test.mjs test/conversation-claude.test.mjs test/conversation-codex.test.mjs
+node --test test/conversations.test.mjs test/conversation-panel.test.mjs test/conversation-claude.test.mjs test/conversation-codex.test.mjs test/conversation-copilot.test.mjs
 node scripts/check-conversations.mjs
 ```
 

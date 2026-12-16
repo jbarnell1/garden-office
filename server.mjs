@@ -90,7 +90,12 @@ export async function startServer({
   const connections = worktrees(root, local.id, !!rehearsal)
   const drive = explicit && !rehearsal ? createDrive(connections) : undefined
   const chats =
-    drive && conversations(connections, local.id, { binary: codex?.binary, ...conversationAdapters })
+    drive &&
+    conversations(connections, local.id, {
+      binary: codex?.binary,
+      occupied: drive.occupied,
+      ...conversationAdapters,
+    })
   const team = chats && teams(chats)
   const terminals = terminalReturns(async () => {
     if (rehearsal) return []
@@ -226,6 +231,7 @@ export async function startServer({
         const overview = file === 'api/worktree-overview'
         if (!allows(overview ? 'worktree-overview' : 'changes')) return send(403, 'Denied')
         const body = await jsonBody(req, overview ? 32 : 160)
+        if (body?.planning && (!chats || !overview)) return send(403, 'Denied')
         const tracking = overview && body?.tracking === true
         if (tracking ? checkingTracking : scanning) return send(409, 'Already checking Git')
         if (tracking) checkingTracking = true
@@ -256,7 +262,7 @@ export async function startServer({
           return json(
             await leavingWorktrees(
               connections,
-              chats,
+              { count: (tree) => chats.count(tree) + team.pendingIn(tree) + Number(drive.occupied(tree)) },
               body,
               epoch ? AbortSignal.any([epoch, job.signal]) : job.signal,
             ),

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { folderAdvice, folderPanel } from '../public/team-folders.js'
+import { assignFolders, folderAdvice, folderPanel } from '../public/team-folders.js'
 import { planProblem, reviewTeam, suggestTeam } from '../public/team-planner.js'
 
 function fixture(n = 4) {
@@ -20,8 +20,10 @@ function fixture(n = 4) {
   const ctx = { git: true, trees, occupied: new Map(), workers: [] }
   const snapshot = {
     at: 100000,
-    rows: trees.map(({ id }) => ({
+    rows: trees.map(({ id }, i) => ({
       status: 'ready',
+      head: 'a'.repeat(40),
+      branch: i ? 'feature/desk-' + i : 'main',
       tree: id,
       shared: 0,
       counts: { staged: 0, unstaged: 0, both: 0, conflicts: 0, untracked: 0 },
@@ -31,7 +33,7 @@ function fixture(n = 4) {
   return { ctx, trees, members, hosts, snapshot, read }
 }
 
-test('a clean checkout is offered once to an implementation desk and never applied by suggestion', () => {
+test('recommendations reserve each clean checkout once without mutating the roster', () => {
   const { ctx, trees, members, read } = fixture()
   members[0].role = 'UI builder'
   members.at(-1).role = 'Core developer'
@@ -53,6 +55,62 @@ test('a clean checkout is offered once to an implementation desk and never appli
   assert.deepEqual(read(new Set([2])).offers, [{ seat: 3, tree: trees[2] }])
   members[2].role = 'Researcher'
   assert.deepEqual(read(new Set([2])).offers, [])
+})
+
+test('a parallel writer gets one complete branch and revision proof while manual choices stay manual', () => {
+  const { ctx, hosts, members, snapshot, trees } = fixture()
+  const choose = (manual = new Set()) => assignFolders(members, ctx, hosts, snapshot, manual, 100001).picks
+  assert.match(folderPanel(members, ctx), /data-auto-trees checked/)
+  assert.deepEqual([...choose().keys()], [2, 3])
+  assert.deepEqual(choose().get(2), {
+    tree: trees[1].id,
+    autoTree: true,
+    autoHead: 'a'.repeat(40),
+    autoBranch: 'feature/desk-1',
+  })
+  members[1].tree = trees[2].id
+  members[1].name = 'New name'
+  assert.deepEqual([...choose(new Set([2])).keys()], [3])
+  assert.equal(choose(new Set([2])).get(3).tree, trees[1].id)
+  assert.equal(choose(new Set([2, 3])).size, 0)
+  members[1].tree = null
+  assert.deepEqual([...choose(new Set([2])).keys()], [3])
+  for (const row of snapshot.rows) row.head = 'f'.repeat(64)
+  assert.equal(choose().get(2).autoHead, 'f'.repeat(64))
+  const places = members.map(() => ({ folder: '/root', binary: '/app' }))
+  const people = members.map((m) => ({ ...m, ...choose().get(m.seat) }))
+  const review = reviewTeam({ members: people, goal: 'Write docs', turns: 8, minutes: 10 }, places)
+  assert.match(review, /Auto · feature\/desk-1 · f{12}/)
+})
+
+test('only same-commit writer branches may be chosen automatically', () => {
+  for (const change of [
+    (rows) => delete rows[0].head,
+    (rows) => delete rows[0].branch,
+    (rows) => (rows[0].status = 'changed'),
+    (rows) => delete rows[1].head,
+    (rows) => (rows[1].head = 'b'.repeat(40)),
+    (rows) => (rows[0].head = rows[1].head = '0'.repeat(40)),
+    (rows) => (rows[0].head = rows[1].head = 'ab'),
+    (rows) => (rows[0].branch = rows[1].branch),
+    ...[
+      undefined,
+      '',
+      'main',
+      'MASTER',
+      'HEAD',
+      '../unsafe',
+      'a/.b',
+      'a//b',
+      'a.lock',
+      'a\n',
+      'a'.repeat(161),
+    ].map((value) => (rows) => (rows[1].branch = value)),
+  ]) {
+    const { read, snapshot } = fixture(2)
+    change(snapshot.rows)
+    assert.equal(read().offers.length, 0, String(change))
+  }
 })
 
 test('busy worktrees include observed helpers and waiting, idle or unseated host sessions', () => {

@@ -94,17 +94,28 @@
 #team-planner .tp-folders {
   display: grid;
   align-items: center;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px 12px;
   padding: 10px;
   border-radius: 15px;
   background: linear-gradient(110deg, #eaf2e5, #f7f5e9);
 }
-#team-planner [data-folder-offers]:not(:empty) {
+#team-planner [data-folder-note] {
   grid-column: 1/-1;
+}
+#contents #team-planner label.chat-save {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+#team-planner .tp-tree[data-auto] {
+  color: var(--green);
+  font-weight: 600;
+}
+#team-planner .tp-location > div small {
+  display: block;
+  overflow-wrap: anywhere;
 }
 #team-planner .tp-folders button {
   background: #fffdf6;
@@ -267,7 +278,7 @@
   }
 }
 @media (max-width: 420px) {
-  #team-planner :is(fieldset, .tp-folders) {
+  #team-planner fieldset {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -23,8 +23,9 @@ async function exercise(touch) {
       const host = { provider, cwd, id: resumeId || randomUUID(), messages: [], decisions: [], emit }
       hosts.push(host)
       // Exercise the provisional row while the older desk is still active.
-      if (hosts.length === 2) await new Promise(resolve => setTimeout(resolve, 450))
-      emit({ type: 'ready', hostId: host.id, model: provider === 'codex' ? 'gpt-5' : 'claude-sonnet-4' })
+      if (hosts.length === 2) await new Promise((resolve) => setTimeout(resolve, 450))
+      const model = { codex: 'gpt-5', claude: 'claude-sonnet-4', copilot: 'fixture-model' }[provider]
+      emit({ type: 'ready', hostId: host.id, model })
       return {
         async send(text) {
           host.messages.push(text)
@@ -99,10 +100,18 @@ async function exercise(touch) {
     await click('[data-chat=send]')
   }
   try {
-    let drop = false
+    let drop = false,
+      withdraw = false
     await p.route('**/*', async (route) => {
       const req = route.request()
       if (!req.url().startsWith(app.url)) return route.abort()
+      if (withdraw && req.url() === app.url + 'api/conversations') {
+        const body = req.postDataJSON()
+        if (body.action === 'status' && !body.id && !body.revision) {
+          withdraw = false
+          hosts[1].emit({ type: 'resolved', key: 4 })
+        }
+      }
       if (drop && req.url() === app.url + 'api/conversations' && req.postDataJSON().action === 'status') {
         drop = false
         return route.fulfill({ status: 503 })
@@ -254,10 +263,75 @@ async function exercise(touch) {
       assert.match(hosts[1].messages.at(-1), /new text/)
       assert.doesNotMatch(hosts[1].messages.at(-1), /synthetic/)
     }
+    // Verify independently waiting providers, withdrawal, keyboard focus and
+    // a partially drafted answer. No navigation can send a decision.
+    if (touch) {
+      await click('[data-chat=switch]')
+      await click('#chat-list [data-row]:has-text("Clover")')
+      await worker('Clover')
+    }
+    await send('Hold the sample check')
+    await wait('[data-chat=interrupt]')
+    await click('[data-chat=new]')
+    await click('label[data-provider=copilot]')
+    assert.equal(await p.inputValue('.chat-launch [name=model]'), '')
+    await p.fill('.chat-launch [name=nickname]', 'Piper')
+    await shot('copilot')
+    await click('[data-preview]')
+    await wait('.chat-review:has-text("GitHub Copilot CLI")')
+    await wait('.chat-review:has-text("synthetic-copilot")')
+    await click('[data-trust]')
+    await click('[data-open]')
+    await worker('Piper')
+    await wait('.cv-provider:text-is("Copilot")')
+    const piper = hosts.at(-1)
+    assert.equal(piper.provider, 'copilot')
+    await send('Hold the preview')
+    await wait('[data-chat=interrupt]')
+    await p.fill(entry, 'Draft for Piper')
+    piper.emit({ type: 'question', key: 3, title: 'Which hill?' })
+    await p.fill('[aria-label="Your answer"]', 'Meadow')
+    await click('[data-chat=switch]')
+    const next = '#chat-list [data-next] [data-row]'
+    await wait(next + ':has-text("Piper")')
+    const clover = hosts[1]
+    const request = { type: 'approval', title: 'Sample check?', options: ['deny', 'allow'] }
+    clover.emit({ ...request, key: 4 })
+    await wait(next + ':has-text("Clover")')
+    withdraw = true
+    await click(next)
+    await wait('#chat-list [data-request-note]:has-text("request changed")')
+    assert.deepEqual(clover.decisions, [])
+    await wait(next + ':has-text("Piper")')
+    await p.keyboard.press('Escape')
+    await click('[data-chat=switch]')
+    await wait(next + ':has-text("Piper")')
+    clover.emit({ ...request, key: 2 })
+    await wait(next + ':has-text("Clover")')
+    await shot('waiting')
+    await p.fill('#chat-list input[type=search]', 'Piper')
+    assert.equal(await p.locator('#chat-list [data-row]').count(), 1)
+    await p.fill('#chat-list input[type=search]', '')
+    if (touch) await click(next)
+    else await p.locator(next).press('Enter')
+    await worker('Clover')
+    await wait('.cv-action:has-text("Sample check?")')
+    if (!touch) await wait('.cv-action:focus')
+    assert.deepEqual(clover.decisions, [])
+    await click('[data-chat=switch]')
+    await click(next + ':has-text("Piper")')
+    await worker('Piper')
+    assert.equal(await p.inputValue('[aria-label="Your answer"]'), 'Meadow')
+    assert.deepEqual(piper.decisions, [])
+    await click('.cv-action button:text-is("Reply")')
+    await wait('.cv-feed:has-text("coast is clear")')
+    assert.deepEqual(piper.decisions, [[3, { answer: 'Meadow' }]])
+    assert.equal(await p.inputValue(entry), 'Draft for Piper')
+    assert.deepEqual(clover.decisions, [])
     assert.deepEqual(issues, [])
     console.log(
       label,
-      'passed. Attachment, approval, refusal, question, independent agents, draft, interrupt, reconnect, forwarding, restart.',
+      'passed. Attachment, approval, refusal, question, independent agents, draft, interrupt, reconnect, forwarding, restart, Copilot and waiting desks.',
     )
   } catch (error) {
     await shot('error')

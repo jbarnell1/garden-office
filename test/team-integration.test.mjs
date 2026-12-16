@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, mkdir, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay, setImmediate as tick } from 'node:timers/promises'
@@ -30,7 +31,7 @@ async function until(read, label) {
 
 // Each host stands in for one real process, identified by its approved
 // checkout. No provider, real checkout, user settings or shared history.
-async function fixture(t, { size = 6, turns = 12 } = {}) {
+async function fixture(t, { size = 6, turns = 12, providers = [] } = {}) {
   const home = process.env.GARDEN_OFFICE_HOME
   const root = await mkdtemp(join(await realpath(tmpdir()), 'garden-team-'))
   process.env.GARDEN_OFFICE_HOME = join(root, 'state')
@@ -43,7 +44,13 @@ async function fixture(t, { size = 6, turns = 12 } = {}) {
     const tree = digest(path)
     sources.push({ path, row: { id: tree, current: i === 0 } })
     const [name, role] = roster[i === size - 1 ? roster.length - 1 : i]
-    members.push({ name, role, provider: i % 2 ? 'codex' : 'claude', tree: i ? tree : null, seat: i + 1 })
+    members.push({
+      name,
+      role,
+      provider: providers[i] ?? (i % 2 ? 'codex' : 'claude'),
+      tree: i ? tree : null,
+      seat: i + 1,
+    })
   }
   const adapters = {
     stamp: 'trusted',
@@ -170,6 +177,7 @@ async function fixture(t, { size = 6, turns = 12 } = {}) {
     team,
     hosts,
     adapters,
+    members,
     sources,
     preview,
     start,
@@ -631,5 +639,84 @@ test('large combined results block the return without truncation, automatic retr
   assert.equal(resumed.evidence.incomplete, true)
   assert.equal(f.hosts.get(0).messages.length, 1)
   assert.equal(f.hosts.size, 3)
+  await f.stopped()
+})
+
+test('Copilot can be a reviewer and lead without changing provider or leaking routing authority', async (t) => {
+  const f = await fixture(t, { size: 4, providers: ['copilot', 'codex', 'claude', 'copilot'] })
+  await f.launch()
+  const lead = await f.task(0)
+  lead.reply('Check both.', [
+    { to: 1, text: 'First' },
+    { to: 2, text: 'Second' },
+  ])
+  ;(await f.task(1)).reply('A')
+  ;(await f.task(2)).reply('B')
+  const replies = await f.task(0, 2)
+  assert.deepEqual(replies.inbox.map((m) => m.text).sort(), ['A', 'B'])
+  replies.reply('Independent review.', [{ to: 3, text: 'Check A and B.' }])
+  const reviewer = await f.task(3)
+  assert.equal(reviewer.nonce, undefined)
+  reviewer.reply('Incorrect endpoint.')
+  ;(await f.task(0, 3)).reply('The boundary needs correction.')
+  assert.deepEqual((await f.status()).evidence, {
+    contributors: 2,
+    leadReplied: true,
+    review: 'returned',
+    incomplete: false,
+  })
+  await f.stopped()
+})
+
+test('a writer checkout that changes after preview or before delegation cannot receive work', async (t) => {
+  const f = await fixture(t, { size: 3, providers: ['codex', 'copilot', 'claude'] })
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/i.test(k)))
+  Object.assign(env, {
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: join(f.sources[0].path, 'absent'),
+    GIT_ALLOW_PROTOCOL: '',
+  })
+  for (const role of ['AUTHOR', 'COMMITTER']) {
+    env['GIT_' + role + '_NAME'] = 'Fixture'
+    env['GIT_' + role + '_EMAIL'] = 'test@example.invalid'
+    env['GIT_' + role + '_DATE'] = '2025-03-01T00:00:00+00:00'
+  }
+  const [base, editor] = f.sources
+  editor.gitDir = join(base.path, 'writer-metadata')
+  for (const s of [base, editor]) {
+    const git = (...args) =>
+      execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], {
+        cwd: s.path,
+        env,
+        encoding: 'utf8',
+        windowsHide: true,
+        stdio: 'pipe',
+      }).trim()
+    git('init', '-q', '--template=', ...(s.gitDir ? ['--separate-git-dir=' + s.gitDir] : []))
+    git('symbolic-ref', 'HEAD', s.gitDir ? 'refs/heads/garden/edit' : 'refs/heads/main')
+    git('commit', '-qm', 'Base', '--allow-empty')
+    if (s.gitDir)
+      Object.assign(f.members[1], {
+        autoTree: true,
+        autoHead: git('rev-parse', 'HEAD'),
+        autoBranch: 'garden/edit',
+      })
+  }
+  const file = join(editor.path, 'other.txt')
+  const plan = await f.preview()
+  assert.equal(plan.status, 'ok')
+  await writeFile(file, 'private change')
+  assert.equal((await f.start(plan.confirm)).status, 'folderChanged')
+  assert.equal((await f.start(plan.confirm)).status, 'expired')
+  assert.equal(f.hosts.size, 0)
+  await rm(file)
+  await f.launch()
+  const lead = await f.task(0)
+  assert.equal(f.team.pendingIn(editor.row.id), 1)
+  await writeFile(file, 'new scratch')
+  lead.reply('Implement.', [{ to: 1, text: 'Make the change.' }])
+  await until(async () => (await f.status()).budget.state === 'paused', 'a blocked launch')
+  assert.equal(f.hosts.size, 1)
+  assert.equal((await f.status()).evidence.incomplete, true)
   await f.stopped()
 })

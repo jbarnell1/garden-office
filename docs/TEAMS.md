@@ -1,6 +1,6 @@
 # A team at the planning board
 
-**Experimental.** Try this in a private, trusted project. A team uses your existing Codex and Claude Code installations. The automated suite uses simulated agents. [Live trials](#live-trials) covered both providers on Windows. Behavior, cost and quality vary.
+**Experimental.** Try this in a private, trusted project. A team uses your existing Codex, Claude Code or [GitHub Copilot CLI](CONVERSATIONS.md#github-copilot-cli-preview) installations. The automated suite uses simulated agents. [Live trials](#live-trials) covered Claude Code and Codex on Windows. Copilot team routing has simulated coverage. Behavior, cost and quality vary.
 
 ## Give the team one goal
 
@@ -11,7 +11,9 @@ Open **Conversations → Team planner**, or press **P** and select **Team planne
 3. Set total turns and wall time. Allow time for the lead to collect replies and request revisions. Review every folder and application before trusting them. **Start lead** authorizes the displayed assignment, including automatic handoffs between the listed providers.
 4. Select a worker in the team view to see the conversation. **Team** returns to the plan. A direct user message to a team member uses a turn. Answer provider questions and permission requests at their desk. A person can refuse an action, ask for a change or interrupt the current turn.
 
-**Check worktrees** appears when you have linked folders and a writing role. It reads Git status and open workers on request. Select a suggested desk and folder to separate parallel edits. Suggestions expire after a minute and respect your manual choices. Check the branch and starting revision before approving. A clean folder can still be on the wrong branch. A suggestion cannot reserve a checkout. Shared folders are listed on the approval screen. Use the [desk review](DELIVERY.md) for revisions and delivery.
+**Separate editing desks** starts on when the plan has a recognized writing role and connected linked folders. The planner checks local Git status, branch, revision and known workers. It chooses a distinct, clean linked worktree at the current commit for each eligible writer while those folders last. Main, master, detached checkouts and folders with an uncertain status stay out of automatic placement. Local edits in the original folder stay there.
+
+Open a desk to override its folder. Turn off automatic placement to choose every folder yourself. Manual choices survive **Recheck**. If a folder becomes unavailable, dirty or occupied before approval or launch, the office blocks the automatic choice. A running application outside the office may still change the folder. Check the branch and shared-folder warnings before approval. The office never merges the workers’ results. Use [desk review](DELIVERY.md) to inspect each change and [Worktrees](WORKTREES.md) to compare edits.
 
 ## What gets shared
 

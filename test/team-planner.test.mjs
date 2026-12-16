@@ -85,6 +85,19 @@ test('only suggest an available provider, current folder and seats within the pr
   assert.equal(suggestTeam(auto, rec, project, catalog).members.length, 12)
 })
 
+test('Copilot is available only when installed and preserves existing provider defaults', () => {
+  const mixed = { ...catalog, installed: ['copilot', 'codex', 'claude'] }
+  assert.equal(suggestTeam({ goal, size: 3 }, null, project, mixed).members[0].provider, 'codex')
+  const data = prepare(3)
+  data.members[1].provider = 'copilot'
+  assert.match(planProblem(data, project, catalog), /installed provider/)
+  assert.equal(planProblem(data, project, mixed), undefined)
+  const sole = suggestTeam({ goal, size: 3 }, null, project, { installed: ['copilot'], rows: [] })
+  assert.ok(sole.members.every((m) => m.provider === 'copilot'))
+  const locations = data.members.map((m) => ({ folder: '/a', binary: '/bin/' + m.provider }))
+  assert.match(reviewTeam(data, locations), /Copilot/)
+})
+
 test('invalid edits, hidden controls, changed desks, unavailable checkouts and duplicate names block review', () => {
   const data = prepare(3)
   for (const update of [

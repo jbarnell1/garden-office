@@ -61,11 +61,19 @@
   color: #784630;
   border-color: #d39976;
 }
+#contents .chat-hosts [data-provider='copilot'] {
+  grid-column: 1 / -1;
+}
+#contents .chat-hosts [data-provider='copilot']:has(input:checked) {
+  background: #eeeaf9;
+  color: #52406f;
+  border-color: #9f8bc6;
+}
 #contents .chat-hosts label:has(input:disabled) {
   opacity: 0.56;
   cursor: default;
 }
-#contents .chat-save {
+#contents .chat-setup .chat-save {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -143,12 +151,25 @@
   flex: 1;
   min-width: 0;
   display: grid;
+  justify-content: stretch;
   gap: 4px;
   text-align: left;
   padding: 8px 3px;
 }
 .chat-card button:hover {
   color: var(--green);
+}
+#chat-list [data-next] > b {
+  display: block;
+  font-size: 13px;
+  color: #824920;
+  margin-bottom: 6px;
+}
+#chat-list .chat-card[data-decision] {
+  background: #fcf1df;
+}
+#chat-list .chat-card[data-decision] small {
+  color: #81491e;
 }
 #observations .office-tools [data-act='invite'] {
   background: var(--green);

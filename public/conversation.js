@@ -1,3 +1,4 @@
+import { hosts } from './core.js'
 import { esc, icon } from './studio-ui.js'
 import { streamLog } from './conversation-text.js'
 
@@ -28,7 +29,6 @@ const states = {
   closed: 'Ended',
   error: 'Interrupted',
 }
-const providers = { claude: 'Claude Code', codex: 'Codex' }
 const ready = (s) => ['idle', 'error'].includes(s.state) && !s.prompts?.length
 const activeTurn = (s) => s.state === 'working' || s.state === 'waiting'
 const control = (name, label, symbol) =>
@@ -604,7 +604,7 @@ export function conversationPanel({
     set(view.name, session.name || 'Agent')
     if (view.profile)
       view.profile.setAttribute('aria-label', 'View worker details for ' + view.name.textContent)
-    set(view.provider, providers[session.provider] || 'Agent')
+    set(view.provider, Object.hasOwn(hosts, session.provider) ? hosts[session.provider] : 'Agent')
     set(view.model, session.model || '')
     view.model.title = session.model || ''
     const label = [session.topic, session.folderLabel].filter(Boolean).join(' · ')

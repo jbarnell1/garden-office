@@ -1,7 +1,25 @@
-import { names } from './core.js'
+import { hosts, names } from './core.js'
 import { esc, icon } from './studio-ui.js'
 
-export const providerName = (id) => (id === 'codex' ? 'Codex' : 'Claude Code')
+export const providerName = (id) => (Object.hasOwn(hosts, id) ? hosts[id] : 'Agent')
+const copilotPreview = 'GitHub Copilot CLI · ACP preview'
+export const providerChoices = (installed) =>
+  installed.includes('copilot') ? ['claude', 'codex', 'copilot'] : ['claude', 'codex']
+
+export function decisionLabel(row) {
+  if (row.missing || row.state !== 'waiting') return
+  if (row.attention === 'approval') return 'Permission request'
+  if (row.attention === 'question') return 'Question'
+}
+
+// Only the provider's live, actionable requests belong here. Use desk IDs,
+// never names or the appearance of an observed worker.
+export function waitingConversations(rows, current) {
+  const waiting = rows.filter(decisionLabel).sort((a, b) => a.at - b.at)
+  const next = waiting.findIndex((row) => row.id === current) + 1
+  return [...waiting.slice(next), ...waiting.slice(0, next)]
+}
+
 export function chooseSeat(occupied, rows, preferred) {
   const free = (n) => !occupied.has(n) && !rows.some((row) => row.state !== 'closed' && row.seat === n)
   if (Number.isInteger(preferred) && preferred >= 1 && preferred <= 50 && free(preferred)) return preferred
@@ -45,6 +63,11 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       }
       const provider =
         formData?.provider ?? card?.provider ?? from?.provider ?? catalog.installed[0] ?? 'claude'
+      const choices = providerChoices(catalog.installed)
+      if (!choices.includes(provider)) {
+        holder.textContent = providerName(provider) + ' is unavailable. Check the installation and try again.'
+        return
+      }
       const initialName = formData?.name ?? card?.name ?? nextName(ctx.occupied, seat)
       const newFloor = seat > ctx.capacity * ctx.levels
       holder.innerHTML =
@@ -52,7 +75,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       <div class="chat-location">` +
         icon('layers') +
         ` Desk ${seat} · ${newFloor ? 'New floor · ' : ''}Floor ${Math.ceil(seat / ctx.capacity)}</div>
-      <div class="chat-hosts" role="group" aria-label="Provider">${['claude', 'codex'].map((id) => `<label data-provider="${id}"><input type="radio" name="provider" value="${id}" ${id === provider ? 'checked' : ''} ${card && card.provider !== id ? 'disabled' : ''}>${providerName(id)}</label>`).join('')}</div>
+      <div class="chat-hosts" role="group" aria-label="Provider">${choices.map((id) => `<label data-provider="${id}"><input type="radio" name="provider" value="${id}" ${id === provider ? 'checked' : ''} ${card && card.provider !== id ? 'disabled' : ''}>${id === 'copilot' ? copilotPreview : providerName(id)}</label>`).join('')}</div>
       <label>Folder<select name="tree" ${card ? 'disabled' : ''}>${opts.map((t) => `<option value="${esc(t.id ?? '')}" ${t.id === tree ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></label>
       ${card && ctx.name(card) !== card.name ? `<small>Saved character · ${esc(ctx.name(card))}. Restore the default look to use this desk name.</small>` : ''}
       <label>Desk name<input name="nickname" value="${esc(initialName)}" maxlength="32" required spellcheck="false"></label>
@@ -77,6 +100,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         const id = controls.provider.value
         submit.disabled = !catalog.installed.includes(id)
         if (signin) signin.hidden = id !== 'codex'
+        if (back) back.hidden = id === 'copilot'
         note.textContent = submit.disabled
           ? providerName(id) +
             ' was not found. ' +
@@ -137,6 +161,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     <div><small>Working folder</small><code>${esc(preview.folder)}</code></div><div><small>Application</small><code>${esc(preview.binary)}</code></div>
     <p>This starts ${provider} under your account. Project settings and hooks may run. Messages and attachments can use your plan, run commands and change files under your provider’s rules.</p>
     ${data.provider === 'claude' ? '<small>Claude Code’s noninteractive mode skips its usual folder trust dialog. Check the path before connecting.</small>' : ''}
+    ${data.provider === 'copilot' ? `<small>${copilotPreview}. Use an already signed-in CLI. Resuming a thread and sending images depend on your installed version.</small>` : ''}
     <label class="chat-save"><input type="checkbox" data-trust>I trust this folder and application.</label>
     <small role="status"></small>
     <div class="between"><button class="secondary" data-back>Back</button><button class="primary" data-open disabled>${data.resume ? 'Resume' : 'Open conversation'}</button></div></section>`,
@@ -173,7 +198,9 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     }
   }
 
+  let refreshList
   async function list(from) {
+    refreshList = undefined
     if (!context().available) return
     sheet('Conversations', '<div class="chat-setup" id="chat-list">Checking this project…</div>')
     const root = modal.querySelector('#chat-list')
@@ -181,59 +208,136 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       const { rows, recent, historyUnavailable } = await call({ action: 'catalog' })
       if (!root.isConnected || !modal.open) return
       const ctx = context()
-      const items = [...rows, ...recent.filter((r) => !r.open)]
-      root.innerHTML = `<button class="primary" data-new> ${icon('plus')} New conversation</button>
+      const saved = recent.filter((r) => !r.open)
+      root.innerHTML = `<div data-next hidden></div>
+        <small role="status" data-request-note></small>
+        <button class="primary" data-new> ${icon('plus')} New conversation</button>
         <button type="button" class="secondary" data-team>${icon('users-round')} Team planner</button>
         <label>Find a conversation<input type="search" placeholder="Person, task, folder or provider" autocomplete="off"></label>
         <div data-results></div>
-        <small role="status">${historyUnavailable ? 'Recent links are unavailable.' : 'Recent links stay on this computer. Forgetting a link leaves provider history intact.'}</small>`
+        <small>${historyUnavailable ? 'Recent links are unavailable.' : 'Recent links stay on this computer. Forgetting a link leaves provider history intact.'}</small>`
       root.querySelector('[data-new]').onclick = () => launch({ from })
       root.querySelector('[data-team]').onclick = team
       const input = root.querySelector('input')
       const results = root.querySelector('[data-results]')
+      const next = root.querySelector('[data-next]')
+      const note = root.querySelector('[data-request-note]')
+      const active = () => root.isConnected && modal.open && context().available
+      let live = rows
+      let checking = false
+      const cards = new Map()
+      async function open(row) {
+        if (!active() || checking) return
+        if (!row.state) return launch({ card: row })
+        const decision = decisionLabel(row)
+        if (decision) {
+          // Verify that this desk still needs input. Never open a different
+          // desk in its place or submit a response from the chooser.
+          checking = true
+          try {
+            const latest = (await call({ action: 'status' })).rows
+            if (!active()) return
+            const current = latest.find((r) => r.id === row.id)
+            if (
+              !current ||
+              current.turn !== row.turn ||
+              current.at !== row.at ||
+              decisionLabel(current) !== decision
+            ) {
+              note.textContent = 'That request changed. Check the updated list.'
+              refreshList?.(latest)
+              return
+            }
+          } catch (error) {
+            if (active()) note.textContent = error.message
+            return
+          } finally {
+            checking = false
+          }
+        }
+        modal.close()
+        visit(row.id, !!decision)
+      }
       function render() {
         const match = input.value.toLowerCase().trim()
+        const focused = cards.get(document.activeElement)
+        cards.clear()
+        const waiting = waitingConversations(live, from?.id)
+        const items = [...waiting, ...live.filter((r) => !decisionLabel(r)), ...saved]
+        next.replaceChildren()
+        next.hidden = true
         results.replaceChildren()
         for (const [i, r] of items.entries()) {
           const path = r.missing ? 'Folder unavailable' : ctx.folderLabel(r.tree)
-          const sub = [providerName(r.provider), r.model, path, 'Desk ' + r.seat, r.state ?? 'Recent']
+          const decision = decisionLabel(r)
+          const sub = [
+            decision,
+            providerName(r.provider),
+            r.model,
+            path,
+            'Desk ' + r.seat,
+            !decision && (r.state ?? 'Recent'),
+          ]
             .filter(Boolean)
             .join(' · ')
           const when = r.state
             ? ''
             : new Date(r.at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
           const name = ctx.name(r)
-          if (match && ![name, r.name, r.topic, sub].join(' ').toLowerCase().includes(match)) continue
+          if (match && ![name, r.name, r.topic, sub, r.state].join(' ').toLowerCase().includes(match))
+            continue
           const line = document.createElement('div')
           line.className = 'chat-card'
+          if (decision) line.dataset.decision = r.attention
           line.innerHTML = `<button data-row="${i}" ${r.missing ? 'disabled' : ''}><b>${esc(name)}${r.topic ? ' · ' + esc(r.topic) : ''}</b><small>${esc(sub)}${when ? ' · ' + esc(when) : ''}</small></button>${r.state ? '' : '<button data-forget>Forget</button>'}`
-          line.querySelector('[data-row]').onclick = () => {
-            if (!r.state) return launch({ card: r })
-            modal.close()
-            visit(r.id)
-          }
+          const button = line.querySelector('[data-row]')
+          cards.set(button, 'visit-' + r.id)
+          button.onclick = () => open(r)
           const forget = line.querySelector('[data-forget]')
-          if (forget)
+          if (forget) {
+            cards.set(forget, 'forget-' + r.id)
             forget.onclick = async () => {
               try {
                 await call({ action: 'forget', resume: r.id })
                 if (root.isConnected && modal.open) list(from)
               } catch (e) {
-                root.querySelector('[role=status]').textContent = e.message
+                note.textContent = e.message
               }
             }
-          results.append(line)
+          }
+          if (decision && !match && i === 0) {
+            const title = document.createElement('b')
+            title.textContent = 'Waiting for you' + (waiting.length > 1 ? ' · ' + waiting.length : '')
+            next.append(title, line)
+            next.hidden = false
+          } else results.append(line)
         }
-        if (!results.childElementCount)
+        if (!results.childElementCount && next.hidden)
           results.textContent = items.length
             ? 'No matching conversations.'
             : 'Start a conversation at an empty desk.'
+        if (focused) {
+          const target = [...cards].find(([, id]) => id === focused)?.[0]
+          ;(target ?? input).focus({ preventScroll: true })
+        }
       }
       input.oninput = render
       render()
+      refreshList = (updated) => {
+        if (!active()) return
+        live = updated.filter((r) => r.state !== 'closed')
+        render()
+      }
+      modal.addEventListener(
+        'close',
+        () => {
+          refreshList = undefined
+        },
+        { once: true },
+      )
     } catch (e) {
       root.textContent = e.message
     }
   }
-  return { launch, list }
+  return { launch, list, update: (rows) => refreshList?.(rows) }
 }
