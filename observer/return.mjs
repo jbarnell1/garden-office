@@ -3,24 +3,10 @@ import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createHmac, randomBytes } from 'node:crypto'
-import { digest, fromDisk, isOpaque } from './events.mjs'
+import { fromDisk, isOpaque } from './events.mjs'
 
-const windowKey = /^[1-9]\d{0,9}:[1-9]\d{0,18}:[1-9]\d{0,15}$/
-const windowFingerprint = (key) => digest('window-v1', key)
-const fingerprint = (server, pane, processId) => digest('tmux-v1', server, pane, processId)
-
-// Environment only. Never inspect the hook payload or persist the tmux socket,
-// process IDs, pane identifier, or the CLI's actual session ID.
-export function returnTarget(env = process.env) {
-  if (env.GARDEN_RETURN?.startsWith('window:')) {
-    const key = env.GARDEN_RETURN.slice(7)
-    return windowKey.test(key) ? windowFingerprint(key) : undefined
-  }
-  const launch = /^tmux:([1-9]\d{0,9})$/.exec(env.GARDEN_RETURN || '')
-  if (!launch || !/^%\d{1,10}$/.test(env.TMUX_PANE)) return
-  const server = /,([1-9]\d{0,9}),\d+$/.exec(env.TMUX || '')
-  if (server) return fingerprint(server[1], env.TMUX_PANE, launch[1])
-}
+import { windowKey, windowFingerprint, fingerprint } from './return-target.mjs'
+export { returnTarget } from './return-target.mjs'
 
 // Do not search a repository's PATH or accept a socket path from an event.
 // -N cannot start a new server. -L default restricts lookup to the local

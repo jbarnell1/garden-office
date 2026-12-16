@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { readEvents, recordHook, hookConfig, clearEvents } from '../observer/index.mjs'
 import { fromDisk, fromHook, isOpaque } from '../observer/events.mjs'
+import { nodePath } from '../observer/node-path.mjs'
 import { observe } from '../public/core.js'
 import { transitions } from '../public/work.js'
 
@@ -66,7 +67,7 @@ test('Copilot preview uses direct commands and passes only status to the shared 
   }
   const run = (event, patch = {}) => {
     const handler = hooks[event][0]
-    assert.equal(handler.exec, process.execPath)
+    assert.equal(handler.exec, nodePath())
     assert.equal(handler.args.at(-1), event)
     assert.equal(handler.timeoutSec, 3)
     for (const name of ['bash', 'powershell', 'command', 'env']) assert.equal(handler[name], undefined)

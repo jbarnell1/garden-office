@@ -1,6 +1,6 @@
 // This is a host hook. Keep it silent on every path, including bad input and I/O errors.
 const at = Date.now()
-const [host, project, event] = process.argv.slice(2)
+const [host, scope, event] = process.argv.slice(2)
 
 // Copilot can discover repository Claude settings. Its PascalCase hooks
 // also use session_id but add an ISO timestamp. Prefer a matching Claude
@@ -28,8 +28,8 @@ try {
       input = copilotSignal(event, input)
     }
     if (host !== 'claude' || claudeInput(input)) {
-      const { recordHook } = await import('./index.mjs')
-      await recordHook(project, host, input, at, { interrupt: host === 'claude' && event === '--interrupt' })
+      const { recordHook } = await import('./record.mjs')
+      await recordHook(scope, host, input, at, { interrupt: host === 'claude' && event === '--interrupt' })
     }
   }
 } catch {

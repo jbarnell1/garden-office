@@ -20,6 +20,8 @@ Open a trusted project with the desktop app or `node server.mjs --project "/path
 
 ## Preview the hooks
 
+For a reviewed merge or one install across selected projects, see [Install and remove optional hooks](HOOKS.md). Claude Code and Codex support a pinned capture copy that stays unchanged when you update this checkout. You can still use the manual previews below.
+
 Use a trusted checkout and Node 20 or later. From the Garden Office directory, replace the example path with the project you want to watch. Run the command for each host you want to observe.
 
 ```sh
@@ -29,6 +31,8 @@ node observer/setup.mjs --project "/path/to/my-project" --host copilot
 ```
 
 Each command prints JSON on standard output and instructions on standard error. It changes no files. Read the proposal and [capture script](../observer/capture.mjs) before installing. The commands refer to the **current local checkout** and Node executable. Review changes to that checkout before using updated hooks. Regenerate the proposal if you move the checkout, change Node installations or move the watched project.
+
+Start a **fresh host session** after changing hooks. Open sessions can retain old commands. Garden Office cannot replay events or reload a host. Check [how each host picks up edits](HOOKS.md#when-hooks-take-effect), especially before removing old capture files.
 
 ## Optional Claude interruptions
 
@@ -99,12 +103,12 @@ The viewer only needs Node to capture events. If the desktop preview cannot loca
 The 3D studio starts with the folder you opened. To see workers from other checkouts of the same repository together, use a recent Git installation and open the root of a working tree. A project opened at a subdirectory stays scoped to that subdirectory.
 
 1. Choose **Local sessions → Connect a host → Worktrees & tickets**. The picker asks local Git for linked worktrees and shows the folder names. Select the checkouts you want to include, up to 49 in addition to the current one. Save the connections.
-2. In **Connect a host**, select a checkout and host. Preview and review the hook entries for **that folder**. Follow the [connection steps](#connect) separately for each checkout that still needs hooks. If you already connected it as a standalone project, the same events work here. No second installation is needed.
+2. For a [user install](HOOKS.md#selected-projects-for-one-user), include each worktree root in the allowlist. For project hooks, select the checkout and host in **Connect a host**. Follow the [connection steps](#connect) for each checkout that still needs hooks. An existing standalone connection works here too. Install each entry once.
 3. Run your workers normally. Each session gets a character. Several workers may share a worktree. Use a different [seat number](#optional-numbered-seats) for each simultaneous session if you want predictable placement. [Terminal selection](RETURN.md) follows the session's own launch binding.
 
 **Ticket keys** are optional and off by default. Enable **Show ticket keys** to look for a single uppercase key in each selected branch, including the current checkout. For example, a branch called `fix/GARDEN-12-path` contributes only `GARDEN-12`. The match requires 1–12 uppercase letters, a hyphen and 1–9 digits bounded by non-alphanumeric characters or the ends of the branch name. Detached HEAD, multiple distinct keys or an unavailable source yield no ticket. After a branch switch, wait for fresh activity. Items older than the modification time of Git's HEAD file stay in history without inheriting the new key. This is a local hint about the checkout, never a tracker lookup or proof of assignment.
 
-**Visibility and removal.** Selecting a checkout includes its retained activity and [voluntary desk notes](STATUS.md) in this office. Notes still belong to separate boards. Post and clear operations apply to the current folder only. To clear a linked folder, open it directly or run the [clear command](#disconnect-and-clear) for that path. The 3D studio keeps a combined view of up to 600 events and 120 notes from the last 12 hours. The classic viewer, team suggestions and optional trend collection remain local to the opened folder.
+**Visibility and removal.** Selecting a checkout includes its retained activity and [voluntary desk notes](STATUS.md) in this office. Notes still belong to separate boards. Post and clear operations apply to the current folder only. To clear a linked folder, open it directly or run the [clear command](#disconnect-and-clear) for that path. The studio keeps a combined view of up to 600 events and 120 notes from the last 12 hours. Team suggestions and optional trend collection remain local to the opened folder.
 
 The picker saves opaque checkout identifiers and the ticket preference under `~/.garden-office/worktrees/` or the configured Garden Office home. Branch names, worktree paths and ticket keys stay out of the saved selection and observer log. The activity view uses numbered labels for linked worktrees. Uncheck and save to remove a checkout, even if it has moved or vanished. Its own hooks and local history remain in place. Remove the original hooks to stop collection there.
 
@@ -135,6 +139,8 @@ The host sends a JSON payload to a background Node process. It can contain sensi
 The observer makes no network requests and produces no model context. Local activity continues to accumulate while the viewer is closed if the hooks remain installed. The viewer reads up to 600 recent events from a 12-hour window. Files live under `~/.garden-office/events/<project fingerprint>/` with at most 14 completed segments plus an active segment. Old hourly segments are pruned on later access to that project. If you stop using a project, clear its history explicitly. If set, `GARDEN_OFFICE_HOME` must refer to the same private absolute folder in the host and viewer environments.
 
 ## Disconnect and clear
+
+For a reviewed Claude Code or Codex removal, [preview an uninstall](HOOKS.md#remove-hooks). Removing hooks and clearing saved activity are separate choices.
 
 Remove only your Garden Office hook entries containing `observer/capture.mjs` or its Windows path equivalent from each host file you changed. Leave the other settings alone, reload the host, and verify the entries are gone before moving or deleting the checkout.
 

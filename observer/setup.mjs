@@ -6,25 +6,55 @@ import { checkIn } from '../lib/checkin.mjs'
 import { parseArgs } from 'node:util'
 import { clearUpdates } from './status.mjs'
 import { hookConfig, clearEvents } from './index.mjs'
+import { manage } from './install.mjs'
+import { maxFolders } from './project.mjs'
 
-const usage =
-  'node observer/setup.mjs --project <directory> (--host claude [--interrupt] | --host codex|copilot | --clear)'
+const usage = [
+  'node observer/setup.mjs --project <directory> (--host claude [--interrupt] | --host codex|copilot | --clear)',
+  'node observer/setup.mjs --host claude|codex --project <directory> (--install [--pin] | --uninstall)',
+  'node observer/setup.mjs --host claude|codex --user (--install --allow <absolute folder> [--allow ...] | --uninstall)',
+  'Install/uninstall preview a private diff. Add --apply <review token> only after reading it. See docs/HOOKS.md.',
+].join('\n')
 try {
-  const { values } = parseArgs({
+  const { values, tokens } = parseArgs({
+    tokens: true,
     options: {
       project: { type: 'string' },
       host: { type: 'string' },
       interrupt: { type: 'boolean' },
       clear: { type: 'boolean' },
+      install: { type: 'boolean' },
+      uninstall: { type: 'boolean' },
+      pin: { type: 'boolean' },
+      user: { type: 'boolean' },
+      allow: { type: 'string', multiple: true },
+      apply: { type: 'string' },
+      help: { type: 'boolean' },
     },
   })
+  const { user, project, allow = [], host, install, uninstall, interrupt, pin, clear, apply } = values
   if (
-    !values.project ||
-    Boolean(values.clear) === Boolean(values.host) ||
-    (values.interrupt && values.host !== 'claude')
+    tokens.filter((token) => token.name !== 'allow').length !==
+      Object.keys(values).filter((key) => key !== 'allow').length ||
+    (interrupt && host !== 'claude')
   )
-    throw new Error(usage)
-  if (values.clear) {
+    throw Error(usage)
+  if (values.help) console.log(usage)
+  else if (install || uninstall || user || pin || values.allow || apply !== undefined) {
+    if (
+      Boolean(install) === Boolean(uninstall) ||
+      clear ||
+      !['claude', 'codex'].includes(host) ||
+      (uninstall && (pin || interrupt || allow.length)) ||
+      (user
+        ? project !== undefined || (install && (!allow.length || allow.length > maxFolders))
+        : !project || allow.length) ||
+      (apply !== undefined && !/^[a-f0-9]{64}$/.test(apply))
+    )
+      throw Error(usage)
+    console.log(await manage(values))
+  } else if (!project || Boolean(clear) === Boolean(host)) throw Error(usage)
+  else if (clear) {
     const id = digest(await realpath(values.project))
     await Promise.all([
       clearEvents(values.project),
@@ -51,6 +81,12 @@ try {
     console.log(JSON.stringify(config, null, 2))
   }
 } catch (error) {
-  console.error(error.code ? usage : error.message)
+  console.error(
+    error.code?.startsWith('ERR_PARSE_ARGS')
+      ? usage
+      : error.code || error instanceof RangeError
+        ? 'Unable to access safe local paths. Review folder ownership, links and JSON settings. See docs/HOOKS.md.'
+        : error.message,
+  )
   process.exitCode = 1
 }

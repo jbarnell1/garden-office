@@ -16,17 +16,37 @@ export async function projectKey(path) {
 // Permit ordinary subdirectories, resolving symlinks first. A nested checkout
 // or linked worktree must use its own observer, even beneath a watched root.
 export async function inProject(project, cwd) {
-  if (typeof cwd !== 'string' || !isAbsolute(cwd)) return false
+  return isOpaque(project) && (await allowedProject([project], cwd)) === project
+}
+
+export const maxFolders = 64
+const prefix = 'allow-'
+export const allowScope = (keys) => prefix + [...keys].sort().join('-')
+export function scopeKeys(scope) {
+  if (
+    typeof scope !== 'string' ||
+    !scope.startsWith(prefix) ||
+    scope.length > prefix.length + 25 * maxFolders - 1
+  )
+    return
+  const keys = scope.slice(prefix.length).split('-')
+  if (keys.every((key, i) => isOpaque(key) && (!i || key > keys[i - 1]))) return keys
+}
+
+export async function allowedProject(keys, cwd) {
+  if (typeof cwd !== 'string' || !isAbsolute(cwd) || /^[\\/]{2}/.test(cwd)) return
   let dir = await realpath(cwd)
+  if (!(await lstat(dir)).isDirectory()) return
   while (true) {
-    if (key(dir) === project) return true
+    const id = key(dir)
+    if (keys.includes(id)) return id
     try {
       await lstat(join(dir, '.git'))
-      return false
+      return
     } catch (error) {
-      if (error.code !== 'ENOENT') return false
+      if (error.code !== 'ENOENT') return
     }
-    if (dirname(dir) === dir) return false
+    if (dirname(dir) === dir) return
     dir = dirname(dir)
   }
 }
