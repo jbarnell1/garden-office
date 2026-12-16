@@ -34,15 +34,16 @@ const local = {
 test('fictional profile is independent of local notes, events and commands', () => {
   const office = buildOffice('canopy')
   const p = office.floors[0].people[0]
-  const html = profile({ ...local, office, p, local: false, canReturn: true })
+  const html = profile({ ...local, office, p, local: false, returnGrant: 'opaque-ticket' })
   assert.match(html, /Fictional/)
   assert.match(html, /Sorting planting requests/)
   assert.match(html, /data-peer="2"/)
-  assert.doesNotMatch(html, /deskNotes|returnHost|Review the release|I will check|ago/)
+  assert.doesNotMatch(html, /deskNotes|data-return|Review the release|I will check|ago/)
 })
 
 test('a live profile uses observed signals, matching desk notes and a verified return path', () => {
-  const html = profile({ ...local, canReturn: true })
+  const html = profile({ ...local, returnGrant: 'opaque-ticket' })
+  assert.match(html, /data-return="opaque-ticket"/)
   assert.match(html, /Codex · Model unavailable/)
   assert.match(html, /Needs you/)
   assert.match(html, /1m ago/)
@@ -54,10 +55,10 @@ test('a live profile uses observed signals, matching desk notes and a verified r
   )
   assert.ok(html.includes('Reading') && html.indexOf('Testing') < html.indexOf('Reading'))
   assert.doesNotMatch(html, /Fictional|Previous occupant|Unrelated note|Session started|abbcc1/)
-  assert.doesNotMatch(profile(local), /returnHost/)
-  const offline = profile({ ...local, canReturn: true, disconnected: true })
+  assert.doesNotMatch(profile(local), /data-return/)
+  const offline = profile({ ...local, returnGrant: 'opaque-ticket', disconnected: true })
   assert.match(offline, /Feed unavailable/)
-  assert.doesNotMatch(offline, /returnHost/)
+  assert.doesNotMatch(offline, /data-return/)
 })
 
 test('links point only to explicit parent or child IDs across floors', () => {

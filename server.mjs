@@ -7,7 +7,7 @@ import { analyzeRepo, recommend, sampleSummary } from './lib/staffing.mjs'
 import { hookConfig, readEvents, clearEvents } from './observer/index.mjs'
 import { clearUpdates, publishUpdate, readUpdates } from './observer/status.mjs'
 import { digest, isOpaque } from './observer/events.mjs'
-import { returnSessions, selectSession } from './observer/return.mjs'
+import { terminalReturns } from './observer/return.mjs'
 
 import { workflowMemory } from './lib/workflow.mjs'
 import { checkIn } from './lib/checkin.mjs'
@@ -73,6 +73,11 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
   const memory = workflowMemory(local.id)
   const review = checkIn(local.id)
   const connections = worktrees(root, local.id, !!rehearsal)
+  const terminals = terminalReturns(async () => {
+    if (rehearsal) return []
+    const { events, worktrees } = await readActivity(connections, { targets: true })
+    return worktrees?.some((tree) => tree.missing) ? [] : events
+  })
   if (codex && (!explicit || rehearsal)) throw new RangeError('Codex requires an explicit local project.')
   const reader = codex && codexReader(codex, connections)
   if (reader) local.codex = true
@@ -233,17 +238,13 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
         )
       }
       if (file === 'api/return') {
-        if (req.method === 'GET') {
-          const { events } = await readActivity(connections, { targets: true })
-          return json({ sessions: await returnSessions(events) })
-        }
+        if (req.method === 'GET') return json(await terminals.list())
         if (req.method !== 'POST') return send(405, 'List or select a local pane.')
         if (!allows('return')) return send(403, 'Denied')
         const request = await jsonBody(req, 128)
-        if (!isOpaque(request?.session) || Object.keys(request).length !== 1)
+        if (!isOpaque(request?.session) || !isOpaque(request.grant) || Object.keys(request).length !== 2)
           return send(400, 'Invalid session')
-        const { events } = await readActivity(connections, { targets: true })
-        return json({ selected: await selectSession(events, request.session) })
+        return json({ selected: await terminals.select(request.session, request.grant) })
       }
       if (file === 'api/updates') {
         if (req.method === 'GET') return json(await readUpdates(root))

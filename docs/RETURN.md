@@ -2,6 +2,8 @@
 
 Follow the amber request cue, choose a worker in **History** or select a character to open a profile. When a linked destination is available you can select it from either place. A subagent leads back to its parent.
 
+Each button belongs to the terminal and launch observed when it appeared. If a terminal changes hands or a session finishes, the old button stops working. Use the original app when the office cannot confirm the destination.
+
 ## Windows Terminal
 
 1. Open a dedicated Windows Terminal window running PowerShell. In the Garden Office checkout, review and run `.\observer\window.ps1` with that window in front.
@@ -9,6 +11,8 @@ Follow the amber request cue, choose a worker in **History** or select a charact
 3. After a signal arrives, choose **Show terminal window** on the profile. Windows may decline the focus request. Switch to your terminal manually if so.
 
 This optional shortcut requires a supported main terminal window and local PowerShell script execution. It selects the whole window and cannot distinguish tabs or panes inside it. Use one window per session. Garden stores an opaque fingerprint of the process number, start time and window handle. While a link exists, the viewer checks numeric metadata of local terminal processes and rechecks the window before requesting focus. It reads no terminal text and sends no keys. A still-open window can outlive the agent, so check the conversation before typing.
+
+The shortcut needs a parent hook signal from the last five minutes. An older launch is fine while it continues reporting activity. After a quiet spell, switch manually until a fresh parent signal arrives. A helper event, model change or background listing cannot extend the shortcut.
 
 ## macOS and Linux with tmux
 
@@ -51,6 +55,10 @@ The integration targets recent tmux versions on macOS or Linux with the default 
 
 The hook creates a fingerprint from the tmux server process number, pane identifier, and the original shell's process number. The shell expands `$$` before `exec` replaces it. This lets the app match the pane's first process without checking the command it runs. Only the fingerprint is added to the private project event log. It expires with that event or disappears when you clear local history.
 
-When a binding exists, the viewer can ask the server which opaque project sessions are available. The local server queries numeric tmux metadata and repeats the check on click, including whether the tmux server existed at the time of the event. Selection uses the fresh numeric pane and window identifiers. The server never reads terminal text, forwards keystrokes, or starts a new tmux server. It accepts no link, socket, executable, or command from the browser. Selection changes the active view in tmux, so normal tmux focus hooks can run.
+The local server issues an opaque code for each available shortcut. It checks the code, the destination and the latest parent activity again on click. Codes stay in memory and expire when the viewer server exits. A new launch, different terminal or moved pane needs a new button.
+
+- If multiple active sessions claim the same destination, the shortcut is unavailable. A later parent event without a binding revokes the shortcut. After an observed session end, a fresh `SessionStart` is required before that conversation can claim a terminal again.
+- When tracking linked worktrees, a branch switch requires a fresh signal for the affected checkout. If a selected checkout goes missing, resolve it or disconnect it before using terminal shortcuts. The office needs to check for conflicting claims across every selected checkout.
+- For tmux, the server checks whether the tmux server existed at the time of the event. Selection uses the freshly verified numeric session, window and pane identifiers. Garden Office never reads terminal text, forwards keystrokes or starts a new tmux server. It accepts no link, socket, executable or command from the browser. Selection changes the active view in tmux, so normal tmux focus hooks can run.
 
 The [tmux manual](https://man.openbsd.org/tmux.1) describes pane identifiers, format fields, and the selection operations. The [tmux environment implementation](https://github.com/tmux/tmux/blob/master/environ.c) defines the server process field used for matching.

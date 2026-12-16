@@ -141,7 +141,7 @@ export function journalMarkup(book, tab, { reviewed, offline, icon, returnable, 
       .join('')
     const go =
       !offline && returnable.has(g.id)
-        ? `<button data-return="${esc(g.id)}">${icon('arrow-up-right', 14)} ${desktopReturn ? 'Show terminal' : 'Select pane'}</button>`
+        ? `<button data-return="${esc(returnable.get(g.id))}">${icon('arrow-up-right', 14)} ${desktopReturn ? 'Show terminal' : 'Select pane'}</button>`
         : ''
     return `<article class="thread ${g.needs ? 'attention' : ''}" data-entry="${esc(g.id)}">
       <div><b>${esc(owner)} · ${esc(headline)}</b>${time(g.at)}</div>

@@ -2,7 +2,8 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { digest, isOpaque } from './events.mjs'
+import { createHmac, randomBytes } from 'node:crypto'
+import { digest, fromDisk, isOpaque } from './events.mjs'
 
 const windowKey = /^[1-9]\d{0,9}:[1-9]\d{0,18}:[1-9]\d{0,15}$/
 const windowFingerprint = (key) => digest('window-v1', key)
@@ -48,16 +49,15 @@ async function tmux(args) {
 // These are numeric tmux fields only. Do not request titles, names, working
 // directories, content, command lines, or agent identifiers.
 const format =
-  '#{pid} #{pane_id} #{pane_pid} #{window_id} #{start_time} #{pane_dead} #{session_attached} #{window_linked}'
-const row = /^([1-9]\d{0,9}) (%\d{1,10}) ([1-9]\d{0,9}) (@\d{1,10}) (\d{1,11}) 0 1 0$/
+  '#{pid} #{pane_id} #{pane_pid} #{window_id} #{start_time} #{session_id} #{pane_dead} #{session_attached} #{window_linked}'
+const row =
+  /^([1-9]\d{0,9}) (%\d{1,10}) ([1-9]\d{0,9}) (@\d{1,10}) ([1-9]\d{0,10}) (\$\d{1,10}) ([01] \d+ [01])$/
 
-// Events arrive oldest first. A later parent event without a binding revokes
-// its old one. Only the most recent owner of a pane can select it.
 let cache,
   cachedAt = 0
-async function windows(args) {
+async function windows(args, fresh) {
   const list = args[0] === 'List'
-  if (list && cache && Date.now() - cachedAt < 12000) return cache
+  if (list && !fresh && cache && Date.now() - cachedAt < 12000) return cache
   const path = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
   const file = fileURLToPath(new URL('./window.ps1', import.meta.url))
   const result = await run(path, ['-NoProfile', '-NonInteractive', '-File', file, ...args], {
@@ -75,59 +75,131 @@ async function windows(args) {
 }
 const native = process.platform === 'win32' ? windows : tmux
 
-async function available(events, call, requested, desktop) {
-  const latest = new Map(),
-    owner = new Map()
+// A Windows terminal may outlive its CLI. Require a recent signal there.
+// In tmux we can also match the live first process of the dedicated pane.
+const windowLease = 5 * 60 * 1000
+
+function candidates(events, now, desktop) {
+  const latest = new Map()
+  const lastClaim = new Map()
   for (const event of events) {
-    if (event.agent || !isOpaque(event.session)) continue
-    latest.set(event.session, event)
-    if (isOpaque(event.returnTarget)) owner.set(event.returnTarget, event)
+    if (!fromDisk(event) || event.at > now) return new Map()
+    if (event.agent || event.type === 'model') continue
+    const { session, type, returnTarget: token } = event
+    const prior = latest.get(session)
+    if (prior && prior.event.at > event.at) return new Map()
+    // A delayed Stop, tool result or duplicated end cannot reopen a closed
+    // conversation or steal a window that has since changed hands.
+    if (prior?.event.type === 'end' && (type !== 'start' || event.at <= prior.event.at)) continue
+    const same =
+      prior &&
+      type !== 'start' &&
+      prior.event.returnTarget === token &&
+      prior.event.worktree === event.worktree &&
+      prior.event.branchChanged === event.branchChanged &&
+      (!desktop || event.at - prior.event.at <= windowLease)
+    const claim = { event, launch: same ? prior.launch : event.id }
+    latest.set(session, claim)
+    if (type !== 'end' && isOpaque(token)) lastClaim.set(token, claim)
   }
-  const candidates = new Map()
-  for (const [token, event] of owner) {
-    if (latest.get(event.session) !== event || (requested && requested !== event.session)) continue
-    if (event.type !== 'end' && !!event.windowReturn === desktop) candidates.set(token, event)
+  const owners = new Map()
+  for (const claim of latest.values()) {
+    const event = claim.event
+    const token = event.returnTarget
+    if (
+      !isOpaque(token) ||
+      event.type === 'end' ||
+      event.branchChanged ||
+      (event.windowReturn ?? false) !== desktop ||
+      (desktop && now - event.at > windowLease)
+    )
+      continue
+    // Competing owners are ambiguous. Never fall back to a previous owner
+    // just because the last owner closed or dropped its binding.
+    owners.set(token, owners.has(token) ? null : claim)
   }
+  for (const [token, owner] of owners) {
+    if (owner !== lastClaim.get(token)) owners.delete(token)
+  }
+  return owners
+}
+
+// Resolve only numeric local metadata. A partial response or duplicate
+// destination cannot be used as proof that the terminal is still there.
+async function resolveTargets(owners, call, desktop, fresh = false) {
   const targets = new Map()
-  if (!candidates.size) return targets
-  if (desktop) {
-    for (const key of (await call(['List'])).split(/\r?\n/)) {
-      if (!windowKey.test(key)) continue
-      const event = candidates.get(windowFingerprint(key))
-      if (event) targets.set(event.session, { key })
+  if (!owners.size) return targets
+  const output = await call(desktop ? ['List'] : ['list-panes', '-a', '-F', format], fresh)
+  const seen = new Set()
+  for (const line of output.split(/\r?\n/)) {
+    if (!line) continue
+    let token, target, started
+    if (desktop) {
+      if (!windowKey.test(line)) return new Map()
+      token = windowFingerprint(line)
+      // PowerShell supplies .NET ticks since 0001-01-01 UTC.
+      started = Number(BigInt(line.split(':')[1]) / 10000n) - 11644473600000
+      target = { key: line }
+    } else {
+      const match = row.exec(line)
+      if (!match) return new Map()
+      const [, server, pane, processId, window, start, session, flags] = match
+      token = fingerprint(server, pane, processId)
+      started = Number(start) * 1000
+      if (flags === '0 1 0') target = { pane, window: session + ':' + window, start }
     }
-    return targets
-  }
-  const lines = await call(['list-panes', '-a', '-F', format])
-  for (const line of lines.split('\n')) {
-    const match = row.exec(line)
-    if (!match) continue
-    const [, server, pane, processId, window, started] = match
-    const event = candidates.get(fingerprint(server, pane, processId))
-    if (event && Number(started) * 1000 <= event.at) targets.set(event.session, { pane, window })
+    const owner = owners.get(token)
+    if (!owner) continue
+    if (seen.has(token) || !target || started <= 0 || started > owner.event.at) targets.delete(token)
+    else targets.set(token, target)
+    seen.add(token)
   }
   return targets
 }
 
-export async function returnSessions(events, call = native, desktop = call === windows) {
-  try {
-    return [...(await available(events, call, undefined, desktop)).keys()]
-  } catch {
-    return []
+// Local to one viewer. A rendered button is valid only for its original
+// launch, checkout, native destination and process, even across polls.
+export function terminalReturns(read, { call = native, desktop = call === windows, clock = Date.now } = {}) {
+  const key = randomBytes(32)
+  const claims = async () => candidates(await read(), clock(), desktop)
+  function grantFor({ launch, event }, target) {
+    const proof = [launch, event.session, event.host, event.worktree, event.returnTarget, target]
+    return createHmac('sha256', key).update(JSON.stringify(proof)).digest('hex').slice(0, 24)
   }
-}
-
-export async function selectSession(events, session, call = native, desktop = call === windows) {
-  if (!isOpaque(session)) return false
-  try {
-    // Always look up the live pane again on click. The only variable argv
-    // values here are numeric identifiers in the fresh native response.
-    const target = (await available(events, call, session, desktop)).get(session)
-    if (!target) return false
-    if (desktop) return (await call(['Select', target.key])).trim() === 'selected'
-    await call(['select-pane', '-Z', '-t', target.pane, ';', 'select-window', '-t', target.window])
-    return true
-  } catch {
-    return false
+  async function list() {
+    const grants = {}
+    try {
+      const owners = await claims()
+      for (const [token, target] of await resolveTargets(owners, call, desktop)) {
+        const claim = owners.get(token)
+        grants[claim.event.session] = grantFor(claim, target)
+      }
+    } catch {
+      return { sessions: [] }
+    }
+    const sessions = Object.keys(grants)
+    return sessions.length ? { sessions, grants } : { sessions }
   }
+  async function select(session, grant) {
+    if (!isOpaque(session) || !isOpaque(grant)) return false
+    try {
+      const owners = await claims()
+      const claim = [...owners.values()].find(({ event }) => event.session === session)
+      if (!claim) return false
+      const token = claim.event.returnTarget
+      const target = (await resolveTargets(owners, call, desktop, true)).get(token)
+      if (!target || grantFor(claim, target) !== grant) return false
+      // A terminal lookup can take seconds. Catch a concurrent end, checkout
+      // change or revocation before issuing the native focus request.
+      const verified = (await claims()).get(token)
+      if (!verified || grantFor(verified, target) !== grant) return false
+      if (desktop) return (await call(['Select', target.key])).trim() === 'selected'
+      const { pane, window } = target
+      await call(['select-pane', '-Z', '-t', window + '.' + pane, ';', 'select-window', '-t', window])
+      return true
+    } catch {
+      return false
+    }
+  }
+  return { list, select }
 }

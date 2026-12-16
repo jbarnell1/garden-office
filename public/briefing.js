@@ -98,7 +98,7 @@ export function briefingMarkup(story, { office, offline, now, canTour, savedTour
         <span>${esc(row.label)}</span><small>${esc(meta)}</small></div>
       ${
         go
-          ? `<button data-return="${esc(target)}" title="Return to the original session">${windows ? 'Terminal' : 'Pane'} ${icon('arrow-up-right', 14)}</button>`
+          ? `<button data-return="${esc(returnable.get(target))}" title="Return to the original session">${windows ? 'Terminal' : 'Pane'} ${icon('arrow-up-right', 14)}</button>`
           : visit
             ? `<button data-visit="${esc(id)}" aria-label="Visit ${esc(subject(row))}">Visit ${icon('chevron-right', 14)}</button>`
             : ''

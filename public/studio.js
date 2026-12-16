@@ -197,7 +197,7 @@ function quietView(on, focus = true) {
 let overview = false,
   selectedId = null,
   flight = null,
-  returnable = new Set()
+  returnable = new Map()
 const controller = () => (overview && !decorEditor?.active ? engine.building : engine)
 function locate(id) {
   if (!id) return
@@ -352,7 +352,7 @@ function showContext() {
       desktopReturn: project.windows,
       canInspectGit: canInspectGit(p),
       codexSession: local && project.codex && chatKey(codexThread(desktop, p)),
-      canReturn: returnable.has(p.history?.at(-1)?.session),
+      returnGrant: returnable.get(p.history?.at(-1)?.session),
       stage: local && story?.stages.get(p.id),
       writable: !project.hosted && writableBoard(p),
       board,
@@ -422,16 +422,17 @@ function drawBuilding(dt) {
   })
   label('#percent', Math.round(result.zoom * 100) + '%')
 }
-async function returnHost(session = locate(selectedId)?.p.history?.at(-1)?.session) {
+async function returnHost(grant) {
+  const session = [...returnable].find(([, value]) => value === grant)?.[0]
   const id = selectedId
   const out = modal.open && $('#journalStatus') ? '#journalStatus' : '#returnStatus'
-  if (!local || !session || !returnable.has(session) || disconnected) return
+  if (!local || project.simulation || !session || disconnected) return
   let selected = false
   try {
     const res = await request('api/return', {
       method: 'POST',
       headers: { 'X-Garden': 'return', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session }),
+      body: JSON.stringify({ session, grant }),
     })
     selected = res.ok && (await res.json()).selected
   } catch {}
@@ -1059,9 +1060,9 @@ async function readActivity() {
     const history = feed.events
     const reviewChanged = feed.reviewed && (feed.reviewed.at > review.at || (!feed.reviewed.at && review.at))
     if (reviewChanged || (!history.length && !notes.length && feed.reviewed)) review = feed.reviewed
-    const nextReturn = new Set(links?.sessions ?? [])
+    const nextReturn = new Map(Object.entries(links?.grants ?? {}))
     const linkChange =
-      nextReturn.size !== returnable.size || [...nextReturn].some((id) => !returnable.has(id))
+      nextReturn.size !== returnable.size || [...nextReturn].some(([id, grant]) => returnable.get(id) !== grant)
     returnable = nextReturn
     if (local && !document.hidden) claude.tick()
     const visible = withClaude(history, claude.state.snapshot, worktrees)
@@ -1831,9 +1832,6 @@ function handleAction(id) {
               return { ...spot, portrait: engine.castPortraits[floor(spot.level).plan.looks[spot.index]] }
           },
         })
-      break
-    case 'returnHost':
-      returnHost()
       break
     case 'boardNotes':
       showBoardNotes()
