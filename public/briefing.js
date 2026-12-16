@@ -85,22 +85,33 @@ export function attentionRail(story, disconnected, morning, selectedId) {
 // No private note text in the folded rows or clipboard default.
 // The source timestamp stays visible even after a worker leaves.
 export function briefingMarkup(story, { office, offline, now, canTour, savedTour, returnable, windows }) {
-  const rowMarkup = (row) => {
+  const rowMarkup = (row, group) => {
     const id = row.personId
     const assigned = id && office.assigned[id]
     const target = row.parentId || id
     const visit = assigned && !offline
     const go = target && !offline && returnable.has(target)
+    const name = esc(subject(row))
+    const who = esc(
+      [subject(row), row.worktreeLabel, assigned && 'Desk ' + assigned].filter(Boolean).join(' · '),
+    )
+    const visitAttrs =
+      visit && `data-visit="${esc(id)}" data-brief-id="${esc(row.id)}" aria-label="Visit ${who}"`
+    const title =
+      group === 'needs' && !row.stale && go && visit
+        ? `<button class="brief-desk" ${visitAttrs}><strong>${name}</strong>${icon('chevron-right', 13)}</button>`
+        : `<strong>${name}</strong>`
+    const native = windows ? 'Terminal' : 'Pane'
     const meta = [row.worktreeLabel, row.source, timeText(row.at, now)].filter(Boolean).join(' · ')
     return `<li class="brief-line">
-      <label><input type="checkbox" value="${esc(row.id)}" aria-label="Include ${esc(subject(row))} in copy" ${row.stale ? '' : 'checked'}></label>
-      <div><strong>${esc(subject(row))}</strong>
+      <label><input type="checkbox" value="${esc(row.id)}" aria-label="Include ${who} in copy" ${row.stale ? '' : 'checked'}></label>
+      <div>${title}
         <span>${esc(row.label)}</span><small>${esc(meta)}</small></div>
       ${
         go
-          ? `<button data-return="${esc(returnable.get(target))}" title="Return to the original session">${windows ? 'Terminal' : 'Pane'} ${icon('arrow-up-right', 14)}</button>`
+          ? `<button data-return="${esc(returnable.get(target))}" data-brief-id="${esc(row.id)}" aria-label="${native} for ${who}" title="Return to the original session">${native} ${icon('arrow-up-right', 14)}</button>`
           : visit
-            ? `<button data-visit="${esc(id)}" aria-label="Visit ${esc(subject(row))}">Visit ${icon('chevron-right', 14)}</button>`
+            ? `<button ${visitAttrs}>Visit ${icon('chevron-right', 14)}</button>`
             : ''
       }
       </li>`
@@ -118,7 +129,7 @@ export function briefingMarkup(story, { office, offline, now, canTour, savedTour
         .map(
           ([key, title, image]) => `<details data-group="${key}" ${key === 'needs' ? 'open' : ''}>
       <summary>${icon(image)}<strong>${title}</strong><b>${story[key].length}</b>${icon('chevron-down', 15)}</summary>
-      <ol>${story[key].map(rowMarkup).join('')}</ol>
+      <ol>${story[key].map((row) => rowMarkup(row, key)).join('')}</ol>
     </details>`,
         )
         .join('') ||
@@ -137,6 +148,24 @@ export function briefingMarkup(story, { office, offline, now, canTour, savedTour
       <button class="secondary" data-copy>Copy selection</button>
     </div>
     </section>`
+}
+
+// Several helpers can share one parent terminal. Keep focus on the same
+// request, falling back to its desk if the original grant has expired.
+export function briefingFocus(controls, focused) {
+  if (!focused) return
+  const match = controls.find(
+    (el) =>
+      el.tagName === focused.tagName &&
+      (el.tagName === 'SUMMARY'
+        ? el.parentNode.dataset.group === focused.parentNode?.dataset?.group
+        : el.tagName === 'INPUT'
+          ? el.value === focused.value
+          : JSON.stringify(el.dataset) === JSON.stringify(focused.dataset)),
+  )
+  const request = focused.dataset.briefId
+  if (match || !request || !focused.dataset.return) return match
+  return controls.find((el) => el.dataset.visit && el.dataset.briefId === request)
 }
 
 export function showBriefing(sheet, story, options, refresh = false) {
@@ -173,15 +202,7 @@ export function showBriefing(sheet, story, options, refresh = false) {
     for (const d of panel.querySelectorAll('details')) d.open = open.has(d.dataset.group)
     for (const i of panel.querySelectorAll('.brief-line input')) i.checked = selected.get(i.value) ?? false
     box.hidden = !previewing || !preview
-    const match = [...panel.querySelectorAll('input, button, summary, textarea')].find(
-      (el) =>
-        el.tagName === focused.tagName &&
-        (el.tagName === 'SUMMARY'
-          ? el.parentNode.dataset.group === focused.parentNode?.dataset?.group
-          : el.tagName === 'INPUT'
-            ? el.value === focused.value
-            : JSON.stringify(el.dataset) === JSON.stringify(focused.dataset)),
-    )
+    const match = briefingFocus([...panel.querySelectorAll('input, button, summary, textarea')], focused)
     match?.focus({ preventScroll: true })
     panel.closest('dialog').scrollTop = scroll
   }

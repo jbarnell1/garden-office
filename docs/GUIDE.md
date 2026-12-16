@@ -161,6 +161,8 @@ Choose **Local sessions → Connect a host** in the atelier or **Classic office 
 
 Select an agent to see their host, available model information, recent activity, linked sessions and local desk notes. Amber windows mark sessions that may need you. The profile follows the session across desk changes and closes when that session leaves. Check the original host for current questions and approvals. You can [opt into terminal selection](RETURN.md) for a dedicated Windows Terminal window or tmux pane.
 
+In **Recent activity → Needs you**, choose **Visit** to see the desk. If a **Terminal** or **Pane** shortcut is available, the worker’s name opens the desk and the shortcut takes you back to the host. Helpers may share their lead’s terminal.
+
 ### See who's working together
 
 Go to **Connect a host → Worktrees & tickets** to bring selected [linked checkouts](CONNECT.md#one-office-for-linked-git-worktrees) into this building. Connect each host in its own checkout. Sessions remain independent. When two people share a checkout, their previews show the count. Their profiles link to other occupied desks. Seat numbers may repeat across worktrees. The current occupant keeps a contested desk across activity updates unless you pin another worker there. A physical desk can differ from the seat number on a local board. Character edits are saved separately for each linked checkout within this office, including when two workers both requested seat 2. Existing unscoped character settings stay with the checkout you opened. You may need to rename a previously customized linked worker once.

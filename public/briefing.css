@@ -248,6 +248,22 @@
   gap: 3px;
   background: #ffffffa6;
 }
+.brief-line .brief-desk {
+  max-width: 100%;
+  min-height: 26px;
+  padding: 0;
+  text-align: left;
+  background: transparent;
+  border-radius: 5px;
+}
+.brief-desk svg {
+  flex: none;
+}
+.brief-desk:hover strong,
+.brief-desk:focus-visible strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .brief-copy {
   margin-top: 16px;
 }
