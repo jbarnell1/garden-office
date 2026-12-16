@@ -23,10 +23,10 @@ function playerClock() {
     createDelay: node,
     createConvolver: node,
     createBiquadFilter: node,
-    createBuffer: (_, length, rate) => ({
-      getChannelData: () => new Float32Array(length),
-      duration: length / rate,
-    }),
+    createBuffer(_, length, rate) {
+      const pcm = new Float32Array(length)
+      return { getChannelData: () => pcm, duration: length / rate }
+    },
     createBufferSource() {
       return {
         ...node(),
@@ -52,6 +52,28 @@ function playerClock() {
   }
   return { player, starts, pending, finish, clock }
 }
+
+test('each opening phrase has a gentle but audible drum part before the shared fader', () => {
+  for (const region of Object.keys(records)) {
+    const { player, pending, clock } = playerClock()
+    let at = 0
+    let energy = 0
+    for (let i = 0; i < 16; i++) {
+      const { notes } = scoreBar(region, i)
+      at += player.schedule(region, i, at)
+      for (const { voice, level } of notes) {
+        const source = pending.shift()
+        if (!['drum', 'rim', 'brush', 'shaker'].includes(voice)) continue
+        for (const x of source.buffer.getChannelData(0)) energy += (x * level) ** 2 / source.playbackRate.value
+      }
+    }
+    // Per-stroke energy estimate. A change in the noise envelope can hide
+    // a brush even if its notes and velocity have stayed in the score.
+    const db = 10 * Math.log10(energy / (clock.sampleRate * at))
+    assert.ok(db > -53 && db < -43, region + ' percussion level ' + db)
+    player.stop()
+  }
+})
 
 test('a busy background renderer can deliver several seconds of endings together without losing the beat', () => {
   for (const region of Object.keys(records)) {

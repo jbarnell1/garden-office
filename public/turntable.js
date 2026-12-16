@@ -12,14 +12,17 @@ const voices = {
   nylon: { key: 57, attack: 0.026, decay: 1.94, pan: -0.13 },
   reed: { key: 60, attack: 0.072, decay: 0.94, pan: 0.14 },
   felt: { key: 60, attack: 0.046, decay: 1.13, pan: -0.12 },
-  brush: { key: 60, attack: 0.03, decay: 14, pan: 0.17 },
+  drum: { key: 60, attack: 0.003, decay: 10, pan: 0, hitLength: 0.58 },
+  brush: { key: 60, attack: 0.008, decay: 12, pan: -0.1, hitLength: 0.47 },
+  shaker: { key: 60, attack: 0.006, decay: 28, pan: 0.21, hitLength: 0.21 },
+  rim: { key: 60, attack: 0.002, decay: 34, pan: -0.13, hitLength: 0.2 },
   haze: { key: 60, attack: 0.6, decay: 0.39, pan: 0.02 },
 }
 
 function sample(ctx, voice) {
-  const { key, attack, decay } = voices[voice]
+  const { key, attack, decay, hitLength } = voices[voice]
   const rate = 24000
-  const buffer = ctx.createBuffer(1, rate * ({ brush: 0.38, nylon: 2.4, haze: 5.5 }[voice] ?? 4), rate)
+  const buffer = ctx.createBuffer(1, rate * (hitLength ?? { nylon: 2.4, haze: 5.5 }[voice] ?? 4), rate)
   const pcm = buffer.getChannelData(0)
   const angular = 2 * Math.PI * 440 * 2 ** ((key - 69) / 12)
   let seed = 31791,
@@ -31,11 +34,24 @@ function sample(ctx, voice) {
     const env =
       (1 - Math.exp(-time / attack)) * Math.exp(-time * decay) * Math.min(1, (pcm.length - 1 - i) / 600)
     let body
-    if (voice === 'brush') {
+    if (hitLength) {
       seed = Math.imul(48271, seed) >>> 0
-      smoothed += 0.58 * (seed / 2147483648 - 1 - smoothed)
-      low += 0.23 * (smoothed - low)
-      body = smoothed - low
+      const noise = seed / 2147483648 - 1
+      smoothed += 0.53 * (noise - smoothed)
+      low += 0.19 * (smoothed - low)
+      const tap = smoothed - low
+      const t = 2 * Math.PI * time
+      if (voice === 'drum') {
+        // Felt beater. Let the head settle in pitch, keeping enough of
+        // the upper modes for a pulse on small laptop speakers.
+        const phase = 86 * t + 11 * (1 - Math.exp(-time * 40))
+        body = Math.sin(phase) + 0.55 * Math.sin(phase * 2.07) + 0.24 * Math.sin(phase * 3.19)
+        body += 1.15 * tap * Math.exp(-time * 90)
+      } else if (voice === 'rim') {
+        body = Math.sin(526 * t) + 0.55 * Math.sin(1093 * t) + 0.46 * Math.sin(1637 * t) + 0.7 * tap
+      } else if (voice === 'brush') {
+        body = 1.8 * tap + (0.63 * Math.sin(202 * t) + 0.44 * Math.sin(351 * t)) * Math.exp(-time * 13)
+      } else body = 1.9 * tap - 0.4 * low
     } else if (voice === 'bass') {
       body = Math.sin(x) + 0.36 * Math.sin(2 * x) + 0.16 * Math.sin(3 * x) * Math.exp(-time * 2.4)
     } else if (voice === 'reed') {
@@ -88,6 +104,10 @@ export function recordPlayer(ctx, destination) {
   main.gain.value = 0
   main.connect(destination)
   room(ctx, main, destination)
+  // Share the fader and short room sound. Keep the beat out of the
+  // longer melodic echo so each quiet stroke has a clear beginning.
+  const melodic = ctx.createGain()
+  melodic.connect(main)
   const echo = ctx.createDelay(1)
   echo.delayTime.value = 0.345
   const tail = ctx.createGain()
@@ -97,7 +117,7 @@ export function recordPlayer(ctx, destination) {
   wall.frequency.value = 1420
   const pan = ctx.createStereoPanner()
   pan.pan.value = -0.27
-  main.connect(echo).connect(wall).connect(tail).connect(pan).connect(destination)
+  melodic.connect(echo).connect(wall).connect(tail).connect(pan).connect(main)
   tail.connect(echo)
   const active = new Set()
   let visible = true,
@@ -115,7 +135,7 @@ export function recordPlayer(ctx, destination) {
         bank.set(voice, sample(ctx, voice))
         const input = ctx.createStereoPanner()
         input.pan.value = voices[voice].pan
-        input.connect(main)
+        input.connect(voices[voice].hitLength ? main : melodic)
         inputs.set(voice, input)
       }
       const sound = ctx.createBufferSource()

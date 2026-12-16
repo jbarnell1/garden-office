@@ -23,7 +23,9 @@ test('each landscape has a distinct instrumental arrangement and a stable pulse'
     }
     assert.ok(voices.has('bass') && voices.has('haze'))
     assert.equal(voices.has('nylon'), region === 'socal')
-    assert.equal(voices.has('brush'), region !== 'atlantic')
+    assert.ok(voices.has('drum') && voices.has('shaker'))
+    assert.equal(voices.has('brush'), region !== 'socal')
+    assert.equal(voices.has('rim'), region !== 'cascadia')
     const phrases = Array.from({ length: songBars / 16 }, (_, i) =>
       JSON.stringify(
         Array.from({ length: 16 }, (_, j) =>

@@ -99,7 +99,12 @@ export function scoreBar(region, bar) {
     if (turn !== 2) add('bass', 2.61, root + 12, 1.04, 0.014)
     chord('reed', 0.03, 2.55, 0.024 * lift)
     chord('reed', 2.61, 1.35, 0.013, upper.slice(turn % 2, 3))
-    for (const t of [0, 1, 2, 3]) add('brush', t, 60, 0.42, t % 2 ? 0.0053 : 0.0032)
+    // Behind-the-beat brushes, with a lighter answering stroke.
+    add('drum', 0, 59, 0.56, 0.032)
+    add('drum', turn === 2 ? 2.56 : 2, 59, 0.5, 0.022)
+    add('brush', 1.024, 59, 0.42, 0.024)
+    add('brush', 3.029, 60, 0.42, 0.019)
+    for (const t of [0.55, 1.56, 2.55, 3.56]) add('shaker', t, 57, 0.22, 0.009 * lift)
     if (turn === 1 || turn === 3) add('felt', 1.62, upper[phase === 2 ? 1 : 2] + 12, 1.87, 0.011)
     if (turn === 3) add('felt', 3.1, upper[1] + 12, 1.59, 0.008)
   } else if (region === 'socal') {
@@ -109,11 +114,22 @@ export function scoreBar(region, bar) {
     chord('nylon', 0.04, 1.36, 0.023 * lift)
     chord('nylon', 1.52, 1.1, 0.017, upper.slice(0, 3))
     chord('nylon', turn === 3 ? 2.56 : 3.03, 0.95, 0.014, upper.slice(1))
-    for (let t = 0; t < 8; t++) add('brush', t / 2, 60, 0.25, t % 2 ? 0.006 : 0.003)
+    // A light syncopation between the muted guitar upstrokes.
+    add('drum', 0, 62, 0.48, 0.028)
+    add('drum', 2, 62, 0.46, 0.023)
+    add('rim', 1.014, 58, 0.2, 0.015)
+    add('rim', turn % 2 ? 3.012 : 2.545, 59, 0.2, 0.013)
+    for (const t of [0, 0.52, 1.52, 2, 2.52, 3.52])
+      add('shaker', t, Number.isInteger(t) ? 58 : 61, 0.24, Number.isInteger(t) ? 0.01 : 0.016 * lift)
     if (turn !== 0) add('reed', 0.52, upper[phase % 2 ? 1 : 2] + 12, 1.68, 0.013)
     if (turn === 2) add('reed', 2.5, upper[3], 1.4, 0.017)
   } else {
     add('bass', 0, root, 2.82, 0.042)
+    // One low beat and two soft replies to carry the rocking three.
+    add('drum', 0, 60, 0.53, 0.025)
+    add('brush', 1.017, 56, 0.4, 0.017)
+    add('rim', 2.016, 54, 0.24, 0.012)
+    if (turn % 2) add('shaker', 2.54, 56, 0.21, 0.008)
     chord('haze', 0, 3.66, 0.019 * lift, upper.slice(1))
     const line = [
       [0, 2, 1, 3],
