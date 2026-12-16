@@ -534,7 +534,10 @@ const chats = deskChat({
   },
   focus(id) {
     chatVisit = id
-    profileOnly = undefined
+    invitedVisit = profileOnly = undefined
+    pending = []
+    if (standup?.story) savedTour = standup
+    if (standup || liveReplay) resume()
     if (polling) polling.then(poll)
     else poll()
   },
@@ -1090,6 +1093,8 @@ function pump() {
   // A visit or a desk preview belongs to the viewer. Never take the
   // camera away mid-gesture to illustrate a queued background event.
   if (
+    chatVisit ||
+    (invitedVisit && locate(invitedVisit)) ||
     byWindow ||
     peek?.active ||
     quiet ||
@@ -1378,7 +1383,7 @@ async function readActivity() {
           if (changed || freed) sync()
           if (chatVisit && !modal.open) {
             const row = chats.lookup(chatVisit)
-            if (row?.state === 'closed') chatVisit = undefined
+            if (!row || row.state === 'closed') chatVisit = undefined
             else if (row && locate(row.session)) {
               chatVisit = undefined
               if (selectedId === row.session) updatePanel()
