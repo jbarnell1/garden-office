@@ -1,6 +1,6 @@
 // Only index the displayed text column. Opaque keys, button labels and
 // unrendered host fields never participate in matching.
-const normalize = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+export const normalize = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 export function chatMatches(text, query) {
   const words = normalize(query).match(/(?:worktree|desk|chat)\s+\d+\b|\S+/g) || []

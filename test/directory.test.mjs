@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildingDirectory, directoryRows, windowMarkup } from '../public/directory.js'
+import { buildingDirectory, directoryRows, windowMarkup, findDeskShortcut } from '../public/directory.js'
 import { morningOffice } from '../scripts/morning.mjs'
 import { buildOffice } from '../public/work.js'
 import { roster } from '../public/roster.js'
@@ -73,6 +73,45 @@ test('no fake checkout or attention when the feed drops or a worktree disappears
   assert.equal(missing.grouped, false)
   assert.equal(missing.lights, null)
   assert.match(directoryRows(missing), /June/)
+})
+
+test('desk search accepts accented names and local chat labels without printing private labels', () => {
+  const ctx = fixture()
+  const finn = ctx.office.floors[1].people.find((p) => p?.name === 'Finn')
+  ctx.chatLabel = (p) => (p.id === finn.id ? 'Café release' : undefined)
+  const options = { query: 'cafe RELEASE floor 2' }
+  const result = buildingDirectory(ctx, options)
+  assert.deepEqual(
+    result.matches.map((r) => r.label),
+    ['Finn'],
+  )
+  assert.doesNotMatch(directoryRows(result) + windowMarkup(result), /Café|release/)
+  assert.equal(buildingDirectory({ ...ctx, disconnected: true }, options).matches.length, 0)
+  assert.equal(buildingDirectory({ ...ctx, local: false }, options).matches.length, 0)
+  finn.parent = 'someone-else'
+  assert.equal(buildingDirectory(ctx, options).matches.length, 0)
+  delete finn.parent
+  finn.type = 'stale'
+  assert.equal(buildingDirectory(ctx, options).matches.length, 0)
+  finn.name = 'Renée'
+  assert.equal(buildingDirectory(ctx, { query: 'renee' }).matches[0].id, finn.id)
+})
+
+test('the desk shortcut leaves composition, native reader commands and modified keys alone', () => {
+  const key = { key: 'k', ctrlKey: true, metaKey: false }
+  assert.equal(findDeskShortcut(key), true)
+  assert.equal(findDeskShortcut({ ...key, ctrlKey: false, metaKey: true, key: 'K' }), true)
+  for (const other of [
+    { ctrlKey: false },
+    { key: 'j' },
+    { shiftKey: true },
+    { metaKey: true },
+    { altKey: true },
+    { isComposing: true },
+    { defaultPrevented: true },
+    { repeat: true },
+  ])
+    assert.equal(findDeskShortcut({ ...key, ...other }), false)
 })
 
 test('sample workers and untrusted display labels never open new connections or inject markup', () => {

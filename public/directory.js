@@ -1,6 +1,20 @@
+import { normalize } from './chat-search.js'
 import { activity, hosts } from './core.js'
 import { zoneNames } from './architect.js'
 import { esc, icon } from './studio-ui.js'
+
+// Leave text editing, the native reader shortcut and other modifiers alone.
+export function findDeskShortcut(event) {
+  return (
+    !event.defaultPrevented &&
+    !event.isComposing &&
+    !event.repeat &&
+    event.ctrlKey !== event.metaKey &&
+    !event.altKey &&
+    !event.shiftKey &&
+    event.key.toLowerCase() === 'k'
+  )
+}
 
 const two = (n) => String(n).padStart(2, '0')
 const label = (row) => (row.current ? 'Current worktree' : row.label)
@@ -8,7 +22,7 @@ const label = (row) => (row.current ? 'Current worktree' : row.label)
 // The facade has one bay per physical seat, including vacancies. Grouping or
 // searching can change the directory, never the order of the window hit targets.
 export function buildingDirectory(
-  { office, local, disconnected, worktrees = [] },
+  { office, local, disconnected, worktrees = [], chatLabel },
   { query = '', byTree = false, focus } = {},
 ) {
   const offline = local && disconnected
@@ -19,7 +33,7 @@ export function buildingDirectory(
   const floors = []
   const windows = []
   const occupied = []
-  const words = query.toLowerCase().match(/(?:floor|desk|worktree)\s+\d+\b|\S+/g) ?? []
+  const words = normalize(query).match(/(?:floor|desk|worktree)\s+\d+\b|\S+/g) ?? []
   for (const [level, { people, plan, base }] of office.floors.entries()) {
     const floor = { level, title: plan.name, desks: [] }
     floors.push(floor)
@@ -40,7 +54,11 @@ export function buildingDirectory(
       const tree = trees.get(p.worktree)
       const ticket = local && !offline && p.type !== 'stale' && p.ticket
       const fields = [p.name, p.role, state, ticket, tree?.title, hosts[p.host], p.model, plan.name]
-      const text = fields.filter(Boolean).join(' ').toLowerCase()
+      // A private local label can find its seated parent. Don't carry it
+      // onto the facade, into a helper result or over a dropped connection.
+      if (words.length && local && !offline && p.host === 'codex' && !p.parent && p.type !== 'stale')
+        fields.push(chatLabel?.(p))
+      const text = normalize(fields.filter(Boolean).join(' '))
       const row = {
         id: p.id,
         label: p.name,
@@ -143,16 +161,23 @@ export function createDirectory({ panel, windows, change, visit }) {
   const rows = panel.querySelector('.directoryRows')
   const hint = panel.querySelector('[role=status]')
   let context, model, focus, previous, tags
+  let finding = false
+  function find() {
+    finding = true
+    render()
+    search.focus()
+    search.select()
+  }
   function render(next = context) {
     context = next
     model = buildingDirectory(context, { query: search.value, byTree: order.value === 'trees', focus })
     focus = model.focus
-    tools.hidden = !model.filterable
+    tools.hidden = !finding && !model.filterable
     order.hidden = !model.available
     if (!model.available) order.value = 'floors'
     search.placeholder = model.available ? 'Find a desk' : 'Find a worker'
     const count = model.lights?.size
-    const message = model.offline
+    let message = model.offline
       ? 'Feed unavailable. Showing last known desks.'
       : focus
         ? count + ' lit ' + (count === 1 ? 'window' : 'windows') + ' · Select again to clear.'
@@ -161,6 +186,10 @@ export function createDirectory({ panel, windows, change, visit }) {
           : model.grouped
             ? 'Select a worktree to light its windows.'
             : 'Preview a desk to highlight its connections.'
+    if (finding && !model.offline && !focus && model.matches.length) {
+      const n = model.matches.length
+      message = (n === 1 ? '1 desk' : n + ' desks') + ' · ↓ Preview · Enter to visit'
+    }
     if (hint.textContent !== message) hint.textContent = message
     panel.querySelector('[data-act=connect]').hidden = !context.local || context.demo
     const list = directoryRows(model)
@@ -177,7 +206,8 @@ export function createDirectory({ panel, windows, change, visit }) {
         const next = [...owner.querySelectorAll('button:enabled')].find(
           (b) => b.dataset[target] === active.dataset[target],
         )
-        next?.focus({ preventScroll: true })
+        if (next) next.focus({ preventScroll: true })
+        else if (owner === rows && !tools.hidden) search.focus()
       }
     }
     change()
@@ -190,18 +220,33 @@ export function createDirectory({ panel, windows, change, visit }) {
     focus = undefined
     render()
   }
-  search.onkeydown = (e) => {
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      search.value = ''
-      focus = undefined
-      render()
-    } else if (e.key === 'Enter' && model.matches.length === 1 && !e.isComposing) {
-      e.preventDefault()
-      visit(model.matches[0].id)
+  panel.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+    if (e.target === search) {
+      if (e.key === 'Escape' && (search.value || focus)) {
+        e.preventDefault()
+        e.stopPropagation()
+        search.value = ''
+        focus = undefined
+        render()
+        return
+      }
+      if (e.key === 'Enter' && model.matches.length === 1) {
+        e.preventDefault()
+        visit(model.matches[0].id)
+        return
+      }
     }
-  }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    // Use the same buttons as a pointer visit. They already own the peek,
+    // focus restoration and exact worker id across a poll or a regrouping.
+    const targets = [...rows.querySelectorAll('.directoryDesk')]
+    if (!tools.hidden) targets.unshift(search)
+    const i = targets.indexOf(e.target)
+    if (i < 0) return
+    e.preventDefault()
+    targets[i + (e.key === 'ArrowDown' ? 1 : -1)]?.focus()
+  })
   rows.onclick = (e) => {
     const b = e.target.closest('[data-group]')
     if (!b || b.disabled) return
@@ -209,6 +254,7 @@ export function createDirectory({ panel, windows, change, visit }) {
     render()
   }
   function reset() {
+    finding = false
     search.value = ''
     order.value = 'floors'
     focus = undefined
@@ -216,7 +262,11 @@ export function createDirectory({ panel, windows, change, visit }) {
   }
   return {
     render,
+    find,
     reset,
+    leave() {
+      if (finding) reset()
+    },
     get lights() {
       return model?.lights
     },

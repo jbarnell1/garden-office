@@ -103,7 +103,11 @@ Only host signals with an explicit parent can make this connection. If your host
 
 In **Building**, switch **Floors** to **Worktrees** when you have linked checkouts. Select a worktree to light its windows across floors. Select it again to clear. The directory changes order while everyone keeps their desk. An amber request stays visible even outside the selected group.
 
-Search appears with linked checkouts or more than six workers. Try `garden-18` in the [morning demo](https://jbarnell1.github.io/garden-office/#morning), then try `floor 2 codex`. Press Enter to visit a single match or Escape to clear the search. You can also look up a physical desk with `desk 2`. Filtering runs in the browser.
+Press **Ctrl+K** (**⌘K** on Mac) from a floor or profile to search the whole building. Even a small office can use the shortcut. The search box appears automatically with linked checkouts or more than six workers.
+
+Try `garden-18` in the [morning demo](https://jbarnell1.github.io/garden-office/#morning). Press **↓** or **↑** to preview each match, then **Enter** to visit. A single match like `floor 2 codex` or `desk 2` lets you press **Enter** straight from the search box. **Escape** in the box clears your query. Press it again to go back.
+
+Filtering stays in this window. A [local Codex chat label](CODEX.md#save-a-local-chat-label) can find its seated worker. The office keeps the label off the windows and skips helpers for that lookup.
 
 ![Theo and Elias in the selected worktree, with Finn’s request visible upstairs](screenshots/worktrees.webp)
 

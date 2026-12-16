@@ -5,7 +5,7 @@ import { displayPrefs, localDay, motionEnabled } from './display.js'
 import { outfitPicker, bindOutfit } from './outfit-picker.js'
 import { bindProjects, readerShortcut } from './projects.js'
 import { floorCards } from './miniature.js'
-import { createDirectory } from './directory.js'
+import { createDirectory, findDeskShortcut } from './directory.js'
 import { showChanges } from './changes.js'
 import { chatKey } from './codex-link.js'
 import { codexLabel, codexThread, showCodex, prepareChat, refreshCodex } from './codex.js'
@@ -148,7 +148,7 @@ const directory = createDirectory({
   },
   visit: (id) => visitDesk(id, true),
 })
-let windowLight
+let windowLight, beforeFind
 let overview = false,
   selectedId = null,
   flight = null,
@@ -200,7 +200,12 @@ function enter(id, instant = false) {
 }
 function toggleBuilding() {
   if (overview) {
+    const prior = beforeFind
     changeFloor(level)
+    // Cancel a quick search into the same view, even if polling moved the
+    // worker to a different desk. Never follow a replacement occupant.
+    if (prior?.selectedId && locate(prior.selectedId)) visitDesk(prior.selectedId, true)
+    else if (prior && !prior.selectedId && prior.level === level && prior.roomKey === roomKey) prior.view()
     return
   }
   selectedId = null
@@ -253,7 +258,8 @@ function showContext() {
   $('#labels').hidden = overview
   $('#windows').hidden = $('#directory').hidden = !overview
   $('#building').setAttribute('aria-pressed', String(overview))
-  $('#building').title = overview ? 'Back to floor' : 'Whole building'
+  const shortcut = window.gardenDesktop?.platform === 'darwin' ? '⌘K' : 'Ctrl+K / ⌘K'
+  $('#building').title = (overview ? 'Back to floor' : 'Whole building') + ' · Find a desk (' + shortcut + ')'
   if (selected || overview) for (const node of $$('#stories,#observations,#gather')) node.hidden = true
   if (selected) {
     const { p, index, seat } = selected
@@ -289,7 +295,15 @@ function showContext() {
   $('#player').hidden = $('button[data-act=director]').hidden = true
   label('#floor', floorCount() + (floorCount() === 1 ? ' floor' : ' floors'))
   label('#studioName', 'Whole building')
-  directory.render({ office, local, disconnected, worktrees, demo: project.simulation })
+  directory.render({
+    office,
+    local,
+    disconnected,
+    worktrees,
+    demo: project.simulation,
+    chatLabel:
+      desktop && !desktop.unavailable && !desktop.loading ? (p) => codexThread(desktop, p)?.label : undefined,
+  })
 }
 function drawBuilding(dt) {
   if (!modal.open && options.motion) elapsed += dt
@@ -475,6 +489,10 @@ function sync(settings = config(), reset = false) {
 }
 function changeFloor(n, touring = false) {
   const exterior = overview
+  if (exterior) {
+    beforeFind = undefined
+    directory.leave()
+  }
   overview = false
   flight = null
   selectedId = null
@@ -912,6 +930,7 @@ async function readActivity() {
       if (loaded && !project.simulation) arrival = returnWindow()
     }
     if (scopeChanged) {
+      beforeFind = undefined
       directory.reset()
       if (modal.open && $('.codex-target,.codex-list,#changes,#connections,#notes[data-board]')) modal.close()
       presented.clear()
@@ -1040,6 +1059,7 @@ async function readActivity() {
   }
 }
 function source(useLocal) {
+  beforeFind = undefined
   directory.reset()
   if (standup?.story) savedTour = standup
   overview = false
@@ -2026,11 +2046,24 @@ function bind() {
     { passive: false },
   )
   document.addEventListener('keydown', (e) => {
-    if (modal.open) return
+    if (modal.open || e.defaultPrevented || e.isComposing) return
+    if (findDeskShortcut(e) && !standup && !liveReplay && !flight) {
+      if (e.target.isContentEditable || e.target.matches?.('input:not(#directory input),textarea,select'))
+        return
+      e.preventDefault()
+      if (!overview) {
+        beforeFind = { selectedId, level, roomKey, view: engine.saveView() }
+        toggleBuilding()
+      }
+      directory.find()
+      return
+    }
     if (e.key === 'Escape') {
       if (standup) resume()
-      else if (overview) toggleBuilding()
-      else dismiss()
+      else if (overview) {
+        toggleBuilding()
+        if (!selectedId) $('#building').focus({ preventScroll: true })
+      } else dismiss()
     }
     if (e.target !== canvas) return
     const angles = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }

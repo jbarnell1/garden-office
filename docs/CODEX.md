@@ -39,6 +39,10 @@ In **Codex chats**, type a worker’s name, your local label, a model or a ticke
 
 The filter uses the text shown in this directory. It stays in the open dialog and never searches Codex messages or chat titles. Worktree, task and ticket details appear when available. This list is a snapshot. Use **Refresh chats** for the latest signals. **Visit** checks that the current worker still matches that chat and checkout before moving the camera.
 
+From the office, use **Ctrl+K** (**⌘K** on Mac) to find a [seated worker](GUIDE.md#find-a-desk) by their local label. Use **Codex chats** for conversations without a desk.
+
+![In the morning demo, a search for GARDEN-18 previews Theo’s Codex session and the other worker sharing that checkout](screenshots/desk-search.webp)
+
 ## Save a local chat label
 
 Select the **heart** beside a chat or on a portrait. Give it a short label you’ll recognize, such as **Morning review**. The label moves that conversation above **At a desk** and **Recent chats** while the reader can still find it. Expand a group to see older entries. A numbered chat can move when the list changes. Your label stays with the original conversation, even if someone else takes the desk.

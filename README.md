@@ -30,7 +30,7 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 - **Find the person who needs you.** Pick an amber window to fly to that desk. The profile shows the host, model when available and recent activity. Choose **Edit character** to personalize a worker’s name, role and knitwear.
 - **Follow a handoff.** A second line under a name briefly shows who’s helping and on which floor. [Visit a helper](docs/GUIDE.md) from the lead’s profile or read their short history after they leave.
 - **Catch up across floors.** [Try a morning return](https://jbarnell1.github.io/garden-office/#morning). Visit the worker with an open approval or follow a short standup, one change at a time.
-- **Find a worktree.** Choose **Building → Worktrees** to light up everyone sharing a checkout across floors. Search by name, host or ticket to jump to a desk.
+- **Find a desk.** Press **Ctrl+K** (**⌘K** on Mac) and search by worker, ticket or local chat label. Use the arrow keys to preview matches. Choose **Building → Worktrees** to light up everyone sharing a checkout across floors.
 - **Compare local changes.** Open **Changes** on a profile to check Git status and see how many tracked paths overlap with another connected checkout. Filenames stay out of the viewer.
 - **Return to Codex.** The optional [Codex Desktop reader](docs/CODEX.md) matches recent chats to desks. Search by worker, ticket or local label to reopen the original conversation. In the [desktop app](docs/DESKTOP.md), choose **File → Codex reader** for one visit. Tap a heart to label a chat locally.
 - **Plan the team.** Choose 1–50 desks or get suggestions from local Git history and recent activity. Preview each floor in miniature, name the rooms and reserve a review desk.
