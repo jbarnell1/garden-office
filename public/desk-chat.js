@@ -1,3 +1,5 @@
+import { mountDelivery } from './delivery.js'
+import { reviewDesk } from './change-review.js'
 import { teamPlanner } from './team-planner.js'
 import { conversationName } from './roster.js'
 import { request } from './api.js'
@@ -6,6 +8,7 @@ import { conversationChooser, providerName } from './desk-choice.js'
 import { esc } from './studio-ui.js'
 
 const errors = {
+  staleReview: 'The tracked changes or revision changed. Refresh the patch before sending.',
   limited: 'Check the team plan. This assignment is paused, busy or out of turns.',
   changed: 'This conversation or folder changed. Review the current desk before trying again.',
   busy: 'This worker or desk is already busy. Check its current status.',
@@ -160,7 +163,12 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
   }
   function display(data) {
     const office = ctx()
-    panel.show({ ...data, name: office.name(data), folderLabel: office.folderLabel(data.tree) })
+    panel.show({
+      ...data,
+      git: office.git,
+      name: office.name(data),
+      folderLabel: office.folderLabel(data.tree),
+    })
   }
   function requireRow(id) {
     const row = lookup(id)
@@ -220,7 +228,44 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       }
     }
   }
+  function review(id) {
+    const row = requireRow(id)
+    const office = ctx()
+    if (!office.git) return
+    const binding = (action) => {
+      let turn
+      return {
+        async read() {
+          const result = await call({ action, id })
+          turn = result.turn
+          return result.review
+        },
+        send: ({ expected, text }) =>
+          perform({
+            action: 'send',
+            id,
+            text,
+            turn,
+            [action === 'review' ? 'expected' : 'delivery']: expected,
+          }),
+      }
+    }
+    const name = office.name(row)
+    const opening = reviewDesk({
+      sheet,
+      modal,
+      name,
+      folder: office.folderLabel(row.tree),
+      ...binding('review'),
+    })
+    const root = document.createElement('div')
+    modal.querySelector('#review-desk').append(root)
+    mountDelivery({ root, name, ...binding('delivery') })
+    return opening
+  }
   const panel = conversationPanel({
+    review,
+    departure: async (id) => (await call({ action: 'departure', id })).review,
     root,
     send,
     profile,

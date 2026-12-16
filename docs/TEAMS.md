@@ -11,6 +11,8 @@ Open **Conversations → Team planner**, or press **P** and select **Team planne
 3. Set total turns and wall time. Allow time for the lead to collect replies and request revisions. Review every folder and application before trusting them. **Start lead** authorizes the displayed assignment, including automatic handoffs between the listed providers.
 4. Select a worker in the team view to see the conversation. **Team** returns to the plan. A direct user message to a team member uses a turn. Answer provider questions and permission requests at their desk. A person can refuse an action, ask for a change or interrupt the current turn.
 
+**Check worktrees** appears when you have linked folders and a writing role. It reads Git status and open workers on request. Select a suggested desk and folder to separate parallel edits. Suggestions expire after a minute and respect your manual choices. Check the branch and starting revision before approving. A clean folder can still be on the wrong branch. A suggestion cannot reserve a checkout. Shared folders are listed on the approval screen. Use the [desk review](DELIVERY.md) for revisions and delivery.
+
 ## What gets shared
 
 The office sends the goal, optional context, roster, role and incoming task to each participating worker. A lead can ask one or more people to work in parallel. Helpers can ask peers. A reviewer gets requests only from the lead. The office collects the replies and returns them to the sender for another turn. A direct message from you can affect what that worker tells the team later. Keep sensitive information out of shared projects and conversations.

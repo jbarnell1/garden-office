@@ -152,6 +152,8 @@ The passing cloud, indoor shadows and window light share the same timing. The re
 
 ## Talk to your agents
 
+In a Git project, select the **branch icon** in a conversation to [review work at the desk](DELIVERY.md). Switch between staged and unstaged changes. Ask for a revision or a test, then inspect the result. Each commit, push or draft PR request needs a separate review.
+
 [Try a scripted desk conversation](https://jbarnell1.github.io/garden-office/#conversation) with Maya. Decline or allow the proposed calendar fix, ask “show the diff” and try “start over”.
 
 For your own work open a project, choose **New conversation**, review Claude Code or Codex and confirm the folder. The **+** beside the worker’s name opens another independent conversation in that folder. You can switch agents without stopping the first turn. Search by person, task, folder or provider in **Conversations**. The [conversation guide](CONVERSATIONS.md) covers attachments, permission requests, private links, interruption, forwarding and limits.

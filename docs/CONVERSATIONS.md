@@ -28,6 +28,10 @@ The first person keeps working. The office assigns an open desk and adds a floor
 
 **Shared files matter.** A new worker receives no earlier messages from Garden Office. Both workers can still see changes in the same folder, project instructions and anything their provider makes available. Prefer separate connected worktrees for parallel edits. To share a specific answer, use **Forward**, pick a ready worker, review or edit the text and choose **Send to desk**. This sends one message to that worker’s provider. Attachments and earlier turns stay behind. A local desk note is separate.
 
+## Check their work
+
+In a local Git project use the branch icon beside the message box to [review changes, request a correction or ask for one delivery step](DELIVERY.md). The ordinary composer keeps its draft and unsent files separate. You can try a fictional review in the public example after allowing the sample edit.
+
 ## Keep control
 
 - **Attach** up to four files per message. Drop or paste an image, or use **+** beside the message. PNG, JPEG, GIF and WebP have a 3 MiB limit each. UTF-8 text and source files have a 128 KiB limit each. Text files are included as named JSON data. Send a message of up to 16,000 characters with them. Provider limits may be lower.

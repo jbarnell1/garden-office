@@ -522,6 +522,8 @@ const chats = deskChat({
     available: driveAvailable(),
     trees: worktrees,
     folder: project.name,
+    workers: sessions,
+    git: project.git,
     cast: config().cast,
     occupied: office.occupied,
     capacity: office.capacity,
@@ -2959,6 +2961,8 @@ async function start() {
   if (project.hosted && request.demoConversation && pair[0]) {
     inspect(0)
     request.demoConversation({
+      sheet,
+      modal,
       root: $('#conversation'),
       profile: $('#profile'),
       name: labelAt(pair[0]),

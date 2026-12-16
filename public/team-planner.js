@@ -1,5 +1,6 @@
 import { chooseSeat, nextName, providerName } from './desk-choice.js'
 import { esc, icon } from './studio-ui.js'
+import { folderChoices, folderPanel } from './team-folders.js'
 
 // The local recommendation supplies the headcount and project specialties.
 // Goal matching only reorders or adds fixed specialties. Never turn user or
@@ -124,7 +125,7 @@ function briefSummary(data) {
     ${data.context ? `<b>Shared context</b><p>${esc(data.context)}</p>` : ''}</div>`
 }
 
-export function reviewTeam(data, locations) {
+export function reviewTeam(data, locations, warnings = []) {
   const { members, turns, minutes } = data
   if (
     !Array.isArray(locations) ||
@@ -133,12 +134,17 @@ export function reviewTeam(data, locations) {
   )
     throw Error('Could not verify every application and folder.')
   const groups = new Map()
+  const folders = new Map()
   locations.forEach(({ folder, binary }, i) => {
     const key = JSON.stringify([folder, binary, members[i].provider])
     if (!groups.has(key)) groups.set(key, { folder, binary, rows: [] })
     groups.get(key).rows.push({ ...members[i], role: assignment(members[i].role, i, members.length) })
+    if (!folders.has(folder)) folders.set(folder, [])
+    folders.get(folder).push(members[i].name)
   })
-  const shared = new Set(locations.map((l) => l.folder)).size < members.length
+  const shared = [...folders.values()]
+    .filter((names) => names.length > 1)
+    .map((names) => esc(new Intl.ListFormat('en').format(names)) + ' share a folder.')
   const count = members.length
   return `<h2 tabindex="-1">Review before starting</h2>
     ${briefSummary(data)}
@@ -153,7 +159,9 @@ export function reviewTeam(data, locations) {
       <small>Application</small><code>${esc(binary)}</code></div>`,
       )
       .join('')}
-    ${shared ? '<p class="tp-caution">People sharing a folder may edit the same files. Assign separate worktrees to avoid overlap.</p>' : ''}
+    ${shared.length ? '<p class="tp-caution">' + shared.join(' ') + ' Coordinate edits to the same files.</p>' : ''}
+    ${warnings.length ? '<small class="tp-caution">' + esc(warnings.join(' · ')) + '</small>' : ''}
+    ${folders.size > 1 ? '<small>Worktrees keep edits separate. Plan how to combine and review them. The office does not merge changes.</small>' : ''}
     <p>The lead starts first. ${count > 1 ? 'Other workers can start automatically. The goal and context are shared. Team messages and results can pass automatically between providers. ' : ''}Work may continue until the limits are reached or you stop it. Switching projects automatically pauses new sends. Active turns can finish.</p>
     <p>Each application uses your account and its own permissions. Project settings and hooks may run commands, change files and use your plan.</p>
     ${members.some((m) => m.provider === 'claude') ? '<small>Claude Code skips its usual folder trust dialog in this mode. Check the paths above.</small>' : ''}
@@ -181,21 +189,23 @@ const briefForm = () => `<form autocomplete="off" class="tp-goal">
 function rosterForm(draft, ctx, catalog) {
   const { members, minutes, turns, explanation } = draft
   const n = members.length
+  const folders = projectFolders(ctx)
   return `<form autocomplete="off" class="tp-roster">
     <h2 tabindex="-1">Meet the team</h2><small>${esc(explanation)} Open a desk to make changes.</small>
     ${n > 1 ? '<small>Split independent tasks for parallel work. Finish dependent changes in order, then ask the reviewer to check the combined result with fresh context.</small>' : ''}
+    ${folderPanel(members, ctx)}
     ${members
       .map(
-        ({ name, role, seat, provider }, i) => `<details class="tp-person">
-      <summary><span class="tp-seat">${seat}</span><span><strong>${esc(name)}</strong><small></small></span>${icon('chevron-down')}</summary>
+        ({ name, role, seat, provider, tree }, i) => `<details class="tp-person">
+      <summary><span class="tp-seat">${seat}</span><span><strong>${esc(name)}</strong><small></small></span>${folders.length > 1 ? '<span class="tp-tree"></span>' : ''}${icon('chevron-down')}</summary>
       <fieldset><legend>${rank(i, n)} · Desk ${seat}</legend>
         <label>Name<input name="nickname" value="${esc(name)}" maxlength="32" required></label>
         <label>Provider<select name="provider">${choices.map((p) => `<option value="${p}" ${p === provider ? 'selected' : ''} ${catalog.installed.includes(p) ? '' : 'disabled'}>${providerName(p)}</option>`).join('')}</select></label>
         <label>Role<textarea name="role" rows="2" maxlength="100" required>${esc(role)}</textarea></label>
-        <label>Folder<select name="tree">${projectFolders(ctx)
+        <label>Folder<select name="tree">${folders
           .map(
             (t) =>
-              `<option value="${esc(t.id ?? '')}" ${t.id === null ? 'selected' : ''}>${esc(t.label)}</option>`,
+              `<option value="${esc(t.id ?? '')}" ${t.id === tree ? 'selected' : ''}>${esc(t.label)}</option>`,
           )
           .join('')}</select></label>
       </fieldset></details>`,
@@ -258,8 +268,11 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch }) {
           summary.querySelector('strong').textContent =
             (nickname.value.trim() || 'Name') + ' · ' + providerName(provider.value)
           const label = role.value.trim()
+          const badge = summary.querySelector('.tp-tree')
+          const folder = tree.selectedOptions[0].textContent
+          if (badge) badge.textContent = folder
           summary.querySelector('small').textContent =
-            assignment(label, i, rows.length) + ' · ' + tree.selectedOptions[0].textContent
+            assignment(label, i, rows.length) + (badge ? '' : ' · ' + folder)
         }
         row.oninput()
       })
@@ -271,7 +284,17 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch }) {
         },
         true,
       )
+      const members = () =>
+        rows.map(({ elements: f }, i) => ({
+          seat: draft.members[i].seat,
+          name: f.nickname.value.trim(),
+          role: f.role.value.trim(),
+          tree: f.tree.value || null,
+          provider: f.provider.value,
+        }))
+      const folders = folderChoices({ form, ctx, active, catalog, hosts, members })
       form.querySelector('[data-back]').onclick = () => {
+        folders.clear()
         note.textContent = 'Suggesting again replaces your roster edits.'
         change(brief)
       }
@@ -285,13 +308,7 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch }) {
           context: request.context,
           minutes: form.elements.minutes.valueAsNumber,
           turns: form.elements.turns.valueAsNumber,
-          members: rows.map(({ elements: f }, i) => ({
-            seat: draft.members[i].seat,
-            name: f.nickname.value.trim(),
-            role: f.role.value.trim(),
-            tree: f.tree.value || null,
-            provider: f.provider.value,
-          })),
+          members: members(),
         }
         const problem = planProblem(data, ctx(), hosts)
         if (problem) {
@@ -305,7 +322,9 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch }) {
           if (!active() || !form.isConnected) return
           if (!preview.confirm) throw Error('The plan could not be verified.')
           message.textContent = ''
-          approve(form, data, preview)
+          const warnings = folders.warnings()
+          folders.clear()
+          approve(form, data, preview, warnings)
         } catch (err) {
           message.textContent = err.message
         } finally {
@@ -318,10 +337,10 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch }) {
       lock(brief, false)
     }
   }
-  function approve(form, data, preview) {
+  function approve(form, data, preview, warnings) {
     const page = document.createElement('section')
     page.className = 'tp-review'
-    page.innerHTML = reviewTeam(data, preview.locations)
+    page.innerHTML = reviewTeam(data, preview.locations, warnings)
     root.append(page)
     const trust = page.querySelector('[data-trust]')
     const start = page.querySelector('[data-start]')

@@ -1,5 +1,7 @@
 import { conversationPanel } from '../public/conversation.js'
 
+import { reviewDesk } from '../public/change-review.js'
+
 const before = 'a.start === b.start'
 const after = 'a.start < b.end && b.start < a.end'
 const prompt = {
@@ -29,7 +31,32 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
     ended = false,
     applied = false
   function paint() {
-    if (!ended) show({ ...session, messages: [...session.messages] })
+    if (!ended)
+      show({ ...session, git: applied && session.state === 'idle', messages: [...session.messages] })
+  }
+  function review() {
+    if (ended || !applied || session.state !== 'idle') return { status: 'unavailable' }
+    return {
+      status: 'ok',
+      tree: null,
+      branch: 'example/window-seat',
+      head: 'abcd'.repeat(10),
+      digest: 'abcd'.repeat(6),
+      counts: { staged: 0, unstaged: 1, both: 0, untracked: 0, conflicts: 0 },
+      staged: '',
+      unstaged: [
+        'diff --git a/reservations.js b/reservations.js',
+        '--- a/reservations.js',
+        '+++ b/reservations.js',
+        '@@ -1,3 +1,3 @@',
+        ' function overlaps(a, b) {',
+        '-  return ' + before,
+        '+  return ' + after,
+        ' }',
+        '',
+      ].join('\n'),
+      turn: session.turn,
+    }
   }
   function stream(text, decision = false) {
     clearTimeout(timer)
@@ -71,7 +98,10 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
         turn('tool', 'Edited · reservations.js'),
         turn('tool', 'Checked · 3 sample bookings'),
       )
-      stream('All three checks pass. Marmalade keeps her morning nap, and the seat is yours at 10. ' + tip)
+      stream(
+        'All three checks pass. Marmalade keeps her morning nap, and the seat is yours at 10. Open the branch icon below to review the change. ' +
+          tip,
+      )
     } else {
       session.messages.push(turn('note', 'Declined · Sample left unchanged'))
       stream('I left the calendar alone. You can still inspect the proposed fix. ' + tip)
@@ -83,7 +113,15 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
     if (/^(?:start over|reset|replay)[.!]?$/i.test(text.trim())) return start()
     session.messages = session.messages.slice(-6)
     session.messages.push(turn('user', text))
-    if (/\b(diff|show|code|fix|change|patch)\b/i.test(text))
+    if (/^Propose a delivery plan/m.test(text))
+      return stream(
+        'First, test the edges of the nap. Then review the calendar change. This fictional project stays in your browser.',
+      )
+    if (/^Please make this revision/m.test(text))
+      return stream(
+        'I can only demonstrate the window seat correction here. Try “tests” to check the boundaries.',
+      )
+    if (!/^Please test the changes/m.test(text) && /\b(diff|show|code|fix|change|patch)\b/i.test(text))
       return stream(
         (applied ? 'Here’s the sample change.' : 'Here’s the proposed change.') +
           '\n~~~diff\n- ' +
@@ -113,17 +151,40 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
     session.messages = []
     session.prompts = []
   }
-  return { start, respond, interrupt, send, clear }
+  return { start, respond, interrupt, send, clear, review }
 }
 
 // The hosted studio has no live desk connections. Borrow the same aside
 // slot for this one visit, keeping the normal panel and its listeners intact.
-export function demoConversation({ root, profile, name, dismiss, motion }) {
+export function demoConversation({ root, profile, name, dismiss, motion, sheet, modal }) {
   const stage = root.cloneNode(false)
   const worker = profile.dataset.session
   root.replaceWith(stage)
   const sample = conversationSample({ name, motion, show: (session) => panel.show(session) })
-  const panel = conversationPanel({ root: stage, ...sample, dismiss: leave, stop: leave })
+  function review(id) {
+    let turn
+    return reviewDesk({
+      sheet,
+      modal,
+      name,
+      demo: true,
+      folder: 'Fictional project · Window seat',
+      read: async () => {
+        const data = sample.review()
+        turn = data.turn
+        return data
+      },
+      send: async ({ expected, text }) => {
+        const current = sample.review()
+        if (current.status !== 'ok' || current.turn !== turn || current.digest !== expected)
+          return { status: 'changed' }
+        modal.close()
+        sample.send(id, text, [], turn)
+        return { status: 'ok' }
+      },
+    })
+  }
+  const panel = conversationPanel({ root: stage, ...sample, review, dismiss: leave, stop: leave })
   const selection = new MutationObserver(() => {
     if (profile.hidden || profile.dataset.session !== worker) clear()
   })
@@ -132,6 +193,7 @@ export function demoConversation({ root, profile, name, dismiss, motion }) {
     selection.disconnect()
     window.removeEventListener('pagehide', clear)
     window.removeEventListener('hashchange', clear)
+    if (modal.open && modal.querySelector('#review-desk')) modal.close()
     sample.clear()
     panel.clear()
     stage.replaceWith(root)

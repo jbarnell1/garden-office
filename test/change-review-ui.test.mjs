@@ -1,0 +1,155 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { followUp, patchLines, patchText, reviewDraft, reviewStatus } from '../public/change-review.js'
+
+const patch = {
+  status: 'ok',
+  tree: null,
+  head: 'a'.repeat(40),
+  digest: 'b'.repeat(24),
+  branch: 'test/branch',
+  staged:
+    'diff --git a/walk b/walk\nindex aa..bb 100644\n--- a/walk\n+++ b/walk\n@@ -3,2 +3,3 @@ guide\n context\n-old\n+new\n+note\n',
+  unstaged: 'diff --git a/readme b/readme\n--- a/readme\n+++ b/readme\n@@ -0,0 +1 @@\n+Hello\n',
+}
+const changed = { ...patch, digest: 'c'.repeat(24) }
+
+test('show file headers separately and count only unified hunk changes', () => {
+  const { rows, added, removed } = patchLines(patch.staged)
+  assert.equal(added, 2)
+  assert.equal(removed, 1)
+  assert.deepEqual(
+    rows.slice(0, 5).map((r) => r.kind),
+    ['file', 'meta', 'meta', 'meta', 'hunk'],
+  )
+  assert.deepEqual(rows.slice(5), [
+    { kind: 'context', text: ' context', before: 3, after: 3 },
+    { kind: 'remove', text: '-old', before: 4 },
+    { kind: 'add', text: '+new', after: 4 },
+    { kind: 'add', text: '+note', after: 5 },
+  ])
+  assert.deepEqual(patchLines(''), { rows: [], added: 0, removed: 0 })
+})
+
+test('line numbers reset for additions, removals and a new file, including header-like code and EOF notices', () => {
+  const data =
+    '@@ -9 +9,0 @@\n--- data\n\\ No newline at end of file\n@@ -40,0 +41,2 @@\n+++ data\n+line\n' +
+    patch.unstaged
+  const { rows, added, removed } = patchLines(data)
+  assert.equal(added, 3)
+  assert.equal(removed, 1)
+  assert.deepEqual(
+    rows.filter((r) => r.kind === 'add').map((r) => r.after),
+    [41, 42, 1],
+  )
+  assert.equal(rows[1].before, 9)
+  assert.equal(rows[2].kind, 'meta')
+})
+
+test('literal patch content is data and invisible controls are visible in both previews and editable text', () => {
+  const staged = '@@ -0,0 +1 @@\r\n+<img src=x>\u202e\u001b\u0000\r\n'
+  const line = patchLines(staged).rows[1].text
+  assert.equal(line, '+<img src=x>⟦U+202E⟧⟦U+001B⟧⟦U+0000⟧')
+  assert.ok(patchText({ ...patch, staged }).includes(line))
+})
+
+test('only a bounded, identified, tracked snapshot can enable follow-up', () => {
+  assert.equal(reviewStatus(patch), 'ok')
+  assert.equal(reviewStatus({ ...patch, head: '1'.repeat(64), staged: '' }), 'ok')
+  for (const invalid of [
+    {},
+    null,
+    { ...patch, head: 'main' },
+    { ...patch, digest: undefined },
+    { ...patch, tree: 'folder' },
+    { ...patch, staged: undefined },
+    { ...patch, staged: '', unstaged: '' },
+    { ...patch, unstaged: 'x'.repeat(12001) },
+  ]) {
+    assert.equal(reviewStatus(invalid), 'unavailable')
+    assert.throws(() => patchText(invalid))
+  }
+  const draft = reviewDraft()
+  for (const status of ['empty', 'conflicts', 'tooLarge', 'unsupported', 'unavailable', 'changed']) {
+    draft.accept(patch, '')
+    assert.equal(draft.accept({ ...patch, status }, 'Keep me.'), status)
+    assert.equal(draft.submission('Keep me.'), undefined)
+    assert.equal(draft.preset('tests', 'Keep me.'), 'Keep me.')
+    assert.equal(draft.togglePatch('Keep me.'), 'Keep me.')
+  }
+})
+
+test('presets use a full HEAD, require specific revision text and never publish or include the patch by default', () => {
+  const draft = reviewDraft()
+  draft.accept(patch, '')
+  for (const kind of ['tests', 'delivery', 'revision']) {
+    const text = draft.preset(kind, '')
+    assert.equal(text, followUp(kind, patch.head))
+    assert.ok(text.includes(patch.head))
+    assert.match(text, /Do not commit, push or publish/)
+    assert.doesNotMatch(text, /diff --git|test\/branch|readme|\+new/)
+    if (kind === 'revision') {
+      assert.equal(draft.submission(text), undefined)
+      assert.equal(draft.submission(text.replace(/\[.*?\]/, '')), undefined)
+      const edited = text.replace(/\[.*?\]/, 'Keep existing reservations intact.')
+      assert.equal(draft.preset('tests', edited), edited)
+      assert.deepEqual(draft.submission(edited), { expected: patch.digest, text: edited })
+    } else assert.deepEqual(draft.submission(text), { expected: patch.digest, text })
+  }
+})
+
+test('only explicit patch insertion can add a diff, edited text is authoritative and UTF-16 limits are enforced', () => {
+  const draft = reviewDraft()
+  draft.accept(patch, '')
+  assert.equal(draft.submission(draft.togglePatch('')), undefined)
+  const body = 'Check this.\n'
+  assert.deepEqual(draft.submission(body), { expected: patch.digest, text: body })
+  const inserted = draft.togglePatch(body)
+  assert.ok(inserted.includes(patch.staged) && inserted.includes(patch.unstaged))
+  const revised = inserted.replace('+note', '+redacted')
+  assert.equal(draft.inspect(revised).edited, true)
+  assert.equal(draft.togglePatch(revised), revised)
+  assert.deepEqual(draft.submission(revised), { expected: patch.digest, text: revised })
+  assert.equal(draft.togglePatch(inserted), body)
+  const max = '🌿'.repeat(8000)
+  assert.equal(draft.inspect(max).canSend, true)
+  for (const bad of ['', '  ', 'bad\u202e', max + 'x', draft.togglePatch(max)])
+    assert.equal(draft.submission(bad), undefined)
+})
+
+test('the same revision preserves send eligibility, but changed content needs explicit review and a fresh patch', () => {
+  const draft = reviewDraft()
+  const body = 'Please check.'
+  draft.accept(patch, '')
+  const full = draft.togglePatch(body)
+  draft.accept(patch, full)
+  assert.equal(draft.inspect(full).needsCheck, false)
+  draft.accept(changed, full)
+  assert.equal(draft.inspect(full).needsCheck, true)
+  assert.equal(draft.submission(body), undefined)
+  draft.confirm(true)
+  assert.equal(draft.submission(full), undefined)
+  assert.equal(draft.togglePatch(full), body)
+  draft.confirm(false)
+  assert.equal(draft.submission(body), undefined)
+  draft.confirm(true)
+  assert.deepEqual(draft.submission(body), { expected: changed.digest, text: body })
+  draft.submitted()
+  assert.equal(draft.submission(body), undefined)
+})
+
+test('old generated HEAD references and a different checkout remain blocked even after acknowledgement', () => {
+  const draft = reviewDraft()
+  draft.accept(patch, '')
+  const old = draft.preset('delivery', '')
+  const next = { ...changed, head: 'd'.repeat(40) }
+  draft.accept(next, old)
+  draft.confirm(true)
+  assert.equal(draft.submission(old), undefined)
+  const current = draft.preset('delivery', old)
+  assert.ok(current.includes(next.head))
+  assert.equal(draft.submission(current).text, current)
+  assert.equal(draft.accept({ ...next, tree: 'd'.repeat(24) }, current), 'changed')
+  draft.confirm(true)
+  assert.equal(draft.submission(current), undefined)
+})

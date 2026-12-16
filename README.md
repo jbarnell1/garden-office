@@ -23,6 +23,8 @@
 
 Pick an empty desk, choose Claude Code or Codex and start a conversation. While one worker fixes a bug, open a second conversation in the same folder to ask for a review. Switch between their desks, answer a permission request, or forward one reply after checking what you want to share.
 
+Select the branch icon to [review a change at the desk](docs/DELIVERY.md). Ask for a correction or tests, then review the result before requesting a commit, push or draft pull request. Try the sample review after allowing Maya’s calendar edit in the demo.
+
 **[Desk conversations](docs/CONVERSATIONS.md) are experimental.** They use the native tools on your computer, with their existing accounts and policies. Keep the launch address private. The [public demo](https://jbarnell1.github.io/garden-office/#conversation) is fictional and needs no account.
 
 Prefer to watch existing sessions? Optional hooks show activity from Claude Code, Codex and the Copilot preview. [Claude background invitations](docs/INVITE.md) are available separately. For a larger job, try the experimental [team planner](docs/TEAMS.md). The [product plan](PLAN.md) tracks what has been verified.

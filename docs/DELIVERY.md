@@ -1,0 +1,42 @@
+# Review work from a desk
+
+Open the [window-seat demo](https://jbarnell1.github.io/garden-office/#conversation), allow the sample edit and select the branch icon by the message box. Expand **Follow up with Maya**, choose **Ask for tests** and send. Only the fictional booking example runs on Pages.
+
+## Check a real change
+
+1. Open an [office conversation](CONVERSATIONS.md) in a trusted local Git checkout. Select **Review tracked changes** beside the attachment button.
+2. Check the folder, branch and full HEAD. Switch between **Staged** and **Unstaged**. The patch includes everyone's tracked changes to this checkout. Expand a file heading to inspect Git's header.
+3. Expand **Follow up**. Describe a revision, ask for tests or request a delivery plan. Edit the text before sending. Only the visible message goes to this worker. **Insert patch text** is optional and can include private code. Files waiting in the regular composer stay there.
+4. Read the response at the desk. Review again after edits. Ask for the failing check, the fix and the result of rerunning that check. Review the actual evidence before shipping.
+
+![Fictional calendar change with staged and unstaged views, an optional follow-up and delivery choices](screenshots/review.png)
+
+The server rechecks the checkout, turn, revision and tracked patch before sending. If a check fails, refresh, inspect the latest change and confirm the draft again. This does not lock the files. An edit can race a send. If delivery is uncertain, check the conversation before trying again.
+
+The local preview supports up to 100 tracked paths and 12,000 UTF-16 code units across both patches. It excludes untracked contents, submodule changes and pointers. A partial clone, a tracked filter, a conflict, an oversized or binary change, unsupported text or a missing commit can make a preview unavailable. A missing preview says nothing about whether work remains.
+
+## Request one delivery step
+
+**Check commit or publishing options** makes a fresh local read. Review the patch, destination and exact request each time. These buttons send a message to the current agent under its normal provider permissions. A configured provider can act immediately. A submission receipt confirms the request only. Check the result at the desk before taking another step.
+
+- **Local commit** requires a named branch other than main or master and a fully staged change. Ask the worker to stage only the intended files first. The request includes the current HEAD and a SHA-256 fingerprint of the staged entries. Hooks can run. No push is requested.
+- **Push one commit** needs a clean feature branch, one ordinary commit directly above the locally recorded origin default branch, and one unambiguous GitHub.com origin. The recorded feature branch must be absent or at that parent. Check the target and type the exact `owner/repository:branch`. A push can expose code and start workflows.
+- **Draft pull request** is a separate decision once the local remote-tracking feature branch matches HEAD. Verify the destination and base again. Check for an existing PR first. No merge is requested.
+
+The office reads local Git data without fetching. Publishing requests instruct the agent to verify the live destination and stop on a mismatch. The office cannot enforce provider behavior or guarantee a remote is unchanged. Protected branches, hooks, account permissions and organizational policies still apply. The guided flow excludes detached heads, ambiguous remotes, unsupported refs, submodules and multi-commit publication. An ordinary message has no delivery checks.
+
+## Leave work intact
+
+Choose **End** to see tracked and untracked counts and, when available, commits ahead of the local upstream ref. This comparison can be stale. Zero ahead is no guarantee of publication. Cancel and return to the office to keep working, or switch projects on desktop to keep a visit open in memory. Confirming End clears this conversation's draft and staged message attachments. The office leaves Git files, branches and commits in place. It does not delete a worktree.
+
+## Reproduce the checks
+
+The tests use simulated workers and temporary Git repositories. Browser checks require Playwright and Chromium. Use `--channel msedge` for Edge.
+
+```sh
+node --test test/change-review.test.mjs test/change-review-ui.test.mjs test/delivery-ui.test.mjs test/revision-workflow.test.mjs
+node scripts/check-desk-review.mjs --delivery
+node scripts/check-sample.mjs
+```
+
+A test reproduces an overlap, exercises a failing assertion before the revision and verifies the corrected change. The fixture creates one local commit. Browser tests use local tracking references to simulate a push and a draft PR. No external test repository or provider account is required.

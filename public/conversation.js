@@ -10,6 +10,16 @@ import {
   hasUnclaimedFiles,
 } from './conversation-drafts.js'
 
+export function departureNote(snapshot) {
+  if (snapshot?.status !== 'ok') return 'Couldn’t verify remaining work. The checkout stays in place.'
+  const { counts, ahead } = snapshot
+  const edits = counts.staged + counts.unstaged + counts.both + counts.conflicts
+  const commits = Number.isSafeInteger(ahead)
+    ? `${ahead} ahead of the local upstream ref`
+    : 'Upstream comparison unavailable'
+  return `${edits} tracked path${edits === 1 ? '' : 's'} · ${counts.untracked} untracked · ${commits}. Files and commits stay here.`
+}
+
 const states = {
   starting: 'Starting',
   working: 'Working',
@@ -107,6 +117,7 @@ function layout(uploads, newConversation, switchConversation, profile) {
       <textarea rows="1" aria-label="Message" title="Shift + Enter for a new line" enterkeyhint="send" autocomplete="off" spellcheck="false"></textarea>
       <div class="cv-bar">
         ${uploads ? `${control('attach', 'Attach image, text or code', 'plus')}<input type="file" hidden multiple>` : ''}
+        <button type="button" data-chat="review" aria-label="Review tracked changes" title="Review tracked changes" hidden>${icon('git-branch', 16)}</button>
         <small class="cv-help"></small>
         <small class="cv-usage" hidden></small>
         <button type="button" data-chat="interrupt" hidden>${icon('circle-pause', 16)} Interrupt</button>
@@ -141,6 +152,8 @@ export function conversationPanel({
   newConversation,
   switchConversation,
   team,
+  departure,
+  review,
   profile,
 }) {
   let view
@@ -260,7 +273,7 @@ export function conversationPanel({
     const remove = confirm === 'discard'
     const title = end ? 'End session' : remove ? 'Discard unsent files' : 'Interrupt this turn'
     const note = end
-      ? 'Ends the session and clears its conversation and draft.'
+      ? 'Ends this session and clears its draft. Go back to the office to leave it running.'
       : remove
         ? 'Removes all pending attachments for this session, including those in other tabs. Your draft text and original files stay intact.'
         : 'The session stays open. Changes already made may remain.'
@@ -269,6 +282,17 @@ export function conversationPanel({
       <div class="cv-options"><button type="button" data-cancel>Cancel</button>
         <button type="button" class="cv-danger">${end ? 'End session' : remove ? 'Discard files' : 'Interrupt'}</button></div></div>`
     action.querySelector('[data-cancel]').onclick = () => confirmAction(v, null)
+    if (end && departure && v.session.git) {
+      const info = document.createElement('p')
+      info.setAttribute('role', 'status')
+      info.textContent = 'Checking local changes and commits…'
+      action.querySelector('p').after(info)
+      departure(record.id)
+        .catch(() => null)
+        .then((snapshot) => {
+          if (info.isConnected) info.textContent = departureNote(snapshot)
+        })
+    }
     action.querySelector('.cv-danger').onclick = () => {
       if (view !== v || v.confirm !== confirm) return
       if (remove) {
@@ -497,6 +521,8 @@ export function conversationPanel({
     button('back').onclick = () => closePanel(v)
     v.skip.onclick = () => focusEntry(v)
     if (newConversation) button('new').onclick = () => navigate(v, newConversation)
+    v.review = button('review')
+    if (review) v.review.onclick = () => navigate(v, review)
     v.team = button('team')
     if (team) v.team.onclick = () => navigate(v, team)
     if (switchConversation) button('switch').onclick = () => navigate(v, switchConversation)
@@ -585,6 +611,7 @@ export function conversationPanel({
     set(view.folder, label)
     view.folder.title = label
     view.folder.parentElement.hidden = !label
+    view.review.hidden = !(review && session.git)
     view.team.hidden = !(team && session.team)
     view.context.hidden = !label && !switchConversation && view.team.hidden
     set(view.state, states[session.state] || 'Connecting')

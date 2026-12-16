@@ -1,0 +1,117 @@
+#review-desk .dl-panel {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
+}
+#review-desk .dl-panel [data-delivery-open] {
+  width: 100%;
+  color: var(--green);
+  justify-content: flex-start;
+  text-align: left;
+  padding: 9px 0;
+  gap: 7px;
+  min-height: 42px;
+  font-weight: 600;
+}
+#review-desk [data-delivery-open] svg:last-child {
+  margin-left: auto;
+}
+#review-desk [data-delivery-open][aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+#delivery-review,
+#delivery-review .dl-review,
+#delivery-review .dl-target {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+#delivery-review :is(.dl-head, .dl-stats) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+#delivery-review [data-delivery-refresh] {
+  flex: none;
+  font-size: 13px;
+  padding: 5px 10px;
+  color: var(--green);
+  background: #eef3e9;
+}
+#delivery-review .dl-target {
+  border-radius: 14px;
+  padding: 12px 15px;
+  gap: 3px;
+  background: linear-gradient(120deg, #e4efdf, #f7f2e5);
+}
+#delivery-review .dl-target strong {
+  font-size: 16px;
+}
+#delivery-review .dl-target code,
+#delivery-review code.dl-verify {
+  user-select: text;
+  color: #224738;
+  font-weight: 600;
+  unicode-bidi: isolate;
+  direction: ltr;
+}
+#delivery-review .dl-review pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 11px 14px;
+  margin: 0;
+  background: #f6f5ef;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  user-select: text;
+  font:
+    13.5px/1.52 DM,
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+}
+#delivery-review pre:focus-visible {
+  outline: 3px solid #6fa885;
+  outline-offset: 2px;
+}
+#delivery-review .dl-notice {
+  background: #fbf0df;
+  padding: 9px 12px;
+  border-radius: 12px;
+  color: #724220;
+  font-size: 13px;
+}
+#contents #delivery-review .chat-save {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+}
+#contents #delivery-review input[type='text'] {
+  font-weight: 400;
+  min-width: 0;
+}
+#delivery-match {
+  color: var(--green);
+}
+#delivery-match:empty {
+  margin-top: -10px;
+}
+#delivery-review label:has([aria-invalid='true']) + #delivery-match {
+  color: #8e491e;
+}
+@media (max-width: 570px) {
+  #delivery-review [data-delivery-refresh] {
+    min-height: 40px;
+  }
+  #delivery-review .dl-review pre {
+    font-size: 14px;
+  }
+  #contents #delivery-review input[type='text'] {
+    font-size: 16px;
+  }
+}

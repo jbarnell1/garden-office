@@ -33,6 +33,8 @@ Both first attempts checked the screen before the new reply had arrived. The cor
 
 **Milestone 3 passed with simulated providers.** The [team planner](docs/TEAMS.md) reviews a goal, roster, folders, providers and time and turn limits before launching the lead. A six-desk integration test covers peer questions, four results, a seeded review finding and a lead summary. Browser checks exercise mixed-provider routing, pause, return and stop. Tests cover replayed instructions, duplicate starts, disconnection, expiry, failed closure and exhausted turns. The office limits its own dispatches. It cannot enforce a dollar cap or prevent provider-internal activity. Real-model handoff quality remains unverified.
 
+**Milestone 4 is in progress.** The [review table](docs/DELIVERY.md) compares staged and unstaged work and supports guarded follow-ups and separate provider requests for a local commit, single-commit push and draft PR. The planner can suggest available linked worktrees. A two-folder test reproduced an overlap, caught a failing boundary case, verified the corrected tests, committed locally in the fixture and preserved the other folder’s dirty files after interruption. Desktop and touch browser checks used simulated providers and local tracking refs. No live delivery or remote mutation was tested. Worktree creation from a selected base, automatic isolation and reviewed cleanup remain open. End keeps files and commits intact. The public demo now teaches review with a fictional change.
+
 ## What belongs where
 
 | Surface | Everyday action | Details on demand |
