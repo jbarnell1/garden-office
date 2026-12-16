@@ -87,9 +87,9 @@ export function bindProjects({ project, sheet, title, beforeSwitch }) {
       status.textContent = hosted
         ? 'Each visit starts a fresh scene with a fictional team.'
         : project.codex
-          ? 'Switching closes the Codex reader. Launch again with the same flags to reconnect.'
+          ? 'Switching disconnects Codex. Use File → Codex reader to reconnect.'
           : items.length
-            ? 'Only the current office is live. Shortcuts clear when you quit.'
+            ? `Shortcuts clear when you quit. Use ${desktop.platform === 'darwin' ? '⌘⇧K' : 'Ctrl+Shift+K'} to connect Codex for this visit.`
             : 'Choose a project to see its local sessions. Recent folders stay here until you quit.'
     }
     try {

@@ -11,14 +11,14 @@ export async function identifyFolder(path) {
   return { root, device: info.dev, file: info.ino }
 }
 
-const same = (a, b) => a.root === b.root && a.device === b.device && a.file === b.file
+export const sameFolder = (a, b) => a.root === b.root && a.device === b.device && a.file === b.file
 const commonName = (name) => name.normalize('NFC').toLowerCase()
 export function projectShelf() {
   let entries = [],
     next = 0
   let scope
   function visit(folder, now = Date.now()) {
-    const previous = entries.find((e) => same(e.folder, folder))
+    const previous = entries.find((e) => sameFolder(e.folder, folder))
     const current = entries[0]
     // Commit only after the new window loads. Canceled and failed switches
     // must leave the current visit intact.
@@ -74,7 +74,7 @@ export function projectShelf() {
       return
     const folder = await identifyFolder(entry.folder.root)
     if (!entries.includes(entry) || entry === entries[0]) return
-    if (!same(folder, entry.folder)) throw new Error('This folder changed. Choose it again.')
+    if (!sameFolder(folder, entry.folder)) throw new Error('This folder changed. Choose it again.')
     return folder
   }
   return { visit, view, list, forget, reopen }

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { startServer } from '../server.mjs'
 import { projectShelf, identifyFolder } from './projects.mjs'
+import { readerMenu } from './reader.mjs'
 import { projectOptions } from '../lib/launch.mjs'
 import { glassEnabled, launchPolicy, returnToChat } from './policy.mjs'
 
@@ -14,6 +15,7 @@ app.enableSandbox()
 const isMac = process.platform === 'darwin'
 const pendingClose = new Set()
 const projects = projectShelf()
+let configureReader
 let active
 let choosing = false
 let returning = false
@@ -176,7 +178,9 @@ async function openProject(options, folder) {
     if (quitting || win.isDestroyed()) return
     const previous = active?.win
     if (folder) projects.visit(folder)
-    active = { win, allows, resolveChat: server.resolveChat, saveGlass: server.saveGlass }
+    active = { win, folder, allows, resolveChat: server.resolveChat, saveGlass: server.saveGlass }
+    const item = Menu.getApplicationMenu().getMenuItemById('reader')
+    item.enabled = !!folder
     requestedGlass = glass
     ready()
     win.show()
@@ -185,6 +189,27 @@ async function openProject(options, folder) {
     if (!win) closeServer(server)
     else if (!win.isDestroyed()) win.destroy()
     throw error
+  }
+}
+
+// Only a native menu command can request a reader. The web page cannot
+// supply a path, turn on shared limits or initiate the connection.
+async function changeReader() {
+  if (choosing || returning || !active?.folder || quitting) return false
+  choosing = true
+  const source = active
+  const current = () => !quitting && active === source && !source.win.isDestroyed()
+  try {
+    return await configureReader(source, current, (options) => openProject(options, source.folder))
+  } catch {
+    if (current())
+      dialog.showErrorBox(
+        'Garden Office',
+        'Could not change the reader. Check the project and select a trusted native Codex CLI. If it was updated, choose it again.',
+      )
+    return false
+  } finally {
+    choosing = false
   }
 }
 
@@ -246,6 +271,13 @@ const menuTemplate = [
     label: 'File',
     submenu: [
       { label: 'Open project…', accelerator: 'CmdOrCtrl+O', click: () => chooseProject() },
+      {
+        id: 'reader',
+        label: 'Codex reader…',
+        accelerator: 'CmdOrCtrl+Shift+K',
+        enabled: false,
+        click: changeReader,
+      },
       { role: isMac ? 'close' : 'quit' },
     ],
   },
@@ -275,7 +307,9 @@ app
   .whenReady()
   .then(() => {
     Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate))
-    return openProject(projectOptions(process.argv))
+    const launch = projectOptions(process.argv)
+    configureReader = readerMenu({ dialog, initial: launch.codex?.binary })
+    return openProject(launch)
   })
   .catch(() => {
     if (!quitting)

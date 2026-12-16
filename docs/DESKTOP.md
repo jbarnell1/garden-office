@@ -34,7 +34,18 @@ The app keeps a departure time and a fingerprint of the selected worktrees in me
 
 ## Return to Codex
 
-The optional [Codex reader](CODEX.md) works in the desktop shell too. Use a trusted absolute path to the native Codex executable. For example, in PowerShell verify the path printed on the second line before launching.
+The optional [Codex reader](CODEX.md) can connect to the project you have open. You can switch projects and reconnect without restarting Garden Office from a terminal.
+
+1. Open a project folder. Choose **File → Codex reader…** or press **Ctrl+Shift+K** (**⌘⇧K** on Mac). Press **Alt** if the menu bar is hidden on Windows.
+2. Choose the native command-line program named `codex.exe` on Windows or `codex` on macOS and Linux. Use a copy you trust. Skip scripts, launchers and the desktop app itself. The picker checks the file name and format. It cannot verify the publisher.
+3. Check both paths in the confirmation. The reader runs the selected program to check recent chats and hook registrations for this project and connected worktrees. **Include shared limits** is off by default. Enabling it can contact OpenAI via Codex.
+4. Choose **Connect** to reopen the studio. Save any unfinished edits first. Under **Local sessions**, open **Codex chats**. Use the same keyboard shortcut and choose **Disconnect** to reopen without the reader.
+
+The native menu remembers the last confirmed program during this run. **Choose another** changes the selection. If the CLI is updated while connected, disconnect and choose it again. A new visit requires fresh consent, even when the program is remembered.
+
+### Connect at launch
+
+You can also opt in with command-line flags. In PowerShell, verify the path printed on the second line before launching.
 
 ```powershell
 $codex = (Get-Command codex.exe).Source
@@ -46,7 +57,7 @@ On macOS or Linux, use the same flags with the full path to the executable you v
 
 Select **Codex chats → Return** or use a linked worker’s shortcut. The native confirmation defaults to **Cancel**. If you choose **Open in Codex**, the shell checks the original conversation is still available in this project and requests the system’s Codex link handler. Approvals, replies and session settings stay in Codex.
 
-**File → Open project** leaves this reader behind. To enable the reader for another project, launch again with that explicit folder and executable. The new folder’s ordinary observer hooks still work independently.
+**File → Open project** disconnects the reader. Use **File → Codex reader…** to reconnect for the new project. The new folder’s ordinary observer hooks work independently.
 
 ## Materials
 
@@ -60,6 +71,6 @@ The main entry is an ES module. The [sandboxed preload](https://www.electronjs.o
 
 ## Verify
 
-Run `node --test desktop/policy.test.mjs test/codex.test.mjs test/projects.test.mjs` to check launch paths, origin restrictions, native confirmation, chat selection and transparency preferences without a GUI.
+Run `node --test desktop/policy.test.mjs test/codex.test.mjs test/projects.test.mjs test/reader-menu.test.mjs` to check launch paths, origin restrictions, native confirmation, chat selection and transparency preferences without a GUI.
 
 Before distributing a native build, try switching between two projects and canceling the picker. Verify that the original host remains usable after closing the viewer. On Mac, compare dark and bright desktops, then toggle **Reduce Transparency** while the app is open and confirm that the window becomes opaque.

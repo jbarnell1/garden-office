@@ -8,7 +8,9 @@ Use **Local sessions → Codex chats** in the 3D browser viewer or [desktop shel
 
 ## Start the optional reader
 
-Use a trusted native Codex executable with the same profile you use for work. From the Garden Office 3D checkout, specify the project you want to watch. Verify the executable path first.
+In the [desktop shell](DESKTOP.md#return-to-codex), open a project and choose **File → Codex reader…**. The reader disconnects when you switch projects.
+
+For the local browser, use a trusted native Codex executable with the same profile you use for work. From the Garden Office 3D checkout, specify the project you want to watch. Verify the executable path first.
 
 **PowerShell**
 
@@ -45,11 +47,11 @@ Keep the guide open and start a turn in the same checkout. **Signal received** m
 
 ## Scope and privacy
 
-The reader starts a short-lived [Codex app server](https://developers.openai.com/codex/app-server/) over standard I/O. This integration was checked on Windows with Codex CLI 0.177.1. Other versions, profiles, app installations and organization policies may differ. The desktop shell enables the reader only for the explicitly launched project.
+The reader starts a short-lived [Codex app server](https://developers.openai.com/codex/app-server/) over standard I/O. This integration was checked on Windows with Codex CLI 0.177.1. Other versions, profiles, app installations and organization policies may differ. The desktop shell enables the reader only for a project you select at launch or confirm in the native menu.
 
 - The reader requests up to 24 recent unarchived chats with `thread/list`, filtering by exact project paths and `useStateDbOnly`. It checks paths again and keeps at most seven days of local CLI and desktop metadata. It does not read session files or databases directly, request turns, resume chats, send prompts, grant trust or approve actions.
 - Codex may include text previews, titles, paths and other metadata in its response. The reader discards these details during parsing. The office uses opaque project-scoped session keys. The browser receives a raw thread ID only in a verified link you request. The desktop shell keeps that link out of the page and asks the operating system to open it after confirmation. No thread directory is written to disk by Garden Office.
 - `hooks/list` checks the generated commands for the project and selected checkouts. The guide receives counts for each checkout. With the reader enabled, it requests the full local configuration preview only when you expand it. The optional `account/rateLimits/read` request uses only the Codex bucket's first valid window. Stale readings disappear within five minutes. Promotion to a live approval requires an observer event.
 - The reader refreshes on activity requests about every four minutes. **Refresh chats** can request an earlier check after ten seconds. If the reader is unavailable, the regular activity hooks keep working independently.
 
-Stop the server and omit both flags to disconnect. Clearing Garden Office history leaves Codex chats intact. Remove the [local hooks separately](CONNECT.md#disconnect-and-clear) to stop activity collection.
+To disconnect, choose **File → Codex reader… → Disconnect** in the shell. For the browser, stop the server and omit both flags on the next launch. Clearing Garden Office history leaves Codex chats intact. Remove the [local hooks separately](CONNECT.md#disconnect-and-clear) to stop activity collection.
