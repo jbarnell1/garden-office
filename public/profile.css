@@ -51,7 +51,7 @@
   width: 100%;
   height: auto;
 }
-#profile .p-header button {
+#profile .p-header button[data-act='dismiss'] {
   align-self: start;
   margin-top: -9px;
   border-radius: 50%;

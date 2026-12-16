@@ -504,7 +504,7 @@ async function check(browser, url, touch) {
       if (step === 3) await wait('[data-act=follow]')
       if (step === 4) await wait('#catchup[data-visit]')
     }
-    if (!touch && await page.evaluate(() => !!window.OfflineAudioContext)) await checkSound(page)
+    if (!touch && (await page.evaluate(() => !!window.OfflineAudioContext))) await checkSound(page)
     const saved = () => page.evaluate(() => localStorage.getItem('atelier:canopy-public-demo'))
     const beforeLink = await saved()
     const publicURL = await page.evaluate(async () => (await import('./postcards.js')).postcards[1].link)
@@ -532,6 +532,28 @@ async function check(browser, url, touch) {
     await press('[data-back]')
     await closeSheet()
     await wait('#stage #scene')
+    assert.equal(await saved(), beforeLink)
+    // Wardrobe and portraits use the example cast, even in a shared office.
+    await press('#people [data-person="0"]')
+    if (touch) await press('.peek-visit')
+    await press('#profile [data-act=worker]')
+    await press('#worker .skeins label:nth-child(4)')
+    await press('#worker button[type=submit]')
+    await press('#profile [data-act=portrait]')
+    await press('[data-pose=cat]')
+    await page.selectOption('#portrait-studio select', 'atlantic')
+    await wait('#portrait-studio[aria-busy=false] img[alt*="New England"]')
+    const photo = page.locator('.portrait-frame img')
+    assert.deepEqual(
+      await photo.evaluate(async (img) => {
+        await img.decode()
+        return [img.naturalWidth, img.naturalHeight]
+      }),
+      [1200, 1200],
+    )
+    await fit('.portrait-actions')
+    await closeSheet()
+    await press('#profile [data-act=dismiss]')
     assert.equal(await saved(), beforeLink)
     await page.keyboard.press('z')
     await wait('#quiet-exit')

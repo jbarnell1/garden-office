@@ -78,6 +78,20 @@ To leave without visiting anyone, use the leaf, **Esc** or **Z**. Quiet view las
 
 [![A winter afternoon in Quiet view with snow over the lighthouse and the office](screenshots/quiet.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr)
 
+## Make a portrait
+
+<p align="center">
+  <img src="screenshots/portrait-cascadia.png" width="31%" alt="Maya waving by a timber window in Cascadia">
+  <img src="screenshots/portrait-atlantic.png" width="31%" alt="Theo holding a latte by a New England porthole">
+  <img src="screenshots/portrait-socal.png" width="31%" alt="Iris beside a sleeping Marmalade in SoCal">
+</p>
+
+Open [Portrait studio](https://jbarnell1.github.io/garden-office/#portrait) or select the round picture on a worker’s profile. Choose a wave, coffee or Marmalade. The backdrop only changes the picture. Close the studio and choose **Wardrobe** in the example or **Edit character** in a connected office to try a different outfit.
+
+**Save PNG** in the browser makes a 1,200 × 1,200 image. **Copy image** uses the clipboard when supported. Desktop downloads stay blocked, so use Copy there. Each picture is rendered separately with the current outfit. It contains no name tag, work history, desktop contents or project name. Copying or saving puts the picture outside the office.
+
+Wardrobe choices persist for **Explore freely** in this browser. Trying a look from a postcard or a portrait link leaves your saved office alone.
+
 ## Share an office postcard
 
 Open **Layout → Furnishings** to decorate your existing room. Choose a spot in the scene or on the panel. Try a terrarium on the gallery shelf, a row of birdhouses, a woven rug or an indigo throw by the window. Drag to orbit, pinch or scroll to zoom, then choose **Whole room**. The samples use daylight. Your room keeps its own region, light and weather.

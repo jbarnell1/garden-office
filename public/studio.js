@@ -5,6 +5,7 @@ import { displayControls, syncDisplayControls } from './display-controls.js'
 import { displayPrefs, localDay, motionEnabled } from './display.js'
 import { outfitPicker, bindOutfit } from './outfit-picker.js'
 import { changeCostume } from './example-cast.js'
+import { portraitEditor } from './portrait-editor.js'
 import { dressedLook, faceOf, outfit } from './wardrobe.js'
 import { bindProjects, readerShortcut } from './projects.js'
 import { campusView } from './campus-view.js'
@@ -1064,7 +1065,8 @@ async function readActivity() {
     if (reviewChanged || (!history.length && !notes.length && feed.reviewed)) review = feed.reviewed
     const nextReturn = new Map(Object.entries(links?.grants ?? {}))
     const linkChange =
-      nextReturn.size !== returnable.size || [...nextReturn].some(([id, grant]) => returnable.get(id) !== grant)
+      nextReturn.size !== returnable.size ||
+      [...nextReturn].some(([id, grant]) => returnable.get(id) !== grant)
     returnable = nextReturn
     if (local && !document.hidden) claude.tick()
     const visible = withClaude(history, claude.state.snapshot, worktrees)
@@ -1744,7 +1746,7 @@ function editWorker() {
       `<form id="worker">
         <p>Dress ${esc(p.name)} for this example. Picking a face in use swaps the two faces on this floor.</p>
         ${outfitPicker(style, engine.castPortraits)}
-        <small>${postcardView ? 'Changes last until you leave this postcard.' : 'Saved in this browser. Postcards keep the original cast.'}</small>
+        <small>${postcardView ? 'Changes last until you leave this example.' : 'Saved in this browser. Postcards keep the original cast.'}</small>
         <div class="wardrobe-actions"><button type="reset" class="secondary">Restore default</button><button type="submit" class="primary">Save look</button></div>
        </form>`,
     )
@@ -1906,6 +1908,19 @@ function handleAction(id) {
     case 'journal':
       showJournal()
       break
+    case 'portrait': {
+      const spot = locate(selectedId)
+      if (spot)
+        portraitEditor({
+          sheet,
+          modal,
+          look: floor(spot.level).plan.looks[spot.index],
+          region: air.region,
+          render: engine.portraitPng,
+          desktop: !!window.gardenDesktop,
+        })
+      break
+    }
     case 'worker':
       editWorker()
       break
@@ -2406,10 +2421,12 @@ async function start() {
     saved = JSON.parse(localStorage.getItem(storeKey)) || {}
   } catch {}
   options = { ...defaults, ...displayPrefs(saved), ...displayPrefs(config.display), example: saved.example }
+  const portraitVisit = project.hosted && location.hash === '#portrait'
   const card = project.hosted && readPostcard(location.hash)
   if (project.hosted) {
     window.addEventListener('hashchange', () => {
-      if (postcardView || readPostcard(location.hash) || location.hash === '#campus') location.reload()
+      if (postcardView || readPostcard(location.hash) || ['#campus', '#portrait'].includes(location.hash))
+        location.reload()
     })
   }
   // Only the hosted example accepts links. Preserve personal preferences,
@@ -2417,6 +2434,10 @@ async function start() {
   if (card) {
     postcardView = true
     Object.assign(options, { decor: {} }, card.light, { example: card.plan, setting: 'hillside' })
+  }
+  if (portraitVisit) {
+    postcardView = true
+    Object.assign(options, { example: {}, region: 'cascadia', setting: 'hillside' })
   }
   if (project.morning) Object.assign(options, { minute: 515, sky: 'partly', region: 'cascadia' })
   if (project.hosted && project.morning && location.hash === '#firstday')
@@ -2456,6 +2477,11 @@ async function start() {
   invalidate = watchCanvas(canvas, draw)
   $('#loading').hidden = true
   if (project.hosted && location.hash === '#campus') campus.open()
+  if (portraitVisit) {
+    inspect(0)
+    $('#profile [data-act=portrait]')?.focus({ preventScroll: true })
+    handleAction('portrait')
+  }
   poll().then(() => {
     if (project.hosted && project.inside && local && !modal.open && !selectedId) tour(false, true)
   })

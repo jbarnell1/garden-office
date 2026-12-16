@@ -920,6 +920,10 @@ export function createStudio(canvas) {
     castPortraits: portraits,
     preparePortraits: photos.prepare,
     previewOutfit: photos.preview,
+    async portraitPng(look, options) {
+      const { portraitPng } = await import('./portrait-print.js')
+      return portraitPng(renderer, look, options)
+    },
     loadView(region) {
       return new T.TextureLoader().loadAsync(region + '.webp')
     },

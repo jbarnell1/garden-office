@@ -28,6 +28,7 @@ Run it locally alongside Claude Code, Codex or the Copilot preview. Optional hoo
 ## Inside the 3D office
 
 - **Find the person who needs you.** Pick an amber window or press **N** to fly to the next waiting desk. Press **?** for more shortcuts. The profile shows the host, model when available and recent activity. Choose **Edit character** to personalize a worker’s name, role and knitwear.
+- **[Take a portrait](https://jbarnell1.github.io/garden-office/#portrait).** Select a character’s picture to give them a coffee or a sleepy cat. The image leaves out names and project details.
 - **Follow a handoff.** A second line under a name briefly shows who’s helping and on which floor. [Visit a helper](docs/GUIDE.md) from the lead’s profile or read their short history after they leave.
 - **Catch up across floors.** [Try a morning return](https://jbarnell1.github.io/garden-office/#morning). Visit the worker with an open approval or follow a short standup, one change at a time.
 - **Find a desk.** Press **Ctrl+K** (**⌘K** on Mac) and search by worker, ticket or local chat label. Use the arrow keys to preview matches. Choose **Building → Worktrees** to light up everyone sharing a checkout across floors.

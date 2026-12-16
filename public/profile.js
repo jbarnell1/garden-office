@@ -222,7 +222,7 @@ export function profile({
 
   return `<div class="p-wrap p-${area}">
     <div class="p-header">
-      <div class="p-face">${face}</div>
+      <button class="p-face" data-act="portrait" aria-haspopup="dialog" title="Portrait studio" aria-label="Open portrait studio for ${name}">${face}</button>
       <div><div class="p-locator">Floor ${pad(level + 1)} · Desk ${pad(desk)}</div>
       <h3>${name}</h3><small>${esc(role)}${local ? ' · ' + esc(zoneNames[area]) : ''}</small></div>
       <button data-act="dismiss" aria-label="Close profile" title="Close profile">${icon('x', 17)}</button>
