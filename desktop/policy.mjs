@@ -3,8 +3,8 @@ import { validDestination } from '../public/codex-link.js'
 
 // This must be synchronous for both the native window close and before-quit
 // events. Keep the current server and all pending decisions intact on cancel.
-export function confirmLeaving(source, dialog, switching = false) {
-  const count = source?.activeConversations()
+export function confirmLeaving(source, dialog, switching = false, additional = 0) {
+  const count = (source?.activeConversations() ?? 0) + additional
   if (!count) return true
   return (
     dialog.showMessageBoxSync(source.win, {
@@ -14,8 +14,42 @@ export function confirmLeaving(source, dialog, switching = false) {
           ? 'Close the open office conversation?'
           : 'Close all ' + count + ' open office conversations?',
       detail:
+        (additional ? 'This includes conversations in other open projects. ' : '') +
         'This ends the office connections and can interrupt work. Unsaved messages and pending decisions will disappear. Changes already made to files will remain.',
       buttons: ['Keep open', switching ? 'Close and switch' : 'Close and quit'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    }) === 1
+  )
+}
+
+export function switchChoice(source, dialog, canKeep) {
+  const count = source?.activeConversations()
+  if (!count) return 'close'
+  if (!canKeep) return confirmLeaving(source, dialog, true) ? 'close' : 'stay'
+  const choice = dialog.showMessageBoxSync(source.win, {
+    type: 'question',
+    message: count === 1 ? 'Keep this conversation open?' : 'Keep all ' + count + ' conversations open?',
+    detail:
+      'Work can continue in this project and use your account. Drafts stay in memory. Return to answer requests. Closing ends the connections and clears unsent messages.',
+    buttons: ['Stay here', 'Keep open and switch', 'Close and switch'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  })
+  return ['stay', 'keep', 'close'][choice] ?? 'stay'
+}
+
+export function confirmForget(source, dialog, folder) {
+  return (
+    dialog.showMessageBoxSync(source.win, {
+      type: 'question',
+      message: 'End this office and forget its shortcut?',
+      detail:
+        folder.root +
+        '\n\nOpen conversations will end. Pending decisions and unsent drafts will disappear. File changes will remain.',
+      buttons: ['Keep open', 'End and forget'],
       defaultId: 0,
       cancelId: 0,
       noLink: true,

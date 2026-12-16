@@ -1,6 +1,7 @@
 // A separate Electron entry point for the optional native smoke test.
 // Never load the user's projects, Codex installation or window profile.
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { app, dialog, Menu, shell } from 'electron'
 import { join } from 'node:path'
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
@@ -45,7 +46,16 @@ function fail(reason) {
 
 process.on('unhandledRejection', fail)
 dialog.showErrorBox = () => fail('Desktop startup failed.')
-dialog.showMessageBoxSync = () => fail('Unexpected conversation close confirmation.')
+const responses = []
+dialog.showMessageBoxSync = (_, options) => {
+  const choice = responses.shift()
+  assert.equal(options.defaultId, 0)
+  assert.equal(options.cancelId, 0)
+  const index = options.buttons?.indexOf(choice)
+  if (!(index >= 0)) return fail('Unexpected conversation close confirmation.')
+  if (choice === 'Close and quit') assert.match(options.message, /2 open/)
+  return index
+}
 dialog.showMessageBox = async (_, options) => {
   if (!welcome || !options.detail?.includes(process.env.GARDEN_CHECK_NODE))
     return fail('Unexpected native prompt.')
@@ -190,6 +200,138 @@ async function companionCheck(win) {
   assert.equal(menuItem('visitWaiting').enabled, false)
 }
 
+// Supply a memory-only provider at the main-process factory. The real
+// sandboxed renderer, preview, server, file staging and desk all run.
+const { projectServer } = await import('./visits.mjs')
+const start = projectServer.start
+const hosts = []
+let firstOffice,
+  verified = false
+const conversationAdapters = {
+  async find(provider) {
+    return provider === 'claude' ? { file: 'Example Claude', stamp: 'fixture' } : undefined
+  },
+  async open(provider, { cwd, emit }) {
+    assert.equal(provider, 'claude')
+    const host = {
+      emit,
+      cwd,
+      async send(text) {
+        assert.equal(text, 'Example message')
+      },
+      async respond(key, reply) {
+        assert.equal(key, 'latest')
+        assert.equal(reply.decision, 'deny')
+        emit({ type: 'done' })
+      },
+      async close() {
+        assert.ok(!host.closed)
+        host.closed = true
+        if (verified && hosts.length === 2 && hosts.every((h) => h.closed))
+          writeFileSync(join(home, 'passed'), 'ok')
+      },
+    }
+    hosts.push(host)
+    emit({ type: 'ready', hostId: randomUUID() })
+    return host
+  },
+}
+projectServer.start = (options) => start({ ...options, conversationAdapters })
+const ask = (key) => ({
+  type: 'approval',
+  key,
+  title: 'Sample ' + key,
+  detail: 'Review an example edit',
+  options: ['allow', 'deny'],
+})
+async function openDesk(page, draft = false) {
+  const { run, until } = pageCheck(page)
+  await run(
+    "document.dispatchEvent(new KeyboardEvent('keydown',{key:'O',ctrlKey:true,shiftKey:true,bubbles:true}))",
+  )
+  await until("document.querySelector('dialog[open] [data-preview]:enabled')")
+  await run("document.querySelector('[data-preview]').click()")
+  await until("document.querySelector('[data-trust]')")
+  await run("document.querySelector('[data-trust]').click();document.querySelector('[data-open]').click()")
+  await until("document.querySelector('#conversation[data-phase=idle]')")
+  if (!draft) return
+  await run(`{
+    const field=document.querySelector('#conversation .cv-entry textarea')
+    field.value='Example message'
+    field.dispatchEvent(new Event('input'))
+    document.querySelector('#conversation [data-chat=send]').click()
+  }`)
+  await until(
+    "document.querySelector('#conversation[data-phase=working] .cv-entry textarea:not([readonly])')",
+  )
+  await run(`{
+    window.visitLog=[]
+    gardenDesktop.onResting(value=>window.visitLog.push(value))
+    const field=document.querySelector('#conversation .cv-entry textarea')
+    field.value='Juniper draft'
+    field.dispatchEvent(new Event('input'))
+    const files=new DataTransfer()
+    files.items.add(new File(['Example line'],'example.txt',{type:'text/plain'}))
+    const picker=document.querySelector('#conversation input[type=file]')
+    picker.files=files.files
+    picker.dispatchEvent(new Event('change'))
+  }`)
+  await until("document.querySelector('.cv-files button:enabled')")
+  hosts[0].emit(ask('first'))
+  await until("document.querySelector('.cv-ask strong')?.textContent==='Sample first'")
+}
+async function checkResting(page) {
+  const original = firstOffice.webContents
+  const { run, until } = pageCheck(original)
+  assert.notEqual(original.session, page.session)
+  await until("window.visitLog?.join() === 'true' && document.querySelector('#conversation').hidden")
+  assert.equal(await run('gardenDesktop.projects().then(rows=>rows.length)'), 0)
+  assert.equal(await run('gardenDesktop.attention([],false)'), false)
+  assert.equal(await run('gardenDesktop.setListening(true)'), false)
+  assert.equal(
+    await run(
+      `fetch('api/conversations',{method:'POST',headers:{'Content-Type':'application/json','X-Garden':'conversations'},body:JSON.stringify({action:'catalog'})}).then(r=>r.status)`,
+    ),
+    423,
+  )
+  assert.equal(original.isAudioMuted(), true)
+  hosts[0].emit({ type: 'resolved', key: 'first' })
+  hosts[0].emit(ask('latest'))
+}
+async function checkRestored(win, key) {
+  await openDesk(win.webContents)
+  assert.equal(hosts.length, 2)
+  assert.ok(!hosts.some((h) => h.closed))
+  responses.push('Keep open and switch')
+  assert.equal(
+    await win.webContents.executeJavaScript('gardenDesktop.visitProject(' + JSON.stringify(key) + ')'),
+    true,
+  )
+  const { run, until } = pageCheck(firstOffice.webContents)
+  await until(
+    "window.visitLog?.join()==='true,false' && document.querySelector('.cv-ask strong')?.textContent==='Sample latest'",
+  )
+  assert.equal(firstOffice.webContents.isAudioMuted(), false)
+  assert.equal(await run('gardenDesktop.setListening(true)'), true)
+  assert.equal(await run('gardenDesktop.setListening(false)'), true)
+  await run("document.querySelector('.cv-approval .cv-options button').click()")
+  await until(
+    "document.querySelector('#conversation[data-phase=idle] .cv-entry textarea')?.value==='Juniper draft'",
+  )
+  assert.match(await run("document.querySelector('.cv-files').innerText"), /example.txt/)
+  assert.equal(await run("JSON.stringify([localStorage,sessionStorage]).includes('Juniper draft')"), false)
+  assert.equal(await win.webContents.executeJavaScript('gardenDesktop.attention([],false)'), false)
+  responses.push('Keep open')
+  firstOffice.close()
+  await delay(150)
+  assert.ok(!firstOffice.isDestroyed() && !win.isDestroyed() && !hosts.some((h) => h.closed))
+  assert.equal(responses.length, 0)
+  verified = true
+  responses.push('Close and quit')
+  console.log('Verified retained project isolation, pending review, staged file, draft and canceled close.')
+  app.quit()
+}
+
 async function verify(win, index) {
   const page = win.webContents
   const { run, until } = pageCheck(page)
@@ -218,10 +360,14 @@ async function verify(win, index) {
     if (packaged) assert.equal(preview.args[0], join(app.getAppPath(), 'observer', 'capture.mjs'))
     assert.equal(await run('window.gardenDesktop.chooseProject()'), false)
     assert.ok(!win.isDestroyed())
+    firstOffice = win
+    await openDesk(page, true)
+    responses.push('Keep open and switch')
     await run('window.gardenDesktop.chooseProject(); void 0')
     return
   }
   assert.equal(index, 2)
+  await checkResting(page)
   assert.equal(picks, 2)
   assert.equal(menuItem('visitWaiting').enabled, false)
   assert.equal(menuItem('notify').checked, false)
@@ -282,8 +428,9 @@ async function verify(win, index) {
   assert.ok(
     await run("document.activeElement !== document.body && !document.activeElement.closest('dialog')"),
   )
-  assert.equal(await run('gardenDesktop.forgetProject(' + JSON.stringify(projects[1].key) + ')'), true)
-  assert.equal(menuItem('checkOffices').enabled, false)
+  responses.push('Keep open')
+  assert.equal(await run('gardenDesktop.forgetProject(' + JSON.stringify(projects[1].key) + ')'), false)
+  assert.equal(menuItem('checkOffices').enabled, true)
   assert.ok(!(await page.capturePage()).isEmpty())
   // The project survives a real renderer reload. In-flight routes, active
   // companion mode and page state must belong only to the old document.
@@ -309,8 +456,7 @@ async function verify(win, index) {
   assert.equal(await run('gardenDesktop.claudeChoice()'), undefined)
   assert.equal(await run('gardenDesktop.projects().then(rows=>rows[0].name)'), 'Orchard')
   assert.equal(await run('gardenDesktop.attention([],false)'), true)
-  writeFileSync(join(home, 'passed'), 'ok')
-  win.close()
+  await checkRestored(win, projects[1].key)
 }
 
 setTimeout(() => fail('Timed out waiting for the studio. Check WebGL 2 support.'), 70000)

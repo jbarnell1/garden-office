@@ -177,6 +177,8 @@ export function companionController({ positions, menu, status, busy, otherOffice
     listening = false
     page++
     if (win !== target) {
+      win?.removeListener('enter-full-screen', refresh)
+      win?.removeListener('leave-full-screen', refresh)
       win = target
       small = alerts = false
       watcher.reset()

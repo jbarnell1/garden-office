@@ -14,13 +14,14 @@ export async function identifyFolder(path) {
 }
 
 export const sameFolder = (a, b) => a.root === b.root && a.device === b.device && a.file === b.file
+export const folderAddress = ({ root }) => (process.platform === 'win32' ? root.toLowerCase() : root)
 const commonName = (name) => name.normalize('NFC').toLowerCase()
 export function projectShelf() {
   let entries = [],
     next = 0
   let scope,
     revision = 0
-  function visit(folder, now = Date.now()) {
+  function visit(folder, now = Date.now(), retained = []) {
     revision++
     const previous = entries.find((e) => sameFolder(e.folder, folder))
     const current = entries[0]
@@ -38,7 +39,12 @@ export function projectShelf() {
     while (others.some((e) => e.number === number)) number++
     const entry = previous ?? { key: randomUUID(), name, number, folder, art: next++ % 3 }
     delete entry.checkouts
-    entries = [entry, ...entries].slice(0, 6)
+    entries = [entry, ...entries]
+    // A hidden studio needs an address for both Return and Forget.
+    if (entries.length > 6) {
+      const last = entries.findLastIndex((e, i) => i > 0 && !retained.some((f) => sameFolder(e.folder, f)))
+      if (last > 0) entries.splice(last, 1)
+    }
   }
   // A departure belongs to one studio visit and one set of linked checkouts.
   // Consume it once, even if the user switches to Example or the scope changed.
@@ -109,5 +115,6 @@ export function projectShelf() {
     if (!sameFolder(folder, entry.folder)) throw new Error('This folder changed. Choose it again.')
     return folder
   }
-  return { visit, view, list, forget, reopen, design, campus, glance }
+  const folderFor = (key) => entries.find((e) => e.key === key)?.folder
+  return { visit, view, list, forget, reopen, design, campus, glance, folderFor }
 }

@@ -14,8 +14,8 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
-import { startServer } from '../server.mjs'
-import { projectShelf, identifyFolder } from './projects.mjs'
+import { projectServer, retainedVisits } from './visits.mjs'
+import { projectShelf, identifyFolder, folderAddress } from './projects.mjs'
 import { readOfficeCounts } from './campus.mjs'
 import { claudeCampus } from './claude.mjs'
 import { startupChoices } from './startup.mjs'
@@ -26,7 +26,14 @@ import { companionController } from './companion.mjs'
 import { sprout } from './sprout.mjs'
 import { chooseNode, finderEnvironment, loginItem, windowsEnvironment } from './finder.mjs'
 import { projectOptions } from '../lib/launch.mjs'
-import { confirmLeaving, glassEnabled, launchPolicy, returnToChat } from './policy.mjs'
+import {
+  confirmLeaving,
+  confirmForget,
+  switchChoice,
+  glassEnabled,
+  launchPolicy,
+  returnToChat,
+} from './policy.mjs'
 
 app.setName('Garden Office')
 app.commandLine.appendSwitch('disable-background-networking')
@@ -38,6 +45,7 @@ const isWindows = process.platform === 'win32'
 const titleStyle = isMac ? readFileSync(new URL('./title.css', import.meta.url), 'utf8') : undefined
 const pendingClose = new Set()
 const projects = projectShelf()
+const visits = retainedVisits()
 const claude = claudeCampus()
 let startup
 let configureReader
@@ -76,6 +84,8 @@ function setGlass(enabled) {
 function trusted(event) {
   return (
     active &&
+    !active.resting &&
+    !quitting &&
     !active.win.isDestroyed() &&
     event.senderFrame &&
     event.sender === active.win.webContents &&
@@ -85,23 +95,24 @@ function trusted(event) {
 }
 
 ipcMain.handle('garden:glass', (event, on) => (trusted(event) ? setGlass(on) : false))
-ipcMain.handle('garden:companion', (event, on) =>
-  trusted(event) && typeof on === 'boolean' ? companion.setSmall(on) : false,
+ipcMain.handle('garden:companion', (event, page, on) =>
+  liveStudio(event, page) && typeof on === 'boolean' ? companion.setSmall(on) : false,
 )
-ipcMain.handle('garden:attention', (event, rows, muted) =>
-  trusted(event) ? companion.attention(rows, muted) : false,
+ipcMain.handle('garden:attention', (event, page, rows, muted) =>
+  liveStudio(event, page) ? companion.attention(rows, muted) : false,
 )
 ipcMain.handle('garden:listening', (event, page, enabled) =>
   trusted(event) ? companion.setListening(page, enabled) : false,
 )
 ipcMain.handle('garden:choose', (event) => (trusted(event) ? chooseProject() : false))
-ipcMain.handle('garden:view', (event, ids) =>
-  trusted(event) ? projects.view(ids, active.loadedCheckouts()) : undefined,
+ipcMain.handle('garden:view', (event, page, ids) =>
+  liveStudio(event, page) ? projects.view(ids, active.loadedCheckouts()) : undefined,
 )
 ipcMain.handle('garden:projects', (event) => (trusted(event) ? projects.list() : []))
 ipcMain.handle(
   'garden:design',
-  (event, region, floors) => !!(trusted(event) && active.folder && projects.design({ region, floors })),
+  (event, page, region, floors) =>
+    !!(liveStudio(event, page) && active.folder && projects.design({ region, floors })),
 )
 ipcMain.handle('garden:campus', (event) => (trusted(event) ? projects.campus() : []))
 const liveStudio = (event, page) => !quitting && trusted(event) && !!page && active.studio === page
@@ -185,7 +196,11 @@ ipcMain.handle('garden:check-offices', async (event) => {
   }
 })
 ipcMain.handle('garden:forget', (event, key) => {
-  if (!trusted(event) || choosing || !projects.forget(key)) return false
+  if (!trusted(event) || choosing || returning) return false
+  const visit = visits.find(projects.folderFor(key))
+  if (visit && (!confirmForget(active, dialog, visit.folder) || !trusted(event))) return false
+  if (!projects.forget(key)) return false
+  if (visit && visits.owns(visit)) visit.win.destroy()
   companion.projectsChanged()
   return true
 })
@@ -252,12 +267,86 @@ function closeServer(server) {
   stop.finally(() => pendingClose.delete(stop))
 }
 
-async function openProject(options, folder, startWatch = false) {
+function beginQuit() {
+  if (quitting) return true
+  if (!confirmLeaving(active, dialog, false, visits.count())) return false
+  quitting = true
+  signing?.abort()
+  visits.closeAll()
+  return true
+}
+
+async function activate(visit, glass, departure) {
+  const previous = active
+  const { folder, win, resting } = visit
+  // Commit in one turn. No await between detaching the previous visit,
+  // revoking its native routes and showing the next trusted document.
+  visits.remove(visit)
+  if (previous) {
+    leaveStudio()
+    companion.reset()
+    if (departure === 'keep') visits.keep(previous)
+  }
+  if (folder) projects.visit(folder, Date.now(), visits.folders())
+  active = visit
+  active.resting = false
+  Menu.getApplicationMenu().getMenuItemById('codexSignIn').enabled = !!folder
+  Menu.getApplicationMenu().getMenuItemById('reader').enabled = !!folder
+  const reopen = Menu.getApplicationMenu().getMenuItemById('reopen')
+  if (reopen) reopen.enabled = !!folder || reopen.checked
+  requestedGlass = glass
+  if (resting) win.webContents.setAudioMuted(false)
+  visit.ready(resting)
+  win.show()
+  if (previous && departure !== 'keep') previous.win.destroy()
+  if (folder && reopen?.checked)
+    await startup.reopen(folder).catch(() => {
+      dialog.showErrorBox('Garden Office', 'Could not save the new startup project.')
+    })
+  return true
+}
+
+async function openProject(options, folder, startWatch = false, switching = false) {
   const source = active
-  const confirmed = active?.activeConversations() ?? 0
-  if (confirmed && !confirmLeaving(active, dialog, true)) return false
   if (!folder && options.projectPath) folder = await identifyFolder(options.projectPath)
-  const server = await startServer({
+  if (switching && source?.folder && folderAddress(source.folder) === folderAddress(folder)) return false
+  const target = visits.find(folder)
+  const current = () => !quitting && source === active
+  const choice = () =>
+    switchChoice(source, dialog, switching && source?.folder && source.studio && visits.room(target))
+  if (target) {
+    if (!switching) {
+      dialog.showErrorBox(
+        'Garden Office',
+        'This office is already open. Return through the project menu to resume it.',
+      )
+      return false
+    }
+    const glass = isMac ? await target.readGlass() : false
+    if (!current()) return false
+    const confirmed = source.activeConversations()
+    const departure = choice()
+    if (departure === 'stay' || !current()) return false
+    if (!(await visits.prepare(target, folder, current))) {
+      if (current())
+        dialog.showErrorBox(
+          'Garden Office',
+          'This office could not be verified. Check its folder or forget the shortcut to end the open connections.',
+        )
+      return false
+    }
+    // A fresh desk can open while the returning checkout is being checked.
+    if (
+      departure === 'close' &&
+      source.activeConversations() > confirmed &&
+      !confirmLeaving(source, dialog, true)
+    ) {
+      target.setResting(true)
+      return false
+    }
+    return activate(target, glass, departure)
+  }
+  const server = await projectServer.start({
     ...options,
     exampleRoot,
     projectPath: folder?.root,
@@ -268,7 +357,7 @@ async function openProject(options, folder, startWatch = false) {
     closeServer(server)
     return false
   }
-  let win
+  let win, visit
   try {
     const glass = isMac ? await server.readGlass() : false
     const allows = launchPolicy(server.url)
@@ -293,15 +382,20 @@ async function openProject(options, folder, startWatch = false) {
       },
     })
     win.on('close', (event) => {
+      if (!quitting && visits.owns(visit)) return event.preventDefault()
       if (active?.win === win) {
-        if (!quitting && !confirmLeaving(active, dialog)) return event.preventDefault()
+        if (!beginQuit()) return event.preventDefault()
         leaveStudio()
         companion.close()
       }
     })
     win.once('closed', () => {
       if (active?.win === win) active = undefined
+      visits.remove(visit)
       closeServer(server)
+    })
+    win.on('show', () => {
+      if (visit?.resting) win.hide()
     })
     const page = win.webContents
     if (titleStyle)
@@ -313,16 +407,17 @@ async function openProject(options, folder, startWatch = false) {
     page.setWindowOpenHandler(() => ({ action: 'deny' }))
     const pages = ['index.html', 'studio.html', ''].map((name) => server.url + name)
     page.on('will-navigate', (event) => {
-      if (!pages.includes(event.url)) event.preventDefault()
+      if (visit?.resting || !pages.includes(event.url)) event.preventDefault()
     })
     page.on('will-redirect', (event) => event.preventDefault())
     page.on('will-attach-webview', (event) => event.preventDefault())
     const refreshDisplay = watchDisplay(win, screen, powerMonitor)
-    function ready() {
+    function ready(restored = false) {
       const studio = pages.includes(page.getURL())
       const generation = companion.attach(win, studio, !!folder)
       active.studio = studio ? generation : undefined
-      page.send('garden:ready', generation)
+      if (restored) page.send('garden:resting', false, generation)
+      else page.send('garden:ready', generation)
       refreshDisplay()
       applyGlass()
     }
@@ -338,6 +433,15 @@ async function openProject(options, folder, startWatch = false) {
       }
     })
     page.on('render-process-gone', () => {
+      if (visits.owns(visit)) {
+        win.destroy()
+        if (!quitting)
+          dialog.showErrorBox(
+            'Garden Office',
+            'An inactive office stopped responding. Its connections have been closed.',
+          )
+        return
+      }
       if (active?.win === win) {
         leaveStudio()
         companion.reset()
@@ -356,40 +460,26 @@ async function openProject(options, folder, startWatch = false) {
     }
     // The original project remains interactive during loading. Do not drop
     // a newly started conversation without confirmation.
-    if (active?.activeConversations() > confirmed && !confirmLeaving(active, dialog, true)) {
+    const departure = choice()
+    if (departure === 'stay' || !current()) {
       win.destroy()
       return false
     }
-    const previous = active?.win
-    if (previous) leaveStudio()
-    if (folder) projects.visit(folder)
-    active = {
+    visit = {
       win,
+      ready,
       startWatch,
       folder,
       allows,
       resolveChat: server.resolveChat,
       saveGlass: server.saveGlass,
+      readGlass: server.readGlass,
+      setResting: server.setResting,
       loadedCheckouts: server.loadedCheckouts,
       activeConversations: server.activeConversations,
       codexBinary: options.codex?.binary,
     }
-    Menu.getApplicationMenu().getMenuItemById('codexSignIn').enabled = !!folder
-    const item = Menu.getApplicationMenu().getMenuItemById('reader')
-    item.enabled = !!folder
-    const reopen = Menu.getApplicationMenu().getMenuItemById('reopen')
-    if (reopen) {
-      reopen.enabled = !!folder || reopen.checked
-      if (folder && reopen.checked)
-        await startup.reopen(folder).catch(() => {
-          dialog.showErrorBox('Garden Office', 'Could not save the new startup project.')
-        })
-    }
-    requestedGlass = glass
-    ready()
-    win.show()
-    previous?.destroy()
-    return true
+    return activate(visit, glass, departure)
   } catch (error) {
     if (!win) closeServer(server)
     else if (!win.isDestroyed()) win.destroy()
@@ -399,7 +489,8 @@ async function openProject(options, folder, startWatch = false) {
 
 async function signInCodex() {
   if (signing || choosing || returning || quitting || !active?.folder) return false
-  const source = active
+  const visit = active
+  const source = { ...visit, activeConversations: () => visit.activeConversations() + visits.count() }
   const job = new AbortController()
   signing = job
   const item = Menu.getApplicationMenu().getMenuItemById('codexSignIn')
@@ -505,7 +596,7 @@ async function chooseProject(key, fromClaude) {
     }
     if (!folder || quitting || !active) return false
     // A new project never inherits the previous host reader, limits or storage.
-    return await openProject({}, folder, !!fromClaude)
+    return await openProject({}, folder, !!fromClaude, !fromClaude)
   } catch {
     if (!quitting)
       dialog.showErrorBox('Garden Office', 'Could not open this project. Choose a readable local folder.')
@@ -517,9 +608,7 @@ async function chooseProject(key, fromClaude) {
 
 app.on('window-all-closed', () => app.quit())
 app.on('before-quit', (event) => {
-  if (!quitting && !confirmLeaving(active, dialog)) return event.preventDefault()
-  quitting = true
-  signing?.abort()
+  if (!beginQuit()) event.preventDefault()
 })
 app.once('will-quit', (event) => {
   if (!pendingClose.size) return

@@ -4,33 +4,45 @@ const { contextBridge, ipcRenderer } = require('electron')
 // The first feed can load before the main process commits a folder switch.
 // Keep this document's generation private so a delayed update can't
 // change the player menu in a later project or page.
-const active = new Promise((resolve) => ipcRenderer.once('garden:ready', (_event, page) => resolve(page)))
+let active = new Promise((resolve) => ipcRenderer.once('garden:ready', (_event, page) => resolve(page)))
+let resting = false
+const listeners = new Set()
+ipcRenderer.on('garden:resting', (_event, on, page) => {
+  if (typeof on !== 'boolean' || on === resting || (!on && !Number.isSafeInteger(page))) return
+  resting = on
+  active = Promise.resolve(on ? undefined : page)
+  if (on) document.documentElement.dataset.cadence = 'pause'
+  if (on) window.dispatchEvent(new Event('garden-cadence'))
+  for (const notify of listeners) notify(on)
+})
 
 contextBridge.exposeInMainWorld('gardenDesktop', {
   platform: process.platform,
+  onResting(callback) {
+    if (typeof callback !== 'function') return
+    listeners.add(callback)
+    if (resting) callback(true)
+    return () => listeners.delete(callback)
+  },
   setGlass: (enabled) => ipcRenderer.invoke('garden:glass', enabled === true),
   setCompanion: async (on) => {
-    await active
-    return ipcRenderer.invoke('garden:companion', on)
+    return ipcRenderer.invoke('garden:companion', await active, on)
   },
   setListening: async (enabled) => {
     if (typeof enabled !== 'boolean') return false
     return ipcRenderer.invoke('garden:listening', await active, enabled)
   },
   attention: async (rows, muted) => {
-    await active
-    return ipcRenderer.invoke('garden:attention', rows, muted)
+    return ipcRenderer.invoke('garden:attention', await active, rows, muted)
   },
   chooseProject: () => ipcRenderer.invoke('garden:choose'),
   signInCodex: async () => ipcRenderer.invoke('garden:codex-sign-in', await active),
   officeView: async (ids) => {
-    await active
-    return ipcRenderer.invoke('garden:view', ids)
+    return ipcRenderer.invoke('garden:view', await active, ids)
   },
   projects: () => ipcRenderer.invoke('garden:projects'),
   officeDesign: async (region, floors) => {
-    await active
-    return ipcRenderer.invoke('garden:design', region, floors)
+    return ipcRenderer.invoke('garden:design', await active, region, floors)
   },
   campus: () => ipcRenderer.invoke('garden:campus'),
   claudeCampus: async () => ipcRenderer.invoke('garden:claude-campus', await active),
@@ -51,7 +63,7 @@ ipcRenderer.on('garden:companion', (_event, small) => {
 })
 
 ipcRenderer.on('garden:cadence', (_event, mode) => {
-  if (!document.documentElement || !['normal', 'reserve', 'pause'].includes(mode)) return
+  if (resting || !document.documentElement || !['normal', 'reserve', 'pause'].includes(mode)) return
   document.documentElement.dataset.cadence = mode
   window.dispatchEvent(new Event('garden-cadence'))
 })

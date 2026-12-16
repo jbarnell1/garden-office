@@ -26,7 +26,7 @@ export const manifest = {
 // from runtime folders only. Never hand the development checkout to Packager.
 const runtime = {
   desktop:
-    /^(?:attention|campus|claude|codex-login|companion|finder|main|placement|policy|projects|reader|sprout|startup)\.mjs$|^(?:preload\.cjs|title\.css)$/,
+    /^(?:attention|campus|claude|codex-login|companion|finder|main|placement|policy|projects|reader|sprout|startup|visits)\.mjs$|^(?:preload\.cjs|title\.css)$/,
   'desktop/assets': /^(?:Sprout(?:Template)?|Attention)(?:@2x)?\.png$/,
   docs: /^[A-Z0-9]+-LICENSE\.txt$/,
   lib: /^[a-z][a-z0-9-]*\.mjs$/,

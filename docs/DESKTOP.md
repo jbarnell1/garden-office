@@ -52,15 +52,19 @@ System notification settings also apply. [Electron requires code signing for not
 
 ## Switch project offices
 
-Open the folder menu beside **Garden Office** and select **Choose a folder**. You can also use **File → Open project**, **⌘O** on Mac or **Ctrl+O** on Windows and Linux. Pick a directory in the native dialog. Garden Office loads the new view before closing the old one. Only the current office watches for activity. Independently started agents continue in their original hosts.
+Open the folder menu beside **Garden Office** and select **Choose a folder**. You can also use **File → Open project**, **⌘O** on Mac or **Ctrl+O** on Windows and Linux. Choose a directory in the native dialog. Independently started agents continue in their original hosts.
 
-With office conversations open, Garden Office asks for confirmation before switching projects, reopening to change the reader or quitting. Choose **Keep open** to stay. Ending those connections can interrupt work and clears pending decisions. File changes already made remain on disk.
+If a conversation is open, choose **Keep open and switch** to leave it running. **Stay here** cancels the switch. **Close and switch** ends this office’s connections. Up to two inactive offices can stay open. At the limit, return to one of them or close a conversation before keeping another office. Changing the reader or opening through Claude across folders requires a fresh visit.
+
+- **While away**, submitted work can continue and use your account. Ordinary message drafts and staged files stay in memory. Drawing, sound, notifications and activity checks pause in the inactive office. Permission requests wait for you.
+- **On return**, the app verifies the folder and connected checkouts, then refreshes the conversation and any pending decisions. A partially typed answer to a provider question is cleared so it cannot carry over to a different request. A Codex reader already enabled for this visit can resume after revalidation.
+- **On close or quit**, one prompt covers conversations in every open office. Cancel to keep them all. Ending connections can interrupt work and clears drafts and pending decisions. File changes remain on disk. Drafts do not survive a reload or crash.
 
 ![Three example project shortcuts in the desktop viewer](screenshots/projects.webp)
 
-The menu keeps up to six projects opened during this run. The pictures are illustrations of fictional offices. Select a shortcut to return, or use **×** to forget it without touching the project or its preferences. If two folders have the same name, a native confirmation shows the location before opening. If a folder was moved or replaced, choose it again. Quitting the app clears the shortcuts.
+The menu keeps up to six project shortcuts during this run, including every office kept open. Select a shortcut to return, or use **×** to forget it. For an inactive office, **End and forget** also closes its connections. The project and its preferences stay intact. If two folders have the same name, a native confirmation shows the location before opening. If a folder was moved or replaced, end the old visit before choosing the new folder. Quitting clears the shortcuts.
 
-In a packaged Mac or Windows app, choose **File → Reopen last project on launch** to remember one folder. This starts off. A supplied `--project` takes priority. If the saved folder is missing or its identity has changed, the welcome studio opens. Turn the option off to clear the saved path. Returning to a project does not reconnect the Codex reader or grant permission to send messages.
+In a packaged Mac or Windows app, choose **File → Reopen last project on launch** to remember one folder. This starts off. A supplied `--project` takes priority. If the saved folder is missing or its identity has changed, the welcome studio opens. Turn the option off to clear the saved path. A new launch does not reconnect the Codex reader or grant permission to send messages.
 
 A plain local folder works too. Choose it as usual to watch Claude or use the planner. Without Git history, the planner starts with one generalist unless you have enabled workflow memory and it finds repeated overlap. You can always choose your own team size.
 
@@ -86,7 +90,7 @@ Open the project menu and choose **Explore campus**. Previously opened folders a
 
 With two or more projects open in this session, use **View → Check other offices…** or the sprout menu. **⌘⇧L** on Mac or **Ctrl+Shift+L** on Windows and Linux does the same from the 3D studio, including companion view. Finish an open dialog first.
 
-The map opens and focuses the first other office with a waiting desk. Repeat the shortcut to step through the waiting offices in that snapshot. Use the arrow keys for any island, **Enter** to visit the focused project or **Esc** to return. Opening the map keeps your current project connected. Visiting another office starts a fresh view.
+The map opens and focuses the first other office with a waiting desk. Repeat the shortcut to step through the waiting offices in that snapshot. Use the arrow keys for any island, **Enter** to visit the focused project or **Esc** to return. Opening the map keeps your current project connected. Visiting a project you kept open restores that office.
 
 The current office shows its active requests. Counts for other offices expire after one minute or when you leave the map. Use **Check other offices** on the map to refresh. It reads local hook logs for visited folders and connected worktrees that loaded in **Local sessions** during this run. It rechecks your saved selection and checkout identities each time. The check starts no Git command, host reader, notification or background watch.
 
