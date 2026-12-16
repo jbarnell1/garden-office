@@ -114,7 +114,9 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | [Classic guide](docs/GUIDE.md) | The illustrated office on this branch |
 | [Office tour](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/GUIDE.md) | Controls, lighting, standups and team planning in the 3D preview |
 | [Plan ahead](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/PLAN-AHEAD.md) | Working draft for return standups, character details and host integrations |
+| [An office that maintains itself](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/SELF-REVIEW.md) | A proposed pilot for research, human review and a replay of the project’s own improvements |
 | [Connecting a project](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CONNECT.md) | Hook setup, compatibility, retention and removal |
+| [Worktrees](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/WORKTREES.md) | Check local edits across checkouts and find desks with shared work |
 | [3D terminal shortcuts](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/RETURN.md) | Returning to a Windows Terminal window or tmux pane |
 | [3D desk notes](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/STATUS.md) | Board seats, shared notes, reported checks and handoffs |
 | [Codex Desktop](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CODEX.md) | Recent chats, hook checks by worktree, shared usage and desktop shortcuts |
