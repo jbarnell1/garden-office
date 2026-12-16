@@ -9,17 +9,23 @@ const actions = {
   records: 'tryRecords',
   landscape: 'tryLandscape',
   portrait: 'tryPortrait',
+  window: 'tryWindow',
+  none: 'leave',
 }
-export const chapterHash = (chapter) => (chapter === episode ? '#inside' : '#inside=' + chapter.try)
-export const chapterFor = (hash) => chapters.find((c) => chapterHash(c) === hash)
+const key = (chapter) => chapter.id ?? chapter.try
+const followUp = (chapter) => chapter.id && chapters.find((c) => c.follows === chapter.id)
+export const chapterHash = (chapter) =>
+  chapter === episode && !chapter.id ? '#inside' : '#inside=' + key(chapter)
+export const chapterFor = (hash) =>
+  hash === '#inside' ? episode : chapters.find((c) => chapterHash(c) === hash)
 
 export function chapterShelf(selected) {
   return `<div id="chapters">${chapters
     .map(
       (c) => `
-    <button data-chapter="${chapterHash(c)}" aria-current="${c.try === selected}">
-      <span><b>${esc(c.title)}</b><small>${esc(c.question)}</small></span>
-      ${icon(c.try === selected ? 'check' : 'chevron-right', 16)}
+    <button data-chapter="${chapterHash(c)}" aria-current="${key(c) === selected}">
+      <span><b>${esc(c.title)}</b><small>${esc(c.question)}</small>${followUp(c) ? '<small>Followed up by ' + esc(followUp(c).title) + '</small>' : ''}</span>
+      ${icon(key(c) === selected ? 'check' : 'chevron-right', 16)}
     </button>`,
     )
     .join('')}</div>`
@@ -51,7 +57,7 @@ export function behindTheBuild(office, hash = '#inside') {
   return stops.map(([role, text], i) => ({
     role,
     text,
-    chapter: chapter.try,
+    chapter: key(chapter),
     personId: cast[i].id,
     name: cast[i].name,
   }))
@@ -61,7 +67,8 @@ export function insideMarkup(tour, { motion, face, action }) {
   const { index, rows, paused } = tour
   const { role, name, text } = rows[index]
   const more = index + 1 < rows.length
-  const chapter = chapters.find((c) => c.try === rows[index].chapter) ?? episode
+  const chapter = chapters.find((c) => key(c) === rows[index].chapter) ?? episode
+  const next = followUp(chapter)
   const tryAction = actions[chapter.try]
   const trail = rows.map((_, i) => `<i${i <= index ? ' class="lit"' : ''}></i>`).join('')
   const title =
@@ -80,10 +87,11 @@ export function insideMarkup(tour, { motion, face, action }) {
     </div>
     <small>Replay · fictional cast</small>
     ${provenance(chapter)}
+    ${next ? `<button class="story-follow" data-followup="${chapterHash(next)}">Followed up · ${esc(next.title)} ${icon('chevron-right', 14)}</button>` : ''}
     <div class="tour-controls">
       ${action('restartTour', 'Restart replay', 'rotate-ccw')}
       ${motion && more ? action('pauseTour', paused ? 'Resume replay' : 'Pause replay', paused ? 'play' : 'pause') : ''}
-      <button class="tour-next" data-act="${more ? 'advance' : tryAction}">${more ? 'Next desk' : 'Try it yourself'} ${icon('chevron-right', 14)}</button>
+      <button class="tour-next" data-act="${more ? 'advance' : tryAction}">${more ? 'Next desk' : chapter.try === 'none' ? 'Back to the room' : 'Try it yourself'} ${icon('chevron-right', 14)}</button>
     </div>
   </article>`
 }

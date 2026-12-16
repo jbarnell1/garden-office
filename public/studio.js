@@ -1870,6 +1870,16 @@ function changesFor(person, reviewFirst = false) {
     workers: workersAtDesks(),
   })
 }
+function chooseChapter(hash) {
+  if (!standup?.inside || !chapterFor(hash)) return
+  window.history.replaceState(null, '', hash)
+  modal.close()
+  standup.rows = behindTheBuild(office, hash)
+  standup.index = -1
+  advance()
+  $('#observations [data-act=chapters]')?.focus({ preventScroll: true })
+}
+
 function handleAction(id) {
   const seq = engine.sequence
   switch (id) {
@@ -1896,16 +1906,7 @@ function handleAction(id) {
       standup.paused = true
       updatePanel()
       sheet('Behind the build', chapterShelf(standup.rows[0].chapter))
-      $('#chapters').onclick = (e) => {
-        const hash = e.target.closest('[data-chapter]')?.dataset.chapter
-        if (!standup?.inside || !chapterFor(hash)) return
-        window.history.replaceState(null, '', hash)
-        modal.close()
-        standup.rows = behindTheBuild(office, hash)
-        standup.index = -1
-        advance()
-        $('#observations [data-act=chapters]')?.focus({ preventScroll: true })
-      }
+      $('#chapters').onclick = (e) => chooseChapter(e.target.closest('[data-chapter]')?.dataset.chapter)
       break
     case 'tryPortrait': {
       if (!standup?.inside) return
@@ -1916,12 +1917,15 @@ function handleAction(id) {
       handleAction('portrait')
       break
     }
+    case 'tryWindow':
     case 'tryShortcuts':
     case 'tryRecords':
     case 'tryLandscape':
       if (!standup?.inside) return
       resume()
-      runCommand({ tryLandscape: 'light', tryRecords: 'records', tryShortcuts: 'guide' }[id])
+      runCommand(
+        { tryWindow: 'windowSeat', tryLandscape: 'light', tryRecords: 'records', tryShortcuts: 'guide' }[id],
+      )
       break
     case 'worktreeOverview':
       if (standup?.inside) resume()
@@ -2320,6 +2324,7 @@ function bind() {
     invalidate()
     // The attention button can change its action while a visit redraws the panel.
     const data = { ...button.dataset }
+    if (data.followup) return chooseChapter(data.followup)
     if (data.command) {
       if (modal.open && data.command !== 'guide') modal.close()
       runCommand(data.command)

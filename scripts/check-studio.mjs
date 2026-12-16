@@ -11,11 +11,28 @@ const { values } = parseArgs({
     channel: { type: 'string' },
     engine: { type: 'string', default: 'chromium' },
     published: { type: 'boolean' },
+    'base-url': { type: 'string' },
   },
 })
 const engines = { chromium, firefox, webkit }
 if (!Object.hasOwn(engines, values.engine) || (values.channel && values.engine !== 'chromium'))
   throw new Error('Use --engine chromium, firefox or webkit. Only Chromium supports --channel.')
+function staticBase(value) {
+  const url = new URL(value)
+  if (
+    values.published ||
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  )
+    throw Error(
+      'Use --base-url with one static site root, without credentials, queries, fragments or --published.',
+    )
+  if (!url.pathname.endsWith('/')) url.pathname += '/'
+  return url.href
+}
 const published = 'https://jbarnell1.github.io/garden-office/'
 const prefix = new URL(published).pathname
 const types = {
@@ -106,7 +123,11 @@ async function check(browser, url, touch) {
   })
   await page.route('**/*', (route) => {
     const req = route.request()
-    if (req.method() === 'GET' && req.url().startsWith(url) && !req.url().includes('/api/'))
+    if (
+      req.method() === 'GET' &&
+      req.url().startsWith(url) &&
+      !req.url().slice(url.length).startsWith('api/')
+    )
       return route.continue()
     issues.push('Unexpected request outside static demo assets')
     return route.abort()
@@ -735,7 +756,9 @@ async function check(browser, url, touch) {
     await page.goto(url + '#inside')
     await wait('.inside-story')
     assert.match(await read('.inside-story'), /fictional cast/)
-    assert.match(await page.locator('.inside-source').getAttribute('href'), /commit\/41da90c/)
+    const internal = !!values['base-url'] && !(await page.locator('.inside-source').getAttribute('href'))
+    if (internal) assert.match(await read('.inside-source'), /[a-f0-9]{7}/)
+    else assert.match(await page.locator('.inside-source').getAttribute('href'), /commit\/41da90c/)
     if (!touch) {
       await key('p')
       await wait('.inside-story [aria-label="Resume replay"]')
@@ -752,26 +775,41 @@ async function check(browser, url, touch) {
     assert.match(await read('.inside-story'), /2 of 3/i)
     await press('.inside-story [data-act=advance]')
     assert.match(await read('.inside-story'), /3 of 3/i)
-    await press('.inside-story [data-act=worktreeOverview]')
-    await wait('#tree-overview .tree-card')
-    assert.match(await read('#tree-overview'), /2 shared/)
-    await closeSheet()
-    assert.equal(await page.isVisible('.inside-story'), false)
-    assert.equal(await saved(), beforeLink)
-    await page.goto('about:blank')
-    await page.goto(url + '#inside=records')
-    await wait('.inside-story')
-    await press('.inside-story [data-act=chapters]')
-    await wait('[data-chapter="#inside=records"][aria-current=true]')
-    await press('[data-chapter="#inside=records"]')
-    await press('.inside-story [data-act=advance]')
-    await press('.inside-story [data-act=advance]')
-    await press('.inside-story [data-act=tryRecords]')
-    await wait('#recordDeck[data-ready]')
-    assert.equal(await page.getAttribute('[data-stereo=power]', 'aria-pressed'), 'false')
-    await closeSheet()
-    assert.equal(await page.isVisible('.inside-story'), false)
-    assert.equal(await saved(), beforeLink)
+    if (internal) {
+      if (await page.locator('.inside-story [data-followup]').count()) {
+        await press('.inside-story [data-followup]')
+        await wait('.inside-story')
+        assert.match(await read('.inside-story'), /1 of 3/i)
+      }
+      if (await page.locator('.inside-story [data-act=chapters]').count()) {
+        await press('.inside-story [data-act=chapters]')
+        await wait('#chapters [aria-current=true]')
+        assert.ok((await page.locator('#chapters button').count()) > 1)
+        await closeSheet()
+      }
+      await press('.inside-story [data-act=leave]')
+    } else {
+      await press('.inside-story [data-act=worktreeOverview]')
+      await wait('#tree-overview .tree-card')
+      assert.match(await read('#tree-overview'), /2 shared/)
+      await closeSheet()
+      assert.equal(await page.isVisible('.inside-story'), false)
+      assert.equal(await saved(), beforeLink)
+      await page.goto('about:blank')
+      await page.goto(url + '#inside=records')
+      await wait('.inside-story')
+      await press('.inside-story [data-act=chapters]')
+      await wait('[data-chapter="#inside=records"][aria-current=true]')
+      await press('[data-chapter="#inside=records"]')
+      await press('.inside-story [data-act=advance]')
+      await press('.inside-story [data-act=advance]')
+      await press('.inside-story [data-act=tryRecords]')
+      await wait('#recordDeck[data-ready]')
+      assert.equal(await page.getAttribute('[data-stereo=power]', 'aria-pressed'), 'false')
+      await closeSheet()
+      assert.equal(await page.isVisible('.inside-story'), false)
+      assert.equal(await saved(), beforeLink)
+    }
     // A song link borrows the postcard for this visit. Swapping the
     // record keeps the room in place and waits for the power button.
     await page.goto(url + '#listen=socal')
@@ -817,7 +855,12 @@ async function check(browser, url, touch) {
   }
 }
 
-const site = values.published ? { url: published } : await preview()
+const site =
+  values['base-url'] !== undefined
+    ? { url: staticBase(values['base-url']) }
+    : values.published
+      ? { url: published }
+      : await preview()
 let browser
 try {
   browser = await engines[values.engine].launch({ channel: values.channel, headless: true })

@@ -3,7 +3,13 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { episode } from '../public/episode.js'
 import { assembleSite } from '../scripts/site.mjs'
-import { outsideCheckout, reviewedEpisode, reviewSite, requireApproval } from '../lib/review-demo.mjs'
+import {
+  outsideCheckout,
+  reviewedEpisode,
+  reviewedStories,
+  reviewSite,
+  requireApproval,
+} from '../lib/review-demo.mjs'
 
 const revision = 'b'.repeat(40)
 const stamp = { revision, date: '2026-09-14' }
@@ -50,6 +56,42 @@ test('one short line per desk and a known last action, without release-controlle
   ])
     assert.throws(() => story(patch))
   assert.throws(() => reviewedEpisode('{invalid', stamp), /UTF-8/)
+})
+
+test('a shelf can revisit one target and follow up without changing the earlier digest', async () => {
+  const { version, ...fields } = fixture
+  const historical = 'a'.repeat(40)
+  const first = { id: 'initial', title: 'Before', ...fields, revision: historical, try: 'none' }
+  const second = { id: 'after', title: 'After', ...fields, try: 'none', follows: 'initial' }
+  const build = (stories) =>
+    reviewedStories(JSON.stringify({ version: 2, stories }), stamp, async (revision) => {
+      assert.equal(revision, historical)
+      return { revision, date: '2026-04-11' }
+    })
+  const original = await build([first])
+  const result = await build([first, second])
+  assert.equal(result.sha256, original.sha256)
+  assert.match(result.more[0].sha256, /^[\da-f]{64}$/)
+  assert.notEqual(result.sha256, result.more[0].sha256)
+  assert.equal(result.more[0].follows, first.id)
+  assert.equal(result.buildRevision, revision)
+  assert.equal(result.date, '2026-04-11')
+  const change = await build([first, { ...second, try: 'portrait' }])
+  assert.notEqual(change.more[0].sha256, result.more[0].sha256)
+  assert.notEqual(reviewSite([], result).digest, reviewSite([], change).digest)
+  for (const bad of [
+    [],
+    [second],
+    [first, first],
+    [first, { ...second, title: '<b>' }],
+    [first, { ...second, id: 'x/y' }],
+    [first, { ...second, linkToPublicCommit: true }],
+    [first, second, { ...second, id: 'third' }],
+    [first, { ...second, revision: '--git-dir' }],
+  ])
+    await assert.rejects(build(bad))
+  for (const target of ['none', 'window', 'portrait', 'records'])
+    assert.equal(story({ try: target }).try, target)
 })
 
 test('a separate output requires a matching review of every filename, byte and caption', async () => {

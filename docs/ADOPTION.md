@@ -15,6 +15,14 @@ Get approval for the incoming software, its license and the particular data sour
 
 No route requires a public fork, external PR, personal account, bidirectional mirror or automatic update job. Do not move work through personal devices or accounts.
 
+## Keep approved history
+
+An organization that accepts history can keep an exact **vendor branch** in its private repository. Keep the vendor ref on the approved upstream commit, with no local edits. Review incoming workflows before enabling CI on that branch. Use an internal mirror or an approved Git bundle for the transfer. Keep the application’s own changes on an internal integration branch and isolate organization-specific adapters, stories, packaging and docs under one folder such as `internal/`.
+
+For each update, verify the new pin, advance the vendor ref by fast-forward and merge the reviewed commit into a branch cut from internal main. Keep the merge commit so future imports share ancestry. If upstream history changes, stop and review the divergence. Avoid carrying edits to shared UI files where configuration or a separate module works.
+
+When a second remote such as `upstream` exists, specify the destination explicitly. For example, after reviewing both the base and head, run `gh pr create --repo HOST/ORG/REPO --base main --head import-office` with your approved internal host and repository. Never send the integration branch to a public remote.
+
 ## 1. Prepare a pinned release
 
 The following is for the **authorized intake reviewer** in an isolated environment. Start with a complete, trusted Git object store from the approved source channel. Check the repository owner and revision against the intake record. The 3D work is in [Garden Office](https://github.com/jbarnell1/garden-office) on `prototype/atelier-3d`. Branches move and application versions can repeat. Record the full 40-character commit ID.
@@ -30,6 +38,8 @@ node /approved/tools/intake.mjs --commit "$commit" > ../delivery/report.json
 git --no-replace-objects -c core.autocrlf=false archive --format=tar \
   --prefix=garden-office/ --output=../delivery/garden-office-source.tar "$commit"
 ```
+
+Keep the inspector’s **`.mjs` extension** when copying it to a temporary directory. An extensionless file may run in CommonJS mode and fail during import.
 
 The inspector uses local [Git tree entries](https://git-scm.com/docs/git-ls-tree) and [raw object data](https://git-scm.com/docs/git-cat-file). Uncommitted files are excluded. The [archive](https://git-scm.com/docs/git-archive) contains the pinned source without Git history. Inspect any export attributes or filters that could alter the output.
 
@@ -68,9 +78,13 @@ The report lists package manifests, direct dependencies, v3 lockfile counts, mis
 3. **Start an independent private project.** Store the pristine approved artifact separately. Record its pin and any omissions in an internal import commit. Keep the application branch, packaging, company-specific adapters and documentation behind internal review. Check that every configured fetch and push destination is internal. Keep public credentials, deploy keys and upstream push targets out of the work checkout.
 4. **Choose the pilot scope.** Review [data flows and retention](DATA-FLOW.md). Start with fictional data and no host integrations. Provide a private per-user storage location outside the repository. If network isolation is required, enforce it with managed controls on the process and its children.
 
+## Verify a private static demo
+
+Host only the static build directory at the root or under a path. Serve JS modules with the correct MIME type. With Playwright and its browser binaries installed for testing, run `node scripts/check-studio.mjs --base-url https://HOST/office/`. Use a trusted static site without credentials or query strings. The test opens temporary laptop and phone browser contexts and blocks calls outside that site. It also recognizes [reviewed private replays](REHEARSAL.md). Do not pass a local viewer URL or expose that server to the network.
+
 ## 4. Run a local pilot
 
-Use an approved, supported Node.js release meeting the [package requirements](../package.json). The browser viewer requires Node.js 20 or later and ships its own assets. No root dependency installation or code generation is required. For development and tests include a recent Git installation. Start in a clean, approved working copy. On Windows, choose Node and Garden Office installation paths without `%` or `!`. The Codex shell command preview rejects those characters, including during tests.
+Use an approved, supported Node.js release meeting the [package requirements](../package.json). The browser viewer requires Node.js 20 or later and ships its own assets. No root dependency installation or code generation is required. Use Git 2.36 or later for linked worktrees and the full test suite. Older Git versions can still display current-folder sessions. Start in a clean, approved working copy. On Windows, choose Node and Garden Office installation paths without `%` or `!`. The Codex shell command preview rejects those characters, including during tests.
 
 ```sh
 node --version
