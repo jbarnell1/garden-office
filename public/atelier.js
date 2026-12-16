@@ -3,6 +3,7 @@ import { mergeGeometries } from './merge.js'
 import { finish } from './architecture.js'
 import { buildEnvelope } from './envelope.js'
 import { buildGallery } from './gallery.js'
+import { lobbyBoard } from './blocking.js'
 
 // Fine grain stays attached to the boards and stone as the sun moves.
 // Grayscale, linear-space multipliers keep material colors predictable.
@@ -35,9 +36,20 @@ export function surface(wood, size = 192) {
   return map
 }
 
+// The weave is deterministic and identical across regions. Keep the two
+// sources for the renderer's lifetime, like the contact-shadow map. A depth
+// pass can still sample the previous material just after a shell swap.
+export function atelierSurfaces() {
+  const stone = surface(false)
+  const ash = surface(true)
+  stone.userData.shared = ash.userData.shared = true
+  return { stone, ash }
+}
+
 export function buildAtelier(
   { width = 10, depth = 7.6, glass: study = true, floor = 0 } = {},
   region = 'cascadia',
+  surfaces,
 ) {
   const finishSet = finish(region)
   const coastal = region === 'atlantic'
@@ -54,8 +66,8 @@ export function buildAtelier(
       roughness: 0.75,
       ...options,
     })
-  const stone = material({ map: surface(false) })
-  const ash = material({ map: surface(true), roughness: 0.62 })
+  const stone = material({ map: surfaces?.stone ?? surface(false) })
+  const ash = material({ map: surfaces?.ash ?? surface(true), roughness: 0.62 })
   const clay = material()
   const metal = material({ metalness: 0.32, roughness: 0.42 })
   const glass = material({
@@ -215,7 +227,6 @@ export function buildAtelier(
     }
   }
 
-  const u = X + gallery
   // The stereo uses the left end. Wide cabinets also have a space
   // between the player and the interchangeable gallery object.
   const vaseX = galleryEnd >= 1.16 ? 0.184 : null
@@ -274,9 +285,20 @@ export function buildAtelier(
   }
 
   function planningBoard() {
-    const w = cabinet - 0.085,
-      h = 1.395,
-      mid = 1.635
+    const {
+      x: center,
+      w,
+      h,
+      y: mid,
+    } = loft ? { x: gallery, w: cabinet - 0.085, h: 1.395, y: 1.635 } : lobbyBoard
+    const u = X + center
+    if (!loft) {
+      for (const side of [-1, 1]) {
+        const at = u + side * 0.397
+        back(metal, brass, at, 2.565, 0.164, 0.019, 0.78, 0.019)
+        back(ash, stile, at, 2.946, 0.126, 0.076, 0.071, 0.15)
+      }
+    }
     back(ash, stile, u, mid, 0.168, w + 0.062, h + 0.062, 0.054)
     back(stone, coastal ? 0x728e9f : patio ? 0xd7946b : 0xcaa789, u, mid, 0.193, w, h, 0.019)
     back(ash, shelf, u, mid - h / 2 - 0.025, 0.226, w + 0.061, 0.052, 0.162)
@@ -289,7 +311,7 @@ export function buildAtelier(
       const sw = width * w,
         sh = height * h
       const angle = new THREE.Matrix4().makeRotationZ(tilt)
-      const x = gallery + cx * w,
+      const x = center + cx * w,
         y = mid + cy * h,
         z = -Z + 0.216
       function item(geometry, tint, a, b, layer = 0, rotation = 0) {
@@ -373,11 +395,12 @@ export function buildAtelier(
       )
     }
     // Brass task light spanning the board.
-    for (const offset of [-0.35, 0.35]) back(metal, brass, u + w * offset, 2.421, 0.225, 0.022, 0.028, 0.179)
-    back(metal, brass, u, 2.42, 0.317, w * 0.873, 0.05, 0.075)
-    back(paper, cream, u, 2.388, 0.317, w * 0.846, 0.018, 0.057)
+    const rail = mid + h / 2 + 0.0875
+    for (const offset of [-0.35, 0.35]) back(metal, brass, u + w * offset, rail, 0.225, 0.022, 0.028, 0.179)
+    back(metal, brass, u, rail, 0.317, w * 0.873, 0.05, 0.075)
+    back(paper, cream, u, rail - 0.032, 0.317, w * 0.846, 0.018, 0.057)
   }
-  if (loft) planningBoard()
+  planningBoard()
 
   // Suspended paper lanterns with bronze collars and bamboo rings.
   function lantern(x, y, r) {

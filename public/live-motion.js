@@ -1,5 +1,5 @@
 import { faceOf } from './wardrobe.js'
-import { dist, mix, passage, smooth } from './blocking.js'
+import { boardVisit, dist, mix, passage, smooth, turn } from './blocking.js'
 import { pulse } from './gesture-beats.js'
 
 const typing = new Set(['working', 'write', 'plan', 'github', 'test', 'teams'])
@@ -145,10 +145,24 @@ export function liveMotion() {
     tracks.clear()
     frames.length = 0
   }
+  // Explicitly accepted local check-ins only. Never stage a remembered desk
+  // from another floor, or interrupt a live request, replay or transfer.
+  function visitBoard(id) {
+    const i = previous?.people.findIndex((p) => p && p.id === id) ?? -1
+    if (i < 0 || ['waiting', 'stale', 'end'].includes(previous.people[i].type)) return false
+    if ([...tracks.values()].some((track) => track.path)) return false
+    try {
+      const path = boardVisit(previous.plan, i)
+      tracks.set(i, { board: true, path, id, start: previous.now })
+      return true
+    } catch {
+      return false
+    }
+  }
   function animate(plan, level, people, poses, now, connections, wall = Date.now()) {
     if (level !== floor) reset()
     floor = level
-    const changed = previous && previous.people !== people
+    const changed = previous && (previous.people !== people || previous.plan !== plan)
     if (changed) {
       const ids = new Set(people.filter(Boolean).map((p) => p.id))
       const moved =
@@ -163,9 +177,12 @@ export function liveMotion() {
       frames.length = people.length
       // One walking route at a time keeps simultaneous arrivals out of
       // each other's paths. Other desks greet from their chairs.
+      const interrupted = new Map()
       for (const [i, track] of tracks) {
-        if (people[i]?.id !== track.id || moved || faceOf(previous.plan.looks[i]) !== faceOf(plan.looks[i]))
+        if (people[i]?.id !== track.id || moved || faceOf(previous.plan.looks[i]) !== faceOf(plan.looks[i])) {
+          if (!moved && track.enter && track.full && track.path) interrupted.set(i, track)
           tracks.delete(i)
+        }
       }
       for (const [i, p] of people.entries()) {
         const old = previous.people[i]
@@ -174,22 +191,39 @@ export function liveMotion() {
         if ((!enter && !leave) || p?.type === 'waiting') continue
         // A brief session can end before reaching the chair. Release the
         // desk immediately and fade the last pose instead of standing twice.
-        if (leave && frames[i]?.entering) {
+        if (leave && frames[i]?.entering && !interrupted.has(i)) {
           tracks.set(i, { fade: frames[i].pose, start: now })
           continue
         }
+        const full = !!(enter ? p : old)?.invited
         let path
-        if (![...tracks.values()].some((track) => track.path)) {
+        const active = [...tracks.values()].find((track) => track.path)
+        if (!active || full) {
           try {
-            path = passage(plan, i, enter)
+            path = passage(plan, i, enter, full)
           } catch {
             // A crowded or edited aisle may have no collision-free exit.
           }
         }
-        tracks.set(i, { enter, id: p?.id, path, start: now })
+        const arrival = interrupted.get(i)
+        let start =
+          active && path
+            ? Math.max(now, ...[...tracks.values()].map((t) => t.start + (t.path?.duration ?? 0)))
+            : now
+        let pivot
+        if (arrival && path) {
+          // A quick Send home can catch an invitee in the aisle. Turn from
+          // that exact point and retrace the walk rather than jump to a desk.
+          const elapsed = now - arrival.start
+          if (elapsed <= 0) continue
+          start = now - Math.max(0, arrival.path.duration - elapsed)
+          pivot = { at: now, yaw: frames[i].pose.yaw }
+        }
+        tracks.set(i, { enter, id: p?.id, path, start, full, pivot })
       }
     }
-    if (!previous || changed) previous = { people, plan }
+    previous = { people, plan, now }
+    let dock = 0
     const pairs = receipts(connections, wall)
     for (const [i, pose] of poses.entries()) {
       const p = people[i]
@@ -212,20 +246,30 @@ export function liveMotion() {
           pose.chair = fade.chair.map((v, axis) => mix(v, home[axis], t))
           frames[i] = undefined
           continue
-        } else if (age < duration) {
+        } else if (track.board && age < duration) {
+          entering = true
+          Object.assign(pose, path.sample(age))
+          pose.type *= 1 - smooth(Math.min(age, duration - age), 0, 0.39)
+          pose.stretch = pose.ponder = 0
+          if (pose.attention) pose.offer = 0
+        } else if (age < duration && (enter || age >= 0)) {
           entering = enter
           if (path) Object.assign(pose, path.sample(age))
           else if (p?.type !== 'waiting') pose.offer = pulse(time, 0.12, 0.55, 1.01, 1.62)
           pose.type *= 1 - smooth(time, 0, 0.39)
           pose.stretch = pose.ponder = 0
-          pose.opacity = 1 - smooth(time, duration - 0.66, duration)
+          pose.opacity ??= 1 - smooth(time, duration - 0.66, duration)
+          dock = Math.max(dock, pose.lift ?? 0)
           pose.departing = !enter
           if (!enter && path) {
+            if (track.pivot) pose.yaw = turn(track.pivot.yaw, pose.yaw, smooth(now - track.pivot.at, 0, 0.46))
             pose.offer = pulse(age, 0.05, 0.47, 0.93, 1.43)
             pose.look = pose.offer * 0.35
             // Ease the chair back under the desk as its owner walks away.
-            pose.chair[1] += 0.68 * smooth(age, duration - 1, duration)
+            if (!track.full) pose.chair[1] += 0.68 * smooth(age, duration - 1, duration)
           }
+        } else if (age < 0) {
+          pose.departing = true
         } else tracks.delete(i)
       }
       const event = p && !entering && pairs?.get(p.id)
@@ -233,6 +277,7 @@ export function liveMotion() {
         acknowledge(pose, p.id, event, people, plan.seats, i, wall)
       frames[i] = p || pose.departing ? transition(frames[i], p, pose, entering, now) : undefined
     }
+    return dock
   }
-  return { reset, animate }
+  return { reset, animate, visitBoard }
 }

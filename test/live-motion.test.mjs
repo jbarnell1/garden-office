@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dimensions, generate, sampleRoles } from '../public/architect.js'
-import { clear, dist, floorPlan, passage } from '../public/blocking.js'
+import { boardVisit, clear, dist, floorPlan, passage } from '../public/blocking.js'
 import { createPerson } from '../public/characters.js'
 import { liveMotion, seated } from '../public/live-motion.js'
 import { buildOffice, exchange } from '../public/work.js'
@@ -45,6 +45,98 @@ function harness() {
   }
   return { frame, motion }
 }
+test('every generated desk reaches the board and the dock, with no cuts at guard rails or corners', () => {
+  for (let size = 2; size <= 6; size++)
+    for (const floor of [0, 1]) {
+      const plan = floorPlan({
+        ...generate('walk', floor, sampleRoles.slice(0, size), dimensions('walk', floor, size)),
+        floor,
+      })
+      for (let i = 0; i < size; i++) {
+        const checkIn = boardVisit(plan, i)
+        const arrival = passage(plan, i, true, true)
+        const departure = passage(plan, i, false, true)
+        assert.deepEqual(checkIn.sample(checkIn.duration / 2).position, plan.board[floor])
+        assert.deepEqual(transitionPosition(checkIn, 0), plan.seats[i])
+        assert.deepEqual(transitionPosition(checkIn, checkIn.duration), plan.seats[i])
+        assert.deepEqual(transitionPosition(arrival, 0), plan.lift)
+        assert.deepEqual(transitionPosition(departure, departure.duration), plan.lift)
+        for (const route of [checkIn, arrival, departure]) {
+          let old = route.sample(0)
+          for (let t = 1 / 30; t < route.duration; t += 1 / 30) {
+            const pose = route.sample(t)
+            const angle = pose.yaw - old.yaw
+            assert.ok(Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) < 0.49)
+            assert.ok(dist(old.position, pose.position) < 0.046)
+            assert.ok(clear(old.position, pose.position, plan.blocks))
+            if (pose.position[0] >= plan.width / 2 && pose.opacity > 0) {
+              assert.equal(pose.lift, 1)
+              assert.ok(Math.abs(pose.position[1] - plan.lift[1]) < 0.45)
+            }
+            old = pose
+          }
+        }
+      }
+    }
+  function transitionPosition(path, time) {
+    const sample = path.sample(time)
+    assert.ok(sample.sit === 0 || sample.sit === 1)
+    return sample.position
+  }
+})
+
+test('an accepted check-in moves just its worker, never taking over a live request or a different desk', () => {
+  const { motion, frame } = harness()
+  assert.equal(motion.visitBoard('p'), false)
+  const people = [parent, child]
+  const [home, peer] = frame(0, people)
+  assert.equal(motion.visitBoard('unknown'), false)
+  assert.equal(motion.visitBoard('p'), true)
+  assert.equal(motion.visitBoard('c'), false)
+  const [walk, other] = frame(3, people)
+  assert.ok(walk.walk > 0.95)
+  assert.deepEqual(other.position, peer.position)
+  const waiting = [{ ...parent, type: 'waiting', at: 3000 }, child]
+  const interrupted = frame(3.02, waiting)[0]
+  assert.equal(interrupted.attention, 1)
+  assert.ok(dist(interrupted.position, walk.position) < 0.03)
+  assert.deepEqual(frame(35, waiting)[0].position, home.position)
+  assert.equal(motion.visitBoard('p'), false)
+  frame(36, people)
+  assert.equal(motion.visitBoard('p'), true)
+  assert.deepEqual(frame(39, [child, parent])[0].position, home.position)
+  motion.reset()
+  assert.equal(motion.visitBoard('p'), false)
+})
+
+test('invitees use the dock in both directions and can turn back mid-aisle without popping home', () => {
+  for (const interrupted of [true, false]) {
+    const { frame } = harness()
+    const empty = [undefined]
+    const person = [{ ...parent, invited: true }]
+    const [home] = frame(0, empty)
+    const start = frame(1, person)[0]
+    assert.equal(start.opacity, 0)
+    assert.ok(dist(home.position, start.position) > 3)
+    const entering = frame(1.75, person)[0]
+    assert.deepEqual(entering.position, start.position)
+    assert.equal(entering.lift, 1)
+    const when = interrupted ? 4 : 20
+    const before = frame(when - 0.01, person)[0]
+    const leaving = frame(when, empty)[0]
+    assert.ok(leaving.departing)
+    assert.ok(dist(before.position, leaving.position) < 0.025)
+    let docked = false
+    for (let t = when; t < when + 20; t += 0.05) {
+      const pose = frame(t, empty)[0]
+      if (!pose.departing) break
+      if (pose.lift === 1 && dist(pose.position, start.position) < 0.01) docked = true
+    }
+    assert.ok(docked)
+    assert.equal(frame(when + 24, empty)[0].departing, undefined)
+  }
+})
+
 test('open seats release immediately while only the departing body walks out', () => {
   const office = buildOffice('A', {}, [parent, child])
   const after = buildOffice('A', office.settings, [parent, { ...child, type: 'end' }])

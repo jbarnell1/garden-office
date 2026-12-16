@@ -1,6 +1,7 @@
 import { Box3, Raycaster, Vector2, Vector3 } from './three.js'
 import { sofa } from './cat-sites.js'
 import { galleryEdge } from './architecture.js'
+import { lobbyBoard } from './blocking.js'
 import { fittingSeat } from './zones.js'
 
 // Give the smallest pieces a fingertip-sized halo. It only applies on
@@ -47,16 +48,21 @@ function galleryPoint(point, plan, region) {
 
 // Bounds avoid a full scene raycast on every pointer move. Resolve the
 // nearest opaque surface before offering an action, even at low angles.
-export function roomPicker({ plan, table, bar, nook, stereo, desks = [], actors = [] }) {
+export function roomPicker({ plan, table, bar, nook, stereo, desks = [], actors = [], lift, doors = [] }) {
   const ray = new Raycaster()
   const point = new Vector2()
   const range = new Box3(
-    new Vector3(-1.2, 0.75, -plan.depth / 2),
+    new Vector3(plan.floor ? -1.2 : lobbyBoard.x - 0.66, 0.75, -plan.depth / 2),
     new Vector3(1.2, 2.47, -plan.depth / 2 + 0.37),
   )
   const player = target(stereo, 0.065)
   const tabletop = target(table)
   const counter = target(bar)
+  // Door panels slide in their own plane. Use a wide fast pass and test
+  // their actual triangles only after the opaque scene has had first pick.
+  const doorway = doors.map((door) => target(door, 1.27))
+  const cab = new Box3()
+  const cabSize = new Vector3(1.6, 5.1, 1.7)
   // The sleeper and the walking rig trade places. Anchor the cushion's
   // tap padding to the sofa, even if we refresh the room during a nap upstairs.
   const cat = nook.tree
@@ -91,9 +97,13 @@ export function roomPicker({ plan, table, bar, nook, stereo, desks = [], actors 
     ray.setFromCamera(point.set((2 * x) / width - 1, 1 - (2 * y) / height), camera)
     const records = ray.ray.intersectsBox(player)
     const pet = cat && ray.ray.intersectsBox(cat)
+    const dock = lift?.visible && ray.ray.intersectsBox(cab.setFromCenterAndSize(lift.position, cabSize))
+    const sliding = doorway.some((box) => ray.ray.intersectsBox(box))
     if (
       !records &&
       !pet &&
+      !dock &&
+      !sliding &&
       !(rug && ray.ray.intersectsBox(rug)) &&
       !ray.ray.intersectsBox(range) &&
       !ray.ray.intersectsBox(tabletop) &&
@@ -102,14 +112,28 @@ export function roomPicker({ plan, table, bar, nook, stereo, desks = [], actors 
       !actors.some(nearPerson)
     )
       return
-    const hit = ray.intersectObject(root, true).find(visible)
-    if (!hit) return
+    const hits = dock ? ray.intersectObjects([root, lift], true) : ray.intersectObject(root, true)
+    const hit = hits.find(visible)
+    function door() {
+      if (!sliding && !dock) return
+      for (const pane of hits) {
+        if (hit && pane.distance > hit.distance) break
+        const material = pane.object.material
+        if (!material?.visible || material.opacity < 0.06) continue
+        if (!inside(pane.object, lift) && !doors.some((item) => inside(pane.object, item))) continue
+        let node = pane.object
+        while (node?.visible) node = node.parent
+        if (!node) return 'lift'
+      }
+    }
+    if (!hit) return door()
     // A monitor still belongs to its assigned seat when the owner is
     // across the room. A visitor in front of it takes priority.
-    const seat = fittingSeat(hit) ?? desks.findIndex((desk) => inside(hit.object, desk))
-    if (seat >= 0) return { index: seat }
     const index = actors.findIndex((actor) => inside(hit.object, actor.root))
     if (index >= 0) return actors[index].root.userData.departing ? undefined : { index }
+    const seat = fittingSeat(hit) ?? desks.findIndex((desk) => inside(hit.object, desk))
+    if (seat >= 0) return { index: seat }
+    if (inside(hit.object, lift)) return 'lift'
     if (inside(hit.object, stereo)) return 'records'
     if (inside(hit.object, table)) return 'gather'
     if (inside(hit.object, bar)) return 'coffee'
@@ -119,8 +143,17 @@ export function roomPicker({ plan, table, bar, nook, stereo, desks = [], actors 
       return hit.point.x < plan.nook[0] + nook.dishes.position.x ? 'water' : 'food'
     if (pet && inside(hit.object, nook.root) && !nook.away?.()) return 'pet'
     if (tree && inside(hit.object, nook.root) && hit.point.y > 0.2) return 'windowSeat'
-    if (!inside(hit.object, structure.root)) return
-    if (galleryPoint(hit.point, plan, structure.region)) return plan.floor === 1 ? 'layout' : 'light'
+    if (!inside(hit.object, structure.root)) return door()
+    if (
+      !plan.floor &&
+      Math.abs(hit.point.x - lobbyBoard.x) <= lobbyBoard.w / 2 + 0.032 &&
+      Math.abs(hit.point.y - lobbyBoard.y) <= lobbyBoard.h / 2 + 0.054 &&
+      hit.point.z + plan.depth / 2 > 0.13 &&
+      hit.point.z + plan.depth / 2 < 0.34
+    )
+      return 'board'
+    if (galleryPoint(hit.point, plan, structure.region)) return plan.floor === 1 ? 'board' : 'light'
     if (records && hit.point.y <= 0.9 && hit.point.z + plan.depth / 2 < 0.66) return 'records'
+    return door()
   }
 }

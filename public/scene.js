@@ -20,7 +20,7 @@ import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
 import { portraitStudio } from './portrait-studio.js'
 import { faceOf } from './wardrobe.js'
 import { createPerson } from './characters.js'
-import { buildAtelier } from './atelier.js'
+import { atelierSurfaces, buildAtelier } from './atelier.js'
 import { cornerPots } from './architecture.js'
 import { makeDesk, makeChair, makeCafe } from './furniture.js'
 import { growInside, outdoors } from './garden.js'
@@ -172,6 +172,7 @@ function study(root, plan) {
   box(second, -0.51, 1.02, 0.035, 0.023, 0.32, 0.035, edge)
   return {
     glass,
+    doors: [...doors, second],
     animate(actors, cutaway) {
       edge.opacity = mix(0.4, 0.025, cutaway)
       wood.opacity = mix(0.94, 0.045, cutaway)
@@ -327,6 +328,7 @@ export function createStudio(canvas) {
   scene.add(...lights)
   const shadow = shadowMap()
   shadow.userData.shared = true
+  const surfaces = atelierSurfaces()
   function shade(root, x, z, width, depth, opacity, y = 0.014) {
     const s = mesh(
       root,
@@ -402,7 +404,7 @@ export function createStudio(canvas) {
       previous.root.removeFromParent()
       dispose(previous.root)
     }
-    const next = buildAtelier(plan, region)
+    const next = buildAtelier(plan, region, surfaces)
     catchCloud(next.root)
     entry.room.add(next.root)
     entry.structure = next
@@ -553,7 +555,17 @@ export function createStudio(canvas) {
       desks[i].position.set(x, 0, z)
       if (i < 2) lights[3 + i].position.set(x + 0.58, 1.16, z + 0.14)
     })
-    pickObject = roomPicker({ plan, table: entry.table, bar, nook, stereo, desks, actors })
+    pickObject = roomPicker({
+      plan,
+      table: entry.table,
+      bar,
+      nook,
+      stereo,
+      desks,
+      actors,
+      lift: cab,
+      doors: partition?.doors,
+    })
     changeSeason(climate, region)
     setStory('coffee')
     minute = undefined
@@ -755,10 +767,12 @@ export function createStudio(canvas) {
     if (observed)
       frame.actors = observed.map((state, i) => seated(plan.seats[i], state, now, i, i === speaker, quiet))
     else backgroundDesks(frame, bystanders, bystanders ? ambientTime : t, quiet)
-    if (live && observed && !quiet) liveDesk.animate(plan, level, occupied, frame.actors, now, connections)
+    let dock = 0
+    if (live && observed && !quiet)
+      dock = liveDesk.animate(plan, level, occupied, frame.actors, now, connections)
     else liveDesk.reset()
     const deploy = !trip
-      ? 0
+      ? dock
       : sequenceData.kind === 'lift'
         ? smooth(t, 0, 0.86)
         : sequenceData.kind === 'returnLift'
@@ -1043,6 +1057,7 @@ export function createStudio(canvas) {
     },
     rebuild,
     prepareLift,
+    visitBoard: liveDesk.visitBoard,
     changeSeason,
     setStory,
     render,
