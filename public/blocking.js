@@ -325,25 +325,29 @@ function chairTransfer(phase, travel = 0.29) {
 
 // Live arrivals and check-ins share the same chair transfer and planted
 // contacts. Return trips face along the route, never rewind the walk cycle.
-function deskRoute(plan, index, dest, obstacles = [], limit = Infinity) {
+function deskRoute(plan, index, dest, obstacles = [], limit = Infinity, from) {
   const seat = plan.seats[index]
   const chairs = plan.seats.map(([x, z], i) => seatBlock([x, z - (index === i ? 0.68 : 0)], i))
-  const path = route(plan, seat, dest, [...chairs, ...plan.stools.map(seatBlock), ...obstacles])
+  const path = route(plan, from?.position ?? seat, dest, [
+    ...chairs,
+    ...plan.stools.map(seatBlock),
+    ...obstacles,
+  ])
   const length = Math.min(path.length, limit)
   const speed = 1.31
   const r = { length, speed, duration: length / speed + 0.36, at: (s) => path.at(Math.min(length, s)) }
-  const stand = 1.73
+  const stand = from ? 0.38 : 1.73
   const duration = stand + r.duration
   return {
     duration,
     sample(time, entering) {
-      const transfer = chairTransfer(ramp(time, 0.13, 1.26))
+      const transfer = chairTransfer(from ? 1 : ramp(time, 0.13, 1.26))
       const { sit, slide, setback } = transfer
       const elapsed = Math.max(0, Math.min(time - stand, r.duration))
       const s = distanceAlong(r, elapsed)
       const [x, z] = r.at(s)
       const heading = bearing(r.at(s - 0.34), r.at(s + 0.34)) + (entering ? Math.PI : 0)
-      const yaw = turn(0, heading, smooth(time, 1.26, stand + 0.15))
+      const yaw = turn(from?.yaw ?? 0, heading, smooth(time, from ? 0 : 1.26, stand + 0.15))
       return {
         position: [x, z - setback],
         chair: [seat[0], seat[1] - slide * (0.68 - 0.39 * sit)],
@@ -356,7 +360,7 @@ function deskRoute(plan, index, dest, obstacles = [], limit = Infinity) {
   }
 }
 
-export function passage(plan, index, entering, full = false) {
+export function passage(plan, index, entering, full = false, from) {
   // Keep the cab's two guard rails clear, even on the diagonal from the
   // review room. Observed arrivals still get their usual short introduction.
   const rails = full
@@ -367,7 +371,7 @@ export function passage(plan, index, entering, full = false) {
         d: 0.04,
       }))
     : []
-  const walk = deskRoute(plan, index, plan.lift, rails, full ? Infinity : 1.88)
+  const walk = deskRoute(plan, index, plan.lift, rails, full ? Infinity : 1.88, from)
   const duration = walk.duration + (full ? 1.03 : 0)
   return {
     duration,
@@ -378,7 +382,8 @@ export function passage(plan, index, entering, full = false) {
         const dock = time - walk.duration
         pose.lift = smooth(dock, -2.05, -1.04) * (1 - smooth(dock, 0.52, 1.03))
         pose.opacity = 1 - smooth(dock, -0.04, 0.52)
-        pose.chair[1] += 0.68 * smooth(time, 1.94, 2.98)
+        if (from) pose.chair[1] = mix(from.chair[1], plan.seats[index][1], smooth(time, 0.23, 1.42))
+        else pose.chair[1] += 0.68 * smooth(time, 1.94, 2.98)
       }
       return pose
     },

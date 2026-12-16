@@ -1,5 +1,5 @@
 import { faceOf } from './wardrobe.js'
-import { boardVisit, dist, mix, passage, smooth, turn } from './blocking.js'
+import { boardVisit, dist, mix, passage, smooth } from './blocking.js'
 import { pulse } from './gesture-beats.js'
 
 const typing = new Set(['working', 'write', 'plan', 'github', 'test', 'teams'])
@@ -150,10 +150,12 @@ export function liveMotion() {
   function visitBoard(id) {
     const i = previous?.people.findIndex((p) => p && p.id === id) ?? -1
     if (i < 0 || ['waiting', 'stale', 'end'].includes(previous.people[i].type)) return false
-    if ([...tracks.values()].some((track) => track.path)) return false
+    const arrival = tracks.get(i)
+    if ([...tracks.values()].some((t) => t.path && (t !== arrival || !t.enter || t.after))) return false
     try {
       const path = boardVisit(previous.plan, i)
-      tracks.set(i, { board: true, path, id, start: previous.now })
+      if (arrival?.enter && arrival.path) arrival.after = path
+      else tracks.set(i, { board: true, path, id, start: previous.now })
       return true
     } catch {
       return false
@@ -177,10 +179,8 @@ export function liveMotion() {
       frames.length = people.length
       // One walking route at a time keeps simultaneous arrivals out of
       // each other's paths. Other desks greet from their chairs.
-      const interrupted = new Map()
       for (const [i, track] of tracks) {
         if (people[i]?.id !== track.id || moved || faceOf(previous.plan.looks[i]) !== faceOf(plan.looks[i])) {
-          if (!moved && track.enter && track.full && track.path) interrupted.set(i, track)
           tracks.delete(i)
         }
       }
@@ -189,37 +189,36 @@ export function liveMotion() {
         const enter = !!p && !old && !previous.people.some((q) => q?.id === p.id)
         const leave = !p && !!old && !ids.has(old.id) && previous.plan.looks[i] === plan.looks[i]
         if ((!enter && !leave) || p?.type === 'waiting') continue
-        // A brief session can end before reaching the chair. Release the
-        // desk immediately and fade the last pose instead of standing twice.
-        if (leave && frames[i]?.entering && !interrupted.has(i)) {
-          tracks.set(i, { fade: frames[i].pose, start: now })
-          continue
-        }
         const full = !!(enter ? p : old)?.invited
+        // A quick Send home can catch someone mid-aisle or at the board.
+        // Start the exit at that exact point if they're on their feet.
+        const interrupted = leave && frames[i]?.entering && frames[i].pose
+        const from =
+          full &&
+          interrupted &&
+          !interrupted.sit &&
+          (interrupted.opacity ?? 1) === 1 &&
+          dist(interrupted.position, plan.lift) > 0.2
+            ? interrupted
+            : undefined
         let path
         const active = [...tracks.values()].find((track) => track.path)
-        if (!active || full) {
+        if ((!active || full) && (!interrupted || from)) {
           try {
-            path = passage(plan, i, enter, full)
+            path = passage(plan, i, enter, full, from)
           } catch {
             // A crowded or edited aisle may have no collision-free exit.
           }
         }
-        const arrival = interrupted.get(i)
-        let start =
-          active && path
-            ? Math.max(now, ...[...tracks.values()].map((t) => t.start + (t.path?.duration ?? 0)))
-            : now
-        let pivot
-        if (arrival && path) {
-          // A quick Send home can catch an invitee in the aisle. Turn from
-          // that exact point and retrace the walk rather than jump to a desk.
-          const elapsed = now - arrival.start
-          if (elapsed <= 0) continue
-          start = now - Math.max(0, arrival.path.duration - elapsed)
-          pivot = { at: now, yaw: frames[i].pose.yaw }
+        if (interrupted && !path) {
+          tracks.set(i, { fade: interrupted, start: now })
+          continue
         }
-        tracks.set(i, { enter, id: p?.id, path, start, full, pivot })
+        let start = now
+        if (path && active && !from)
+          for (const t of tracks.values())
+            start = Math.max(start, t.start + (t.path?.duration ?? 0) + (t.after?.duration ?? 0))
+        tracks.set(i, { enter, id: p?.id, path, start, full })
       }
     }
     previous = { people, plan, now }
@@ -231,10 +230,23 @@ export function liveMotion() {
         // The request is live immediately, even on the walk to the desk.
         const beat = (Math.max(0, wall - (p.at ?? wall)) / 1000) % 8
         pose.wave = 1 - pulse(beat, 2.5, 3.2, 7.2, 8)
+        const arrival = tracks.get(i)
+        if (arrival?.enter) {
+          // A queued entrance cannot leave a waiting desk invisible.
+          if (arrival.start > now) tracks.delete(i)
+          else arrival.after = undefined
+        }
       }
       const track = tracks.get(i)
       let entering = false
       if (track) {
+        if (track.after && now >= track.start + track.path.duration) {
+          track.start += track.path.duration
+          track.board = true
+          track.enter = false
+          track.path = track.after
+          track.after = undefined
+        }
         const age = now - track.start
         const { path, enter, fade } = track
         const duration = fade ? 0.4 : (path?.duration ?? 1.65)
@@ -244,6 +256,7 @@ export function liveMotion() {
           const home = pose.chair
           Object.assign(pose, fade, { departing: true, opacity: (fade.opacity ?? 1) * (1 - t), attention: 0 })
           pose.chair = fade.chair.map((v, axis) => mix(v, home[axis], t))
+          dock = Math.max(dock, (fade.lift ?? 0) * (1 - t))
           frames[i] = undefined
           continue
         } else if (track.board && age < duration) {
@@ -262,7 +275,6 @@ export function liveMotion() {
           dock = Math.max(dock, pose.lift ?? 0)
           pose.departing = !enter
           if (!enter && path) {
-            if (track.pivot) pose.yaw = turn(track.pivot.yaw, pose.yaw, smooth(now - track.pivot.at, 0, 0.46))
             pose.offer = pulse(age, 0.05, 0.47, 0.93, 1.43)
             pose.look = pose.offer * 0.35
             // Ease the chair back under the desk as its owner walks away.

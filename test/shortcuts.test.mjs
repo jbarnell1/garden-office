@@ -14,7 +14,7 @@ test('a standup moves one caption at a time without taking the last action or ch
   assert.equal(shortcut({ key: 'j' }, tour), 'nextCaption')
   assert.equal(shortcut({ key: 'K' }, tour), 'prevCaption')
   assert.equal(shortcut({ key: 'p' }, tour), 'pauseTour')
-  assert.equal(shortcut({ key: 'p' }), undefined)
+  assert.equal(shortcut({ key: 'p' }), 'board')
   assert.equal(shortcut({ key: 'j', target: { isContentEditable: true } }, tour), undefined)
   assert.equal(shortcut({ key: 'k', ctrlKey: true }, tour), undefined)
   assert.equal(shortcut({ key: 'n' }, tour), 'attention')

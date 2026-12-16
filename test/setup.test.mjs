@@ -24,7 +24,11 @@ const save = async (path, value) => {
 }
 
 async function fixture(t, host = 'claude') {
-  const base = await mkdtemp(join(await realpath(tmpdir()), "garden's hook test-"))
+  // A Windows sandbox may put ! in TEMP. Keep the real hook quoting
+  // restrictions intact and use a disposable checkout-local path in that case.
+  const temp = await realpath(tmpdir())
+  const root = win && /[%!]/.test(temp) ? dirname(dirname(setup)) : temp
+  const base = await mkdtemp(join(root, "garden's hook test-"))
   t.after(() => rm(base, { force: true, recursive: true }))
   const home = join(base, 'private state')
   const project = join(base, 'alpha')

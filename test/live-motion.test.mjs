@@ -137,6 +137,38 @@ test('invitees use the dock in both directions and can turn back mid-aisle witho
   }
 })
 
+test('an accepted check-in follows the entrance, and a Send home at the board goes directly to the lift', () => {
+  const { frame, motion } = harness()
+  const person = [{ ...parent, invited: true }]
+  const empty = [undefined]
+  frame(0, empty)
+  const lift = frame(1, person)[0].position
+  frame(2, person)
+  assert.equal(motion.visitBoard('p'), true)
+  assert.equal(motion.visitBoard('p'), false)
+  let t = 2,
+    report
+  for (; t < 35; t += 0.05) {
+    const pose = frame(t, person)[0]
+    if (pose.offer > 0.65 && pose.sit === 0) {
+      report = pose
+      break
+    }
+  }
+  assert.ok(report)
+  const before = frame(t + 0.01, empty)[0]
+  assert.deepEqual(before.position, report.position)
+  assert.equal(before.departing, true)
+  let docked = false
+  for (let age = 0; age < 16; age += 0.05) {
+    const pose = frame(t + 0.01 + age, empty)[0]
+    if (!pose.departing) break
+    assert.equal(pose.sit, 0)
+    if (pose.lift === 1 && dist(pose.position, lift) < 0.01) docked = true
+  }
+  assert.ok(docked)
+})
+
 test('open seats release immediately while only the departing body walks out', () => {
   const office = buildOffice('A', {}, [parent, child])
   const after = buildOffice('A', office.settings, [parent, { ...child, type: 'end' }])

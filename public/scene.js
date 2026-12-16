@@ -985,6 +985,7 @@ export function createStudio(canvas) {
         p.position[0],
         (i % 2 ? 1.86 : 1.99) -
           0.35 * p.sit +
+          (p.lift ? p.lift * 0.68 * (1 - smooth(dist(p.position, plan.lift), 0.45, 1.1)) : 0) +
           (i === sequenceData.ids[0]
             ? trip
               ? 0.68 * (1 - smooth(dist(p.position, plan.lift), 0.45, 1.1))
