@@ -1,13 +1,17 @@
+export function quietHours({ quietStart, quietEnd }, date = new Date()) {
+  const time = String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0')
+  return Boolean(
+    quietStart &&
+      quietEnd &&
+      (quietStart < quietEnd ? time >= quietStart && time < quietEnd : time >= quietStart || time < quietEnd)
+  )
+}
+
 // Only live state transitions can make a sound. A new connection, a replay,
 // a repeated hook, and the first poll after a quiet interval stay silent.
-export function chimeFor(before, after, { requests, stops, quietStart, quietEnd }, date = new Date()) {
-  const time = String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0')
-  if (
-    quietStart &&
-    quietEnd &&
-    (quietStart < quietEnd ? time >= quietStart && time < quietEnd : time >= quietStart || time < quietEnd)
-  )
-    return
+export function chimeFor(before, after, options, date = new Date()) {
+  if (quietHours(options, date)) return
+  const { requests, stops } = options
   const prior = new Map(before.map((p) => [p.id, p]))
   let stopped = false
   for (const p of after) {

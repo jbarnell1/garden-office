@@ -1,6 +1,6 @@
 import { esc, icon, check } from './studio-ui.js'
 
-export function displayControls(options, { mac, simulation }) {
+export function displayControls(options, { mac, simulation, companion }) {
   const time = (field) => `<input type="time" id="${field}" value="${esc(options[field] ?? '')}">`
   const sounds = simulation
     ? ''
@@ -16,6 +16,7 @@ export function displayControls(options, { mac, simulation }) {
     <small>Chimes play only while the office is visible.</small>
   </details>`
   return `<section id="displayOptions">
+    ${companion ? `<button class="secondary" data-act="companion">${icon('leaf')} Open companion <kbd>${mac ? '⌘⇧M' : 'Ctrl+Shift+M'}</kbd></button>` : ''}
     ${check('motion', 'Ambient motion and camera easing', options.motion)}
     <small id="motionReason" hidden>Off while your system reduces motion.</small>
     ${mac ? check('edges', 'Translucent edges', false) + '<small id="edgeReason" hidden>Off while macOS reduces transparency.</small>' : ''}

@@ -8,6 +8,7 @@ import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { claudeWatch, withClaude } from './claude.js'
 import { quietRequest, quietShortcut, updateQuietBar } from './quiet.js'
+import { createCompanion } from './companion.js'
 import { readPostcard } from './postcards.js'
 import { showChanges } from './changes.js'
 import { chatKey } from './codex-link.js'
@@ -153,10 +154,29 @@ const directory = createDirectory({
 })
 let windowLight, beforeFind, visitOrigin
 let quiet = false
+const companion = createCompanion({
+  native: window.gardenDesktop,
+  snapshot: () => ({ local, project, disconnected, story, options, quiet }),
+  change: (enabled) => quietView(enabled),
+  refresh: poll,
+  busy: () => modal.open,
+  visit: (id) => {
+    quietView(false, false)
+    if (standup?.story) savedTour = standup
+    if (standup || liveReplay) {
+      pending = []
+      resume()
+    }
+    if (!locate(id)) briefing()
+    else if (selectedId !== id) visitDesk(id, true)
+    else $('#profile [data-act=dismiss]')?.focus({ preventScroll: true })
+  },
+})
 function quietBar() {
   if (quiet) updateQuietBar($('#quiet-need'), quietRequest({ local, story, disconnected, selectedId }))
 }
 function quietView(on, focus = true) {
+  if (!on) companion.leave()
   if (quiet === on) return
   quiet = on
   document.body.classList.toggle('quiet-view', quiet)
@@ -992,6 +1012,7 @@ async function readActivity() {
       if (loaded && !project.simulation) arrival = returnWindow()
     }
     if (scopeChanged) {
+      companion.reset()
       if (loaded) claude.stop()
       beforeFind = visitOrigin = undefined
       directory.reset()
@@ -1014,7 +1035,12 @@ async function readActivity() {
     returnable = nextReturn
     if (local && !document.hidden) claude.tick()
     const visible = withClaude(history, claude.state.snapshot, worktrees)
-    const rows = roster(visible, prefs, project.simulation ? history.at(-1)?.at : undefined)
+    const rows = roster(
+      visible,
+      prefs,
+      project.simulation ? history.at(-1)?.at : undefined,
+      scopeChanged ? [] : sessions,
+    )
     const changed =
       scopeChanged ||
       priorGap !== historyGap ||
@@ -1106,8 +1132,10 @@ async function readActivity() {
           pump()
         }
       }
+      companion.publish()
     }
   } catch (error) {
+    companion.reset()
     console.warn(error)
     if (!disconnected && local) {
       if (standup?.story) savedTour = standup
@@ -1124,6 +1152,7 @@ async function readActivity() {
   }
 }
 function source(useLocal) {
+  companion.reset()
   beforeFind = visitOrigin = undefined
   directory.reset()
   if (standup?.story) savedTour = standup
@@ -1548,6 +1577,7 @@ function more() {
     'Motion and display',
     displayControls(options, {
       mac: window.gardenDesktop?.platform === 'darwin',
+      companion: !!window.gardenDesktop?.setCompanion,
       simulation: project.simulation,
     }) + done,
   )
@@ -1699,6 +1729,7 @@ function editWorker() {
       withClaude(historyLog, claude.state.snapshot, worktrees),
       { ...prefs, studio: settings },
       project.simulation ? historyLog.at(-1)?.at : undefined,
+      sessions,
     )
     modal.close()
     sync(settings)
@@ -1873,6 +1904,10 @@ function handleAction(id) {
       break
     case 'quiet':
       quietView(!quiet)
+      break
+    case 'companion':
+      modal.close()
+      companion.set(true)
       break
     case 'tags':
       options.tags = !options.tags
@@ -2231,6 +2266,7 @@ async function start() {
   source(project.explicit)
   environment()
   bind()
+  companion.bind(window, document.documentElement)
   draw(performance.now())
   $('#loading').hidden = true
   poll()
