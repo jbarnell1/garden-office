@@ -1,3 +1,4 @@
+import { activity } from './core.js'
 import { chatKey } from './codex-link.js'
 import { esc, icon, validPortrait } from './studio-ui.js'
 import { timeText } from './profile.js'
@@ -21,18 +22,19 @@ function renderRow({ thread: t, spot, number }, demo, now) {
   const action = (t.label ? 'Edit local label for ' : 'Label and save ') + name
   const badge = `<button class="chat-heart${t.label ? ' saved' : ''}" data-label-chat="${key}" aria-label="${esc(action)}" title="${esc(action)}">${portrait}${icon('heart', 16)}</button>`
   const time = timestamp(t.at)
-  const place = [
-    t.worktreeLabel,
-    spot && t.label && spot.p.name,
-    spot && 'Desk ' + spot.seat,
-    timeText(t.at, now),
-  ]
+  const place = [t.worktreeLabel || 'Current', spot?.p.ticket, spot && 'Desk ' + spot.seat]
+    .filter(Boolean)
+    .join(' · ')
+  const needs = spot?.p.type === 'waiting'
+  const state = spot && Object.hasOwn(activity, spot.p.type) ? activity[spot.p.type] : ''
+  const latest = [spot && t.label && spot.p.name, state, timeText(spot?.p.at ?? t.at, now)]
     .filter(Boolean)
     .join(' · ')
   return `<article>
     ${badge}
     <div><b>${esc(name)}</b> · ${esc(t.model || 'Codex')}
-      <small title="${esc(time)}">${esc(place)}</small>
+      <small>${esc(place)}</small>
+      <small class="${needs ? 'chat-needs' : ''}" title="Chat updated ${esc(time)}">${esc(latest)}</small>
     </div>
     ${spot ? `<button data-visit="${esc(t.session)}" aria-label="Visit ${esc(spot.p.name)}">Visit</button>` : ''}
     ${demo ? '' : `<button data-chat="${key}" aria-label="Return to ${esc(name)} in Codex">Return ${icon('chevron-right', 13)}</button>`}
@@ -55,7 +57,13 @@ export function chatGroups(threads, find, demo, now) {
     return `<div class="chat-group"><h3>${title}</h3>${rows(entries.slice(0, count))}
     ${more.length ? `<details><summary>${title === 'Recent chats' ? 'Earlier chats' : 'More ' + title.toLowerCase()} · ${more.length}</summary>${rows(more)}</details>` : ''}</div>`
   }
-  return `<div class="codex-threads">${group('Saved chats', saved, 3)}${group('At a desk', seated, 4)}${group('Recent chats', recent, saved.length || seated.length ? 2 : 4)}</div>`
+  if (!threads.length) return ''
+  return `<div class="chat-find">${icon('search', 16)}
+    <input type="search" autocomplete="off" spellcheck="false" maxlength="100" aria-label="Find a Codex chat by label, worker, model, ticket or worktree" placeholder="Find a chat, worker or ticket">
+    <span aria-live="polite"></span>
+  </div>
+  <p class="chat-empty" hidden>No matches. Try a local label or worktree.</p>
+  <div class="codex-threads">${group('Saved chats', saved, 3)}${group('At a desk', seated, 4)}${group('Recent chats', recent, saved.length || seated.length ? 2 : 4)}</div>`
 }
 
 export function editChatLabel({ thread, sheet, back, saved, demo }) {

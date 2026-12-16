@@ -1636,6 +1636,7 @@ function handleAction(id) {
       if (local && desktop && !disconnected)
         showCodex({
           desktop,
+          current: () => desktop,
           sheet,
           demo: !!project.simulation,
           poll,

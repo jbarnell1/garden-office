@@ -1,3 +1,4 @@
+import { bindChatSearch } from './chat-search.js'
 import { hookCheck } from './hook-check.js'
 import { chatKey, validDestination } from './codex-link.js'
 import { request } from './api.js'
@@ -9,6 +10,16 @@ export function codexThread(desktop, person) {
   if (person?.host !== 'codex') return
   const session = person.parent ?? person.id
   return desktop?.threads?.find((t) => t.session === session && t.worktree === person.worktree)
+}
+
+// A row can outlive a worker, a resumed chat or the last host poll.
+// Recheck both opaque identities before routing a click to the office.
+export function chatSeat(view, thread, locate) {
+  if (!thread?.session) return
+  const spot = locate(thread.session)
+  if (!spot || spot.p.id !== thread.session || spot.p.parent) return
+  const match = codexThread(view, spot.p)
+  if (match && chatKey(match) === chatKey(thread) && thread.worktree === match.worktree) return spot
 }
 
 export function codexLabel(desktop) {
@@ -40,10 +51,7 @@ export function codexDirectory(desktop, locate, demo, now = Date.now()) {
         : demo
           ? 'Try a heart to label a fictional chat or visit a desk.'
           : 'Past seven days. Use a heart to save a local label.'
-  const find = (t) => {
-    const candidate = locate(t.session)
-    return candidate && codexThread(desktop, candidate.p) === t ? candidate : undefined
-  }
+  const find = (t) => chatSeat(desktop, t, locate)
   return `<section class="codex-list">
     <div class="chat-intro"><p role="status">${esc(status)}</p>
       ${demo ? '' : `<button data-refresh title="Refresh chats" aria-label="Refresh chats">${icon('refresh-cw', 16)}</button>`}
@@ -67,22 +75,44 @@ export async function refreshCodex(poll) {
   return result
 }
 
-export function showCodex({ desktop, locate, demo, sheet, poll }) {
+export function showCodex(options, query = '') {
+  const { desktop, locate, demo, sheet, poll, current } = options
   sheet('Codex chats', codexDirectory(desktop, locate, demo))
   const section = document.querySelector('.codex-list')
   const refresh = section.querySelector('[data-refresh]')
   const dialog = section.closest('dialog')
+  const search = bindChatSearch(section, query)
+  const reopen = (view) => showCodex({ ...options, desktop: view }, search?.value ?? query)
   section.onclick = (event) => {
+    const visit = event.target.closest('[data-visit]')
+    if (visit) {
+      const thread = desktop?.threads?.find((t) => t.session === visit.dataset.visit)
+      if (!chatSeat(current ? current() : desktop, thread, locate)) {
+        event.stopPropagation()
+        visit.disabled = true
+        section.querySelector('[role=status]').textContent =
+          'This desk changed. Refresh the chat list to find the current worker.'
+        section.querySelector('[data-refresh]')?.focus()
+      }
+      return
+    }
     const button = event.target.closest('[data-label-chat],[data-clear-labels]')
     if (!button || refresh?.disabled) return
     const key = button.dataset.labelChat
     const thread = desktop?.threads?.find((t) => chatKey(t) === key)
     if (key && !thread) return
-    const restore = (view) => {
-      showCodex({ desktop: view, locate, demo, sheet, poll })
+    const restore = (view, edited = false) => {
+      reopen(view)
       const target = [...document.querySelectorAll('[data-label-chat]')].find(
         (el) => el.dataset.labelChat === key,
       )
+      if (target?.closest('[hidden]')) {
+        if (edited)
+          document.querySelector('.chat-intro [role=status]').textContent =
+            'Label updated. Clear the search to see this chat.'
+        document.querySelector('.chat-find input')?.focus()
+        return
+      }
       const details = target?.closest('details')
       if (details) details.open = true
       ;(
@@ -93,9 +123,9 @@ export function showCodex({ desktop, locate, demo, sheet, poll }) {
       thread,
       sheet,
       demo,
-      back: () => restore(desktop),
+      back: () => restore(current ? current() : desktop),
       saved: (view) => {
-        restore(view)
+        restore(view, true)
         poll()
       },
     })
@@ -117,7 +147,7 @@ export function showCodex({ desktop, locate, demo, sheet, poll }) {
         refresh.removeAttribute('aria-busy')
         return
       }
-      showCodex({ desktop: result, locate, demo, sheet, poll })
+      reopen(result)
       document.querySelector('.codex-list [data-refresh]')?.focus()
     }
   }

@@ -33,6 +33,12 @@ Add `--codex-limits` if you want a reading from the signed-in Codex account. Thi
 2. To see a worker at a desk, [connect the project hooks](CONNECT.md#preview-the-hooks) and review them in **Codex Settings → Hooks**. Select the hook count in the directory to check [registration and delivery](#check-a-connection). A new turn in your normal app can confirm delivery. A saved chat alone never creates a live worker.
 3. **Visit** goes to a seated worker. **Return** checks that the same chat is still listed. In the browser, select **Open chat in Codex** within 30 seconds and allow the browser to open Codex if prompted. In the desktop shell, choose **Open in Codex** in the native confirmation. The desktop app must handle [local chat links](https://developers.openai.com/codex/app/commands/#deep-links). A helper links to its parent chat. If the chat has moved, disappeared or become ambiguous, open the original app manually.
 
+## Find a chat
+
+In **Codex chats**, type a worker’s name, your local label, a model or a ticket key. Combine words to narrow the list. For example, try `Finn GARDEN-12` in the [morning demo](https://jbarnell1.github.io/garden-office/#morning). Search includes folded rows. Use **↓** and **↑** to move between results, **Tab** to reach individual actions and **Escape** to clear the search. Selecting a result is a separate action.
+
+The filter uses the text shown in this directory. It stays in the open dialog and never searches Codex messages or chat titles. Worktree, task and ticket details appear when available. This list is a snapshot. Use **Refresh chats** for the latest signals. **Visit** checks that the current worker still matches that chat and checkout before moving the camera.
+
 ## Save a local chat label
 
 Select the **heart** beside a chat or on a portrait. Give it a short label you’ll recognize, such as **Morning review**. The label moves that conversation above **At a desk** and **Recent chats** while the reader can still find it. Expand a group to see older entries. A numbered chat can move when the list changes. Your label stays with the original conversation, even if someone else takes the desk.
