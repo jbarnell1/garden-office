@@ -72,7 +72,7 @@ Open the private address printed in your terminal. To try the guided workflow lo
 
 For a native window, use Node.js 22.12 or newer and run `npm run desktop -- --project "/path/to/your/project"`. The [desktop launcher](docs/DESKTOP.md) installs Electron in its own folder on first use. Run `npm run desktop:check` to test it with two temporary projects.
 
-Keep the garden beside your editor with **View → Companion view** (**⌘⇧M** on Mac or **Ctrl+Shift+M** on Windows). The sprout menu lets you return to a waiting desk. Pinning and native alerts are optional.
+Keep the garden beside your editor with **View → Companion view** (**⌘⇧M** on Mac or **Ctrl+Shift+M** on Windows). Use **Check other offices** (**⌘⇧L** or **Ctrl+Shift+L**) to find a waiting project. Press **Enter** to visit it. Pinning and native alerts are optional.
 
 [Build the Mac app](docs/MAC.md) or a [portable Windows copy](docs/WINDOWS.md) locally. Try [Open Project from VS Code](docs/VSCODE.md) with a packaged desktop app.
 

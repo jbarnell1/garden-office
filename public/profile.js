@@ -247,7 +247,7 @@ export function profile({
         : ''
     }
     ${links(rows, local)}
-    ${local && p.worker ? '<button class="secondary" data-act="worker">' + icon('user-round', 15) + ' Edit character</button>' : ''}
+    ${!local || p.worker ? '<button class="secondary" data-act="worker">' + icon('user-round', 15) + (local ? ' Edit character' : ' Wardrobe') + '</button>' : ''}
     ${story ? `<div class="p-paper"><h2>${icon('pin', 13)} Sample note</h2>${esc(story[5])}</div>` : deskNotes(p, updates, desk, now, writable, board ?? officeSeats(office))}
     </div>`
 }

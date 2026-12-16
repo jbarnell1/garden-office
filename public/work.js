@@ -4,6 +4,7 @@ import { stageLabel } from './review-stages.js'
 import { allocate, generate, capacityOf, dimensions, inferZone, sampleRoles } from './architect.js'
 import { activity, hosts, names } from './core.js'
 import { isHelper } from './helpers.js'
+import { exampleLooks } from './example-cast.js'
 
 const cast = [
   'Maya',
@@ -65,7 +66,7 @@ export function buildOffice(key, settings = {}, sessions = null, now = Date.now(
     const linked = people.map((p) => assigned[p?.parent] - base - 1)
     const plan = generate(key, level, zones, config, bays.slice(base, base + capacity), linked)
     plan.castStart = base % 6
-    plan.looks = people.map((_, i) => (base + i) % 6)
+    plan.looks = exampleLooks(base, people.length, example ? settings.costumes : undefined)
     plan.bays.forEach((v, i) => (bays[base + i] = v))
     floors.push({ base, plan, people })
   }

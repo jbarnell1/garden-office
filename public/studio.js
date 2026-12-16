@@ -4,6 +4,8 @@ import { nameTags } from './nametags.js'
 import { displayControls, syncDisplayControls } from './display-controls.js'
 import { displayPrefs, localDay, motionEnabled } from './display.js'
 import { outfitPicker, bindOutfit } from './outfit-picker.js'
+import { changeCostume } from './example-cast.js'
+import { dressedLook, faceOf, outfit } from './wardrobe.js'
 import { bindProjects, readerShortcut } from './projects.js'
 import { campusView } from './campus-view.js'
 import { firstDay } from './first-day.js'
@@ -1730,8 +1732,34 @@ async function markSeen(ids) {
   }
 }
 function editWorker() {
-  const p = locate(selectedId)?.p
-  if (!p?.worker || !local) return
+  const spot = locate(selectedId)
+  if (!spot) return
+  const { p, index } = spot
+  if (!local) {
+    const room = floor(spot.level)
+    const look = room.plan.looks[index]
+    const style = { sprite: faceOf(look), knit: outfit(look).name }
+    sheet(
+      'Wardrobe',
+      `<form id="worker">
+        <p>Dress ${esc(p.name)} for this example. Picking a face in use swaps the two faces on this floor.</p>
+        ${outfitPicker(style, engine.castPortraits)}
+        <small>${postcardView ? 'Changes last until you leave this postcard.' : 'Saved in this browser. Postcards keep the original cast.'}</small>
+        <div class="wardrobe-actions"><button type="reset" class="secondary">Restore default</button><button type="submit" class="primary">Save look</button></div>
+       </form>`,
+    )
+    const form = $('#worker')
+    bindOutfit(form, engine.previewOutfit)
+    form.onsubmit = form.onreset = (event) => {
+      event.preventDefault()
+      const { look, knit } = form.elements
+      const choice = event.type === 'submit' ? dressedLook(Number(look.value), knit.value) : undefined
+      modal.close()
+      sync(changeCostume(config(), room, index, choice))
+    }
+    return
+  }
+  if (!p.worker) return
   const worker = p.worker
   const current = config().cast?.[worker]
   const labelText = p.seat
