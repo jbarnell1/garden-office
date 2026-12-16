@@ -2098,6 +2098,7 @@ function cycleTarget(action) {
   return nearbyDesk(office.floors, level, selectedId, action === 'prevDesk' ? -1 : 1)
 }
 function commandAvailable(action) {
+  if (action === 'mute') return sound.enabled
   if (action === 'attention') return !!(local && !disconnected && story?.needs.length)
   if (['guide', 'quiet', 'light', 'companion'].includes(action)) return true
   if (standup) {
@@ -2141,6 +2142,7 @@ function runCommand(action) {
   if (action === 'gather') quietView(false, false)
   if (action === 'attention') return visitRequest(waitingDesk(story.needs, selectedId))
   if (action === 'light') return light()
+  if (action === 'mute') return sound.toggle()
   if (action === 'find') {
     quietView(false, false)
     if (!overview) {

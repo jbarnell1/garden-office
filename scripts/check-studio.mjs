@@ -271,7 +271,11 @@ async function check(browser, url, touch) {
       await press('#listen')
       assert.equal(await page.isChecked('#backgroundMusic'), false)
       await page.selectOption('#station', 'off')
-      await press('#listen')
+      await closeSheet()
+      await key('m')
+      await key('m')
+      await key('l')
+      await wait('#listen')
     } else {
       await wait('#soundTitle:has-text("Audio unavailable")')
       console.log('Web Audio unavailable. Verified silent fallback.')

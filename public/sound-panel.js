@@ -95,6 +95,9 @@ export function soundPanel({ $, label, modal, minutes }) {
   return {
     controls,
     sync: syncWindowSound,
+    get enabled() {
+      return sounds.enabled
+    },
     toggle: () => sounds.toggle(air),
     weather(current) {
       air = current

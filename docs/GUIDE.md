@@ -65,7 +65,8 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 | **B** | Switch between your floor and the building. |
 | **[** and **]** | Move to the previous or next floor. |
 | **Z** | Toggle Quiet view. |
-| **L** | Choose the light, region and weather. |
+| **L** | Choose the light, region, weather and music. |
+| **M** | Mute music and landscape sounds. Another press leaves them muted. |
 | **0** | Reset the camera. |
 | **Esc** | Close the current view or return from a visit. |
 

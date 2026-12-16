@@ -18,6 +18,7 @@ test('a standup moves one caption at a time without taking the last action or ch
   assert.equal(shortcut({ key: 'j', target: { isContentEditable: true } }, tour), undefined)
   assert.equal(shortcut({ key: 'k', ctrlKey: true }, tour), undefined)
   assert.equal(shortcut({ key: 'n' }, tour), 'attention')
+  assert.equal(shortcut({ key: 'm' }, tour), 'mute')
   assert.equal(captionTarget(tour, 'prevCaption'), undefined)
   assert.equal(captionTarget(tour, 'nextCaption'), 1)
   tour.index = 2
@@ -37,10 +38,13 @@ test('local commands do not consume edits or other keyboard actions', () => {
   assert.equal(shortcut({ key: 'g' }), 'gather')
   assert.equal(shortcut({ key: 'w' }), 'worktreeOverview')
   assert.equal(shortcut({ key: 'h' }), 'signals')
+  assert.equal(shortcut({ key: 'm' }), 'mute')
+  assert.ok(matchesAction('light', 'Light and landscape', 'music'))
+  assert.ok(matchesAction('mute', 'Mute music and landscape', 'silence'))
   assert.equal(shortcut({ key: 'N' }), 'attention')
   assert.equal(shortcut({ key: '[' }), 'prevFloor')
   assert.equal(shortcut({ key: ']' }), 'nextFloor')
-  for (const key of ['?', 'n', 'j', 'k', 'g', 'h', 'w', 'b', 'l', '0', '[', ']', 'z']) {
+  for (const key of ['?', 'n', 'j', 'k', 'g', 'h', 'w', 'b', 'l', 'm', '0', '[', ']', 'z']) {
     for (const prop of ['altKey', 'defaultPrevented', 'isComposing', 'repeat', 'metaKey', 'ctrlKey'])
       assert.equal(shortcut({ key, [prop]: true }), undefined)
     for (const tag of ['select', 'input', 'textarea', 'combobox', 'textbox', 'slider'])
