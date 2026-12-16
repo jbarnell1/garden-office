@@ -221,8 +221,6 @@ export function buildAtelier(
     { region, x: gallery, z: -Z, width: 2 * half, loft },
     { block, place, turned, ash, stone, metal, clay, paper, glass },
   )
-  for (let i = 0; i < 3; i++)
-    back(clay, inks[i], u + half - 0.49, 0.543 + i * 0.049, 0.262, 0.386 - 0.031 * i, 0.047, 0.22)
   const vaseX = gallery - half + 0.455
   if (loft) {
     // Pencil cup below the board's chalk rail.

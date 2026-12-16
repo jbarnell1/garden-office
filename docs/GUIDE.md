@@ -80,11 +80,17 @@ To leave without visiting anyone, use the leaf, **Esc** or **Z**. Quiet view las
 
 ## Share an office postcard
 
+Open **Layout → Furnishings** to decorate your existing room. Choose a spot in the scene or on the panel. Try a terrarium on the gallery shelf, a row of birdhouses, a woven rug or an indigo throw by the window. Drag to orbit, pinch or scroll to zoom, then choose **Whole room**. The samples use daylight. Your room keeps its own region, light and weather.
+
+**Use in layout** adds the choices to your draft. **Apply layout** saves them across all floors. Cancel or press **Esc** to leave a preview without changing the draft. A second **Esc** closes the layout without applying it. These pieces fit existing surfaces so each worker keeps a clear path.
+
+[![A moss green sofa and Marmalade in the 3D furnishings editor](screenshots/furnishings.webp)](https://jbarnell1.github.io/garden-office/#postcard=2.cascadia.Spring.rain.535.64.52.2.3.ipsgrt.1323)
+
 Open **Layout → Office postcards** to try a rainy spring garden in Cascadia, a sunny SoCal terrace or a winter afternoon in New England. The miniature, measurements and floor count update while you try designs. Close the editor to cancel. **Apply layout** adopts the draft and its scenery.
 
 **Copy demo link** puts a link on the clipboard for you to share. It works with drafts, so you can share a layout without changing your own office. Open a link in a browser to explore with a fictional team. Visiting a link never overwrites your saved example. To bring the design into a local project, choose **Paste link → Preview** in the layout editor and review the desk count before applying.
 
-The link has a short, readable code for floor width, depth, front bay position, glass, planter, ordered desk roles, region, season, weather and time. It uses two sample desks if none are reserved, and 2 PM when the clock follows local time. Automatic weather can vary by date. The sample uses one footprint on all floors. Pinned workers and room names stay on the receiving device. No project identifiers, locations on disk, custom names, local chat labels, messages or activity are embedded. A link is public to anyone you give it to.
+A furnished postcard adds four digits for the gallery, planter, meeting rug and reading nook. Older postcards retain their original furnishings. The link has a short, readable code for floor width, depth, front bay position, glass, planter, ordered desk roles, region, season, weather and time. It uses two sample desks if none are reserved, and 2 PM when the clock follows local time. Automatic weather can vary by date. The sample uses one footprint on all floors. Pinned workers and room names stay on the receiving device. No project identifiers, locations on disk, custom names, local chat labels, messages or activity are embedded. A link is public to anyone you give it to.
 
 ## How the landscape works
 
@@ -132,6 +138,8 @@ Go to **Connect a host → Worktrees & tickets** to bring selected [linked check
 
 Hover a character or name, focus a worker with the keyboard or tap a name to preview. Expand **Recent actions** or select **View profile**. Escape closes a preview. Turn on ticket keys to include the current branch’s single matching key. [Claude Code usage](USAGE.md) can add fresh context and shared account readings. The optional [Codex Desktop reader](CODEX.md) adds a **Codex chats** directory, shared account limits and a shortcut to the original chat. Missing information stays hidden.
 
+For Claude Code, review **PostModelSwitch** in the [hook preview](CONNECT.md) to refresh the badge after a supported model change. For Copilot CLI or a compatible desktop VS Code client, choose **Connect a host → Copilot** and confirm a fresh signal in the selected checkout.
+
 In **Building**, hover a window, focus a directory entry or tap a name. The selected desk turns green and related windows light up. An amber request keeps its color. The preview links to up to two people, with parent and helper links first. **Same worktree** means two sessions share a checkout. It does not establish that they exchanged messages.
 
 ![Ivy’s preview links to Finn upstairs without hiding his open request](screenshots/linked-desks.webp)
@@ -161,6 +169,8 @@ Filtering stays in this window. A [local Codex chat label](CODEX.md#save-a-local
 ![Theo and Elias in the selected worktree, with Finn’s request visible upstairs](screenshots/worktrees.webp)
 
 ### Compare checkouts
+
+For the story behind this feature, [follow three desks](https://jbarnell1.github.io/garden-office/#inside). The reference links to the real Garden Office change. The speakers, actions and checkouts are fictional. Select **Try it yourself** to explore the example.
 
 In an office with linked worktrees, open **Assign desks → Preferred desks** to give a checkout a familiar spot. New sessions try its preferred desk, then that floor. A worker already there, a pinned session or a seat supplied by the host takes priority. An unoccupied preferred desk is available to others. A preference follows the desk number when you resize the building. Only the location carries over between sessions.
 

@@ -4,6 +4,8 @@ import { fitLens, aimLens } from './lens.js'
 import { createBuilding } from './building.js'
 import { createCampus } from './campus-scene.js'
 import { createAmbience } from './ambience.js'
+import { cleanDecor } from './decor.js'
+import { decorateRooms, decorSpots, decorView } from './decor-scene.js'
 import { choreography } from './architect.js'
 import { furnishZones } from './zones.js'
 import { readingNook, maquette, draftingTable } from './nook.js'
@@ -59,20 +61,6 @@ const box = (root, x, y, z, w, h, d, mat, r = 0) =>
   mesh(root, r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), mat, x, y, z)
 function addTable(root, plan) {
   const [x, z] = plan.table
-  const rug = mesh(
-    root,
-    new T.CylinderGeometry(1.32, 1.32, 0.008, 64),
-    plan.floor ? 0x81aba2 : 0xd5aba0,
-    x,
-    0.005,
-    z,
-  )
-  rug.scale.x = 1.17
-  for (let i = 0; i < 4; i++) {
-    const ring = mesh(root, new T.RingGeometry(1.17 + i * 0.032, 1.18 + i * 0.032, 70), 0xf8dcca, x, 0.01, z)
-    ring.scale.x = 1.17
-    ring.rotation.x = -Math.PI / 2
-  }
   mesh(root, new T.CylinderGeometry(0.64, 0.64, 0.077, 64), 0xf3ce9f, x, 0.705, z)
   mesh(root, new T.CylinderGeometry(0.62, 0.59, 0.032, 64), 0xd3a274, x, 0.653, z)
   mesh(root, new T.CylinderGeometry(0.188, 0.23, 0.68, 32), 0xd6ab7a, x, 0.34, z)
@@ -357,10 +345,29 @@ export function createStudio(canvas) {
     offset = new T.Vector3()
   let arrival = false,
     follow = -1,
+    occupants,
     first = true
   // Keep the active floor and one neighbouring floor, including when two
   // different plans share an architectural style.
   const rooms = new Map()
+  const roomDecor = decorateRooms(catchCloud, dispose)
+  let decor = {},
+    decorDirty = false,
+    decorFocus,
+    decorScale = 1
+  function setDecor(value) {
+    decor = cleanDecor(value)
+    decorDirty = true
+  }
+  // A burst of selections, or preview immediately followed by cancellation,
+  // needs only the final set of meshes on the next painted frame.
+  function refreshDecor() {
+    for (const entry of rooms.values()) {
+      entry.dressing.apply(decor, entry.structure.region)
+      entry.dressing.lighting(interiorLight)
+    }
+    decorDirty = false
+  }
   // A location change swaps only the architecture. Keep furniture, actors
   // and any lift in flight anchored to the same plan and playback time.
   function shell(entry, plan, region) {
@@ -374,6 +381,8 @@ export function createStudio(canvas) {
     catchCloud(next.root)
     entry.room.add(next.root)
     entry.structure = next
+    entry.dressing.apply(decor, next.region)
+    entry.dressing.lighting(interiorLight)
     return entry
   }
 
@@ -417,7 +426,8 @@ export function createStudio(canvas) {
     shade(roomGroup, ...plan.table, 1.45, 1.55, 0.47)
     for (const [x, z] of cornerPots(plan.width, plan.depth)) shade(roomGroup, x, z, 1.2, 1.26, 0.53)
     catchCloud(roomGroup)
-    const built = shell({ room: roomGroup, canopy, partition, nook, ambience }, plan, region)
+    const dressing = roomDecor(plan, roomGroup, nook)
+    const built = shell({ room: roomGroup, canopy, partition, nook, ambience, dressing }, plan, region)
     rooms.set(key, built)
     return built
   }
@@ -555,6 +565,7 @@ export function createStudio(canvas) {
     fill.color.set(0xfffafa).lerp(new T.Color(0xa7c7ff), dusk)
     interiorLight = dusk + gold * 0.28 + (1 - dusk) * (1 - direct) * 0.38
     structure.lighting(interiorLight)
+    for (const entry of rooms.values()) entry.dressing.lighting(interiorLight)
     lights.forEach((p, i) => {
       p.intensity = (i > 4 ? 2.34 : i > 2 ? 0.8 : 2.45) * (dusk + gold * 0.22)
     })
@@ -614,7 +625,12 @@ export function createStudio(canvas) {
     )
     const span = lens.distance * lens.tangent
     const close = span / Math.max(1.36, 1.6 / lens.aspect)
-    const goalZoom = reading ? close ** reading : (framing?.zoom ?? desiredZoom)
+    const detail = framing?.detail
+    const goalZoom = detail
+      ? (span * decorScale) / Math.max(detail.halfHeight, detail.halfWidth / lens.aspect)
+      : reading
+        ? close ** reading
+        : (framing?.zoom ?? desiredZoom)
     zoom = approach(zoom, goalZoom)
     const half = span / zoom
     if (framing) offset.copy(framing.at)
@@ -652,6 +668,8 @@ export function createStudio(canvas) {
     director = false,
   }) {
     hillside = setting === 'hillside'
+    occupants = occupied
+    if (decorDirty) refreshDecor()
     setTime(minutes, air)
     const frame = sequenceData.sample(t)
     if (observed)
@@ -703,7 +721,7 @@ export function createStudio(canvas) {
       stools[i].rotation.y = (-s * Math.PI) / 2
     }
     if (partition) {
-      const [x, z] = frame.actors[follow >= 0 ? follow : sequenceData.ids[0]].position
+      const [x, z] = (frame.actors[follow] ?? frame.actors[sequenceData.ids[0]]).position
       const cut =
         smooth(x, plan.study.x - 1.05, plan.study.x - 0.14) *
         (1 - smooth(z, plan.study.z - 0.2, plan.study.z + 0.62))
@@ -745,6 +763,8 @@ export function createStudio(canvas) {
         framing.zoom = mix(framing.zoom, Math.min(2.54, canvas.clientWidth / 325 + 1), factor)
       }
     }
+    const detail = !trip && decorFocus && decorView(plan, decorFocus)
+    if (detail) framing = { at: detail.at, detail }
     const cameraMoving = adjustCamera(dt, frame.actors, instant, framing, progress)
     if (trip) {
       // Keep the car higher in frame after ascending, through the visit.
@@ -775,7 +795,16 @@ export function createStudio(canvas) {
     const reader = sequenceData.kind === 'read' ? frame.actors[sequenceData.ids[0]]?.reading : 0
     nook.update(ambientTime, reader, quiet)
     ambience.shafts(sun, air, dusk)
-    ambience.update({ time: ambientTime, dusk, season, weather, rain, quiet })
+    const conditions = {
+      time: ambientTime,
+      dusk,
+      season,
+      weather,
+      rain,
+      quiet,
+      seasonalPlanter: !decor.planter,
+    }
+    ambience.update(conditions)
     exterior.update(
       ambientTime,
       dusk,
@@ -807,7 +836,7 @@ export function createStudio(canvas) {
         entry.structure.lighting(interiorLight)
         entry.nook.update(ambientTime, 0, quiet)
         entry.ambience.shafts(sun, air, dusk)
-        entry.ambience.update({ time: ambientTime, dusk, season, weather, rain, quiet })
+        entry.ambience.update(conditions)
         root.position.y = motion.to
         scene.add(root)
         layers.capture(true, scene, camera)
@@ -858,6 +887,7 @@ export function createStudio(canvas) {
     return { ...frame, labels, zoom, cameraMoving }
   }
   function followActor(i) {
+    decorFocus = undefined
     aim = [0, 0]
     follow = i
     desiredZoom = i < 0 ? 1 : 2.32
@@ -866,6 +896,16 @@ export function createStudio(canvas) {
     followActor(-1)
     desiredAz = 0.495
     desiredEl = 0.285
+  }
+  function focusDecor(id) {
+    const view = decorView(plan, id)
+    if (!view) return reset()
+    follow = -1
+    decorFocus = id
+    decorScale = 1
+    aim = [0, 0]
+    desiredAz = view.az
+    desiredEl = view.el
   }
   return {
     building,
@@ -894,21 +934,42 @@ export function createStudio(canvas) {
     render,
     reset,
     followActor,
+    setDecor,
+    focusDecor,
+    decorSpots: () => decorSpots(plan, camera, width, height),
     // Snapshot targets rather than a transient easing frame.
-    saveView() {
-      const state = { az: desiredAz, el: desiredEl, zoom: desiredZoom, aim: [...aim] }
+    saveView({ keepFollow = false } = {}) {
+      // Only an editor borrowing this exact room may resume a seat. Other
+      // views restore their own session by ID after polling or floor changes.
+      const seat = keepFollow && follow >= 0 ? { index: follow, plan, id: occupants?.[follow]?.id } : null
+      const state = {
+        az: desiredAz,
+        el: desiredEl,
+        zoom: desiredZoom,
+        aim: [...aim],
+        decorFocus,
+        decorScale,
+      }
       return () => {
+        if (seat && (plan !== seat.plan || occupants?.[seat.index]?.id !== seat.id)) {
+          if (follow < 0) reset()
+          return
+        }
         desiredAz = state.az
         desiredEl = state.el
         desiredZoom = state.zoom
-        aim = state.aim
+        aim = [...state.aim]
+        decorFocus = state.decorFocus
+        decorScale = state.decorScale
+        if (keepFollow) follow = seat?.index ?? -1
       }
     },
     get sequence() {
       return sequenceData
     },
     zoomBy(s) {
-      desiredZoom = T.MathUtils.clamp(desiredZoom * s, 0.75, 4.25)
+      if (decorFocus) decorScale = T.MathUtils.clamp(decorScale * s, 0.55, 1.7)
+      else desiredZoom = T.MathUtils.clamp(desiredZoom * s, 0.75, 4.25)
     },
     pan(x, y) {
       aim[0] = T.MathUtils.clamp(aim[0] - (2 * x) / height, -2.5, 2.5)

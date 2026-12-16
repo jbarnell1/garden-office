@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import { archLight } from './architecture.js'
+import { archLight, galleryEdge } from './architecture.js'
 
 // Integrate sunlight in thin horizontal layers. The depth buffer stops each
 // layer at real furniture, so glow behind a person cannot cover their face.
@@ -7,7 +7,7 @@ export function windowLight(room, plan) {
   const count = 14
   const uniforms = {
     extent: { value: new T.Vector2(plan.width / 2, plan.depth / 2) },
-    wallEnd: { value: plan.glass ? Math.min(1.18, plan.width / 2 - 4.08) : 1.18 },
+    wallEnd: { value: galleryEdge(plan.width, plan.glass) },
     arcade: { value: false },
     sash: { value: false },
     direction: { value: new T.Vector3() },

@@ -23,7 +23,7 @@
 
 You leave two terminal tabs working while you get coffee. When you come back, a reviewer has finished, a developer needs permission, and the lead is still working. Garden Office lets you see all three at a glance.
 
-Run it locally alongside Claude Code, Codex or the Copilot CLI preview. Optional hooks report activity such as reading, editing or waiting for input. You keep working in the original apps, with the permissions you already chose. The office makes no model calls.
+Run it locally alongside Claude Code, Codex or the Copilot preview. Optional hooks report activity such as reading, editing or waiting for input. You keep working in the original apps, with the permissions you already chose. The office makes no model calls.
 
 ## Inside the 3D office
 
@@ -34,10 +34,10 @@ Run it locally alongside Claude Code, Codex or the Copilot CLI preview. Optional
 - **Compare local changes.** Open **Changes** on a profile to check Git status and see how many tracked paths overlap with another connected checkout. Filenames stay out of the viewer.
 - **Check a pull request.** Choose **Changes → GitHub** at a desk to compare a PR with the checked-out commit. Read CI results and the review decision separately. Follow one verified PR for up to 30 minutes while the office is visible. Try Theo’s passing checks and Finn’s pending check in the [morning demo](https://jbarnell1.github.io/garden-office/#morning).
 - **Watch Claude Code without hooks.** Select **Connect a host → Claude Code → Watch here** to see active sessions in the selected checkout. Add [optional hooks](docs/CONNECT.md) for tool activity and history.
-- **Try Copilot CLI.** A [local hook preview](docs/CONNECT.md) brings a third host into the same office. Find June by searching for Copilot in the morning demo.
+- **Try Copilot.** The [local hook preview](docs/CONNECT.md) supports Copilot CLI and compatible versions of VS Code’s Copilot target. Verify delivery in your own checkout. Find June by searching for Copilot in the morning demo.
 - **Return to Codex.** The optional [Codex Desktop reader](docs/CODEX.md) matches recent chats to desks. Search by worker, ticket or local label to reopen the original conversation. Tap a heart to label a chat locally. In the [desktop app](docs/DESKTOP.md), choose **File → Codex reader** for one visit. **Connect a host** shows which hooks need review for each checkout.
 - **Plan the team.** Choose 1–50 desks or get suggestions from local Git history and recent activity. Preview each floor in miniature, name the rooms and reserve a review desk.
-- **Share an office design.** Under **Layout → Office postcards**, copy a demo link or preview a coworker’s layout. Only the floor shape, reserved desk roles and scenery travel with it.
+- **Furnish a studio.** Open **Layout → Furnishings** to try a record player by the window or pick a new blanket for Marmalade. [Visit a furnished office](https://jbarnell1.github.io/garden-office/#postcard=2.cascadia.Spring.rain.535.64.52.2.3.ipsgrt.1323). **Office postcards** share the floor shape, reserved desk roles, furnishings and scenery.
 - **Walk the [project campus](https://jbarnell1.github.io/garden-office/#campus).** Choose a cedar pavilion in Cascadia, a sunlit SoCal courtyard or a shingled New England boathouse. On desktop, each recently opened project gets its own island.
 - **Change the view.** Watch a [winter sunset](docs/GUIDE.md) over Cascadia’s blue firs, try a sunny afternoon in SoCal or bring snow to New England. Open the clock and choose **Listen** for soft surf, wind or rain. The local viewer remembers each project’s scenery, motion, quiet hours and standup time.
 
@@ -49,6 +49,8 @@ Run it locally alongside Claude Code, Codex or the Copilot CLI preview. Optional
 ## Quick start
 
 **[Try your first visit](https://jbarnell1.github.io/garden-office/#firstday)** with no installation or account. Follow the amber request upstairs and check a fictional pull request in four steps. Use the menu beside **Garden Office** to explore freely, try a morning return or follow a review in the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour). The [illustrated demo](https://jbarnell1.github.io/garden-office/classic.html) works without WebGL 2.
+
+**[Go behind the build](https://jbarnell1.github.io/garden-office/#inside)** to see how a real Garden Office feature works. Three fictional workers trace an overlap across checkouts. Choose **Try it yourself** to compare those worktrees.
 
 Choose **Reading break**, turn on **Follow the scene** and look for [Marmalade](docs/GUIDE.md), the tabby asleep on the window seat. Tap the leaf beside the zoom controls or press **Z** to fill the window with the garden. An amber button still lets you know if someone needs you. Press **Esc** to bring the controls back.
 

@@ -7,6 +7,7 @@ import {
   pediment,
   archLight,
   cornerPots,
+  galleryEdge,
 } from './architecture.js'
 
 // The floor and both window walls are fixed, even as the room changes
@@ -18,8 +19,7 @@ export function buildEnvelope(plan, palette, kit) {
   const { block, place, turned, stone, ash, clay, metal, glass } = kit
   const X = width / 2,
     Z = depth / 2
-  // On a compact floor the review room shares the gallery's last post.
-  const galleryEnd = study ? Math.min(1.18, X - 4.08) : 1.18
+  const galleryEnd = galleryEdge(width, study)
   const gallery = (galleryEnd - 1.18) / 2,
     half = (galleryEnd + 1.18) / 2
 

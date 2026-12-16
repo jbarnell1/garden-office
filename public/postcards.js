@@ -1,6 +1,7 @@
 import { locations, regionKey, skies } from './climate.js'
 import { esc, icon } from './studio-ui.js'
 import { timeLabel } from './core.js'
+import { cleanDecor, decorChoices, validDecor } from './decor.js'
 
 // Keep the versioned alphabet independent of the planner's role order.
 // There is intentionally no field for arbitrary text or a project identifier.
@@ -9,6 +10,18 @@ const letters = Object.fromEntries(Object.entries(roles).map(([letter, name]) =>
 const base = 'https://jbarnell1.github.io/garden-office/'
 const prefix = '#postcard='
 const seasons = ['Spring', 'Summer', 'Autumn', 'Winter']
+// Version 2 adds exactly four indices. Keep this order stable, append new
+// items to each collection and preserve v1 when sharing the original room.
+const spots = ['gallery', 'planter', 'rug', 'nook']
+function accents(decor = {}) {
+  if (!validDecor(decor)) throw RangeError('Unknown decoration')
+  return spots
+    .map((spot) => {
+      const choices = decorChoices[spot]
+      return choices.indexOf(decor[spot] ?? choices[0])
+    })
+    .join('')
+}
 const step = (value, scale, min, max) => {
   const n = Math.round(value * scale)
   if (!Number.isInteger(n) || n < min || n > max || Math.abs(n - value * scale) > 0.00001)
@@ -37,8 +50,10 @@ export function postcardLink(plan, light) {
         return letters[role]
       })
       .join('') || 'sr'
+  const style = accents(light.decor)
+  const decorated = style !== '0000'
   const fields = [
-    1,
+    decorated ? 2 : 1,
     region,
     season,
     sky,
@@ -49,6 +64,7 @@ export function postcardLink(plan, light) {
     (plan.glass ? 2 : 0) + (plan.garden ? 1 : 0),
     desks,
   ]
+  if (decorated) fields.push(style)
   return base + prefix + fields.join('.')
 }
 
@@ -56,10 +72,10 @@ export function readPostcard(value) {
   if (typeof value !== 'string' || value.length > 180) return
   const link = value.startsWith(prefix) ? base + value : value
   if (!link.startsWith(base + prefix)) return
-  const [version, region, season, sky, minute, w, d, shift, flags, desks] = link
+  const [version, region, season, sky, minute, w, d, shift, flags, desks, style] = link
     .slice(base.length + prefix.length)
     .split('.')
-  if (version !== '1' || !/^[irsgpt]{1,50}$/.test(desks)) return
+  if (!['1', '2'].includes(version) || !/^[irsgpt]{1,50}$/.test(desks)) return
   const plan = {
     width: Number(w) / 5,
     depth: Number(d) / 5,
@@ -69,12 +85,16 @@ export function readPostcard(value) {
     roles: Array.from(desks, (k) => roles[k]),
   }
   const light = { region: regionKey(region), season, sky, minute: Number(minute) }
+  if (version === '2') {
+    if (!/^[0-3]{4}$/.test(style)) return
+    light.decor = cleanDecor(Object.fromEntries(spots.map((k, i) => [k, decorChoices[k][+style[i]]])))
+  }
   // Canonical round trip rejects trailing fields, script fragments, strange
   // numeric encodings, unsupported versions and values outside the editor.
   try {
     const canonical = link.replace(
-      base + prefix + '1.' + region + '.',
-      base + prefix + '1.' + light.region + '.',
+      base + prefix + version + '.' + region + '.',
+      base + prefix + version + '.' + light.region + '.',
     )
     if (postcardLink(plan, light) === canonical) return { plan, light }
   } catch {}
@@ -103,7 +123,7 @@ export function postcardControls() {
       <button data-read-card>Preview</button>
     </div>
     <div class="postcard-status" role="status"></div>
-    <small>Shares the floor shape, desk roles and scenery with a fictional team. No names, notes or sessions. Empty plans use two sample desks.</small>
+    <small>Shares the floor shape, desk roles, decor and scenery with a fictional team. No names, notes or sessions. Empty plans use two sample desks.</small>
   </details>`
 }
 

@@ -7,7 +7,19 @@ import { esc, icon, secondary, range, check, display } from './studio-ui.js'
 import { dimensions, zones, zoneNames, sampleRoles } from './architect.js'
 
 // Keep drafts inside the open editor. Only an explicit Apply changes the office.
-export function openLayout({ sheet, api, office, level, local, project, sessions, config, apply, light }) {
+export function openLayout({
+  sheet,
+  api,
+  office,
+  level,
+  local,
+  project,
+  sessions,
+  config,
+  apply,
+  light,
+  furnish,
+}) {
   const $ = (s) => document.querySelector(s),
     $$ = (s) => document.querySelectorAll(s)
   function roleRows(roles, recommendation) {
@@ -23,9 +35,11 @@ export function openLayout({ sheet, api, office, level, local, project, sessions
     draft,
     initial,
     scene,
+    decor,
     edited
   function layout(reset = false) {
     scene = undefined
+    decor = undefined
     draftLevel = level
     names = reset ? [] : floorNames(config().floorNames)
     const v = reset ? dimensions(local ? project.id : 'canopy', level, 4) : office.floors[level].plan
@@ -41,6 +55,7 @@ export function openLayout({ sheet, api, office, level, local, project, sessions
   <button data-flip="1" aria-label="Preview next floor">${icon('chevron-right')}</button>
   </div><input type="text" id="floorName" aria-label="Floor name" maxlength="20" autocomplete="off"></div>
  </div>
+ <button type="button" data-furnish>${icon('palette', 18)}<span>Furnishings</span><small>Decorate in 3D</small>${icon('chevron-right', 15)}</button>
  ${postcardControls()}
  ${range('width', 'Width', 9.6, 17.6, 0.2, v.width)}
  ${range('depth', 'Depth', 7.6, 12.6, 0.2, v.depth)}
@@ -63,11 +78,13 @@ export function openLayout({ sheet, api, office, level, local, project, sessions
     edited = bindPostcards($('#postcards'), {
       current() {
         if (!$('#count').checkValidity() || !$('#count').value) throw RangeError()
-        return { plan: controls(), light: scene ?? light }
+        return { plan: controls(), light: { ...(scene ?? light), decor: decor ?? light.decor } }
       },
       preview({ plan, light }) {
         recommendation++
         scene = light
+        decor = light.decor ?? {}
+        $('#layoutEditor [data-furnish] small').textContent = 'From postcard'
         initial = null
         draftLevel = 0
         clearReservation()
@@ -192,6 +209,16 @@ export function openLayout({ sheet, api, office, level, local, project, sessions
 
   function bindEditor() {
     const root = $('#layoutEditor')
+    root.querySelector('[data-furnish]').onclick = () =>
+      furnish({
+        original: light.decor,
+        value: decor ?? light.decor,
+        change: (value) => {
+          decor = value
+          edited()
+          root.querySelector('[data-furnish] small').textContent = 'Ready to apply'
+        },
+      })
     root.oninput = ({ target: a }) => {
       if (a.closest('#postcards')) return
       if (a.id === 'floorName') {
@@ -227,7 +254,7 @@ export function openLayout({ sheet, api, office, level, local, project, sessions
           suggest(id)
           break
         case 'apply':
-          apply(readDraft(), scene)
+          apply(readDraft(), scene && { ...scene, decor }, decor)
           break
       }
     }

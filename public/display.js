@@ -1,10 +1,12 @@
 import { regionKey, skies } from './climate.js'
+import { cleanDecor, validDecor } from './decor.js'
 
 // Shared by the local server and viewer. These are presentation choices only.
 // Never store a camera target, active session, host data or example cast here.
 export function displayPrefs(value) {
   const out = {}
   if (!value || typeof value !== 'object' || Array.isArray(value)) return out
+  if (validDecor(value.decor)) out.decor = cleanDecor(value.decor)
   for (const field of ['tags', 'requests', 'stops', 'weather', 'loop', 'illustrate', 'motion', 'keys']) {
     if (typeof value[field] === 'boolean') out[field] = value[field]
   }

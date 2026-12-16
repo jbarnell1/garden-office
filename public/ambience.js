@@ -1,4 +1,5 @@
 import { windowLight } from './daylight.js'
+import { galleryEdge } from './architecture.js'
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
 
@@ -36,6 +37,7 @@ export function createAmbience(room, plan, inside) {
     weather = true,
     rain = false,
     quiet = false,
+    seasonalPlanter = true,
   } = {}) {
     clock.value = quiet ? 0 : time
     drops.visible = !!rain
@@ -45,8 +47,8 @@ export function createAmbience(room, plan, inside) {
       glow.material.uniforms.strength.value = dusk
     }
     const keepsake = season === 'Dormant' ? 'Winter' : season
-    if (blooms) blooms.visible = season === 'Spring' || season === 'Summer'
-    for (const mesh of seasons) mesh.visible = mesh.name === keepsake
+    if (blooms) blooms.visible = seasonalPlanter && (season === 'Spring' || season === 'Summer')
+    for (const mesh of seasons) mesh.visible = seasonalPlanter && mesh.name === keepsake
     sway(time, quiet)
     fly(time, weather && !rain && !quiet && dusk < 0.8)
   }
@@ -201,7 +203,7 @@ function place(group, name, geometry, material) {
 function rainOnGlass(group, plan, clock) {
   const w = plan.width / 2,
     d = plan.depth / 2
-  const end = plan.glass ? Math.min(1.18, w - 4.08) : 1.18
+  const end = galleryEdge(plan.width, plan.glass)
   const panes = [
     new T.PlaneGeometry(w - 1.28, 2.71).translate((-w - 1.08) / 2, 1.54, -d + 0.054),
     new T.PlaneGeometry(w - end - 0.1, 2.71).translate((w + end - 0.1) / 2, 1.54, -d + 0.054),

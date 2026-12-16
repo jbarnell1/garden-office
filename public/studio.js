@@ -7,6 +7,7 @@ import { outfitPicker, bindOutfit } from './outfit-picker.js'
 import { bindProjects, readerShortcut } from './projects.js'
 import { campusView } from './campus-view.js'
 import { firstDay } from './first-day.js'
+import { furnishingEditor } from './decor-editor.js'
 import { behindTheBuild } from './inside.js'
 import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
@@ -156,7 +157,7 @@ const directory = createDirectory({
   change: () => invalidate(),
   visit: (id) => visitDesk(id, true),
 })
-let windowLight, beforeFind, visitOrigin, campus, practice
+let windowLight, beforeFind, visitOrigin, campus, practice, decorEditor
 let quiet = false
 const companion = createCompanion({
   native: window.gardenDesktop,
@@ -197,7 +198,7 @@ let overview = false,
   selectedId = null,
   flight = null,
   returnable = new Set()
-const controller = () => (overview ? engine.building : engine)
+const controller = () => (overview && !decorEditor?.active ? engine.building : engine)
 function locate(id) {
   if (!id) return
   for (const [level, f] of office.floors.entries()) {
@@ -288,7 +289,7 @@ function toggleBuilding() {
   $('aside').scrollTop = 0
 }
 function zoom(factor) {
-  if (!overview && factor < 1 && $('#percent').textContent === '75%') toggleBuilding()
+  if (!decorEditor.active && !overview && factor < 1 && $('#percent').textContent === '75%') toggleBuilding()
   else controller().zoomBy(factor)
 }
 function canInspectGit(p) {
@@ -1245,14 +1246,15 @@ function tour(highlights = false, inside = false) {
 function draw(dt, dirty, reserve) {
   const focused = document.hasFocus()
   if (campus.draw(dt, dirty)) return frameRate({ focused, reserve, campus: true, animated: options.motion })
+  const furnishing = decorEditor.active
   if (standup && !standup.paused && !modal.open && options.motion && (standup.delay -= dt) <= 0) advance()
   const feed = isFeed()
   const ambient = !modal.open && options.motion && !standup?.paused
-  if (overview) {
+  if (overview && !furnishing) {
     if (dirty || flight || ambient) drawBuilding(dt)
     return frameRate({ focused, reserve, quiet, moving: flight, animated: ambient })
   }
-  if (modal.open && !dirty) return 0
+  if (modal.open && !dirty && !furnishing) return 0
   const active = playing && !feed && !modal.open
   let { duration } = engine.sequence
   if (active) {
@@ -1281,12 +1283,12 @@ function draw(dt, dirty, reserve) {
     now: feed ? elapsed : t,
     ambientTime: elapsed,
     minutes: minutes(),
-    trip: liveReplay?.trip ?? 0,
-    destination: liveReplay?.destination,
+    trip: furnishing ? 0 : (liveReplay?.trip ?? 0),
+    destination: !furnishing && liveReplay?.destination,
     live: local && options.illustrate && !standup && !liveReplay && !disconnected,
     connections,
     observed: feed ? pair.map(observedType) : null,
-    speaker: standup?.speaker,
+    speaker: furnishing ? undefined : standup?.speaker,
     occupied: pair,
     rain: air.rain,
     setting: options.setting,
@@ -1295,9 +1297,13 @@ function draw(dt, dirty, reserve) {
     air: atmosphere(),
     instant: !options.motion,
     quiet: !options.motion,
-    labels: !quiet,
-    director,
+    labels: !quiet && !furnishing,
+    director: !furnishing && director,
   })
+  if (furnishing) {
+    decorEditor.position()
+    return result.cameraMoving && options.motion ? 60 : 0
+  }
   const moving =
     result.cameraMoving ||
     (!feed && playing) ||
@@ -1350,6 +1356,7 @@ function draw(dt, dirty, reserve) {
 }
 
 function sheet(title, body) {
+  decorEditor?.close()
   label('#heading', title)
   $('#contents').innerHTML = body
   if (!modal.open) modal.showModal()
@@ -1365,8 +1372,15 @@ function layout() {
     project,
     sessions,
     config,
-    light: { region: options.region, sky: options.sky, season: season(), minute: options.minute ?? 840 },
-    apply: (settings, scene) => {
+    light: {
+      region: options.region,
+      sky: options.sky,
+      season: season(),
+      minute: options.minute ?? 840,
+      decor: options.decor ?? {},
+    },
+    furnish: decorEditor.open,
+    apply: (settings, scene, decor) => {
       modal.close()
       visitOrigin = undefined
       standup = liveReplay = null
@@ -1376,7 +1390,11 @@ function layout() {
         remember()
         refreshClimate()
         roomKey = null
+      } else if (decor) {
+        options.decor = decor
+        remember('decor')
       }
+      engine.setDecor(options.decor)
       sync(settings, true)
       if (scene) environment()
     },
@@ -2242,7 +2260,7 @@ function bind() {
     if (!p) return
     const q = [e.clientX, e.clientY]
     if (!moved && dist(p, q) < 3) return
-    direct(false)
+    if (!decorEditor.active) direct(false)
     moved = true
     if (pointers.size === 2) {
       const other = [...pointers.values()].find((v) => v !== p)
@@ -2254,7 +2272,7 @@ function bind() {
   canvas.onpointercancel = (e) => pointers.delete(e.pointerId)
   canvas.onpointerup = (e) => {
     pointers.delete(e.pointerId)
-    if (moved) return
+    if (moved || decorEditor.active) return
     const r = canvas.getBoundingClientRect()
     const i = controller().pick(e.clientX - r.left, e.clientY - r.top)
     if (overview) {
@@ -2271,7 +2289,7 @@ function bind() {
     'wheel',
     (e) => {
       e.preventDefault()
-      direct(false)
+      if (!decorEditor.active) direct(false)
       zoom(Math.exp(-e.deltaY * 0.0014))
       invalidate()
     },
@@ -2302,12 +2320,22 @@ function bind() {
         if (!selectedId) $('#building').focus({ preventScroll: true })
       } else dismiss()
     }
-    if (e.target !== canvas) return
+  })
+  canvas.addEventListener('keydown', (e) => {
+    if (
+      e.defaultPrevented ||
+      e.isComposing ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      (modal.open && !decorEditor.active)
+    )
+      return
     const angles = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }
-    if (angles[e.key]) controller().orbit(...angles[e.key])
+    if (Object.hasOwn(angles, e.key)) controller().orbit(...angles[e.key])
     else if (['=', '+', '-'].includes(e.key)) zoom(e.key === '-' ? 1 / 1.2 : 1.2)
     else return
-    direct(false)
+    if (!decorEditor.active) direct(false)
     e.preventDefault()
     invalidate()
   })
@@ -2356,7 +2384,7 @@ async function start() {
   // including motion and audio, and never overwrite a saved layout on load.
   if (card) {
     postcardView = true
-    Object.assign(options, card.light, { example: card.plan, setting: 'hillside' })
+    Object.assign(options, { decor: {} }, card.light, { example: card.plan, setting: 'hillside' })
   }
   if (project.morning) Object.assign(options, { minute: 515, sky: 'partly', region: 'cascadia' })
   if (project.hosted && project.morning && location.hash === '#firstday')
@@ -2364,6 +2392,8 @@ async function start() {
   preferredMotion = options.motion
   options.motion = motionEnabled(preferredMotion, reducedMotion.matches)
   engine = mod.createStudio(canvas)
+  engine.setDecor(options.decor)
+  decorEditor = furnishingEditor({ modal, canvas, engine, refresh: () => invalidate() })
   if (!card && saved.rain === true && !saved.sky && !config.display?.sky) options.sky = 'rain'
   refreshClimate()
   const beforeSwitch = () => saveQueue

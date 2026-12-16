@@ -1,12 +1,12 @@
 import * as T from './three.js'
 import { atelierKit } from './atelier-kit.js'
 import { sleepingCat } from './marmalade.js'
+import { originalLinen, upholstery } from './decor-textiles.js'
 
 export function readingNook(plan) {
   const { block, ovoid, spindle, add, cord, bake } = atelierKit()
-  const maple = 0xaa6d46,
-    linen = plan.floor ? 0xc99677 : 0x84a59b,
-    trim = plan.floor ? 0xf4c49f : 0xb4cabc
+  const maple = 0xaa6d46
+  const [linen, trim, leftPillow, rightPillow, stripe, blanket, fringe] = originalLinen(plan.floor)
   const brass = 0xb77b39
   // Upholstered bench, turned feet, bolsters and a folded wool blanket.
   for (const s of [-1, 1])
@@ -24,7 +24,7 @@ export function readingNook(plan) {
       0.354,
       0.146,
       0.071,
-      s < 0 ? 0xffe2ac : 0xfae6da,
+      s < 0 ? leftPillow : rightPillow,
       s * 0.649,
       0.64,
       -0.018,
@@ -47,7 +47,7 @@ export function readingNook(plan) {
     cord(
       path.map(([z, y]) => [x, y + wave, z + wave]),
       0.008,
-      i % 8 < 2 ? 0xf8e4bd : 0xba7867,
+      i % 8 < 2 ? stripe : blanket,
     )
     if (!(i % 2))
       cord(
@@ -57,7 +57,7 @@ export function readingNook(plan) {
           [x + 0.006, 0.134, 0.45 + wave],
         ],
         0.004,
-        0xf8e7c3,
+        fringe,
       )
   }
   // Fluted pleated brass reading lamp.
@@ -94,10 +94,11 @@ export function readingNook(plan) {
     for (const s of [-1, 1]) block(0.085, 0.009, 0.009, 0.002, 0xe9c49a, s * 1.203, 0.008, -0.48 + 0.024 * i)
   const root = new T.Group()
   root.position.set(plan.nook[0], 0, plan.nook[1])
-  root.add(bake())
+  const bench = bake()
+  root.add(bench)
   const pet = sleepingCat()
   root.add(pet.root)
-  return { root, update: pet.update }
+  return { root, update: pet.update, cover: upholstery(bench, plan.floor) }
 }
 export function maquette([x, z]) {
   const { block, spindle, ovoid, bake } = atelierKit()
