@@ -123,10 +123,10 @@ test('only demo routes appear on Pages and project names are escaped', () => {
   const rows = demoOffices('#morning')
   assert.deepEqual(
     rows.map((r) => r.key),
-    ['', '#morning', '#tour'],
+    ['', '#firstday', '#morning', '#tour'],
   )
   const cards = projectCards(rows, true)
-  assert.ok(rows[1].active)
+  assert.equal(rows.find((r) => r.active)?.key, '#morning')
   assert.doesNotMatch(cards, /data-forget|data-office="#morning"/)
   assert.equal(demoOffices('#anything')[0].active, true)
   const local = projectCards([{ name: '<img/>', key: '" onclick="bad', art: 0 }])

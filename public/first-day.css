@@ -1,0 +1,51 @@
+.first-day {
+  background: linear-gradient(115deg, #edf3e5, #f9eddf);
+  color: #384e44;
+  border-radius: 16px;
+  padding: 9px 14px 13px;
+  margin: 3px 0 10px;
+  font-size: 13px;
+  line-height: 1.46;
+}
+.first-day p {
+  margin: 2px 0 0;
+}
+.lesson-line,
+.lesson-line b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lesson-line b {
+  font-size: 13px;
+  color: #315c48;
+}
+.lesson-line button {
+  font-weight: 600;
+  margin-left: auto;
+  min-height: 30px;
+  padding: 3px 7px;
+  border-radius: 10px;
+  color: #606455;
+}
+.lesson-line button:hover {
+  background: #ffffff99;
+}
+@media (max-width: 800px) {
+  /* The profile repeats this request. Keep the desk and next action in view. */
+  #first-day[data-lesson='changes'] ~ #returnRail {
+    display: none;
+  }
+  #first-day {
+    padding: 5px 12px 9px;
+    margin: 1px 0 6px;
+  }
+}
+#first-day[data-lesson='request'] ~ #returnRail #catchup,
+#first-day[data-lesson='changes'] ~ #profile .change-link,
+[data-lesson='local'] ~ .change-switch [aria-controls='pull-review'],
+[data-lesson='github'] ~ #pull-review form button {
+  box-shadow:
+    0 0 0 2px #fffaf1,
+    0 0 0 4px #d5994d;
+}

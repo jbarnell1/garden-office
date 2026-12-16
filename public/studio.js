@@ -5,6 +5,7 @@ import { displayPrefs, localDay, motionEnabled } from './display.js'
 import { outfitPicker, bindOutfit } from './outfit-picker.js'
 import { bindProjects, readerShortcut } from './projects.js'
 import { campusView } from './campus-view.js'
+import { firstDay } from './first-day.js'
 import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { claudeWatch, withClaude } from './claude.js'
@@ -156,7 +157,7 @@ const directory = createDirectory({
   },
   visit: (id) => visitDesk(id, true),
 })
-let windowLight, beforeFind, visitOrigin, campus
+let windowLight, beforeFind, visitOrigin, campus, practice
 let quiet = false
 const companion = createCompanion({
   native: window.gardenDesktop,
@@ -690,7 +691,13 @@ function updatePanel() {
         : 'Standup · ' + story.moments.length + (story.moments.length === 1 ? ' update' : ' updates')
       : 'Standup')
   label('#projectTitle', project.hosted ? 'Canopy · Demo' : local ? project.name : 'Canopy')
-  $('#simulation').hidden = !local || !project.simulation || !!standup || selectedId !== null
+  const need = story?.needs?.[0]
+  const learning = practice?.display({
+    active: local && arrival.morning && !standup && !disconnected,
+    need,
+    atDesk: need?.personId === selectedId,
+  })
+  $('#simulation').hidden = !!learning || !local || !project.simulation || !!standup || selectedId !== null
   if (project.simulation) label('#local', project.hosted ? 'Guided demo' : 'Simulation')
   $('#clips').innerHTML = Object.entries(floorScenes())
     .map(
@@ -1775,6 +1782,7 @@ function handleAction(id) {
         showChanges({
           sheet,
           person,
+          practice,
           trees: worktrees,
           demo: !!project.simulation,
           workers: Array.from(office.occupied.values()),
@@ -2331,6 +2339,8 @@ async function start() {
     Object.assign(options, card.light, { example: card.plan, setting: 'hillside' })
   }
   if (project.morning) Object.assign(options, { minute: 515, sky: 'partly', region: 'cascadia' })
+  if (project.hosted && project.morning && location.hash === '#firstday')
+    practice = firstDay($('#first-day'), updatePanel)
   preferredMotion = options.motion
   options.motion = motionEnabled(preferredMotion, reducedMotion.matches)
   engine = mod.createStudio(canvas)

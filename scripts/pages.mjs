@@ -47,7 +47,7 @@ let plans
 export const request=await createDemo(async size=>{
   plans??=fetch('./plans.json').then(r=>r.json())
   return (await plans)[size]
-},['#tour','#morning'].includes(location.hash),location.hash==='#morning')
+},['#tour','#morning','#firstday'].includes(location.hash),['#morning','#firstday'].includes(location.hash))
 `,
 )
 const sizes = ['auto', ...Array.from({ length: 50 }, (_, i) => i + 1)]

@@ -205,14 +205,14 @@ function renderFollow(root, watch) {
 
 // Closing Changes ends only its manual request. Following continues while
 // the window is active. A project disconnect must never start a new read.
-export function bindPullReview(panel, tree, demo, active) {
+export function bindPullReview(panel, tree, demo, active, guide) {
   const root = panel.querySelector('#pull-review')
   const line = panel.querySelector('[data-pull-watch]')
   const session = new AbortController()
   function select() {
     pullLine(line, tree, select)
     if (!root.hidden && !root.hasChildNodes() && active())
-      mountReview(root, tree, demo, active, session.signal)
+      mountReview(root, tree, demo, active, session.signal, guide)
   }
   select()
   const unsubscribe = followedPull.subscribe((watch) => {
@@ -232,7 +232,7 @@ export function bindPullReview(panel, tree, demo, active) {
   return select
 }
 
-async function mountReview(root, tree, demo, active, signal) {
+async function mountReview(root, tree, demo, active, signal, guide) {
   const watch = followedPull.current
   if (watch?.target.tree === tree && !watch.result) return renderFollow(root, watch)
   root.innerHTML = '<div role="status">Reading the local checkout…</div>'
@@ -304,6 +304,7 @@ async function mountReview(root, tree, demo, active, signal) {
     const data = await lookUp({ tree, scope: preview.scope, number }, signal)
     if (!active()) return
     showResult(status, data, target)
+    if (!root.hidden) guide?.('github', data)
     if (data.status === 'changed' || data.status === 'unsupported') return
     button.textContent = 'Check again'
     input.readOnly = button.disabled = false

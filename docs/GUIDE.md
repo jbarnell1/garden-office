@@ -4,9 +4,11 @@
 
 ## Take a tour
 
-In the [interactive demo](https://jbarnell1.github.io/garden-office/), select **Canopy · Demo** or **Demos** beside the logo. Choose **Explore freely** for the studio, **Morning return** for a pending approval, or **Guided handoff** for a seven-step review. Switching scenes starts a fresh story. These examples run entirely in your browser.
+In the [interactive demo](https://jbarnell1.github.io/garden-office/), select **Canopy · Demo** or **Demos** beside the logo. Try [First visit](https://jbarnell1.github.io/garden-office/#firstday) for four hands-on steps. Use the amber cue to visit Finn. Open **Changes → GitHub → Try example** to compare a pull request and a pending approval. **Skip** leaves you at the current desk.
 
-![The three fictional stories in the interactive demo](screenshots/demos.webp)
+Choose **Explore freely** for the studio, **Morning return** for a pending approval, or **Guided handoff** for a seven-step review. Switching scenes starts a fresh story. These examples run entirely in your browser.
+
+![Choose a fictional story or the project campus from the demo menu](screenshots/demos.webp)
 
 ### Run a private copy
 
@@ -172,7 +174,9 @@ From a worker’s profile, choose **Changes → GitHub**. Check the repository s
 
 In the [morning demo](https://jbarnell1.github.io/garden-office/#morning), use **Ctrl+K** or **⌘K** to visit Theo. Choose **Changes → GitHub → Try example**. Finn’s example has one pending check and June’s has a failure. Change any suggested number to see how the desk handles a different commit. These examples stay in the tab.
 
-For a real project, use an explicit checkout with a commit, a direct GitHub.com `origin` (HTTPS or SSH) and [GitHub CLI](https://cli.github.com/manual/gh_pr_view) signed in. The first tab reads local Git status. Selecting GitHub reads the local origin and HEAD. Only pressing **Check PR** or **Check again** contacts GitHub through `gh`. The CLI looks up the displayed repository and pull number. Your uncommitted edits stay local. The office does not retain check names, URLs, comments, logs or credentials.
+For a real project, use an explicit checkout with a commit, a direct GitHub.com `origin` (HTTPS or SSH) and [GitHub CLI](https://cli.github.com/manual/gh_pr_view) signed in. The first tab reads local Git status. Selecting GitHub reads the local origin and HEAD. Press **Check PR** or **Check again** to contact GitHub through `gh`. The CLI looks up the displayed repository and pull number. Your uncommitted edits stay local. The office does not retain check names, URLs, comments, logs or credentials.
+
+Choose **Follow** after a match for a small indicator in the profile. Only one open PR can be followed per window. Garden Office checks about once a minute for up to 30 minutes. Switching away pauses the checks without extending the deadline. A temporary network failure can delay retries by two minutes, then four. Switching projects, losing the feed or leaving the page clears the watch. Select **Stop** to end it sooner. In the fictional example, use **Follow example → Next example update** to move time forward without contacting GitHub.
 
 The PR head must match the checked-out commit. A different SHA, a checkout switch or an unverifiable response suppresses the results. Read the timestamp as a snapshot and check again after committing or pushing. A partial listing never earns a green lamp. The browser can open a verified PR in a separate tab. The desktop review stays inside the app.
 

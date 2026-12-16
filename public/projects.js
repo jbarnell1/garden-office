@@ -5,6 +5,12 @@ import { esc, icon } from './studio-ui.js'
 const tours = [
   { key: '', name: 'Explore freely', detail: 'Arrange desks, visit a floor or change the weather.', art: 0 },
   {
+    key: '#firstday',
+    name: 'First visit',
+    detail: 'Find a waiting desk and check a PR in four steps.',
+    art: 3,
+  },
+  {
     key: '#morning',
     name: 'Morning return',
     detail: 'Find an open approval and hear a short standup.',
@@ -17,7 +23,7 @@ const tours = [
     art: 2,
   },
 ]
-const photos = ['studio', 'dawn', 'coast']
+const photos = ['studio', 'dawn', 'coast', 'visit']
 export function demoOffices(hash) {
   const selected = tours.find((t) => t.key === hash) ?? tours[0]
   return tours.map((t) => ({ ...t, active: t === selected }))

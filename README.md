@@ -48,7 +48,7 @@ Run it locally alongside Claude Code, Codex or the Copilot CLI preview. Optional
 
 ## Quick start
 
-**[Open the interactive demo](https://jbarnell1.github.io/garden-office/)** with no installation or account. Use the menu beside **Garden Office** to explore freely, try a morning return or follow a review in the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour). The [illustrated demo](https://jbarnell1.github.io/garden-office/classic.html) works without WebGL 2.
+**[Try your first visit](https://jbarnell1.github.io/garden-office/#firstday)** with no installation or account. Follow the amber request upstairs and check a fictional pull request in four steps. Use the menu beside **Garden Office** to explore freely, try a morning return or follow a review in the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour). The [illustrated demo](https://jbarnell1.github.io/garden-office/classic.html) works without WebGL 2.
 
 Choose **Reading break**, turn on **Follow the scene** and look for [Marmalade](docs/GUIDE.md), the tabby asleep on the window seat. Tap the leaf beside the zoom controls or press **Z** to fill the window with the garden. An amber button still lets you know if someone needs you. Press **Esc** to bring the controls back.
 
@@ -72,7 +72,7 @@ For a native window, use Node.js 22.12 or newer and run `npm run desktop -- --pr
 
 Keep the garden beside your editor with **View → Companion view** (**⌘⇧M** on Mac or **Ctrl+Shift+M** on Windows). The sprout menu lets you return to a waiting desk. Pinning and native alerts are optional.
 
-[Build the Mac app](docs/MAC.md) locally or try [Open Project from VS Code](docs/VSCODE.md) with a packaged desktop app.
+[Build the Mac app](docs/MAC.md) or a [portable Windows copy](docs/WINDOWS.md) locally. Try [Open Project from VS Code](docs/VSCODE.md) with a packaged desktop app.
 
 ### Watch your own project
 
@@ -120,6 +120,9 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | [Claude Code usage](docs/USAGE.md) | Optional context and shared five-hour limit readings |
 | [Desktop app](docs/DESKTOP.md) | Switch between projects and catch up on your return in the optional Electron shell |
 | [Mac build](docs/MAC.md) | Stage the app, check paths and build an unsigned local preview on Mac |
+| [Windows build](docs/WINDOWS.md) | Build and test a portable desktop folder on Windows |
+| [Internal adoption](docs/ADOPTION.md) | Import a reviewed snapshot and keep pull requests inside your organization |
+| [Data flow](docs/DATA-FLOW.md) | Review what is read, saved and sent for each connection |
 | [VS Code](docs/VSCODE.md) | Open a trusted local workspace folder in the desktop app |
 | [Landscapes](docs/LANDSCAPES.md) | The coastal artwork, weather and lighting |
 
