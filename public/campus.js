@@ -38,13 +38,47 @@ export function describeOffice(row) {
   return row.floors ? region + ' · ' + row.floors + (row.floors === 1 ? ' floor' : ' floors') : region
 }
 
+const recent = (at, now) => Number.isFinite(at) && at <= now && now - at < 60000
+
 export function activityLabel(counts, now) {
   if (!counts) return
   const { at, waiting, working } = counts
-  if (at > now || now - at > 60000) return
+  if (!recent(at, now)) return
   if (waiting) return waiting + ' waiting'
   if (working) return working + ' working'
   return 'No recent activity'
+}
+
+// One reading belongs to the open map. A shortcut moves through its
+// waiting islands in map order without asking for the hook files again.
+export function officeReading(rows, result, now = Date.now()) {
+  if (!Array.isArray(result)) throw Error('No office counts')
+  const counts = new Map()
+  const waiting = []
+  let oldest = now
+  let missing = 0
+  for (const [index, row] of rows.entries()) {
+    if (row.active) continue
+    const info = result.find((entry) => entry?.key === row.key)?.counts
+    if (
+      !info ||
+      !recent(info.at, now) ||
+      ![info.waiting, info.working].every((value) => Number.isSafeInteger(value) && value >= 0)
+    ) {
+      missing++
+      continue
+    }
+    counts.set(row.key, { at: info.at, waiting: info.waiting, working: info.working })
+    oldest = Math.min(oldest, info.at)
+    if (info.waiting) waiting.push(index)
+  }
+  return {
+    counts,
+    missing,
+    waiting: waiting.length,
+    fresh: (time) => time >= now && recent(oldest, time),
+    next: (index) => waiting.find((i) => i > index) ?? waiting[0],
+  }
 }
 
 // Centre the short final row. Z runs toward the viewer, so the bridges and

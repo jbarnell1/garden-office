@@ -60,7 +60,11 @@ The menu keeps up to six projects opened during this run. The pictures are illus
 
 Open the project menu and choose **Explore campus**. Previously opened folders appear as islands, with the last region and floor count shown in this run. Click a building to open that project. A shortcut for an identically named folder still asks you to confirm its location.
 
-The current office shows its active requests. Choose **Check other offices** for a one-time count of recent activity in the other visited root folders. Garden Office reads only its local hook logs for this check. It excludes linked checkouts, Claude’s optional session listing and the Codex reader. It neither sends alerts for other projects nor keeps watching them. The counts clear after one minute or when you leave the map. **No recent activity** can also mean the project has no hooks.
+With two or more projects open in this session, use **View → Check other offices…** or the sprout menu. **⌘⇧L** on Mac or **Ctrl+Shift+L** on Windows and Linux does the same from the 3D studio, including companion view. Finish an open dialog first.
+
+The map opens and focuses the first other office with a waiting desk. Repeat the shortcut to step through the waiting offices in that snapshot. Use the arrow keys for any island, **Enter** to visit the focused project or **Esc** to return. Opening the map keeps your current project connected. Visiting another office starts a fresh view.
+
+The current office shows its active requests. Counts for other offices expire after one minute or when you leave the map. Use **Check other offices** on the map for a fresh reading at any time. Each check reads only local hook logs for previously opened root folders. It excludes linked checkouts, Claude’s optional session listing and the Codex reader. Garden Office neither sends alerts for other projects nor keeps watching them. **No recent activity** can also mean the project has no hooks.
 
 ![An on-demand check shows a waiting desk in Juniper Studio while Orchard is open](screenshots/project-campus.webp)
 

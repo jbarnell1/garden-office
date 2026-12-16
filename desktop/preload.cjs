@@ -47,6 +47,8 @@ ipcRenderer.on('garden:request', (_event, { id, personId }) => {
   window.dispatchEvent(new CustomEvent('garden-request', { detail: { id, personId } }))
 })
 
+ipcRenderer.on('garden:campus-check', () => window.dispatchEvent(new Event('garden-campus-check')))
+
 ipcRenderer.on('garden:material', (_event, enabled, requested, reduced) => {
   const state = document.documentElement.dataset
   state.glass = String(enabled)

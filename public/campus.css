@@ -112,6 +112,10 @@
   background: #ffedc7;
   color: #783b17;
 }
+.campus-stop.selected.waiting .campus-pin {
+  outline: 2px solid #955329;
+  outline-offset: 2px;
+}
 #campus .campus-stop:focus-visible .campus-pin {
   outline: 3px solid #163b35;
   outline-offset: 3px;

@@ -1,4 +1,4 @@
-import { demoCampus, officeLabel, describeOffice, activityLabel } from './campus.js'
+import { demoCampus, officeLabel, describeOffice, activityLabel, officeReading } from './campus.js'
 import { esc, icon } from './studio-ui.js'
 
 function markup(rows, hosted) {
@@ -52,19 +52,38 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
     canvas.tabIndex = tab
     root.remove()
     model.dispose()
+    if (!project.hosted && !modal.open && document.activeElement === document.body) {
+      document.getElementById('projectSwitch')?.focus({ preventScroll: true })
+    }
     if (project.hosted && location.hash === '#campus')
       history.replaceState(null, '', location.pathname + location.search)
     refresh()
   }
   modal.addEventListener('close', stop)
 
-  async function open() {
+  function canCheck() {
+    const active = document.activeElement
+    return !modal.open && !active?.isContentEditable && !active?.matches('input, textarea, select')
+  }
+
+  if (!project.hosted && project.explicit && desktop?.checkOffices) {
+    window.addEventListener('garden-campus-check', () => {
+      if (view) return view.check?.(true)
+      if (canCheck()) open(true)
+    })
+  }
+
+  async function open(shortcut = false) {
     if (view || opening) return
     opening = true
     const hosted = !!project.hosted
+    const canShow = () =>
+      hosted || (shortcut ? canCheck() : modal.open && modal.querySelector('#projectShelf'))
     try {
       const rows = hosted ? demoCampus(location.hash) : await desktop.campus()
-      if (!rows?.length || (!hosted && !modal.open)) return
+      // A new dialog might have opened while the shelf was loading. Never
+      // replace another editor, or reopen a sheet the user just closed.
+      if (!rows?.length || !canShow()) return
       sheet('Project campus', markup(rows, hosted))
       const root = document.querySelector('#campus')
       const plot = root.querySelector('#campus-plot')
@@ -84,9 +103,9 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
           rows.findIndex((r) => r.active),
         ),
         busy = false
-      let checked = new Map(),
-        lastCheck
+      let reading
       const state = (view = { root, model, anchor, tab, pins, time: 0 })
+      const current = () => view === state && modal.open && root.isConnected
       function describe(index) {
         chosen = index
         const row = rows[index]
@@ -99,23 +118,26 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
       }
       function counts() {
         const now = Date.now()
+        if (reading && !reading.fresh(now)) {
+          reading = undefined
+          status.textContent = 'Counts expired. Check again for a fresh view.'
+        }
         for (const [i, row] of rows.entries()) {
-          const info = row.active ? live() : checked.get(row.key)
-          const label = hosted ? (row.active ? 'Here' : undefined) : activityLabel(info, now)
+          const info = row.active ? live() : reading?.counts.get(row.key)
+          const label = hosted ? undefined : activityLabel(info, now)
           const hint = pins[i].querySelector('.campus-hint')
-          const text = label ?? (row.active ? 'Here' : undefined)
-          if (hint.textContent !== (text ?? '')) hint.textContent = text ?? ''
+          let text = label
+          if (row.active) text = label && (info.waiting || info.working) ? 'Here · ' + label : 'Here'
+          if (hint.textContent !== (text ?? '')) {
+            hint.textContent = text ?? ''
+            pins[i].setAttribute('aria-label', officeLabel(row) + (text ? ' · ' + text : ''))
+          }
           hint.hidden = !text
           pins[i].classList.toggle('waiting', !!(label && !hosted && info?.waiting))
         }
-        if (lastCheck && now - lastCheck >= 60000) {
-          lastCheck = undefined
-          checked.clear()
-          status.textContent = 'Counts expired. Check again for a fresh view.'
-        }
       }
       async function visit(i) {
-        if (busy || view !== state) return
+        if (busy || !current()) return
         const row = rows[i]
         if (row.active) {
           modal.close()
@@ -128,7 +150,7 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
         busy = true
         try {
           await beforeSwitch()
-          if (view === state && modal.open) await desktop.visitProject(row.key)
+          if (current()) await desktop.visitProject(row.key)
         } catch {
           status.textContent = 'Open this folder again from Project offices.'
         } finally {
@@ -152,34 +174,67 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
           rows.length < 2
             ? 'Open another project to add its building.'
             : 'Check reads hook counts once in each previously opened folder.'
-        survey.onclick = async () => {
+        function focusWaiting() {
+          const next = reading.next(pins.indexOf(document.activeElement))
+          if (next === undefined) return
+          pins[next].focus({ preventScroll: true })
+          if (chosen !== next) describe(next)
+        }
+        state.check = async (shortcut) => {
+          if (busy || survey.disabled || !current()) return
+          if (shortcut && reading?.fresh(Date.now())) return focusWaiting()
+          const prior = document.activeElement
           survey.disabled = true
+          reading = undefined
+          counts()
+          status.textContent = 'Checking other offices…'
           try {
             const result = await desktop.checkOffices()
-            if (view !== state) return
-            if (!result) throw Error()
-            checked = new Map(result.filter((row) => row.counts).map(({ key, counts }) => [key, counts]))
-            lastCheck = Date.now()
+            if (!current()) return
+            reading = officeReading(rows, result)
             counts()
-            const missing = rows.length - 1 - checked.size
-            status.textContent = missing
-              ? 'Some offices are unavailable.'
-              : 'Root folders checked just now · Counts clear after one minute.'
+            if (!reading) return
+            const key = desktop.platform === 'darwin' ? '⌘⇧L' : 'Ctrl+Shift+L'
+            const summary =
+              reading.waiting === 0
+                ? 'No other requests found'
+                : reading.waiting === 1
+                  ? '1 other office needs you'
+                  : reading.waiting + ' other offices need you'
+            const hint = reading.missing
+              ? 'Some offices unavailable'
+              : reading.waiting > 1
+                ? key + ' for next'
+                : 'Counts clear in one minute'
+            status.textContent =
+              reading.missing === rows.length - 1
+                ? 'Other offices unavailable. Reopen a folder to check it.'
+                : summary + ' · ' + hint
+            const held =
+              document.activeElement === prior ||
+              (prior === survey && document.activeElement === document.body)
+            if (!busy && shortcut && held) focusWaiting()
           } catch {
-            status.textContent = 'Counts unavailable. Try again.'
+            if (current()) status.textContent = 'Counts unavailable. Try again.'
           } finally {
             survey.disabled = false
+            if (current() && prior === survey && document.activeElement === document.body)
+              survey.focus({ preventScroll: true })
           }
         }
+        survey.onclick = () => state.check(false)
         state.timer = setInterval(counts, 1000)
       }
       describe(chosen)
       counts()
       root.querySelector('.campus-close').focus({ preventScroll: true })
       refresh()
+      if (shortcut) state.check?.(true)
     } catch (error) {
+      const showError = canShow() || (modal.open && modal.querySelector('#campus'))
       stop()
-      sheet('Project campus', '<p>Couldn’t open the campus. Choose a folder from the project menu.</p>')
+      if (showError)
+        sheet('Project campus', '<p>Couldn’t open the campus. Choose a folder from the project menu.</p>')
       console.warn(error)
     } finally {
       opening = false

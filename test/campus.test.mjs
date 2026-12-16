@@ -7,7 +7,7 @@ import { identifyFolder, projectShelf } from '../desktop/projects.mjs'
 import { readOfficeCounts } from '../desktop/campus.mjs'
 import { recordHook } from '../observer/index.mjs'
 import { projectKey } from '../observer/project.mjs'
-import { campusPlan, demoCampus, activityLabel, describeOffice } from '../public/campus.js'
+import { campusPlan, demoCampus, activityLabel, describeOffice, officeReading } from '../public/campus.js'
 import { readPostcard } from '../public/postcards.js'
 async function pair(t) {
   const home = await mkdtemp(join(tmpdir(), 'campus-'))
@@ -79,6 +79,40 @@ test('a check that outlives a shortcut or directory identity cannot report count
     }),
     [],
   )
+})
+
+test('a campus shortcut moves only among other waiting islands in shelf order', () => {
+  const rows = ['active', 'one', 'quiet', 'two'].map((key, i) => ({ key, active: i === 0, name: 'same' }))
+  const at = 1800000000000
+  const result = ['unknown', 'two', 'quiet', 'one', 'active'].map((key) => ({
+    key,
+    counts: { at, working: 1, waiting: key === 'quiet' ? 0 : 2, path: 'sensitive' },
+  }))
+  const reading = officeReading(rows, result, at)
+  assert.equal(reading.waiting, 2)
+  assert.equal(reading.missing, 0)
+  assert.deepEqual([...reading.counts.keys()], ['one', 'quiet', 'two'])
+  assert.deepEqual(reading.counts.get('two'), { at, working: 1, waiting: 2 })
+  assert.deepEqual([-1, 1, 2, 3].map(reading.next), [1, 3, 3, 1])
+  assert.equal(reading.fresh(at - 1), false)
+  assert.equal(reading.fresh(at + 59999), true)
+  assert.equal(reading.fresh(at + 60000), false)
+})
+
+test('a campus reading expires with its oldest count and skips missing or invalid observations', () => {
+  const now = 1800000000000
+  const results = [now - 60000, now + 1, NaN, now, now - 59000].map((at, index) => ({
+    key: String(index),
+    counts: { at, waiting: index === 3 ? -1 : 1, working: 0 },
+  }))
+  const rows = [{ key: 'here', active: true }, { key: 'unavailable' }, ...results.map(({ key }) => ({ key }))]
+  const reading = officeReading(rows, results, now)
+  assert.equal(reading.waiting, 1)
+  assert.equal(reading.missing, 5)
+  assert.equal(reading.fresh(now + 999), true)
+  assert.equal(reading.fresh(now + 1000), false)
+  assert.equal(officeReading(rows, [], now).next(-1), undefined)
+  assert.throws(() => officeReading(rows, undefined, now), /No office counts/)
 })
 test('responsive islands form one connected campus with separation around every building', () => {
   for (let n = 1; n <= 6; n++)

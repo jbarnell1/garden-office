@@ -43,6 +43,7 @@ function fail(reason) {
   app.exit(1)
 }
 
+process.on('unhandledRejection', fail)
 dialog.showErrorBox = () => fail('Desktop startup failed.')
 dialog.showMessageBox = async (_, options) => {
   if (!welcome || !options.detail?.includes(process.env.GARDEN_CHECK_NODE))
@@ -170,7 +171,7 @@ async function companionCheck(win) {
 
 async function verify(win, index) {
   const page = win.webContents
-  const run = (code) => page.executeJavaScript(code)
+  const { run, until } = pageCheck(page)
   const prefs = page.getLastWebPreferences()
   assert.ok(prefs.sandbox && prefs.contextIsolation && !prefs.nodeIntegration && !prefs.devTools)
   while (!(await run("document.querySelector('#loading')?.hidden"))) await delay(120)
@@ -178,6 +179,7 @@ async function verify(win, index) {
   assert.equal(await run('typeof window.require'), 'undefined')
   const projects = await run('window.gardenDesktop.projects()')
   assert.equal(projects.length, index)
+  assert.equal(menuItem('checkOffices').enabled, index > 1)
   if (index === 0) return welcomeCheck(page)
   assert.ok(menuItem('reader').enabled)
   assert.equal(await run("window.gardenDesktop.returnChat('a'.repeat(24))"), 'unavailable')
@@ -202,6 +204,9 @@ async function verify(win, index) {
   assert.equal(menuItem('notify').checked, false)
   await run("document.getElementById('projectSwitch').click()")
   while (!(await run("document.querySelectorAll('.officeRow').length===2"))) await delay(120)
+  menuItem('checkOffices').click()
+  await delay(100)
+  assert.ok(await run("!!document.querySelector('dialog[open] #projectShelf')"))
   await run("document.querySelector('[data-campus]').click()")
   while (!(await run("document.querySelectorAll('#campus [data-site]').length === 2"))) await delay(90)
   assert.equal(await run("document.querySelectorAll('#campus .waiting').length"), 0)
@@ -209,6 +214,22 @@ async function verify(win, index) {
   while (!(await run("!document.querySelector('[data-survey]').disabled"))) await delay(90)
   assert.equal(await run('document.querySelector(\'[data-site="1"] .campus-hint\').textContent'), '1 waiting')
   assert.equal(menuItem('visitWaiting').enabled, false)
+  await run("document.querySelector('.campus-close').click()")
+  while (!(await run("!!document.querySelector('#stage #scene')"))) await delay(90)
+  // A native check can bring the map forward, never switch a project.
+  assert.equal(await run('gardenDesktop.setCompanion(true)'), true)
+  await until("document.documentElement.dataset.companion === 'true'")
+  menuItem('checkOffices').click()
+  await until("document.activeElement?.matches('#campus [data-site].waiting')")
+  assert.equal(await run("document.activeElement.querySelector('b').textContent"), 'Juniper Studio')
+  assert.equal(await run("document.activeElement.querySelector('.campus-hint').textContent"), '1 waiting')
+  assert.equal(await run("document.activeElement.getAttribute('aria-label')"), 'Juniper Studio · 1 waiting')
+  assert.equal(
+    await run("document.querySelector('[aria-current=location] .campus-hint').textContent"),
+    'Here',
+  )
+  assert.equal(await run('document.documentElement.dataset.companion'), 'false')
+  assert.equal(await run('gardenDesktop.projects().then(rows=>rows[0].name)'), 'Orchard')
   if (pictures) {
     for (let i = 0; i < 4; i++) {
       await page.capturePage(undefined, { stayHidden: true, stayAwake: true })
@@ -220,8 +241,26 @@ async function verify(win, index) {
       (await page.capturePage(undefined, { stayHidden: true })).toPNG(),
     )
   }
-  await run("document.querySelector('.campus-close').click()")
-  while (!(await run("!!document.querySelector('#stage #scene')"))) await delay(90)
+  // The shortcut browses a snapshot. Only a deliberate refresh should
+  // see the new hook before the original minute has elapsed.
+  await recordHook(await projectKey(studio), 'claude', {
+    cwd: studio,
+    session_id: 'fixture',
+    hook_event_name: 'SessionEnd',
+  })
+  await run("document.querySelector('.campus-close').focus()")
+  menuItem('checkOffices').click()
+  await until("document.activeElement?.matches('#campus [data-site].waiting')")
+  await run("document.querySelector('[data-survey]').click()")
+  await until("!document.querySelector('[data-survey]').disabled")
+  assert.equal(await run("document.querySelectorAll('#campus .waiting').length"), 0)
+  await run("document.querySelector('dialog').requestClose()")
+  await until("document.querySelector('#stage #scene')")
+  assert.ok(
+    await run("document.activeElement !== document.body && !document.activeElement.closest('dialog')"),
+  )
+  assert.equal(await run('gardenDesktop.forgetProject(' + JSON.stringify(projects[1].key) + ')'), true)
+  assert.equal(menuItem('checkOffices').enabled, false)
   assert.ok(!(await page.capturePage()).isEmpty())
   const classic = new Promise((resolve) => page.once('did-finish-load', resolve))
   await run("document.querySelector('a.classic').click()")
@@ -241,7 +280,7 @@ app.on('browser-window-created', (_, win) => {
   const index = packaged ? windows++ : ++windows
   win.webContents.once('did-finish-load', () => verify(win, index).catch(fail))
 })
-// A single synthetic waiting signal, scoped to the disposable fixture.
+// A synthetic waiting signal, scoped to the disposable fixture.
 await recordHook(await projectKey(studio), 'claude', {
   cwd: studio,
   session_id: 'fixture',

@@ -105,7 +105,11 @@ ipcMain.handle('garden:check-offices', async (event) => {
     checkingOffices = false
   }
 })
-ipcMain.handle('garden:forget', (event, key) => trusted(event) && !choosing && projects.forget(key))
+ipcMain.handle('garden:forget', (event, key) => {
+  if (!trusted(event) || choosing || !projects.forget(key)) return false
+  companion.projectsChanged()
+  return true
+})
 ipcMain.handle('garden:visit', (event, key) =>
   trusted(event) && typeof key === 'string' ? chooseProject(key) : false,
 )
@@ -420,6 +424,7 @@ app
       menu: () => Menu.getApplicationMenu(),
       status: sprout({ testing: !app.isPackaged && !!process.env.GARDEN_CHECK_HOME }),
       busy: () => choosing || returning || quitting,
+      otherOffices: () => projects.list().length > 1,
     })
     Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(companion.viewItems)))
     const launch = projectOptions(process.argv)

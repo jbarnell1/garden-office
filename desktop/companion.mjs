@@ -2,7 +2,7 @@ import { watchRequests } from './attention.mjs'
 
 // Own a single active window. Resizing it keeps playback, WebGL resources,
 // polling and the document's private session intact.
-export function companionController({ positions, menu, status, busy }) {
+export function companionController({ positions, menu, status, busy, otherOffices = () => false }) {
   let win, studio, project, restoreMaximized
   let small = false
   let pin = false
@@ -60,6 +60,19 @@ export function companionController({ positions, menu, status, busy }) {
         click: watcher.first,
       },
       {
+        id: 'checkOffices',
+        label: 'Check other offices…',
+        enabled: !!(studio && project && otherOffices()),
+        click: () => {
+          if (!available() || !studio || !project || !otherOffices()) return
+          setSmall(false)
+          focus()
+          // Only the foreground map can initiate a check. Neither its
+          // project names nor the resulting counts belong in this menu.
+          win.webContents.send('garden:campus-check')
+        },
+      },
+      {
         id: 'companion',
         label: 'Companion view',
         type: 'checkbox',
@@ -114,6 +127,7 @@ export function companionController({ positions, menu, status, busy }) {
     const generation = ++trayGeneration
     const guarded = items
       .filter((item) => item.id !== 'visitWaiting' || watcher.count)
+      .filter((item) => item.id !== 'checkOffices' || item.enabled)
       .map((item) => ({
         ...item,
         click: () => {
@@ -161,12 +175,17 @@ export function companionController({ positions, menu, status, busy }) {
     if (win) positions.capture(win, small)
   }
   status.onActivate(focus)
-  const accelerators = { visitWaiting: 'CmdOrCtrl+Shift+J', companion: 'CmdOrCtrl+Shift+M' }
+  const accelerators = {
+    visitWaiting: 'CmdOrCtrl+Shift+J',
+    checkOffices: 'CmdOrCtrl+Shift+L',
+    companion: 'CmdOrCtrl+Shift+M',
+  }
   const viewItems = choices().map((item) =>
     accelerators[item.id] ? { ...item, accelerator: accelerators[item.id] } : item,
   )
   return {
     viewItems,
+    projectsChanged: refresh,
     setSmall,
     attention: (rows, muted) => !!(studio && project && watcher.update(rows, muted)),
     attach,

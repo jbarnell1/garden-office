@@ -82,10 +82,12 @@ function fixture(t) {
     messages = []
   let tray = [],
     items = [],
-    busy = false
+    busy = false,
+    otherOffices = false
   const find = (id) => items.find((item) => item.id === id)
   const controller = companionController({
     busy: () => busy,
+    otherOffices: () => otherOffices,
     menu: () => ({ getMenuItemById: find }),
     positions,
     status: {
@@ -146,8 +148,47 @@ function fixture(t) {
     find,
     trayItem: (id) => tray.find((item) => item.id === id),
     busy: (value) => (busy = value),
+    offices(value) {
+      otherOffices = value
+      controller.projectsChanged()
+    },
   }
 }
+
+test('the campus command is project-scoped, generic and returns the companion to full size', (t) => {
+  const { controller, win, find, trayItem, offices, busy, messages } = fixture(t)
+  const command = find('checkOffices')
+  assert.equal(command.accelerator, 'CmdOrCtrl+Shift+L')
+  assert.equal(command.enabled, false)
+  assert.equal(trayItem('checkOffices'), undefined)
+  offices(true)
+  assert.equal(command.enabled, true)
+  controller.setSmall(true)
+  const prior = trayItem('checkOffices')
+  assert.equal(prior.label, 'Check other offices…')
+  busy(true)
+  prior.click()
+  busy(false)
+  assert.equal(messages.at(-1)[1], true)
+  prior.click()
+  assert.equal(win.active, true)
+  assert.deepEqual(messages.slice(-2), [['garden:companion', false], ['garden:campus-check']])
+  prior.click()
+  const stale = trayItem('checkOffices')
+  offices(false)
+  stale.click()
+  command.click()
+  assert.equal(command.enabled, false)
+  offices(true)
+  controller.attach(win, false, true)
+  command.click()
+  assert.equal(command.enabled, false)
+  controller.attach(win, true, false)
+  command.click()
+  assert.equal(command.enabled, false)
+  assert.equal(messages.filter(([name]) => name === 'garden:campus-check').length, 1)
+  controller.close()
+})
 
 test('only two geometry rectangles persist, independently positioned and clamped to available displays', (t) => {
   const { controller, win, directory, screen, find } = fixture(t)
