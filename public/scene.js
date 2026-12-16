@@ -414,6 +414,7 @@ export function createStudio(canvas) {
     const nook = readingNook(plan)
     roomGroup.add(nook.root)
     shade(roomGroup, ...plan.nook, 3.28, 1.73, 0.6)
+    shade(nook.root, 0.36, 0.155, 0.72, 0.48, 0.36, 0.479)
     plan.desks.forEach(([x, z]) => {
       shade(roomGroup, x, z, 2.65, 1.61, 0.25)
       for (const k of [-1, 1])
@@ -589,9 +590,11 @@ export function createStudio(canvas) {
       arrival = false
     }
     const f = instant || first ? 1 : 1 - Math.exp(-dt * 7)
-    az = mix(az, desiredAz, f)
-    el = mix(el, desiredEl, f)
-    zoom = mix(zoom, framing?.zoom ?? desiredZoom, f)
+    // Sweep clear of the desk in front of the window seat, then ease back
+    // to the user's original angle as the reader leaves.
+    const reading = framing?.reading ?? 0
+    az = mix(az, mix(desiredAz, 0.88, reading), f)
+    el = mix(el, mix(desiredEl, 0.76, reading), f)
     const v = Math.sin(az),
       u = Math.cos(az),
       sn = Math.sin(el),
@@ -609,7 +612,10 @@ export function createStudio(canvas) {
       centre,
       hillside && w > 540 ? 0.82 : 0.91,
     )
-    const half = (lens.distance * lens.tangent) / zoom
+    const span = lens.distance * lens.tangent
+    const close = span / Math.max(1.36, 1.6 / lens.aspect)
+    zoom = mix(zoom, reading ? close ** reading : (framing?.zoom ?? desiredZoom), f)
+    const half = span / zoom
     if (framing) offset.copy(framing.at)
     else if (focus) offset.set(focus.position[0], 1.05 - 0.16 * focus.sit, focus.position[1])
     else offset.set(extension / 2, centre, 0)
@@ -710,12 +716,21 @@ export function createStudio(canvas) {
         smooth(t, Math.max(0.5, arrive - 4), arrive + 0.32) * (1 - smooth(t, leave, leave + 3.15))
       const isBreak = ['coffee', 'read', 'lift'].includes(sequenceData.kind)
       const [a, b] = sequenceData.ids.map((i) => frame.actors[i]?.position)
-      const mid = isBreak ? [a[0] - 0.35, a[1]] : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+      const reading = sequenceData.kind === 'read'
+      const mid = reading
+        ? [a[0] + 0.33, a[1] - 0.49]
+        : isBreak
+          ? [a[0] - 0.35, a[1]]
+          : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
       const at = new T.Vector3(0, 1.44, 0).lerp(
         new T.Vector3(mid[0], sequenceData.kind === 'review' ? 0.89 : 1.04, mid[1]),
         factor,
       )
-      framing = { at, zoom: mix(1, Math.min(2.54, canvas.clientWidth / 325 + 1), factor) }
+      framing = {
+        at,
+        reading: reading ? factor : 0,
+        zoom: mix(1, Math.min(2.54, canvas.clientWidth / 325 + 1), factor),
+      }
     }
     if (director && trip && framing) {
       const riding =
@@ -753,7 +768,8 @@ export function createStudio(canvas) {
         part.material.opacity = mix(1, i ? 0.016 : 0.084, 1 - Math.pow(1 - obscured, 2))
       }
     }
-    nook.update(trip ? ambientTime : now)
+    const reader = sequenceData.kind === 'read' ? frame.actors[sequenceData.ids[0]]?.reading : 0
+    nook.update(ambientTime, reader, quiet)
     ambience.shafts(sun, air, dusk)
     ambience.update({ time: ambientTime, dusk, season, weather, rain, quiet })
     exterior.update(
@@ -785,7 +801,7 @@ export function createStudio(canvas) {
         if (entry.room === room) root.add(room)
         for (const actor of seated) actor.pose({ sit: 1, type: 1, time: ambientTime })
         entry.structure.lighting(interiorLight)
-        entry.nook.update(ambientTime)
+        entry.nook.update(ambientTime, 0, quiet)
         entry.ambience.shafts(sun, air, dusk)
         entry.ambience.update({ time: ambientTime, dusk, season, weather, rain, quiet })
         root.position.y = motion.to
@@ -818,16 +834,18 @@ export function createStudio(canvas) {
             : (motion?.from ?? 0)),
         p.position[1],
       ).project(camera)
+      const background = i !== sequenceData.ids[0] && framing?.reading
       return {
-        opacity:
-          p.opacity ??
-          (i === rider
-            ? 1
-            : motion
-              ? motion.outgoing
-              : trip && sequenceData.kind !== 'lift'
-                ? smooth(t, 0, 0.45)
-                : 1),
+        opacity: background
+          ? 1 - smooth(background, 0.15, 0.78)
+          : (p.opacity ??
+            (i === rider
+              ? 1
+              : motion
+                ? motion.outgoing
+                : trip && sequenceData.kind !== 'lift'
+                  ? smooth(t, 0, 0.45)
+                  : 1)),
         left: ((1 + v.x) * width) / 2,
         top: ((1 - v.y) * height) / 2,
       }

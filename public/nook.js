@@ -1,99 +1,7 @@
 import * as T from './three.js'
-import { RoundedBoxGeometry, mergeGeometries } from './merge.js'
+import { atelierKit } from './atelier-kit.js'
+import { sleepingCat } from './marmalade.js'
 
-// Window seat and scale model. Bake the wood, fabric and ceramics into one
-// vertex-coloured mesh, keeping the sleeping cat's breathing independent.
-const v = (...p) => new T.Vector3(...p)
-function atelierKit() {
-  const parts = []
-  function add(g, color, x, y, z, rx = 0, ry = 0, rz = 0) {
-    g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z)
-    const c = new T.Color(color),
-      rgb = new Float32Array(g.attributes.position.count * 3)
-    for (let i = 0; i < rgb.length; i += 3) c.toArray(rgb, i)
-    g.setAttribute('color', new T.BufferAttribute(rgb, 3))
-    g.deleteAttribute('uv')
-    parts.push(g.index ? g.toNonIndexed() : g)
-  }
-  const block = (w, h, d, r, ...rest) => add(new RoundedBoxGeometry(w, h, d, 3, r), ...rest)
-  const ovoid = (a, b, c, ...rest) => add(new T.SphereGeometry(1, 24, 16).scale(a, b, c), ...rest)
-  const spindle = (r, s, h, ...rest) => add(new T.CylinderGeometry(r, s, h, 32), ...rest)
-  const cord = (points, r, c) =>
-    add(new T.TubeGeometry(new T.CatmullRomCurve3(points.map((p) => v(...p))), 30, r, 9, false), c, 0, 0, 0)
-  function bake() {
-    const m = new T.Mesh(
-      mergeGeometries(parts),
-      new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }),
-    )
-    m.castShadow = m.receiveShadow = true
-    return m
-  }
-  return { add, block, ovoid, spindle, cord, bake }
-}
-function sleeper() {
-  const { ovoid, cord, add, bake } = atelierKit()
-  const ginger = 0xdd8a4c,
-    cream = 0xffe1bb,
-    mark = 0xb45833
-  ovoid(0.238, 0.112, 0.152, ginger, 0, 0.084, -0.026)
-  for (let i = -1; i <= 1; i++)
-    cord(
-      [
-        [0.072 * i, 0.105, -0.172],
-        [0.076 * i - 0.02, 0.178, -0.104],
-        [i * 0.072 - 0.038, 0.181, -0.06],
-      ],
-      0.009,
-      mark,
-    )
-  cord(
-    [
-      [0.151, 0.066, -0.081],
-      [0.243, 0.073, -0.018],
-      [0.202, 0.046, 0.113],
-      [0.036, 0.042, 0.14],
-      [-0.071, 0.036, 0.119],
-    ],
-    0.033,
-    ginger,
-  )
-  ovoid(0.055, 0.034, 0.036, cream, -0.078, 0.036, 0.117, 0, -0.29)
-  for (const s of [-1, 1]) {
-    ovoid(0.057, 0.035, 0.033, cream, -0.131 + s * 0.046, 0.033, 0.108)
-    const ear = new T.ConeGeometry(0.049, 0.11, 14).scale(1, 1, 0.46)
-    add(ear, ginger, -0.131 + s * 0.079, 0.212, 0.035, 0.03, 0, -s * 0.35)
-    add(
-      new T.ConeGeometry(0.028, 0.069, 10).scale(1, 1, 0.28),
-      0xf3ae95,
-      -0.131 + s * 0.079,
-      0.218,
-      0.049,
-      0.03,
-      0,
-      -s * 0.35,
-    )
-  }
-  ovoid(0.116, 0.098, 0.1, ginger, -0.131, 0.138, 0.056)
-  for (const s of [-1, 1]) {
-    const x = -0.131 + s * 0.047
-    cord(
-      [
-        [x - 0.021, 0.141, 0.146],
-        [x, 0.134, 0.148],
-        [x + 0.021, 0.142, 0.141],
-      ],
-      0.0037,
-      0x4c302e,
-    )
-    ovoid(0.031, 0.021, 0.017, cream, -0.131 + s * 0.021, 0.112, 0.149)
-  }
-  ovoid(0.011, 0.007, 0.009, 0x8f5546, -0.131, 0.125, 0.166)
-  const pet = bake()
-  pet.name = 'Marmalade'
-  pet.position.set(0.45, 0.478, 0.094)
-  pet.rotation.y = 0.18
-  return pet
-}
 export function readingNook(plan) {
   const { block, ovoid, spindle, add, cord, bake } = atelierKit()
   const maple = 0xaa6d46,
@@ -187,14 +95,9 @@ export function readingNook(plan) {
   const root = new T.Group()
   root.position.set(plan.nook[0], 0, plan.nook[1])
   root.add(bake())
-  const pet = sleeper()
-  root.add(pet)
-  return {
-    root,
-    update(t) {
-      pet.scale.y = 1 + Math.sin(t * 2.22) * 0.032
-    },
-  }
+  const pet = sleepingCat()
+  root.add(pet.root)
+  return { root, update: pet.update }
 }
 export function maquette([x, z]) {
   const { block, spindle, ovoid, bake } = atelierKit()

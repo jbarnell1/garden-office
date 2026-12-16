@@ -45,6 +45,8 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 
 **[Open the interactive demo](https://jbarnell1.github.io/garden-office/)** with no installation or account. Use the menu beside **Garden Office** to explore freely, try a morning return or follow a review in the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour). The [illustrated demo](https://jbarnell1.github.io/garden-office/classic.html) works without WebGL 2.
 
+For a quiet minute, choose **Reading break** and turn on **Follow the scene** beside the zoom controls. Meet [Marmalade](docs/GUIDE.md), the tabby asleep on the window seat.
+
 ### Run the 3D preview
 
 Use Node.js 20 or newer and a browser with WebGL 2. The browser edition has no dependencies to install.

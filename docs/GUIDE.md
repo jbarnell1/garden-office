@@ -31,6 +31,10 @@ For a guided workflow across both hosts, run `npm run demo` and open the separat
 
 7. Select **Building** or zoom out again at 75%. Each window represents one desk. Select a window or use the floor directory to glide inside. Try Ivy upstairs, then follow the example handoff to Iris. With ambient motion disabled the jump is immediate.
 
+For a quieter moment, choose **Reading break** with **Follow the scene** on. The camera settles beside Maya as she opens her book. Look for Marmalade’s ears to twitch as the tabby stirs on the window seat. The camera returns to your original angle as Maya leaves. Turn off ambient motion to let Marmalade sleep through the visit.
+
+![Maya reads by the window as Marmalade stirs](screenshots/reading.webp)
+
 ![The Canopy building and desk directory at golden hour](screenshots/building.webp)
 
 ![An autumn design huddle in New England](screenshots/loft.webp)
