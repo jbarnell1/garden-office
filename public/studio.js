@@ -4,6 +4,7 @@ import { displayControls, syncDisplayControls } from './display-controls.js'
 import { displayPrefs, localDay, motionEnabled } from './display.js'
 import { outfitPicker, bindOutfit } from './outfit-picker.js'
 import { bindProjects, readerShortcut } from './projects.js'
+import { campusView } from './campus-view.js'
 import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { claudeWatch, withClaude } from './claude.js'
@@ -154,7 +155,7 @@ const directory = createDirectory({
   },
   visit: (id) => visitDesk(id, true),
 })
-let windowLight, beforeFind, visitOrigin
+let windowLight, beforeFind, visitOrigin, campus
 let quiet = false
 const companion = createCompanion({
   native: window.gardenDesktop,
@@ -489,7 +490,7 @@ function refreshFloors() {
 }
 let postcardView = false
 function remember(field) {
-  if (postcardView) return
+  if (postcardView || (project.hosted && location.hash === '#campus')) return
   const saved = { ...options, motion: preferredMotion }
   try {
     localStorage.setItem(storeKey, JSON.stringify(saved))
@@ -538,6 +539,7 @@ function footprint(plan) {
   }
 }
 function rebuild(reset = false) {
+  campus?.remember(options.region, floorCount())
   pair = floor().people
   const plan = floor().plan
   const key = JSON.stringify({ ...plan, name: undefined })
@@ -630,6 +632,7 @@ function environment() {
   const time = minutes(),
     s = season()
   refreshClimate()
+  campus?.remember(air.region, floorCount())
   sounds.weather(air)
   engine.changeSeason(air.ground, air.region, footprint(floor().plan))
   label('#place', locations[air.region])
@@ -1214,6 +1217,11 @@ function tour(highlights = false) {
 function draw(wall) {
   requestAnimationFrame(draw)
   if (document.hidden) {
+    last = 0
+    return
+  }
+  if (campus?.draw(wall, dirty)) {
+    dirty = false
     last = 0
     return
   }
@@ -2303,7 +2311,7 @@ async function start() {
   const card = project.hosted && readPostcard(location.hash)
   if (project.hosted) {
     window.addEventListener('hashchange', () => {
-      if (postcardView || readPostcard(location.hash)) location.reload()
+      if (postcardView || readPostcard(location.hash) || location.hash === '#campus') location.reload()
     })
   }
   // Only the hosted example accepts links. Preserve personal preferences,
@@ -2318,13 +2326,36 @@ async function start() {
   engine = mod.createStudio(canvas)
   if (!card && saved.rain === true && !saved.sky && !config.display?.sky) options.sky = 'rain'
   refreshClimate()
-  bindProjects({ project, sheet, title: $('#projectTitle'), beforeSwitch: () => saveQueue })
+  const beforeSwitch = () => saveQueue
+  campus = campusView({
+    project,
+    desktop: window.gardenDesktop,
+    sheet,
+    canvas,
+    engine,
+    beforeSwitch,
+    refresh: () => {
+      dirty = true
+    },
+    motion: () => options.motion,
+    live: () =>
+      local &&
+      !disconnected &&
+      story && {
+        at: Date.now(),
+        waiting: story.needs.length,
+        working: sessions.filter((p) => !['waiting', 'stale', 'end', 'idle', 'error'].includes(p.type))
+          .length,
+      },
+  })
+  bindProjects({ project, sheet, title: $('#projectTitle'), beforeSwitch, showCampus: campus.open })
   source(project.explicit)
   environment()
   bind()
   companion.bind(window, document.documentElement)
   draw(performance.now())
   $('#loading').hidden = true
+  if (project.hosted && location.hash === '#campus') campus.open()
   poll()
   setInterval(environment, 30000)
   setInterval(() => {

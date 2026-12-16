@@ -50,7 +50,7 @@ export function projectCards(rows, hosted = false) {
 
 export const readerShortcut = (platform) => (platform === 'darwin' ? '⌘⇧K' : 'Ctrl+Shift+K')
 
-export function bindProjects({ project, sheet, title, beforeSwitch }) {
+export function bindProjects({ project, sheet, title, beforeSwitch, showCampus }) {
   const desktop = window.gardenDesktop
   const hosted = project.hosted
   if (!hosted && !desktop?.projects) return
@@ -74,6 +74,7 @@ export function bindProjects({ project, sheet, title, beforeSwitch }) {
     sheet(
       hosted ? 'Explore the demos' : 'Project offices',
       `<section id="projectShelf">
+    <button hidden class="campus-link" data-campus>${icon('building-2')} <span>Explore campus</span>${icon('arrow-up-right')}</button>
     <div class="officeRows"></div>
     ${hosted ? '' : `<button class="primary" data-folder>${icon('folder-open')} Choose a folder</button>`}
     <p role="status"></p>
@@ -85,6 +86,7 @@ export function bindProjects({ project, sheet, title, beforeSwitch }) {
     let busy = false
     async function refresh() {
       const items = hosted ? demoOffices(location.hash) : await desktop.projects()
+      root.querySelector('[data-campus]').hidden = !showCampus || (!hosted && (!desktop.campus || !items.length))
       list.innerHTML = projectCards(items, hosted)
       status.textContent = hosted
         ? 'Each visit starts a fresh scene with a fictional team.'
@@ -102,6 +104,7 @@ export function bindProjects({ project, sheet, title, beforeSwitch }) {
     root.onclick = async (event) => {
       const button = event.target.closest('button')
       if (!button || busy) return
+      if (button.hasAttribute('data-campus')) return showCampus()
       const { office, forget } = button.dataset
       if (hosted) {
         if (tours.some((t) => t.key === office)) location.hash = office
