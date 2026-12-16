@@ -55,11 +55,12 @@ Select the **heart** beside a chat or on a portrait. Give it a short label you�
 
 Open **Connect a host**. With the optional reader enabled, the guide starts on **Codex**. Select a linked checkout if needed. The count compares the expected Garden Office commands with the entries Codex reported for that folder.
 
+- **Registration by event** shows the expected hooks for this checkout. **Found** means Codex listed the matching command, timeout and background setting. **No match** can mean a different configuration. Compare existing entries before adding one. **Multiple** means more than one entry matches the same event.
 - **Awaiting review** means Codex reported an untrusted hook. Inspect the command in **Codex Settings → Hooks**. Review disabled or repeated entries there too. Leave organization policies in place.
 - **Compare configuration** shows the proposed entries if some are missing. Compare before adding anything. If Codex reports every expected hook, skip installation. Open **Review configuration** to inspect the commands at any time.
 - **Check again** requests a new reading. The reader can reuse a result for ten seconds. A missing count means Garden Office could not verify this checkout.
 
-![A fictional project with all ten hooks registered, awaiting review in Codex](screenshots/hooks.webp)
+![Registration by event for a fictional project, including a disabled entry, a missing match and a repeated event](screenshots/hooks.webp)
 
 Keep the guide open and start a turn in the same checkout. **Signal received** means a new activity event arrived for this host and checkout while the guide was open. The hook count alone cannot establish delivery.
 
@@ -69,7 +70,7 @@ The reader starts a short-lived [Codex app server](https://developers.openai.com
 
 - The reader requests up to 24 recent unarchived chats with `thread/list`, filtering by exact project paths and `useStateDbOnly`. It checks paths again and keeps at most seven days of local CLI and desktop metadata. It does not read session files or databases directly, request turns, resume chats, send prompts, grant trust or approve actions.
 - Codex may include text previews, titles, paths and other metadata in its response. The reader discards these details during parsing. The office uses opaque project-scoped session keys. The browser receives a raw thread ID only in a verified link you request. The desktop shell keeps that link out of the page and asks the operating system to open it after confirmation. Garden Office saves only labels you choose and their opaque keys. It keeps the chat directory in memory.
-- `hooks/list` checks the generated commands for the project and selected checkouts. The guide receives counts for each checkout. With the reader enabled, it requests the full local configuration preview only when you expand it. The optional `account/rateLimits/read` request uses only the Codex bucket's first valid window. Stale readings disappear within five minutes. Promotion to a live approval requires an observer event.
+- `hooks/list` checks the generated commands for the project and selected checkouts. The guide receives counts, expected event names and their registration states for each checkout. It ignores unrelated hooks. With the reader enabled, it requests the full local configuration preview only when you expand it. The optional `account/rateLimits/read` request uses only the Codex bucket's first valid window. Stale readings disappear within five minutes. Promotion to a live approval requires an observer event.
 - The reader refreshes on activity requests about every four minutes. **Refresh chats** can request an earlier check after ten seconds. If the reader is unavailable, the regular activity hooks keep working independently.
 
 To disconnect, choose **File → Codex reader… → Disconnect** in the shell. For the browser, stop the server and omit both flags on the next launch. Clearing Garden Office history leaves Codex chats intact. Remove the [local hooks separately](CONNECT.md#disconnect-and-clear) to stop activity collection.

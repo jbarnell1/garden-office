@@ -73,6 +73,36 @@
   gap: 6px;
   color: var(--quiet);
 }
+.hook-events summary {
+  padding: 3px 0;
+  font-size: 13px;
+}
+.hook-events ul {
+  list-style: none;
+  margin: 5px 0 8px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: var(--white);
+}
+.hook-events li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 12px;
+  font-weight: 550;
+}
+.hook-events li + li {
+  border-top: 1px solid var(--line);
+}
+.hook-events li span:last-child {
+  text-align: right;
+  color: var(--green);
+}
+.hook-events li .review:last-child {
+  color: #8a511e;
+}
 .hook-check button {
   color: var(--green);
   min-height: 32px;

@@ -35,15 +35,55 @@ export function connectionHint(desktop, shortcut) {
   return 'Start a turn in this project to see a worker at a desk.'
 }
 
+const statusNames = {
+  found: 'Found',
+  unmatched: 'No match',
+  disabled: 'Disabled',
+  pending: 'Awaiting review',
+}
+
+function registrationList(details) {
+  const list = details.querySelector('ul')
+  let previous
+  details.ontoggle = () => {
+    if (details.open) details.closest('.hook-check').scrollIntoView({ block: 'nearest' })
+  }
+  return (checks = []) => {
+    const key = JSON.stringify(checks)
+    if (previous === key) return
+    previous = key
+    details.hidden = !checks.length
+    if (!checks.length) details.open = false
+    details.querySelector('p').hidden = !checks.some((item) => item.state === 'unmatched')
+    const rows = checks.map(({ name, state, repeated }) => {
+      const row = document.createElement('li')
+      const label = document.createElement('span')
+      const status = document.createElement('span')
+      label.textContent = name
+      status.textContent =
+        repeated && state === 'found'
+          ? 'Multiple matches'
+          : statusNames[state] + (repeated ? ' · Multiple' : '')
+      if (state !== 'found' || repeated) status.className = 'review'
+      row.append(label, status)
+      return row
+    })
+    list.replaceChildren(...rows)
+  }
+}
+
 // Hook registration and delivery are independent observations. Never infer
 // either from a saved conversation, and never change a host setting.
 export function bindHookCheck(guide, tree, getDesktop, refreshDesktop) {
   const card = guide.querySelector('.hook-check')
   const button = card.querySelector('button')
   const setup = guide.querySelector('.hook-setup')
+  const list = registrationList(card.querySelector('.hook-events'))
   function update() {
     const desktop = getDesktop()
-    const info = hookCheck(checkoutHooks(desktop, tree))
+    const hooks = checkoutHooks(desktop, tree)
+    const info = hookCheck(hooks)
+    list(hooks?.checks)
     const fallback = desktop?.loading ? 'Checking Codex…' : 'Hook count unavailable'
     const title = info?.title ?? fallback
     const detail = info?.detail ?? 'Check existing entries in Codex Settings → Hooks before adding any.'

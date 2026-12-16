@@ -131,6 +131,11 @@ export function openConnections({
         live
           ? `<section class="hook-check">
         <div aria-live="polite"><b></b><p></p></div>
+        <details class="hook-events" hidden>
+          <summary>Registration by event</summary>
+          <ul></ul>
+          <p>No match? Compare your configuration first. An entry may use a different command or timeout.</p>
+        </details>
         <div><small></small><button data-recheck>Check again</button></div>
       </section>`
           : ''
@@ -181,7 +186,7 @@ export function openConnections({
     }
 
     // The preview includes local paths. A registration check alone should
-    // return counts without loading configuration into the page.
+    // return only expected event names and statuses without loading the configuration.
     const path = 'hooks?host=' + key + (tree ? '&tree=' + encodeURIComponent(tree) : '')
     async function preview() {
       if (!active() || !setup.isConnected || !setup.open) return

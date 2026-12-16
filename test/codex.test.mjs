@@ -128,6 +128,7 @@ test('hook registration stays within each selected checkout and counts distinct 
   other.hooks[2].timeoutSec = 4
   other.hooks[3] = home.hooks[3]
   other.hooks.push(other.hooks[4])
+  other.hooks.push({ ...other.hooks[4], eventName: 'private-unrelated', command: 'private-command' })
   const unrelated = { cwd: join(root, 'private'), hooks: home.hooks }
   const primary = 'a'.repeat(24)
   const secondary = 'b'.repeat(24)
@@ -150,7 +151,8 @@ test('hook registration stays within each selected checkout and counts distinct 
   assert.equal(first.pending, count)
   assert.equal(hookCheck(first).complete, true)
   assert.match(hookCheck(first).detail, /awaiting review in Codex Settings/)
-  assert.deepEqual(linked, {
+  const { checks, ...totals } = linked
+  assert.deepEqual(totals, {
     worktree: secondary,
     found: count - 3,
     pending: count - 4,
@@ -158,6 +160,19 @@ test('hook registration stays within each selected checkout and counts distinct 
     repeated: 1,
     expected: count,
   })
+  const names = Object.keys((await hookConfig(root, 'codex')).hooks)
+  assert.deepEqual(
+    first.checks,
+    names.map((name) => ({ name, state: 'pending', repeated: false })),
+  )
+  assert.deepEqual(
+    checks,
+    names.map((name, index) => ({
+      name,
+      state: index === 0 ? 'disabled' : index <= 3 ? 'unmatched' : 'pending',
+      repeated: index === 4,
+    })),
+  )
   assert.equal(hookCheck(linked).complete, false)
   assert.match(hookCheck(linked).detail, /1 disabled.*multiple entries/)
   assert.equal(checkoutHooks(desktop), undefined)
