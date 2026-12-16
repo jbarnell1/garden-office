@@ -1,7 +1,7 @@
 import { createStereo, updateStereo, stereoView } from './stereo.js'
 import { recordSpots } from './stereo-picking.js'
 import { roomPicker } from './room-picking.js'
-import { catCamera } from './cat-camera.js'
+import { aisleMove, catCamera, windowSeat } from './cat-camera.js'
 import { liftLayers, ridePose } from './ride.js'
 import { sunlight } from './climate.js'
 import { daylight } from './core.js'
@@ -360,6 +360,7 @@ export function createStudio(canvas) {
   let aim = [0, 0],
     zoom = 1,
     dolly = 0,
+    aisle = 0,
     az = homeAngle.az,
     el = homeAngle.el
   let desiredZoom = 1,
@@ -642,7 +643,11 @@ export function createStudio(canvas) {
       if (at) target.set(at[0], 1, at[1])
       arrival = false
     }
-    const f = instant || first ? 1 : 1 - Math.exp(-dt * 7)
+    const near = framing?.closeUp ? 1 : 0
+    const crossing = aisle !== near
+    const move = crossing && aisleMove(aisle, near, dt, instant || first)
+    if (move) aisle = move.position
+    const f = move ? move.fraction : instant || first ? 1 : 1 - Math.exp(-dt * 7)
     // Sweep clear of the desk in front of the window seat, then ease back
     // to the user's original angle as the reader leaves.
     const reading = framing?.reading ?? 0
@@ -656,15 +661,16 @@ export function createStudio(canvas) {
     el = approach(el, goalEl)
     const v = Math.sin(az),
       u = Math.cos(az),
-      sn = Math.sin(el),
-      cs = Math.cos(el)
+      tilt = move ? Math.min(Math.PI / 2 - 0.001, el + move.rise) : el,
+      sn = Math.sin(tilt),
+      cs = Math.cos(tilt)
     const focus = follow >= 0 ? poses[follow] : null
     const extension = 1.66 * cab.scale.y
     const centre = 1.52 - 0.93 * sn
     const lens = fitLens(
       w / h,
       az,
-      el,
+      tilt,
       (ride ? mix(plan.width, landing.next.width, ride) : plan.width) + extension,
       ride ? mix(plan.depth, landing.next.depth, ride) : plan.depth,
       3.36,
@@ -681,7 +687,7 @@ export function createStudio(canvas) {
         : (framing?.zoom ?? desiredZoom)
     // For a tabletop detail ease the width of the view along with its
     // centre. Linear zoom would magnify a desk before the pan reached it.
-    zoom = locked || zoom > 4.25 ? 1 / approach(1 / zoom, 1 / goalZoom) : approach(zoom, goalZoom)
+    zoom = crossing || locked || zoom > 4.25 ? 1 / approach(1 / zoom, 1 / goalZoom) : approach(zoom, goalZoom)
     if (Math.abs(zoom - goalZoom) < 1e-7) zoom = goalZoom
     const half = span / zoom
     if (framing) offset.copy(framing.at)
@@ -695,12 +701,22 @@ export function createStudio(canvas) {
     else target.lerp(offset, f)
     // Move the lens into the aisle for the cat's eye view. Preserve the
     // size of the focal plane instead of looking through a nearer chair.
-    const closeUp = framing?.closeUp ? 1 : 0
+    // Ease the change in lens distance itself. The moment the detail
+    // goes away we no longer have its radius, even while easing out.
+    const reach = detail?.distance ?? Math.max(0.94, half * 1.8)
+    const closeUp = framing?.closeUp ? Math.max(0, 1 - reach / lens.distance) : 0
     dolly = approach(dolly, closeUp)
-    const distance = mix(lens.distance, Math.min(lens.distance, Math.max(0.94, half * 1.8)), dolly)
+    const distance = lens.distance * (1 - dolly)
     aimLens(camera, { ...lens, distance }, target, (zoom * distance) / lens.distance)
     first = false
-    return dolly !== closeUp || az !== goalAz || el !== goalEl || zoom !== goalZoom || !target.equals(offset)
+    return (
+      aisle !== near ||
+      dolly !== closeUp ||
+      az !== goalAz ||
+      el !== goalEl ||
+      zoom !== goalZoom ||
+      !target.equals(offset)
+    )
   }
   function render({
     t,
@@ -726,6 +742,7 @@ export function createStudio(canvas) {
     quiet = false,
     labels: projectLabels = true,
     director = false,
+    byWindow = false,
     player,
     invited = false,
   }) {
@@ -804,8 +821,8 @@ export function createStudio(canvas) {
     // Pan in during the approach, then give the actors room to walk home.
     let framing
     const outing = !observed && sequenceData.kind === 'marmalade'
-    if (director && outing) {
-      const view = catCamera(plan, t, sequenceData.snack)
+    if (byWindow || (director && outing)) {
+      const view = byWindow ? windowSeat(plan) : catCamera(plan, t, sequenceData.snack)
       framing = { at: view.at, detail: view, locked: true, reading: 1, closeUp: true }
     } else if (director && !observed) {
       const [, , arrive, leave] = sequenceData.chapters
@@ -948,7 +965,7 @@ export function createStudio(canvas) {
       floorRoot.add(actors[rider].root, footShade[rider])
       floorRoot.visible = true
     }
-    if (!projectLabels) return { ...frame, zoom, cameraMoving, playerMoving, catMoving }
+    if (!projectLabels) return { ...frame, zoom, cameraMoving, playerMoving, catMoving, greeting }
     const labels = frame.actors.map((p, i) => {
       const v = new T.Vector3(
         p.position[0],
@@ -961,7 +978,7 @@ export function createStudio(canvas) {
             : (motion?.from ?? 0)),
         p.position[1],
       ).project(camera)
-      const background = i !== sequenceData.ids[0] && framing?.reading
+      const background = (byWindow || i !== sequenceData.ids[0]) && framing?.reading
       return {
         opacity: background
           ? 1 - smooth(background, 0.15, 0.78)

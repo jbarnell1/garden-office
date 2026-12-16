@@ -45,6 +45,8 @@ Pause the pointer on a piece to discover what it does, or tap it directly. Dragg
 
 For a quieter moment, choose **Reading break** with **Follow the scene** on. The camera settles beside Maya as she opens her book. Look for Marmalade’s ears to twitch as the tabby stirs on the window seat. The camera returns to your original angle as Maya leaves. Once the cat settles, tap her and watch her lean into your hand. Turn off ambient motion to let Marmalade sleep through the visit.
 
+Tap an empty sofa cushion or press **C** for a closer view of the bowls. Press **C** again or **Esc** to return to the room. With keyboard shortcuts and motion enabled, press **Enter** in this view to invite Marmalade for water.
+
 [Follow Marmalade](https://jbarnell1.github.io/garden-office/#marmalade) for half a minute. In **Examples**, tap the teal water bowl or the terracotta food bowl to choose her stop. Tap the cat tree to watch her climb up for a nap. Drag the timeline to catch a particular jump. **Room** pulls the camera back and lets her carry on.
 
 In a connected office she wanders on her own every few minutes. Tapping a bowl invites her over without moving your camera. She naps longer here, and her routine uses no session data. Turning off ambient motion keeps her on the sofa. You can still scrub the example.
@@ -83,6 +85,7 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 | **[** and **]** | Move to the previous or next floor. |
 | **Z** | Toggle Quiet view. |
 | **L** | Choose the light, region and weather. |
+| **C** | Visit the window seat or return to the room. |
 | **R** | Visit the turntable. Press Tab to reach the power button. |
 | **M** | Mute music and landscape sounds. Another press leaves them muted. |
 | **0** | Reset the camera. |

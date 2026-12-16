@@ -500,5 +500,12 @@ export function bindPeek({ resolve, open, pick, highlight }) {
     new MutationObserver(() => {
       if (sheet.open) close()
     }).observe(sheet, { attributes: true, attributeFilter: ['open'] })
-  return { refresh, close, tap }
+  return {
+    refresh,
+    close,
+    tap,
+    get active() {
+      return !!anchor
+    },
+  }
 }

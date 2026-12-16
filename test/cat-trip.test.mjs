@@ -6,6 +6,8 @@ import { sleepingCat } from '../public/marmalade.js'
 import { catTrip, napStart, napEnd, tripLength, rugHeight } from '../public/cat-trip.js'
 import { sofa, perch, dishes } from '../public/cat-sites.js'
 import { catHome } from '../public/cat-home.js'
+import { readingNook } from '../public/nook.js'
+import { aisleMove, windowSeat } from '../public/cat-camera.js'
 import { roomPicker } from '../public/room-picking.js'
 
 const distance = (p, q) => Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z)
@@ -134,6 +136,71 @@ test('the ambient clock leaves time for a long perch nap, respects quiet and nev
   assert.equal(room.dishes.children[0].visible, false)
   draw(245)
   assert.equal(room.away(), false)
+})
+
+test('the trip over the desk is reversible even at low refresh rates', () => {
+  for (const hz of [12, 30, 60, 120]) {
+    const dt = 1 / hz
+    let phase = 0,
+      progress = 0
+    const advance = (close) => {
+      const step = aisleMove(phase, close, dt, false)
+      phase = step.position
+      assert.ok(step.fraction >= 0 && step.fraction <= 1)
+      progress += ((close ? 1 : 0) - progress) * step.fraction
+      return step.rise
+    }
+    const frames = Math.round(0.68 * 0.88 * hz)
+    const path = [0]
+    for (let i = 0; i < frames; i++) {
+      const rise = advance(true)
+      if (i === frames - 1) assert.ok(rise > 0.4)
+      path.push(progress)
+    }
+    for (let i = frames - 1; i >= 0; i--) {
+      advance(false)
+      near(progress, path[i])
+    }
+    for (let i = 0; i < hz; i++) advance(true)
+    near(progress, 1)
+    near(phase, 1)
+    assert.deepEqual(aisleMove(1, false, dt, true), { position: 0, rise: 0, fraction: 1 })
+  }
+})
+
+test('from the window seat, the cushion, cat and both dishes are distinct phone targets', () => {
+  const plan = { nook: [-3, -3], depth: 9, floor: 0 }
+  const nook = readingNook(plan)
+  const empty = new Group()
+  const pick = roomPicker({ plan, nook, table: empty, bar: empty, stereo: empty })
+  const view = windowSeat(plan)
+  const camera = new PerspectiveCamera()
+  nook.root.updateMatrixWorld(true)
+  camera.position.setFromSphericalCoords(view.distance, Math.PI / 2 - view.el, view.az).add(view.at)
+  camera.lookAt(view.at)
+  camera.updateMatrixWorld()
+  for (const [w, h] of [
+    [360, 443],
+    [910, 656],
+    [1260, 600],
+  ]) {
+    camera.aspect = w / h
+    camera.fov =
+      (Math.atan(Math.max(view.halfHeight, view.halfWidth / camera.aspect) / view.distance) * 360) / Math.PI
+    camera.updateProjectionMatrix()
+    const tap = (x, y, z, action) => {
+      const v = new Vector3(x + plan.nook[0], y, z + plan.nook[1]).project(camera)
+      assert.ok(Math.max(Math.abs(v.x), Math.abs(v.y)) < 1, action)
+      const cx = ((1 + v.x) * w) / 2
+      assert.equal(pick(nook.root, { root: empty }, camera, w, h, cx, ((1 - v.y) * h) / 2), action)
+      return cx
+    }
+    tap(-0.4, 0.51, 0.14, 'windowSeat')
+    tap(sofa.x, 0.58, sofa.z, 'pet')
+    const water = tap(dishes.x - 0.16, 0.09, dishes.z, 'water')
+    const food = tap(dishes.x + 0.16, 0.09, dishes.z, 'food')
+    assert.ok(food - water >= 24)
+  }
 })
 
 test('ray hits distinguish the two bowls, the tree and Marmalade away from her cushion', () => {

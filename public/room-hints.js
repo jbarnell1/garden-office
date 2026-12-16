@@ -6,6 +6,7 @@ const titles = {
   coffee: 'Watch a coffee break',
   pet: 'Say hello to Marmalade',
   marmalade: 'Visit the cat tree',
+  windowSeat: 'Visit the window seat',
   food: 'Invite Marmalade for a snack',
   water: 'Invite Marmalade for a drink',
 }

@@ -118,6 +118,7 @@ export function roomPicker({ plan, table, bar, nook, stereo, desks = [], actors 
     if (dishes && inside(hit.object, nook.dishes))
       return hit.point.x < plan.nook[0] + nook.dishes.position.x ? 'water' : 'food'
     if (pet && inside(hit.object, nook.root) && !nook.away?.()) return 'pet'
+    if (tree && inside(hit.object, nook.root) && hit.point.y > 0.2) return 'windowSeat'
     if (!inside(hit.object, structure.root)) return
     if (galleryPoint(hit.point, plan, structure.region)) return plan.floor === 1 ? 'layout' : 'light'
     if (records && hit.point.y <= 0.9 && hit.point.z + plan.depth / 2 < 0.66) return 'records'

@@ -125,6 +125,7 @@ let engine,
   t = 0,
   elapsed = 0,
   person = -1,
+  byWindow = false,
   director = false
 // Setup may select a view before the scene and its first frame are ready.
 let invalidate = () => {}
@@ -635,7 +636,19 @@ function changeStory(id, run = options.motion, first = 0, second = 1, docked = f
   invalidate()
   updatePanel()
 }
+const roomDescription = canvas.getAttribute('aria-label')
+function windowView(enabled) {
+  byWindow = enabled
+  const invite = enabled && options.motion && options.keys
+  canvas.setAttribute(
+    'aria-label',
+    enabled
+      ? 'Window seat. ' + (invite ? 'Press Enter to invite Marmalade. ' : '') + 'Escape returns to the room.'
+      : roomDescription,
+  )
+}
 function direct(enabled) {
+  if (byWindow) windowView(false)
   director = enabled
   $('button[data-act=director]').setAttribute('aria-pressed', String(enabled))
   invalidate()
@@ -939,7 +952,11 @@ function illustrate(scene) {
   return true
 }
 function pump() {
+  // A visit or a desk preview belongs to the viewer. Never take the
+  // camera away mid-gesture to illustrate a queued background event.
   if (
+    byWindow ||
+    peek?.active ||
     quiet ||
     overview ||
     selectedId ||
@@ -1334,6 +1351,7 @@ function draw(dt, dirty, reserve) {
     instant: !options.motion,
     quiet: !options.motion,
     labels: !quiet && !detail,
+    byWindow: !detail && byWindow,
     director: !detail && director,
   })
   if (player.focused) {
@@ -1409,7 +1427,10 @@ function draw(dt, dirty, reserve) {
     )
     label('#timer', fmt(t) + ' / ' + fmt(duration))
   }
-  label('#percent', director && kind === 'marmalade' ? 'Room' : Math.round(result.zoom * 100) + '%')
+  label(
+    '#percent',
+    byWindow || (director && kind === 'marmalade') ? 'Room' : Math.round(result.zoom * 100) + '%',
+  )
   return hz
 }
 
@@ -2151,6 +2172,7 @@ function commandAvailable(action) {
     return captionTarget(standup, action) !== undefined
   }
   if (liveReplay || flight) return false
+  if (action === 'windowSeat') return !overview && !selectedId
   if (action === 'nextDesk' || action === 'prevDesk') return !!cycleTarget(action)
   if (action === 'worktreeOverview') return canInspectGit({})
   if (action === 'signals') return local
@@ -2188,6 +2210,13 @@ function runCommand(action) {
   if (action === 'light') return light()
   if (action === 'mute') return sound.mute()
   if (action === 'records') return sound.open()
+  if (action === 'windowSeat') {
+    const enter = !byWindow
+    direct(false)
+    if (enter) windowView(true)
+    canvas.focus({ preventScroll: true })
+    return
+  }
   if (action === 'find') {
     quietView(false, false)
     if (!overview) {
@@ -2206,6 +2235,7 @@ function runCommand(action) {
   if (!modal.open && !['quiet', 'companion', 'gather'].includes(action)) canvas.focus({ preventScroll: true })
 }
 function keyHints() {
+  if (byWindow) windowView(true)
   $('#shortcut-hint kbd').hidden = !options.keys
   $('#quiet').title = options.keys ? 'Quiet view (Z)' : 'Quiet view'
   $('#quiet').setAttribute('aria-keyshortcuts', options.keys ? 'z' : '')
@@ -2241,13 +2271,19 @@ function bind() {
         top = y - rect.top
       const hit = controller().pick(left, top)
       const action = roomAction(hit?.action)
-      hint(action, left, top, quiet || modal.open, action === 'gather' && $('#gather').textContent)
-      if (!hit || action || quiet || standup || liveReplay || flight || modal.open || selectedId) return
+      const title =
+        action === 'windowSeat' && byWindow
+          ? 'Return to the room'
+          : action === 'gather' && $('#gather').textContent
+      hint(action, left, top, quiet || modal.open, title)
+      if (!hit || action || quiet || standup || liveReplay?.trip || flight || modal.open || selectedId) return
       if (overview) return buildingTag(hit)
       if (pair[hit.index]) return pickTag(hit.index)
     },
     resolve(button) {
-      if (quiet || standup || liveReplay || flight) return
+      // A same-floor illustration can start just before a desk hover.
+      // Keep its occupants inspectable. A lift has a temporary guest.
+      if (quiet || standup || liveReplay?.trip || flight) return
       const m = locate(button.dataset.peer || pair[+button.dataset.person]?.id)
       if (!m || m.p.id === selectedId) return
       const zone = floor(m.level).plan.zones[m.index]
@@ -2263,7 +2299,7 @@ function bind() {
         portrait: engine.castPortraits[floor(m.level).plan.looks[m.index]],
       }
     },
-    open: visitDesk,
+    open: visitRequest,
   })
   // On a phone the summary may be on the bottom edge. Reveal the first
   // helpers on a deliberate expansion, never on a live refresh.
@@ -2394,6 +2430,7 @@ function bind() {
     if (action === 'pet') return options.motion ? action : undefined
     if (decorEditor.active) return
     if (action === 'records' || action === 'light') return action
+    if (action === 'windowSeat') return commandAvailable(action) ? action : undefined
     if (['food', 'water', 'marmalade'].includes(action))
       return options.motion && !standup && !liveReplay && !selectedId ? action : undefined
     if (selectedId || standup || liveReplay || quiet) return
@@ -2473,6 +2510,10 @@ function bind() {
   )
   document.addEventListener('keydown', (e) => {
     if (modal.open || e.defaultPrevented || e.isComposing) return
+    if (byWindow && e.key === 'Escape') {
+      e.preventDefault()
+      return direct(false)
+    }
     if (quiet && e.key === 'Escape') {
       e.preventDefault()
       quietView(false)
@@ -2507,6 +2548,11 @@ function bind() {
       (modal.open && !decorEditor.active)
     )
       return
+    if (byWindow && options.motion && options.keys && !e.repeat && !e.shiftKey && e.key === 'Enter') {
+      e.preventDefault()
+      useObject('water')
+      return
+    }
     const angles = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }
     if (Object.hasOwn(angles, e.key)) controller().orbit(...angles[e.key])
     else if (['=', '+', '-'].includes(e.key)) zoom(e.key === '-' ? 1 / 1.2 : 1.2)
@@ -2636,6 +2682,8 @@ async function start() {
     if (
       overview ||
       selectedId ||
+      byWindow ||
+      peek?.active ||
       quiet ||
       options.daily !== now.toTimeString().slice(0, 5) ||
       options.lastTour === localDay(now) ||

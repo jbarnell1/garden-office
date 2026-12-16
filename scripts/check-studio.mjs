@@ -584,6 +584,8 @@ async function check(browser, url, touch) {
         const lead = '#people [data-person="0"]'
         if (touch) await press(lead)
         else await page.hover(lead)
+        await wait('.peek-visit')
+        assert.equal(await read('#peek-name'), 'Ivy')
         if (step === 1) {
           await wait('.peek-related button')
           assert.match(await read('#peek'), /Subagent · Elias · Reading/)
@@ -794,6 +796,17 @@ async function check(browser, url, touch) {
     await press('#percent')
     await wait('[data-act=director][aria-pressed=false]')
     assert.equal(await read('#phase'), 'A little nap')
+    await key('c')
+    await wait('#scene[aria-label^="Window seat"]:focus')
+    await wait('#percent:has-text("Room")')
+    await key('Enter')
+    if (!touch) {
+      await wait('[data-act=director][aria-pressed=true]')
+      await wait('#phase:has-text("Waking up")')
+      await key('c')
+    } else assert.equal(await read('#phase'), 'A little nap')
+    await key('Escape')
+    await zoomIs('100%')
     assert.equal(await saved(), beforeLink)
     assert.deepEqual(issues, [])
     console.log(

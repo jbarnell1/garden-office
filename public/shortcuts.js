@@ -16,6 +16,7 @@ const commands = [
   ['quiet', 'Quiet view', 'Z', 'leaf'],
   ['light', 'Light and landscape', 'L', 'sunrise'],
   ['records', 'Visit the turntable', 'R', 'music'],
+  ['windowSeat', 'Visit the window seat', 'C', 'heart'],
   ['mute', 'Mute music and landscape', 'M', 'volume-x'],
   ['reset', 'Reset camera', '0', 'scan'],
   ['guide', 'Keyboard shortcuts', '?', 'keyboard'],
@@ -108,6 +109,7 @@ const synonyms = {
   light: 'landscape region weather season clock time rain surf sound',
   records: 'music vinyl radio record player album listen audio soundtrack mix volume',
   mute: 'silence stop player sound audio',
+  windowSeat: 'cat marmalade couch sofa bowls food water perch',
   quiet: 'hide controls',
 }
 

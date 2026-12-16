@@ -1,5 +1,5 @@
 import { Vector3 } from './three.js'
-import { smooth, mix } from './blocking.js'
+import { smooth, mix, ease } from './blocking.js'
 
 // Ease between compositions, not individual paw positions. Widen before
 // takeoff so that the takeoff, arc and landing all fit in the same shot.
@@ -23,6 +23,36 @@ const shots = [
   [26.65, 0.778, 1.04, 0.112, 0.18, 0.26, 0.927],
   [28.91, 0.3, 0.64, 0.16, 0.36, 0.41, 0.475],
 ]
+// A straight dolly runs through the desk at the end of the aisle. Rise
+// over its occupant on approach, lowering just before reaching the couch.
+// Use the same path backwards, including when interrupted mid-visit.
+export function aisleMove(previous, close, dt, instant) {
+  const end = close ? 1 : 0
+  const step = Math.max(0, dt) / 0.88
+  const position = instant || Math.abs(end - previous) <= step ? end : previous + (close ? step : -step)
+  const rise = 0.47 * smooth(position, 0.39, 0.68) * (1 - smooth(position, 0.68, 0.96))
+  // Cover the long part of the aisle early to leave the last third for
+  // the descent. Return a fraction of the remaining distance per frame.
+  const remaining = (value) => (8 ** (1 - ease(value)) - 1) / 7 - (1 - end)
+  const fraction =
+    position === end || Math.abs(remaining(previous)) < 1e-9
+      ? 1
+      : 1 - remaining(position) / remaining(previous)
+  return { position, rise, fraction }
+}
+
+// From here the two small dishes can be reached on a phone without
+// starting an example or moving to another floor.
+export function windowSeat(plan) {
+  return {
+    at: new Vector3(plan.nook[0] + 0.02, 0.605, plan.nook[1] + 0.516),
+    az: 0.019,
+    el: 0.318,
+    halfWidth: 1.87,
+    halfHeight: 1.09,
+    distance: 1.56,
+  }
+}
 export function catCamera(plan, t, snack = false) {
   const i = shots.findIndex((row) => row[0] > t)
   const a = shots[i < 0 ? shots.length - 1 : Math.max(0, i - 1)]
