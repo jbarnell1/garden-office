@@ -7,6 +7,7 @@ import { bindProjects, readerShortcut } from './projects.js'
 import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { claudeWatch, withClaude } from './claude.js'
+import { quietRequest, quietShortcut, updateQuietBar } from './quiet.js'
 import { readPostcard } from './postcards.js'
 import { showChanges } from './changes.js'
 import { chatKey } from './codex-link.js'
@@ -150,7 +151,23 @@ const directory = createDirectory({
   },
   visit: (id) => visitDesk(id, true),
 })
-let windowLight, beforeFind
+let windowLight, beforeFind, visitOrigin
+let quiet = false
+function quietBar() {
+  if (quiet) updateQuietBar($('#quiet-need'), quietRequest({ local, story, disconnected, selectedId }))
+}
+function quietView(on, focus = true) {
+  if (quiet === on) return
+  quiet = on
+  document.body.classList.toggle('quiet-view', quiet)
+  $('#quiet-bar').hidden = !quiet
+  $('#labels').inert = quiet
+  $('#windows').inert = quiet
+  if (quiet) peek.close()
+  quietBar()
+  if (focus) (quiet ? canvas : $('#quiet')).focus({ preventScroll: true })
+  dirty = true
+}
 let overview = false,
   selectedId = null,
   flight = null,
@@ -163,13 +180,31 @@ function locate(id) {
     if (index !== -1) return { level, index, p: f.people[index], seat: f.base + index + 1 }
   }
 }
-function dismiss() {
+// Store a room and camera targets, never a character index. Several desk
+// visits (including a flight from search) form a single trip back home.
+function bookmarkRoom() {
+  const { width, depth } = floor().plan
+  return { level, width, depth, view: engine.saveView() }
+}
+function dismiss(restore = true) {
+  const prior = restore && selectedId && visitOrigin
+  visitOrigin = undefined
   selectedId = null
   label('#returnStatus', '')
   camera(-1)
+  if (prior) {
+    const plan = office.floors[prior.level]?.plan
+    // A layout edit or a floor closing can retire the previous vantage point.
+    if (plan?.width === prior.width && plan.depth === prior.depth) {
+      if (prior.level !== level) changeFloor(prior.level)
+      if (prior.level === level) prior.view()
+    }
+  }
   updatePanel()
 }
 function inspect(index) {
+  if (quiet && !pair[index]) return
+  quietView(false, false)
   if (standup || liveReplay) {
     camera(index === person ? -1 : index)
     return
@@ -179,6 +214,7 @@ function inspect(index) {
     dismiss()
     return
   }
+  visitOrigin ??= bookmarkRoom()
   selectedId = p.id
   label('#returnStatus', '')
   camera(index)
@@ -186,6 +222,7 @@ function inspect(index) {
   $('aside').scrollTop = 0
 }
 function enter(id, instant = false) {
+  quietView(false, false)
   const dest = locate(id)
   if (!dest) return
   if (overview && options.motion && !instant) {
@@ -193,7 +230,11 @@ function enter(id, instant = false) {
     dirty = true
     return
   }
-  if (overview || level !== dest.level) changeFloor(dest.level)
+  if (overview || level !== dest.level) {
+    const prior = overview ? beforeFind?.origin : visitOrigin ?? bookmarkRoom()
+    changeFloor(dest.level)
+    visitOrigin = prior
+  }
   const fresh = locate(id)
   if (fresh?.level === level) {
     inspect(fresh.index)
@@ -206,11 +247,14 @@ function toggleBuilding() {
     changeFloor(level)
     // Cancel a quick search into the same view, even if polling moved the
     // worker to a different desk. Never follow a replacement occupant.
-    if (prior?.selectedId && locate(prior.selectedId)) visitDesk(prior.selectedId, true)
-    else if (prior && !prior.selectedId && prior.level === level && prior.roomKey === roomKey) prior.view()
+    if (prior?.selectedId && locate(prior.selectedId)) {
+      visitOrigin = prior.origin
+      visitDesk(prior.selectedId, true)
+    } else if (prior && !prior.selectedId && prior.level === level && prior.roomKey === roomKey) prior.view()
     return
   }
   selectedId = null
+  visitOrigin = undefined
   standup = liveReplay = null
   overview = true
   engine.building.reset()
@@ -332,6 +376,10 @@ function drawBuilding(dt) {
     disconnected: local && disconnected,
   })
   if (!result) return
+  if (quiet) {
+    dirty = false
+    return
+  }
   const buttons = $('#windows').children
   result.labels.forEach(({ left, top, wide }, i) => {
     const tag = buttons[i]
@@ -488,6 +536,7 @@ function sync(settings = config(), reset = false) {
   engine.preparePortraits(office.floors)
   const dest = locate(selectedId)
   if (!dest && selectedId) {
+    visitOrigin = undefined
     selectedId = null
     camera(-1)
   }
@@ -497,6 +546,7 @@ function sync(settings = config(), reset = false) {
   if (dest && person !== dest.index) camera(dest.index)
 }
 function changeFloor(n, touring = false) {
+  visitOrigin = undefined
   const exterior = overview
   if (exterior) {
     beforeFind = undefined
@@ -822,6 +872,7 @@ function illustrate(scene) {
 }
 function pump() {
   if (
+    quiet ||
     overview ||
     selectedId ||
     !local ||
@@ -852,6 +903,7 @@ function resume() {
   if (restore) {
     level = restore.level
     selectedId = restore.selectedId
+    visitOrigin = restore.visitOrigin
   }
   sync(config(), true)
   restore?.view()
@@ -941,7 +993,7 @@ async function readActivity() {
     }
     if (scopeChanged) {
       if (loaded) claude.stop()
-      beforeFind = undefined
+      beforeFind = visitOrigin = undefined
       directory.reset()
       if (modal.open && $('.codex-target,.codex-list,#changes,#connections,#notes[data-board]')) modal.close()
       presented.clear()
@@ -1072,7 +1124,7 @@ async function readActivity() {
   }
 }
 function source(useLocal) {
-  beforeFind = undefined
+  beforeFind = visitOrigin = undefined
   directory.reset()
   if (standup?.story) savedTour = standup
   overview = false
@@ -1110,7 +1162,7 @@ function tour(highlights = false) {
   const rows = highlights ? (savedTour?.rows ?? story.moments) : recap(office, updates, !local, board)
   if (!rows.length || standup) return
   if (modal.open) modal.close()
-  const restore = { level, overview, selectedId, view: engine.saveView() }
+  const restore = { level, overview, selectedId, visitOrigin, view: engine.saveView() }
   if (overview) overview = false
   selectedId = null
   pending = []
@@ -1129,7 +1181,10 @@ function draw(wall) {
     last = 0
     return
   }
-  if (wall - last < 1000 / 61 && !dirty) return
+  // A settled garden can sit open for hours. Keep full cadence during
+  // navigation and ease back to about 30 fps for unattended animation.
+  const hz = quiet && wall > settle && !flight ? 31 : 61
+  if (wall - last < 1000 / hz && !dirty) return
   const dt = last ? Math.min(0.08, (wall - last) / 1000) : 0
   last = wall
   if (standup && !standup.paused && !modal.open && options.motion && (standup.delay -= dt) <= 0) advance()
@@ -1184,6 +1239,12 @@ function draw(wall) {
     quiet: !options.motion,
     director,
   })
+  // Leave hidden name tags, playback and desk text alone. Exiting quiet
+  // view schedules a fresh frame, also when ambient motion is off.
+  if (quiet) {
+    dirty = false
+    return
+  }
   tags.draw(result.labels)
   result.labels.forEach((_, i) => {
     if (!pair[i]) return
@@ -1246,6 +1307,7 @@ function layout() {
     light: { region: options.region, sky: options.sky, season: season(), minute: options.minute ?? 840 },
     apply: (settings, scene) => {
       modal.close()
+      visitOrigin = undefined
       standup = liveReplay = null
       if (scene) {
         Object.assign(options, scene)
@@ -1539,6 +1601,7 @@ function refreshJournal() {
     story.coverage = 'Some worktrees are unavailable'
   }
   attentionRail(story, disconnected, arrival.morning, selectedId)
+  quietBar()
   if (modal.open && $('#journal')) showJournal(journalView, true)
   else if (modal.open && $('#briefing')) briefing(true)
 }
@@ -1808,6 +1871,9 @@ function handleAction(id) {
     case 'speed':
       speed = speed === 2 ? 0.5 : speed + 0.5
       break
+    case 'quiet':
+      quietView(!quiet)
+      break
     case 'tags':
       options.tags = !options.tags
       remember('tags')
@@ -1815,7 +1881,7 @@ function handleAction(id) {
       break
     case 'director': {
       const next = !director
-      dismiss()
+      dismiss(false)
       direct(next)
       break
     }
@@ -1831,7 +1897,7 @@ function handleAction(id) {
       if (overview) {
         flight = null
         engine.building.reset()
-      } else dismiss()
+      } else dismiss(false)
       break
     case 'close':
       modal.close()
@@ -1870,13 +1936,13 @@ function bind() {
   peek = bindPeek({
     highlight: highlightWindows,
     pick(x, y) {
-      if (standup || liveReplay || flight || modal.open || selectedId) return
+      if (quiet || standup || liveReplay || flight || modal.open || selectedId) return
       const rect = canvas.getBoundingClientRect()
       const hit = controller().pick(x - rect.left, y - rect.top)
       return overview ? buildingTag(hit) : pickTag(hit)
     },
     resolve(button) {
-      if (standup || liveReplay || flight) return
+      if (quiet || standup || liveReplay || flight) return
       const m = locate(button.dataset.peer || pair[+button.dataset.person]?.id)
       if (!m || m.p.id === selectedId) return
       const zone = floor(m.level).plan.zones[m.index]
@@ -1913,6 +1979,10 @@ function bind() {
     dirty = true
     // The attention button can change its action while a visit redraws the panel.
     const data = { ...button.dataset }
+    if (button.id === 'quiet-need') {
+      quietView(false, false)
+      if (!data.visit && local && !disconnected && !selectedId) briefing()
+    }
     if (button.id === 'levels') floorMenu()
     if (data.level !== undefined) changeFloor(+data.level)
     if (button.id === 'edit') layout()
@@ -1950,7 +2020,7 @@ function bind() {
         pending = []
         resume()
       }
-      if (data.visit !== selectedId) enter(data.visit)
+      if (data.visit !== selectedId) visitDesk(data.visit, !e.detail)
     }
     if (data.clip === 'lift') exampleTrip()
     else if (data.clip) changeStory(data.clip, true)
@@ -2070,12 +2140,18 @@ function bind() {
   )
   document.addEventListener('keydown', (e) => {
     if (modal.open || e.defaultPrevented || e.isComposing) return
+    if (quietShortcut(e) || (quiet && e.key === 'Escape')) {
+      e.preventDefault()
+      quietView(!quiet)
+      return
+    }
     if (findDeskShortcut(e) && !standup && !liveReplay && !flight) {
       if (e.target.isContentEditable || e.target.matches?.('input:not(#directory input),textarea,select'))
         return
       e.preventDefault()
+      quietView(false, false)
       if (!overview) {
-        beforeFind = { selectedId, level, roomKey, view: engine.saveView() }
+        beforeFind = { selectedId, level, roomKey, view: engine.saveView(), origin: visitOrigin ?? bookmarkRoom() }
         toggleBuilding()
       }
       directory.find()
@@ -2164,6 +2240,7 @@ async function start() {
     if (
       overview ||
       selectedId ||
+      quiet ||
       options.daily !== now.toTimeString().slice(0, 5) ||
       options.lastTour === localDay(now) ||
       modal.open ||

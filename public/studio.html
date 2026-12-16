@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="miniature.css" />
     <link rel="stylesheet" href="projects.css" />
     <link rel="stylesheet" href="display.css" />
+    <link rel="stylesheet" href="quiet.css" />
   </head>
   <body>
     <header>
@@ -72,6 +73,7 @@
             ></button
             ><button data-act="reset" aria-label="Fit studio" data-i="scan"></button>
             <button data-act="tags" aria-label="Toggle labels" data-i="eye"></button>
+            <button id="quiet" data-act="quiet" aria-label="Quiet view" aria-keyshortcuts="z" title="Quiet view (Z)" data-i="leaf"></button>
           </div>
         </div>
         <div id="loading">
@@ -150,6 +152,10 @@
         </footer>
       </aside>
     </main>
+    <div id="quiet-bar" role="group" aria-label="Quiet view" aria-live="polite" hidden>
+      <button id="quiet-need" class="pill" hidden></button>
+      <button id="quiet-exit" data-act="quiet" class="pill" title="Exit quiet view (Esc)" aria-label="Exit quiet view" aria-keyshortcuts="Escape z"><span data-i="leaf"></span><span>Back to office</span></button>
+    </div>
     <dialog id="sheet">
       <div class="modalHead">
         <h1 id="heading"></h1>

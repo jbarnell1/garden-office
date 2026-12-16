@@ -18,6 +18,12 @@ When I return to the office, I want to know **who needs me**, **what changed**, 
 
 The scenarios below describe design intent. In this build, **History** holds the full timeline. **Recent activity** shows the compact summary. **Check in host** keeps uncertain requests separate from fresh ones. [Reported stages](docs/STATUS.md) come from voluntary desk notes. [Claude Code](docs/USAGE.md) can show context and shared usage. The optional [Codex chat directory](docs/CODEX.md) connects desks to recent conversations, keeps [local labels](docs/CODEX.md#save-a-local-chat-label) tied to a specific chat and can show an account limit. [Registration by event](docs/CODEX.md#check-a-connection) separates the expected hooks in each checkout from evidence of a new signal. Per-chat Codex context, tracker access, remote control and MCP remain outside this release.
 
+### Recent additions
+
+- [Quiet view](docs/GUIDE.md#quiet-view) lets the office fill a spare screen. One amber request can lead to another floor. Closing a profile returns to your original camera and floor.
+- [Watch active Claude Code sessions](docs/CONNECT.md#watch-claude-code-without-hooks) for a single checkout or try [Copilot CLI activity hooks](docs/CONNECT.md#copilot-cli-preview). The next field test is a real interrupted session in each host. Confirm stale and missing signals never become approval prompts.
+- [Office postcards](docs/GUIDE.md#share-an-office-postcard) let people compare room designs in the public demo. A coworker sees the design with fictional occupants. Their own project and sessions stay separate.
+
 ## Coming back after lunch
 
 Imagine two floors, eight workers and forty events since lunch. One approval is still waiting. The rest include repeated edits, a handoff and a review.

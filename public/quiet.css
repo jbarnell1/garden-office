@@ -1,0 +1,82 @@
+/* A window-sized view without a fullscreen permission or a second renderer. */
+body.quiet-view header,
+.quiet-view main aside,
+.quiet-view .location .top,
+.quiet-view .location .under,
+.quiet-view #peek {
+  display: none !important;
+}
+body.quiet-view main {
+  width: 100%;
+  height: 100dvh;
+  padding: 0;
+  overflow: hidden;
+}
+body.quiet-view main .location {
+  margin: 0;
+  border-radius: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.quiet-view #labels,
+.quiet-view #windows {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+#quiet {
+  color: var(--green);
+}
+#quiet-bar:not([hidden]) {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+}
+#quiet-bar button {
+  min-height: 40px;
+  color: #1d4c3c;
+  background: #fffdf2dc;
+  box-shadow: 0 3px 16px #483d2b14;
+  font-weight: 650;
+}
+#quiet-bar #quiet-need {
+  background: #fff0caed;
+  color: #754313;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+#quiet-need:before {
+  content: '';
+  flex: none;
+  height: 8px;
+  width: 8px;
+  background: #d67733;
+  border-radius: 50%;
+}
+#quiet-exit {
+  flex: none;
+}
+#quiet-exit > span:first-child {
+  display: flex;
+}
+@media (max-width: 520px) {
+  #quiet-need:not([hidden]) + #quiet-exit span:last-child {
+    display: none;
+  }
+  #quiet-bar #quiet-exit {
+    min-width: 42px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  #quiet-exit {
+    transition: opacity 0.4s;
+  }
+  #quiet-exit:not(:hover, :focus-visible) {
+    opacity: 0.56;
+  }
+}

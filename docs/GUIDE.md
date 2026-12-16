@@ -39,6 +39,16 @@ For a quieter moment, choose **Reading break** with **Follow the scene** on. The
 
 ![An autumn design huddle in New England](screenshots/loft.webp)
 
+## Quiet view
+
+Choose the leaf beside the zoom controls or press **Z**. The room fills the window. You can still drag, orbit, zoom and visit a character. Name tags, the roster and playback controls disappear. Any scene you chose keeps playing. Automatic visits and scheduled standups won’t start while this view is open.
+
+Try the [morning demo](https://jbarnell1.github.io/garden-office/#morning). Press **Z**, then **Tab** and **Enter** to visit Finn upstairs. A single amber button shows the first fresh request and how many others are waiting. It takes you back to the regular office. If the local feed drops out, the button changes to **Feed unavailable** and loses the link to the desk. Approvals stay in their host.
+
+To leave without visiting anyone, use the leaf, **Esc** or **Z**. Quiet view lasts only in this window. Your sound and motion preferences stay as you set them.
+
+[![A winter afternoon in Quiet view with snow over the lighthouse and the office](screenshots/quiet.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr)
+
 ## Share an office postcard
 
 Open **Layout → Office postcards** to try a rainy spring garden in Cascadia, a sunny San Diego terrace or a winter afternoon in New England. The miniature, measurements and floor count update while you try designs. Close the editor to cancel. **Apply layout** adopts the draft and its scenery.
@@ -114,6 +124,8 @@ In **Building**, switch **Floors** to **Worktrees** when you have linked checkou
 Press **Ctrl+K** (**⌘K** on Mac) from a floor or profile to search the whole building. Even a small office can use the shortcut. The search box appears automatically with linked checkouts or more than six workers.
 
 Try `garden-18` in the [morning demo](https://jbarnell1.github.io/garden-office/#morning). Press **↓** or **↑** to preview each match, then **Enter** to visit. A single match like `floor 2 codex` or `desk 2` lets you press **Enter** straight from the search box. **Escape** in the box clears your query. Press it again to go back.
+
+Close the profile to return to the floor, angle and zoom you started with, even after visiting several people. Choosing another floor manually or changing the layout starts a new trip.
 
 Filtering stays in this window. A [local Codex chat label](CODEX.md#save-a-local-chat-label) can find its seated worker. The office keeps the label off the windows and skips helpers for that lookup.
 
