@@ -50,7 +50,7 @@ Run it locally alongside Claude Code, Codex or the Copilot preview. Optional hoo
 
 **[Try your first visit](https://jbarnell1.github.io/garden-office/#firstday)** with no installation or account. Follow the amber request upstairs and check a fictional pull request in four steps. Use the menu beside **Garden Office** to explore freely, try a morning return or follow a review in the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour). The [illustrated demo](https://jbarnell1.github.io/garden-office/classic.html) works without WebGL 2.
 
-**[Go behind the build](https://jbarnell1.github.io/garden-office/#inside)** to see how a real Garden Office feature works. Three fictional workers trace an overlap across checkouts. Choose **Try it yourself** to compare those worktrees.
+**[Go behind the build](https://jbarnell1.github.io/garden-office/#inside)** to see how a real Garden Office feature works. Three fictional workers trace an overlap across checkouts. Choose **Try it yourself** to compare those worktrees. You can also [rehearse a reviewed change offline](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/REHEARSAL.md).
 
 Choose **Reading break**, turn on **Follow the scene** and look for [Marmalade](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/GUIDE.md), the tabby asleep on the window seat. Tap the leaf beside the zoom controls or press **Z** to fill the window with the garden. An amber button still lets you know if someone needs you. Press **Esc** to bring the controls back.
 
@@ -72,7 +72,7 @@ Open the private address printed in your terminal. To try the guided workflow lo
 
 For a native window, use Node.js 22.12 or newer and run `npm run desktop -- --project "/path/to/your/project"`. The [desktop launcher](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/DESKTOP.md) installs Electron in its own folder on first use. Run `npm run desktop:check` to test it with two temporary projects.
 
-Keep the garden beside your editor with **View → Companion view** (**⌘⇧M** on Mac or **Ctrl+Shift+M** on Windows). The sprout menu lets you return to a waiting desk. Pinning and native alerts are optional.
+Keep the garden beside your editor with **View → Companion view** (**⌘⇧M** on Mac or **Ctrl+Shift+M** on Windows). Use **Check other offices** (**⌘⇧L** or **Ctrl+Shift+L**) to find a waiting project. Press **Enter** to visit it. Pinning and native alerts are optional.
 
 [Build the Mac app](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/MAC.md) or a [portable Windows copy](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/WINDOWS.md) locally. Try [Open Project from VS Code](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/VSCODE.md) with a packaged desktop app.
 
@@ -85,6 +85,8 @@ node server.mjs --project "/path/to/your/project"
 ```
 
 In the 3D studio, choose **Local sessions → Connect a host**. Claude Code users can start with **Watch here**. In the classic office, choose **Connect sessions**. Follow the [connection guide](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CONNECT.md) to review the hooks and merge them into your project settings. Start a new session in your usual app to check delivery. Each coworker runs their own copy.
+
+If a desk stays empty, [check local connections](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/DOCTOR.md). The optional command compares project settings with the expected hooks across linked checkouts and leaves your settings alone.
 
 ### Classic office
 
