@@ -7,6 +7,7 @@ import { bindProjects, readerShortcut } from './projects.js'
 import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { claudeWatch, withClaude } from './claude.js'
+import { readPostcard } from './postcards.js'
 import { showChanges } from './changes.js'
 import { chatKey } from './codex-link.js'
 import { codexLabel, codexThread, showCodex, prepareChat, refreshCodex } from './codex.js'
@@ -415,7 +416,9 @@ function refreshFloors() {
   list.lastCards = cards
   if (focused) list.children[Math.min(+focused, list.children.length - 1)]?.focus({ preventScroll: true })
 }
+let postcardView = false
 function remember(field) {
+  if (postcardView) return
   const saved = { ...options, motion: preferredMotion }
   try {
     localStorage.setItem(storeKey, JSON.stringify(saved))
@@ -1240,10 +1243,19 @@ function layout() {
     project,
     sessions,
     config,
-    apply: (settings) => {
+    light: { region: options.region, sky: options.sky, season: season(), minute: options.minute ?? 840 },
+    apply: (settings, scene) => {
       modal.close()
       standup = liveReplay = null
+      if (scene) {
+        Object.assign(options, scene)
+        if (!project.simulation) savePreferences('display', scene, 'Scenery')
+        remember()
+        refreshClimate()
+        roomKey = null
+      }
       sync(settings, true)
+      if (scene) environment()
     },
   })
 }
@@ -2121,11 +2133,23 @@ async function start() {
     saved = JSON.parse(localStorage.getItem(storeKey)) || {}
   } catch {}
   options = { ...defaults, ...displayPrefs(saved), ...displayPrefs(config.display), example: saved.example }
+  const card = project.hosted && readPostcard(location.hash)
+  if (project.hosted) {
+    window.addEventListener('hashchange', () => {
+      if (postcardView || readPostcard(location.hash)) location.reload()
+    })
+  }
+  // Only the hosted example accepts links. Preserve personal preferences,
+  // including motion and audio, and never overwrite a saved layout on load.
+  if (card) {
+    postcardView = true
+    Object.assign(options, card.light, { example: card.plan, setting: 'hillside' })
+  }
   if (project.morning) Object.assign(options, { minute: 515, sky: 'partly', region: 'cascadia' })
   preferredMotion = options.motion
   options.motion = motionEnabled(preferredMotion, reducedMotion.matches)
   engine = mod.createStudio(canvas)
-  if (saved.rain === true && !saved.sky && !config.display?.sky) options.sky = 'rain'
+  if (!card && saved.rain === true && !saved.sky && !config.display?.sky) options.sky = 'rain'
   refreshClimate()
   bindProjects({ project, sheet, title: $('#projectTitle'), beforeSwitch: () => saveQueue })
   source(project.explicit)

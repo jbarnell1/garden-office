@@ -1,12 +1,13 @@
+import { bindPostcards, postcardControls } from './postcards.js'
 import { miniature } from './miniature.js'
 import { floorNames } from './floor-names.js'
 import { buildOffice } from './work.js'
 import { showPlan, ticketTeam } from './planning.js'
-import { esc, icon, secondary, range, check } from './studio-ui.js'
+import { esc, icon, secondary, range, check, display } from './studio-ui.js'
 import { dimensions, zones, zoneNames, sampleRoles } from './architect.js'
 
 // Keep drafts inside the open editor. Only an explicit Apply changes the office.
-export function openLayout({ sheet, api, office, level, local, project, sessions, config, apply }) {
+export function openLayout({ sheet, api, office, level, local, project, sessions, config, apply, light }) {
   const $ = (s) => document.querySelector(s),
     $$ = (s) => document.querySelectorAll(s)
   function roleRows(roles, recommendation) {
@@ -20,8 +21,11 @@ export function openLayout({ sheet, api, office, level, local, project, sessions
   let draftLevel = level,
     names,
     draft,
-    initial
+    initial,
+    scene,
+    edited
   function layout(reset = false) {
+    scene = undefined
     draftLevel = level
     names = reset ? [] : floorNames(config().floorNames)
     const v = reset ? dimensions(local ? project.id : 'canopy', level, 4) : office.floors[level].plan
@@ -37,6 +41,7 @@ export function openLayout({ sheet, api, office, level, local, project, sessions
   <button data-flip="1" aria-label="Preview next floor">${icon('chevron-right')}</button>
   </div><input type="text" id="floorName" aria-label="Floor name" maxlength="20" autocomplete="off"></div>
  </div>
+ ${postcardControls()}
  ${range('width', 'Width', 9.6, 17.6, 0.2, v.width)}
  ${range('depth', 'Depth', 7.6, 12.6, 0.2, v.depth)}
  ${range('deskShift', 'Front bay', -0.28, 0.28, 0.14, v.deskShift)}
@@ -55,6 +60,31 @@ export function openLayout({ sheet, api, office, level, local, project, sessions
     )
     $('#reserveReview').value = reset ? '' : (config().reviewSeat ?? '')
     initial = reset ? null : JSON.stringify(controls())
+    edited = bindPostcards($('#postcards'), {
+      current() {
+        if (!$('#count').checkValidity() || !$('#count').value) throw RangeError()
+        return { plan: controls(), light: scene ?? light }
+      },
+      preview({ plan, light }) {
+        recommendation++
+        scene = light
+        initial = null
+        draftLevel = 0
+        clearReservation()
+        for (const k of ['width', 'depth', 'deskShift']) {
+          const slider = $('#' + k)
+          slider.value = plan[k]
+          slider.nextElementSibling.textContent = display(k, slider.value)
+        }
+        for (const k of ['glass', 'garden']) $('#' + k).checked = plan[k]
+        $('#count').value = plan.roles.length
+        $('#roles').innerHTML = roleRows(plan.roles)
+        $('#proposal').replaceChildren()
+        $('#reason').textContent =
+          'Desk roles from the postcard. Your own names and pinned workers stay here.'
+        estimate()
+      },
+    })
     estimate()
     bindEditor()
   }
@@ -139,6 +169,7 @@ export function openLayout({ sheet, api, office, level, local, project, sessions
         ? ticketTeam($('#workers').valueAsNumber)
         : await api('plan?refresh&size=' + size + (local ? '' : '&sample=1'))
       if (!reason.isConnected || recommendation !== version) return
+      edited()
       reason.textContent = rec.reason
       $('#count').value = rec.count
       $('#roles').innerHTML = roleRows(
@@ -161,10 +192,12 @@ export function openLayout({ sheet, api, office, level, local, project, sessions
   function bindEditor() {
     const root = $('#layoutEditor')
     root.oninput = ({ target: a }) => {
+      if (a.closest('#postcards')) return
       if (a.id === 'floorName') {
         names[draftLevel] = a.value
         return
       }
+      edited()
       if (a.id === 'count' || a.id === 'workers') recommendation++
       if (a.dataset.zone !== undefined) {
         if (+a.dataset.zone + 1 === +$('#reserveReview').value && a.value !== 'review') clearReservation()
@@ -193,7 +226,7 @@ export function openLayout({ sheet, api, office, level, local, project, sessions
           suggest(id)
           break
         case 'apply':
-          apply(readDraft())
+          apply(readDraft(), scene)
           break
       }
     }

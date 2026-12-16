@@ -39,6 +39,14 @@ For a quieter moment, choose **Reading break** with **Follow the scene** on. The
 
 ![An autumn design huddle in New England](screenshots/loft.webp)
 
+## Share an office postcard
+
+Open **Layout → Office postcards** to try a rainy spring garden in Cascadia, a sunny San Diego terrace or a winter afternoon in New England. The miniature, measurements and floor count update while you try designs. Close the editor to cancel. **Apply layout** adopts the draft and its scenery.
+
+**Copy demo link** puts a link on the clipboard for you to share. It works with drafts, so you can share a layout without changing your own office. Open a link in a browser to explore with a fictional team. Visiting a link never overwrites your saved example. To bring the design into a local project, choose **Paste link → Preview** in the layout editor and review the desk count before applying.
+
+The link has a short, readable code for floor width, depth, front bay position, glass, planter, ordered desk roles, region, season, weather and time. It uses two sample desks if none are reserved, and 2 PM when the clock follows local time. Automatic weather can vary by date. The sample uses one footprint on all floors. Pinned workers and room names stay on the receiving device. No project identifiers, locations on disk, custom names, local chat labels, messages or activity are embedded. A link is public to anyone you give it to.
+
 ## How the landscape works
 
 Hillside uses one perspective camera for the office, garden, inlet, islands and foothills. Drag up to look across the room at eye level or down to see the coastline from above. The distant coast uses [locally bundled artwork](LANDSCAPES.md) that moves with the camera and appears in the water reflections. Studio shows the same coast through the windows.

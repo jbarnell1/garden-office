@@ -169,6 +169,16 @@ async function check(browser, url, touch) {
     await page.fill('#floorName', 'Unapplied')
     await press('[data-flip="1"]')
     assert.equal(await read('#draftLabel'), 'Floor 1 of 2')
+    await press('#postcards summary')
+    await press('[data-preset="2"]')
+    await fit('.postcard-row')
+    assert.equal(await read('#width + output'), '11.0 m')
+    assert.equal(await read('#estimate'), '3 desks per floor · 2 floors')
+    await press('[data-open-card]')
+    await page.fill('#postcard-link', 'not a valid design')
+    await press('[data-read-card]')
+    assert.match(await read('.postcard-status'), /complete Garden Office/)
+    assert.equal(await page.inputValue('#width'), '11')
     await press('.modalHead button')
     assert.equal(await read('#studioName'), 'Review room')
     await press('#levels')
@@ -352,6 +362,15 @@ async function check(browser, url, touch) {
       if (step === 4) await wait('#catchup[data-visit]')
     }
     if (!touch) await checkSound(page)
+    const saved = () => page.evaluate(() => localStorage.getItem('atelier:canopy-public-demo'))
+    const beforeLink = await saved()
+    const publicURL = await page.evaluate(async () => (await import('./postcards.js')).postcards[1].link)
+    // Open the shared link in a fresh document with this recipient’s existing storage.
+    await page.goto('about:blank')
+    await page.goto(url + new URL(publicURL).hash)
+    await wait('#light[title*="San Diego"]')
+    assert.equal(await read('#season'), 'Summer')
+    assert.equal(await saved(), beforeLink)
     assert.deepEqual(issues, [])
     console.log(
       touch ? 'Phone, touch and reduced motion passed.' : 'Laptop, hover and camera movement passed.',
