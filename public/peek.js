@@ -444,6 +444,10 @@ export function bindPeek({ resolve, open, pick, highlight }) {
   )
   document.addEventListener('focusin', (e) => {
     if (restoring || card.contains(e.target)) return
+    // A touch on the artwork opens its card on pointerup. The browser may
+    // then focus the canvas as part of the same tap, before firing click.
+    if (e.target === canvas && mode === 'touch' && lastPointer === 'touch' && !canvas.matches(':focus-visible'))
+      return
     const b = e.target.closest(trigger)
     if (b?.matches(':focus-visible')) show(b, 'focus')
     else if (b !== anchor) close()

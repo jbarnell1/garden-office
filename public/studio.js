@@ -2222,11 +2222,12 @@ function bind() {
       const rect = canvas.getBoundingClientRect()
       const left = x - rect.left,
         top = y - rect.top
-      const action = roomAction(left, top)
-      hint(action, left, top, quiet || modal.open)
-      if (action || quiet || standup || liveReplay || flight || modal.open || selectedId) return
       const hit = controller().pick(left, top)
-      return overview ? buildingTag(hit) : pickTag(hit)
+      const action = roomAction(hit?.action)
+      hint(action, left, top, quiet || modal.open)
+      if (!hit || action || quiet || standup || liveReplay || flight || modal.open || selectedId) return
+      if (overview) return buildingTag(hit)
+      if (pair[hit.index]) return pickTag(hit.index)
     },
     resolve(button) {
       if (quiet || standup || liveReplay || flight) return
@@ -2371,9 +2372,8 @@ function bind() {
     controls()
     invalidate()
   }
-  function roomAction(x, y) {
-    if (overview || flight || (modal.open && !decorEditor.active)) return
-    const action = engine.roomAction(x, y)
+  function roomAction(action) {
+    if (!action || overview || flight || (modal.open && !decorEditor.active)) return
     if (action === 'pet') return options.motion ? action : undefined
     if (decorEditor.active) return
     if (action === 'records' || action === 'light') return action
@@ -2417,19 +2417,23 @@ function bind() {
     const r = canvas.getBoundingClientRect()
     const x = e.clientX - r.left,
       y = e.clientY - r.top
-    const action = roomAction(x, y)
+    const hit = controller().pick(x, y)
+    const action = roomAction(hit?.action)
     if (action) return useObject(action)
     if (decorEditor.active) return
-    const i = controller().pick(x, y)
     if (overview) {
-      if (i) {
-        const p = floor(i.level).people[i.index]
+      if (hit) {
+        const p = floor(hit.level).people[hit.index]
         if (p) {
-          if (e.pointerType === 'touch' && peek.tap(buildingTag(i))) return
+          if (e.pointerType === 'touch' && peek.tap(buildingTag(hit))) return
           enter(p.id)
-        } else changeFloor(i.level)
+        } else changeFloor(hit.level)
       }
-    } else if (!(e.pointerType === 'touch' && peek.tap(pickTag(i)))) inspect(i)
+    } else {
+      const i = pair[hit?.index] ? hit.index : -1
+      if (e.pointerType === 'touch' && peek.tap(pickTag(i))) return
+      inspect(i)
+    }
   }
   canvas.addEventListener(
     'wheel',

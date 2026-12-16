@@ -34,10 +34,18 @@ function roundedRect(w, h, r) {
   return s
 }
 
+// Each zone contributes a contiguous run of triangles to the two shared
+// furniture meshes. Keep the seat boundaries without splitting draw calls.
+const owners = new WeakMap()
+export function fittingSeat({ object, faceIndex }) {
+  return owners.get(object)?.find(({ end }) => faceIndex < end)?.seat
+}
+
 export function furnishZones(room, plan) {
-  const solids = [],
-    metal = [],
-    textile = []
+  const makeBatch = () => ({ parts: [], faces: 0, ends: [] })
+  const solids = makeBatch(),
+    metal = makeBatch(),
+    textile = makeBatch()
   let ox, oz
   function put(g, color, x, y, z, bin = solids) {
     g.translate(ox + x, y, oz + z)
@@ -45,7 +53,9 @@ export function furnishZones(room, plan) {
     const c = new Float32Array(g.attributes.position.count * 3)
     for (let i = 0; i < c.length; i += 3) rgb.toArray(c, i)
     g.setAttribute('color', new T.BufferAttribute(c, 3))
-    bin.push(g.index ? g.toNonIndexed() : g)
+    const part = g.index ? g.toNonIndexed() : g
+    bin.parts.push(part)
+    bin.faces += part.attributes.position.count / 3
   }
   function box(color, x, y, z, w, h, d, r = 0, a = 0) {
     const g = r ? new RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d)
@@ -357,15 +367,17 @@ export function furnishZones(room, plan) {
     ;[ox, oz] = desk
     rug(zone)
     kits[zone]()
+    for (const bin of [solids, metal]) bin.ends.push({ end: bin.faces, seat: i })
   }
   for (const batch of [solids, metal, textile]) {
-    if (!batch.length) continue
+    if (!batch.parts.length) continue
     const material = new T.MeshStandardMaterial({
       vertexColors: true,
       roughness: batch === metal ? 0.29 : 0.82,
       metalness: batch === metal ? 0.41 : 0.02,
     })
-    const mesh = new T.Mesh(mergeGeometries(batch), material)
+    const mesh = new T.Mesh(mergeGeometries(batch.parts), material)
+    if (batch !== textile) owners.set(mesh, batch.ends)
     mesh.name = batch === textile ? 'Woven rugs' : batch === metal ? 'Brass fittings' : 'Workshop details'
     mesh.receiveShadow = true
     mesh.castShadow = batch !== textile

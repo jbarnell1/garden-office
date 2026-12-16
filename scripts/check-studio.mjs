@@ -127,6 +127,29 @@ async function check(browser, url, touch) {
     )
   }
   try {
+    // Fresh example, before any layout or camera edits. Tap the sprout
+    // on reception itself. The first canvas focus must keep the card open.
+    await page.goto(url)
+    await wait('#labels .label')
+    if (touch) {
+      await page.touchscreen.tap(86, 304)
+      await wait('#peek-name')
+      assert.equal(await read('#peek-name'), 'Maya')
+      await fit('#peek')
+      await page.touchscreen.tap(86, 304)
+    } else {
+      // The front desk stays Maya's while she gets coffee.
+      await press('[data-clip=coffee]')
+      await page.locator('#timeline').fill('525')
+      await wait('#state0:has-text("Coffee break")')
+      await page.mouse.move(241, 426)
+      await wait('#peek-name')
+      assert.equal(await read('#peek-name'), 'Maya')
+      await page.mouse.click(241, 426)
+    }
+    await wait('#profile h3')
+    assert.equal(await read('#profile h3'), 'Maya')
+    await page.goto('about:blank')
     await page.goto(url + '#morning')
     await wait('#catchup[data-visit]')
     const audio = await page.evaluate(() => !!(window.AudioContext || window.webkitAudioContext))

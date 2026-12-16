@@ -524,7 +524,6 @@ export function createStudio(canvas) {
     floorRoot.add(room)
     const [bx, bz] = plan.cafe
     bar.position.set(bx, 0, bz)
-    pickObject = roomPicker({ plan, table: entry.table, bar, nook, stereo })
     lights[0].position.set(-plan.width / 2 + 1, 1.84, bz)
     lights[1].position.set(-plan.width / 2 + 1.15, 1.7, -plan.depth / 2 + 1.1)
     lights[2].position.set(0, plan.floor ? 1.97 : 1.44, 0.8)
@@ -534,6 +533,7 @@ export function createStudio(canvas) {
       desks[i].position.set(x, 0, z)
       if (i < 2) lights[3 + i].position.set(x + 0.58, 1.16, z + 0.14)
     })
+    pickObject = roomPicker({ plan, table: entry.table, bar, nook, stereo, desks, actors })
     changeSeason(climate, region)
     setStory('coffee')
     minute = undefined
@@ -995,7 +995,6 @@ export function createStudio(canvas) {
     focusDecor,
     decorSpots: () => decorSpots(plan, camera, width, height),
     recordSpots: () => recordSpots(stereo, camera, width, height),
-    roomAction: (x, y) => pickObject?.(floorRoot, structure, camera, width, height, x, y),
     pet: (time, quiet) => nook.pet?.(time, quiet),
     // Snapshot targets rather than a transient easing frame.
     saveView({ keepFollow = false } = {}) {
@@ -1040,16 +1039,8 @@ export function createStudio(canvas) {
       desiredEl = T.MathUtils.clamp(desiredEl + y * 0.006, 0, Math.PI / 2 - 0.001)
     },
     pick(x, y) {
-      const ray = new T.Raycaster()
-      ray.setFromCamera(new T.Vector2((2 * x) / width - 1, 1 - (2 * y) / height), camera)
-      const hit = ray.intersectObjects(
-        actors.filter((a) => a.root.visible && !a.root.userData.departing).map((a) => a.root),
-        true,
-      )[0]
-      if (!hit) return -1
-      let node = hit.object
-      while (node.parent !== floorRoot) node = node.parent
-      return actors.findIndex((a) => a.root === node)
+      const hit = pickObject?.(floorRoot, structure, camera, width, height, x, y)
+      return typeof hit === 'string' ? { action: hit } : hit
     },
   }
 }

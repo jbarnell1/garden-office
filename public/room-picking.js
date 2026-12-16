@@ -1,5 +1,6 @@
 import { Box3, Raycaster, Vector2, Vector3 } from './three.js'
 import { galleryEdge } from './architecture.js'
+import { fittingSeat } from './zones.js'
 
 // Give the smallest pieces a fingertip-sized halo. It only applies on
 // their own cabinet or cushion, never through a worker, tree or desk.
@@ -45,7 +46,7 @@ function galleryPoint(point, plan, region) {
 
 // Bounds avoid a full scene raycast on every pointer move. Resolve the
 // nearest opaque surface before offering an action, even at low angles.
-export function roomPicker({ plan, table, bar, nook, stereo }) {
+export function roomPicker({ plan, table, bar, nook, stereo, desks = [], actors = [] }) {
   const ray = new Raycaster()
   const point = new Vector2()
   const range = new Box3(
@@ -56,6 +57,19 @@ export function roomPicker({ plan, table, bar, nook, stereo }) {
   const tabletop = target(table)
   const counter = target(bar)
   const cat = nook.cat && target(nook.cat, 0.069)
+  // Include the curved reception apron and front shelves in the broad
+  // pass. The actual triangle decides ownership, never the nearest seat.
+  const stations = desks.map((desk) => target(desk, 0.35))
+  // The cast can move to a neighbour's desk. Only the approximate bounds
+  // move with them. The final hit uses their posed clothing and furniture.
+  const person = new Box3()
+  function nearPerson({ root }) {
+    if (!root.visible) return false
+    const { x, z } = root.position
+    person.min.set(x - 1, 0, z - 1)
+    person.max.set(x + 1, 2.4, z + 1)
+    return ray.ray.intersectsBox(person)
+  }
   return (root, structure, camera, width, height, x, y) => {
     if (!width || !height) return
     ray.setFromCamera(point.set((2 * x) / width - 1, 1 - (2 * y) / height), camera)
@@ -66,11 +80,19 @@ export function roomPicker({ plan, table, bar, nook, stereo }) {
       !pet &&
       !ray.ray.intersectsBox(range) &&
       !ray.ray.intersectsBox(tabletop) &&
-      !ray.ray.intersectsBox(counter)
+      !ray.ray.intersectsBox(counter) &&
+      !stations.some((box) => ray.ray.intersectsBox(box)) &&
+      !actors.some(nearPerson)
     )
       return
     const hit = ray.intersectObject(root, true).find(visible)
     if (!hit) return
+    // A monitor still belongs to its assigned seat when the owner is
+    // across the room. A visitor in front of it takes priority.
+    const seat = fittingSeat(hit) ?? desks.findIndex((desk) => inside(hit.object, desk))
+    if (seat >= 0) return { index: seat }
+    const index = actors.findIndex((actor) => inside(hit.object, actor.root))
+    if (index >= 0) return actors[index].root.userData.departing ? undefined : { index }
     if (inside(hit.object, stereo)) return 'records'
     if (inside(hit.object, table)) return 'gather'
     if (inside(hit.object, bar)) return 'coffee'
