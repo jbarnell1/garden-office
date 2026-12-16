@@ -26,6 +26,21 @@ function project(mesh, camera, width, height) {
       }
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 }
 }
+// A second tap on the far cabinet must not become a power press when
+// the camera starts moving and all the touch targets overlap.
+export const touchSize = 44
+export function separated(spots) {
+  if (spots.length !== parts.length) return false
+  for (let i = 1; i < spots.length; i++) {
+    const a = spots[i]
+    for (let j = 0; j < i; j++) {
+      const b = spots[j]
+      if (Math.hypot(a.x - b.x, a.y - b.y) < touchSize) return false
+    }
+  }
+  return true
+}
+
 export function recordSpots(stereo, camera, width, height) {
   if (!stereo || !width || !height) return []
   return parts.map((id) => ({ id, ...project(stereo.getObjectByName(id), camera, width, height) }))

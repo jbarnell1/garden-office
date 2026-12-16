@@ -1,3 +1,4 @@
+import { separated, touchSize } from './stereo-picking.js'
 import { icon } from './studio-ui.js'
 import { records } from './score.js'
 import { locations } from './climate.js'
@@ -181,6 +182,8 @@ export function listeningView({ sounds, deck, air, sheet, canvas, modal, invalid
   function position(spots, settled) {
     if (!root.isConnected || !modal.open) return
     if (settled !== root.hasAttribute('data-ready')) root.toggleAttribute('data-ready', settled)
+    const reachable = settled || separated(spots)
+    if (reachable !== root.hasAttribute('data-reachable')) root.toggleAttribute('data-reachable', reachable)
     const rect = canvas.getBoundingClientRect()
     const bounds = `left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px`
     if (bounds !== lastBounds) {
@@ -189,8 +192,8 @@ export function listeningView({ sounds, deck, air, sheet, canvas, modal, invalid
     }
     for (const { id, x, y, w, h } of spots) {
       const b = targets.get(id)
-      const W = Math.max(44, w * 0.94)
-      const H = Math.max(44, h * 0.94)
+      const W = Math.max(touchSize, w * 0.94)
+      const H = Math.max(touchSize, h * 0.94)
       const style = `left:${Math.round(x)}px;top:${Math.round(y)}px;width:${Math.round(W)}px;height:${Math.round(H)}px`
       if (lastPositions.get(id) !== style) {
         b.style.cssText = style

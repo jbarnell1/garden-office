@@ -73,6 +73,9 @@ body:has(#sheet[open] #recordDeck) main aside {
   box-shadow: none;
   touch-action: manipulation;
 }
+#recordDeck:not([data-reachable]) [data-stereo] {
+  pointer-events: none;
+}
 #recordDeck :is([data-stereo='power'], [data-stereo='volume']) {
   border-radius: 50%;
 }

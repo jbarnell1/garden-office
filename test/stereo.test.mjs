@@ -7,7 +7,7 @@ import { galleryObject } from '../public/decor-objects.js'
 import { decorView } from '../public/decor-scene.js'
 import { fitLens, aimLens } from '../public/lens.js'
 import { createStereo, stereoView, updateStereo } from '../public/stereo.js'
-import { recordSpots } from '../public/stereo-picking.js'
+import { recordSpots, separated } from '../public/stereo-picking.js'
 
 const compact = floorPlan({ width: 9.6, depth: 7.6, glass: true })
 const loft = floorPlan({ width: 17.6, depth: 12.6, glass: false, floor: 1 })
@@ -68,6 +68,7 @@ test('all five physical buttons and jackets have clear sight lines and distinct 
     const deck = build(plan)
     const { at, az, el, halfWidth, halfHeight } = stereoView(plan)
     for (const [w, h] of [
+      [288, 405],
       [320, 450],
       [750, 330],
       [1366, 768],
@@ -83,6 +84,8 @@ test('all five physical buttons and jackets have clear sight lines and distinct 
         updateStereo(deck, { record, motion: false, power: true })
         deck.updateMatrixWorld()
         const spots = recordSpots(deck, camera, w, h)
+        assert.ok(separated(spots), JSON.stringify(spots))
+        assert.equal(separated(spots.map(({ id, x, y }) => ({ id, x: x / 10, y: y / 10 }))), false)
         assert.deepEqual(
           spots.map((s) => s.id),
           ['power', ...records, 'volume'],

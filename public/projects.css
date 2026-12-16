@@ -105,6 +105,7 @@ header:has(#projectSwitch) .brand {
   }
   #projectSwitch {
     padding: 5px 3px;
+    margin-left: 0;
   }
   .officeCard {
     gap: 8px;
