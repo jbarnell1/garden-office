@@ -25,7 +25,7 @@ Pick an empty desk, choose Claude Code or Codex and start a conversation. While 
 
 **[Desk conversations](docs/CONVERSATIONS.md) are experimental.** They use the native tools on your computer, with their existing accounts and policies. Keep the launch address private. The [public demo](https://jbarnell1.github.io/garden-office/#conversation) is fictional and needs no account.
 
-Prefer to watch existing sessions? Optional hooks show activity from Claude Code, Codex and the Copilot preview. [Claude background invitations](docs/INVITE.md) are available separately. See the [product plan](PLAN.md) for progress on team delegation.
+Prefer to watch existing sessions? Optional hooks show activity from Claude Code, Codex and the Copilot preview. [Claude background invitations](docs/INVITE.md) are available separately. For a larger job, try the experimental [team planner](docs/TEAMS.md). The [product plan](PLAN.md) tracks what has been verified.
 
 [![Maya asks permission to fix Marmalade’s double booking in the scripted demo](docs/screenshots/conversation.png)](https://jbarnell1.github.io/garden-office/#conversation)
 
@@ -41,7 +41,8 @@ Prefer to watch existing sessions? Optional hooks show activity from Claude Code
 - **Watch Claude Code without hooks.** Select **Connect a host → Claude Code → Watch here** to see active sessions in the selected checkout. Add [optional hooks](docs/CONNECT.md) for tool activity and history.
 - **Try Copilot.** The [local hook preview](docs/CONNECT.md) supports Copilot CLI and compatible versions of VS Code’s Copilot target. Verify delivery in your own checkout. Find June by searching for Copilot in the morning demo.
 - **Return to Codex.** The optional [Codex Desktop reader](docs/CODEX.md) matches recent chats to desks. Search by worker, ticket or local label to reopen the original conversation. Tap a heart to label a chat locally. In the [desktop app](docs/DESKTOP.md), choose **File → Codex reader** for one visit. **Connect a host** shows which hooks need review for each checkout.
-- **Plan the team.** Choose 1–50 desks or get suggestions from local Git history and recent activity. Preview each floor in miniature, name the rooms and reserve a review desk.
+- **Give a lead a goal.** The experimental [team planner](docs/TEAMS.md) can route tasks and replies between up to 12 workers. Review the roster, shared context, folders, time and turn limits before starting. Provider usage charges may apply.
+- **Plan the layout.** Choose 1–50 desks or get suggestions from local Git history and recent activity. Preview each floor in miniature, name the rooms and reserve a review desk.
 - **Furnish a studio.** Open **Layout → Furnishings** to try a record player by the window or pick a new blanket for Marmalade. [Visit a furnished office](https://jbarnell1.github.io/garden-office/#postcard=2.cascadia.Spring.rain.535.64.52.2.3.ipsgrt.1323). **Office postcards** share the floor shape, reserved desk roles, furnishings and scenery.
 - **Walk the [project campus](https://jbarnell1.github.io/garden-office/#campus).** Choose a cedar pavilion in Cascadia, a sunlit SoCal courtyard or a shingled New England boathouse. On desktop, each recently opened project gets its own island.
 - **Change the view.** Select the framed landscape to watch a [winter sunset](docs/GUIDE.md) over Cascadia’s blue firs, try a sunny afternoon in SoCal or bring snow to New England. Visit the [turntable](https://jbarnell1.github.io/garden-office/#listen) on the back cabinet. Press power and choose an illustrated sleeve to hear [each coast’s original score](docs/LISTEN.md). The local viewer remembers each project’s scenery, motion, quiet hours and standup time.

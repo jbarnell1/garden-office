@@ -49,6 +49,10 @@ These features have different trust requirements. Only use approved integrations
 
 The private viewer sends your text and files to the local server. Selected files are staged in memory until sent, discarded or the session ends. Text attachments become named message data. Images travel as image inputs. Only sending submits them to the provider. The server holds recent conversation content and pending decisions in memory for each open desk. Reloading a browser loses unsent text but can reconnect to running sessions. Closing a browser tab leaves the server running. Forwarding sends the reviewed text to another provider session. Provider history and external effects can survive closing the office.
 
+### Approved team assignments
+
+A [team plan](TEAMS.md) authorizes automatic launches and messages within the reviewed roster, folders and limits. Shared goals, context, roles, tasks and returned results can cross providers. The planner uses the provider default model. The server keeps the active plan and recent message events in memory until dismissal or shutdown. Files and provider history follow their own retention rules. The office can cap its own launches and turns. Provider-internal work and charges remain outside those counters.
+
 ### Where information can leave the machine
 
 The base viewer requires no external service. Independent tools such as npm, Electron installers, GitHub CLI, coding assistants and the browser can have network access. Use managed network controls to enforce restrictions across child processes. The in-app controls describe user choices and do not implement organization-wide policy.

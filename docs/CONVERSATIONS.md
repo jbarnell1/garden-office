@@ -44,7 +44,7 @@ Choose **Conversations**, then search by person, task label, provider or folder.
 
 The local server retains a bounded view of each open conversation in memory, up to 180 entries and about 256,000 characters. Codex may supply a few recent messages when resuming. Claude Code restores its own context and shows new messages from this visit. Context remaining appears only when the provider supplies usable metrics. **Forget** removes a closed conversation’s local shortcut. It leaves the provider’s own history and files untouched. See [data flow and retention](DATA-FLOW.md).
 
-A session opened elsewhere remains observational. [Background invitations](INVITE.md), [Codex discovery](CODEX.md) and [host hooks](CONNECT.md) have separate controls. Automatic team delegation is still on the [roadmap](../PLAN.md).
+A session opened elsewhere remains observational. [Background invitations](INVITE.md), [Codex discovery](CODEX.md) and [host hooks](CONNECT.md) have separate controls. For an approved, budgeted assignment, open the [team planner](TEAMS.md).
 
 ## Verify the workflow
 

@@ -90,6 +90,14 @@ export function transitions(before, after, updates, previous, now = Date.now()) 
   const current = new Map(after.map((p) => [p.id, p]))
   for (const p of after) {
     const old = prior.get(p.id)
+    // A confirmed office handoff supplies only opaque participants and
+    // timing. Keep private message text out of the illustrated activity.
+    for (const event of p.receipts ?? []) {
+      if (!current.has(event.from) || now - event.at > 15000 || old?.receipts?.some((e) => e.id === event.id))
+        continue
+      const source = { visit: 'Team reply', review: 'Review requested', brief: 'Team assignment' }[event.kind]
+      if (source) scenes.push({ ...event, to: p.id, source })
+    }
     const parent = current.get(p.parent)
     const linked =
       isHelper(parent, p) &&

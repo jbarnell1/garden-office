@@ -17,7 +17,7 @@ export function nextName(occupied, seat) {
   return 'Agent ' + seat
 }
 
-export function conversationChooser({ sheet, modal, context, call, visit, background, opened }) {
+export function conversationChooser({ sheet, modal, context, call, visit, background, opened, team }) {
   const launch = async ({ seat: requested, from, card, formData } = {}) => {
     const ctx = context()
     if (!ctx.available) return
@@ -183,10 +183,12 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       const ctx = context()
       const items = [...rows, ...recent.filter((r) => !r.open)]
       root.innerHTML = `<button class="primary" data-new> ${icon('plus')} New conversation</button>
+        <button type="button" class="secondary" data-team>${icon('users-round')} Team planner</button>
         <label>Find a conversation<input type="search" placeholder="Person, task, folder or provider" autocomplete="off"></label>
         <div data-results></div>
         <small role="status">${historyUnavailable ? 'Recent links are unavailable.' : 'Recent links stay on this computer. Forgetting a link leaves provider history intact.'}</small>`
       root.querySelector('[data-new]').onclick = () => launch({ from })
+      root.querySelector('[data-team]').onclick = team
       const input = root.querySelector('input')
       const results = root.querySelector('[data-results]')
       function render() {

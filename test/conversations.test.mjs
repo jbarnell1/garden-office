@@ -8,6 +8,7 @@ import { digest } from '../observer/events.mjs'
 import { startServer } from '../server.mjs'
 import { conversations } from '../lib/conversations.mjs'
 import { chooseSeat, nextName } from '../public/desk-choice.js'
+import { transitions } from '../public/work.js'
 import { applyPresence } from '../public/desk-chat.js'
 
 async function fixture(t) {
@@ -373,6 +374,17 @@ test('switching project suspends all API requests, keeps work and retires old de
     await app.close()
   }
   assert.equal(hosts[0].closed, true)
+})
+
+test('delivered assignments produce one visual handoff per participant, even after polling twice', () => {
+  const lead = { id: 'a', type: 'working' }
+  const peer = { id: 'b', type: 'working', receipts: [{ id: 'x', from: 'a', kind: 'brief', at: 1000 }] }
+  const rows = [lead, peer]
+  assert.deepEqual(transitions([lead], rows, [], [], 1050), [
+    { ...peer.receipts[0], to: 'b', source: 'Team assignment' },
+  ])
+  assert.deepEqual(transitions(rows, rows, [], [], 1060), [])
+  assert.deepEqual(transitions([], rows, [], [], 40000), [])
 })
 
 test('seats overflow to the next floor and presence respects the connected checkout', () => {

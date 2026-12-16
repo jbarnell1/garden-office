@@ -515,6 +515,7 @@ const driveAvailable = () => supportsInvitations() && !disconnected && !resting
 let invitedVisit, chatVisit, profileOnly
 const chats = deskChat({
   root: $('#conversation'),
+  plan: (size) => api('plan?size=' + encodeURIComponent(size)),
   modal,
   sheet,
   context: () => ({
@@ -2452,6 +2453,7 @@ function runCommand(action) {
       git: canInspectGit({}),
       trees: () => worktrees,
       controls: invitations,
+      team: chats.team,
       available: driveAvailable(),
       layout,
     })

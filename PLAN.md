@@ -29,7 +29,9 @@ The [3D studio](docs/GUIDE.md) now supports [conversations at a desk](docs/CONVE
 
 Both first attempts checked the screen before the new reply had arrived. The corrected checks waited for the submitted message. Five Claude submissions and six Codex submissions were made in total. Native loopback checks cover image input for Codex, streaming and resume. Automated browser tests cover a dropped connection, decisions, draft isolation, task search, an extra floor and reviewed forwarding. Grouped question routing uses protocol fixtures. No live question, new account login or Mac run is claimed.
 
-**Milestone 2 passed in isolated tests.** Multiple conversations can run in the same folder. Desktop can retain up to two other open projects. The Electron check used simulated providers and verified draft and attachment recovery, a refreshed permission, blocked access to a hidden office and confirmation before quitting. Restart tests distinguish same-name workers in different folders. Saved character preferences use the thread and physical checkout identity. Missing or replaced folders fail closed. Sessions owned by other clients remain observational. Reviewed forwarding sends one message. Autonomous delegated teams are planned.
+**Milestone 2 passed in isolated tests.** Multiple conversations can run in the same folder. Desktop can retain up to two other open projects. The Electron check used simulated providers and verified draft and attachment recovery, a refreshed permission, blocked access to a hidden office and confirmation before quitting. Restart tests distinguish same-name workers in different folders. Saved character preferences use the thread and physical checkout identity. Missing or replaced folders fail closed. Sessions owned by other clients remain observational. Reviewed forwarding sends one message. A team assignment uses a separate approval.
+
+**Milestone 3 passed with simulated providers.** The [team planner](docs/TEAMS.md) reviews a goal, roster, folders, providers and time and turn limits before launching the lead. A six-desk integration test covers peer questions, four results, a seeded review finding and a lead summary. Browser checks exercise mixed-provider routing, pause, return and stop. Tests cover replayed instructions, duplicate starts, disconnection, expiry, failed closure and exhausted turns. The office limits its own dispatches. It cannot enforce a dollar cap or prevent provider-internal activity. Real-model handoff quality remains unverified.
 
 ## What belongs where
 
@@ -47,7 +49,7 @@ The office stays calm. Use the character, a small cue and a focused side window 
 
 ## Build order
 
-The next milestone is **3**. Complete the journey with one provider, prove it with the second, then advance. Keep each milestone playable in the office. A screenshot alone cannot pass a workflow test.
+The next milestone is **4**. Complete the journey with one provider, prove it with the second, then advance. Keep each milestone playable in the office. A screenshot alone cannot pass a workflow test.
 
 ### 1. Talk to one agent
 

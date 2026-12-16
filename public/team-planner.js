@@ -1,0 +1,633 @@
+import { chooseSeat, nextName, providerName } from './desk-choice.js'
+import { esc, icon } from './studio-ui.js'
+
+// The local recommendation supplies the headcount and project specialties.
+// Goal matching only reorders or adds fixed specialties. Never turn user or
+// repository prose into a role, and don't send the brief to the plan API.
+const specialties = [
+  [/\b(ui|interface|component|front.?end|mobile|screen|layout|button)s?\b/i, 'UI builder'],
+  [/\b(api|endpoint|service|back.?end|server)s?\b/i, 'API builder'],
+  [/\b(schema|database|sql|migration|data)s?\b/i, 'Data steward'],
+  [/\b(test|tests|testing|regression|qa|coverage)\b/i, 'Test engineer'],
+  [/\b(doc|docs|documentation|readme|guide|tutorial|writing)\b/i, 'Technical writer'],
+  [/\b(deploy|deployment|release|packaging|ci)\b/i, 'Release engineer'],
+  [/\b(asset|illustration|artwork|animation|visual)s?\b/i, 'Visual designer'],
+  [/\b(accessibility|keyboard|a11y|contrast)\b/i, 'Accessibility reviewer'],
+  [/\b(research|investigate|compare|sources)\b/i, 'Researcher'],
+]
+const choices = ['claude', 'codex']
+const rank = (i, n) => (!i ? 'Lead' : i === n - 1 ? 'Independent reviewer' : 'Specialist')
+const assignment = (role, index, count) => {
+  const position = rank(index, count)
+  return role.startsWith(position) ? role : position + ' · ' + role
+}
+const unsafe = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\p{Bidi_Control}\p{Cs}]/u
+const number = (n, word) => n + ' ' + word + (n === 1 ? '' : word === 'launch' ? 'es' : 's')
+export const minimumTurns = (n) => (n === 1 ? 1 : n + 1)
+
+function projectFolders(ctx) {
+  return ctx.trees.length
+    ? ctx.trees.filter((t) => !t.missing).map((t) => ({ id: t.current ? null : t.id, label: t.label }))
+    : [{ id: null, label: ctx.folder }]
+}
+
+export function suggestTeam({ goal, size }, project, ctx, catalog) {
+  const provider = catalog.installed.find((p) => choices.includes(p))
+  if (!provider) throw Error('Connect Claude Code or Codex on this computer first.')
+  if (!projectFolders(ctx).some((t) => t.id === null))
+    throw Error('Reconnect the current folder before planning a team.')
+  const live = catalog.rows.filter((r) => r.state !== 'closed')
+  const occupied = new Map(ctx.occupied)
+  const seats = []
+  while (seats.length < Math.min(12, 24 - live.length)) {
+    const seat = chooseSeat(occupied, live)
+    if (!seat) break
+    seats.push(seat)
+    occupied.set(seat, true)
+  }
+  const available = seats.length
+  const goalRoles = specialties.filter(([pattern]) => pattern.test(goal)).map(([, role]) => role)
+  const suggested = project?.suggested || project?.count || 1
+  const automatic = Math.max(suggested, goalRoles.length > 1 ? goalRoles.length + 1 : 1)
+  const count = size === 'auto' ? Math.min(automatic, available) : size
+  if (!Number.isInteger(count) || count < 1 || count > available)
+    throw Error('Choose a smaller team or end a conversation to make room.')
+  const titles = [...new Set([...goalRoles, ...(project?.roles ?? []).map((r) => r.title)])].filter(
+    (t) => t && !/^(?:Project lead|Reviewer|Reserve \d+)$/.test(t),
+  )
+  const leadSkill = goalRoles.length > Math.max(0, count - 2) ? titles.shift() : ''
+  const lead = leadSkill ? 'Lead · ' + leadSkill : 'Lead'
+  const names = new Map(ctx.occupied)
+  live.forEach((r) => names.set(r.id, r))
+  const members = []
+  for (let i = 0; i < count; i++) {
+    const seat = seats[i]
+    const name = nextName(names, seat)
+    const role =
+      i === 0
+        ? count === 1
+          ? lead + ' · Complete the work and verify the result'
+          : lead + ' · Coordinate the work, integrate changes and report the result'
+        : i === count - 1
+          ? 'Independent reviewer · Check the result against the goal and report gaps'
+          : titles[i - 1] || 'Contributor ' + i
+    const member = { seat, name, role, provider, tree: null }
+    names.set(seat, member)
+    members.push(member)
+  }
+  const explanation = [
+    project
+      ? 'Project history suggests ' + number(suggested, 'desk') + '.'
+      : 'No project history was available.',
+    goalRoles.length ? 'Goal matches ' + goalRoles.join(', ') + '.' : '',
+    size === 'auto' && automatic > count ? 'Limited to ' + number(count, 'worker') + ' for this run.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return { members, explanation, minutes: 30, turns: 2 * count + 2 }
+}
+
+export function planProblem({ members, goal, context = '', minutes, turns }, ctx, catalog) {
+  if (!goal.trim() || goal.length > 3000 || context.length > 3000)
+    return 'Enter a goal and keep each part of the brief within 3,000 characters.'
+  if (unsafe.test(goal) || unsafe.test(context)) return 'Remove hidden control characters from the brief.'
+  if (!members.length || members.length > 12) return 'Choose 1 to 12 people.'
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 480) return 'Choose 1 to 480 minutes.'
+  if (!Number.isInteger(turns) || turns < minimumTurns(members.length) || turns > 100)
+    return 'Choose ' + minimumTurns(members.length) + ' to 100 turns across the team.'
+  const names = new Set(),
+    seats = new Set()
+  const folders = projectFolders(ctx)
+  for (const m of members) {
+    if (
+      !m.name ||
+      m.name.length > 32 ||
+      m.name.trim() !== m.name ||
+      !/^([\p{L}\p{N}])[\p{L}\p{N} ._-]*$/u.test(m.name)
+    )
+      return 'Use a letter or number first in each name. Spaces, periods, hyphens and underscores are allowed.'
+    if (names.has(m.name.toLowerCase())) return 'Use a different name for each person.'
+    if (!m.role.trim() || m.role.length > 100 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(m.role))
+      return 'Give each person a single-line role of up to 100 characters.'
+    if (!choices.includes(m.provider) || !catalog.installed.includes(m.provider))
+      return 'Select an installed provider.'
+    if (!folders.some((t) => t.id === m.tree)) return 'A folder is unavailable. Review the team again.'
+    if (seats.has(m.seat) || chooseSeat(ctx.occupied, catalog.rows, m.seat) !== m.seat)
+      return 'A desk filled up. Return to the brief and suggest a new team.'
+    names.add(m.name.toLowerCase())
+    seats.add(m.seat)
+  }
+}
+
+function briefSummary(data) {
+  return `<div class="tp-brief"><b>Goal</b><p>${esc(data.goal)}</p>
+    ${data.context ? `<b>Shared context</b><p>${esc(data.context)}</p>` : ''}</div>`
+}
+
+export function reviewTeam(data, locations) {
+  const { members, turns, minutes } = data
+  if (
+    !Array.isArray(locations) ||
+    locations.length !== members.length ||
+    locations.some((l) => !l?.folder || !l?.binary)
+  )
+    throw Error('Could not verify every application and folder.')
+  const groups = new Map()
+  locations.forEach(({ folder, binary }, i) => {
+    const key = JSON.stringify([folder, binary, members[i].provider])
+    if (!groups.has(key)) groups.set(key, { folder, binary, rows: [] })
+    groups.get(key).rows.push({ ...members[i], role: assignment(members[i].role, i, members.length) })
+  })
+  const shared = new Set(locations.map((l) => l.folder)).size < members.length
+  const count = members.length
+  return `<h2 tabindex="-1">Review before starting</h2>
+    ${briefSummary(data)}
+    <div class="tp-limits"><strong>${number(turns, 'turn')} total · ${number(minutes, 'minute')}</strong>
+    <small>Up to ${number(count, 'launch')} and ${number(count, 'worker')} at once. These limits do not cap spending. Check each provider’s plan and usage controls before approving.</small></div>
+    ${[...groups.values()]
+      .map(
+        ({ folder, binary, rows }) => `<div class="tp-location">
+      <strong>${providerName(rows[0].provider)}</strong>
+      ${rows.map((m) => `<div>Desk ${m.seat} · <b>${esc(m.name)}</b> · ${esc(m.role)}</div>`).join('')}
+      <small>Working folder</small><code>${esc(folder)}</code>
+      <small>Application</small><code>${esc(binary)}</code></div>`,
+      )
+      .join('')}
+    ${shared ? '<p class="tp-caution">People sharing a folder may edit the same files. Assign separate worktrees to avoid overlap.</p>' : ''}
+    <p>The lead starts first. ${count > 1 ? 'Other workers can start automatically. The goal and context are shared. Team messages and results can pass automatically between providers. ' : ''}Work may continue until the limits are reached or you stop it. Switching projects automatically pauses new sends. Active turns can finish.</p>
+    <p>Each application uses your account and its own permissions. Project settings and hooks may run commands, change files and use your plan.</p>
+    ${members.some((m) => m.provider === 'claude') ? '<small>Claude Code skips its usual folder trust dialog in this mode. Check the paths above.</small>' : ''}
+    <label class="chat-save"><input type="checkbox" data-trust>I trust these folders and applications and approve this plan.</label>
+    <small role="status"></small><div class="tp-controls"><button class="secondary" data-back>Back</button>
+    <button class="primary" data-start disabled>Start lead</button></div>`
+}
+
+const briefForm = () => `<form autocomplete="off" class="tp-goal">
+    <div class="tp-heading">${icon('sprout', 21)} <span>Start with a shared goal</span></div>
+    <label>What should the team accomplish?
+      <textarea name="goal" rows="4" maxlength="3000" required spellcheck="false" placeholder="Find why bookings overlap, fix the issue and add a regression test."></textarea>
+    </label>
+    <details><summary>Shared context · optional</summary>
+      <label>Constraints, references or handoff notes<textarea name="context" maxlength="3000" rows="3" spellcheck="false"></textarea></label>
+    </details>
+    <label>Team size<select name="size"><option value="auto">Recommend a size</option>
+      ${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i ? i + 1 + ' people' : '1 person'}</option>`).join('')}
+    </select></label>
+    <small>Suggestions use the goal and local project activity. Choose workers and limits next. Nothing starts until you approve.</small>
+    <small role="status"></small>
+    <button class="primary" type="submit">Suggest team ${icon('arrow-right')}</button>
+  </form>`
+
+function rosterForm(draft, ctx, catalog) {
+  const { members, minutes, turns, explanation } = draft
+  const n = members.length
+  return `<form autocomplete="off" class="tp-roster">
+    <h2 tabindex="-1">Meet the team</h2><small>${esc(explanation)} Open a desk to make changes.</small>
+    ${n > 1 ? '<small>Split independent tasks for parallel work. Finish dependent changes in order, then ask the reviewer to check the combined result with fresh context.</small>' : ''}
+    ${members
+      .map(
+        ({ name, role, seat, provider }, i) => `<details class="tp-person">
+      <summary><span class="tp-seat">${seat}</span><span><strong>${esc(name)}</strong><small></small></span>${icon('chevron-down')}</summary>
+      <fieldset><legend>${rank(i, n)} · Desk ${seat}</legend>
+        <label>Name<input name="nickname" value="${esc(name)}" maxlength="32" required></label>
+        <label>Provider<select name="provider">${choices.map((p) => `<option value="${p}" ${p === provider ? 'selected' : ''} ${catalog.installed.includes(p) ? '' : 'disabled'}>${providerName(p)}</option>`).join('')}</select></label>
+        <label>Role<textarea name="role" rows="2" maxlength="100" required>${esc(role)}</textarea></label>
+        <label>Folder<select name="tree">${projectFolders(ctx)
+          .map(
+            (t) =>
+              `<option value="${esc(t.id ?? '')}" ${t.id === null ? 'selected' : ''}>${esc(t.label)}</option>`,
+          )
+          .join('')}</select></label>
+      </fieldset></details>`,
+      )
+      .join('')}
+    <div class="tp-budget">
+      <label>Minutes<input name="minutes" type="number" step="1" min="1" max="480" value="${minutes}" required></label>
+      <label>Total turns<input name="turns" type="number" step="1" min="${minimumTurns(n)}" max="100" value="${turns}" required></label>
+    </div>
+    <small>${n > 1 ? `At least ${minimumTurns(n)} turns for the lead, helpers and final summary. ` : ''}The clock keeps running while paused. These limits do not cap spending.</small>
+    <small role="status"></small><div class="tp-controls"><button type="button" class="secondary" data-back>Back</button>
+    <button class="primary" type="submit">Review plan</button></div>
+  </form>`
+}
+
+function teamDraft({ root, ctx, active, call, catalog, plan, watch }) {
+  root.innerHTML = briefForm()
+  const brief = root.querySelector('form')
+  const change = (section) => {
+    for (const page of root.children) page.hidden = page !== section
+    root.closest('dialog').scrollTop = 0
+    section.querySelector('h2,textarea')?.focus({ preventScroll: true })
+  }
+  function lock(form, busy) {
+    for (const el of form.elements) el.disabled = busy
+    form.setAttribute('aria-busy', String(busy))
+  }
+  let current
+  brief.onsubmit = async (e) => {
+    e.preventDefault()
+    if (!active() || brief.hidden || brief.getAttribute('aria-busy') === 'true') return
+    const note = brief.querySelector('[role=status]')
+    const { goal, context, size } = brief.elements
+    const request = {
+      goal: goal.value.trim(),
+      context: context.value.trim(),
+      size: size.value === 'auto' ? 'auto' : Number(size.value),
+    }
+    if (!request.goal || unsafe.test(request.goal + request.context)) {
+      note.textContent = request.goal
+        ? 'Remove hidden control characters from the brief.'
+        : 'Enter a shared goal.'
+      goal.focus()
+      return
+    }
+    lock(brief, true)
+    note.textContent = 'Checking available desks and project activity…'
+    try {
+      const [hosts, project] = await Promise.all([catalog(), plan(request.size).catch(() => null)])
+      if (!active()) return
+      const draft = suggestTeam(request, project, ctx(), hosts)
+      current?.remove()
+      root.insertAdjacentHTML('beforeend', rosterForm(draft, ctx(), hosts))
+      const form = (current = root.lastElementChild)
+      const rows = [...form.querySelectorAll('fieldset')]
+      rows.forEach((row, i) => {
+        row.oninput = () => {
+          const { nickname, provider, role, tree } = row.elements
+          const summary = row.previousElementSibling
+          summary.querySelector('strong').textContent =
+            (nickname.value.trim() || 'Name') + ' · ' + providerName(provider.value)
+          const label = role.value.trim()
+          summary.querySelector('small').textContent =
+            assignment(label, i, rows.length) + ' · ' + tree.selectedOptions[0].textContent
+        }
+        row.oninput()
+      })
+      form.addEventListener(
+        'invalid',
+        (event) => {
+          const details = event.target.closest('details')
+          if (details) details.open = true
+        },
+        true,
+      )
+      form.querySelector('[data-back]').onclick = () => {
+        note.textContent = 'Suggesting again replaces your roster edits.'
+        change(brief)
+      }
+      change(form)
+      form.onsubmit = async (event) => {
+        event.preventDefault()
+        if (!active() || form.hidden || form.getAttribute('aria-busy') === 'true') return
+        const message = form.querySelector('[role=status]')
+        const data = {
+          goal: request.goal,
+          context: request.context,
+          minutes: form.elements.minutes.valueAsNumber,
+          turns: form.elements.turns.valueAsNumber,
+          members: rows.map(({ elements: f }, i) => ({
+            seat: draft.members[i].seat,
+            name: f.nickname.value.trim(),
+            role: f.role.value.trim(),
+            tree: f.tree.value || null,
+            provider: f.provider.value,
+          })),
+        }
+        const problem = planProblem(data, ctx(), hosts)
+        if (problem) {
+          message.textContent = problem
+          return
+        }
+        message.textContent = 'Checking folders and applications…'
+        lock(form, true)
+        try {
+          const preview = await call({ action: 'preview', ...data })
+          if (!active() || !form.isConnected) return
+          if (!preview.confirm) throw Error('The plan could not be verified.')
+          message.textContent = ''
+          approve(form, data, preview)
+        } catch (err) {
+          message.textContent = err.message
+        } finally {
+          lock(form, false)
+        }
+      }
+    } catch (err) {
+      note.textContent = err.message
+    } finally {
+      lock(brief, false)
+    }
+  }
+  function approve(form, data, preview) {
+    const page = document.createElement('section')
+    page.className = 'tp-review'
+    page.innerHTML = reviewTeam(data, preview.locations)
+    root.append(page)
+    const trust = page.querySelector('[data-trust]')
+    const start = page.querySelector('[data-start]')
+    const back = page.querySelector('[data-back]')
+    const note = page.querySelector('[role=status]')
+    change(page)
+    back.onclick = () => {
+      page.remove()
+      change(form)
+    }
+    trust.onchange = () => {
+      start.disabled = !trust.checked
+    }
+    start.onclick = async () => {
+      if (!active() || !page.isConnected || !trust.checked || start.disabled || trust.disabled) return
+      start.disabled = trust.disabled = back.disabled = true
+      note.textContent = 'Starting the lead…'
+      try {
+        const result = await call({ action: 'start', confirm: preview.confirm, trusted: true })
+        if (active()) watch(result.team)
+      } catch (error) {
+        note.textContent = error.message + ' Reopen the team view to check its status before trying again.'
+        back.disabled = false
+        start.hidden = true
+      }
+    }
+  }
+}
+
+// Read only while the status sheet is visible. An explicit user operation
+// supersedes any slower status request. Never retry an operation on a timer.
+export function teamUpdates({
+  team,
+  call,
+  active,
+  render,
+  warn,
+  schedule = setTimeout,
+  cancel = clearTimeout,
+}) {
+  const id = team.id
+  let timer,
+    version = 0,
+    busy = false,
+    closed = false
+  const live = () => !closed && active()
+  function clear() {
+    cancel(timer)
+    closed = true
+    version++
+  }
+  function later() {
+    if (live() && !team.finished) timer = schedule(() => run('status'), 2000)
+  }
+  async function run(action) {
+    if (!live() || busy) return
+    if (action !== 'status') {
+      if (
+        (action === 'pause' && team.budget.state !== 'running') ||
+        (action === 'resume' && team.budget.state !== 'paused') ||
+        (action === 'stop' && !['running', 'paused'].includes(team.budget.state)) ||
+        (action === 'dismiss' && !team.finished) ||
+        !['pause', 'resume', 'stop', 'dismiss'].includes(action)
+      )
+        return
+      busy = true
+    }
+    cancel(timer)
+    const request = ++version
+    try {
+      const response = await call(action === 'status' ? { action } : { action, id })
+      if (!live() || request !== version) return
+      if (response.team?.id !== id) {
+        clear()
+        render(null, action)
+        return
+      }
+      team = response.team
+      render(team)
+    } catch (err) {
+      if (live() && request === version) warn(err.message, action)
+    } finally {
+      if (request === version) {
+        busy = false
+        later()
+      }
+    }
+  }
+  render(team)
+  later()
+  return { run, clear }
+}
+
+const setText = (node, value) => {
+  if (node.textContent !== value) node.textContent = value
+}
+export function teamHeading({ budget, members, events }) {
+  if (budget.state !== 'running')
+    return (
+      { paused: 'Team paused', stopped: 'Team stopped', expired: 'Time is up', failed: 'Team interrupted' }[
+        budget.state
+      ] || 'Team status'
+    )
+  if (members.some((m) => m.state === 'waiting')) return 'Waiting for you'
+  if (members.some((m) => m.state === 'starting')) return 'Opening a desk'
+  if (budget.active.turns) return 'Team at work'
+  const last = events.at(-1)
+  if (last?.state === 'answered' && last.from === members[0].name && last.to === 'Office')
+    return 'Lead replied'
+  if (!budget.remaining.turns) return 'Turn limit reached'
+  return 'Team ready'
+}
+function showEvents(root, events) {
+  const rows = root.querySelector('.tp-events')
+  const count = root.querySelector('[data-count]')
+  setText(count, events.length ? 'Team activity · ' + events.length : 'Waiting for the first update')
+  // Keep expanded details and keyboard focus when a new handoff arrives.
+  // Update existing rows in place if their delivery state changes.
+  while (rows.children.length > events.length) rows.lastElementChild.remove()
+  events.forEach(({ from, to, state, text }, i) => {
+    let row = rows.children[i]
+    if (!row) {
+      row = document.createElement('details')
+      row.innerHTML = '<summary><b></b><small></small></summary><p></p>'
+      rows.append(row)
+    }
+    const route = [from, to].filter(Boolean).join(' → ') || 'Office'
+    const body = row.lastElementChild
+    if (body.textContent !== text || row.dataset.route !== route) row.open = false
+    row.dataset.route = route
+    row.dataset.delivery = state
+    setText(row.querySelector('b'), route)
+    setText(row.querySelector('small'), state)
+    setText(body, text)
+  })
+}
+
+function teamStatus({ root, modal, team, active, call, visit }) {
+  root.innerHTML = `<section class="tp-live">
+    <div class="tp-limits">
+      <h2 tabindex="-1" data-state></h2><b data-counts></b><small data-active></small>
+    </div>
+    <small data-advice></small><small role="status"></small><small data-offline></small>
+    <div class="tp-controls">
+      <button class="secondary" data-control="pause">Pause</button><button class="secondary" data-control="resume">Resume</button>
+      <button class="secondary" data-stop>Stop team</button>
+      <button class="secondary" data-control="dismiss">Dismiss team</button>
+    </div>
+    <div class="tp-confirm" hidden>
+      <b>Stop the team?</b>
+      <p>Only these team sessions will close. Save any results first. Changes already made may remain.</p>
+      <div class="tp-controls"><button class="secondary" data-cancel>Cancel</button>
+       <button class="primary" data-control="stop">Stop team</button></div>
+    </div>
+    <details><summary>Goal and context</summary>${briefSummary(team)}</details>
+    <div class="tp-members"></div>
+    <b data-count></b><div class="tp-events"></div>
+  </section>`
+  modal.scrollTop = 0
+  const get = (s) => root.querySelector(s)
+  const buttons = [...root.querySelectorAll('[data-control]')]
+  const note = get('[role=status]')
+  const panel = get('.tp-confirm')
+  const controls = get('.tp-controls')
+  const links = team.members.map((member, i) => {
+    const link = document.createElement('button')
+    const role = assignment(member.role, i, team.members.length)
+    link.innerHTML = `<span class="tp-seat">${esc(member.seat)}</span><span><b>${esc(member.name)} · ${providerName(member.provider)}</b><small>${esc(role)}</small></span><span></span>${icon('chevron-right', 15)}`
+    link.title = role
+    link.onclick = () => {
+      const worker = team.members[i]
+      if (!active() || !worker.id || link.disabled) return
+      modal.close()
+      visit(worker.id)
+    }
+    get('.tp-members').append(link)
+    return link
+  })
+  const stop = get('[data-stop]')
+  const back = get('[data-cancel]')
+  function confirm(show) {
+    panel.hidden = !show
+    controls.hidden = show
+  }
+  stop.onclick = () => {
+    confirm(true)
+    back.focus()
+  }
+  back.onclick = () => {
+    confirm(false)
+    stop.focus()
+  }
+  function render(next, action) {
+    if (!next) {
+      if (action === 'dismiss') return modal.close()
+      root.innerHTML = '<p>This team is no longer active.</p>'
+      return
+    }
+    team = next
+    const { state, remaining, limits, active: work, unconfirmed } = team.budget
+    const running = state === 'running',
+      paused = state === 'paused'
+    const time =
+      remaining.durationMs < 60000
+        ? number(Math.ceil(remaining.durationMs / 1000), 'second')
+        : number(Math.ceil(remaining.durationMs / 60000), 'minute')
+    setText(get('[data-state]'), teamHeading(team))
+    setText(
+      get('[data-counts]'),
+      running || paused
+        ? remaining.turns + ' of ' + number(limits.turns, 'turn') + ' left · ' + time + ' left'
+        : number(limits.turns - remaining.turns, 'turn') + ' used',
+    )
+    setText(
+      get('[data-active]'),
+      number(work.workers, 'session') +
+        ' open · ' +
+        number(work.turns, 'turn') +
+        ' active · ' +
+        number(remaining.launches, 'launch') +
+        ' left',
+    )
+    setText(
+      get('[data-advice]'),
+      unconfirmed
+        ? number(unconfirmed, 'session') + ' still awaiting confirmation of closure.'
+        : paused
+          ? 'New messages are paused. Active work and the clock continue.'
+          : running
+            ? remaining.turns
+              ? 'Visit a desk to read results or answer requests. Switching projects pauses new sends.'
+              : 'No turns left. Save the results at each desk before stopping.'
+            : team.finished
+              ? 'All team sessions have ended.'
+              : 'Waiting for team sessions to close.',
+    )
+    setText(get('[data-offline]'), '')
+    const focused = document.activeElement
+    for (const button of buttons)
+      button.hidden = !{
+        pause: running,
+        resume: paused,
+        dismiss: team.finished,
+        stop: running || paused,
+      }[button.dataset.control]
+    stop.hidden = !running && !paused
+    if (stop.hidden) confirm(false)
+    team.members.forEach((worker, i) => {
+      const button = links[i]
+      button.disabled = !worker.id || worker.state === 'closed' || team.finished
+      const label = worker.state || 'planned'
+      setText(button.children[2], label)
+      button.dataset.member = label
+    })
+    showEvents(root, team.events)
+    if (root.contains(focused) && focused.closest('[hidden]'))
+      get('[data-state]').focus({ preventScroll: true })
+  }
+  const updates = teamUpdates({
+    team,
+    call,
+    active,
+    render,
+    warn(message, action) {
+      setText(action === 'status' ? get('[data-offline]') : note, message)
+    },
+  })
+  for (const button of buttons)
+    button.onclick = async () => {
+      if (!active() || button.disabled || button.closest('[hidden]')) return
+      const action = button.dataset.control
+      note.textContent = ''
+      controls.setAttribute('aria-busy', 'true')
+      for (const el of [...buttons, stop, back]) el.disabled = true
+      await updates.run(action)
+      if (!active() || !controls.isConnected) return
+      for (const el of [...buttons, stop, back]) el.disabled = false
+      controls.setAttribute('aria-busy', 'false')
+      if (document.activeElement === document.body) get('[data-state]').focus({ preventScroll: true })
+    }
+  modal.addEventListener('close', updates.clear, { once: true })
+  get('[data-state]').focus({ preventScroll: true })
+}
+
+export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit }) {
+  return async function open() {
+    if (!context().available) return
+    sheet(
+      'Team planner',
+      '<section id="team-planner" class="chat-setup"><small role="status">Checking team status…</small></section>',
+    )
+    const root = modal.querySelector('#team-planner')
+    const active = () => root.isConnected && modal.open && context().available
+    modal.addEventListener('close', () => root.replaceChildren(), { once: true })
+    const watch = (team) => {
+      if (team) teamStatus({ root, modal, team, active, call, visit })
+      else root.textContent = 'Reopen the team planner to check the current status.'
+    }
+    try {
+      const result = await call({ action: 'status' })
+      if (!active()) return
+      if (result.team) return watch(result.team)
+      teamDraft({ root, ctx: context, active, call, catalog, plan, watch })
+      modal.scrollTop = 0
+    } catch (error) {
+      if (active()) root.textContent = error.message
+    }
+  }
+}

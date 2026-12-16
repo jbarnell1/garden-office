@@ -1,0 +1,230 @@
+/* Keep the standard conversation sheet's spacing and controls. */
+#sheet:has(#team-planner) {
+  width: min(540px, 94vw);
+  max-height: min(90dvh, 900px);
+  scrollbar-color: #b5c0b5 transparent;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+#team-planner
+  :is(.tp-review, .tp-live, .tp-members, .tp-events, .tp-brief, .tp-location, .tp-confirm, .tp-limits) {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+#team-planner
+  :is(.tp-heading, .tp-controls, .tp-budget, .tp-person summary, .tp-members button, .tp-events summary) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+#team-planner :is(.tp-heading, h2) {
+  color: var(--green);
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+#team-planner details {
+  margin: 0;
+}
+#team-planner h2:focus {
+  outline: none;
+}
+#team-planner :is(summary, textarea):focus-visible {
+  outline: 3px solid #6fa885;
+  outline-offset: 2px;
+}
+#team-planner :is(.tp-controls, .tp-budget) > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+#team-planner .tp-controls button {
+  min-height: 42px;
+  height: auto;
+}
+#team-planner :is([data-control='stop'], [data-stop]) {
+  background: #f8ebe2;
+  color: #8c442d;
+}
+#team-planner .tp-controls [data-back] {
+  flex: 0.65;
+}
+#contents #team-planner :is(textarea, select, input:not([type='checkbox'])) {
+  display: block;
+  margin: 0;
+  font-weight: 400;
+  color: var(--ink);
+}
+#team-planner
+  :is(.tp-person, .tp-location, .tp-brief, .tp-limits, .tp-confirm, .tp-members button, .tp-caution) {
+  background: #f5f4ec;
+  border-radius: 15px;
+  padding: 12px 14px;
+}
+#team-planner :is(.tp-heading, .tp-limits) {
+  border-radius: 15px;
+  background: linear-gradient(110deg, #e8f2e4, #f8f5e9);
+  padding: 13px 15px;
+}
+#team-planner :is(.tp-caution, .tp-confirm) {
+  background: #fcf0df;
+  color: #754421;
+}
+#team-planner .tp-seat {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #355b45;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  background: #e2ebdd;
+  font-weight: 650;
+  font-size: 13px;
+}
+#team-planner .tp-person:last-of-type:not(:first-of-type) .tp-seat,
+#team-planner .tp-members button:last-child:not(:first-child) .tp-seat {
+  color: #505378;
+  background: #e5e6f3;
+}
+#team-planner :is(.tp-members, .tp-roster) {
+  gap: 8px;
+}
+#team-planner :is(.tp-person summary, .tp-members button) {
+  margin: 0;
+  text-align: left;
+  color: var(--ink);
+  font-size: 14px;
+  justify-content: flex-start;
+  min-height: 40px;
+}
+#team-planner .tp-person summary::-webkit-details-marker {
+  display: none;
+}
+#team-planner .tp-person[open] svg {
+  transform: rotate(180deg);
+}
+#team-planner :is(.tp-person summary, .tp-members button) span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+#team-planner .tp-person:not([open]) small,
+#team-planner .tp-members button small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#team-planner fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 0;
+  margin: 10px 0 0;
+  padding: 0;
+  min-width: 0;
+  gap: 10px;
+}
+#team-planner legend {
+  font-size: 13px;
+  color: #526655;
+  padding: 0 0 9px;
+}
+#team-planner fieldset label:nth-last-child(-n + 2) {
+  grid-column: 1/-1;
+}
+#team-planner :is(.tp-live, .tp-review, .tp-location, .tp-brief) {
+  font-size: 14px;
+  line-height: 1.5;
+}
+#team-planner :is(.tp-brief, .tp-location, .tp-limits) {
+  gap: 5px;
+}
+#team-planner :is(.tp-brief p, .tp-events p, code) {
+  color: var(--ink);
+  white-space: pre-wrap;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+#team-planner .tp-location code {
+  font:
+    13px/1.45 ui-monospace,
+    Consolas,
+    monospace;
+  color: #304b37;
+}
+#team-planner .tp-members button:disabled {
+  opacity: 1;
+  background: #f6f5ef;
+  color: #556458;
+}
+#team-planner .tp-members button:disabled svg {
+  visibility: hidden;
+}
+#team-planner .tp-members button:not(:disabled) {
+  background: #eaf2e4;
+}
+#team-planner .tp-members button:not(:disabled):hover {
+  background: #ddebd6;
+}
+#team-planner .tp-members button:is([data-member='waiting'], [data-member='error']):not(:disabled) {
+  background: #fcf0df;
+}
+#team-planner .tp-members button span:nth-child(3) {
+  font-size: 12px;
+  text-transform: capitalize;
+}
+#team-planner .tp-events {
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+#team-planner .tp-events summary {
+  justify-content: space-between;
+  min-height: 40px;
+}
+#team-planner .tp-events summary::before {
+  content: '+';
+  font-size: 16px;
+}
+#team-planner .tp-events details[open] summary::before {
+  content: '−';
+}
+#team-planner .tp-events summary b {
+  flex: 1;
+  font-weight: 550;
+}
+#team-planner .tp-events details {
+  border-bottom: 1px solid var(--line);
+}
+#team-planner .tp-events p {
+  padding-bottom: 12px;
+}
+#team-planner :is([data-offline], [data-delivery='failed'] small, [data-delivery='blocked'] small) {
+  color: #98472c;
+}
+#team-planner [data-offline]:empty {
+  display: none;
+}
+@media (max-width: 520px) {
+  #sheet:has(#team-planner) {
+    padding: 18px 14px;
+    max-height: 94dvh;
+  }
+  #contents #team-planner :is(input, textarea, select) {
+    font-size: 16px;
+  }
+  #team-planner :is(.tp-person, .tp-limits, .tp-location, .tp-members button) {
+    padding: 10px;
+  }
+  #team-planner :is(.tp-person summary, .tp-members button) {
+    gap: 6px;
+  }
+}
+@media (max-width: 420px) {
+  #team-planner fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

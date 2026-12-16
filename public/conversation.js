@@ -83,6 +83,7 @@ function layout(uploads, newConversation, switchConversation, profile) {
   </div>
   <div class="cv-context">
     <small>${icon('folder', 14)}<span></span></small>
+    <button type="button" data-chat="team" hidden aria-label="View team plan" title="View team plan">Team</button>
     ${switchConversation ? `<button type="button" data-chat="switch" aria-label="Switch conversation" aria-haspopup="dialog" title="Switch to another agent">${icon('users-round', 15)} Switch agent ${icon('chevron-down', 12)}</button>` : ''}
   </div>
   <div class="cv-body">
@@ -139,6 +140,7 @@ export function conversationPanel({
   handoff,
   newConversation,
   switchConversation,
+  team,
   profile,
 }) {
   let view
@@ -495,6 +497,8 @@ export function conversationPanel({
     button('back').onclick = () => closePanel(v)
     v.skip.onclick = () => focusEntry(v)
     if (newConversation) button('new').onclick = () => navigate(v, newConversation)
+    v.team = button('team')
+    if (team) v.team.onclick = () => navigate(v, team)
     if (switchConversation) button('switch').onclick = () => navigate(v, switchConversation)
     if (profile) v.profile.onclick = () => navigate(v, profile)
     button('clear-error').onclick = () => issue(record, '')
@@ -581,7 +585,8 @@ export function conversationPanel({
     set(view.folder, label)
     view.folder.title = label
     view.folder.parentElement.hidden = !label
-    view.context.hidden = !label && !switchConversation
+    view.team.hidden = !(team && session.team)
+    view.context.hidden = !label && !switchConversation && view.team.hidden
     set(view.state, states[session.state] || 'Connecting')
     update(first)
   }

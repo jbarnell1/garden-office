@@ -1,3 +1,4 @@
+import { teamPlanner } from './team-planner.js'
 import { conversationName } from './roster.js'
 import { request } from './api.js'
 import { conversationPanel } from './conversation.js'
@@ -5,6 +6,7 @@ import { conversationChooser, providerName } from './desk-choice.js'
 import { esc } from './studio-ui.js'
 
 const errors = {
+  limited: 'Check the team plan. This assignment is paused, busy or out of turns.',
   changed: 'This conversation or folder changed. Review the current desk before trying again.',
   busy: 'This worker or desk is already busy. Check its current status.',
   resumeFailed:
@@ -15,8 +17,11 @@ const errors = {
   invalid: 'Check the desk name, model, message or attachment.',
   offline: 'Lost contact with this project. No message will be retried.',
 }
-export async function conversationRequest(body, signal) {
-  const route = body.action === 'attach' ? 'attachment' : 'conversations'
+export async function conversationRequest(
+  body,
+  signal,
+  route = body.action === 'attach' ? 'attachment' : 'conversations',
+) {
   let result
   try {
     const response = await request('api/' + route, {
@@ -79,7 +84,7 @@ function base64(file) {
   })
 }
 
-export function deskChat({ root, modal, sheet, context, changed, focus, done, background, profile }) {
+export function deskChat({ root, modal, sheet, context, changed, focus, done, background, profile, plan }) {
   let rows = [],
     selected,
     detail,
@@ -112,7 +117,30 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
     focus(id)
     refresh()
   }
-  const chooser = conversationChooser({ sheet, modal, context: ctx, call, visit, background, opened: visit })
+  const team = teamPlanner({
+    sheet,
+    modal,
+    context: ctx,
+    plan,
+    visit,
+    catalog: () => call({ action: 'catalog' }),
+    async call(body) {
+      if (!ctx().available) throw Error(errors.offline)
+      const result = await conversationRequest(body, undefined, 'team')
+      if (body.action !== 'status' && body.action !== 'preview') refresh()
+      return result
+    },
+  })
+  const chooser = conversationChooser({
+    sheet,
+    modal,
+    context: ctx,
+    call,
+    visit,
+    background,
+    opened: visit,
+    team,
+  })
   function hide() {
     if (!selected) return
     detail = selected = undefined
@@ -196,6 +224,7 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
     root,
     send,
     profile,
+    team,
     newConversation: (id) => chooser.launch({ from: lookup(id) }),
     switchConversation: (id) => chooser.list(lookup(id)),
     interrupt: (id, turn) => perform({ action: 'interrupt', id, turn }),
@@ -314,6 +343,7 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
     get count() {
       return rows.filter((r) => r.state !== 'closed').length
     },
+    team,
     launch: chooser.launch,
     list: chooser.list,
     merge: (history, trees) => applyPresence(history, rows, trees),
@@ -324,6 +354,7 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
         if (!p.worker?.startsWith('chat:')) p.name = row.name
         p.invited = true
         p.invitedDesk = row.seat
+        if (row.receipts?.length) p.receipts = row.receipts
         p.type =
           { idle: 'idle', waiting: 'waiting', error: 'error' }[row.state] ??
           (p.type === 'stale' ? 'working' : p.type)

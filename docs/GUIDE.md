@@ -302,6 +302,10 @@ Garden Office checks the local feed about every 2.4 seconds while visible. **His
 
 Observation is the default. [New conversation](CONVERSATIONS.md) lets you respond to provider requests inside the office. [Background invitations](INVITE.md) offer a separate Claude Code workflow. For background or externally started sessions, use the original host for approvals. GitHub and Teams rooms can reflect recognized tool categories. There is no shared coworker presence or remote access.
 
+## Run an assignment
+
+Use **Conversations → Team planner** or press **P** in a trusted local project. Describe the goal, review the suggested people and choose each one's provider and worktree. Set a time and turn budget before approving the brief. Automatic handoffs can share work between providers. [Read the limits and controls](TEAMS.md).
+
 ## How the planner chooses a team
 
 Use **Layout → Suggest team** in a local project to inspect up to 120 recent non-merge commits in that directory. The planner counts categories of changed paths and how often each changes independently. It suggests a lead, a reviewer when supported by the history, and specialists for recurring independent work. Auto falls back to a generalist for sparse data. Refresh by reopening the planner.

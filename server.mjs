@@ -18,6 +18,7 @@ import { projectOptions } from './lib/launch.mjs'
 import { codexReader } from './lib/codex.mjs'
 import { readClaude } from './lib/claude.mjs'
 import { createDrive } from './lib/drive.mjs'
+import { teams } from './lib/team.mjs'
 import { projectVisit } from './lib/project-visit.mjs'
 import { conversations } from './lib/conversations.mjs'
 import { readPull } from './lib/github.mjs'
@@ -89,6 +90,7 @@ export async function startServer({
   const drive = explicit && !rehearsal ? createDrive(connections) : undefined
   const chats =
     drive && conversations(connections, local.id, { binary: codex?.binary, ...conversationAdapters })
+  const team = chats && teams(chats)
   const terminals = terminalReturns(async () => {
     if (rehearsal) return []
     const { events, worktrees } = await readActivity(connections, { targets: true })
@@ -174,7 +176,7 @@ export async function startServer({
         if (!['0', '1'].includes(enable)) return send(400, 'Choose a preference')
         return json(await memory.setEnabled(enable === '1'))
       }
-      if (['api/drive', 'api/conversations', 'api/attachment'].includes(file)) {
+      if (['api/drive', 'api/conversations', 'api/attachment', 'api/team'].includes(file)) {
         if (!drive || !allows(file.slice(4)) || query !== undefined) return send(403, 'Denied')
         const upload = file === 'api/attachment'
         const body = await jsonBody(req, upload ? 4200000 : file === 'api/drive' ? 16384 : 100000)
@@ -185,7 +187,8 @@ export async function startServer({
         res.once('close', cancel)
         try {
           const signal = epoch ? AbortSignal.any([epoch, job.signal]) : job.signal
-          const response = await (file === 'api/drive' ? drive : chats).request(body, signal)
+          const handler = file === 'api/drive' ? drive : file === 'api/team' ? team : chats
+          const response = await handler.request(body, signal)
           if (!res.destroyed) return json(response)
           return
         } finally {
@@ -390,7 +393,12 @@ export async function startServer({
   await new Promise((ok, fail) => server.once('error', fail).listen(port, '127.0.0.1', ok))
   return {
     url: 'http://127.0.0.1:' + server.address().port + prefix,
-    ...(visit && { setResting: visit.setResting }),
+    ...(visit && {
+      setResting: (on) => {
+        if (on) team.suspend()
+        return visit.setResting(on)
+      },
+    }),
     ...(reader &&
       native && { resolveChat: (...args) => (visit?.signal.aborted ? undefined : reader.link(...args)) }),
     ...(native && {
@@ -400,6 +408,7 @@ export async function startServer({
       saveGlass: (on) => prefs.save(on, 'glass'),
     }),
     close: async () => {
+      team?.close()
       visit?.setResting(true)
       drive?.close()
       reader?.close()

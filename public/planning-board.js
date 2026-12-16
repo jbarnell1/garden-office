@@ -20,11 +20,23 @@ export function checkInChoices(office, owned) {
   return targets.sort((a, b) => Number(b.lead) - Number(a.lead) || a.number - b.number)
 }
 
-export function planningBoard({ sheet, office, local, hosted, git, trees, controls, available, layout }) {
+export function planningBoard({
+  sheet,
+  office,
+  local,
+  hosted,
+  git,
+  trees,
+  controls,
+  available,
+  layout,
+  team,
+}) {
   const targets = available ? checkInChoices(office, controls.client.get) : []
   sheet(
     'Planning board',
     `<section id="planning-board" class="drive-sheet">
+  ${available && team ? '<button class="primary" data-team>Team planner</button>' : ''}
   ${git ? `<b>${hosted ? 'Example · ' : ''}Remote movement</b><div data-tracking role="status">Checking local tracking refs…</div><small>Counts reflect local Git data. A fetch timestamp applies to the checkout, not necessarily this branch.</small>` : ''}
   ${
     targets.length
@@ -35,11 +47,12 @@ export function planningBoard({ sheet, office, local, hosted, git, trees, contro
         : ''
   }
   ${local ? secondary('updates', 'Desk notes', 'messages-square') : ''}
-  <button class="secondary" data-layout>${local ? 'Plan the team' : 'Explore the layout'}</button>
+  <button class="secondary" data-layout>${local ? 'Plan the layout' : 'Explore the layout'}</button>
  </section>`,
   )
   const root = document.getElementById('planning-board')
   root.querySelector('[data-layout]').onclick = layout
+  if (available && team) root.querySelector('[data-team]').onclick = team
   const form = root.querySelector('form')
   if (form)
     form.onsubmit = (e) => {
