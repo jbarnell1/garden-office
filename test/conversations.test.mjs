@@ -103,6 +103,7 @@ async function fixture(t) {
       app = create()
     },
     recheck: () => app.recheck(),
+    suspend: () => app.suspend(),
   }
 }
 
@@ -400,4 +401,65 @@ test('seats overflow to the next floor and presence respects the connected check
   assert.equal(event.request, 'permission')
   assert.equal(event.session, 'chat')
   assert.deepEqual(applyPresence([], [{ ...row, tree: 'missing' }], []), [])
+})
+
+test('switching projects during an interrupt never promotes the partial reply', async (t) => {
+  const { start, hosts, request, send, status, suspend } = await fixture(t)
+  const { id } = await start({ provider: 'copilot' })
+  const host = hosts[0]
+  host.interrupt = async () => {}
+  await send(id)
+  host.emit({ type: 'text', text: 'Partial reply' })
+  const { turn } = await status(id)
+  assert.equal((await request('interrupt', { id, turn })).status, 'ok')
+  suspend()
+  host.emit({ type: 'done' })
+  assert.equal((await status(id)).hasReply, undefined)
+  await send(id)
+  host.emit({ type: 'text', text: 'Complete reply' })
+  host.emit({ type: 'done' })
+  const before = await status(id)
+  assert.ok(before.hasReply)
+  suspend()
+  const after = await status(id)
+  assert.notEqual(before.turn, after.turn)
+  assert.ok(after.hasReply)
+})
+
+test('repeated project switches keep long simultaneous conversations bounded and distinct', async (t) => {
+  const { start, hosts, request, send, status, suspend } = await fixture(t)
+  const desks = []
+  for (const provider of ['claude', 'codex', 'copilot']) {
+    const { id } = await start({ provider, seat: desks.length + 1 })
+    desks.push(id)
+  }
+  for (let n = 0; n < 105; n++) {
+    await Promise.all(
+      desks.map(async (id) => {
+        assert.equal((await send(id, 'Round ' + n)).status, 'ok')
+      }),
+    )
+    const before = (await request('status')).rows
+    assert.ok(before.every((row) => row.state === 'working' && !row.hasReply))
+    for (const host of hosts) {
+      host.emit({ type: 'text', text: 'Private answer ' + n + ' from ' + host.provider })
+      host.emit({ type: 'text', text: '.'.repeat(host === hosts[0] ? 3500 : 100) })
+    }
+    if (n % 3 === 0) suspend()
+    for (const host of hosts) host.emit({ type: 'done' })
+    if (n % 5 === 0) suspend()
+    const { rows } = await request('status')
+    assert.equal(rows.length, 3)
+    assert.doesNotMatch(JSON.stringify(rows), /Private answer|Round /)
+    assert.ok(rows.every((row) => row.state === 'idle' && row.hasReply))
+    assert.equal(new Set(rows.map((row) => row.session)).size, 3)
+  }
+  for (const id of desks) {
+    const { messages, provider } = await status(id)
+    assert.ok(messages.length <= 181)
+    assert.match(messages[0].text, /most recent part/)
+    assert.ok(messages.slice(1).reduce((count, m) => count + m.text.length, 0) <= 256 * 1024)
+    assert.ok(messages.at(-1).text.startsWith('Private answer 104 from ' + provider))
+    assert.ok(messages.filter((m) => m.type === 'text').every((m) => m.text.includes('from ' + provider)))
+  }
 })

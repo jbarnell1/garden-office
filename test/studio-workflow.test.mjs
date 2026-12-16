@@ -259,6 +259,10 @@ test('standup links only the same finished reply, without copying the conversati
   }
   const cards = liveStandup([source], [], [row])
   assert.doesNotMatch(JSON.stringify(cards), /Private/)
+  assert.equal(cards[0].text, source.text)
+  const [idle] = liveStandup([{ ...source, idle: true }], [], [{ ...row, at: now }])
+  assert.match(idle.text, /reply at my desk/)
+  assert.equal(idle.at, now)
   assert.ok(sameReply(cards[0].reply, row))
   for (const change of [
     { state: 'working' },

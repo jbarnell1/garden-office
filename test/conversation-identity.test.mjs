@@ -250,7 +250,7 @@ test('only a finished text reply from this visit is eligible for standup', () =>
     chat.turn = outcome
     chat.state = 'working'
     chat.messages = [{ type: 'user', text: 'Hello' }]
-    if (outcome === 'interrupted') chat.interruptedTurn = chat.turn
+    chat.interrupted = outcome === 'interrupted'
     if (outcome !== 'empty') hostEvent(chat, { type: 'text', text: 'Private' })
     assert.equal(overview(chat).hasReply, undefined)
     hostEvent(chat, {

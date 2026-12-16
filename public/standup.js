@@ -36,7 +36,11 @@ export function liveStandup(rows, waiting, replies = []) {
       if (!reply) first.push(row)
       else {
         const { id, session, turn } = reply
-        first.push({ ...row, reply: { id, session, turn } })
+        first.push({
+          ...row,
+          ...(row.idle && { text: 'I’ve left a reply at my desk.', at: reply.at }),
+          reply: { id, session, turn },
+        })
       }
     }
   }

@@ -460,6 +460,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
     summary(get('.cr-revision'), snapshot)
     changes.hidden = !valid
     follow.hidden = !field.value && (!current || !send)
+    status.classList.toggle('cr-clear', state === 'empty')
     status.textContent = valid ? '' : statuses[state]
     if (!valid) return
     if (phases.some((p) => normalize(current[p]) !== current[p].replaceAll('\r\n', '\n')))
@@ -476,6 +477,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
     if (!active() || busy) return
     busy = true
     compose()
+    status.classList.remove('cr-clear')
     status.textContent = 'Reading tracked edits…'
     commit.textContent = worktree.textContent = ''
     outcome.textContent = ''
@@ -538,6 +540,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
       commit.textContent = worktree.textContent = ''
       changes.hidden = true
       patch.replaceChildren()
+      status.classList.remove('cr-clear')
       status.textContent = 'Refresh to review the current revision.'
       outcome.textContent =
         (err?.message || 'Submission was not confirmed.') + ' Refresh before trying again.'

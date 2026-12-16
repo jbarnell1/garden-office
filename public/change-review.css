@@ -34,6 +34,9 @@
   background: linear-gradient(110deg, #e9f0e5, #f7f4e8);
   font-size: 14px;
 }
+#review-desk .cr-clear {
+  color: var(--green);
+}
 #review-desk .cr-revision code {
   word-break: break-all;
 }
