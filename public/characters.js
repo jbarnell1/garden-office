@@ -936,7 +936,11 @@ function makeLimb(root, p, arm, theo) {
     pole.copy(bend).addScaledVector(axis, -bend.dot(axis)).normalize()
     normal.crossVectors(axis, pole).normalize()
     const lower = b + (arm ? 0 : 0.034 * sit)
-    const along = min(length * 0.985, (a * a - lower * lower + length * length) / (2 * length))
+    // Near full extension a tiny change in ankle height would otherwise
+    // snap the knee straight in one frame. Ease the final centimetre.
+    const slack = a + lower - length
+    const reach = !arm && slack < 0.012 ? a + lower - 0.012 * exp(slack / 0.012 - 1) : length
+    const along = min(reach * 0.985, (a * a - lower * lower + reach * reach) / (2 * reach))
     joint
       .copy(start)
       .addScaledVector(axis, along)
@@ -1294,6 +1298,7 @@ export function createPerson(look = 0) {
     feet,
     drive = 0,
     sit = 0,
+    transfer,
     talk = 0,
     listen = 0,
     type = 0,
@@ -1317,26 +1322,31 @@ export function createPerson(look = 0) {
     const t = time * (p.name === 'Ben' ? 0.88 : p.name === 'Iris' ? 1.09 : 1) + index * 1.76,
       breath = sin(2.08 * t)
     const phase = ((stride % TAU) + TAU) % TAU
-    const across = sin(phase - 0.09) * walk,
-      swing = cos(phase - 0.12) * walk
-    const load = cos(2 * phase - 0.46)
+    const across = sin(phase - 0.04) * walk,
+      swing = cos(phase + 0.07) * walk
+    const load = cos(2 * phase - 0.36)
     const collect = coffee * (1 - (brew?.lift ?? 1))
     const lean = 0.116 * walk + 0.088 * drive + 0.012 * walk * load + 0.125 * collect + 0.052 * glance
     const crouch = 4 * sit * (1 - sit)
+    const fold = transfer?.fold ?? crouch * 0.55
     const rest = clamp(stretch) * (1 - walk) * (1 - wave) * (1 - coffee)
     const read = clamp(reading) * (1 - coffee)
     const sip = brew?.sip ?? coffee * ease((sin(t * 1.69 - 0.65) + 0.45) * 0.85)
     pelvis.position.set(
-      0.027 * across + 0.016 * drive,
-      blend(0.912 - walk * (0.016 + 0.017 * load) - 0.009 * drive, 0.565, sit),
-      0.058 * crouch - 0.02 * sit + 0.025 * walk + 0.021 * drive,
+      0.038 * across + 0.016 * drive,
+      blend(0.912 - walk * (0.012 + 0.012 * load) - 0.009 * drive, 0.565, sit),
+      0.053 * fold - 0.02 * sit + 0.017 * walk + 0.021 * drive,
     )
-    pelvis.rotation.set(0, -0.111 * swing, 0.033 * across)
+    pelvis.rotation.set(0.083 * fold, -0.119 * swing, 0.044 * across)
     chest.position.y = 0.0025 * breath
     chest.rotation.set(
-      0.02 + lean + 0.085 * sit + 0.064 * type + 0.25 * crouch + 0.031 * listen - 0.14 * rest,
-      0.232 * swing + 0.19 * look + 0.046 * sin(3 * t) * talk + 0.51 * (brew?.lift ?? 0),
-      -0.053 * across + 0.014 * sin(1.7 * t) + 0.063 * rest * sin(t * 1.53),
+      0.02 + lean + 0.085 * sit + 0.064 * type + 0.37 * fold + 0.031 * listen - 0.14 * rest,
+      0.119 * swing +
+        0.122 * walk * cos(phase - 0.12) +
+        0.19 * look +
+        0.046 * sin(3 * t) * talk +
+        0.51 * (brew?.lift ?? 0),
+      -0.079 * across + 0.014 * sin(1.7 * t) + 0.063 * rest * sin(t * 1.53),
     )
     drape(sit, crouch, walk)
     head.rotation.set(
@@ -1347,7 +1357,7 @@ export function createPerson(look = 0) {
         incline +
         0.03 * breath -
         0.05 * type -
-        0.115 * crouch -
+        0.29 * fold -
         0.025 * sit +
         0.116 * listen * sin(5 * t) +
         0.044 * talk * sin(4 * t) -
@@ -1357,7 +1367,7 @@ export function createPerson(look = 0) {
         0.31 * collect +
         max(0.65 * glance, read * (0.72 + 0.027 * sin(t * 1.84))),
       look * 0.81 -
-        0.114 * swing +
+        0.106 * walk * cos(phase - 0.22) +
         0.044 * sin(1.23 * t) +
         read * 0.048 * sin(t * 2.24) +
         0.15 * (brew?.lift ?? 0),
@@ -1403,6 +1413,16 @@ export function createPerson(look = 0) {
           0.128 * crouch,
       )
       shoe.rotation.set(pitchFoot, step.yaw * weight + s * (0.085 * (1 - walk) + 0.105 * sit), 0, 'YXZ')
+      if (transfer && transfer.phase < 1) {
+        // Set one foot and then the other before the hips leave the seat.
+        // Subtract the chair's displacement in world space, including when
+        // the playhead is reversed to return to the desk.
+        const set = ease((transfer.phase - (s > 0 ? 0.065 : 0.01)) / 0.3)
+        foot.z = 0.03 * s + transfer.setback + (1 - set) * (0.421 + s * 0.022)
+        foot.x = s * (0.098 + 0.026 * (1 - set))
+        foot.y += 0.024 * sin(Math.PI * set)
+        shoe.rotation.y = s * (0.085 + 0.105 * (1 - set))
+      }
       hip
         .set(0.091 * s, 0, 0)
         .applyQuaternion(pelvis.quaternion)
@@ -1416,13 +1436,16 @@ export function createPerson(look = 0) {
         .applyQuaternion(pelvis.quaternion)
         .add(pelvis.position)
       const wrist = hand.position
-      const pendulum = -s * cos(phase - 0.17) * walk
+      // The shoulder leads the hand. The elbow folds a little more on
+      // the forward swing and opens as the arm passes behind the hip.
+      const pendulum = -s * cos(phase - 0.27) * walk
+      const carry = max(0, pendulum)
       wrist.set(
-        s * (0.236 + 0.011 * walk),
-        shoulder.y - 0.538 + 0.065 * pendulum ** 2 + 0.018 * pendulum,
-        blend(0.082, shoulder.z + 0.049, walk) + 0.213 * pendulum,
+        s * (0.236 + 0.012 * walk - 0.033 * carry) + 0.031 * across,
+        shoulder.y - 0.538 + 0.038 * pendulum ** 2 + 0.076 * carry ** 2,
+        blend(0.082, shoulder.z + 0.052, walk) + 0.219 * pendulum,
       )
-      let pitch = 1.3 - 0.29 * pendulum,
+      let pitch = 1.3 + 0.33 * s * cos(phase - 0.43) * walk,
         yaw = -0.053 * s,
         roll = -1.28 * s
       // Blend wrist targets before solving the elbow, to keep gestures continuous.
@@ -1436,6 +1459,7 @@ export function createPerson(look = 0) {
       // Hands clear the outer thighs until the knees are safely below the lap.
       wrist.x += s * 0.114 * crouch
       wrist.y += 0.132 * crouch
+      wrist.z += 0.105 * fold
       pitch -= 0.36 * crouch
       yaw += 0.15 * s * crouch
       const tap = sin(t * 9.4 + s * 1.4 + 0.42 * sin(t * 3.2))

@@ -1,6 +1,19 @@
 import * as T from './three.js'
 import { RoundedBoxGeometry, mergeGeometries } from './merge.js'
 
+// Paint the rings of a turned profile so thin stripes stay flush with
+// the surface at grazing angles. Radius and height in millimetres.
+export function turn(profile, segments = 40) {
+  const points = profile.map(([r, h]) => new T.Vector2(r / 1000, h / 1000))
+  const shape = new T.LatheGeometry(points, segments)
+  const colours = profile.map(([, , colour]) => new T.Color(colour))
+  const count = shape.attributes.position.count
+  const rgb = new Float32Array(count * 3)
+  for (let i = 0; i < count; i++) colours[i % points.length].toArray(rgb, 3 * i)
+  shape.setAttribute('color', new T.BufferAttribute(rgb, 3))
+  return shape
+}
+
 // Bake the static parts of a prop or an articulated joint into one draw.
 const v = (...p) => new T.Vector3(...p)
 export function atelierKit() {

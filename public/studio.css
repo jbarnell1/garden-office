@@ -1210,9 +1210,33 @@ summary {
     width: 29px;
   }
 }
-@media (max-width: 800px) {
-  #clips [data-clip='lift'] {
+@media (max-width: 800px), (max-height: 940px) {
+  #clips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  #clips .clip:last-child:nth-child(odd) {
     grid-column: 1 / -1;
+  }
+}
+@media (min-width: 801px) and (max-height: 940px) {
+  #clips .clip {
+    margin: 0;
+    padding: 3px;
+    gap: 6px;
+    min-height: 40px;
+  }
+  #clips .clip > svg {
+    display: none;
+  }
+  #clips .clip > span {
+    width: 26px;
+    height: 26px;
+  }
+  #clips .clip b {
+    font-size: 13px;
+    white-space: normal;
   }
 }
 main[data-setting='hillside'] .hint {

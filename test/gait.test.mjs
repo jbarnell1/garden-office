@@ -13,6 +13,27 @@ function apply(actor, pose) {
   actor.root.updateMatrixWorld(true)
 }
 
+test('the feet plant and the head comes forward before the hips leave the chair', () => {
+  const actor = createPerson(0)
+  const story = sequence(floorPlan(), 'visit')
+  const sample = (time) => {
+    const frame = story.sample(time).actors[0]
+    actor.root.position.set(frame.position[0], 0, frame.position[1])
+    actor.root.rotation.y = frame.yaw
+    apply(actor, frame)
+    return pair(actor, 'Shoe').map(world)
+  }
+  const planted = sample(1.23)
+  const head = world(actor.root.getObjectByName('Head'))
+  assert.ok(head.z > Math.max(...planted.map((p) => p.z)))
+  assert.ok(world(actor.root.getObjectByName('Pelvis')).y < 0.566)
+  for (let i = 0; i <= 46; i++) {
+    sample(1.25 + i / 60).forEach((foot, j) => {
+      assert.ok(foot.distanceTo(planted[j]) < 0.001)
+    })
+  }
+})
+
 test('weight moves ahead of the planted feet before the first step', () => {
   const actor = createPerson(0)
   const story = sequence(floorPlan(), 'visit')

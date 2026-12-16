@@ -1,6 +1,7 @@
 import { createStereo, updateStereo, stereoView } from './stereo.js'
 import { recordSpots } from './stereo-picking.js'
 import { roomPicker } from './room-picking.js'
+import { catCamera } from './cat-camera.js'
 import { liftLayers, ridePose } from './ride.js'
 import { sunlight } from './climate.js'
 import { daylight } from './core.js'
@@ -233,6 +234,7 @@ function shadowMap() {
 }
 function dispose(root) {
   root?.traverse((obj) => {
+    obj.skeleton?.dispose()
     obj.geometry?.dispose()
     if (obj.material) {
       if (!obj.material.map?.userData.shared) obj.material.map?.dispose()
@@ -354,6 +356,7 @@ export function createStudio(canvas) {
   let width, height
   let aim = [0, 0],
     zoom = 1,
+    dolly = 0,
     az = 0.495,
     el = 0.285
   let desiredZoom = 1,
@@ -439,7 +442,7 @@ export function createStudio(canvas) {
     const nook = readingNook(plan)
     roomGroup.add(nook.root)
     shade(roomGroup, ...plan.nook, 3.28, 1.73, 0.6)
-    shade(nook.root, 0.36, 0.155, 0.72, 0.48, 0.36, 0.479)
+    nook.shadeWith(shade, catchCloud)
     plan.desks.forEach(([x, z]) => {
       shade(roomGroup, x, z, 2.65, 1.61, 0.25)
       for (const k of [-1, 1])
@@ -643,9 +646,9 @@ export function createStudio(canvas) {
     // Land on the exact target once the remaining movement is subpixel.
     // A still view can then stop scheduling frames, even on slow displays.
     const approach = (from, to) => (Math.abs(from - to) < 0.0001 || f === 1 ? to : mix(from, to, f))
-    const listening = framing?.listening
-    const goalAz = listening ? framing.detail.az : mix(desiredAz, 0.88, reading)
-    const goalEl = listening ? framing.detail.el : mix(desiredEl, 0.76, reading)
+    const locked = framing?.locked
+    const goalAz = locked ? framing.detail.az : mix(desiredAz, 0.88, reading)
+    const goalEl = locked ? framing.detail.el : mix(desiredEl, 0.76, reading)
     az = approach(az, goalAz)
     el = approach(el, goalEl)
     const v = Math.sin(az),
@@ -669,27 +672,32 @@ export function createStudio(canvas) {
     const close = span / Math.max(1.36, 1.6 / lens.aspect)
     const detail = framing?.detail
     const goalZoom = detail
-      ? (span * (listening ? 1 : decorScale)) / Math.max(detail.halfHeight, detail.halfWidth / lens.aspect)
+      ? (span * (locked ? 1 : decorScale)) / Math.max(detail.halfHeight, detail.halfWidth / lens.aspect)
       : reading
         ? close ** reading
         : (framing?.zoom ?? desiredZoom)
     // For a tabletop detail ease the width of the view along with its
     // centre. Linear zoom would magnify a desk before the pan reached it.
-    zoom = listening || zoom > 4.25 ? 1 / approach(1 / zoom, 1 / goalZoom) : approach(zoom, goalZoom)
+    zoom = locked || zoom > 4.25 ? 1 / approach(1 / zoom, 1 / goalZoom) : approach(zoom, goalZoom)
     if (Math.abs(zoom - goalZoom) < 1e-7) zoom = goalZoom
     const half = span / zoom
     if (framing) offset.copy(framing.at)
     else if (focus) offset.set(focus.position[0], 1.05 - 0.16 * focus.sit, focus.position[1])
     else offset.set(extension / 2, centre, 0)
-    if (!listening) {
+    if (!locked) {
       offset.addScaledVector(new T.Vector3(u, 0, -v), aim[0] * half)
       offset.addScaledVector(new T.Vector3(-v * sn, cs, -u * sn), aim[1] * half)
     }
     if (f === 1 || target.distanceToSquared(offset) < 1e-7) target.copy(offset)
     else target.lerp(offset, f)
-    aimLens(camera, lens, target, zoom)
+    // Move the lens into the aisle for the cat's eye view. Preserve the
+    // size of the focal plane instead of looking through a nearer chair.
+    const closeUp = framing?.closeUp ? 1 : 0
+    dolly = approach(dolly, closeUp)
+    const distance = mix(lens.distance, Math.min(lens.distance, Math.max(0.94, half * 1.8)), dolly)
+    aimLens(camera, { ...lens, distance }, target, (zoom * distance) / lens.distance)
     first = false
-    return az !== goalAz || el !== goalEl || zoom !== goalZoom || !target.equals(offset)
+    return dolly !== closeUp || az !== goalAz || el !== goalEl || zoom !== goalZoom || !target.equals(offset)
   }
   function render({
     t,
@@ -777,7 +785,7 @@ export function createStudio(canvas) {
       stools[i].rotation.y = (-s * Math.PI) / 2
     }
     if (partition) {
-      const [x, z] = (frame.actors[follow] ?? frame.actors[sequenceData.ids[0]]).position
+      const [x, z] = (frame.actors[follow] ?? frame.actors[sequenceData.ids[0] ?? 0]).position
       const cut =
         smooth(x, plan.study.x - 1.05, plan.study.x - 0.14) *
         (1 - smooth(z, plan.study.z - 0.2, plan.study.z + 0.62))
@@ -788,7 +796,11 @@ export function createStudio(canvas) {
     }
     // Pan in during the approach, then give the actors room to walk home.
     let framing
-    if (director && !observed) {
+    const outing = !observed && sequenceData.kind === 'marmalade'
+    if (director && outing) {
+      const view = catCamera(plan, t, sequenceData.snack)
+      framing = { at: view.at, detail: view, locked: true, reading: 1, closeUp: true }
+    } else if (director && !observed) {
       const [, , arrive, leave] = sequenceData.chapters
       const factor =
         smooth(t, Math.max(0.5, arrive - 4), arrive + 0.32) * (1 - smooth(t, leave, leave + 3.15))
@@ -823,7 +835,7 @@ export function createStudio(canvas) {
     if (detail) framing = { at: detail.at, detail }
     if (player?.focused) {
       const view = stereoView(plan)
-      framing = { at: view.at, detail: view, listening: true }
+      framing = { at: view.at, detail: view, locked: true }
     }
     const playerMoving = !!player && updateStereo(stereo, player)
     const cameraMoving = adjustCamera(dt, frame.actors, instant, framing, progress)
@@ -861,6 +873,11 @@ export function createStudio(canvas) {
       reader?.glance,
       reader?.tail,
       player?.time,
+      {
+        clip: outing ? t : undefined,
+        free: !reader && !trip && !decorFocus && !player?.focused,
+        snack: sequenceData.snack,
+      },
     )
     ambience.shafts(sun, air, dusk)
     const conditions = {
@@ -1012,6 +1029,7 @@ export function createStudio(canvas) {
     decorSpots: () => decorSpots(plan, camera, width, height),
     recordSpots: () => recordSpots(stereo, camera, width, height),
     pet: (time, quiet) => nook.pet?.(time, quiet),
+    inviteCat: (time, food) => nook.invite(time, food),
     // Snapshot targets rather than a transient easing frame.
     saveView({ keepFollow = false } = {}) {
       // Only an editor borrowing this exact room may resume a seat. Other

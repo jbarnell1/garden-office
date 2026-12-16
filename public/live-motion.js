@@ -1,5 +1,5 @@
 import { faceOf } from './wardrobe.js'
-import { passage, smooth } from './blocking.js'
+import { mix, passage, smooth } from './blocking.js'
 import { pulse } from './gesture-beats.js'
 
 const typing = new Set(['working', 'write', 'plan', 'github', 'test', 'teams'])
@@ -63,6 +63,7 @@ function acknowledge(pose, id, event, people, seats, i, wall) {
   pose.look = turn
   pose.type *= 1 - gesture
   pose.stretch *= 1 - gesture
+  if (pose.ponder) pose.ponder *= 1 - gesture
   // The raised hand is reserved for a host request. A handoff is a lower
   // palm and a glint along the monitor rim, received a beat later.
   if (time < 1.82) pose.glint = (sent ? side : -side) * (time / 1.82)
@@ -70,14 +71,46 @@ function acknowledge(pose, id, event, people, seats, i, wall) {
   else pose.nod = gesture * (0.5 - 0.5 * Math.cos(5.2 * time))
 }
 
+// Ease the wrist and gaze targets before the rig solves the elbows. Keep
+// attention, route and chair timing independent of the gesture blend.
+const gestures = ['type', 'look', 'listen', 'wave', 'stretch', 'ponder', 'offer', 'nod']
+function transition(last, person, pose, entering, now) {
+  const id = person?.id
+  const state = person?.type
+  const same = last && last.id === id
+  let blend = same ? last.blend : undefined
+  if ((same && (state !== last.state || (last.entering && !entering))) || (pose.departing && last?.id)) {
+    const from = last.pose
+    const duration = from.stretch || pose.stretch ? 0.56 : from.wave || pose.wave ? 0.32 : 0.24
+    blend = { from, start: now, duration }
+  }
+  if (blend) {
+    const t = smooth(now - blend.start, 0, blend.duration)
+    if (t === 1) blend = undefined
+    else {
+      for (const key of gestures) {
+        if (blend.from[key] || pose[key]) pose[key] = mix(blend.from[key] ?? 0, pose[key] ?? 0, t)
+      }
+      // Settle a receipt's turn without modifying any walking headings.
+      if (pose.sit === 1 && blend.from.sit === 1) {
+        pose.yaw = mix(blend.from.yaw, pose.yaw, t)
+        pose.swivel = mix(blend.from.swivel, pose.swivel, t)
+      }
+    }
+  }
+  return { id, state, entering, pose, blend }
+}
+
 // Track only the visible room. Opening a floor, resuming a replay or
 // reconnecting establishes a baseline, never a queue of imaginary arrivals.
 export function liveMotion() {
   let previous, floor
   const tracks = new Map()
+  const frames = []
   function reset() {
     previous = null
     tracks.clear()
+    frames.length = 0
   }
   function animate(plan, level, people, poses, now, connections, wall = Date.now()) {
     if (level !== floor) reset()
@@ -93,6 +126,8 @@ export function liveMotion() {
           plan.depth !== previous.plan.depth ||
           plan.seats.length !== previous.plan.seats.length ||
           plan.seats.some(([x, z], i) => x !== previous.plan.seats[i][0] || z !== previous.plan.seats[i][1]))
+      if (moved) frames.length = 0
+      frames.length = people.length
       // One walking route at a time keeps simultaneous arrivals out of
       // each other's paths. Other desks greet from their chairs.
       for (const [i, track] of tracks) {
@@ -104,6 +139,12 @@ export function liveMotion() {
         const enter = !!p && !old && !previous.people.some((q) => q?.id === p.id)
         const leave = !p && !!old && !ids.has(old.id) && previous.plan.looks[i] === plan.looks[i]
         if ((!enter && !leave) || p?.type === 'waiting') continue
+        // A brief session can end before reaching the chair. Release the
+        // desk immediately and fade the last pose instead of standing twice.
+        if (leave && frames[i]?.entering) {
+          tracks.set(i, { fade: frames[i].pose, start: now })
+          continue
+        }
         let path
         if (![...tracks.values()].some((track) => track.path)) {
           try {
@@ -120,23 +161,30 @@ export function liveMotion() {
     for (const [i, pose] of poses.entries()) {
       const p = people[i]
       if (p?.type === 'waiting') {
-        tracks.delete(i)
-        // Raise a hand periodically, settling back between signals.
+        // The request is live immediately, even on the walk to the desk.
         const beat = (Math.max(0, wall - (p.at ?? wall)) / 1000) % 8
         pose.wave = 1 - pulse(beat, 2.5, 3.2, 7.2, 8)
-        continue
       }
       const track = tracks.get(i)
+      let entering = false
       if (track) {
         const age = now - track.start
-        const { path, enter } = track
-        const duration = path?.duration ?? 1.65
+        const { path, enter, fade } = track
+        const duration = fade ? 0.4 : (path?.duration ?? 1.65)
         const time = enter ? duration - age : age
-        if (age < duration) {
+        if (fade && age < duration) {
+          const t = smooth(age, 0, duration)
+          const home = pose.chair
+          Object.assign(pose, fade, { departing: true, opacity: (fade.opacity ?? 1) * (1 - t), attention: 0 })
+          pose.chair = fade.chair.map((v, axis) => mix(v, home[axis], t))
+          frames[i] = undefined
+          continue
+        } else if (age < duration) {
+          entering = enter
           if (path) Object.assign(pose, path.sample(age))
-          else pose.offer = pulse(time, 0.12, 0.55, 1.01, 1.62)
+          else if (p?.type !== 'waiting') pose.offer = pulse(time, 0.12, 0.55, 1.01, 1.62)
           pose.type *= 1 - smooth(time, 0, 0.39)
-          pose.stretch = 0
+          pose.stretch = pose.ponder = 0
           pose.opacity = 1 - smooth(time, duration - 0.66, duration)
           pose.departing = !enter
           if (!enter && path) {
@@ -145,13 +193,12 @@ export function liveMotion() {
             // Ease the chair back under the desk as its owner walks away.
             pose.chair[1] += 0.68 * smooth(age, duration - 1, duration)
           }
-          continue
-        }
-        tracks.delete(i)
+        } else tracks.delete(i)
       }
-      if (!p || p.type === 'stale' || p.type === 'end') continue
-      const event = pairs?.get(p.id)
-      if (event) acknowledge(pose, p.id, event, people, plan.seats, i, wall)
+      const event = p && !entering && pairs?.get(p.id)
+      if (event && !['stale', 'end', 'waiting'].includes(p.type))
+        acknowledge(pose, p.id, event, people, plan.seats, i, wall)
+      frames[i] = p || pose.departing ? transition(frames[i], p, pose, entering, now) : undefined
     }
   }
   return { reset, animate }

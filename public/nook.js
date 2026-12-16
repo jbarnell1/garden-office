@@ -1,6 +1,6 @@
 import * as T from './three.js'
 import { atelierKit } from './atelier-kit.js'
-import { sleepingCat } from './marmalade.js'
+import { catHome } from './cat-home.js'
 import { originalLinen, upholstery } from './decor-textiles.js'
 
 export function readingNook(plan) {
@@ -96,9 +96,7 @@ export function readingNook(plan) {
   root.position.set(plan.nook[0], 0, plan.nook[1])
   const bench = bake()
   root.add(bench)
-  const { root: cat, update, pet } = sleepingCat()
-  root.add(cat)
-  return { root, cat, update, pet, cover: upholstery(bench, plan.floor) }
+  return { root, ...catHome(root), cover: upholstery(bench, plan.floor) }
 }
 export function maquette([x, z]) {
   const { block, spindle, ovoid, bake } = atelierKit()

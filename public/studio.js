@@ -78,6 +78,7 @@ const actions = {
   review: ['Peer review', 'Compare notes at the table', 'notebook-pen'],
   coffee: ['Coffee break', 'A quiet moment at the bar', 'coffee'],
   read: ['Reading break', 'By the library window', 'notebook-pen'],
+  marmalade: ['Marmalade', 'A snack and a window seat', 'heart'],
   brief: ['Briefing', 'A new task together', 'messages-square'],
   deliver: ['Handoff', 'Sharing the result', 'messages-square'],
 }
@@ -494,6 +495,7 @@ function floorScenes() {
       ? [floor().plan.floor ? 'board' : 'visit', 'review', 'coffee', 'read']
       : ['coffee', 'read']
   if (!local && floorCount() > 1) keys.push('lift')
+  if (!local) keys.push('marmalade')
   return Object.fromEntries(keys.map((key) => [key, actions[key]]))
 }
 function floorMenu() {
@@ -627,7 +629,7 @@ function changeStory(id, run = options.motion, first = 0, second = 1, docked = f
   const following = director
   if (!docked) camera(-1)
   else if (person >= 0) camera(first)
-  direct(following && !isFeed())
+  direct((following || id === 'marmalade') && !isFeed())
   invalidate()
   updatePanel()
 }
@@ -1383,9 +1385,18 @@ function draw(dt, dirty, reserve) {
   if (!feed) {
     const fmt = (v) => Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0')
     $('#timeline').value = (1000 * t) / duration
-    const caption = ['At the desks', 'On the way', captions[kind], 'Heading back', 'At the desks'][
-      result.stage
-    ]
+    const caption =
+      kind === 'marmalade'
+        ? [
+            'Waking up',
+            'On the rug',
+            engine.sequence.snack ? 'Snack time' : 'A drink',
+            'Up to the window',
+            'A little nap',
+            'Heading back',
+            'Curling up',
+          ][result.stage]
+        : ['At the desks', 'On the way', captions[kind], 'Heading back', 'At the desks'][result.stage]
     const docked = liveReplay?.trip && kind !== 'lift' && t < 1.8
     label(
       '#phase',
@@ -1393,7 +1404,7 @@ function draw(dt, dirty, reserve) {
     )
     label('#timer', fmt(t) + ' / ' + fmt(duration))
   }
-  label('#percent', Math.round(result.zoom * 100) + '%')
+  label('#percent', director && kind === 'marmalade' ? 'Room' : Math.round(result.zoom * 100) + '%')
   return hz
 }
 
@@ -2378,6 +2389,8 @@ function bind() {
     if (action === 'pet') return options.motion ? action : undefined
     if (decorEditor.active) return
     if (action === 'records' || action === 'light') return action
+    if (['food', 'water', 'marmalade'].includes(action))
+      return options.motion && !standup && !liveReplay && !selectedId ? action : undefined
     if (selectedId || standup || liveReplay || quiet) return
     if (action === 'coffee' && (local || !options.motion || !pair[0])) return
     if (action === 'gather' && !commandAvailable(action)) return
@@ -2386,6 +2399,13 @@ function bind() {
   function useObject(action) {
     if (action === 'pet') {
       if (engine.pet(performance.now() / 1000, !options.motion)) invalidate()
+    } else if (['food', 'water', 'marmalade'].includes(action)) {
+      if (local) {
+        if (engine.inviteCat(elapsed, action === 'food')) invalidate()
+      } else {
+        changeStory('marmalade')
+        engine.sequence.snack = action === 'food'
+      }
     } else if (action === 'layout') layout()
     else if (action === 'coffee') changeStory('coffee')
     else runCommand(action)
@@ -2526,6 +2546,7 @@ async function start() {
   } catch {}
   options = { ...defaults, ...displayPrefs(saved), ...displayPrefs(config.display), example: saved.example }
   const portraitVisit = project.hosted && location.hash === '#portrait'
+  const catVisit = project.hosted && location.hash === '#marmalade'
   const recordVisit = project.hosted && recordLink(location.hash)
   // Named records open on their matching postcard. The plain #listen
   // shortcut keeps the visitor's own room, as does changing a sleeve.
@@ -2541,7 +2562,7 @@ async function start() {
         chapterFor(location.hash) ||
         readPostcard(location.hash) ||
         recordLink(location.hash) ||
-        ['#campus', '#portrait'].includes(location.hash)
+        ['#campus', '#portrait', '#marmalade'].includes(location.hash)
       )
         location.reload()
     })
@@ -2552,7 +2573,7 @@ async function start() {
     postcardView = true
     Object.assign(options, { decor: {} }, card.light, { example: card.plan, setting: 'hillside' })
   }
-  if (portraitVisit) {
+  if (portraitVisit || catVisit) {
     postcardView = true
     Object.assign(options, { example: {}, region: 'cascadia', setting: 'hillside' })
   }
@@ -2595,6 +2616,7 @@ async function start() {
   $('#loading').hidden = true
   if (project.hosted && location.hash === '#campus') campus.open()
   if (recordVisit) sound.open(recordVisit)
+  if (catVisit) changeStory('marmalade')
   if (portraitVisit) {
     inspect(0)
     $('#profile [data-act=portrait]')?.focus({ preventScroll: true })

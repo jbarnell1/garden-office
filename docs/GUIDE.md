@@ -45,7 +45,14 @@ Pause the pointer on a piece to discover what it does, or tap it directly. Dragg
 
 For a quieter moment, choose **Reading break** with **Follow the scene** on. The camera settles beside Maya as she opens her book. Look for Marmalade’s ears to twitch as the tabby stirs on the window seat. The camera returns to your original angle as Maya leaves. Once the cat settles, tap her and watch her lean into your hand. Turn off ambient motion to let Marmalade sleep through the visit.
 
-![Maya reads by the window as Marmalade stirs](screenshots/reading.webp)
+[Follow Marmalade](https://jbarnell1.github.io/garden-office/#marmalade) for half a minute. In **Examples**, tap the teal water bowl or the terracotta food bowl to choose her stop. Tap the cat tree to watch her climb up for a nap. Drag the timeline to catch a particular jump. **Room** pulls the camera back and lets her carry on.
+
+In a connected office she wanders on her own every few minutes. Tapping a bowl invites her over without moving your camera. She naps longer here, and her routine uses no session data. Turning off ambient motion keeps her on the sofa. You can still scrub the example.
+
+<p align="center">
+  <img src="screenshots/reading.webp" width="49%" alt="Maya reads by the window as Marmalade stirs">
+  <a href="https://jbarnell1.github.io/garden-office/#marmalade"><img src="screenshots/marmalade.webp" width="49%" alt="Marmalade curled up on the cat tree overlooking Cascadia"></a>
+</p>
 
 ![The Canopy building and desk directory at golden hour](screenshots/building.webp)
 

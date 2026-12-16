@@ -1,4 +1,5 @@
 import { Box3, Raycaster, Vector2, Vector3 } from './three.js'
+import { sofa } from './cat-sites.js'
 import { galleryEdge } from './architecture.js'
 import { fittingSeat } from './zones.js'
 
@@ -56,7 +57,22 @@ export function roomPicker({ plan, table, bar, nook, stereo, desks = [], actors 
   const player = target(stereo, 0.065)
   const tabletop = target(table)
   const counter = target(bar)
-  const cat = nook.cat && target(nook.cat, 0.069)
+  // The sleeper and the walking rig trade places. Anchor the cushion's
+  // tap padding to the sofa, even if we refresh the room during a nap upstairs.
+  const cat = nook.tree
+    ? new Box3().setFromCenterAndSize(
+        new Vector3(plan.nook[0] + sofa.x, sofa.y + 0.132, plan.nook[1] + sofa.z),
+        new Vector3(0.66, 0.4, 0.5),
+      )
+    : nook.cat && target(nook.cat, 0.069)
+  const tree = nook.tree && target(nook.tree)
+  const dishes = nook.dishes && target(nook.dishes)
+  const rug =
+    nook.tree &&
+    new Box3(
+      new Vector3(plan.nook[0] - 1.38, 0, plan.nook[1] - 0.5),
+      new Vector3(plan.nook[0] + 1.87, 1.95, plan.nook[1] + 1.58),
+    )
   // Include the curved reception apron and front shelves in the broad
   // pass. The actual triangle decides ownership, never the nearest seat.
   const stations = desks.map((desk) => target(desk, 0.35))
@@ -78,6 +94,7 @@ export function roomPicker({ plan, table, bar, nook, stereo, desks = [], actors 
     if (
       !records &&
       !pet &&
+      !(rug && ray.ray.intersectsBox(rug)) &&
       !ray.ray.intersectsBox(range) &&
       !ray.ray.intersectsBox(tabletop) &&
       !ray.ray.intersectsBox(counter) &&
@@ -96,7 +113,11 @@ export function roomPicker({ plan, table, bar, nook, stereo, desks = [], actors 
     if (inside(hit.object, stereo)) return 'records'
     if (inside(hit.object, table)) return 'gather'
     if (inside(hit.object, bar)) return 'coffee'
-    if (pet && inside(hit.object, nook.root)) return 'pet'
+    if (inside(hit.object, nook.cat)) return 'pet'
+    if (tree && inside(hit.object, nook.tree)) return 'marmalade'
+    if (dishes && inside(hit.object, nook.dishes))
+      return hit.point.x < plan.nook[0] + nook.dishes.position.x ? 'water' : 'food'
+    if (pet && inside(hit.object, nook.root) && !nook.away?.()) return 'pet'
     if (!inside(hit.object, structure.root)) return
     if (galleryPoint(hit.point, plan, structure.region)) return plan.floor === 1 ? 'layout' : 'light'
     if (records && hit.point.y <= 0.9 && hit.point.z + plan.depth / 2 < 0.66) return 'records'

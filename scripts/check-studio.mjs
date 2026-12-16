@@ -784,6 +784,17 @@ async function check(browser, url, touch) {
     await closeSheet()
     await wait('#light[title*="New England"]')
     assert.equal(await saved(), beforeLink)
+    // The cat's outing is an example. A quiet phone can still seek directly
+    // to her nap, and leaving the close-up keeps the playhead and local layout.
+    await page.goto(url + '#marmalade')
+    await wait('[data-clip=marmalade][aria-pressed=true]')
+    await wait('#percent:has-text("Room")')
+    await page.locator('#timeline').fill('750')
+    await wait('#phase:has-text("A little nap")')
+    await press('#percent')
+    await wait('[data-act=director][aria-pressed=false]')
+    assert.equal(await read('#phase'), 'A little nap')
+    assert.equal(await saved(), beforeLink)
     assert.deepEqual(issues, [])
     console.log(
       touch ? 'Phone, touch and reduced motion passed.' : 'Laptop, hover and camera movement passed.',

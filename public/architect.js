@@ -2,6 +2,7 @@ import { roomName } from './floor-names.js'
 import { coffeeBreak, handoffBeat, readingBreak } from './gesture-beats.js'
 import { preferredDesk, preferredDesks } from './preferred-desks.js'
 import { dist, sequence, smooth, turn } from './blocking.js'
+import { tripLength } from './cat-trip.js'
 export const rideSeconds = 2.6
 export const zones = ['intake', 'review', 'studio', 'github', 'planning', 'teams']
 export const zoneNames = {
@@ -158,8 +159,37 @@ export function generate(key, level, roles, config, prior = [], colleagues = [])
   return { ...config, floor, name, glass, zones: roles, bays, stations: bays.map((i) => slots[i]), capacity }
 }
 
+function seatedCast(plan) {
+  return plan.seats.map((p) => ({
+    position: p,
+    chair: p,
+    yaw: 0,
+    swivel: 0,
+    sit: 1,
+    type: 1,
+    meetingSlide: 0,
+  }))
+}
+
 // All actors share the room. Only the participants leave their assigned desks.
 export function choreography(plan, kind, first = 0, second = 1) {
+  if (kind === 'marmalade') {
+    const chapters = [0, 2.2, 9.35, 13.85, 19.8, 24, 27.1]
+    return {
+      kind,
+      chapters,
+      duration: tripLength,
+      ids: [],
+      routes: [],
+      sample(t) {
+        return {
+          actors: seatedCast(plan),
+          participants: [],
+          stage: chapters.filter((at) => t >= at).length - 1,
+        }
+      },
+    }
+  }
   if (
     plan.seats[first] &&
     ['board', 'review'].includes(kind) &&
@@ -211,15 +241,7 @@ export function choreography(plan, kind, first = 0, second = 1) {
     duration,
     sample(t) {
       const frame = clip.sample(t + start)
-      const actors = plan.seats.map((p, i) => ({
-        position: p,
-        chair: p,
-        yaw: 0,
-        swivel: 0,
-        sit: 1,
-        type: 1,
-        meetingSlide: 0,
-      }))
+      const actors = seatedCast(plan)
       for (const [j, i] of ids.entries()) {
         if (i === first && j === 1) continue
         actors[i] = frame.actors[j]

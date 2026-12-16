@@ -1,14 +1,22 @@
 import * as T from './three.js'
 import { atelierKit } from './atelier-kit.js'
 import { pulse } from './gesture-beats.js'
+import { sofa } from './cat-sites.js'
 
 const { sin, cos, abs, PI } = Math
 const { smoothstep } = T.MathUtils
-const honey = new T.Color(0xf3a15a)
-const marmalade = new T.Color(0xe68040)
-const stripe = new T.Color(0xa84b2b)
-const cream = new T.Color(0xffe7c1)
-const cocoa = 0x4e2d30
+export const tabbyColors = Object.freeze({
+  honey: 0xf3a15a,
+  marmalade: 0xe68040,
+  stripe: 0xa84b2b,
+  cream: 0xffe7c1,
+  cocoa: 0x4e2d30,
+})
+const honey = new T.Color(tabbyColors.honey)
+const marmalade = new T.Color(tabbyColors.marmalade)
+const stripe = new T.Color(tabbyColors.stripe)
+const cream = new T.Color(tabbyColors.cream)
+const { cocoa } = tabbyColors
 
 // Paint in the rounded surface's own coordinates. The colour bands follow
 // the silhouette, even at the grazing angle from across the studio.
@@ -27,6 +35,25 @@ function coat(shape, paint) {
   return shape
 }
 
+// Bake the fur and the range of each movement once. Only the weights
+// change during playback. The picker and the portrait use the same pose.
+function articulate(mesh, ...poses) {
+  const g = mesh.geometry
+  const p = g.attributes.position
+  g.morphTargetsRelative = true
+  g.morphAttributes.position = poses.map((pose) => {
+    const offset = new T.BufferAttribute(new Float32Array(p.count * 3), 3)
+    const delta = new T.Vector3()
+    for (let i = 0; i < p.count; i++) {
+      pose(delta, p.getX(i), p.getY(i), p.getZ(i), i)
+      offset.setXYZ(i, delta.x, delta.y, delta.z)
+    }
+    return offset
+  })
+  mesh.updateMorphTargets()
+  return mesh
+}
+
 function torso() {
   const kit = atelierKit()
   const body = coat(new T.SphereGeometry(1, 64, 42), (c, x, y, z) => {
@@ -37,7 +64,11 @@ function torso() {
       const width = back * (0.08 + 0.025 * cos(3 * k))
       c.lerp(stripe, back * (1 - smoothstep(abs(x - curve), 0.28 * width, width + 0.061)))
     }
-    c.lerp(cream, smoothstep(-y + 0.28 * z, 0.31, 0.75))
+    // Follow the curve of the folded hind leg and lighten the bib.
+    const leg = smoothstep(z, 0.25, 0.76) * smoothstep(0.66 - y, 0, 0.4)
+    c.lerp(stripe, leg * 0.68 * (1 - smoothstep(abs(x - 0.38 - 0.76 * y * y), 0.03, 0.105)))
+    const chest = smoothstep(-x, 0.23, 0.76) * smoothstep(z, 0, 0.4)
+    c.lerp(cream, smoothstep(-y + 0.28 * z + 0.9 * chest, 0.31, 0.75))
   })
   // Round the haunch, tuck the shoulders and flatten the resting underside.
   const p = body.attributes.position
@@ -45,16 +76,87 @@ function torso() {
     const x = p.getX(i),
       y = p.getY(i),
       z = p.getZ(i)
-    p.setXYZ(i, 0.228 * x, Math.max(0.002, 0.091 + y * (0.123 + 0.022 * x)), 0.15 * z + 0.042 * x * x - 0.038)
+    const shoulder = smoothstep(-x, 0.12, 0.72)
+    const thigh = smoothstep(x, 0.15, 0.62)
+    p.setXYZ(
+      i,
+      0.228 * x,
+      Math.max(0.002, 0.091 + y * (0.124 + 0.021 * x) + shoulder * 0.018),
+      (0.144 + 0.032 * thigh) * z + 0.049 * shoulder + 0.036 * thigh - 0.038,
+    )
   }
   body.computeVertexNormals()
   kit.add(body, null, 0, 0, 0)
-  return kit.bake()
+  return articulate(
+    kit.bake(),
+    // Expand the ribcage, leaving the resting belly and haunch planted.
+    (v, x, y, z) => {
+      const rib = smoothstep(y, 0.012, 0.144) * (1 - smoothstep(x, 0.05, 0.185))
+      v.set(-0.001 * rib, 0.008 * rib, 0.032 * z * rib)
+    },
+    (v, x, y) => {
+      const shoulder = smoothstep(-x, 0, 0.14) * smoothstep(y, 0.016, 0.102)
+      v.set(-0.007 * shoulder, 0.036 * shoulder, 0.014 * shoulder)
+    },
+  )
 }
 
-function curledTail() {
+// A continuous shoulder, folded wrist and sock. The last rows fan into
+// three lobes at the toes. The two feet remain a single draw.
+function forelegs() {
   const kit = atelierKit()
-  const curve = new T.CatmullRomCurve3(
+  const path = new T.CatmullRomCurve3([
+    new T.Vector3(0, 0.145, -0.014),
+    new T.Vector3(0, 0.089, 0.048),
+    new T.Vector3(0, 0.039, 0.089),
+    new T.Vector3(0, 0.031, 0.134),
+    new T.Vector3(0, 0.027, 0.169),
+  ])
+  const sides = 36,
+    rows = 26
+  for (const s of [-1, 1]) {
+    const leg = new T.SphereGeometry(1, sides, rows)
+    const p = leg.attributes.position
+    for (let i = 0; i <= rows; i++) {
+      const u = i / rows,
+        at = path.getPointAt(u),
+        tangent = path.getTangentAt(u)
+      const toe = Math.max(0, (u - 0.78) / 0.22)
+      const taper = Math.sqrt((1 - toe * toe) * smoothstep(u, 0, 0.14))
+      const width = (0.046 - 0.007 * sin(PI * u)) * taper
+      const depth = (0.042 - 0.008 * smoothstep(u, 0.34, 0.7)) * taper
+      for (let j = 0; j <= sides; j++) {
+        const a = (2 * PI * j) / sides
+        const x = -width * cos(a)
+        const fold = smoothstep(u, 0.71, 0.91) * (1 - smoothstep(abs(abs(x) - 0.013), 0, 0.01))
+        const r = depth * sin(a) * (1 - 0.065 * fold)
+        p.setXYZ(
+          i * (sides + 1) + j,
+          -0.142 + s * (0.046 + 0.006 * (1 - u)) + x,
+          Math.max(0.002, at.y + tangent.z * r),
+          at.z - tangent.y * r - 0.0045 * fold,
+        )
+      }
+    }
+    leg.computeVertexNormals()
+    coat(leg, (c, x, y, z) => {
+      const seam = abs(abs(x + 0.142 - 0.046 * s) - 0.013)
+      c.copy(honey).lerp(cream, smoothstep(z - y * 0.38, -0.011, 0.044))
+      c.lerp(stripe, 0.24 * smoothstep(z, 0.129, 0.161) * (1 - smoothstep(seam, 0.001, 0.006)))
+    })
+    kit.add(leg, null, 0, 0, 0)
+  }
+  const press = (side, raised) => (v, x, y, z) => {
+    const weight = (x < -0.142 ? -1 : 1) === side ? smoothstep(z, 0.004, 0.112) : 0
+    const finger = x + 0.142 - 0.046 * side
+    if (raised) v.set(-0.002 * side * weight, 0.026 * weight, -0.008 * weight)
+    else v.set((0.12 * finger + 0.004 * side) * weight, -0.16 * y * weight, 0.045 * weight)
+  }
+  return articulate(kit.bake(), press(-1, false), press(-1, true), press(1, false), press(1, true))
+}
+
+export function tailPath() {
+  return new T.CatmullRomCurve3(
     [
       [0.15, 0.081, -0.048],
       [0.224, 0.064, 0.003],
@@ -62,9 +164,14 @@ function curledTail() {
       [0.14, 0.048, 0.153],
       [0.055, 0.044, 0.161],
       [-0.005, 0.042, 0.143],
-      [-0.032, 0.039, 0.122],
+      [-0.022, 0.039, 0.136],
     ].map((p) => new T.Vector3(...p)),
   )
+}
+
+function curledTail() {
+  const kit = atelierKit()
+  const curve = tailPath()
   const steps = 64,
     sides = 12
   const tube = new T.TubeGeometry(curve, steps, 1, sides, false)
@@ -95,7 +202,20 @@ function curledTail() {
   kit.add(tube, null, -0.15, -0.081, 0.048)
   const tail = kit.bake()
   tail.position.set(0.15, 0.081, -0.048)
-  return tail
+  // The curl travels around the rump first. The pale tip follows it
+  // across the cushion a fraction later, without tugging at the root.
+  const along = (i) => Math.floor(i / (sides + 1)) / steps
+  return articulate(
+    tail,
+    (v, x, y, z, i) => {
+      const f = smoothstep(along(i), 0.08, 0.67)
+      v.set(0.002 * f, 0.031 * f, 0.011 * f)
+    },
+    (v, x, y, z, i) => {
+      const f = smoothstep(along(i), 0.58, 1)
+      v.set(0.027 * f, 0.035 * f, -0.014 * f)
+    },
+  )
 }
 
 function ear(side) {
@@ -113,15 +233,59 @@ function ear(side) {
     bevelSegments: 3,
     curveSegments: 7,
   })
+  const inset = new T.ShapeGeometry(outline, 7).scale(0.73, 0.75, 1)
   kit.add(shell, 0xe88a48, 0, 0, -0.012)
-  kit.add(new T.ShapeGeometry(outline, 7).scale(0.74, 0.77, 1), 0xf4a08a, 0, 0.005, 0.007)
+  coat(inset, (c, x, y) => c.setHex(0xcc7060).lerp(cream, 0.64 * smoothstep(y, 0.01, 0.065)))
+  kit.add(inset, null, 0, 0.005, 0.012)
   const pinna = kit.bake()
+  const p = pinna.geometry.attributes.position
+  for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + 6.5 * p.getX(i) ** 2 - 0.75 * p.getY(i) ** 2)
+  pinna.geometry.computeVertexNormals()
   pinna.position.set(side * 0.066, 0.047, 0.002)
   pinna.rotation.set(-0.12, side * 0.37, -side * 0.27)
   return pinna
 }
 
-function face() {
+// The lower lash stays curved against the cheek. Lift just the upper
+// lid, so the amber glint disappears into the line of a closed eye.
+function eyelids() {
+  const kit = atelierKit()
+  for (const s of [-1, 1]) {
+    const eye = new T.PlaneGeometry(2, 1, 24, 10)
+    const p = eye.attributes.position
+    coat(eye, (c, u, v, z, i) => {
+      const x = s * 0.045 + 0.022 * u
+      const width = Math.max(0, 1 - u * u) ** 0.21
+      const y = 0.009 * u * u - 0.005 + 0.0094 * v * width
+      p.setXYZ(i, x, y, 0.102 * Math.sqrt(1 - (x / 0.122) ** 2))
+      c.setHex(cocoa)
+      const pupil = Math.hypot(u, v * 0.58)
+      c.lerp(honey, 0.45 * smoothstep(pupil, 0.45, 0.69) * (1 - smoothstep(abs(v), 0.2, 0.49)))
+      c.lerp(cream, 0.95 * (1 - smoothstep(Math.hypot(u + 0.17, v - 0.16), 0.075, 0.17)))
+    })
+    eye.computeVertexNormals()
+    kit.add(eye, null, 0, 0, 0)
+  }
+  const eyes = kit.bake()
+  const iris = eyes.geometry.attributes.color
+  const lash = iris.clone()
+  const ink = new T.Color(cocoa)
+  for (let i = 0; i < iris.count; i++) {
+    lash.setXYZ(i, ink.r, ink.g, ink.b)
+    iris.setXYZ(i, iris.getX(i) - ink.r, iris.getY(i) - ink.g, iris.getZ(i) - ink.b)
+  }
+  eyes.geometry.setAttribute('color', lash)
+  eyes.geometry.morphAttributes.color = [iris]
+  return articulate(eyes, (delta, x, y, z, i) => {
+    const u = (abs(x) - 0.045) / 0.022
+    const row = (Math.floor(i / 25) % 11) / 10
+    delta.set(0, (0.019 - 0.022 * row) * (1 - u * u), 0)
+  })
+}
+
+// Neutral gaze follows +Z. The origin sits at the centre of the skull,
+// so either the resting shoulders or a neck can carry the same face.
+export function tabbyHead() {
   const kit = atelierKit()
   const head = coat(new T.SphereGeometry(1, 64, 44), (c, x, y, z) => {
     c.copy(honey).lerp(marmalade, smoothstep(y, -0.2, 0.86))
@@ -137,16 +301,13 @@ function face() {
   head.scale(0.122, 0.102, 0.1)
   kit.add(head, null, 0, 0, 0)
   for (const s of [-1, 1]) {
-    kit.cord(
-      [
-        [s * 0.025, 0.002, 0.099],
-        [s * 0.046, -0.005, 0.094],
-        [s * 0.066, 0.004, 0.084],
-      ],
-      0.0042,
-      cocoa,
-    )
     kit.ovoid(0.03, 0.019, 0.015, cream, s * 0.019, -0.024, 0.096)
+    for (const [dx, dy] of [
+      [0.022, -0.021],
+      [0.031, -0.026],
+      [0.019, -0.03],
+    ])
+      kit.add(new T.SphereGeometry(0.0019, 7, 5), 0xbe7050, s * dx, dy, 0.11 - (dx - 0.02) * 0.12)
     for (let i = 0; i < 2; i++)
       kit.cord(
         [
@@ -158,28 +319,33 @@ function face() {
         0xffe9cd,
       )
   }
-  kit.ovoid(0.011, 0.007, 0.007, 0x9f4f4c, 0, -0.013, 0.111)
+  const nose = new T.SphereGeometry(1, 20, 10)
+  const p = nose.attributes.position
+  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 + 0.58 * p.getY(i)))
+  nose.scale(0.011, 0.008, 0.007).computeVertexNormals()
+  kit.add(nose, 0x9f4f4c, 0, -0.013, 0.111)
   const muzzle = kit.bake()
   const left = ear(-1),
-    right = ear(1)
-  muzzle.add(left, right)
-  return { muzzle, left, right }
+    right = ear(1),
+    eyes = eyelids()
+  muzzle.add(left, right, eyes)
+  function pose({ pitch = 0, yaw = 0, roll = 0, leftEar = 0, rightEar = 0, open = 0 } = {}) {
+    muzzle.rotation.set(pitch, yaw, roll)
+    left.rotation.z = 0.27 + leftEar
+    right.rotation.z = -0.27 + rightEar
+    eyes.morphTargetInfluences[0] = T.MathUtils.clamp(open, 0, 1)
+  }
+  return { root: muzzle, pose, left, right, eyes }
 }
 
 export function sleepingCat() {
-  const paws = atelierKit()
-  for (const s of [-1, 1]) {
-    const x = -0.138 + s * 0.044
-    paws.ovoid(0.049, 0.034, 0.058, cream, x, 0.032, 0.111)
-    for (const d of [-1, 1]) paws.ovoid(0.014, 0.011, 0.01, cream, x + 0.013 * d, 0.026, 0.159)
-  }
-  const root = paws.bake()
+  const root = forelegs()
   root.name = 'Marmalade'
-  root.position.set(0.366, 0.47, 0.129)
-  root.rotation.y = 0.12
+  root.position.copy(sofa)
+  root.rotation.y = sofa.yaw + PI / 2
   const body = torso(),
     tail = curledTail()
-  const { muzzle, left, right } = face()
+  const { root: muzzle, left, right, eyes, pose } = tabbyHead()
   root.add(body, tail, muzzle)
 
   // A tap lives on the wall clock, separate from the reversible story
@@ -194,47 +360,90 @@ export function sleepingCat() {
     return true
   }
 
+  function knead(t, freedom) {
+    // A few alternating presses, then a long nap. The next bout starts
+    // with the other paw. Both paws touch down during the weight transfer.
+    const cycle = t % 137
+    const first = cycle < 65
+    const u = (first ? cycle - 13 : cycle - 87) * (first ? 1 : 0.94)
+    const awake = freedom * pulse(u, 0, 0.78, 4.83, 5.96)
+    const feet = root.morphTargetInfluences
+    if (!awake) {
+      feet.fill(0)
+      body.rotation.y = 0
+      body.morphTargetInfluences[1] = 0
+      return 0
+    }
+    const work = awake * pulse(u, 0.46, 1.16, 4.07, 4.98)
+    const phase = (u - 0.8) * PI * 1.62 + (first ? 0 : PI)
+    const rock = cos(phase)
+    // Reach forward before landing. Hold the toes still under load.
+    const reach = cos(phase + 0.19)
+    feet[0] = work * (1 - smoothstep(-reach, 0.21, 1))
+    feet[1] = work * smoothstep(-rock, 0.04, 1)
+    feet[2] = work * (1 - smoothstep(reach, 0.21, 1))
+    feet[3] = work * smoothstep(rock, 0.04, 1)
+    const shift = work * cos(phase - 0.44)
+    body.rotation.y = shift * 0.057
+    body.morphTargetInfluences[1] = 0.88 * awake - 0.19 * shift * shift
+    muzzle.position.x -= 0.014 * shift
+    muzzle.position.y += 0.064 * awake - 0.009 * shift * shift
+    muzzle.position.z += 0.021 * awake
+    muzzle.rotation.x -= 0.23 * awake
+    muzzle.rotation.z += 0.088 * shift
+    const peek = pulse(u, 0.29, 0.92, 2.62, 3.54)
+    eyes.morphTargetInfluences[0] = freedom * peek * (1 - pulse(u, 1.06, 1.55, 1.79, 2.24))
+    return awake
+  }
+
   // Use the scene clock for reversible poses when scrubbing. A nearby reader
   // draws a sleepy turn of the head, with the chin settling back onto the paws.
   function update(time, reader = 0, quiet = false, glance = 0, tailCurl = 0, now = time) {
     const t = quiet ? 0 : time
     const notice = quiet ? 0 : glance
     const lift = quiet ? 0 : Math.max(reader, notice)
-    const breath = sin(t * 1.95 - 0.31 * sin(t * 1.95))
+    const phase = t * 1.96 + 0.31 * sin(t * 0.37) + 0.16 * sin(t * 0.72)
+    const breath = sin(phase - 0.31 * sin(phase))
     const flick = (phase) => Math.exp(-Math.pow(((t % 17) - phase) * 7, 2))
-    body.scale.y = 1 + 0.035 * breath
+    body.morphTargetInfluences[0] = breath
     muzzle.position.set(-0.137, 0.134 + 0.003 * breath + 0.047 * lift + 0.028 * notice, 0.065 - 0.009 * lift)
-    muzzle.rotation.set(
-      0.05 - 0.22 * lift - 0.18 * notice,
-      0.15 - 0.44 * lift - 0.26 * notice,
-      -0.075 + 0.13 * lift + 0.086 * notice,
-    )
-    left.rotation.z = 0.27 + 0.33 * flick(5.7) + 0.12 * flick(6.02) - 0.09 * lift
-    right.rotation.z = -0.27 - 0.26 * flick(12.5) - 0.18 * lift
-    tail.rotation.x = -0.053 * (1 - cos(t * 0.96)) - 0.14 * lift - (quiet ? 0 : 0.268 * tailCurl)
-
-    if (tapped === undefined) return false
-    if (quiet || !Number.isFinite(now) || now < tapped || now >= tapped + settle) {
+    pose({
+      pitch: 0.05 - 0.22 * lift - 0.18 * notice,
+      yaw: 0.15 - 0.44 * lift - 0.26 * notice,
+      roll: -0.075 + 0.13 * lift + 0.086 * notice,
+      leftEar: 0.33 * flick(5.7) + 0.12 * flick(6.02) - 0.09 * lift,
+      rightEar: -0.26 * flick(12.5) - 0.18 * lift,
+    })
+    if (tapped !== undefined && (quiet || !Number.isFinite(now) || now < tapped || now >= tapped + settle))
       tapped = undefined
-      return false
-    }
+    const age = tapped === undefined ? 0 : now - tapped
+    const farewell = quiet ? 0 : tailCurl
+    const freedom = (1 - Math.max(lift, farewell)) * (1 - pulse(age, 0, 0.36, 1.44, settle))
+    const awake = knead(t, freedom)
+    body.morphTargetInfluences[1] += 0.35 * lift
+    const curl = tail.morphTargetInfluences
+    curl[0] = 0.28 * lift + 0.55 * farewell + 0.18 * awake
+    curl[1] = 0.07 * (1 - cos(0.85 * t)) + 0.67 * farewell + 0.31 * awake
+    if (tapped === undefined) return false
     // One ear turns first. Lean a cheek into the stroke with eyes shut,
     // then lower the chin and let the tail unfurl a beat later. Defer
     // to the reader's farewell so the two gestures never stack.
-    const age = now - tapped
-    const weight = 1 - Math.max(notice, tailCurl)
+    const weight = 1 - Math.max(notice, farewell)
     const lean = weight * pulse(age, 0.04, 0.62, 1.04, 2.06)
     const cheek = weight * pulse(age, 0.26, 0.87, 1.17, 1.95)
     right.rotation.z -= 0.36 * weight * pulse(age, 0, 0.19, 0.23, 0.54)
     left.rotation.z += 0.16 * weight * pulse(age, 0.12, 0.39, 0.51, 0.88)
+    body.morphTargetInfluences[1] += 0.63 * lean
+    eyes.morphTargetInfluences[0] += 0.79 * weight * pulse(age, 0.04, 0.31, 0.37, 0.78)
     muzzle.position.x += 0.021 * cheek
     muzzle.position.y += (0.082 - 0.046 * lift) * lean
     muzzle.rotation.x -= (0.52 - 0.21 * lift) * lean
     muzzle.rotation.y += 0.23 * lean
     muzzle.rotation.z -= 0.24 * cheek
-    tail.rotation.x -= 0.31 * weight * pulse(age, 0.56, 1.16, 1.32, settle)
+    curl[0] += 0.73 * weight * pulse(age, 0.48, 0.96, 1.19, 2.02)
+    curl[1] += 0.87 * weight * pulse(age, 0.71, 1.24, 1.45, settle)
     return true
   }
   update(0)
-  return { root, update, pet }
+  return { root, update, pet, body, tail, muzzle }
 }

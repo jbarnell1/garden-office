@@ -1,3 +1,5 @@
+import { dishes, perch } from './cat-sites.js'
+
 // All dimensions in metres, positions in floor (x,z) coordinates. +Z is forward.
 export const mix = (a, b, t) => a + (b - a) * t
 export const ramp = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)))
@@ -34,7 +36,9 @@ export function floorPlan({
   const stools = [-1, 1].map((s) => [table[0] + s * 0.97, table[1]])
   const host = seats[1] ?? seats[0]
   const visitor = [host[0] - 1.04, host[1] - 0.03]
-  const nook = [-w + 1.84, -d + 0.55]
+  // Slide the whole reading bay toward the shelves in narrow rooms.
+  // Keep the perch clear of the record cabinet and the board approach.
+  const nook = [-w + Math.min(1.84, w - 2.8), -d + 0.55]
   const board = [
     [-1.05, -d + 1.24],
     [0.02, -d + 1.27],
@@ -55,6 +59,8 @@ export function floorPlan({
   }
   box('meeting table', ...table, 1.38, 1.16)
   box('nook', ...nook, 2.32, 0.86)
+  box('cat tree', nook[0] + perch.x, nook[1] + perch.z, 0.68, 0.68)
+  box('feeding mat', nook[0] + dishes.x, nook[1] + dishes.z, 0.62, 0.3)
   box('shelves', -w + 0.21, -d + 1.2, 0.42, 2.4)
   box('console', 0, -d + 0.25, 2.22, 0.5)
   box('book palm', -w + 0.72, d - 0.66, 0.65, 0.65)
@@ -302,6 +308,17 @@ function distanceAlong(route, seconds) {
     ? accel(u) * route.speed
     : route.length - accel(route.duration - u) * route.speed
 }
+// One reversible transfer for the swivel chair, meeting stool and live
+// arrivals. Gather the feet, lean over them, then lift the hips. The rig
+// uses the same setback as the route to keep both soles on the floor.
+function chairTransfer(phase, travel = 0.29) {
+  const sit = 1 - smooth(phase, 0.38, 1)
+  const slide = smooth(phase, 0, 0.45)
+  const setback = travel * slide * sit
+  const fold = smooth(phase, 0.13, 0.49) * (1 - smooth(phase, 0.49, 0.99))
+  return { sit, slide, setback, fold, phase }
+}
+
 // Keep the last few steps of the route from the lift. Both directions use
 // the same floor contacts as a full walk, without rewinding the walk cycle.
 export function passage(plan, index, entering) {
@@ -317,17 +334,18 @@ export function passage(plan, index, entering) {
     duration,
     sample(seconds) {
       const time = entering ? duration - seconds : seconds
-      const sit = 1 - smooth(time, 0.38, 1.31)
-      const slide = smooth(time, 0.17, 0.79)
+      const transfer = chairTransfer(ramp(time, 0.13, 1.26))
+      const { sit, slide, setback } = transfer
       const elapsed = Math.max(0, Math.min(time - stand, r.duration))
       const s = distanceAlong(r, elapsed)
       const [x, z] = r.at(s)
       const heading = bearing(r.at(s - 0.34), r.at(s + 0.34)) + (entering ? Math.PI : 0)
       const yaw = turn(0, heading, smooth(time, 1.26, stand + 0.15))
       return {
-        position: [x, z - 0.29 * slide * sit],
+        position: [x, z - setback],
         chair: [seat[0], seat[1] - slide * (0.68 - 0.39 * sit)],
         sit,
+        transfer,
         yaw,
         ...walking(r, entering, elapsed, s, x, z, yaw),
       }
@@ -417,11 +435,9 @@ export function sequence(plan, kind = 'visit') {
       const travelTime = back ? r.duration - u : u
       const drive = smooth(travelTime, -0.2, 0.13) * (1 - smooth(travelTime, 0.18, 0.53))
       const visitor = plan.arrival && i === 0
-      const sit = visitor ? 0 : 1 - smooth(clock, 1.05, 2.05)
-      const slide = smooth(clock, 0.74, 1.34)
-      const homeShift = 0.29 * slide * sit
-      const meetSit = meeting ? smooth(u, r.duration + 0.42, r.duration + 1.48) : 0
-      const meetSlide = meeting ? 1 - smooth(u, r.duration + 0.86, r.duration + 1.62) : 0
+      const homeSeat = chairTransfer(visitor ? 1 : ramp(clock, 0.74, 2.01))
+      const stool = meeting && chairTransfer(1 - ramp(u - r.duration, 0.42, 1.62), 0.26)
+      const transfer = stool && stool.phase < 1 ? stool : homeSeat
       const [x, z] = r.at(s)
       const dir = bearing(r.at(s - 0.34), r.at(s + 0.34)) + (back ? Math.PI : 0)
       const yaw = turn(
@@ -431,18 +447,19 @@ export function sequence(plan, kind = 'visit') {
       )
       return {
         ...base,
-        position: [x + (i ? 1 : -1) * meetSlide * meetSit * 0.26, z - homeShift],
+        position: [x + (i ? 1 : -1) * (stool ? stool.setback : 0), z - homeSeat.setback],
         yaw:
           kind === 'board'
             ? turn(yaw, bearing(plan.board[i], plan.board[1 - i]), chatting * (0.56 + 0.22 * Math.sin(t * 2)))
             : yaw,
         look: kind === 'board' ? chatting * (i ? -0.24 : 0.21) : 0,
-        chair: [origin[0], origin[1] - 0.68 * slide + 0.39 * slide * sit],
-        sit: sit + meetSit,
+        chair: [origin[0], origin[1] - homeSeat.slide * (0.68 - 0.39 * homeSeat.sit)],
+        sit: transfer.sit,
+        transfer,
         type: visitor ? 0 : 1 - smooth(clock, 0.55, 1),
         drive,
         ...walking(r, back, elapsed, s, x, z, yaw),
-        meetingSlide: meetSlide,
+        meetingSlide: stool ? stool.slide : 0,
         coffee: kind === 'coffee' ? chatting : 0,
       }
     })

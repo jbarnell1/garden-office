@@ -1,0 +1,123 @@
+import * as T from './three.js'
+import { sleepingCat } from './marmalade.js'
+import { catDishes } from './cat-dishes.js'
+import { catTree, swingFish } from './cat-tree.js'
+import { walkingCat } from './cat-rig.js'
+import { sofa, perch, dishes } from './cat-sites.js'
+import { catTrip, napStart, napEnd, perchLanding, perchDeparture, tripLength, rugHeight } from './cat-trip.js'
+import { pulse } from './gesture-beats.js'
+
+// A visit can be scrubbed in Examples. In an occupied room Marmalade
+// follows accumulated animation time, never the wall clock of a hidden tab.
+export function catHome(root) {
+  const sleeper = sleepingCat()
+  const cat = new T.Group()
+  sleeper.root.position.copy(sofa)
+  cat.add(sleeper.root)
+  const bowls = catDishes()
+  bowls.root.position.copy(dishes)
+  const tree = catTree()
+  tree.position.set(perch.x, 0, perch.z)
+  root.add(bowls.root, tree, cat)
+  let walker,
+    stroke = -Infinity,
+    depart,
+    food = false,
+    ready = 75,
+    shadow,
+    coatLight
+  const prints = []
+  function invite(time, snack = !food) {
+    if (depart !== undefined || !Number.isFinite(time)) return false
+    food = snack
+    depart = time
+    return true
+  }
+  function pet(now, quiet = false) {
+    if (quiet || !Number.isFinite(now) || now < stroke + 3.4) return false
+    if (!walker?.root.visible && !sleeper.pet(now)) return false
+    stroke = now
+    return true
+  }
+  function shadeWith(shade, light) {
+    coatLight = light
+    shade(root, perch.x, perch.z, 0.85, 0.78, 0.46, 0.021)
+    shade(root, dishes.x, dishes.z, 1.03, 0.51, 0.36, 0.021)
+    shadow = shade(root, sofa.x, sofa.z, 0.72, 0.48, 0.36, 0.479)
+    for (let i = 0; i < 4; i++) {
+      const spot = shade(root, 0, 0, 0.22, 0.18, 0)
+      spot.visible = false
+      prints.push(spot)
+    }
+  }
+  function placeShadow(p) {
+    if (!shadow) return
+    const height = p.z < 0.43 ? (p.x > 1.08 ? perch.y + 0.002 : 0.479) : rugHeight(p.z) + 0.002
+    shadow.position.set(p.x, height, p.z)
+    shadow.material.opacity = 0.36 * Math.max(0, 1 - (p.air ?? 0) * 2.5) ** 2
+    shadow.rotation.z = p.yaw - Math.PI / 2
+    for (const [i, spot] of prints.entries()) {
+      const paw = p.paws?.[i]
+      spot.visible = !!paw && p.rise > 0.85 && p.y < 0.1 && p.z > 0.43
+      if (!spot.visible) continue
+      const floor = rugHeight(paw.z)
+      spot.position.set(paw.x, floor + 0.002, paw.z)
+      spot.material.opacity = Math.max(0, 0.49 - 8 * Math.max(0, paw.y - floor))
+    }
+  }
+  function update(
+    time,
+    reader = 0,
+    quiet = false,
+    glance = 0,
+    tail = 0,
+    now = time,
+    { clip, free = false, snack = false } = {},
+  ) {
+    if (quiet || clip !== undefined || time < depart) {
+      ready = time + 75
+      depart = undefined
+    } else if (free && time >= ready) invite(time)
+    // A longer nap on the tree outside the short directed example.
+    let t = clip
+    if (depart !== undefined) {
+      const age = time - depart
+      const pause = food ? 47 : 68
+      t = age < napStart ? age : Math.max(napStart, age - pause)
+      if (t >= tripLength) {
+        depart = undefined
+        t = undefined
+        ready = time + (food ? 165 : 224)
+      }
+    }
+    const active = (!quiet || clip !== undefined) && t > 0 && t < tripLength
+    const napping = active && t >= napStart && t <= napEnd
+    if (quiet) stroke = -Infinity
+    const pose = active && !napping ? catTrip(t, clip === undefined ? food : snack) : null
+    const leaving = t >= perchDeparture
+    swingFish(tree, pose ? t - (leaving ? perchDeparture : perchLanding) : 0, leaving ? -0.66 : 1)
+    sleeper.root.visible = !pose
+    if (pose) {
+      if (!walker) {
+        walker = walkingCat(sleeper.body)
+        coatLight?.(walker.root)
+        cat.add(walker.root)
+      }
+      walker.root.visible = true
+      const touch = now - stroke
+      const tapped = touch >= 0 && touch < 2
+      walker.pose(pose, tapped ? pulse(touch, 0, 0.45, 0.89, 2) : 0)
+      bowls.update(pose.ripple)
+      placeShadow(pose)
+      return tapped || depart !== undefined
+    }
+    if (walker) walker.root.visible = false
+    const site = napping ? perch : sofa
+    sleeper.root.position.copy(site)
+    placeShadow(site)
+    bowls.update(0)
+    return sleeper.update(clip ?? time, napping ? 0 : reader, quiet, glance, tail, now)
+  }
+  const away = () => !sleeper.root.visible || sleeper.root.position.x === perch.x
+  return { cat, tree, dishes: bowls.root, update, pet, invite, shadeWith, away }
+}
