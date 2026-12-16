@@ -1,10 +1,13 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, screen, session, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { startServer } from '../server.mjs'
 import { projectShelf, identifyFolder } from './projects.mjs'
 import { readerMenu } from './reader.mjs'
+import { placement, minimum } from './placement.mjs'
+import { companionController } from './companion.mjs'
+import { sprout } from './sprout.mjs'
 import { projectOptions } from '../lib/launch.mjs'
 import { glassEnabled, launchPolicy, returnToChat } from './policy.mjs'
 
@@ -16,6 +19,7 @@ const isMac = process.platform === 'darwin'
 const pendingClose = new Set()
 const projects = projectShelf()
 let configureReader
+let companion
 let active
 let choosing = false
 let returning = false
@@ -57,6 +61,12 @@ function trusted(event) {
 }
 
 ipcMain.handle('garden:glass', (event, on) => (trusted(event) ? setGlass(on) : false))
+ipcMain.handle('garden:companion', (event, on) =>
+  trusted(event) && typeof on === 'boolean' ? companion.setSmall(on) : false,
+)
+ipcMain.handle('garden:attention', (event, rows, muted) =>
+  trusted(event) ? companion.attention(rows, muted) : false,
+)
 ipcMain.handle('garden:choose', (event) => (trusted(event) ? chooseProject() : false))
 ipcMain.handle('garden:view', (event, ids) => (trusted(event) ? projects.view(ids) : undefined))
 ipcMain.handle('garden:projects', (event) => (trusted(event) ? projects.list() : []))
@@ -132,11 +142,10 @@ async function openProject(options, folder) {
   try {
     const glass = isMac ? await server.readGlass() : false
     const allows = launchPolicy(server.url)
-    const bounds = active?.win.getBounds() ?? { width: 1400, height: 920 }
     win = new BrowserWindow({
-      ...bounds,
-      minWidth: 420,
-      minHeight: 480,
+      ...companion.nextWindow(),
+      minWidth: minimum.width,
+      minHeight: minimum.height,
       show: false,
       title: 'Garden Office',
       backgroundColor: '#faf8f2',
@@ -152,22 +161,39 @@ async function openProject(options, folder) {
         devTools: false,
       },
     })
+    win.once('close', () => {
+      if (active?.win === win) companion.close()
+    })
     win.once('closed', () => {
       if (active?.win === win) active = undefined
       closeServer(server)
     })
     const page = win.webContents
     page.setWindowOpenHandler(() => ({ action: 'deny' }))
-    page.on('will-navigate', (event, target) => {
-      const pages = ['index.html', 'studio.html', ''].map((name) => server.url + name)
-      if (!pages.includes(target)) event.preventDefault()
+    const pages = ['index.html', 'studio.html', ''].map((name) => server.url + name)
+    page.on('will-navigate', (event) => {
+      if (!pages.includes(event.url)) event.preventDefault()
     })
     page.on('will-redirect', (event) => event.preventDefault())
     page.on('will-attach-webview', (event) => event.preventDefault())
     function ready() {
+      const studio = [server.url, server.url + 'studio.html'].includes(page.getURL())
+      companion.attach(win, studio, !!folder)
       page.send('garden:ready')
       applyGlass()
     }
+    page.on('did-start-navigation', (details) => {
+      if (
+        active?.win === win &&
+        details.isMainFrame &&
+        !details.isSameDocument &&
+        pages.includes(details.url)
+      )
+        companion.reset()
+    })
+    page.on('render-process-gone', () => {
+      if (active?.win === win) companion.reset()
+    })
     page.on('did-navigate', () => {
       if (active?.win === win) projects.view(null)
     })
@@ -265,7 +291,7 @@ app.once('will-quit', (event) => {
   Promise.race([Promise.allSettled([...pendingClose]), delay(2000)]).finally(() => app.exit(0))
 })
 
-const menuTemplate = [
+const menuTemplate = (tools) => [
   ...(isMac ? [{ role: 'appMenu' }] : []),
   {
     label: 'File',
@@ -285,6 +311,8 @@ const menuTemplate = [
   {
     label: 'View',
     submenu: [
+      ...tools,
+      { type: 'separator' },
       ...(isMac
         ? [
             {
@@ -299,14 +327,20 @@ const menuTemplate = [
       { role: 'resetZoom' },
       { role: 'zoomIn' },
       { role: 'zoomOut' },
-      { role: 'togglefullscreen' },
+      { id: 'fullscreen', role: 'togglefullscreen' },
     ],
   },
 ]
 app
   .whenReady()
   .then(() => {
-    Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate))
+    companion = companionController({
+      positions: placement(screen, app.getPath('userData')),
+      menu: () => Menu.getApplicationMenu(),
+      status: sprout({ testing: !!process.env.GARDEN_CHECK_HOME }),
+      busy: () => choosing || returning || quitting,
+    })
+    Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(companion.viewItems)))
     const launch = projectOptions(process.argv)
     configureReader = readerMenu({ dialog, initial: launch.codex?.binary })
     return openProject(launch)

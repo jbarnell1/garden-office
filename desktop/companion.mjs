@@ -1,0 +1,186 @@
+import { watchRequests } from './attention.mjs'
+
+// Own a single active window. Resizing it keeps playback, WebGL resources,
+// polling and the document's private session intact.
+export function companionController({ positions, menu, status, busy }) {
+  let win, studio, project, restoreMaximized
+  let small = false
+  let pin = false
+  let alerts = false
+  let supported = status.supported
+  let trayGeneration = 0
+
+  function available() {
+    return !!win && !win.isDestroyed() && !busy()
+  }
+  function focus() {
+    if (!available()) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+  }
+
+  const watcher = watchRequests({
+    changed: refresh,
+    canNotify: () => alerts && available() && !win.isFocused(),
+    notify: (click) =>
+      status.notify(click, () => {
+        supported = alerts = false
+        refresh()
+      }),
+    open(row) {
+      if (!available() || !project || !studio) return
+      setSmall(false)
+      focus()
+      win.webContents.send('garden:request', row)
+    },
+  })
+
+  function setSmall(on) {
+    if (!available() || !studio || win.isFullScreen() || on === small) return small
+    if (win.isMinimized()) win.restore()
+    positions.capture(win, small)
+    if (on) restoreMaximized = win.isMaximized()
+    small = on
+    win.setAlwaysOnTop(small && pin)
+    win.setFullScreenable(!small)
+    positions.change(win, small)
+    if (!small && restoreMaximized) win.maximize()
+    win.webContents.send('garden:companion', small)
+    refresh()
+    return small
+  }
+
+  function choices() {
+    return [
+      {
+        id: 'visitWaiting',
+        label: watcher.count > 1 ? 'Visit next of ' + watcher.count + ' waiting desks' : 'Visit waiting desk',
+        enabled: watcher.count > 0,
+        click: watcher.first,
+      },
+      {
+        id: 'companion',
+        label: 'Companion view',
+        type: 'checkbox',
+        checked: small,
+        enabled: !!studio && !win?.isFullScreen(),
+        click: () => {
+          setSmall(!small)
+          focus()
+        },
+      },
+      {
+        id: 'pin',
+        label: 'Keep companion on top',
+        type: 'checkbox',
+        checked: pin,
+        enabled: !!studio,
+        click: () => {
+          if (!available() || !studio) return
+          pin = !pin
+          if (small) win.setAlwaysOnTop(pin)
+          refresh()
+        },
+      },
+      {
+        id: 'notify',
+        label: supported ? 'Notify for this project' : 'Notifications unavailable',
+        type: 'checkbox',
+        checked: alerts,
+        enabled: !!(studio && project && supported && (alerts || watcher.connected)),
+        click: () => {
+          if (!available() || !studio || !project || !supported || !(alerts || watcher.connected)) return
+          alerts = !alerts
+          if (!alerts) watcher.cancel()
+          refresh()
+        },
+      },
+    ]
+  }
+
+  function refresh() {
+    const items = choices()
+    const appMenu = menu()
+    for (const { id, checked, enabled, label } of items) {
+      const item = appMenu?.getMenuItemById(id)
+      if (!item) continue
+      if (checked !== undefined) item.checked = checked
+      item.enabled = enabled
+      item.label = label
+    }
+    const fullscreen = appMenu?.getMenuItemById('fullscreen')
+    if (fullscreen) fullscreen.enabled = !small
+    const generation = ++trayGeneration
+    const guarded = items
+      .filter((item) => item.id !== 'visitWaiting' || watcher.count)
+      .map((item) => ({
+        ...item,
+        click: () => {
+          if (trayGeneration === generation) item.click()
+        },
+      }))
+    status.update(watcher.count, [
+      { label: 'Show Garden Office', click: focus },
+      { type: 'separator' },
+      ...guarded,
+      { type: 'separator' },
+      { role: 'quit' },
+    ])
+  }
+
+  // Invalidate links as navigation starts. A tab reload, Classic, or a
+  // different project must never inherit the old notification subscription.
+  function reset() {
+    alerts = false
+    if (small && win && !win.isDestroyed()) {
+      positions.capture(win, true)
+      win.setAlwaysOnTop(false)
+      win.setFullScreenable(true)
+      positions.change(win, false)
+      if (restoreMaximized) win.maximize()
+    }
+    small = studio = project = false
+    watcher.reset()
+    refresh()
+  }
+  function attach(target, isStudio, explicit) {
+    if (win !== target) {
+      win = target
+      small = alerts = false
+      watcher.reset()
+      win.on('enter-full-screen', refresh)
+      win.on('leave-full-screen', refresh)
+    }
+    studio = isStudio
+    project = explicit
+    win.webContents.send('garden:companion', small)
+    refresh()
+  }
+  function savePosition() {
+    if (win) positions.capture(win, small)
+  }
+  status.onActivate(focus)
+  const accelerators = { visitWaiting: 'CmdOrCtrl+Shift+J', companion: 'CmdOrCtrl+Shift+M' }
+  const viewItems = choices().map((item) =>
+    accelerators[item.id] ? { ...item, accelerator: accelerators[item.id] } : item,
+  )
+  return {
+    viewItems,
+    setSmall,
+    attention: (rows, muted) => !!(studio && project && watcher.update(rows, muted)),
+    attach,
+    reset,
+    nextWindow() {
+      savePosition()
+      return positions.bounds()
+    },
+    close() {
+      savePosition()
+      positions.save()
+      win = undefined
+      reset()
+      status.destroy()
+    },
+  }
+}

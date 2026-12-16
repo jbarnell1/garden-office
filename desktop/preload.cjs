@@ -7,6 +7,14 @@ const active = new Promise((resolve) => ipcRenderer.once('garden:ready', () => r
 contextBridge.exposeInMainWorld('gardenDesktop', {
   platform: process.platform,
   setGlass: (enabled) => ipcRenderer.invoke('garden:glass', enabled === true),
+  setCompanion: async (on) => {
+    await active
+    return ipcRenderer.invoke('garden:companion', on)
+  },
+  attention: async (rows, muted) => {
+    await active
+    return ipcRenderer.invoke('garden:attention', rows, muted)
+  },
   chooseProject: () => ipcRenderer.invoke('garden:choose'),
   officeView: async (ids) => {
     await active
@@ -16,6 +24,15 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
   visitProject: (key) => ipcRenderer.invoke('garden:visit', key),
   forgetProject: (key) => ipcRenderer.invoke('garden:forget', key),
   returnChat: (session) => ipcRenderer.invoke('garden:return-chat', session),
+})
+
+ipcRenderer.on('garden:companion', (_event, small) => {
+  document.documentElement.dataset.companion = String(small)
+  window.dispatchEvent(new Event('garden-companion-change'))
+})
+
+ipcRenderer.on('garden:request', (_event, { id, personId }) => {
+  window.dispatchEvent(new CustomEvent('garden-request', { detail: { id, personId } }))
 })
 
 ipcRenderer.on('garden:material', (_event, enabled, requested, reduced) => {

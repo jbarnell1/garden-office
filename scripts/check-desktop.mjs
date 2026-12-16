@@ -17,7 +17,7 @@ try {
   if (result.error) throw result.error
   if (result.status !== 0 || !existsSync(join(home, 'passed'))) throw Error('Desktop check did not finish.')
   console.log(
-    'Desktop passed: WebGL, isolated windows, hook preview, canceled picker, project switch and quit.',
+    'Desktop passed: WebGL, companion and pin, request visit, hook preview, canceled picker, project and Classic isolation, quit.',
   )
 } finally {
   rmSync(home, { recursive: true, force: true, maxRetries: 5 })

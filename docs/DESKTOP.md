@@ -18,6 +18,30 @@ If the setup fails, check your Node version with `node --version`, check access 
 
 Use [the connection guide](CONNECT.md) to enable activity from a host. If a desktop launch lacks npm's Node executable path, generate the observer preview from the Node command line. The observer requires Node, so a hook must never launch the desktop executable.
 
+## Keep a companion beside your editor
+
+In the 3D studio, choose **Motion and display → Open companion** or **View → Companion view**. Press **⌘⇧M** on Mac or **Ctrl+Shift+M** on Windows and Linux. Press **Alt** on Windows to reveal the menu if needed. Leave full screen and finish any open dialog first.
+
+![Ivy needs approval in a compact Cascadia office](screenshots/companion.webp)
+
+This shrinks the same window, preserving the camera, scene and local feed. Choose **View → Keep companion on top** if you want it to stay above other apps. Move or resize it to fit. The office and companion remember separate positions. If a display disappears, Garden Office fits the saved rectangle onto an available display. The next launch starts in the regular office with pinning off.
+
+Press the same shortcut to return to your prior view, including [Quiet view](GUIDE.md#quiet-view). **Back to office**, **Esc**, **Z** or a desk visit brings back the full controls. **Z** on its own in a regular office keeps the current window size. Classic uses the regular window.
+
+## See a request from another app
+
+Open **Local sessions** in a project you selected. The sprout in the Mac menu bar or system tray follows that project's active requests. The Mac menu bar shows a count. Windows shows an amber dot and a count on hover. Click the sprout on Windows to show Garden Office, or right-click for the menu. Tray availability on Linux varies by desktop.
+
+Select **Visit waiting desk** in the sprout menu or **View**, or use **⌘⇧J** on Mac or **Ctrl+Shift+J** on Windows and Linux in Garden Office. The app checks the request again before visiting that worker. A missing or replaced request cannot open another person's desk. If you have a dialog open, finish it first. Use the original host for decisions.
+
+### Optional notifications
+
+**View → Notify for this project** starts off. Enable it while connected to get a silent desktop alert for a new request when the window is in the background. The message says “Someone needs your attention.” Project names, agent names, host details and prompt text stay out of the notification. Clicking the alert uses the same verified visit. Approvals always stay in the original host.
+
+The first poll, reconnects, repeated signals for a person who is already waiting and [quiet hours](GUIDE.md#set-a-quiet-routine) stay silent. The tray still shows pending requests during quiet hours. Notifications are limited to one every 15 seconds. The active route expires after 90 seconds without a valid feed update. A project switch, reload, switch to Classic or quit clears notification consent.
+
+System notification settings also apply. [Electron requires code signing for notifications on Mac](https://www.electronjs.org/docs/latest/api/notification), and [Windows normally needs a registered Start menu shortcut](https://www.electronjs.org/docs/latest/tutorial/notifications#windows). An unsigned local build may have only the sprout and in-app request cue.
+
 ## Switch project offices
 
 Open the folder menu beside **Garden Office** and select **Choose a folder**. You can also use **File → Open project**, **⌘O** on Mac or **Ctrl+O** on Windows and Linux. Pick a directory in the native dialog. Garden Office loads the new view before closing the old one. Only the current office watches for activity. Agent sessions continue in their original hosts.
@@ -69,12 +93,12 @@ On macOS, choose **Motion and display → Translucent edges** or **View → Tran
 
 Each project opens in an isolated in-memory browser partition with cache disabled. Browser storage does not carry over when switching projects. The local server saves the project’s layout, characters, scenery, motion choices, quiet hours and standup settings separately on disk. The 3D and classic views keep their own display choices and share the Mac window material. The shell limits page requests to the local launch URL and its resources, blocks downloads and child windows, and permits clipboard writes for copying text from the viewer. It does not expose the filesystem or agent controls to the page. The native process holds the folder paths in memory. On opening the project menu, the page receives folder names, random shortcut keys and display information. A page cannot supply a filesystem path to open. A Codex return follows the same pattern. The renderer passes a project-scoped session key. Only the main process resolves and [opens the verified destination](https://www.electronjs.org/docs/latest/tutorial/security#15-do-not-use-shellopenexternal-with-untrusted-content). The page cannot supply a URL to open.
 
-The main entry is an ES module. The [sandboxed preload](https://www.electronjs.org/docs/latest/tutorial/esm#sandboxed-preload-scripts-cant-use-esm-imports) is deliberately a plain script. It exposes the platform, project shortcuts, local view registration, verified chat return and material toggle through `window.gardenDesktop`.
+The main entry is an ES module. The [sandboxed preload](https://www.electronjs.org/docs/latest/tutorial/esm#sandboxed-preload-scripts-cant-use-esm-imports) is deliberately a plain script. It exposes the platform, project shortcuts, local view registration, verified chat return, companion and material controls through `window.gardenDesktop`. For the sprout, the viewer sends only opaque request and person identifiers and a quiet-hours flag. This route exists in memory. The host shell writes the two window rectangles to `garden-windows.json` in Electron's user data directory.
 
 ## Verify
 
-Run `npm run desktop:check` on a computer with a graphical desktop and WebGL 2. The check opens two hidden windows using temporary projects, verifies the sandbox and hook preview, cancels a folder selection, changes offices and checks shutdown. It runs without a Codex account, real projects or installed hooks.
+Run `npm run desktop:check` on a computer with a graphical desktop and WebGL 2. The check opens two hidden windows using temporary projects, verifies the sandbox and hook preview, visits a simulated request from companion mode, restores window bounds, cancels a folder selection, changes offices and checks Classic isolation and shutdown. It runs without an account, real projects, installed hooks, OS notifications or a visible tray icon.
 
-Run `node --test desktop/policy.test.mjs test/codex.test.mjs test/projects.test.mjs test/reader-menu.test.mjs` to check launch paths, origin restrictions, native confirmation, chat selection and transparency preferences without a GUI.
+Run `node --test desktop/policy.test.mjs desktop/attention.test.mjs desktop/companion.test.mjs test/companion.test.mjs test/codex.test.mjs test/projects.test.mjs test/reader-menu.test.mjs` to check launch paths, origin restrictions, notification routes, stale clicks, native confirmation, chat selection and window preferences without a GUI.
 
 Before distributing a native build, try switching between two projects and canceling the picker. Verify that the original host remains usable after closing the viewer. On Mac, compare dark and bright desktops, then toggle **Reduce Transparency** while the app is open and confirm that the window becomes opaque.
