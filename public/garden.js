@@ -1,3 +1,4 @@
+import { winterGarden } from './climate.js'
 import { snowfall } from './snow.js'
 import { world } from './world.js'
 import { headland } from './hillside.js'
@@ -309,6 +310,10 @@ export function growInside(plan) {
   }
   box(0.24, 0.132, d - 0.29, 1.92, 0.265, 0.55, 0xf1dac2, 0.04)
   box(0.24, 0.266, d - 0.29, 1.78, 0.016, 0.45, 0x706548)
+  const flowers = new T.Group()
+  flowers.name = 'Planter blooms'
+  root.add(flowers)
+  const stems = batch(flowers)
   for (let i = 0; i < 12; i++) {
     const x = 0.24 + 0.149 * (i - 5.5),
       z = d - 0.29 + (rnd() - 0.5) * 0.19
@@ -317,13 +322,14 @@ export function growInside(plan) {
       const o = V(x + 0.08 - rnd() * 0.16, 0.28, z + 0.1 - 0.2 * rnd()),
         t = o.clone()
       t.y = 0.51 + 0.2 * rnd()
-      stick(o, t, 0.005, 0.003, 0x798452)
-      geo(
+      stems.stick(o, t, 0.005, 0.003, 0x798452)
+      stems.geo(
         new T.IcosahedronGeometry(0.032, 1).scale(0.8, 2, 0.81).translate(...t.toArray()),
         pick([0xe4d1ee, 0xc1acdd, 0xe2a4a6, 0xffeddf]),
       )
     }
   }
+  stems.finish()
   // Vines drape from the lintels, with stems attached to every leaf.
   for (const [x, z] of [
     [-w + 0.18, -d + 2.3],
@@ -371,7 +377,8 @@ export function outdoors(plan, season, region) {
   windowPane(0, -d, 2 * w, 0)
   windowPane(-w, 0, 2 * d, Math.PI / 2)
   const rnd = noise(127)
-  const cold = season === 'Winter'
+  const snow = season === 'Winter'
+  const cold = snow || season === 'Dormant'
   const { geo, bough, stick, blade, finish } = batch(root, true)
   const landscape = panorama(scene, plan, season)
   let hillside, coast
@@ -380,6 +387,7 @@ export function outdoors(plan, season, region) {
     Summer: [0x90b75a, 0x5b8c49, 0xb6c879, 0x629953],
     Autumn: [0xe18849, 0xffc960, 0xb74926, 0xe58032],
     Winter: [0xf3faff],
+    Dormant: winterGarden.shrubs,
   }
   const palette = leaves[season] || leaves.Summer
   const foliage = noise(284)
@@ -483,11 +491,11 @@ export function outdoors(plan, season, region) {
         new T.SphereGeometry(0.76, 10, 7)
           .scale(1.42, 0.24 + rnd() * 0.28, 1)
           .translate(x + (rnd() - 0.5) * 2, -0.88, z + rnd()),
-        cold ? 0xffffff : palette[j % 4],
+        snow ? 0xffffff : palette[j % palette.length],
       )
     }
   }
-  if (cold) {
+  if (snow) {
     for (let i = 0; i < 54; i++) {
       const x = w - rnd() * plan.width - 1,
         z = -d - 0.26 - rnd() * 0.48
@@ -498,7 +506,7 @@ export function outdoors(plan, season, region) {
   }
   finish()
   const nearbyTrees = [...root.children]
-  const drift = cold ? snowfall(scene, noise(182)) : petals(root, rnd, palette[1])
+  const drift = snow ? snowfall(scene, noise(182)) : cold ? null : petals(root, rnd, palette[1])
   if (plan.floor) root.position.y = -0.74
   const ambient = []
   root.traverse((obj) => {
@@ -534,7 +542,7 @@ export function outdoors(plan, season, region) {
         last = dusk
       }
       const enabled = weather && !quiet && season !== 'Summer' && !climate?.rain
-      drift(clock, view, enabled && (!cold || !climate || climate.snow))
+      drift?.(clock, view, enabled && (!snow || !climate || climate.snow))
     },
   }
 }

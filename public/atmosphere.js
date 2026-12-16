@@ -45,6 +45,7 @@ vec3 paintedSky(){
   ink=mix(ink,north?vec3(.57,.73,.74):coast?vec3(.39,.58,.79):vec3(.44,.76,.8),1.-smoothstep(-.04,.14,p.y));
   float value=dot(ink,vec3(.24,.65,.11));
   float sky=smoothstep(horizon,horizon+.15,p.y);
+  ink=mix(ink,vec3(.12,.19,.24)+value*vec3(.74,.75,.78),winter*(.52-.29*sky));
   float landMask=smoothstep(.21,.56,value);
   float overhead=sky*landMask;
   float n=cloudField(p);

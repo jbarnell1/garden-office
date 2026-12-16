@@ -26,6 +26,7 @@ export function createAmbience(room, plan, inside) {
   const glow = deskGlow(group, desks)
   const sway = breeze(inside)
   const fly = flock(group, plan)
+  const blooms = inside?.getObjectByName('Planter blooms')
   const seasons = ['Spring', 'Summer', 'Autumn', 'Winter'].map((name) => seasonal(group, plan, name))
   if (desks.length) keepsakes(group, desks)
   function update({
@@ -43,7 +44,9 @@ export function createAmbience(room, plan, inside) {
       glow.visible = dusk > 0.002
       glow.material.uniforms.strength.value = dusk
     }
-    for (const mesh of seasons) mesh.visible = mesh.name === season
+    const keepsake = season === 'Dormant' ? 'Winter' : season
+    if (blooms) blooms.visible = season === 'Spring' || season === 'Summer'
+    for (const mesh of seasons) mesh.visible = mesh.name === keepsake
     sway(time, quiet)
     fly(time, weather && !rain && !quiet && dusk < 0.8)
   }
@@ -118,12 +121,35 @@ function seasonal(group, plan, name) {
       z = plan.depth / 2 - 0.122 + 0.011 * sin(i * 7),
       r = 0.083 + 0.018 * cos(i * 2.4)
     if (name === 'Winter') {
+      // Little turned-wood firs sit among the live plants. Round the hem
+      // of each tier, with a gold bead at the tip and red berries below.
+      const h = r * 5.3
+      const front = z - 0.073
+      add(new T.CylinderGeometry(0.017, 0.024, h * 0.46, 8), 0x965e39, x, 0.27 + h * 0.23, front)
       for (let j = 0; j < 3; j++) {
-        const rad = r * (1 - j * 0.19),
-          y = 0.27 + r * (1 + j * 0.8)
-        add(new T.ConeGeometry(rad, 2 * r, 10), 0x437566, x, y, z)
-        add(new T.ConeGeometry(rad * 0.72, r * 1.4, 10), 0xfff8ec, x, y + r * 0.36, z)
+        const rad = r * (1.24 - j * 0.2)
+        const y = 0.27 + h * (0.22 + j * 0.21)
+        const profile = [
+          [0, 0],
+          [0.84, 0],
+          [1, 0.05],
+          [0.95, 0.12],
+          [0.51, 0.48],
+          [0.11, 0.94],
+          [0, 1],
+        ]
+        const points = profile.map(([u, v]) => new T.Vector2(rad * u, h * 0.36 * v))
+        add(new T.LatheGeometry(points, 12), [0x315956, 0x447e71, 0x6f9483][j], x, y, front)
+        for (const side of [-1, 1])
+          add(
+            new T.SphereGeometry(0.019, 7, 5),
+            j % 2 ? 0xffc976 : 0xd85a39,
+            x + side * rad * 0.48,
+            y + 0.026,
+            front + rad * 0.76,
+          )
       }
+      add(new T.SphereGeometry(0.026, 9, 6), 0xffc063, x, 0.27 + h, front)
     } else if (name === 'Autumn') {
       for (let j = 0; j < 8; j++) {
         const angle = (j * PI) / 4

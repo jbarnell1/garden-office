@@ -13,6 +13,20 @@ export const skies = {
   snow: 'Snow',
 }
 
+// Ground cover is separate from precipitation. A mild winter has bare
+// branches and dormant grass even on days without snow on the ground.
+export const winterGarden = {
+  moss: 0xa2b1a7,
+  straw: 0xe5d7b6,
+  spruce: 0x406b71,
+  juniper: 0x83a09b,
+  berry: 0xd65b4c,
+  shrubs: [0x547675, 0x78938c, 0x587083],
+}
+export function winterTint(ground) {
+  return ground === 'Winter' ? 1 : ground === 'Dormant' ? 0.57 : 0
+}
+
 const clamp = (v) => Math.min(1, Math.max(0, v))
 const smooth = (v) => clamp(v) ** 2 * (3 - 2 * clamp(v))
 const mix = (a, b, t) => a + (b - a) * t
@@ -64,7 +78,7 @@ export function climate({ region, sky, season, minutes, date = new Date() }) {
         ? 'Spring'
         : 'Summer'
       : winter && (northwest || rain)
-        ? 'Summer'
+        ? 'Dormant'
         : season
   const condition = snow
     ? 'Snow'

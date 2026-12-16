@@ -1,3 +1,4 @@
+import { winterGarden } from './climate.js'
 import { fitLens, aimLens } from './lens.js'
 import * as T from './three.js'
 
@@ -103,12 +104,20 @@ export function createBuilding(renderer, portraits, dispose) {
     sun.shadow.camera.updateProjectionMatrix()
     sunMinute = null
     const snow = season === 'Winter'
+    const dormant = season === 'Dormant'
+    const accent = dormant || snow ? winterGarden.juniper : 0x9aa565
     const bronze = 0x57423c,
       wood = 0xb67449,
       sand = 0xffda99,
       cream = 0xffedce,
       trim = 0x365359
-    const leaf = { Winter: 0x587d73, Spring: 0x8ba968, Summer: 0x588057, Autumn: 0xb35835 }[season]
+    const leaf = {
+      Dormant: winterGarden.spruce,
+      Winter: 0x587d73,
+      Spring: 0x8ba968,
+      Summer: 0x588057,
+      Autumn: 0xb35835,
+    }[season]
     const boxes = [],
       plants = []
     const part = (parts, c, a, b, f, u, v, r, angle = 0) => parts.push([c, a, b, f, u, v, r, angle])
@@ -119,9 +128,18 @@ export function createBuilding(renderer, portraits, dispose) {
       for (let j = 0; j < length * 7; j++) {
         const X = a - length / 2 + 0.1 + j / 7
         const y = b + 0.37 + Math.cos(7 * j) * 0.07
-        part(plants, j % 3 ? leaf : 0x9aa565, X, y, f, 0.18, 0.19 + (j % 4) * 0.05, 0.24, j)
+        part(plants, j % 3 ? leaf : accent, X, y, f, 0.18, 0.19 + (j % 4) * 0.05, 0.24, j)
         if (snow || j % 3 === 0)
-          part(plants, snow ? 0xfffaf4 : 0xffb296, X, y + (snow ? 0.19 : 0.13), f + 0.06, 0.14, 0.082, 0.15)
+          part(
+            plants,
+            snow ? 0xfffaf4 : dormant ? winterGarden.berry : 0xffb296,
+            X,
+            y + (snow ? 0.19 : 0.13),
+            f + 0.06,
+            0.14,
+            0.082,
+            0.15,
+          )
         if (j % 6 === 0)
           for (let k = 0; k < 4; k++)
             part(plants, leaf, X + 0.055 * Math.sin(k), y - k * 0.117, f + 0.26, 0.088, 0.14, 0.07, k)
@@ -247,7 +265,7 @@ export function createBuilding(renderer, portraits, dispose) {
     box(wood, -1.59, 0.06, z + 0.53, 1.54, 0.18, 0.36)
     box(sand, -1.59, 0.152, z + 0.53, 1.55, 0.027, 0.38)
     // Green roof with a glazed lantern, copper ribs and a trellis.
-    box(snow ? 0xe0ecf4 : 0x96a879, 0, h + 0.18, 0, w - 0.32, 0.09, d - 0.34)
+    box(snow ? 0xe0ecf4 : dormant ? winterGarden.moss : 0x96a879, 0, h + 0.18, 0, w - 0.32, 0.09, d - 0.34)
     for (let i = 0; i < 3; i++) trough((i - 1) * w * 0.32, h + 0.25, z - 0.16, w * 0.29)
     const rw = w * 0.5,
       rd = d * 0.42
@@ -302,14 +320,16 @@ export function createBuilding(renderer, portraits, dispose) {
               ? [0xca6444, 0xffad50, 0xe58937][k % 3]
               : k % 2
                 ? leaf
-                : 0x749362
+                : dormant
+                  ? accent
+                  : 0x749362
         part(plants, tint, X, v, Z, 0.42, 0.38, 0.38, angle)
         if (snow) part(plants, 0xfafcfe, X, v + 0.213, Z, 0.42, 0.24, 0.38)
       }
     }
     for (let k = 0; k < 21; k++) {
       const X = deck - w * 0.097 + k * 0.095
-      part(plants, k % 3 ? leaf : 0x90a45a, X, h + 2.265, -d * 0.045, 0.22, 0.132, 0.285, k)
+      part(plants, k % 3 ? leaf : accent, X, h + 2.265, -d * 0.045, 0.22, 0.132, 0.285, k)
     }
     for (let i = 0; i < 3; i++) trough(w * (i * 0.125 - 0.24), h + 0.245, d * 0.27, w * 0.115)
 

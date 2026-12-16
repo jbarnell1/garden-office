@@ -1,6 +1,6 @@
 import * as T from './three.js'
 import { landmarks } from './landmarks.js'
-import { sunlight } from './climate.js'
+import { sunlight, winterTint } from './climate.js'
 import { seaLevel } from './inlet.js'
 import { floorRise } from './hillside.js'
 
@@ -17,7 +17,7 @@ const shared = `
 const panorama = `
  uniform sampler2D artwork;
  uniform vec4 horizon;
- uniform float waterLevel;
+ uniform float waterLevel, winter;
  uniform vec2 bounds;
  uniform bool cascadia;
  // The low bridge in the Cascadia painting already exists as geometry.
@@ -58,6 +58,7 @@ const panorama = `
    float visibility=1.-smoothstep(.88,1.,y);
    float luma=dot(ink,vec3(.22,.68,.10));
    float cloud=smoothstep(.25,1.,cover);
+   ink=mix(ink,vec3(.066,.108,.155)+vec3(.8,.84,.9)*luma,winter*(.61-.32*smoothstep(.52,.72,y)));
    ink=mix(ink,vec3(.69,.80,.98)*luma,cloud*.74);
    ink*=1.-.25*cloud-.12*shade;
    ink=mix(ink,ink*vec3(1.23,.7,.62)+vec3(.12,.03,.025),gold);
@@ -119,9 +120,10 @@ function ranges(region, season, uniforms) {
   const north = region === 'cascadia' || !region,
     pacific = region === 'sandiego'
   const radius = [85, 137, 215]
-  const tones = pacific ? [0xcb9c75, 0xb98385, 0x847faa] : [0x508577, 0x577595, 0x726e9c]
+  const shore = season === 'Dormant' ? 0x647e88 : season === 'Winter' ? 0x849aa6 : 0x508577
+  const tones = pacific ? [0xcb9c75, 0xb98385, 0x847faa] : [shore, 0x577595, 0x726e9c]
   const heightScale = north ? 1 : pacific ? 0.7 : 0.55
-  const snowLine = season === 'Winter' ? 8 : 31
+  const snowLine = 31 - 23 * winterTint(season)
   const positions = [],
     colors = [],
     indices = [],
@@ -177,7 +179,15 @@ function ranges(region, season, uniforms) {
   // fill the horizon until the local artwork is ready.
   const distant = indices.splice(segments * rows * 6)
   // The far tree line shares the ridge material and draw call.
-  const forest = new T.Color(season === 'Winter' ? 0xc0d7df : season === 'Autumn' ? 0xaa8260 : 0x366964)
+  const forest = new T.Color(
+    season === 'Winter'
+      ? 0xc0d7df
+      : season === 'Dormant'
+        ? 0x537482
+        : season === 'Autumn'
+          ? 0xaa8260
+          : 0x366964,
+  )
   for (const [x, y, z, h] of groves) {
     const start = positions.length / 3
     const r = h * 0.41
@@ -371,6 +381,7 @@ export function world(scene, region, season) {
   const sky = dome({
     ...uniforms,
     artwork: { value: null },
+    winter: { value: winterTint(season) },
     bounds: { value: bounds },
     cascadia: { value: region === 'cascadia' },
     horizon: { value: horizon },

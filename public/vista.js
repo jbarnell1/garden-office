@@ -1,3 +1,4 @@
+import { winterTint } from './climate.js'
 import { atmosphere } from './atmosphere.js'
 import * as T from './three.js'
 
@@ -190,7 +191,7 @@ export function panorama(scene, plan, season) {
   }
   for (const name of ['drift', 'tilt', 'tick', 'dusk', 'gold', 'phase', 'winter', 'autumn'])
     uniforms[name] = { value: 0 }
-  uniforms.winter.value = Number(season === 'Winter')
+  uniforms.winter.value = winterTint(season)
   uniforms.autumn.value = Number(season === 'Autumn')
   const mat = new T.ShaderMaterial({
     vertexShader,

@@ -67,6 +67,8 @@ test('projected labels pick their own 3D windows after orbit, seasonal changes a
   building.orbit(42, 17)
   check()
   renderer.domElement.clientWidth = 390
+  params.season = 'Dormant'
+  check()
   params.season = 'Winter'
   check()
 })

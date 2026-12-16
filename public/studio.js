@@ -501,7 +501,7 @@ function environment() {
   engine.changeSeason(air.ground, air.region, footprint(floor().plan))
   label('#place', locations[air.region])
   $('#light').title = locations[air.region] + ' · ' + air.condition + ' · ' + s
-  if ($('#forecast')) label('#forecast', air.condition)
+  if (modal.open && $('#forecast')) syncLightControls(time)
   label('#season', s)
   label('#clock', timeLabel(time))
   $('#sun').innerHTML = icon(
@@ -1349,35 +1349,55 @@ function refreshClimate() {
   }
   air.painting = views.get(current)
 }
+const clockPresets = { local: null, early: 480, day: 720, gold: 980 }
+const previewMinute = (time) => Math.max(480, Math.min(1020, time))
+
+// Refresh the existing controls so keyboard focus and scroll position
+// survive a preview, even on a phone with the season controls below the fold.
+function syncLightControls(time) {
+  label('#forecast', air.condition)
+  for (const field of ['region', 'sky', 'setting', 'season', 'minute']) {
+    for (const button of $$('#contents button[data-' + field + ']')) {
+      const id = button.dataset[field]
+      const active = (field === 'minute' ? clockPresets[id] : id) === options[field]
+      button.setAttribute('aria-pressed', String(active))
+      if (field !== 'region') button.classList.toggle('on', active)
+    }
+  }
+  const slider = $('#hour')
+  slider.value = previewMinute(time)
+  const caption = display('hour', slider.valueAsNumber)
+  slider.setAttribute('aria-valuetext', caption)
+  slider.nextElementSibling.textContent = caption
+}
+
 function light() {
-  const choices = (key, items, val) =>
+  const choices = (key, items) =>
     `<div class="choices">${Object.entries(items)
-      .map(
-        ([id, n]) =>
-          `<button class="${id === String(val) ? 'on' : ''}" data-${key}="${id}" aria-pressed="${id === String(val)}">${n}</button>`,
-      )
+      .map(([id, n]) => `<button data-${key}="${id}">${n}</button>`)
       .join('')}</div>`
   const cards = Object.entries(locations)
     .map(
       ([id, name]) =>
-        `<button class="postcard" aria-pressed="${id === air.region}" data-region="${id}"><img alt="" src="${id}.webp"><b>${name}</b></button>`,
+        `<button class="postcard" data-region="${id}"><img alt="" src="${id}.webp"><b>${name}</b></button>`,
     )
     .join('')
   sheet(
     'Light & landscape',
     `<div id="landscapes">${cards}</div>
- <div class="between"><h2>Weather</h2><small id="forecast">${air.condition}</small></div>
- ${choices('sky', skies, air.sky)}
+ <div class="between"><h2>Weather</h2><small id="forecast" aria-live="polite"></small></div>
+ ${choices('sky', skies)}
  <small>Auto simulates regional weather through the day. No location access.</small>
  <h2>Time of day</h2>
- ${choices('minute', { local: 'Local time', early: 'Morning', day: 'Noon', gold: 'Sunset' }, options.minute === null ? 'local' : options.minute === 480 ? 'early' : options.minute === 720 ? 'day' : options.minute === 980 ? 'gold' : '')}
- ${range('hour', 'Preview', 480, 1020, 5, Math.max(480, Math.min(1020, minutes())))}
+ ${choices('minute', { local: 'Local time', early: 'Morning', day: 'Noon', gold: 'Sunset' })}
+ ${range('hour', 'Preview', 480, 1020, 5, previewMinute(minutes()))}
  <h2>Season</h2>
- ${choices('season', { Auto: 'Auto', Spring: 'Spring', Summer: 'Summer', Autumn: 'Autumn', Winter: 'Winter' }, options.season)}
+ ${choices('season', { Auto: 'Auto', Spring: 'Spring', Summer: 'Summer', Autumn: 'Autumn', Winter: 'Winter' })}
  <h2>Setting</h2>
- ${choices('setting', { hillside: 'Hillside', studio: 'Studio' }, options.setting)}
+ ${choices('setting', { hillside: 'Hillside', studio: 'Studio' })}
  ${done}`,
   )
+  syncLightControls(minutes())
 }
 
 function applyMotion() {
@@ -1851,11 +1871,9 @@ function bind() {
     if (data.act) handleAction(data.act)
     const field = ['region', 'sky', 'setting', 'season', 'minute'].find((key) => data[key] !== undefined)
     if (field) {
-      options[field] =
-        field === 'minute' ? { early: 480, day: 720, gold: 980, local: null }[data.minute] : data[field]
+      options[field] = field === 'minute' ? clockPresets[data.minute] : data[field]
       environment()
       remember(field)
-      light()
     }
   })
   modal.addEventListener('click', (e) => {
@@ -1877,7 +1895,6 @@ function bind() {
       a.nextElementSibling.textContent = display(a.id, a.valueAsNumber)
       if (a.id === 'hour') {
         options.minute = a.valueAsNumber
-        $$('[data-minute]').forEach((b) => b.classList.remove('on'))
         environment()
       }
     }

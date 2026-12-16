@@ -42,6 +42,25 @@ test('overrides supersede automatic weather at every location', () => {
     assert.equal(sample(id, 720, 'Spring', 'partly').condition, 'Partly cloudy')
   }
 })
+test('coastal winter keeps dormant gardens between showers while snow cover follows the region', () => {
+  for (const sky of Object.keys(skies)) {
+    const northwest = sample('cascadia', 720, 'Winter', sky)
+    assert.equal(northwest.ground, northwest.snow ? 'Winter' : 'Dormant')
+    assert.equal(sample('atlantic', 720, 'Winter', sky).ground, sky === 'rain' ? 'Dormant' : 'Winter')
+    assert.equal(sample('sandiego', 720, 'Winter', sky).ground, sky === 'snow' ? 'Winter' : 'Summer')
+  }
+  for (const season of ['Spring', 'Summer', 'Autumn']) {
+    assert.equal(sample('cascadia', 720, season, 'rain').ground, season)
+    assert.equal(sample('atlantic', 720, season, 'partly').ground, season)
+  }
+  const year = new Set()
+  for (let i = 1; i <= 365; i++) {
+    const air = sample('cascadia', 480, 'Winter', 'auto', new Date(2026, 0, i))
+    assert.equal(air.ground, air.snow ? 'Winter' : 'Dormant')
+    year.add(air.ground)
+  }
+  assert.deepEqual(year, new Set(['Winter', 'Dormant']))
+})
 test('a passing cloud blocks and releases the sun, with a continuous penumbra and clear-sky bypass', () => {
   const clear = sample('sandiego', 720, 'Spring', 'clear')
   const air = sample('cascadia', 720, 'Winter', 'partly')

@@ -1,3 +1,4 @@
+import { winterGarden } from './climate.js'
 import * as T from './three.js'
 import { RoundedBoxGeometry, mergeGeometries } from './merge.js'
 
@@ -49,7 +50,8 @@ function miniature(root, bearing, lamps) {
 export function landmarks(root, region, season) {
   const winter = season === 'Winter' && region !== 'sandiego'
   const fall = season === 'Autumn'
-  const grass = winter ? snow : fall ? 0xd3a05e : 0x96b778
+  const dormant = season === 'Dormant'
+  const grass = dormant ? winterGarden.moss : winter ? snow : fall ? 0xd3a05e : 0x96b778
   const sand = 0xf3ce98
   const lamps = new T.MeshBasicMaterial()
   let place
@@ -89,13 +91,21 @@ export function landmarks(root, region, season) {
         r,
       )
       if (turf !== sand && i % 3 !== 0) {
-        const buds = winter ? 0xcedfe5 : fall ? 0xd17a4d : i % 2 ? 0x789e70 : 0x5e8d73
+        const buds = dormant
+          ? winterGarden.juniper
+          : winter
+            ? 0xcedfe5
+            : fall
+              ? 0xd17a4d
+              : i % 2
+                ? 0x789e70
+                : 0x5e8d73
         oval(buds, x + w * 0.85 * sin(a), h * 0.36, z + d * 0.85 * cos(a), r * 1.65, r, r * 1.25)
       }
     }
   }
   function pine(x, y, z, h, i) {
-    const c = [0x537c75, 0x366665, 0x71967b, 0x609185][i % 4]
+    const c = dormant ? winterGarden.shrubs[i % 3] : [0x537c75, 0x366665, 0x71967b, 0x609185][i % 4]
     stack(wood, x, -0.08, z, h * 0.053, y + h * 0.4 + 0.08, h * 0.034, 7)
     // Use one curved silhouette for all three whorls to avoid intersecting
     // cones and bands of flickering snow at the far end of the bay.

@@ -1,5 +1,5 @@
 import { inlet, seaLevel } from './inlet.js'
-import { sunlight } from './climate.js'
+import { sunlight, winterGarden } from './climate.js'
 import * as T from './three.js'
 import { RoundedBoxGeometry } from './merge.js'
 
@@ -92,13 +92,16 @@ export function headland(scene, plan, season, region) {
   let seed = 84352
   const rnd = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const winter = season === 'Winter',
+    dormant = season === 'Dormant',
+    cold = dormant || winter,
     fall = season === 'Autumn',
     spring = season === 'Spring'
-  const earth = pacific ? 0xe6bc88 : winter ? 0xe2edf4 : fall ? 0xd8b079 : spring ? 0xc4d89f : 0xaac489
-  const shadow = winter ? 0xa6bed1 : fall ? 0xb69772 : 0x739479
-  const grass = winter ? 0xfffdf2 : fall ? 0xf2cf8f : 0xe1e29a
-  const pine = winter ? 0x628589 : fall ? 0x627f6d : 0x5f8876
-  const rock = pacific ? 0xdca57a : winter ? 0x9aabbd : 0xaeaa9c
+  const meadow = { Dormant: winterGarden.moss, Winter: 0xe2edf4, Autumn: 0xd8b079, Spring: 0xc4d89f }
+  const earth = pacific ? 0xe6bc88 : (meadow[season] ?? 0xaac489)
+  const shadow = dormant ? 0x5e7677 : winter ? 0xa6bed1 : fall ? 0xb69772 : 0x739479
+  const grass = dormant ? winterGarden.straw : winter ? 0xfffdf2 : fall ? 0xf2cf8f : 0xe1e29a
+  const pine = dormant ? winterGarden.spruce : winter ? 0x628589 : fall ? 0x627f6d : 0x5f8876
+  const rock = dormant ? 0x8b909e : pacific ? 0xdca57a : winter ? 0x9aabbd : 0xaeaa9c
   let pos = [],
     norm = [],
     rgb = [],
@@ -263,7 +266,7 @@ export function headland(scene, plan, season, region) {
     const radius = h * (0.142 + rnd() * 0.087)
     const lean = (rnd() - 0.5) * 0.18
     const base = color(pine).lerp(color(0x314f5a), rnd() * 0.51)
-    const lit = color(winter ? 0xfaffff : fall ? 0xb6b67f : 0xb1ce99)
+    const lit = color(dormant ? 0xa6c2c7 : winter ? 0xfaffff : fall ? 0xb6b67f : 0xb1ce99)
     add(new T.CylinderGeometry(0.013 * h, 0.027 * h, h * 0.81, 7).translate(x, y + h * 0.33, z), 0x816252)
     const whorls = h > 3 ? 10 : 8
     for (let k = 0; k < whorls; k++) {
@@ -348,8 +351,40 @@ export function headland(scene, plan, season, region) {
     : fall
       ? [0xffbe62, 0xe58548, 0xffffb7]
       : [0xe1c5f9, 0xfff5cf, 0xf9abac]
+  // Bent oat grass in the breaks between the winter shrubs. Use folded
+  // ribbons in the terrain batch so the stems catch low light on both sides.
+  function tussock(x, z, size, angle) {
+    const y = height(x, z)
+    const stem = color(0xa5754c),
+      tip = color(0xffe6b9)
+    for (let j = 0; j < 13; j++) {
+      const a = angle + j * 2.4
+      const h = size * (0.74 + 0.6 * cos(j * 3.2 + angle) ** 2)
+      const bend = (0.17 + j * 0.035) * size
+      const dx = cos(a),
+        dz = sin(a)
+      const n = vec(dx, 0.55, dz).normalize()
+      for (let k = 0; k <= 5; k++) {
+        const t = [0, 0.3, 0.56, 0.73, 0.89, 1][k]
+        const reach = (0.16 + t * t) * bend
+        const cx = x + dx * reach + t * t * size * 0.18,
+          cz = z + dz * reach
+        const cy = y + h * (t - 0.09 - (j % 3 ? 0.23 * t ** 4 : 0))
+        const c = stem.clone().lerp(tip, t)
+        const width = size * (j % 3 === 0 ? [0.038, 0.024, 0.021, 0.075, 0.062, 0.003][k] : 0.072 * (1 - t))
+        const start = vertex(cx - dz * width, cy, cz + dx * width, c, n)
+        vertex(cx + dz * width, cy, cz - dx * width, c, n)
+        if (k) ind.push(start - 2, start - 1, start, start, start - 1, start + 1)
+      }
+    }
+  }
+  const bush = dormant
+    ? winterGarden.shrubs
+    : fall
+      ? [0xc1683e, 0xe69140, 0xca8548]
+      : [0x859c70, 0x96ad66, 0x628e71]
   for (const [i, { x, z, size }] of groups.entries()) {
-    const bush = fall ? [0xc1683e, 0xe69140, 0xca8548] : [0x859c70, 0x96ad66, 0x628e71]
+    if (dormant && i % 3 !== 1) tussock(x, z, size * 1.36, i * 2.4)
     for (let j = 0; j < 8; j++) {
       const a = j * 2.4
       const u = x + size * 0.77 * cos(a),
@@ -361,13 +396,13 @@ export function headland(scene, plan, season, region) {
         winter ? pine : bush[j % 3],
         true,
       )
-      if (!winter || j % 3 === 0)
+      if (!cold || j % 3 === 0)
         for (let n = 0; n < 3; n++) {
           const p = u + cos(n * 2) * r * 0.49,
             q = v + sin(n * 2) * r * 0.49
           add(
             new T.IcosahedronGeometry(0.021 + rnd() * 0.023, 0).translate(p, h + r * 1.57, q),
-            winter ? 0xc65f43 : flowers[i % 3],
+            cold ? winterGarden.berry : flowers[i % 3],
           )
         }
     }
@@ -487,7 +522,7 @@ export function headland(scene, plan, season, region) {
       const size = (0.36 + 1.06 * rnd()) * min(1, h)
       shadeGround(x, z, size * 0.42)
       if (j % 6 === 0) {
-        const bush = spring ? 0xf1a8a0 : fall ? 0xe18e4c : 0x91b76e
+        const bush = cold ? winterGarden.juniper : spring ? 0xf1a8a0 : fall ? 0xe18e4c : 0x91b76e
         for (let q = 0; q < 4; q++)
           add(
             new T.IcosahedronGeometry(0.13 + 0.09 * rnd(), 1).translate(
@@ -577,11 +612,13 @@ export function headland(scene, plan, season, region) {
       const y = height(x, z),
         size = 0.37 + 0.54 * rnd()
       if (y < seaLevel + 0.6 || x < -w - 2 || z < -d - 2) continue
-      const tint = pacific
-        ? [0x92b078, 0x618663, 0xe88f71]
-        : fall
-          ? [0xb86741, 0xc69450, 0x7d9059]
-          : [0x699264, 0x86a468, 0x4b7e66]
+      const tint = dormant
+        ? winterGarden.shrubs
+        : pacific
+          ? [0x92b078, 0x618663, 0xe88f71]
+          : fall
+            ? [0xb86741, 0xc69450, 0x7d9059]
+            : [0x699264, 0x86a468, 0x4b7e66]
       shadeGround(x, z, size)
       if (!pacific && k % 2 === 0) {
         for (let layer = 0; layer < 4; layer++) {
