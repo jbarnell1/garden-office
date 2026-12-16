@@ -1,0 +1,254 @@
+import * as T from './three.js'
+import { winterGarden } from './climate.js'
+
+// The cutaway floor, room below and building directory are different views
+// of the same structure. Keep their masonry, joinery and trim in one place.
+const finishes = {
+  cascadia: {
+    name: 'Cedar pavilion',
+    trim: 0x355651,
+    post: 0xc88355,
+    highlight: 0xe8b57d,
+    shade: 0x59433a,
+    wall: 0xf4dfc5,
+    rail: 0x52685e,
+    floor: [0xf0d9bc, 0xf2dec5, 0xf1d5b6, 0xf7e4cd, 0xf4ddbf],
+    loft: [0xedd4b8, 0xe7c6a2, 0xeacaa5, 0xf2d9bc, 0xe4bf9f],
+  },
+  atlantic: {
+    name: 'Shingled boathouse',
+    trim: 0x426580,
+    post: 0xfff8e4,
+    highlight: 0xfff9ee,
+    shade: 0x627d97,
+    wall: 0x91b0bd,
+    rail: 0x35556b,
+    floor: [0xf0e8d8, 0xece0cb, 0xf6eada, 0xf7efde, 0xe9dfcf],
+    loft: [0xe5cfaf, 0xefd5b6, 0xe2c6ac, 0xe6d2b9, 0xf3ddc6],
+  },
+  socal: {
+    name: 'Courtyard casita',
+    trim: 0x448c8d,
+    post: 0xffedd0,
+    highlight: 0xfff6df,
+    shade: 0xaf5839,
+    wall: 0xffedd0,
+    rail: 0x605054,
+    floor: [0xf0c9af, 0xecc3ab, 0xf4d1b4, 0xf5d6bc, 0xf6d2b5],
+    loft: [0xf0d4b7, 0xf3e0c9, 0xf4d6be, 0xf5dbc3, 0xf8e2ce],
+  },
+}
+export function finish(region) {
+  return Object.hasOwn(finishes, region) ? finishes[region] : finishes.cascadia
+}
+export const archLight = { spring: 2.081, height: 0.922, radius: 0.455, rise: 0.89 }
+
+export function cornerPots(width, depth) {
+  return [
+    [-width / 2 + 0.72, depth / 2 - 0.66, 1.15],
+    [width / 2 - 0.6, -depth / 2 + 0.63, 0.91],
+  ]
+}
+
+// Unit solids serve as stamps for the detailed room and as instances in
+// the exterior. The three views use the very same arch and pediment.
+function extrude(shape, curveSegments = 14) {
+  return new T.ExtrudeGeometry(shape, { depth: 1, curveSegments, bevelEnabled: false }).translate(0, 0, -0.5)
+}
+export function detailGeometry(kind) {
+  const shape = new T.Shape()
+  switch (kind) {
+    case 'spandrel':
+      shape.moveTo(-0.5, 0.5)
+      shape.lineTo(-0.5, -0.5)
+      shape.absellipse(0, -0.5, archLight.radius, archLight.rise, Math.PI, 0, true)
+      shape.lineTo(0.5, -0.5)
+      shape.lineTo(0.5, 0.5)
+      return extrude(shape)
+    case 'arch':
+      shape.absellipse(0, -0.5, 0.493, 0.985, Math.PI, 0, true)
+      shape.absellipse(0, -0.5, 0.452, 0.883, 0, Math.PI, false)
+      return extrude(shape)
+    case 'gable':
+      shape.moveTo(-0.5, -0.5)
+      shape.lineTo(0, 0.5)
+      shape.lineTo(0.5, -0.5)
+      return extrude(shape)
+    case 'tile':
+      shape.absellipse(0, -0.5, 0.5, 1, Math.PI, 0, true)
+      return extrude(shape, 4)
+    case 'rim':
+      return new T.TorusGeometry(0.441, 0.059, 6, 32)
+    case 'pane':
+      return new T.CylinderGeometry(0.5, 0.5, 1, 32).rotateX(Math.PI / 2)
+    case 'leaf':
+      return new T.IcosahedronGeometry(1, 0)
+    case 'crown':
+      return new T.IcosahedronGeometry(1, 1)
+    case 'stem':
+      return new T.CylinderGeometry(0.264, 0.5, 1, 7)
+    case 'box':
+      return new T.BoxGeometry()
+    default:
+      throw new Error('Unknown architectural detail')
+  }
+}
+
+// Place a cross-gable above the gallery or as a dormer on the full roof.
+// z marks the painted face; the triangular volume runs away from the viewer.
+export function pediment(part, x, base, z, width, height, depth, snow = false) {
+  const { trim, wall, post } = finishes.atlantic
+  const run = width / 2
+  const slope = Math.atan2(height, run)
+  const center = base + height / 2
+  const length = Math.hypot(run, height)
+  const board = Math.min(0.106, height * 0.088)
+  part('gable', wall, x, center, z - depth / 2, width, height, depth)
+  const courses = Math.round(height / 0.15)
+  for (let i = 1; i < courses; i++)
+    part('box', 0x7797aa, x, base + (height * i) / courses, z + 0.005, width * (1 - i / courses), 0.02, 0.016)
+  part('box', post, x, base, z + 0.047, width + 0.11, board, 0.125)
+  for (const side of [-1, 1]) {
+    const a = -side * slope
+    // Offset the rake toward the overhang so its top meets the other half.
+    const p = x + side * (run * 0.5 + 0.048 * Math.cos(slope))
+    const y = center - 0.048 * Math.sin(slope)
+    part(
+      'box',
+      snow ? 0xf4faff : trim,
+      p,
+      y + board * 0.74,
+      z - depth / 2 + 0.068,
+      length + 0.127,
+      board * 0.91,
+      depth + 0.14,
+      0,
+      0,
+      a,
+    )
+    part('box', post, p, y, z + 0.081, length + 0.109, board * 1.35, 0.106, 0, 0, a)
+  }
+  const diameter = height * 0.51
+  const y = base + height * 0.395
+  part('pane', trim, x, y, z + 0.031, diameter, diameter, 0.039)
+  part('rim', post, x, y, z + 0.059, diameter, diameter, diameter)
+  part('box', post, x, y, z + 0.066, diameter * 0.032, diameter * 0.82, 0.016)
+  part('box', post, x, y, z + 0.067, diameter * 0.82, diameter * 0.032, 0.016)
+}
+
+// Exposed glulam knee braces, with dark steel shoes where they meet the post.
+export function brackets(part, x, top, z, width, timber) {
+  const size = Math.min(0.45, width * 0.195)
+  for (const side of [-1, 1]) {
+    const u = x + side * (width / 2 - 0.048)
+    part(
+      'box',
+      timber,
+      u - (side * size) / 2,
+      top - size / 2,
+      z,
+      Math.SQRT2 * size,
+      0.093,
+      0.092,
+      0,
+      0,
+      (-side * Math.PI) / 4,
+    )
+    part('box', finishes.cascadia.trim, u, top - size + 0.04, z, 0.123, 0.112, 0.112)
+  }
+}
+
+export function arcade(part, x, spring, z, width, height, depth) {
+  const { wall, highlight } = finishes.socal
+  part('spandrel', wall, x, spring + height / 2, z, width, height, depth)
+  part('arch', highlight, x, spring + height / 2, z + depth / 2, width, height, 0.066)
+}
+
+const firedClay = [0xc86a48, 0xdd8056, 0xc86c47, 0xd7764c, 0xd97650, 0xc7694a]
+export function barrelTiles(part, x, y, z, width, depth, pitch, snow = false) {
+  const n = Math.round(width / 0.198)
+  const span = width / n
+  for (let i = 0; i < n; i++) {
+    const tile = firedClay[(i + Math.floor((i * i) / 7)) % firedClay.length]
+    part(
+      'tile',
+      snow ? 0xfff9f2 : tile,
+      x - width / 2 + span * (i + 0.5),
+      y,
+      z,
+      span,
+      span * 0.51,
+      depth,
+      pitch,
+    )
+  }
+}
+
+// Each kit owns its meshes and materials. An overview can be discarded
+// without touching a full-size neighbour, even if they use the same style.
+export function facadeKit(region, season = 'Spring') {
+  const snow = season === 'Winter'
+  const dormant = season === 'Dormant'
+  const accent = dormant || snow ? winterGarden.juniper : 0x9aa565
+  const coastal = region === 'atlantic'
+  const patio = region === 'socal'
+  const leaf = {
+    Dormant: winterGarden.spruce,
+    Winter: 0x587d73,
+    Spring: 0x8ba968,
+    Summer: 0x588057,
+    Autumn: 0xb35835,
+  }[season]
+  const pieces = new Map()
+  function part(kind, c, a, b, f, u, v, r, pitch = 0, turn = 0, roll = 0) {
+    if (!pieces.has(kind)) pieces.set(kind, [])
+    pieces.get(kind).push([c, a, b, f, u, v, r, pitch, turn, roll])
+  }
+  const box = (...args) => part('box', ...args)
+  const bloom = coastal ? [0xa9b8f0, 0xc4b2e4, 0xffc5d4] : patio ? [0xff8da6, 0xfe736e, 0xffbb9a] : [0xffb296]
+  function trough(a, b, f, length) {
+    box(coastal ? 0x466982 : 0x96533b, a, b + 0.14, f, length, 0.28, 0.42)
+    box(coastal ? 0xffefd8 : 0xc8885c, a, b + 0.28, f, length + 0.055, 0.068, 0.48)
+    for (let j = 0; j < length * 7; j++) {
+      const X = a - length / 2 + 0.1 + j / 7
+      const y = b + 0.37 + Math.cos(7 * j) * 0.07
+      part('leaf', j % 3 ? leaf : accent, X, y, f, 0.18, 0.19 + (j % 4) * 0.05, 0.24, j)
+      if (snow || j % 3 === 0)
+        part(
+          'leaf',
+          snow ? 0xfffaf4 : dormant ? winterGarden.berry : bloom[(j / 3) % bloom.length],
+          X,
+          y + (snow ? 0.19 : 0.13),
+          f + 0.06,
+          0.14,
+          0.082,
+          0.15,
+        )
+      if (j % 6 === 0)
+        for (let k = 0; k < 4; k++)
+          part('leaf', leaf, X + 0.055 * Math.sin(k), y - k * 0.117, f + 0.26, 0.088, 0.14, 0.07, k)
+    }
+  }
+  function finish(parent) {
+    // One draw per solid profile, shared across all storeys.
+    for (const [kind, parts] of pieces) {
+      const geometry = detailGeometry(kind)
+      const batch = new T.InstancedMesh(geometry, new T.MeshLambertMaterial(), parts.length)
+      const item = new T.Object3D()
+      parts.forEach(([c, a, b, f, u, v, r, pitch, turn, roll], i) => {
+        item.position.set(a, b, f)
+        item.rotation.set(pitch, turn, roll)
+        item.scale.set(u, v, r)
+        item.updateMatrix()
+        batch.setMatrixAt(i, item.matrix)
+        batch.setColorAt(i, new T.Color(c))
+      })
+      batch.castShadow = batch.receiveShadow = true
+      batch.name = 'Facade ' + kind
+      parent.add(batch)
+    }
+    pieces.clear()
+    return parent
+  }
+  return { box, part, leaf, accent, trough, finish }
+}

@@ -48,7 +48,8 @@ test('projected labels pick their own 3D windows after orbit, seasonal changes a
     clearDepth() {},
     render() {},
   }
-  const building = createBuilding(renderer, Array(6).fill(null), () => {})
+  const retired = []
+  const building = createBuilding(renderer, Array(6).fill(null), (group) => retired.push(group))
   const params = {
     office: buildOffice('canopy'),
     season: 'Spring',
@@ -62,10 +63,18 @@ test('projected labels pick their own 3D windows after orbit, seasonal changes a
     for (const [i, { left, top }] of view.labels.entries()) {
       assert.deepEqual(building.pick(left, top), { level: Math.floor(i / 4), index: i % 4 })
     }
+    return view.labels
   }
   check()
   building.orbit(42, 17)
-  check()
+  const anchors = check()
+  for (const region of ['atlantic', 'socal', 'cascadia']) {
+    params.region = region
+    assert.deepEqual(check(), anchors, 'switching architecture preserves framing and desk coordinates')
+    check()
+  }
+  assert.equal(retired.length, 3)
+  assert.equal(new Set(retired.map((group) => group.name)).size, 3)
   renderer.domElement.clientWidth = 390
   params.season = 'Dormant'
   check()

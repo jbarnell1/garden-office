@@ -1,5 +1,7 @@
 import * as THREE from './three.js'
 import { mergeGeometries } from './merge.js'
+import { finish } from './architecture.js'
+import { buildEnvelope } from './envelope.js'
 
 // Fine grain stays attached to the boards and stone as the sun moves.
 // Grayscale, linear-space multipliers keep material colors predictable.
@@ -33,16 +35,18 @@ function surface(wood) {
   return map
 }
 
-export function buildAtelier({ width = 10, depth = 7.6, glass: study = true, floor = 0 } = {}) {
+export function buildAtelier(
+  { width = 10, depth = 7.6, glass: study = true, floor = 0 } = {},
+  region = 'cascadia',
+) {
+  const finishSet = finish(region)
+  const coastal = region === 'atlantic'
+  const patio = region === 'socal'
+  const cedar = !coastal && !patio
   const root = new THREE.Group()
   const loft = floor === 1
+  root.userData.architecture = finishSet.name
   root.name = loft ? 'Planning loft' : 'Atelier'
-  const X = width / 2,
-    Z = depth / 2
-  // On a compact floor the review room shares the gallery's last post.
-  const galleryEnd = study ? Math.min(1.18, X - 4.08) : 1.18
-  const gallery = (galleryEnd - 1.18) / 2,
-    half = (galleryEnd + 1.18) / 2
   const batches = new Map()
   const material = (options = {}) =>
     new THREE.MeshStandardMaterial({
@@ -78,8 +82,11 @@ export function buildAtelier({ width = 10, depth = 7.6, glass: study = true, flo
     batches.get(mat).push(geo.index ? geo.toNonIndexed() : geo)
   }
 
+  // The slab carries all floor finishes. Draw just two upward-facing
+  // triangles per board or inlay instead of six faces per tile.
+  const face = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
   function block(mat, color, x, y, z, w, h, d, angle = 0) {
-    const geo = new THREE.BoxGeometry(w, h, d)
+    const geo = h === 0 ? face.clone().scale(w, 1, d) : new THREE.BoxGeometry(w, h, d)
     if (mat.map) {
       // Planar UVs follow the long dimension of each piece.
       const { position: p, normal: n, uv } = geo.attributes
@@ -99,90 +106,11 @@ export function buildAtelier({ width = 10, depth = 7.6, glass: study = true, flo
     place(new THREE.LatheGeometry(points, segments), mat, color, x, y, z)
   }
 
-  // Cutaway slab. Thin, recessed joints and a shadow line along the edge.
-  block(stone, 0xe3c8ae, 0, -0.212, 0, width - 0.12, 0.062, depth - 0.12)
-  block(ash, 0xbe9972, 0, -0.176, 0, width - 0.054, 0.02, depth - 0.054)
-  block(stone, 0xf2ddca, 0, -0.097, 0, width, 0.14, depth)
-  const columns = Math.round(width / (loft ? 2.2 : 1.44)),
-    rows = Math.round(depth / (loft ? 0.235 : 0.94))
-  const a = width / columns,
-    b = depth / rows
-  const shades = loft
-    ? [0xedd4b8, 0xe7c6a2, 0xeacaa5, 0xf2d9bc, 0xe4bf9f]
-    : [0xf6e8db, 0xf4e6d6, 0xf6e8d9, 0xf7ecde, 0xf4e5d9]
-  for (let j = 0; j < rows; j++) {
-    const shift = loft ? (j % 3) / 3 : 0
-    for (let i = 0; i < columns + shift; i++) {
-      const lo = Math.max(0, i - shift),
-        hi = Math.min(columns, i + 1 - shift)
-      block(
-        loft ? ash : stone,
-        shades[(i * 3 + j * 2 + Math.floor((i * j) / 3)) % shades.length],
-        -X + ((lo + hi) * a) / 2,
-        -0.014,
-        -Z + (j + 0.5) * b,
-        a * (hi - lo) - 0.005,
-        0.028,
-        b - 0.005,
-      )
-    }
-  }
-
-  // Both facades share a kit. Distances along the wall start at the far corner.
-  function facade(back) {
-    const span = back ? width : depth
-    const box = (mat, color, u, y, inset, length, height, thickness, turn = 0) =>
-      back
-        ? block(mat, color, -X + u, y, -Z + inset, length, height, thickness, turn)
-        : block(mat, color, -X + inset, y, -Z + u, thickness, height, length, -turn)
-    const start = back ? 0.1 : 2.22
-    const end = span - 0.1
-    const center = span / 2
-    const openings = back
-      ? [
-          [start, center - 1.18],
-          [center + galleryEnd, end],
-        ]
-      : [[start, end]]
-    const extension = back ? 0 : 0.26
-    const mid = (span + extension) / 2
-    box(stone, 0xf0dfcd, mid, 3.095, 0.13, span - extension, 0.21, 0.26)
-    box(ash, blonde, mid, 3.04, 0.259, span - extension, 0.095, 0.022)
-    box(ash, oak, mid, 2.966, 0.136, span - extension, 0.05, 0.194)
-    box(metal, bronze, center, 0.05, 0.067, span, 0.1, 0.119)
-    box(ash, oak, center, 0.086, 0.148, span, 0.118, 0.045)
-    box(ash, blonde, center, 0.15, 0.105, span, 0.016, 0.18)
-    for (const [lo, hi] of openings) {
-      const length = hi - lo
-      const middle = (hi + lo) / 2
-      const bays = Math.round(length / 2.0)
-      const panes = bays * 2
-      box(glass, 0xc2e7e4, middle, 1.55, 0.065, length, 2.78, 0.006)
-      for (const h of [0.177, 2.4, 2.91]) box(metal, bronze, middle, h, 0.075, length, 0.036, 0.077)
-      for (let i = 0; i <= panes; i++) {
-        const u = lo + (length * i) / panes
-        if (i % 2) {
-          box(metal, bronze, u, 1.54, 0.071, 0.034, 2.76, 0.065)
-          continue
-        }
-        const atEnd = i === panes || i === 0
-        const size = atEnd ? 0.178 : 0.127
-        box(ash, atEnd ? oak : blonde, u, 1.49, 0.115, size, 2.98, 0.216)
-        box(metal, brass, u, 0.063, 0.115, size + 0.008, 0.126, 0.225)
-        box(ash, blonde, u, 3.035, 0.268, size + 0.016, 0.23, 0.044)
-      }
-    }
-    // Sun screens at the two exposed corners. Leave the central glazing clear.
-    const fins = back ? 7 : 8
-    const pitch = 0.155
-    for (let i = 0; i < fins; i++)
-      box(ash, i % 2 ? oak : blonde, end - 0.19 - i * pitch, 1.55, 0.261, 0.043, 2.78, 0.16, 0.22)
-    for (const height of [0.27, 1.24, 2.8])
-      box(ash, oak, end - 0.12 - (fins * pitch) / 2, height, 0.166, fins * pitch, 0.04, 0.048)
-    return box
-  }
-  const back = facade(true)
-  const left = facade(false)
+  const { X, Z, galleryEnd, gallery, half, back, left } = buildEnvelope(
+    { width, depth, study, loft },
+    { finishSet, cedar, coastal, patio, oak, blonde, bronze, brass, cream },
+    { block, place, turned, stone, ash, clay, metal, glass },
+  )
 
   function wire(from, to, radius, mat = metal, color = brass) {
     const start = new THREE.Vector3(...from)
@@ -209,7 +137,7 @@ export function buildAtelier({ width = 10, depth = 7.6, glass: study = true, flo
         const t = i / 12
         const x = start + (bay + t) * span
         const y = 2.925 - 1.06 * t * (1 - t)
-        const z = -Z + 0.249
+        const z = -Z + (patio ? 0.31 : 0.249)
         if (prev) wire(prev, [x, y, z], 0.006)
         prev = [x, y, z]
         if (!(i % 2)) continue
@@ -282,7 +210,16 @@ export function buildAtelier({ width = 10, depth = 7.6, glass: study = true, flo
   // Warm linen pinboard, brass rails, low fluted cabinet and framed prints.
   const u = X + gallery,
     cabinet = 2 * half - 0.215
-  back(clay, loft ? 0x97ab9d : 0xe2d0b9, u, 1.27, 0.079, 2 * half - 0.04, 2.54, 0.118)
+  back(
+    clay,
+    coastal ? 0x96b4bb : patio ? 0xf4d2ae : loft ? 0x97ab9d : 0xe2d0b9,
+    u,
+    1.27,
+    0.079,
+    2 * half - 0.04,
+    2.54,
+    0.118,
+  )
   back(glass, 0xd0f1eb, u, 2.742, 0.067, 2 * half - 0.01, 0.408, 0.008)
   back(metal, bronze, u, 2.54, 0.084, 2 * half - 0.01, 0.042, 0.094)
   for (const offset of [-half / 3, half / 3])
@@ -352,6 +289,101 @@ export function buildAtelier({ width = 10, depth = 7.6, glass: study = true, flo
     const plane = -Z + 0.205
     place(new THREE.PlaneGeometry(w * 0.81, h * 0.854), clay, sky, x, y, plane)
     place(new THREE.CircleGeometry(w * 0.175, 28), clay, sun, x + w * 0.115, y + h * 0.204, plane + 0.003)
+    if (w > 0.5 && x <= gallery) {
+      // A cut-paper view of the same coast seen through the windows.
+      let layer = 0
+      const cut = (tint, points) => {
+        const path = new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a * w, b * h)))
+        place(new THREE.ShapeGeometry(path), clay, tint, x, y, plane + 0.005 + 0.002 * layer++)
+      }
+      const sea = (tint, edge) => cut(tint, [[-0.404, -0.426], ...edge, [0.404, -0.426]])
+      if (cedar) {
+        sea(0x9eaea2, [
+          [-0.404, -0.07],
+          [-0.13, 0.185],
+          [0.042, 0.055],
+          [0.126, 0.104],
+          [0.404, -0.117],
+        ])
+        cut(cream, [
+          [-0.243, 0.078],
+          [-0.13, 0.185],
+          [-0.007, 0.093],
+          [-0.093, 0.112],
+          [-0.136, 0.078],
+          [-0.164, 0.105],
+        ])
+        sea(0x789897, [
+          [-0.404, -0.117],
+          [0.404, -0.117],
+        ])
+        sea(0x547169, [
+          [-0.404, -0.066],
+          [0.404, -0.357],
+        ])
+        for (let i = 0; i < 3; i++) {
+          const p = 0.075 + i * 0.096
+          cut(0x38554b, [
+            [p - 0.094, -0.338],
+            [p, 0.052 - i * 0.046],
+            [p + 0.094, -0.338],
+          ])
+        }
+      } else if (coastal) {
+        sea(0x638da2, [
+          [-0.404, -0.074],
+          [0.404, -0.074],
+        ])
+        cut(cream, [
+          [-0.249, -0.259],
+          [-0.188, 0.11],
+          [-0.076, 0.11],
+          [-0.02, -0.259],
+        ])
+        cut(0xbd5949, [
+          [-0.22, -0.093],
+          [-0.209, -0.022],
+          [-0.056, -0.022],
+          [-0.045, -0.093],
+        ])
+        cut(ink, [
+          [-0.24, 0.106],
+          [-0.132, 0.204],
+          [-0.024, 0.106],
+        ])
+        sea(0x405e73, [
+          [-0.404, -0.204],
+          [-0.175, -0.17],
+          [0.404, -0.347],
+        ])
+      } else {
+        sea(0xcf7757, [
+          [-0.404, -0.061],
+          [-0.175, -0.061],
+          [-0.175, -0.187],
+          [0.404, -0.187],
+        ])
+        sea(0xe9a261, [
+          [-0.404, -0.318],
+          [0.404, -0.209],
+        ])
+        cut(ink, [
+          [0.024, -0.267],
+          [0.054, 0.025],
+          [0.104, -0.267],
+        ])
+        for (const side of [-1, 1]) {
+          for (const m of [0, 0.11])
+            cut(ink, [
+              [0.055, -0.011],
+              [0.055 + side * 0.105, 0.025 + m],
+              [0.055 + side * 0.241, -0.119 + 1.47 * m],
+              [0.055 + side * 0.116, -0.047 + m],
+            ])
+        }
+      }
+      return
+    }
     // A printed olive sprig. Its tapered leaves share the same silhouette
     // across all three prints, like a small series from one printmaker.
     for (let i = 0; i < 7; i++) {
@@ -493,9 +525,36 @@ export function buildAtelier({ width = 10, depth = 7.6, glass: study = true, flo
 
   // Suspended paper lanterns with bronze collars and bamboo rings.
   function lantern(x, y, r) {
-    const z = -Z + 0.232
+    const z = -Z + (patio ? 0.307 : 0.232)
     const cord = 2.964 - y
     block(metal, bronze, x, y + cord / 2, z, 0.012, cord, 0.012)
+    if (!cedar) {
+      const glaze = patio ? finishSet.shade : finishSet.trim
+      const cap = [
+        [1.134, -0.042],
+        [1.114, 0.086],
+        [0.713, 0.334],
+        [0.489, 0.579],
+        [0.276, 0.652],
+        [0, 0.685],
+      ]
+      turned(
+        clay,
+        glaze,
+        x,
+        y,
+        z,
+        cap.map(([a, b]) => [a * r, b * r]),
+        24,
+      )
+      turned(metal, brass, x, y, z, [
+        [r * 0.191, r * 0.645],
+        [r * 0.191, r * 0.809],
+        [0, r * 0.809],
+      ])
+      place(new THREE.SphereGeometry(r * 0.558, 16, 10), paper, cream, x, y - r * 0.139, z)
+      return
+    }
     const profile = []
     for (let i = 0; i <= 16; i++) {
       const angle = (i / 16 - 0.5) * 2.67
@@ -529,5 +588,5 @@ export function buildAtelier({ width = 10, depth = 7.6, glass: study = true, flo
     paper.emissiveIntensity = 0.025 + THREE.MathUtils.clamp(t, 0, 1) * 1.85
   }
   lighting(0)
-  return { root, lighting }
+  return { root, lighting, region }
 }

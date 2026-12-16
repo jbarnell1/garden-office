@@ -1,0 +1,377 @@
+import * as T from './three.js'
+import { facadeKit, finish } from './architecture.js'
+import { roofline } from './roof.js'
+import { campusPlan } from './campus.js'
+
+const tau = Math.PI * 2
+const v = (x, y, z) => new T.Vector3(x, y, z)
+const heightOf = (office) => Math.min(3, Math.max(1, office.floors || 1)) * 3.22
+const radius = (angle, seed) =>
+  1 +
+  0.043 * Math.sin(angle * 5 + seed) +
+  0.028 * Math.sin(angle * 8 + seed * 2) +
+  0.018 * Math.cos(angle * 13)
+
+// A stepped section from the sea floor to a pale beach and a garden terrace.
+// Vary the shoreline without changing the radius available to each house.
+function headland(parent, region, seed, snow) {
+  const lawn = snow ? 0xf4f6f9 : region === 'socal' ? 0xbaca81 : region === 'atlantic' ? 0x97bd9a : 0x91b883
+  const slope = region === 'atlantic' ? 0x75979a : 0x759269
+  const rings = [
+    [0, 0xeee6bf, 0],
+    [0.8, lawn, 0],
+    [0.88, lawn, -0.25],
+    [0.9, slope, -0.58],
+    [0.925, 0xd7be95, -0.94],
+    [1, 0xffdfab, -1.24],
+    [1.045, 0xffedc6, -1.59],
+    [1.072, 0xe3f7e9, -1.72],
+    [1.13, 0x79b0ac, -2.25],
+  ]
+  const positions = [],
+    colors = [],
+    indices = [],
+    n = 96
+  for (const [r, tone, y] of rings) {
+    const color = new T.Color(tone)
+    const offset = positions.length / 3
+    for (let i = 0; i < n; i++) {
+      const a = (i * tau) / n
+      const rad = r * radius(a, seed)
+      positions.push(10.9 * rad * Math.cos(a), y, 8.9 * rad * Math.sin(a))
+      colors.push(color.r, color.g, color.b)
+      if (offset) {
+        const k = offset + i,
+          next = offset + ((i + 1) % n)
+        indices.push(k - n, next, k, k - n, next - n, next)
+      }
+    }
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  const land = new T.Mesh(geometry, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
+  land.receiveShadow = true
+  parent.add(land)
+}
+
+function garden(kit, region, seed, snow) {
+  const { part, box } = kit
+  const bush = region === 'socal' ? 0x89a05c : 0x528369
+  const flowers = region === 'atlantic' ? 0x9dafe1 : region === 'socal' ? 0xff8f79 : 0xffc483
+  for (let i = 0; i < 61; i++) {
+    const a = (tau * i) / 61 + seed
+    const r = 0.79 + 0.06 * Math.sin(i * 7)
+    const x = Math.cos(a) * 10.8 * r,
+      z = Math.sin(a) * 8.9 * r
+    const side = Math.abs(x) > 6.7
+    if (z > 4 && Math.abs(x) < 2.6) continue
+    if (z < 0 || side || i % 4 !== 0) {
+      const s = 0.25 + 0.09 * (i % 5)
+      part('crown', i % 2 ? bush : 0x97ad67, x, 0.16, z, s, s * 0.88, s, i)
+      if (snow) part('crown', 0xf6fcff, x, 0.38, z, s * 0.89, s * 0.66, s * 0.91, i)
+      else if (i % 3 === 0)
+        for (let j = 0; j < 5; j++)
+          part('leaf', flowers, x + 0.4 * Math.sin(j), s * 0.75, z + 0.3 * Math.cos(j), 0.17, 0.19, 0.17, j)
+    }
+  }
+  for (const [x, z, h] of [
+    [-7.6, -2, 6.4],
+    [-8.4, 0.6, 4.5],
+    [7.2, 2, 4.6],
+    [8, -1.4, 6.3],
+    [-5, 5.22, 3.35],
+    [4, -5.7, 5.2],
+  ]) {
+    box(0x936349, x, h * 0.36, z, 0.22, h * 0.72, 0.22)
+    if (region === 'socal') {
+      for (let j = 0; j < 9; j++) {
+        const a = (j * tau) / 9
+        const len = 0.22 * h,
+          dx = Math.sin(a),
+          dz = Math.cos(a)
+        part(
+          'crown',
+          j % 2 ? 0x7aa653 : 0x4b8358,
+          x + dx * len * 0.63,
+          h * 0.72 + Math.sin(j) * 0.12,
+          z + dz * len * 0.63,
+          len * 0.29,
+          0.18,
+          len * 0.87,
+          0,
+          a,
+          0,
+        )
+        part(
+          'crown',
+          0x6d954b,
+          x + dx * len * 1.24,
+          h * 0.72 - 0.32,
+          z + dz * len * 1.24,
+          len * 0.2,
+          0.155,
+          len * 0.49,
+          0.64,
+          a,
+          0,
+        )
+      }
+    } else if (region === 'atlantic' && !snow) {
+      part('crown', x > 0 ? 0xefab61 : 0xcdb366, x, h * 0.62, z, h * 0.27, h * 0.38, h * 0.27, z)
+      part('crown', x > 0 ? 0xf5be76 : 0x95aa6f, x + 0.54, h * 0.64, z + 0.56, h * 0.2, h * 0.31, h * 0.22, x)
+    } else {
+      if (snow)
+        for (let j = 0; j < 4; j++)
+          part(
+            'leaf',
+            0xe7f3f6,
+            x,
+            h * (0.44 + 0.15 * j),
+            z,
+            h * (0.218 - 0.033 * j),
+            h * 0.245,
+            h * (0.22 - 0.034 * j),
+            0,
+            j,
+          )
+      for (let j = 0; j < 4; j++)
+        part(
+          'leaf',
+          [0x296657, 0x357865, 0x528b72, 0x679b80][j],
+          x,
+          h * (0.36 + 0.15 * j),
+          z,
+          h * (0.24 - 0.033 * j),
+          h * 0.28,
+          h * (0.245 - 0.034 * j),
+          0,
+          j,
+        )
+    }
+  }
+  for (let j = 0; j < 6; j++) box(0xe6c49e, 0, 0.27 - j * 0.046, 4.45 + j * 0.47, 2.38, 0.13, 0.46)
+  for (const sign of [-1, 1]) {
+    box(0x3f6960, sign * 1.5, 0.54, 6.1, 0.12, 1.16, 0.12)
+    box(0xffefaf, sign * 1.5, 1.24, 6.1, 0.37, 0.39, 0.37)
+    box(0x466e66, sign * 1.5, 1.48, 6.1, 0.5, 0.12, 0.5)
+  }
+}
+
+function house(parent, office, seed) {
+  const region = office.region ?? 'cascadia'
+  const { wall, post, trim, highlight, shade } = finish(region)
+  const height = heightOf(office)
+  const season = office.snow ? 'Winter' : 'Spring'
+  const kit = facadeKit(region, season)
+  const { box, part, trough } = kit
+  const w = 11.5,
+    d = 7.6
+  box(shade, 0, 0.07, 0, w + 0.48, 0.26, d + 0.56)
+  box(wall, 0, height / 2 + 0.15, 0, w, height - 0.08, d)
+  for (let y = 0; y < height - 0.1; y += 3.22) {
+    box(post, 0, y + 0.23, 0, w + 0.56, 0.27, d + 0.68)
+    for (let j = -2; j <= 2; j++) {
+      const x = j * 2.2
+      const entry = j === 0 && y === 0
+      const glass = entry ? trim : (j + Math.round(y) + seed) % 3 === 0 ? 0xffd490 : 0x769694
+      box(trim, x, y + 1.7, 3.81, 1.93, 2.65, 0.13)
+      box(glass, x, y + 1.7, 3.91, 1.8, 2.43, 0.12)
+      box(post, x, y + 1.7, 4, 0.08, 2.54, 0.095)
+      box(post, x, y + 2.33, 4, 1.82, 0.088, 0.095)
+      box(highlight, x - 1.09, y + 1.74, 3.97, 0.19, 3.16, 0.24)
+      if (region === 'socal') part('spandrel', wall, x, y + 2.69, 4, 2.22, 1.07, 0.3)
+      if (!entry && Math.abs(j) === 1) trough(x, y + 0.69, 4, 1.74)
+    }
+    for (const sign of [-1, 1])
+      for (const z of [-2.3, 0, 2.3]) {
+        box(trim, sign * 5.77, y + 1.75, z, 0.15, 2.27, 1.8)
+        box(0x95b9b7, sign * 5.85, y + 1.75, z, 0.1, 2.05, 1.62)
+        box(post, sign * 5.92, y + 1.75, z, 0.12, 2.11, 0.09)
+        box(post, sign * 5.92, y + 2.25, z, 0.12, 0.09, 1.67)
+      }
+  }
+  box(post, 0, height + 0.15, 0, w + 0.54, 0.32, d + 0.58)
+  roofline(region, { width: w, depth: d, height }, season, kit)
+  garden(kit, region, seed, office.snow)
+  kit.finish(parent)
+  headland(parent, region, seed, office.snow)
+}
+
+function pier(kit, a, b) {
+  const theta = Math.atan2(b.x - a.x, b.z - a.z)
+  const length = Math.hypot(b.x - a.x, b.z - a.z)
+  const count = Math.ceil((length - 15) / 0.54)
+  const span = (length - 15) / count
+  for (let i = 0; i <= count; i++) {
+    const t = (7.5 + span * i) / length
+    const x = a.x + (b.x - a.x) * t,
+      z = a.z + (b.z - a.z) * t
+    const y = 0.36 * Math.sin((Math.PI * i) / count) + 0.04
+    kit.box(i % 3 === 0 ? 0xc58a5b : 0xe4b37d, x, y, z, 1.8, 0.18, span - 0.014, 0, theta)
+    if (i % 4 === 0)
+      for (const sign of [-1, 1]) {
+        const dx = 0.8 * sign * Math.cos(theta),
+          dz = -0.8 * sign * Math.sin(theta)
+        kit.box(0x8d6852, x + dx, y - 0.7, z + dz, 0.17, 2.9, 0.17)
+        kit.box(0xffedc8, x + dx, y + 0.8, z + dz, 0.22, 0.17, 0.22)
+      }
+  }
+}
+
+// Shallow inlet. World-space ripples and the shore bands follow the islands
+// when the viewport changes. The distant water fades into the morning mist.
+function inlet() {
+  const material = new T.ShaderMaterial({
+    uniforms: {
+      clock: { value: 0 },
+      tide: { value: Array.from({ length: 6 }, () => new T.Vector2(-400, -400)) },
+    },
+    vertexShader: `varying vec3 p;
+   void main() {
+     p=(modelMatrix*vec4(position,1.)).xyz;
+     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+   }`,
+    fragmentShader: `varying vec3 p;
+   uniform float clock;
+   uniform vec2 tide[6];
+   void main(){
+     vec2 q=p.xz;
+     float d=150.;
+     for(int i=0;i<6;i++)d=min(d,length((q-tide[i])*vec2(.89,1.07)));
+     float t=clock*.65;
+     float r=sin(q.x*.92+sin(q.y*.67+t))*sin(q.y*1.35+sin(q.x*.43+t))+sin(q.y*4.2-t+sin(q.x*1.32+t)+sin(q.y*.7));
+     float s=sin(q.y*6.2+sin(q.x*.95)*2.3+t);
+     float foam=sin(d*3.3-t*1.55+r*.38);
+     vec3 deep=mix(vec3(.23,.55,.62),vec3(.43,.74,.72),.54+.39*sin(.18*q.x+sin(q.y*.23)));
+     vec3 c=mix(vec3(.51,.83,.72),deep,smoothstep(8.,17.,d+r*.4));
+     c=mix(c,vec3(.96,.97,.85),smoothstep(.83,1.,foam)*.55*(1.-smoothstep(9.,14.,d)));
+     c=mix(c,vec3(1.,.96,.84),smoothstep(2.24,2.65,s+r)*.64);
+     c+=r*.012;
+     c=mix(c,vec3(.96,.91,.81),(1.-smoothstep(-48.,-6.,q.y))*.74);
+     gl_FragColor=vec4(c,1.);
+     #include <colorspace_fragment>
+   }`,
+  })
+  const plane = new T.Mesh(new T.PlaneGeometry(600, 600), material)
+  plane.rotation.x = -Math.PI / 2
+  plane.position.y = -1.75
+  return plane
+}
+
+function sailboat() {
+  const boat = new T.Group()
+  const kit = facadeKit('atlantic')
+  kit.part('crown', 0xb5654f, 0, 0.18, 0, 1.78, 0.45, 0.68)
+  kit.part('crown', 0xfff1cb, 0, 0.37, 0, 1.72, 0.28, 0.63)
+  kit.box(0x8e5235, 0.13, 2.07, 0, 0.065, 3.5, 0.065)
+  kit.part('gable', 0xfff5e4, -0.52, 2.02, 0, 1.55, 2.97, 0.13, 0, 0, -0.31)
+  kit.part('gable', 0xf2ae7d, 0.79, 1.63, 0, 1.08, 2.22, 0.14, 0, 0, 0.32)
+  kit.box(0xde6645, 0.44, 3.68, 0, 0.62, 0.29, 0.1)
+  kit.finish(boat)
+  return boat
+}
+
+export function createCampus(renderer, resize, offices) {
+  const scene = new T.Scene()
+  const camera = new T.OrthographicCamera(-40, 40, 24, -24, 1, 420)
+  const water = inlet()
+  const sun = new T.DirectionalLight(0xffe2bd, 2.04)
+  sun.position.set(-38, 70, 38)
+  sun.castShadow = true
+  sun.shadow.autoUpdate = false
+  sun.shadow.needsUpdate = true
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.normalBias = 0.025
+  sun.shadow.bias = -0.00012
+  sun.shadow.intensity = 0.65
+  Object.assign(sun.shadow.camera, { left: -64, right: 64, top: 64, bottom: -64, far: 200 })
+  sun.shadow.camera.updateProjectionMatrix()
+  scene.add(water, new T.HemisphereLight(0xfff8f1, 0xe3b5a8, 1.93), sun)
+  const islands = offices.map((office, i) => {
+    const group = new T.Group()
+    house(group, office, i)
+    scene.add(group)
+    return group
+  })
+  const boat = sailboat()
+  scene.add(boat)
+  let bridges, size, plan, scale, w, h, aim
+  const positions = []
+  function clear(group) {
+    if (!group) return
+    group.traverse((obj) => {
+      if (obj.isInstancedMesh) obj.dispose()
+      obj.geometry?.dispose()
+      obj.material?.dispose()
+    })
+    group.removeFromParent()
+  }
+  function layout(width, height) {
+    w = width
+    h = height
+    const n = offices.length
+    plan = campusPlan(n, w / h)
+    const { sites, links, cols } = plan
+    clear(bridges)
+    const kit = facadeKit('cascadia')
+    for (const [a, b] of links) pier(kit, sites[a], sites[b])
+    bridges = kit.finish(new T.Group())
+    scene.add(bridges)
+    const zmin = Math.min(...sites.map((site) => site.z))
+    const zmax = Math.max(...sites.map((site) => site.z))
+    const heightSpan = (zmax - zmin) * 0.6 + 22
+    const horizontal = cols * 25 + 1 + (cols === 1 && n > 1 ? 8 : 0)
+    const reserve = h < 502 ? 108 : w < 600 ? 223 : 175
+    scale = Math.min((w - 18) / horizontal, Math.max(120, h - reserve) / heightSpan)
+    const ww = w / scale,
+      hh = h / scale
+    size = ww
+    Object.assign(camera, { left: -ww / 2, right: ww / 2, top: hh / 2, bottom: -hh / 2 })
+    aim = v(0, 2.55, (zmin + zmax) / 2)
+    camera.position.copy(aim).add(v(0, 90, 120))
+    camera.lookAt(aim)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    for (const [i, group] of islands.entries()) {
+      const { x, z, turn } = sites[i]
+      group.position.set(x, 0, z)
+      group.rotation.y = turn
+      water.material.uniforms.tide.value[i].set(x, z)
+      const screen = v(x, -0.2, z + 8.1).project(camera)
+      const center = v(x, 2.6, z).project(camera)
+      positions[i] = {
+        x: ((screen.x + 1) * w) / 2,
+        y: ((1 - screen.y) * h) / 2,
+        center: ((1 - center.y) * h) / 2,
+        width: Math.min(247, Math.max(80, 23 * scale)),
+      }
+    }
+    sun.shadow.needsUpdate = true
+  }
+  function render(time) {
+    const rect = resize()
+    if (!rect) return []
+    if (w !== rect.w || h !== rect.h) layout(rect.w, rect.h)
+    water.material.uniforms.clock.value = time
+    boat.position.set(
+      -size * 0.39 + Math.sin(time * 0.072) * 2,
+      -1.69 + 0.05 * Math.cos(time * 1.3),
+      Math.max(...plan.sites.map((s) => s.z)) + 6.7,
+    )
+    boat.rotation.set(0.06 * Math.sin(time * 1.5), -0.26, 0.03 * Math.cos(time))
+    boat.visible = w > 620 && plan.rows === 1 && islands.length === 3
+    renderer.clear()
+    renderer.render(scene, camera)
+    return positions
+  }
+  return {
+    render,
+    dispose() {
+      for (const group of scene.children.slice()) clear(group)
+      sun.shadow.dispose()
+    },
+  }
+}

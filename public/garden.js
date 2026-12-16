@@ -1,4 +1,5 @@
 import { winterGarden } from './climate.js'
+import { cornerPots } from './architecture.js'
 import { snowfall } from './snow.js'
 import { world } from './world.js'
 import { headland } from './hillside.js'
@@ -54,29 +55,6 @@ function batch(root, exterior = false) {
   }
   function box(x, y, z, w, h, d, color, r = 0.012) {
     geo((r ? new RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d)).translate(x, y, z), color)
-  }
-  function pot(x, y, z, r, h, color) {
-    const p = [
-      [0, 0],
-      [0.65, 0],
-      [0.73, 0.08],
-      [0.91, 0.56],
-      [0.94, 0.87],
-      [1, 0.89],
-      [1, 0.98],
-      [0.96, 1],
-      [0.85, 1],
-      [0.85, 0.9],
-      [0, 0.9],
-    ]
-    geo(
-      new T.LatheGeometry(
-        p.map(([u, v]) => new T.Vector2(u * r, v * h)),
-        24,
-      ).translate(x, y, z),
-      color,
-    )
-    geo(new T.CylinderGeometry(0.855 * r, 0.85 * r, 0.012, 22).translate(x, y + h * 0.945, z), 0x68513f)
   }
   const coords = [],
     colors = []
@@ -145,14 +123,14 @@ function batch(root, exterior = false) {
       root.add(obj)
     })
   }
-  return { geo, bough, stick, blade, pot, box, finish }
+  return { geo, bough, stick, blade, box, finish }
 }
 
 export function growInside(plan) {
   const root = new T.Group()
   const w = plan.width / 2,
     d = plan.depth / 2
-  const { blade, geo, bough, stick, box, pot, finish } = batch(root)
+  const { blade, geo, bough, stick, box, finish } = batch(root)
   const rnd = noise(674)
   const greens = [0x789b4f, 0x5a783d, 0x759450, 0x92b658, 0x44795a, 0xa6be63]
   const pick = (arr) => arr[Math.floor(rnd() * arr.length)]
@@ -172,7 +150,7 @@ export function growInside(plan) {
     }
   }
   function palm(x, z, s) {
-    pot(x, 0, z, 0.285 * s, 0.45 * s, 0xf3dbb9)
+    // Architectural pots can change glaze without regenerating the foliage.
     for (let i = 0; i < 16; i++) {
       const a = i * 2.4,
         l = (0.12 + rnd() * 0.34) * s
@@ -183,8 +161,7 @@ export function growInside(plan) {
     }
     plant(x, 0.4 * s, z, 0.26 * s)
   }
-  palm(-w + 0.72, d - 0.66, 1.15)
-  palm(w - 0.6, -d + 0.63, 0.91)
+  for (const point of cornerPots(plan.width, plan.depth)) palm(...point)
   if (plan.garden && !plan.floor) {
     const [x, z] = plan.bed
     geo(new T.CylinderGeometry(0.73, 0.7, 0.32, 54).translate(x, 0.16, z), 0xe3bc9a)

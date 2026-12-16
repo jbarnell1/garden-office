@@ -2,6 +2,7 @@ import { liftLayers, ridePose } from './ride.js'
 import { sunlight } from './climate.js'
 import { fitLens, aimLens } from './lens.js'
 import { createBuilding } from './building.js'
+import { createCampus } from './campus-scene.js'
 import { createAmbience } from './ambience.js'
 import { choreography } from './architect.js'
 import { furnishZones } from './zones.js'
@@ -12,6 +13,7 @@ import { portraitStudio } from './portrait-studio.js'
 import { faceOf } from './wardrobe.js'
 import { createPerson } from './characters.js'
 import { buildAtelier } from './atelier.js'
+import { cornerPots } from './architecture.js'
 import { makeDesk, makeChair, makeCafe } from './furniture.js'
 import { growInside, outdoors } from './garden.js'
 import { floorPlan, smooth, mix, dist } from './blocking.js'
@@ -358,7 +360,23 @@ export function createStudio(canvas) {
   // Keep the active floor and one neighbouring floor, including when two
   // different plans share an architectural style.
   const rooms = new Map()
-  function roomFor(plan) {
+  // A location change swaps only the architecture. Keep furniture, actors
+  // and any lift in flight anchored to the same plan and playback time.
+  function shell(entry, plan, region) {
+    const previous = entry.structure
+    if (previous && previous.region === region) return entry
+    if (previous) {
+      previous.root.removeFromParent()
+      dispose(previous.root)
+    }
+    const next = buildAtelier(plan, region)
+    catchCloud(next.root)
+    entry.room.add(next.root)
+    entry.structure = next
+    return entry
+  }
+
+  function roomFor(plan, region) {
     const key = JSON.stringify([
       plan.floor,
       plan.width,
@@ -368,7 +386,7 @@ export function createStudio(canvas) {
       plan.seats,
       plan.zones,
     ])
-    if (rooms.has(key)) return rooms.get(key)
+    if (rooms.has(key)) return shell(rooms.get(key), plan, region)
     for (const [id, entry] of rooms) {
       if (entry.room === room) continue
       entry.room.removeFromParent()
@@ -376,8 +394,6 @@ export function createStudio(canvas) {
       rooms.delete(id)
     }
     const roomGroup = new T.Group()
-    const structure = buildAtelier(plan)
-    roomGroup.add(structure.root)
     const inside = growInside(plan)
     roomGroup.add(inside)
     if (plan.zones) furnishZones(roomGroup, plan)
@@ -398,13 +414,10 @@ export function createStudio(canvas) {
     if (plan.garden) shade(roomGroup, ...plan.bed, 2.28, 2.3, 0.63)
     shade(roomGroup, ...plan.cafe, 1.37, 3.5, 0.36)
     shade(roomGroup, ...plan.table, 1.45, 1.55, 0.47)
-    for (const [x, z] of [
-      [-plan.width / 2 + 0.72, plan.depth / 2 - 0.66],
-      [plan.width / 2 - 0.6, -plan.depth / 2 + 0.63],
-    ])
+    for (const [x, z] of cornerPots(plan.width, plan.depth))
       shade(roomGroup, x, z, 1.2, 1.26, 0.53)
     catchCloud(roomGroup)
-    const built = { room: roomGroup, structure, canopy, partition, nook, ambience }
+    const built = shell({ room: roomGroup, canopy, partition, nook, ambience }, plan, region)
     rooms.set(key, built)
     return built
   }
@@ -414,7 +427,7 @@ export function createStudio(canvas) {
   function prepareLift(destination) {
     if (landing?.destination === destination) return
     const next = floorPlan(destination.plan)
-    const entry = roomFor(next)
+    const entry = roomFor(next, structure.region)
     const root = new T.Group()
     // Identical layouts can share the room during the two render passes.
     if (entry.room !== room) root.add(entry.room)
@@ -481,7 +494,7 @@ export function createStudio(canvas) {
       footShade.forEach((s) => (s.visible = false))
       floorRoot.add(...actors.map((a) => a.root), ...desks, ...chairs)
     }
-    ;({ room, structure, canopy, partition, nook, ambience } = roomFor(plan))
+    ;({ room, structure, canopy, partition, nook, ambience } = roomFor(plan, region))
     floorRoot.add(room)
     const [bx, bz] = plan.cafe
     bar.position.set(bx, 0, bz)
@@ -504,6 +517,11 @@ export function createStudio(canvas) {
     if (!groundPlan) return
     const key = [next, region, groundPlan.width, groundPlan.depth, groundPlan.floor].join('/')
     if (grounds === key) return
+    if (structure && structure.region !== region) {
+      structure = roomFor(plan, region).structure
+      if (landing) shell(landing.entry, landing.next, region)
+      minute = undefined
+    }
     if (exterior) dispose(exterior.scene)
     exterior = outdoors(groundPlan, next, region)
     grounds = key
@@ -848,10 +866,11 @@ export function createStudio(canvas) {
     arriveAtWindow() {
       arrival = true
     },
+    createCampus: (offices) => createCampus(renderer, resize, offices),
     renderBuilding(options) {
       if (!resize()) return
       setTime(options.minutes, options.air)
-      return building.render({ ...options, exterior, dusk, season })
+      return building.render({ ...options, exterior, dusk, season, region: structure.region })
     },
     get portraits() {
       return actors.map((_, i) => portraits[i === plan.seats.length ? plan.guest : plan.looks[i]])

@@ -1,4 +1,5 @@
-import { winterGarden } from './climate.js'
+import { finish, facadeKit, brackets, arcade } from './architecture.js'
+import { roofline } from './roof.js'
 import { fitLens, aimLens } from './lens.js'
 import * as T from './three.js'
 
@@ -77,7 +78,7 @@ export function createBuilding(renderer, portraits, dispose) {
   }
   reset()
 
-  function build(floors, season) {
+  function build(floors, season, region) {
     if (model) {
       scene.remove(model)
       model.traverse((o) => {
@@ -104,83 +105,85 @@ export function createBuilding(renderer, portraits, dispose) {
     sun.shadow.camera.updateProjectionMatrix()
     sunMinute = null
     const snow = season === 'Winter'
-    const dormant = season === 'Dormant'
-    const accent = dormant || snow ? winterGarden.juniper : 0x9aa565
-    const bronze = 0x57423c,
-      wood = 0xb67449,
-      sand = 0xffda99,
-      cream = 0xffedce,
-      trim = 0x365359
-    const leaf = {
-      Dormant: winterGarden.spruce,
-      Winter: 0x587d73,
-      Spring: 0x8ba968,
-      Summer: 0x588057,
-      Autumn: 0xb35835,
-    }[season]
-    const boxes = [],
-      plants = []
-    const part = (parts, c, a, b, f, u, v, r, angle = 0) => parts.push([c, a, b, f, u, v, r, angle])
-    const box = (...args) => part(boxes, ...args)
-    function trough(a, b, f, length) {
-      box(0x96533b, a, b + 0.14, f, length, 0.28, 0.42)
-      box(0xc8885c, a, b + 0.28, f, length + 0.055, 0.068, 0.48)
-      for (let j = 0; j < length * 7; j++) {
-        const X = a - length / 2 + 0.1 + j / 7
-        const y = b + 0.37 + Math.cos(7 * j) * 0.07
-        part(plants, j % 3 ? leaf : accent, X, y, f, 0.18, 0.19 + (j % 4) * 0.05, 0.24, j)
-        if (snow || j % 3 === 0)
-          part(
-            plants,
-            snow ? 0xfffaf4 : dormant ? winterGarden.berry : 0xffb296,
-            X,
-            y + (snow ? 0.19 : 0.13),
-            f + 0.06,
-            0.14,
-            0.082,
-            0.15,
-          )
-        if (j % 6 === 0)
-          for (let k = 0; k < 4; k++)
-            part(plants, leaf, X + 0.055 * Math.sin(k), y - k * 0.117, f + 0.26, 0.088, 0.14, 0.07, k)
+    const coastal = region === 'atlantic'
+    const patio = region === 'socal'
+    const cedar = !coastal && !patio
+    const facade = finish(region)
+    model.name = facade.name
+    const { trim, post: wood, shade: bronze, highlight, wall, rail: iron } = facade
+    const sand = 0xffda99,
+      cream = 0xffedce
+    const kit = facadeKit(region, season)
+    const { box, part, trough, leaf } = kit
+    function sideWall(side, y) {
+      const at = (tint, inset, height, along, thickness, high, wide) =>
+        box(tint, side * (x + inset), y + height, along, thickness, high, wide)
+      at(cedar ? trim : wall, -0.04, 1.72, 0, 0.16, 3.22, d)
+      if (cedar) {
+        for (let i = 0; i < 5; i++) {
+          const along = ((i - 2) * d) / 5
+          at(i % 2 ? 0x71989a : 0x5b7c80, 0.05, 1.66, along, 0.055, 2.83, d / 5 - 0.06)
+          at(0xacc3b5, 0.08, 2.72, along, 0.05, 0.44, d / 5 - 0.1)
+          for (let j = 0; j < (i % 2 ? 5 : 1); j++)
+            at(j % 2 ? 0xc1885d : 0x955632, 0.15, 1.78, along - d / 10 + (j * d) / 25, 0.26, 3.26, 0.083)
+        }
+        at(bronze, 0.26, 0.85, 0, 0.07, 0.06, d)
+        for (let k = 0; k <= 12; k++) at(trim, 0.26, 0.48, d * (k / 12 - 0.5), 0.026, 0.71, 0.032)
+        for (let i = 0; i < 3; i++) at(0x39545b, 0.085, 1.5, ((i - 1) * 2 * d) / 5, 0.06, 3.14, 0.048)
+      } else {
+        if (coastal) {
+          for (let i = 0; i < 17; i++) at(0x7797aa, 0.051, 0.254 + i * 0.184, 0, 0.031, 0.032, d)
+          for (const sign of [-1, 1]) at(wood, 0.093, 1.74, sign * (z - 0.084), 0.122, 3.216, 0.164)
+        }
+        const bays = Math.round(d / 2.46)
+        const span = d / bays
+        for (let i = 0; i < bays; i++) {
+          const u = (i + 0.5 - bays / 2) * span
+          const wide = span * (coastal ? 0.52 : 0.693)
+          at(i % 2 ? 0x7499a3 : 0x7d9faa, 0.081, 1.765, u, 0.061, 2.11, wide)
+          at(0xb7d2c6, 0.105, 2.373, u, 0.046, 0.758, wide)
+          at(wood, 0.139, 1.76, u, 0.062, 2.166, 0.046)
+          at(wood, 0.132, 1.86, u, 0.078, 0.051, wide)
+          for (const dir of [-1, 1]) at(wood, 0.135, 1.75, u + (dir * wide) / 2, 0.151, 2.16, 0.095)
+          if (coastal) {
+            at(wood, 0.143, 2.83, u, 0.159, 0.128, wide + 0.143)
+            for (const dir of [-1, 1]) {
+              const s = u + dir * (wide / 2 + 0.19)
+              at(trim, 0.094, 1.73, s, 0.079, 2.088, 0.246)
+              for (let j = 0; j < 10; j++) at(0x507691, 0.142, 0.821 + j * 0.196, s, 0.033, 0.114, 0.188)
+            }
+          } else {
+            const pier = (kind, c, q, v, b, ...sizes) =>
+              part(kind, c, side * (x + b), v, q, ...sizes, 0, (side * Math.PI) / 2)
+            arcade(pier, u, y + 2.123, 0.155, wide + 0.156, 0.811, 0.129)
+          }
+          at(coastal ? wood : bronze, 0.16, 0.669, u, 0.302, 0.126, wide + 0.231)
+        }
       }
+      at(wood, -0.17, 1.76, z - 0.9, 0.34, 3.25, 1.99)
+      trough(side * (x - 0.86), y + 0.17, z + 0.15, 1.24)
     }
-    // Foundation, shaded cedar soffits and wrap-around balconies.
+
+    // Foundation, shaded soffits and wrap-around balconies.
     box(0x8b7160, 0, -0.22, 0, w + 0.42, 0.42, d + 0.5)
     for (let row = 0; row <= floors.length; row++) {
       const y = row * step
       const roof = row === floors.length
-      const extra = roof ? 1.44 : 0.84
+      const extra = roof && cedar ? 1.44 : 0.84
       box(bronze, 0, y - 0.046, 0, w + extra, 0.18, d + extra)
       box(wood, 0, y + 0.039, 0, w + extra + 0.035, 0.092, d + extra + 0.035)
-      box(roof && snow ? 0xf9fcff : cream, 0, y + 0.114, 0, w + extra + 0.06, 0.088, d + extra + 0.06)
+      box(
+        roof && snow ? 0xf9fcff : cedar ? cream : highlight,
+        0,
+        y + 0.114,
+        0,
+        w + extra + 0.06,
+        0.088,
+        d + extra + 0.06,
+      )
       if (roof) break
       box(0x7f6a5b, 0, y + 1.7, -0.96, w - 0.16, 3.34, d - 2)
-      for (const side of [-1, 1]) {
-        box(trim, side * (x - 0.04), y + 1.72, 0, 0.16, 3.22, d)
-        for (let i = 0; i < 5; i++) {
-          const along = ((i - 2) * d) / 5
-          box(i % 2 ? 0x71989a : 0x5b7c80, side * (x + 0.05), y + 1.66, along, 0.055, 2.83, d / 5 - 0.06)
-          box(0xacc3b5, side * (x + 0.08), y + 2.72, along, 0.05, 0.44, d / 5 - 0.1)
-          for (let j = 0; j < (i % 2 ? 5 : 1); j++)
-            box(
-              j % 2 ? 0xc1885d : 0x955632,
-              side * (x + 0.15),
-              y + 1.78,
-              along - d / 10 + (j * d) / 25,
-              0.26,
-              3.26,
-              0.083,
-            )
-        }
-        box(bronze, side * (x + 0.26), y + 0.85, 0, 0.07, 0.06, d)
-        for (let k = 0; k <= 12; k++)
-          box(trim, side * (x + 0.26), y + 0.48, d * (k / 12 - 0.5), 0.026, 0.71, 0.032)
-        for (let i = 0; i < 3; i++)
-          box(0x39545b, side * (x + 0.085), y + 1.5, ((i - 1) * 2 * d) / 5, 0.06, 3.14, 0.048)
-        box(wood, side * (x - 0.17), y + 1.76, z - 0.9, 0.34, 3.25, 1.99)
-        trough(side * (x - 0.86), y + 0.17, z + 0.15, 1.24)
-      }
+      for (const side of [-1, 1]) sideWall(side, y)
     }
     windows = bays.map(({ x: a, y, span, level, index, seat }) => {
       const person = floors[level].people[index]
@@ -191,14 +194,29 @@ export function createBuilding(renderer, portraits, dispose) {
       model.add(back)
       box(0xa27352, a, y + 0.23, z - 0.9, span, 0.14, 1.89)
       box(0xb17b53, edge, y + 1.78, z - 0.91, 0.084, 3.3, 1.86)
-      box(bronze, edge, y + 1.74, z + 0.034, 0.134, 3.29, 0.19)
-      box(wood, edge, y + 1.74, z + 0.14, 0.092, 3.29, 0.065)
-      box(0xffd59b, edge - 0.039, y + 1.74, z + 0.18, 0.018, 3.29, 0.024)
-      box(0x835b44, a, y + 3.23, z + 0.11, span, 0.17, 0.55)
+      box(cedar ? bronze : wood, edge, y + 1.74, z + 0.034, 0.134, 3.29, 0.19)
+      box(wood, edge, y + 1.74, z + 0.14, patio ? 0.223 : 0.105, 3.29, 0.088)
+      box(highlight, edge - 0.039, y + 1.74, z + 0.184, 0.018, 3.29, 0.024)
+      box(cedar ? 0x835b44 : wood, a, y + 3.23, z + 0.11, span, 0.17, 0.55)
+      if (patio) {
+        arcade(part, a, y + 2.292, z + 0.043, span, 0.949, 0.308)
+        for (const side of [-1, 1]) {
+          const post = a + (side * span) / 2
+          box(highlight, post, y + 2.286, z + 0.125, 0.298, 0.119, 0.263)
+          box(trim, post, y + 0.392, z + 0.159, 0.247, 0.382, 0.159)
+        }
+      } else {
+        box(cedar ? trim : wood, a, y + 2.83, z, span, 0.075, 0.11)
+        box(coastal ? 0x91afbb : 0x638186, a, y + 3.04, z - 0.08, span, 0.35, 0.06)
+        if (coastal) {
+          const panes = Math.round(span / 0.49)
+          for (let j = 1; j < panes; j++) box(wood, edge + (span * j) / panes, y + 3, z, 0.046, 0.29, 0.084)
+        } else brackets(part, a, y + 3.174, z + 0.131, span, wood)
+      }
       const gate = -1.59
       // Leave the front balustrade open at the top of the hillside steps.
       const rail = (lo, hi) => {
-        if (hi > lo) box(0x31464a, (lo + hi) / 2, y + 0.72, z + 0.27, hi - lo, 0.048, 0.055)
+        if (hi > lo) box(iron, (lo + hi) / 2, y + 0.72, z + 0.27, hi - lo, 0.048, 0.055)
       }
       if (level === 0) {
         rail(edge, Math.min(edge + span, gate - 0.74))
@@ -206,8 +224,8 @@ export function createBuilding(renderer, portraits, dispose) {
       } else rail(edge, edge + span)
       for (const dir of [-1, 1]) {
         if (level || Math.abs(a + dir * span * 0.42 - gate) > 0.74)
-          box(trim, a + dir * span * 0.42, y + 0.46, z + 0.27, 0.027, 0.57, 0.04)
-        box(0xd8a26b, a + dir * (span / 2 - 0.15), y + 1.74, z - 0.18, 0.075, 3.29, 0.223)
+          box(coastal ? wood : iron, a + dir * span * 0.42, y + 0.46, z + 0.27, 0.027, 0.57, 0.04)
+        box(cedar ? 0xd8a26b : wood, a + dir * (span / 2 - 0.15), y + 1.74, z - 0.18, 0.075, 3.29, 0.223)
       }
       if (span > 4) {
         trough(a - span * 0.3, y + 0.27, z - 0.49, 0.8)
@@ -215,8 +233,6 @@ export function createBuilding(renderer, portraits, dispose) {
         box(cream, a + span * 0.31, y + 1.53, z - 1.5, 1.18, 0.09, 0.51)
         trough(a + span * 0.31, y + 1.58, z - 1.5, 1)
       }
-      box(trim, a, y + 2.83, z, span, 0.075, 0.11)
-      box(0x638186, a, y + 3.04, z - 0.08, span, 0.35, 0.06)
       box(bronze, a, y + 0.4, z, span, 0.15, 0.14)
       // Pendant and a shelf of books in the recess.
       box(bronze, a + 0.23 * span, y + 2.92, z - 0.89, 0.027, 0.96, 0.027)
@@ -246,7 +262,7 @@ export function createBuilding(renderer, portraits, dispose) {
         const size = Math.min(span - 0.12, 2.62)
         actor.scale.set(size, size * 0.8, 1)
         actor.position.set(a, y + 0.29 + size * 0.4, z - 0.48)
-        part(plants, 0x694339, a, y + 0.319, z - 0.65, size * 0.48, 0.016, 0.55)
+        part('leaf', 0x694339, a, y + 0.319, z - 0.65, size * 0.48, 0.016, 0.55)
         model.add(actor)
       }
       const hit = new T.Mesh(plane, hitMaterial)
@@ -264,98 +280,14 @@ export function createBuilding(renderer, portraits, dispose) {
     }
     box(wood, -1.59, 0.06, z + 0.53, 1.54, 0.18, 0.36)
     box(sand, -1.59, 0.152, z + 0.53, 1.55, 0.027, 0.38)
-    // Green roof with a glazed lantern, copper ribs and a trellis.
-    box(snow ? 0xe0ecf4 : dormant ? winterGarden.moss : 0x96a879, 0, h + 0.18, 0, w - 0.32, 0.09, d - 0.34)
-    for (let i = 0; i < 3; i++) trough((i - 1) * w * 0.32, h + 0.25, z - 0.16, w * 0.29)
-    const rw = w * 0.5,
-      rd = d * 0.42
-    box(trim, -w * 0.11, h + 0.46, -0.33, rw, 0.55, rd)
-    for (const side of [-1, 1]) {
-      const slope = Math.atan(1.36 / rd)
-      const length = Math.hypot(rd / 2, 0.68)
-      box(0x73999b, -w * 0.11, h + 1.055, -0.33 + side * rd * 0.25, rw, 0.115, length, side * slope)
-      for (let j = 0; j <= 8; j++)
-        box(
-          snow ? cream : trim,
-          -w * 0.11 + rw * (j / 8 - 0.5),
-          h + 1.11,
-          -0.33 + side * rd * 0.25,
-          0.087,
-          0.12,
-          length + 0.14,
-          side * slope,
-        )
-    }
-    box(wood, -w * 0.11, h + 1.45, -0.33, rw + 0.25, 0.1, 0.17)
-
-    // A paved pergola and two multi-stem trees on the terrace.
-    const deck = w * 0.29
-    box(0x835d48, deck, h + 0.263, -d * 0.17, w * 0.25, 0.105, d * 0.4)
-    for (let i = 0; i < 15; i++)
-      box(0xcd9666, deck, h + 0.327, d * (i / 40 - 0.35), w * 0.25, 0.05, d * 0.023)
-    for (let i = 0; i < 8; i++) box(wood, deck, h + 2.21, d * (i * 0.043 - 0.33), w * 0.252, 0.116, 0.103)
-    for (const side of [-1, 1]) {
-      box(0x995c40, deck + side * w * 0.098, h + 2.09, -d * 0.18, 0.11, 0.16, d * 0.37)
-      for (const j of [-1, 1])
-        box(bronze, deck + side * w * 0.098, h + 1.21, d * (-0.18 + j * 0.129), 0.095, 1.8, 0.095)
-    }
-    box(wood, deck, h + 0.71, -d * 0.2, 1.44, 0.09, 0.58)
-    for (const i of [-1, 1]) box(bronze, deck + i * 0.54, h + 0.49, -d * 0.2, 0.075, 0.46, 0.36)
-    for (const j of [-1, 1]) {
-      const a = j * w * 0.366,
-        f = d * (j < 0 ? 0.28 : 0.19)
-      box(0x9c694d, a, h + 0.48, f, 0.9, 0.54, 0.9)
-      box(0xd7966a, a, h + 0.75, f, 0.97, 0.105, 0.97)
-      part(plants, 0x674936, a, h + 1.36, f, 0.106, 1, 0.088, 0.112)
-      for (let k = 0; k < 12; k++) {
-        const angle = k * 2.4
-        const r = Math.sqrt(k / 12) * 0.75
-        const v = h + 2.8 - r * 1.37 + 0.23 * Math.sin(5 * k)
-        const X = a + r * Math.cos(angle),
-          Z = f + r * Math.sin(angle)
-        const tint =
-          season === 'Spring'
-            ? [0xffbfb6, 0xffd9d1, 0xe49486][k % 3]
-            : season === 'Autumn'
-              ? [0xca6444, 0xffad50, 0xe58937][k % 3]
-              : k % 2
-                ? leaf
-                : dormant
-                  ? accent
-                  : 0x749362
-        part(plants, tint, X, v, Z, 0.42, 0.38, 0.38, angle)
-        if (snow) part(plants, 0xfafcfe, X, v + 0.213, Z, 0.42, 0.24, 0.38)
-      }
-    }
-    for (let k = 0; k < 21; k++) {
-      const X = deck - w * 0.097 + k * 0.095
-      part(plants, k % 3 ? leaf : accent, X, h + 2.265, -d * 0.045, 0.22, 0.132, 0.285, k)
-    }
-    for (let i = 0; i < 3; i++) trough(w * (i * 0.125 - 0.24), h + 0.245, d * 0.27, w * 0.115)
-
-    // Two draws for all solid details, independent of floor count.
-    for (const [parts, geometry] of [
-      [boxes, new T.BoxGeometry()],
-      [plants, new T.IcosahedronGeometry(1, 0)],
-    ]) {
-      const batch = new T.InstancedMesh(geometry, new T.MeshLambertMaterial(), parts.length)
-      const item = new T.Object3D()
-      parts.forEach(([c, a, b, f, u, v, r, angle], i) => {
-        item.position.set(a, b, f)
-        item.rotation.x = angle
-        item.scale.set(u, v, r)
-        item.updateMatrix()
-        batch.setMatrixAt(i, item.matrix)
-        batch.setColorAt(i, new T.Color(c))
-      })
-      batch.castShadow = batch.receiveShadow = true
-      model.add(batch)
-    }
+    roofline(region, layout, season, kit)
+    kit.finish(model)
   }
 
   function render({
     office,
     season,
+    region = 'cascadia',
     exterior,
     dusk,
     minutes,
@@ -370,12 +302,13 @@ export function createBuilding(renderer, portraits, dispose) {
   }) {
     const { floors } = office
     const signature = JSON.stringify([
+      region,
       season,
       ...floors.map(({ plan, people }) => [plan.width, plan.depth, plan.looks, people.map(Boolean)]),
     ])
     if (key !== signature) {
       const previous = layout
-      build(floors, season)
+      build(floors, season, region)
       key = signature
       // New activity and seasonal changes shouldn't interrupt an ongoing visit.
       if (!previous || ['width', 'height', 'depth'].some((k) => previous[k] !== layout[k])) reset()

@@ -1,4 +1,5 @@
 import { inlet, seaLevel } from './inlet.js'
+import { finish, detailGeometry } from './architecture.js'
 import { sunlight, winterGarden } from './climate.js'
 import * as T from './three.js'
 import { RoundedBoxGeometry } from './merge.js'
@@ -695,6 +696,9 @@ export function headland(scene, plan, season, region) {
   const boat = flush('Moored sloop')
   boat.renderOrder = -1
   // A cutaway of the storey below is enough to cue the changing floor height.
+  const { post, trim, highlight, rail } = finish(region)
+  const arcade = region === 'socal' && detailGeometry('spandrel')
+  const coastal = region === 'atlantic'
   box(0, -0.51, 0, 2 * w - 0.16, 1, 2 * d - 0.16, 0x5a6662)
   for (const side of [false, true]) {
     const span = side ? d : w,
@@ -706,11 +710,20 @@ export function headland(scene, plan, season, region) {
     for (let i = 0; i < count; i++) {
       const p = (i - (count - 1) / 2) * bay
       facade(p, -0.44, bay - 0.084, 0.735, 0.071, 'glass')
-      facade(p - bay / 2, -0.5, 0.095, 1, 0.026, 0xb89975)
-      facade(p, -0.44, 0.025, 0.75, 0.042, 0x6e776b)
-      if (i % 4 === 1) for (let k = -3; k <= 3; k++) facade(p + k * 0.13, -0.48, 0.062, 0.92, 0.013, 0xcda679)
+      facade(p - bay / 2, -0.5, arcade ? 0.137 : 0.095, 1, 0.026, post)
+      if (arcade) {
+        const arch = arcade.clone().scale(bay, 0.317, 0.048)
+        if (side) arch.rotateY(Math.PI / 2)
+        add(arch.translate(side ? w - 0.018 : p, -0.221, side ? p : d - 0.018), post)
+      } else {
+        facade(p, -0.44, 0.033, 0.75, 0.042, coastal ? highlight : rail)
+        if (coastal) facade(p, -0.546, bay - 0.08, 0.022, 0.037, highlight)
+        else if (i % 4 === 1)
+          for (let k = -3; k <= 3; k++) facade(p + k * 0.13, -0.48, 0.062, 0.92, 0.013, highlight)
+      }
     }
-    for (const y of [-0.03, -0.24, -0.81, -0.97]) facade(0, y, 2 * span - 0.09, 0.038, 0.025, 0x9e886e)
+    const bands = arcade ? [-0.06, -0.81, -0.97] : [-0.03, -0.24, -0.81, -0.97]
+    for (const y of bands) facade(0, y, 2 * span - 0.09, 0.038, 0.023, y < -0.9 ? trim : post)
   }
   const below = flush('Lower storey')
   const coverage = { value: 1 }
