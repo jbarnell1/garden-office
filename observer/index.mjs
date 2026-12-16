@@ -118,20 +118,47 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
   const turns = new WeakMap()
   const metadata = (event) => event?.type === 'model' || event?.type === 'interrupt'
   let markers = 0
+  let gap = false
   for (const file of files.reverse()) {
+    // Newest segment first, oldest line first within each segment. A torn
+    // record could revoke any earlier binding here. Keep those claims for
+    // conflict detection, but never authorize focus from them. Recompute
+    // from scratch on each read so a concurrent append can finish normally.
+    const newerGap = gap
+    const bindings = []
+    function damaged() {
+      if (!targets) return
+      gap = true
+      for (const event of bindings) event.returnUncertain = true
+      bindings.length = 0
+    }
     const path = join(dir, file)
     const info = await lstat(path).catch(() => undefined)
-    if (!info?.isFile() || info.nlink !== 1 || info.size > maxSegment * 2) continue
-    const lines = (await readFile(path, 'utf8').catch(() => '')).split('\n')
-    for (const line of lines) {
-      if (!line || line.length > 512) continue
+    const safe = info?.isFile() && info.nlink === 1 && info.size <= maxSegment * 2
+    const data = safe && (await readFile(path, 'utf8').catch(() => ''))
+    if (!data) {
+      damaged()
+      continue
+    }
+    for (const line of data.split('\n')) {
+      if (!line) continue
+      if (line.length > 512) {
+        damaged()
+        continue
+      }
       try {
         const record = JSON.parse(line)
         const event = fromDisk(record)
-        if (!event || event.at < now - RETAIN || event.at > now) continue
+        if (!event || event.at > now) {
+          damaged()
+          continue
+        }
+        if (event.at < now - RETAIN) continue
         if (targets && !event.agent && event.type !== 'model' && isOpaque(record.returnTarget)) {
           event.returnTarget = record.returnTarget
           if (record.windowReturn === true) event.windowReturn = true
+          if (newerGap) event.returnUncertain = true
+          else bindings.push(event)
         }
         const prior = found.get(event.id)
         if (prior && prior.at <= event.at) continue
@@ -146,7 +173,7 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
           turns.set(event, event.session + record.turn)
         found.set(event.id, event)
       } catch {
-        /* malformed or partial line */
+        damaged()
       }
     }
     if (found.size - markers >= limit) break

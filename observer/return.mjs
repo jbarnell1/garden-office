@@ -97,6 +97,7 @@ function candidates(events, now, desktop) {
       prior.event.returnTarget === token &&
       prior.event.worktree === event.worktree &&
       prior.event.branchChanged === event.branchChanged &&
+      prior.event.returnUncertain === event.returnUncertain &&
       (!desktop || event.at - prior.event.at <= windowLease)
     const claim = { event, launch: same ? prior.launch : event.id }
     latest.set(session, claim)
@@ -119,7 +120,7 @@ function candidates(events, now, desktop) {
     owners.set(token, owners.has(token) ? null : claim)
   }
   for (const [token, owner] of owners) {
-    if (owner !== lastClaim.get(token)) owners.delete(token)
+    if (!owner || owner !== lastClaim.get(token) || owner.event.returnUncertain) owners.delete(token)
   }
   return owners
 }

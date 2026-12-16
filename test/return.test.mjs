@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { terminalReturns, returnTarget } from '../observer/return.mjs'
 import { digest, isOpaque } from '../observer/events.mjs'
 import { hookConfig, readEvents, recordHook } from '../observer/index.mjs'
+import { projectKey } from '../observer/project.mjs'
+import { readActivity } from '../lib/activity.mjs'
 import { startServer } from '../server.mjs'
 import { briefingMarkup } from '../public/briefing.js'
 import { journal, journalMarkup } from '../public/journal.js'
@@ -34,13 +36,13 @@ const next = (source, type, changes = {}) => ({
 
 function fixture(events = [parent], desktop = false) {
   const state = { events, output: row + '\n', now: now + 1000, calls: [] }
-  const terminals = terminalReturns(() => state.events, {
+  const terminals = terminalReturns(typeof events === 'function' ? events : () => state.events, {
     desktop,
     clock: () => state.now,
     async call(args, fresh) {
       state.calls.push(args)
       if (args[0] === 'list-panes' || args[0] === 'List') {
-        if (fresh) state.onClick?.()
+        if (fresh) await state.onClick?.()
         if (state.failList) throw Error('unavailable')
         return state.output
       }
@@ -183,6 +185,104 @@ test('a changed checkout, revoked or malformed latest evidence cannot navigate, 
     assert.equal(await f.select(parent.session, grant), false)
     assert.ok(f.calls.every(([cmd]) => cmd === 'list-panes'))
   }
+})
+
+// Two isolated checkout logs and a numeric pane list. No real tmux, host,
+// Git metadata or user settings are involved.
+async function linkedLogs(t) {
+  const home = await mkdtemp(join(tmpdir(), 'garden-return-logs-'))
+  const previous = process.env.GARDEN_OFFICE_HOME
+  process.env.GARDEN_OFFICE_HOME = home
+  t.after(async () => {
+    if (previous === undefined) delete process.env.GARDEN_OFFICE_HOME
+    else process.env.GARDEN_OFFICE_HOME = previous
+    await rm(home, { recursive: true, force: true })
+  })
+  const at = Date.now() - 5000
+  const hour = String(at - (at % 3600000))
+  const sources = []
+  async function checkout(name) {
+    const path = join(home, name)
+    await mkdir(path)
+    const dir = join(home, 'events', await projectKey(path))
+    await mkdir(dir, { recursive: true })
+    sources.push({ path, row: { id: digest(name), current: !sources.length } })
+    return { path, file: (part = 0) => join(dir, hour + '-' + String(part).padStart(5, '0') + '.jsonl') }
+  }
+  const root = await checkout('root')
+  const linked = await checkout('linked')
+  const claim = (pane, host = 'claude') => ({
+    ...parent,
+    host,
+    at,
+    id: digest('start', pane),
+    session: digest(host, pane),
+    returnTarget: returnTarget({ ...env, TMUX_PANE: '%' + pane }),
+  })
+  const read = async () => (await readActivity({ sources: async () => sources }, { targets: true })).events
+  const f = fixture(read)
+  f.now = at + 1000
+  const paneRow = row.replace('1739999999', String(Math.floor(at / 1000) - 10))
+  f.output = [42, 43, 44].map((pane) => paneRow.replace('%42', '%' + pane)).join('\n')
+  return Object.assign(f, { root, linked, claim })
+}
+const records = (...events) => events.map((e) => JSON.stringify(e) + '\n').join('')
+
+test('a partial end cannot reuse an earlier binding, and the next complete read restores other hosts', async (t) => {
+  const f = await linkedLogs(t)
+  const main = f.claim(42)
+  const lead = f.claim(43)
+  const other = f.claim(44, 'codex')
+  await writeFile(f.root.file(), records(main))
+  await writeFile(f.linked.file(), records(lead, other))
+  const before = (await f.list()).grants
+  const end = records(next(lead, 'end'))
+  f.onClick = () => appendFile(f.linked.file(), end.slice(0, -3))
+  assert.equal(await f.select(lead.session, before[lead.session]), false)
+  assert.deepEqual(
+    f.calls.map(([cmd]) => cmd),
+    ['list-panes', 'list-panes'],
+  )
+  assert.deepEqual((await f.list()).sessions, [main.session])
+  const visible = await readEvents(f.linked.path)
+  assert.equal(visible.length, 2)
+  assert.doesNotMatch(JSON.stringify(visible), /returnTarget|returnUncertain/)
+  await appendFile(f.linked.file(), end.slice(-3))
+  assert.deepEqual((await f.list()).grants, {
+    [main.session]: before[main.session],
+    [other.session]: before[other.session],
+  })
+})
+
+test('a damaged segment blocks older shortcuts without poisoning later records or rotated segments', async (t) => {
+  const f = await linkedLogs(t)
+  const first = f.claim(42)
+  const second = f.claim(43, 'codex')
+  await writeFile(f.linked.file(), records(first, second))
+  const grant = (await f.list()).grants[first.session]
+  await appendFile(f.linked.file(), 'torn\n' + records(next(first, 'read')))
+  const renewed = await f.list()
+  assert.deepEqual(renewed.sessions, [first.session])
+  assert.notEqual(renewed.grants[first.session], grant)
+  assert.equal(await f.select(first.session, grant), false)
+  await writeFile(f.linked.file(1), records(next(second, 'working')))
+  const rotated = await f.list()
+  assert.equal(rotated.grants[first.session], renewed.grants[first.session])
+  assert.ok(rotated.grants[second.session])
+  await writeFile(f.linked.file(2), 'x'.repeat(257 * 1024))
+  assert.deepEqual((await f.list()).sessions, [])
+  await writeFile(f.linked.file(3), records(next(second, 'start', { at: second.at + 10 })))
+  assert.deepEqual((await f.list()).sessions, [second.session])
+})
+
+test('a gap cannot turn a competing checkout into an unambiguous terminal owner', async (t) => {
+  const f = await linkedLogs(t)
+  const first = f.claim(42)
+  const second = next(first, 'start', { session: digest('other') })
+  await writeFile(f.linked.file(), records(first) + '{}\n')
+  await writeFile(f.root.file(), records(second))
+  assert.deepEqual((await f.list()).sessions, [])
+  assert.deepEqual(f.calls, [])
 })
 
 test('history and a waiting child can only send the rendered grant for its lead', async () => {
