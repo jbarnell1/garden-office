@@ -409,12 +409,13 @@ function drawBuilding(dt) {
   if (!result) return
   if (quiet) return
   const buttons = $('#windows').children
-  result.labels.forEach(({ left, top, wide }, i) => {
+  result.labels.forEach(({ left, top, wide, spacing }, i) => {
     const tag = buttons[i]
     if (!tag?.dataset.peer) return
     tag.hidden =
       !options.tags ||
       !!flight ||
+      (spacing < 36 && !tag.classList.contains('windowAsk')) ||
       wide < 42 ||
       top < 36 ||
       top > canvas.clientHeight ||

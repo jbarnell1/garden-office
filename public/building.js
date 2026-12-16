@@ -426,16 +426,22 @@ export function createBuilding(renderer, portraits, dispose) {
     renderer.render(exterior.scene, camera)
     renderer.clearDepth()
     renderer.render(scene, camera)
+    const probe = new T.Vector3()
     const labels = windows.map(({ anchor, span }) => {
       const point = anchor.clone().project(camera)
+      // The floor spacing compresses faster than the span as the camera
+      // tilts. A wide window alone is no guarantee of room for a label.
+      probe.copy(anchor).y -= step
+      const spacing = ((point.y - probe.project(camera).y) * H) / 2
       return {
         left: ((1 + point.x) * W) / 2,
-        top: ((1 - point.y) * H) / 2,
+        top: ((1 - point.y) * H) / 2 - clamp(14 - spacing * 0.1, 4, 10),
+        spacing,
         wide:
           tilt > 1.26
             ? 0
             : (span * u * H * camera.zoom) /
-              (-2 * lens.tangent * anchor.clone().applyMatrix4(camera.matrixWorldInverse).z),
+              (-2 * lens.tangent * probe.copy(anchor).applyMatrix4(camera.matrixWorldInverse).z),
       }
     })
     return { labels, zoom }
