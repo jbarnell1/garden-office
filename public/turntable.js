@@ -105,7 +105,8 @@ export function recordPlayer(ctx, destination) {
     clock,
     bar = 0,
     at = 0
-  const ahead = 2.9
+  const foreground = 2.9
+  let ahead = foreground
   function schedule(region, index, when) {
     const measure = scoreBar(region, index)
     for (const note of measure.notes) {
@@ -147,7 +148,7 @@ export function recordPlayer(ctx, destination) {
       at += schedule(playing, bar, at)
       bar = (bar + 1) % songBars
     }
-    clock = setTimeout(queue, Math.max(120, (at - ctx.currentTime - 2.5) * 1000))
+    clock = setTimeout(queue, Math.max(120, (at - ctx.currentTime - ahead + 0.4) * 1000))
   }
   function stop() {
     clearTimeout(clock)
@@ -176,8 +177,11 @@ export function recordPlayer(ctx, destination) {
     stop,
     level,
     schedule,
-    visible(show) {
+    visible(show, background = false) {
       visible = show
+      // Allow a few extra seconds for batched callbacks when another
+      // window is active. This never grants permission to play.
+      ahead = background ? 7 : foreground
       clearTimeout(clock)
       if (show && playing) queue()
     },

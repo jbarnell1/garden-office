@@ -50,8 +50,33 @@ function playerClock() {
     clock.currentTime = Math.max(clock.currentTime, source.end + 0.05)
     source.onended()
   }
-  return { player, starts, pending, finish }
+  return { player, starts, pending, finish, clock }
 }
+
+test('a busy background renderer can deliver several seconds of endings together without losing the beat', () => {
+  for (const region of Object.keys(records)) {
+    const { player, starts, pending, finish, clock } = playerClock()
+    try {
+      player.play(region, 55)
+      player.visible(true, true)
+      let time = starts[0]
+      let index = 0
+      for (let bar = 0; bar < 100; bar++) {
+        const { duration, notes } = scoreBar(region, bar)
+        while (starts.length < index + notes.length) {
+          clock.currentTime += 4.5
+          assert.ok(pending.length)
+          while (pending.some((source) => source.end < clock.currentTime)) finish()
+        }
+        for (const note of notes) assert.ok(Math.abs(starts[index++] - time - note.start) < 1e-6)
+        time += duration
+        assert.ok(pending.length < 120)
+      }
+    } finally {
+      player.stop()
+    }
+  }
+})
 
 test('note endings keep the score on beat across a full loop without timer callbacks', () => {
   for (const region of Object.keys(records)) {

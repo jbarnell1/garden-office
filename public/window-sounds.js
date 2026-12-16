@@ -144,7 +144,7 @@ export function windowSounds(
     isVisible = show
     if (!enabled) return
     const playing = isVisible || inBackground
-    music?.visible(playing)
+    music?.visible(playing, playing && !isVisible)
     const active = ctx
     const pending = playing ? active.resume() : active.suspend()
     pending.catch(() => unavailable(active))
