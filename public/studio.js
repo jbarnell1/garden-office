@@ -1312,6 +1312,7 @@ function draw(dt, dirty, reserve) {
     ambientTime: elapsed,
     minutes: minutes(),
     player,
+    invited: !!(local && !standup && !liveReplay && !selectedId && !quiet && !detail && offerStory()),
     trip: detail ? 0 : (liveReplay?.trip ?? 0),
     destination: !detail && liveReplay?.destination,
     live: local && options.illustrate && !standup && !liveReplay && !disconnected,
@@ -2224,7 +2225,7 @@ function bind() {
         top = y - rect.top
       const hit = controller().pick(left, top)
       const action = roomAction(hit?.action)
-      hint(action, left, top, quiet || modal.open)
+      hint(action, left, top, quiet || modal.open, action === 'gather' && $('#gather').textContent)
       if (!hit || action || quiet || standup || liveReplay || flight || modal.open || selectedId) return
       if (overview) return buildingTag(hit)
       if (pair[hit.index]) return pickTag(hit.index)

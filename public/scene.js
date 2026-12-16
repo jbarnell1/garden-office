@@ -25,7 +25,7 @@ import { makeDesk, makeChair, makeCafe } from './furniture.js'
 import { growInside, outdoors } from './garden.js'
 import { floorPlan, smooth, mix, dist } from './blocking.js'
 import { liveMotion, seated } from './live-motion.js'
-import { deliveryCard } from './delivery-card.js'
+import { deliveryCard, invitation } from './delivery-card.js'
 
 function stamp(assembly) {
   // Batch furniture in object space. Chairs and desks always retain separate transforms.
@@ -339,7 +339,18 @@ export function createStudio(canvas) {
   }
   const footShade = [...indices, 6].map(() => shade(floorRoot, 0, 0, 0.98, 0.75, 0.47))
   for (const obj of [...seating, ...stools]) shade(obj, 0, 0, 0.88, 0.88, 0.39)
-  let pickObject, plan, structure, exterior, room, stereo, partition, sequenceData, minute, ambience, season
+  let pickObject,
+    plan,
+    structure,
+    exterior,
+    room,
+    stereo,
+    invite,
+    partition,
+    sequenceData,
+    minute,
+    ambience,
+    season
   let width, height
   let aim = [0, 0],
     zoom = 1,
@@ -420,6 +431,8 @@ export function createStudio(canvas) {
     const partition = plan.glass ? study(roomGroup, plan) : null
     const table = new T.Group()
     addTable(table, plan)
+    const invite = invitation(plan.table)
+    table.add(invite)
     roomGroup.add(table)
     const stereo = createStereo(plan)
     roomGroup.add(stereo)
@@ -439,7 +452,7 @@ export function createStudio(canvas) {
     catchCloud(roomGroup)
     const dressing = roomDecor(plan, roomGroup, nook)
     const built = shell(
-      { room: roomGroup, table, stereo, canopy, partition, nook, ambience, dressing },
+      { room: roomGroup, table, stereo, invite, canopy, partition, nook, ambience, dressing },
       plan,
       region,
     )
@@ -520,7 +533,7 @@ export function createStudio(canvas) {
       floorRoot.add(...actors.map((a) => a.root), ...desks, ...chairs)
     }
     const entry = roomFor(plan, region)
-    ;({ room, stereo, structure, canopy, partition, nook, ambience } = entry)
+    ;({ room, stereo, invite, structure, canopy, partition, nook, ambience } = entry)
     floorRoot.add(room)
     const [bx, bz] = plan.cafe
     bar.position.set(bx, 0, bz)
@@ -701,7 +714,9 @@ export function createStudio(canvas) {
     labels: projectLabels = true,
     director = false,
     player,
+    invited = false,
   }) {
+    invite.visible = invited
     hillside = setting === 'hillside'
     occupants = occupied
     if (decorDirty) refreshDecor()
@@ -884,6 +899,7 @@ export function createStudio(canvas) {
       floorRoot.visible = false
       const { root, entry, seated } = landing
       if (motion.incoming > 0) {
+        entry.invite.visible = false
         if (entry.room === room) root.add(room)
         for (const actor of seated) actor.pose({ sit: 1, type: 1, time: ambientTime })
         entry.structure.lighting(interiorLight)

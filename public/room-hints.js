@@ -30,13 +30,13 @@ export function roomHints(canvas) {
   window.addEventListener('keydown', clear, true)
   window.addEventListener('blur', clear)
   window.addEventListener('resize', clear)
-  return (action, x, y, silent) => {
+  return (action, x, y, silent, label) => {
     if (!titles[action]) return clear()
     origin = { x, y }
     canvas.dataset.hover = action
     hint.hidden = silent
     if (silent) return
-    hint.textContent = titles[action]
+    hint.textContent = label || titles[action]
     const inset = hint.offsetWidth / 2 + 8
     hint.style.left = Math.max(inset, Math.min(canvas.clientWidth - inset, x)) + 'px'
     hint.style.top = (y < 55 ? y + 52 : y - 14) + 'px'

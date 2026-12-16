@@ -402,11 +402,19 @@ export function bindPeek({ resolve, open, pick, highlight }) {
     return show(button, 'touch')
   }
 
-  document.addEventListener('pointerover', (e) => {
-    if (e.pointerType !== 'mouse' || e.buttons || card.contains(document.activeElement)) return
+  // A roster row can appear under a stationary cursor when a standup
+  // ends. Wait for the user to move onto it before opening a new card.
+  document.addEventListener('pointermove', (e) => {
+    if (
+      e.target === canvas ||
+      e.pointerType !== 'mouse' ||
+      e.buttons ||
+      card.contains(document.activeElement)
+    )
+      return
     if (inCard(e.target)) return clearTimeout(timer)
     const b = e.target.closest(trigger)
-    if (!b || (e.relatedTarget instanceof Node && b.contains(e.relatedTarget))) return
+    if (!b) return
     clearTimeout(timer)
     timer = setTimeout(() => show(b, 'hover'), 240)
   })
@@ -446,7 +454,12 @@ export function bindPeek({ resolve, open, pick, highlight }) {
     if (restoring || card.contains(e.target)) return
     // A touch on the artwork opens its card on pointerup. The browser may
     // then focus the canvas as part of the same tap, before firing click.
-    if (e.target === canvas && mode === 'touch' && lastPointer === 'touch' && !canvas.matches(':focus-visible'))
+    if (
+      e.target === canvas &&
+      mode === 'touch' &&
+      lastPointer === 'touch' &&
+      !canvas.matches(':focus-visible')
+    )
       return
     const b = e.target.closest(trigger)
     if (b?.matches(':focus-visible')) show(b, 'focus')

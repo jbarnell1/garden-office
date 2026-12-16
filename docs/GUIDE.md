@@ -40,7 +40,8 @@ Pause the pointer on a piece to discover what it does, or tap it directly. Dragg
 - Tap the [turntable](LISTEN.md) on the back cabinet or press **R**. Use its power button and choose a sleeve. You can browse the artwork in silence.
 - Hover over a computer or the front of a desk to find its owner, even when they’re across the room. Click to visit. On a phone, tap once for a preview and again to visit.
 - The framed landscape opens the weather and light controls. The planning board upstairs opens **Layout**.
-- Select the round table to start a standup. In the animated example, the coffee counter plays a coffee break.
+- Select the round table to start a standup. In [Morning return](https://jbarnell1.github.io/garden-office/#morning), a blue envelope on the table invites you to catch up. It clears when the standup ends. Hover over the table to see how many updates are waiting.
+- In the animated example, the coffee counter plays a coffee break.
 
 For a quieter moment, choose **Reading break** with **Follow the scene** on. The camera settles beside Maya as she opens her book. Look for Marmalade’s ears to twitch as the tabby stirs on the window seat. The camera returns to your original angle as Maya leaves. Once the cat settles, tap her and watch her lean into your hand. Turn off ambient motion to let Marmalade sleep through the visit.
 

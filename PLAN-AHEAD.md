@@ -187,7 +187,7 @@ Append a short entry here before expanding the roadmap. Link the relevant host d
 
 Open questions for the next review
 
-- Should a return invitation live exclusively on the standup button, or also appear at the planning table when that area is in view?
+- Do people notice the blue envelope on the round table in [Morning return](https://jbarnell1.github.io/garden-office/#morning)? Can they tell the difference between a standup invitation and an amber request for attention?
 - Can someone identify the right change from a ticket key and a reported stage without mistaking an old note for a current request?
 - In a real overnight run, how many decisions remain visible after the age and count limits apply?
 - After a week of use, does the reserved review chair still earn its space?
