@@ -39,6 +39,14 @@ For a quieter moment, choose **Reading break** with **Follow the scene** on. The
 
 ![An autumn design huddle in New England](screenshots/loft.webp)
 
+## Visit the campus
+
+Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or choose **Explore campus** from the project menu. Select a building or use the arrow keys between its name tags and press Enter. **Esc** returns to the room. The public map contains three fictional destinations.
+
+[![Three regional offices on islands connected by footbridges](screenshots/campus.webp)](https://jbarnell1.github.io/garden-office/#campus)
+
+The [desktop app](DESKTOP.md) shows the folders you opened this run. The map shares the office’s 3D renderer. For legibility its miniatures show at most three storeys, while the detail below gives the actual floor count. The map follows reduced motion.
+
 ## Keyboard shortcuts
 
 Press **?** to see the available commands and choose one. On a touch screen, use **Motion and display → Keyboard shortcuts**. Turn off **Single-key shortcuts** here if you use a screen reader or prefer pointer controls. Typing in a field never runs a single-key command.

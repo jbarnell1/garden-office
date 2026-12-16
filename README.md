@@ -11,7 +11,7 @@
 [![GitHub stars](https://img.shields.io/github/stars/jbarnell1/garden-office)](https://github.com/jbarnell1/garden-office/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/jbarnell1/garden-office/prototype%2Fatelier-3d)](https://github.com/jbarnell1/garden-office/commits/prototype/atelier-3d)
 
-**[Explore the office](https://jbarnell1.github.io/garden-office/)** &nbsp; · &nbsp; **[Try a morning return](https://jbarnell1.github.io/garden-office/#morning)** &nbsp; · &nbsp; [Run it locally](#quick-start)
+**[Explore the office](https://jbarnell1.github.io/garden-office/)** &nbsp; · &nbsp; **[Visit the campus](https://jbarnell1.github.io/garden-office/#campus)** &nbsp; · &nbsp; [Morning demo](https://jbarnell1.github.io/garden-office/#morning) &nbsp; · &nbsp; [Run it locally](#quick-start)
 
 <a href="https://jbarnell1.github.io/garden-office/"><img src="docs/screenshots/hero.webp" alt="Four workers in the 3D garden studio overlooking Cascadia, with a desk visit in progress" width="960"></a>
 
@@ -38,6 +38,7 @@ Run it locally alongside Claude Code, Codex or the Copilot CLI preview. Optional
 - **Return to Codex.** The optional [Codex Desktop reader](docs/CODEX.md) matches recent chats to desks. Search by worker, ticket or local label to reopen the original conversation. Tap a heart to label a chat locally. In the [desktop app](docs/DESKTOP.md), choose **File → Codex reader** for one visit. **Connect a host** shows which hooks need review for each checkout.
 - **Plan the team.** Choose 1–50 desks or get suggestions from local Git history and recent activity. Preview each floor in miniature, name the rooms and reserve a review desk.
 - **Share an office design.** Under **Layout → Office postcards**, copy a demo link or preview a coworker’s layout. Only the floor shape, reserved desk roles and scenery travel with it.
+- **Walk the [project campus](https://jbarnell1.github.io/garden-office/#campus).** Choose a cedar pavilion in Cascadia, a sunlit SoCal courtyard or a shingled New England boathouse. On desktop, each recently opened project gets its own island.
 - **Change the view.** Watch a [winter sunset](docs/GUIDE.md) over Cascadia’s blue firs, try a sunny afternoon in SoCal or bring snow to New England. Open the clock and choose **Listen** for soft surf, wind or rain. The local viewer remembers each project’s scenery, motion, quiet hours and standup time.
 
 <p align="center">
@@ -53,7 +54,7 @@ Choose **Reading break**, turn on **Follow the scene** and look for [Marmalade](
 
 | [Rain garden](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt) | [Sun terrace](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.2.isgpr) | [Snow day](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr) |
 | --- | --- | --- |
-| [![Cascadia on a spring morning](public/card-cascadia.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt) | [![A sunny SoCal studio](public/card-socal.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.2.isgpr) | [![New England by the lighthouse](public/card-atlantic.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr) |
+| [![Cascadia timber offices with a rooftop garden](public/card-cascadia.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt) | [![Terracotta roofs and arched windows in SoCal](public/card-socal.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.2.isgpr) | [![A snow-covered New England gable by the lighthouse](public/card-atlantic.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr) |
 
 ### Run the 3D preview
 
@@ -70,6 +71,8 @@ Open the private address printed in your terminal. To try the guided workflow lo
 For a native window, use Node.js 22.12 or newer and run `npm run desktop -- --project "/path/to/your/project"`. The [desktop launcher](docs/DESKTOP.md) installs Electron in its own folder on first use. Run `npm run desktop:check` to test it with two temporary projects.
 
 Keep the garden beside your editor with **View → Companion view** (**⌘⇧M** on Mac or **Ctrl+Shift+M** on Windows). The sprout menu lets you return to a waiting desk. Pinning and native alerts are optional.
+
+[Build the Mac app](docs/MAC.md) locally or try [Open Project from VS Code](docs/VSCODE.md) with a packaged desktop app.
 
 ### Watch your own project
 
@@ -116,6 +119,8 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | [Codex Desktop](docs/CODEX.md) | Recent chats, hook checks by worktree, shared usage and desktop shortcuts |
 | [Claude Code usage](docs/USAGE.md) | Optional context and shared five-hour limit readings |
 | [Desktop app](docs/DESKTOP.md) | Switch between projects and catch up on your return in the optional Electron shell |
+| [Mac build](docs/MAC.md) | Stage the app, check paths and build an unsigned local preview on Mac |
+| [VS Code](docs/VSCODE.md) | Open a trusted local workspace folder in the desktop app |
 | [Landscapes](docs/LANDSCAPES.md) | The coastal artwork, weather and lighting |
 
 ## Development

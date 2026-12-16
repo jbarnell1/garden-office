@@ -52,6 +52,14 @@ Open the folder menu beside **Garden Office** and select **Choose a folder**. Yo
 
 The menu keeps up to six projects opened during this run. The pictures are illustrations of fictional offices. Select a shortcut to return, or use **×** to forget it without touching the project or its preferences. If two folders have the same name, a native confirmation shows the location before opening. If a folder was moved or replaced, choose it again. Quitting the app clears the shortcuts.
 
+### Project campus
+
+Open the project menu and choose **Explore campus**. Previously opened folders appear as islands, with the last region and floor count shown in this run. Click a building to open that project. A shortcut for an identically named folder still asks you to confirm its location.
+
+The current office shows its active requests. Choose **Check other offices** for a one-time count of recent activity in the other visited root folders. Garden Office reads only its local hook logs for this check. It excludes linked checkouts, Claude’s optional session listing and the Codex reader. It neither sends alerts for other projects nor keeps watching them. The counts clear after one minute or when you leave the map. **No recent activity** can also mean the project has no hooks.
+
+![An on-demand check shows a waiting desk in Juniper Studio while Orchard is open](screenshots/project-campus.webp)
+
 ### Pick up where you left off
 
 Leave **Local sessions** in the 3D studio to work in another project. If you return after five minutes, a new desk note or a completed helper can light up **Standup**. Choose it to see the changes one at a time. After twelve hours away, **Morning check** flags missing history. The return standup waits for you to start it.
