@@ -18,4 +18,6 @@ node scripts/check-studio.mjs
 
 For an installed Edge browser, skip the Chromium download and pass `--channel msedge`. To check the live GitHub Pages deployment after publishing, add `--published`. The check accepts only the built-in public site or the local static preview. A WebGL 2 capable browser is required.
 
+Use `node scripts/check-shift.mjs --quick` to exercise a disconnect, recovery and a stale request in one reduced-motion window. The test creates a temporary checkout and delivers synthetic events without starting any hosts. Drop `--quick` to observe the full five-minute timeout on the real clock. Add `--cycles 3` for one cycle each of Codex, Claude Code and Copilot CLI. The full check also supports longer sessions of up to 84 cycles.
+
 Contributions to the project are under the MIT license. Include source and redistribution terms for third-party materials.
