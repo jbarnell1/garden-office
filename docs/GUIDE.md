@@ -188,6 +188,8 @@ Try the [morning demo](https://jbarnell1.github.io/garden-office/#morning). Sele
 
 From a worker’s profile, choose **Changes → GitHub**. Check the repository shown, enter the pull request number and select **Check PR**. The desk lamp reflects check results. The separate **Review** line shows the current review decision. Passing checks do not imply approval.
 
+After a match, desktop users can choose **Copy PR link** and paste it into their usual review channel. The app rechecks the local checkout and accepts matches under a minute old. It copies only the GitHub.com pull request URL. That URL includes the repository name. Choose the audience accordingly. This action makes no new GitHub request and sends no message.
+
 ![The miniature review desk shows eight passing checks and a separate approval for Theo’s fictional pull request](screenshots/review-desk.webp)
 
 In the [morning demo](https://jbarnell1.github.io/garden-office/#morning), use **Ctrl+K** or **⌘K** to visit Theo. Choose **Changes → GitHub → Try example**. Finn’s example has one pending check and June’s has a failure. Change any suggested number to see how the desk handles a different commit. These examples stay in the tab.

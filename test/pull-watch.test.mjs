@@ -1,9 +1,81 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createPullWatch, followMinutes } from '../public/pull-watch.js'
+import { copyPull, createPullWatch, followMinutes, pullLink } from '../public/pull-watch.js'
 import { pullResult } from '../public/pull.js'
 
 const minute = 60_000
+
+test('copy the PR alone after a fresh match and one local recheck, without a new GitHub query', async () => {
+  const { tree, scope, repo } = target
+  const ready = { status: 'ready', scope, repo }
+  const copies = []
+  const reads = []
+  const copy = (changes = {}, options = {}) =>
+    copyPull({ ...target, ...changes }, match(1000), {
+      read: async (body) => {
+        reads.push(body)
+        return ready
+      },
+      active: () => true,
+      write: async (link) => copies.push(link),
+      now: () => 1500,
+      ...options,
+    })
+  assert.equal(await copy(), 'copied')
+  assert.deepEqual(reads, [{ tree }])
+  for (const patch of [
+    { demo: true },
+    { number: 41 },
+    { scope: null },
+    { repo: 'EXAMPLE.com/path' },
+    { repo: 'test/..' },
+    { repo: 'x/y?secret' },
+    { repo: 'a/b#fragment' },
+  ])
+    assert.equal(await copy(patch), 'expired')
+  assert.equal(pullLink(target, { status: 'different', number: 42 }), undefined)
+  assert.equal(await copy({}, { now: () => 61000 }), 'expired')
+  assert.equal(reads.length, 1)
+  assert.equal(await copy({ scope: 'old-head' }), 'changed')
+  assert.equal(await copy({ repo: 'New/remote' }), 'changed')
+  assert.equal(
+    await copy(
+      {},
+      {
+        read: async () => {
+          throw Error('offline')
+        },
+      },
+    ),
+    'unavailable',
+  )
+  assert.equal(
+    await copy(
+      {},
+      {
+        write: async () => {
+          throw Error('denied')
+        },
+      },
+    ),
+    'denied',
+  )
+  let active = true
+  assert.equal(
+    await copy(
+      {},
+      {
+        active: () => active,
+        read: async () => {
+          active = false
+          return ready
+        },
+      },
+    ),
+    'expired',
+  )
+  assert.deepEqual(copies, ['https://github.com/Canopy/calendar/pull/42'])
+})
 const target = {
   repo: 'Canopy/calendar',
   tree: 'worktree',

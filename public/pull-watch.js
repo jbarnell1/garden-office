@@ -16,6 +16,39 @@ function fresh(data, target, now) {
   )
 }
 
+// A matched result contains no URL. Build a link only to the reviewed
+// GitHub.com slug. Re-reading {tree} consults local Git, never the CLI API.
+export function pullLink(target, result) {
+  const { demo, repo, number } = target
+  if (
+    demo !== false ||
+    result?.status !== 'matched' ||
+    result.number !== number ||
+    !Number.isInteger(number) ||
+    number < 1 ||
+    number > 999999999 ||
+    typeof repo !== 'string' ||
+    !/^[a-z0-9][a-z0-9-]{0,38}\/(?!\.+$)[\w.-]{1,100}$/i.test(repo)
+  )
+    return
+  return 'https://github.com/' + repo + '/pull/' + number
+}
+
+export async function copyPull(target, result, { read, active, write, now = Date.now }) {
+  const link = pullLink(target, result)
+  if (!link || !target.scope || !fresh(result, target, now()) || !active()) return 'expired'
+  const current = await read({ tree: target.tree }).catch(() => null)
+  if (!active() || !fresh(result, target, now())) return 'expired'
+  if (current?.status !== 'ready') return 'unavailable'
+  if (current.scope !== target.scope || current.repo !== target.repo) return 'changed'
+  try {
+    await write(link)
+    return 'copied'
+  } catch {
+    return 'denied'
+  }
+}
+
 export function createPullWatch({
   read,
   active = () => true,

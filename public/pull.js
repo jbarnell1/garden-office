@@ -1,4 +1,4 @@
-import { createPullWatch, followMinutes, openPull } from './pull-watch.js'
+import { copyPull, createPullWatch, followMinutes, openPull, pullLink } from './pull-watch.js'
 import { request } from './api.js'
 import { reviewDesk } from './miniature.js'
 import { esc, icon } from './studio-ui.js'
@@ -176,15 +176,48 @@ function pullLine(slot, tree, onStop) {
   button.setAttribute('aria-label', (stopped ? 'Dismiss PR #' : 'Stop following PR #') + target.number)
 }
 
-function showResult(slot, data, { demo, repo, number }) {
+function showResult(slot, data, target) {
   slot.innerHTML = pullResult(data)
-  if (data.status === 'matched' && !demo && !window.gardenDesktop) {
+  const href = pullLink(target, data)
+  if (!href) return
+  if (!window.gardenDesktop) {
     const link = document.createElement('a')
-    link.href = 'https://github.com/' + repo + '/pull/' + number
+    link.href = href
     link.rel = 'noopener noreferrer'
     link.target = '_blank'
     link.innerHTML = 'View on GitHub ' + icon('arrow-up-right', 15)
     slot.append(link)
+    return
+  }
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.innerHTML = icon('copy', 15) + ' Copy PR link'
+  button.title = href
+  button.setAttribute('aria-label', 'Copy PR link for ' + target.repo + ' #' + target.number)
+  const note = document.createElement('small')
+  slot.append(button, note)
+  button.onclick = async () => {
+    button.disabled = true
+    const active = () =>
+      button.isConnected &&
+      button.closest('dialog[open]') &&
+      !button.closest('[hidden]') &&
+      !document.hidden &&
+      document.hasFocus()
+    const outcome = await copyPull(target, data, {
+      read: lookUp,
+      active,
+      write: (text) => navigator.clipboard.writeText(text),
+    })
+    if (!button.isConnected) return
+    note.textContent = {
+      copied: 'PR link copied.',
+      denied: 'Clipboard unavailable.',
+      changed: messages.changed,
+      unavailable: 'Couldn’t recheck the local checkout.',
+      expired: 'Check the PR again before copying.',
+    }[outcome]
+    button.disabled = outcome === 'changed' || outcome === 'expired'
   }
 }
 
