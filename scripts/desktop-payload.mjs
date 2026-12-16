@@ -5,6 +5,7 @@ import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, write
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isolatedProfile } from './desktop-profile.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const json = async (path) => JSON.parse(await readFile(path, 'utf8'))
@@ -92,6 +93,10 @@ export async function verifyDesktop(destination) {
 }
 
 async function verifySnapshot(destination, files, hashes) {
+  const archive = await lstat(destination + '.asar').catch((error) => {
+    if (error.code !== 'ENOENT') throw error
+  })
+  assert.equal(archive, undefined, 'Unexpected app.asar could override the verified application')
   assert.ok((await lstat(destination)).isDirectory(), 'Expected an unpacked app directory')
   const app = await realpath(destination)
   assert.deepEqual((await inventory(app)).sort(), [...files, 'package.json'].sort())
@@ -109,7 +114,7 @@ async function verifySnapshot(destination, files, hashes) {
       windowsHide: true,
       timeout: 30000,
       stdio: 'inherit',
-      env: { ...process.env, GARDEN_OFFICE_HOME: join(work, 'settings'), GARDEN_RETURN: '' },
+      env: await isolatedProfile(work),
     })
   } finally {
     await rm(work, { recursive: true, force: true, maxRetries: 3 })

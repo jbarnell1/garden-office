@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { app, dialog, Menu, shell } from 'electron'
 import { join } from 'node:path'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { projectKey } from '../observer/project.mjs'
 import { recordHook } from '../observer/index.mjs'
@@ -12,34 +12,59 @@ const home = process.env.GARDEN_CHECK_HOME
 const profile = join(home, 'profile')
 const pictures = process.env.GARDEN_DESKTOP_PICTURES
 const studio = join(home, 'Juniper Studio')
-mkdirSync(profile)
+const packaged = app.isPackaged
+mkdirSync(profile, { recursive: true })
 if (pictures) mkdirSync(pictures, { recursive: true })
 app.setPath('userData', profile)
+app.setPath('sessionData', profile)
+for (const key of ['logs', 'crashDumps']) {
+  const path = join(home, key)
+  mkdirSync(path, { recursive: true })
+  app.setPath(key, path)
+}
 process.env.GARDEN_OFFICE_HOME = join(home, 'office')
 delete process.env.GARDEN_RETURN
-process.argv.splice(2, Infinity, '--project', studio)
+if (packaged) {
+  // A packaged check opens like Finder or Explorer. No real login item
+  // is inspected or changed. Only the disposable copy runs this entry.
+  assert.ok(!process.defaultApp && !process.argv.includes('--project'))
+  if (process.platform === 'darwin') app.setActivationPolicy('accessory')
+  app.getLoginItemSettings = () => ({ openAtLogin: false, status: 'not-registered' })
+  app.setLoginItemSettings = () => fail('Unexpected login setting change')
+} else process.argv.splice(2, Infinity, '--project', studio)
 app.commandLine.appendSwitch('disable-renderer-backgrounding')
 app.commandLine.appendSwitch('disable-background-timer-throttling')
 
 let picks = 0
 let windows = 0
+let welcome = packaged
 function fail(reason) {
   console.error(reason)
   app.exit(1)
 }
 
 dialog.showErrorBox = () => fail('Desktop startup failed.')
-dialog.showMessageBox = () => fail('Unexpected native prompt.')
+dialog.showMessageBox = async (_, options) => {
+  if (!welcome || !options.detail?.includes(process.env.GARDEN_CHECK_NODE))
+    return fail('Unexpected native prompt.')
+  assert.equal(options.defaultId, 0)
+  return { response: 1 }
+}
 shell.openExternal = () => fail('Unexpected request to open an external app.')
 dialog.showOpenDialog = async (_, options) => {
+  if (welcome && options.properties.includes('openFile'))
+    return { filePaths: [process.env.GARDEN_CHECK_NODE] }
   assert.deepEqual(options.properties, ['openDirectory'])
+  if (welcome) {
+    welcome = false
+    return { filePaths: [studio] }
+  }
   return ++picks === 1 ? { canceled: true } : { filePaths: [join(home, 'Orchard')] }
 }
 
 const menuItem = (id) => Menu.getApplicationMenu().getMenuItemById(id)
 
-async function companionCheck(win) {
-  const page = win.webContents
+function pageCheck(page) {
   const run = (code) => page.executeJavaScript(code)
   async function until(condition) {
     for (let i = 0; i < 90; i++) {
@@ -48,6 +73,36 @@ async function companionCheck(win) {
     }
     throw Error('Desktop state did not settle: ' + condition)
   }
+  return { run, until }
+}
+
+async function welcomeCheck(page) {
+  const { run, until } = pageCheck(page)
+  assert.deepEqual(readdirSync(join(profile, 'Welcome')), [])
+  assert.equal(menuItem('reader').enabled, false)
+  assert.ok(menuItem('node').enabled)
+  if (process.platform === 'darwin') {
+    assert.ok(menuItem('glass'))
+    await until("getComputedStyle(document.querySelector('body > header')).paddingLeft === '100px'")
+    await run('gardenDesktop.setGlass(false)')
+    await until(
+      "document.documentElement.dataset.glass === 'false' && document.documentElement.dataset.requestedGlass === 'false'",
+    )
+    console.log('Verified the Mac title bar inset and opaque window setting.')
+  }
+  // Exercise the fallback even on machines where automatic detection works.
+  delete process.env.npm_node_execpath
+  menuItem('node').click()
+  for (let i = 0; i < 100 && process.env.npm_node_execpath !== process.env.GARDEN_CHECK_NODE; i++)
+    await delay(50)
+  assert.equal(process.env.npm_node_execpath, process.env.GARDEN_CHECK_NODE)
+  console.log('Verified the packaged welcome view and native Node picker.')
+  await run('window.gardenDesktop.chooseProject(); void 0')
+}
+
+async function companionCheck(win) {
+  const page = win.webContents
+  const { run, until } = pageCheck(page)
   async function capture(name) {
     if (!pictures) return
     // Keep painting in a hidden window long enough to include the new UI.
@@ -120,20 +175,22 @@ async function verify(win, index) {
   assert.ok(prefs.sandbox && prefs.contextIsolation && !prefs.nodeIntegration && !prefs.devTools)
   while (!(await run("document.querySelector('#loading')?.hidden"))) await delay(120)
   assert.ok(await run("!!document.querySelector('canvas').getContext('webgl2')"))
-  assert.ok(Menu.getApplicationMenu().getMenuItemById('reader').enabled)
   assert.equal(await run('typeof window.require'), 'undefined')
-  assert.equal(await run("window.gardenDesktop.returnChat('a'.repeat(24))"), 'unavailable')
   const projects = await run('window.gardenDesktop.projects()')
   assert.equal(projects.length, index)
+  if (index === 0) return welcomeCheck(page)
+  assert.ok(menuItem('reader').enabled)
+  assert.equal(await run("window.gardenDesktop.returnChat('a'.repeat(24))"), 'unavailable')
   assert.equal(projects[0].name, index === 1 ? 'Juniper Studio' : 'Orchard')
   assert.equal(await run("fetch('api/codex').then(r=>r.status)"), 404)
   if (index === 1) {
     await companionCheck(win)
     // Preview only. Never write host settings or install a hook.
-    const correctNode = await run(
-      "fetch('api/hooks?host=claude').then(r=>r.json()).then(v=>v.hooks.SessionStart[0].hooks[0].command)",
+    const preview = await run(
+      "fetch('api/hooks?host=claude').then(r=>r.json()).then(v=>v.hooks.SessionStart[0].hooks[0])",
     )
-    assert.equal(correctNode, process.env.npm_node_execpath)
+    assert.equal(preview.command, process.env.npm_node_execpath)
+    if (packaged) assert.equal(preview.args[0], join(app.getAppPath(), 'observer', 'capture.mjs'))
     assert.equal(await run('window.gardenDesktop.chooseProject()'), false)
     assert.ok(!win.isDestroyed())
     await run('window.gardenDesktop.chooseProject(); void 0')
@@ -181,7 +238,7 @@ setTimeout(() => fail('Timed out waiting for the studio. Check WebGL 2 support.'
 app.on('browser-window-created', (_, win) => {
   win.show = () => {}
   win.focus = () => {}
-  const index = ++windows
+  const index = packaged ? windows++ : ++windows
   win.webContents.once('did-finish-load', () => verify(win, index).catch(fail))
 })
 // A single synthetic waiting signal, scoped to the disposable fixture.

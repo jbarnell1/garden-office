@@ -1,15 +1,28 @@
 // Keep cleanup outside Electron so Chromium has released its Windows profile locks.
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import electron from '../desktop/node_modules/electron/index.js'
+import { isolatedProfile } from './desktop-profile.mjs'
 
-const home = mkdtempSync(join(tmpdir(), 'garden-desktop-'))
+const home = realpathSync(mkdtempSync(join(tmpdir(), 'garden-desktop-')))
 try {
   for (const name of ['Juniper Studio', 'Orchard']) mkdirSync(join(home, name))
-  const result = spawnSync(electron, ['desktop/check.mjs'], {
-    env: { ...process.env, GARDEN_CHECK_HOME: home, npm_node_execpath: process.execPath },
+  const env = await isolatedProfile(home)
+  if (process.platform === 'linux') {
+    for (const key of [
+      'DISPLAY',
+      'WAYLAND_DISPLAY',
+      'XAUTHORITY',
+      'XDG_RUNTIME_DIR',
+      'DBUS_SESSION_BUS_ADDRESS',
+    ])
+      if (process.env[key]) env[key] = process.env[key]
+  }
+  if (process.env.GARDEN_DESKTOP_PICTURES) env.GARDEN_DESKTOP_PICTURES = process.env.GARDEN_DESKTOP_PICTURES
+  const result = spawnSync(electron, ['desktop/check.mjs', '--user-data-dir=' + join(home, 'profile')], {
+    env: { ...env, GARDEN_CHECK_HOME: home, npm_node_execpath: process.execPath },
     stdio: 'inherit',
     windowsHide: true,
     timeout: 90000,

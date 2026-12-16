@@ -17,15 +17,32 @@ npm run mac:build
 
 The first command runs on any supported development platform. It stages the runtime files under a temporary path with spaces, loads the local viewer and verifies a synthetic hook from a separate Node process. It leaves your projects and host settings alone.
 
-The second command runs only on Mac. It installs [Electron Packager](https://electron.github.io/packager/main/) from the [separate build lockfile](../desktop/packaging/package-lock.json) with npm dependency scripts disabled. The first build needs access to the npm registry and an Electron runtime download. The app uses the same [pinned Electron version](../desktop/package.json) as the source launch. Built-in macOS tools convert the artwork to a Dock icon, check bundle metadata and create an archive.
+The second command runs only on Mac. It installs [Electron Packager](https://electron.github.io/packager/main/) from the [separate build lockfile](../desktop/packaging/package-lock.json) with npm dependency scripts disabled. The first build needs access to the npm registry and an Electron runtime download. The app uses the same [pinned Electron version](../desktop/package.json) as the source launch. Built-in macOS tools convert the artwork to a Dock icon, check bundle metadata and CPU architecture, and create an archive. Leave temporary disk space for another copy of the ZIP and app.
 
-Each build prints two paths in a fresh folder under `desktop/dist/`. Use the app on an approved Mac, or give the archive to your internal packaging team for review. **Managed Macs may block an unsigned build.** Follow your organization's software approval process. For distribution, review [signing and notarization](https://www.electronjs.org/docs/latest/tutorial/code-signing).
+Each build checks the ZIP entries against the app, extracts a temporary copy and compares both trees. Keep the **ZIP SHA-256** and **Application SHA-256** from the trusted build log alongside the revision and architecture in your internal review record. The two output paths are in a fresh folder under `desktop/dist/`. **Managed Macs may block an unsigned build.** Follow your organization's software approval process. For distribution, review [signing and notarization](https://www.electronjs.org/docs/latest/tutorial/code-signing).
 
 To compare a built app with the same checkout, pass its full path.
 
 ```sh
 npm run mac:check -- "/path/to/Garden Office.app"
 ```
+
+## Optional offline launch check
+
+Use this on the approved **unsigned development build** from the same checkout and Node architecture, before signing. It needs a graphical desktop and a trusted native `node`. No separate Electron installation is required. If your review starts with the ZIP, compare `shasum -a 256 "/path/to/archive.zip"` with the trusted ZIP digest before extracting it through your approved process.
+
+Use the **Application SHA-256** from the trusted build log as the second argument. The command accepts an app directory only.
+
+```sh
+node scripts/check-package.mjs "/path/to/Garden Office.app" "<Application SHA-256>"
+```
+
+1. **Check the application.** The script compares the entire tree with the approved digest and verifies a private copy. A digest mismatch can mean changed files, broken framework links or different executable permissions. Stop and check the original build. A checksum alone cannot authenticate a publisher.
+2. **Check the checkout.** The private copy must match the source, plist, executable architecture and icon. A synthetic hook runs in a disposable profile. Use the exact source revision and line endings used by the build.
+3. **Exercise the app.** The copied executable runs the original desktop entry through a temporary test bootstrap. It opens the welcome view, checks the Mac title bar and opaque edges, selects Node for a preview and visits a waiting desk. Folder and file selections are simulated. Login settings, the tray and real notifications stay out of the test.
+4. **Confirm shutdown.** The check switches projects, opens Classic and removes its private copy. If step 3 stops, check application approval and WebGL 2 support before trying again.
+
+The script uses temporary app storage, loopback traffic and fictional projects. It never installs a hook, starts a host or edits the supplied app. The operating system may still record a process launch or update caches. Use a disposable test account or VM if your policy requires full isolation. For review without launching Electron, use `mac:check` above.
 
 ### What goes into the app
 
@@ -51,7 +68,7 @@ If Node lives elsewhere, run `node -p process.execPath` in your usual trusted te
 
 | Try | Look for |
 | --- | --- |
-| Start with `npm run desktop:check` from source | Two temporary projects, a synthetic approval, companion and Classic navigation, and a clean exit. No real notifications. |
+| Optionally run `npm run desktop:check` from source | This may download the development Electron runtime. It checks two temporary projects, a synthetic approval, companion and Classic navigation, and a clean exit. |
 | Launch the built app from Finder | The sprout appears in the Dock and menu bar. The welcome project opens with no reader connected. |
 | Resize both studios and drag the header | Traffic lights stay clear of controls. Clicking a project or link still works. |
 | Toggle Reduce Transparency and Reduce Motion | The edges become opaque and the garden respects system motion preferences. |

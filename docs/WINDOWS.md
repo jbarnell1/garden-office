@@ -17,7 +17,7 @@ The first command works across platforms. It stages the viewer in a temporary fo
 
 The second command builds on Windows. It installs [Electron Packager](https://electron.github.io/packager/main/) from the [isolated lockfile](../desktop/packaging/package-lock.json) with dependency scripts disabled. The first build needs access to npm and Electron downloads. It verifies the application files, local server, hook delivery and the [VS Code launcher](../editors/vscode/README.md) with a simulated editor. It never starts the desktop viewer, installs an extension or publishes a package.
 
-Each build prints the paths to **Garden Office.exe** and a **ZIP** inside a fresh folder under `desktop/dist/`. The app is unsigned. Use your organization's approval process if Windows blocks it or you want to distribute it.
+Each build prints the paths to **Garden Office.exe** and a **ZIP** inside a fresh folder under `desktop/dist/`. It checks the ZIP entries against the original folder, extracts a temporary copy and compares both trees. Leave space for another copy of the application and ZIP. Save the **ZIP SHA-256** and **Application SHA-256** from the trusted build log. The app is unsigned. Use your organization's approval process if Windows blocks it or you want to distribute it.
 
 To verify the packaged application resources against the same checkout, supply the full path to the executable.
 
@@ -26,6 +26,18 @@ npm run windows:check -- "C:\Apps\Garden Office-win32-x64\Garden Office.exe"
 ```
 
 This compares the unpacked application resources with the current source and checks the launcher handoff. Only run software from a source you trust. The check cannot authenticate a publisher or certify the executable.
+
+## Optional offline launch check
+
+Use the same checkout and a trusted native Node installation on an approved graphical desktop. For a transferred ZIP, verify `Get-FileHash -Algorithm SHA256 "C:\path\archive.zip"` against the trusted ZIP digest before extracting it. Pass the **folder containing the executable** and the **Application SHA-256** from the trusted build log.
+
+```powershell
+node scripts/check-package.mjs "C:\Apps\Garden Office-win32-x64" "<Application SHA-256>"
+```
+
+This checks the complete application tree, tests the VS Code handoff without an editor and opens a hidden copy of the unsigned development build with a temporary test bootstrap. It exercises the welcome view, Node picker, hook preview, waiting desk, companion, project switching and shutdown. A changed file or mismatched checkout stops the check. Use the original revision and line endings.
+
+The diagnostic uses temporary profiles, simulated prompts and fictional projects. It leaves the original package untouched and installs no hooks or extensions. Windows may record application launches or update caches. Use a disposable test account or VM for stricter isolation.
 
 ## Open a project
 

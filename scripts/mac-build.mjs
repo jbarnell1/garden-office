@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { packageDesktop } from './desktop-build.mjs'
 import { manifest } from './desktop-payload.mjs'
 import { checkMac } from './mac-check.mjs'
+import { verifyBuiltArchive } from './desktop-integrity.mjs'
 
 if (process.platform !== 'darwin')
   throw Error('Run npm run mac:build on a Mac. For a portable preflight, run npm run mac:check.')
@@ -27,6 +28,7 @@ try {
   await checkMac(app)
   const zip = join(release, 'Garden-Office-' + manifest.version + '-mac-' + process.arch + '.zip')
   execFileSync('/usr/bin/ditto', ['-c', '-k', '--keepParent', app, zip])
+  await verifyBuiltArchive(app, zip)
   console.log('Unsigned local build. No Apple signing or notarization requested.')
   console.log(app)
   console.log(zip)

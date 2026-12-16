@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { constants } from 'node:fs'
-import { access, mkdtemp, rm } from 'node:fs/promises'
+import { access, lstat, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { desktopId, manifest, stageDesktop, verifyDesktop } from './desktop-payload.mjs'
 
 export async function checkMac(app) {
+  if (process.platform !== 'darwin') throw Error('Check an actual .app on macOS.')
   const contents = join(app, 'Contents')
   const info = join(contents, 'Info.plist')
   const value = (key) =>
@@ -15,8 +16,20 @@ export async function checkMac(app) {
   assert.equal(value('CFBundleIdentifier'), desktopId)
   assert.equal(value('CFBundleExecutable'), manifest.productName)
   assert.equal(value('CFBundleShortVersionString'), manifest.version)
-  await access(join(contents, 'MacOS', manifest.productName), constants.X_OK)
+  assert.equal(value('CFBundlePackageType'), 'APPL')
+  const executable = join(contents, 'MacOS', manifest.productName)
+  assert.ok((await lstat(executable)).isFile(), 'Missing native Mac executable')
+  await access(executable, constants.X_OK)
+  // file is part of macOS and does not require the Xcode command-line tools.
+  const format = execFileSync('/usr/bin/file', ['-b', executable], { encoding: 'utf8' })
+  assert.match(format, /Mach-O/)
+  assert.match(
+    format,
+    process.arch === 'arm64' ? /\barm64\b/ : /\bx86_64\b/,
+    'Use a matching Mac and Node architecture',
+  )
   const icon = value('CFBundleIconFile')
+  assert.match(icon, /^[\w -]+(?:\.icns)?$/)
   await access(join(contents, 'Resources', icon.endsWith('.icns') ? icon : icon + '.icns'))
 }
 
