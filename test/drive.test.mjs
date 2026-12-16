@@ -373,15 +373,20 @@ test('a late idle response cannot release an expired submission', async (t) => {
   assert.equal(sends().length, 0)
 })
 
-test('no duplicate turn on a copy notice, timeout, ambiguous dispatch or CLI failure', async (t) => {
-  const { submit, row, host, send, sends, request } = await fake(t, { maxWaitMs: 25 })
+test('a busy session times out without a submission', async (t) => {
+  const { submit, row, send, sends } = await fake(t, { maxWaitMs: 25 })
+  await submit(start)
+  row.state = 'working'
+  assert.deepEqual(await submit(send), { status: 'busy' })
+  assert.equal(sends().length, 0)
+})
+
+test('no duplicate turn on a copy notice, ambiguous dispatch or CLI failure', async (t) => {
+  const { submit, host, send, sends, request } = await fake(t)
   host.version = '2.1.50 (Claude Code)'
   assert.deepEqual(await request(start), { status: 'unsupported' })
   host.version = '2.1.346 (Claude Code)'
   await submit(start)
-  row.state = 'working'
-  assert.deepEqual(await submit(send), { status: 'busy' })
-  row.state = 'done'
   host.stderr = 'note: launched a private copy'
   assert.deepEqual(await submit(send), { status: 'copy' })
   host.stderr = ''
