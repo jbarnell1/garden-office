@@ -24,11 +24,22 @@ const activity = new Map([
   ['UserPromptSubmit', 'working'],
   ['PreModelRequest', 'working'],
   ['Stop', 'idle'],
-  ['Interrupt', 'idle'],
   ['StopFailure', 'error'],
   ['PermissionRequest', 'waiting'],
   ['PostToolUseFailure', 'error'],
 ])
+
+// Only these hooks can describe ongoing work or pending input in the
+// main Claude conversation. Opt-in correlation never reaches helpers.
+export const correlated = new Set([
+  'UserPromptSubmit',
+  'PreToolUse',
+  'PostToolUse',
+  'PermissionRequest',
+  'Notification',
+  'Interrupt',
+])
+const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
 
 // These Claude events run before the host has accepted a task change.
 // Never record the task ID, title, body, team name or teammate name.
@@ -49,10 +60,28 @@ function toolCategory(name) {
   return 'working'
 }
 
-export function fromHook(project, host, input, at = Date.now()) {
+export function fromHook(project, host, input, at = Date.now(), { interrupt = false } = {}) {
   const session = sessionKey(project, host, input?.session_id)
   if (!session) return
   const event = input.hook_event_name
+  const turn =
+    interrupt &&
+    host === 'claude' &&
+    input.agent_id == null &&
+    correlated.has(event) &&
+    typeof input.prompt_id === 'string' &&
+    uuid.test(input.prompt_id)
+      ? digest('turn', session, input.prompt_id.toLowerCase())
+      : undefined
+  if (event === 'Interrupt' && host === 'claude') {
+    if (
+      !turn ||
+      !['user', 'session', 'system'].includes(input.source) ||
+      !['stop', 'permission_denied', 'rewind', 'other'].includes(input.reason)
+    )
+      return
+    return { id: digest('interrupt', turn), session, host, type: 'interrupt', at, turn }
+  }
   if (event === 'PostModelSwitch') {
     if (host !== 'claude' || input.agent_id != null || !isIdentifier(input.to_model)) return
     // This is session metadata. An unrecognized replacement clears the old
@@ -60,7 +89,7 @@ export function fromHook(project, host, input, at = Date.now()) {
     const model = isClaudeModel(input.to_model) ? input.to_model : null
     return { id: digest(randomUUID()), session, host, type: 'model', at, model }
   }
-  let type = activity.get(event)
+  let type = event === 'Interrupt' && host === 'codex' ? 'idle' : activity.get(event)
   const task = host === 'claude' && tasks.get(event)
   const teammateIdle = host === 'claude' && event === 'TeammateIdle'
   if (task || teammateIdle) {
@@ -101,6 +130,7 @@ export function fromHook(project, host, input, at = Date.now()) {
     id,
     session,
     host,
+    ...(turn && { turn }),
     ...(agent && { agent, parent: session }),
     ...(task && { task }),
     ...((teammateIdle || (task && isIdentifier(input.teammate_name))) && { teammate: true }),
@@ -124,6 +154,8 @@ export function fromDisk(value) {
   )
     return
   const { id, session, host, agent, model, type, at } = value
+  if (type === 'interrupt' && host === 'claude' && !agent && isOpaque(value.turn))
+    return { id, session, host, type, at }
   if (type === 'model' && host === 'claude' && !agent && (model === null || isClaudeModel(model)))
     return { id, session, host, type, at, model }
   if (!categories.has(type)) return

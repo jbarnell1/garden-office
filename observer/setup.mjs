@@ -7,16 +7,23 @@ import { parseArgs } from 'node:util'
 import { clearUpdates } from './status.mjs'
 import { hookConfig, clearEvents } from './index.mjs'
 
-const usage = 'node observer/setup.mjs --project <directory> (--host claude|codex|copilot | --clear)'
+const usage =
+  'node observer/setup.mjs --project <directory> (--host claude [--interrupt] | --host codex|copilot | --clear)'
 try {
   const { values } = parseArgs({
     options: {
       project: { type: 'string' },
       host: { type: 'string' },
+      interrupt: { type: 'boolean' },
       clear: { type: 'boolean' },
     },
   })
-  if (!values.project || Boolean(values.clear) === Boolean(values.host)) throw new Error(usage)
+  if (
+    !values.project ||
+    Boolean(values.clear) === Boolean(values.host) ||
+    (values.interrupt && values.host !== 'claude')
+  )
+    throw new Error(usage)
   if (values.clear) {
     const id = digest(await realpath(values.project))
     await Promise.all([
@@ -29,9 +36,16 @@ try {
       'Local activity and updates cleared for this project. Configured hooks can record new events.',
     )
   } else {
-    const config = await hookConfig(values.project, values.host)
+    const config = await hookConfig(values.project, values.host, { interrupt: values.interrupt })
     const target = hookFiles[values.host]
-    console.error('Preview only. In your selected project, merge these entries into ' + target + '.')
+    if (values.interrupt) {
+      console.error(
+        'Optional preview for Claude Code 2.1.335+. Interrupt ignores async. Eligible parent hooks save a private turn fingerprint.',
+      )
+      console.error(
+        'Replace only the existing Garden Office entries in ' + target + '. Do not append duplicates.',
+      )
+    } else console.error('Preview only. In your selected project, merge these entries into ' + target + '.')
     console.error('Keep existing hooks and settings. Review in the host and keep machine paths private.')
     console.error('See docs/CONNECT.md for setup, version requirements and removal.')
     console.log(JSON.stringify(config, null, 2))

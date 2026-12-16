@@ -7,6 +7,7 @@ const time = (at) =>
   `<time datetime="${new Date(at).toISOString()}" title="${esc(new Date(at).toLocaleString())}">${esc(clock.format(at))}</time>`
 
 export function eventLabel(event) {
+  if (event.type === 'idle' && event.interrupted) return 'Turn interrupted'
   if (event.task === 'create') return 'Creating a task'
   if (event.task === 'complete') return 'Closing a task'
   if (event.type === 'idle' && event.teammate) return 'Teammate going idle'

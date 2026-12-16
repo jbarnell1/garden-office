@@ -30,6 +30,19 @@ node observer/setup.mjs --project "/path/to/my-project" --host copilot
 
 Each command prints JSON on standard output and instructions on standard error. It changes no files. Read the proposal and [capture script](../observer/capture.mjs) before installing. The commands refer to the **current local checkout** and Node executable. Review changes to that checkout before using updated hooks. Regenerate the proposal if you move the checkout, change Node installations or move the watched project.
 
+## Optional Claude interruptions
+
+Still seeing a waiting desk after Esc? Claude Code 2.1.335+ can report [Interrupt](https://code.claude.com/docs/en/hooks#interrupt). This hook ignores `async` and has a one-second timeout in the optional preview. Review the full replacement preview for each checkout.
+
+```sh
+node observer/setup.mjs --project "/path/to/my-project" --host claude --interrupt
+node observer/doctor.mjs --project "/path/to/my-project" --host claude --check-files
+```
+
+Between those commands, replace only the Garden Office entries in `.claude/settings.local.json`. Avoid duplicates. The [doctor](DOCTOR.md) checks the file. Review registration separately in Claude Code. To opt out, remove the Garden Office Interrupt entry and restore the ordinary preview.
+
+Only marked parent hooks keep a private fingerprint of the [prompt ID](https://code.claude.com/docs/en/hooks#common-input-fields) for the normal log lifetime. A matching interrupt clears that turn’s waiting cue and shows **Turn interrupted**. Missing or mismatched IDs leave the cue alone. This records no decision or successful outcome. Exiting Claude or sending queued messages with Ctrl+Enter can skip the interrupt hook.
+
 ## Claude model changes
 
 Claude Code can report the session model at startup and on [PostModelSwitch](https://code.claude.com/docs/en/hooks#postmodelswitch). On a compatible version, merge just the missing `PostModelSwitch` entry from the preview to follow changes such as `/model`. Garden Office returns no text to Claude. The badge reflects the session model, so a temporary fallback for one turn may differ.
@@ -79,7 +92,7 @@ The Claude capture command drops a mismatched [Claude session marker](https://co
 | [Copilot](https://docs.github.com/en/copilot/reference/hooks-reference) · Preview | `.github/hooks/garden-office.json` | Local CLI or [compatible VS Code versions](#copilot-in-desktop-vs-code). Requires version 1 configuration and direct `exec` with `args`. Exclude this machine-specific file from Git before creating it. |
 | [Codex](https://developers.openai.com/codex/hooks/) | `.codex/hooks.json` | Requires local, trusted project hooks and `async` support. Review in `/hooks` or desktop Settings → Hooks. The proposed shell command targets a POSIX shell or Windows cmd. Check compatibility if your client uses a different shell. |
 
-The viewer only needs Node to capture events. If the desktop preview cannot locate Node through npm, use the commands above. Leave the host's permissions and sandbox unchanged. The integration skips Claude’s synchronous interrupt event and Codex’s synchronous session-end event. Claude’s optional background SessionEnd can be cancelled during teardown. The viewer also releases inactive desks.
+The viewer only needs Node to capture events. If the desktop preview cannot locate Node through npm, use the commands above. Leave the host's permissions and sandbox unchanged. The default preview skips Claude’s [optional Interrupt hook](#optional-claude-interruptions) and Codex’s synchronous session-end event. Claude’s optional background SessionEnd can be cancelled during teardown. The viewer also releases inactive desks.
 
 ## One office for linked Git worktrees
 

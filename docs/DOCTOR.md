@@ -29,6 +29,8 @@ Worktree 1
 
 The second checkout delivered earlier activity. Its hook file lacks one optional entry for model changes. If you want that detail, use **Local sessions → Connect a host**, select **Worktree 1** and **Claude Code**, and compare **View JSON** with that checkout's local settings. Review just the missing entry. Keep other hooks, permissions and organizational controls intact.
 
+When the file contains part of the [optional Claude interruption preview](CONNECT.md#optional-claude-interruptions), the doctor compares the full variant. An incomplete set can leave an interrupted worker marked as waiting. Check for missing, changed or duplicate entries. The optional `file.interrupt` JSON field is `match` or `partial`.
+
 | Finding | Next step |
 | --- | --- |
 | **Preview matches** with no recent signal | During ordinary work, use **Check delivery** in the same checkout. A matching file alone cannot establish host registration, policy approval or delivery. Codex users can optionally [check registration](CODEX.md#check-a-connection) separately. |

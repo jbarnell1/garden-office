@@ -29,7 +29,7 @@ try {
     }
     if (host !== 'claude' || claudeInput(input)) {
       const { recordHook } = await import('./index.mjs')
-      await recordHook(project, host, input, at)
+      await recordHook(project, host, input, at, { interrupt: host === 'claude' && event === '--interrupt' })
     }
   }
 } catch {

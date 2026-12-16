@@ -2,7 +2,7 @@ import { copilotConfig } from './copilot.mjs'
 import { lstat, readdir, readFile, unlink, appendFile } from 'node:fs/promises'
 import { join, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isOpaque, fromDisk, fromHook } from './events.mjs'
+import { isOpaque, fromDisk, fromHook, correlated } from './events.mjs'
 import { projectKey, inProject, observerDirectory } from './project.mjs'
 import { returnTarget } from './return.mjs'
 
@@ -38,8 +38,8 @@ async function segments(dir, now, clear = false, prune = true) {
   return keep
 }
 
-export async function recordHook(project, host, input, at = Date.now()) {
-  const value = fromHook(project, host, input, at)
+export async function recordHook(project, host, input, at = Date.now(), options) {
+  const value = fromHook(project, host, input, at, options)
   if (!value || !(await inProject(project, input.cwd))) return
   if (!value.agent && value.type !== 'model') {
     const seat = process.env.GARDEN_SEAT
@@ -70,9 +70,11 @@ export async function recordHook(project, host, input, at = Date.now()) {
 // Project the current session model onto the last ordinary signal without
 // changing the model reported at the time of that action. A switch alone
 // cannot create a worker, answer a question or advance an activity clock.
-function applySwitches(records) {
+function projectSignals(records, turns) {
   const active = new Map()
   const last = new Map()
+  const seen = new Set()
+  const cancelled = new Set()
   const events = []
   for (const row of records) {
     if (row.type === 'model') {
@@ -80,6 +82,19 @@ function applySwitches(records) {
       continue
     }
     if (row.host === 'claude' && !row.agent) {
+      const turn = turns.get(row)
+      // A new prompt may already be active while Interrupt is running.
+      // Missing or ambiguous evidence cannot dismiss an existing request.
+      // Late hooks for the cancelled prompt cannot raise it a second time.
+      if (turn && cancelled.has(turn)) continue
+      if (row.type === 'interrupt') {
+        if (!turn || !seen.has(turn)) continue
+        cancelled.add(turn)
+        const previous = last.get(row.session)
+        if (!previous || turns.get(previous) !== turn) continue
+        row.type = 'idle'
+        row.interrupted = true
+      } else if (turn) seen.add(turn)
       if (row.model) active.delete(row.session)
       last.set(row.session, row)
     }
@@ -98,7 +113,11 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
   const now = Date.now()
   const files = await segments(dir, now, false, prune)
   const found = new Map()
-  let switches = 0
+  // Keep prompt fingerprints private, including for terminal, doctor and
+  // campus reads. Neither the viewer nor callers need them after matching.
+  const turns = new WeakMap()
+  const metadata = (event) => event?.type === 'model' || event?.type === 'interrupt'
+  let markers = 0
   for (const file of files.reverse()) {
     const path = join(dir, file)
     const info = await lstat(path).catch(() => undefined)
@@ -116,17 +135,24 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
         }
         const prior = found.get(event.id)
         if (prior && prior.at <= event.at) continue
-        if (prior?.type === 'model') switches--
-        if (event.type === 'model') switches++
+        if (metadata(prior)) markers--
+        if (metadata(event)) markers++
+        if (
+          event.host === 'claude' &&
+          !event.agent &&
+          !['start', 'idle', 'error', 'end', 'model'].includes(event.type) &&
+          isOpaque(record.turn)
+        )
+          turns.set(event, event.session + record.turn)
         found.set(event.id, event)
       } catch {
         /* malformed or partial line */
       }
     }
-    if (found.size - switches >= limit) break
+    if (found.size - markers >= limit) break
   }
   const records = [...found.values()].sort((a, b) => a.at - b.at)
-  return (switches ? applySwitches(records) : records).slice(-limit)
+  return (markers ? projectSignals(records, turns) : records).slice(-limit)
 }
 
 export async function clearEvents(projectPath) {
@@ -178,7 +204,8 @@ function command(host, project) {
 }
 
 // Return a proposed object only. Do not write or read host settings.
-export async function hookConfig(projectPath, host) {
+export async function hookConfig(projectPath, host, { interrupt = false } = {}) {
+  if (interrupt && host !== 'claude') throw new Error('Interrupt previews require Claude Code.')
   if (host === 'copilot') return command(host, await projectKey(projectPath))
   if (!Object.hasOwn(extra, host)) throw new Error('Choose claude, codex or copilot.')
   const handler = {
@@ -187,13 +214,25 @@ export async function hookConfig(projectPath, host) {
     async: true,
     timeout: 3,
   }
+  function handlerFor(name) {
+    if (name === 'SessionEnd') return { ...handler, timeout: 1 }
+    if (!interrupt || !correlated.has(name)) return handler
+    const enabled = { ...handler, args: [...handler.args, '--interrupt'] }
+    // Claude ignores async on Interrupt. Keep its lifetime short and
+    // omit the option entirely so the preview describes actual behavior.
+    if (name === 'Interrupt') {
+      delete enabled.async
+      enabled.timeout = 1
+    }
+    return enabled
+  }
   return {
     // Claude's teardown is best effort. Don't increase its default exit budget.
     // Codex would run SessionEnd synchronously, so never register it there.
     hooks: Object.fromEntries(
-      [...common, ...extra[host]].map((name) => [
+      [...common, ...extra[host], ...(interrupt ? ['Interrupt'] : [])].map((name) => [
         name,
-        [{ hooks: [name === 'SessionEnd' ? { ...handler, timeout: 1 } : handler] }],
+        [{ hooks: [handlerFor(name)] }],
       ]),
     ),
   }

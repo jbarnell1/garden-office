@@ -166,6 +166,29 @@ test('invalid and oversized local files are skipped without exposing their conte
   assert.deepEqual(report(), ['invalid', 'invalid', 'version'])
 })
 
+test('doctor recognizes either side of an incomplete opt-in Claude interrupt setup', async (t) => {
+  const { config, project, install, run } = await fixture(t)
+  const inspect = async (data) => {
+    await install('claude', data)
+    return JSON.parse(run([...args, '--host', 'claude'])).checkouts[0].hosts[0].file
+  }
+  const normal = await config('claude')
+  const optional = await hookConfig(project, 'claude', { interrupt: true })
+  assert.equal((await inspect(normal)).interrupt, undefined)
+  normal.hooks.Interrupt = optional.hooks.Interrupt
+  const partial = await inspect(normal)
+  assert.equal(partial.interrupt, 'partial')
+  assert.ok(partial.changed.includes('PermissionRequest'))
+  assert.match(run(['--check-files', '--host', 'claude']), /Interrupt preview incomplete/)
+  const complete = await inspect(optional)
+  assert.equal(complete.interrupt, 'match')
+  assert.equal(complete.state, 'match')
+  delete optional.hooks.Interrupt
+  const missing = await inspect(optional)
+  assert.equal(missing.interrupt, 'partial')
+  assert.deepEqual(missing.missing, ['Interrupt'])
+})
+
 test('a redirected settings folder is never treated as a local hook file', async (t) => {
   const { run, project, folder } = await fixture(t)
   const outside = join(folder, 'child-private')

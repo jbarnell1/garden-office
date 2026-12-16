@@ -3,7 +3,7 @@ export function quietHours({ quietStart, quietEnd }, date = new Date()) {
   return Boolean(
     quietStart &&
       quietEnd &&
-      (quietStart < quietEnd ? time >= quietStart && time < quietEnd : time >= quietStart || time < quietEnd)
+      (quietStart < quietEnd ? time >= quietStart && time < quietEnd : time >= quietStart || time < quietEnd),
   )
 }
 
@@ -18,7 +18,14 @@ export function chimeFor(before, after, options, date = new Date()) {
     const previous = prior.get(p.id)
     if (!previous || previous.type === p.type || p.at < previous.at || date.getTime() - p.at > 15000) continue
     if (requests && p.type === 'waiting') return 'request'
-    if (stops && !p.parent && p.type === 'idle' && !['stale', 'end'].includes(previous.type)) stopped = true
+    if (
+      stops &&
+      !p.parent &&
+      p.type === 'idle' &&
+      !p.history?.at(-1)?.interrupted &&
+      !['stale', 'end'].includes(previous.type)
+    )
+      stopped = true
   }
   if (stopped) return 'stop'
 }

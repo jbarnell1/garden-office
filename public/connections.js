@@ -194,6 +194,7 @@ export function openConnections({
       </details>
       <details class="connection-help">
         <summary>Troubleshooting and removal</summary>
+        ${key === 'claude' ? '<p>Still marked waiting after Esc? Claude Code 2.1.335+ has a separate <code>--interrupt</code> preview. It uses private turn fingerprints. See docs/CONNECT.md before replacing entries.</p>' : ''}
         <p>Check that the host allows hooks and opens the same project. If Node or Garden Office moved, regenerate the entries. Both apps must use the same <code>GARDEN_OFFICE_HOME</code> if set.</p>
         ${
           copilot
