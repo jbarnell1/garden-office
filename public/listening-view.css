@@ -1,6 +1,3 @@
-#scene.over-stereo {
-  cursor: pointer;
-}
 #sheet:has(#recordDeck) {
   position: fixed;
   margin: 0;

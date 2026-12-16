@@ -33,7 +33,15 @@ For a guided workflow across both hosts, run `npm run demo` and open the separat
 
 7. Select **Building** or zoom out again at 75%. Each window represents one desk. Select a window or use the floor directory to glide inside. Try Ivy upstairs, then follow the example handoff to Iris. With ambient motion disabled the jump is immediate.
 
-For a quieter moment, choose **Reading break** with **Follow the scene** on. The camera settles beside Maya as she opens her book. Look for Marmalade’s ears to twitch as the tabby stirs on the window seat. The camera returns to your original angle as Maya leaves. Turn off ambient motion to let Marmalade sleep through the visit.
+### Try the furniture
+
+Pause the pointer on a piece to discover what it does, or tap it directly. Dragging still moves the camera.
+
+- Tap the [turntable](LISTEN.md) on the back cabinet or press **R**. Use its power button and choose a sleeve. You can browse the artwork in silence.
+- The framed landscape opens the weather and light controls. The planning board upstairs opens **Layout**.
+- Select the round table to start a standup. In the animated example, the coffee counter plays a coffee break.
+
+For a quieter moment, choose **Reading break** with **Follow the scene** on. The camera settles beside Maya as she opens her book. Look for Marmalade’s ears to twitch as the tabby stirs on the window seat. The camera returns to your original angle as Maya leaves. Once the cat settles, tap her and watch her lean into your hand. Turn off ambient motion to let Marmalade sleep through the visit.
 
 ![Maya reads by the window as Marmalade stirs](screenshots/reading.webp)
 

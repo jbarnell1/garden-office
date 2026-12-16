@@ -1,3 +1,4 @@
+import { roomHints } from './room-hints.js'
 import { recordLink } from './record-session.js'
 import { soundPanel } from './sound-panel.js'
 import { frameRate, watchCanvas } from './frame-clock.js'
@@ -1340,11 +1341,12 @@ function draw(dt, dirty, reserve) {
   }
   if (furnishing) {
     decorEditor.position()
-    return result.cameraMoving && options.motion ? 60 : 0
+    return (result.cameraMoving || result.catMoving) && options.motion ? 60 : 0
   }
   const moving =
     result.cameraMoving ||
     result.playerMoving ||
+    result.catMoving ||
     (!feed && playing) ||
     (ambient && (standup || result.actors.some((p) => p.walk > 0 || p.departing)))
   const hz = frameRate({ focused, reserve, quiet, moving: !modal.open && moving, animated: feed && ambient })
@@ -2212,12 +2214,17 @@ function bind() {
     if (local && loaded && !disconnected) updatePanel()
   })
   keyHints()
+  const hint = roomHints(canvas)
   peek = bindPeek({
     highlight: highlightWindows,
     pick(x, y) {
-      if (quiet || standup || liveReplay || flight || modal.open || selectedId) return
       const rect = canvas.getBoundingClientRect()
-      const hit = controller().pick(x - rect.left, y - rect.top)
+      const left = x - rect.left,
+        top = y - rect.top
+      const action = roomAction(left, top)
+      hint(action, left, top, quiet || modal.open)
+      if (action || quiet || standup || liveReplay || flight || modal.open || selectedId) return
+      const hit = controller().pick(left, top)
       return overview ? buildingTag(hit) : pickTag(hit)
     },
     resolve(button) {
@@ -2363,6 +2370,24 @@ function bind() {
     controls()
     invalidate()
   }
+  function roomAction(x, y) {
+    if (overview || flight || (modal.open && !decorEditor.active)) return
+    const action = engine.roomAction(x, y)
+    if (action === 'pet') return options.motion ? action : undefined
+    if (decorEditor.active) return
+    if (action === 'records' || action === 'light') return action
+    if (selectedId || standup || liveReplay || quiet) return
+    if (action === 'coffee' && (local || !options.motion || !pair[0])) return
+    if (action === 'gather' && !commandAvailable(action)) return
+    return action
+  }
+  function useObject(action) {
+    if (action === 'pet') {
+      if (engine.pet(performance.now() / 1000, !options.motion)) invalidate()
+    } else if (action === 'layout') layout()
+    else if (action === 'coffee') changeStory('coffee')
+    else runCommand(action)
+  }
   const pointers = new Map()
   let moved = false
   canvas.onpointerdown = (e) => {
@@ -2372,14 +2397,7 @@ function bind() {
   }
   canvas.onpointermove = (e) => {
     const p = pointers.get(e.pointerId)
-    if (!p) {
-      const hovered = !overview && !modal.open && !flight && engine.onStereo(e.offsetX, e.offsetY)
-      if (hovered !== canvas.classList.contains('over-stereo')) {
-        canvas.classList.toggle('over-stereo', hovered)
-        canvas.title = hovered ? 'Visit the turntable' : ''
-      }
-      return
-    }
+    if (!p) return
     const q = [e.clientX, e.clientY]
     if (!moved && dist(p, q) < 3) return
     if (!decorEditor.active) direct(false)
@@ -2394,11 +2412,13 @@ function bind() {
   canvas.onpointercancel = (e) => pointers.delete(e.pointerId)
   canvas.onpointerup = (e) => {
     pointers.delete(e.pointerId)
-    if (moved || decorEditor.active) return
+    if (moved || e.button !== 0) return
     const r = canvas.getBoundingClientRect()
     const x = e.clientX - r.left,
       y = e.clientY - r.top
-    if (!overview && !flight && engine.onStereo(x, y)) return sound.open()
+    const action = roomAction(x, y)
+    if (action) return useObject(action)
+    if (decorEditor.active) return
     const i = controller().pick(x, y)
     if (overview) {
       if (i) {

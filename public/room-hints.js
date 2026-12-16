@@ -1,0 +1,44 @@
+const titles = {
+  records: 'Visit the turntable',
+  gather: 'Start or resume standup',
+  light: 'Light and landscape',
+  layout: 'Plan the layout',
+  coffee: 'Watch a coffee break',
+  pet: 'Say hello to Marmalade',
+}
+
+// Use the same settled pointer as the desk preview. No permanent pins,
+// continuous picking or timer of our own while someone orbits the room.
+export function roomHints(canvas) {
+  const hint = document.createElement('span')
+  hint.id = 'roomHint'
+  hint.hidden = true
+  hint.setAttribute('aria-hidden', 'true')
+  canvas.after(hint)
+  let origin
+  function clear() {
+    if (!origin) return
+    origin = undefined
+    delete canvas.dataset.hover
+    hint.hidden = true
+  }
+  canvas.addEventListener('pointermove', (e) => {
+    if (origin && Math.hypot(e.offsetX - origin.x, e.offsetY - origin.y) > 6) clear()
+  })
+  for (const event of ['pointerdown', 'pointerleave', 'wheel'])
+    canvas.addEventListener(event, clear, { passive: true })
+  window.addEventListener('keydown', clear, true)
+  window.addEventListener('blur', clear)
+  window.addEventListener('resize', clear)
+  return (action, x, y, silent) => {
+    if (!titles[action]) return clear()
+    origin = { x, y }
+    canvas.dataset.hover = action
+    hint.hidden = silent
+    if (silent) return
+    hint.textContent = titles[action]
+    const inset = hint.offsetWidth / 2 + 8
+    hint.style.left = Math.max(inset, Math.min(canvas.clientWidth - inset, x)) + 'px'
+    hint.style.top = (y < 55 ? y + 52 : y - 14) + 'px'
+  }
+}

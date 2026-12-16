@@ -30,8 +30,3 @@ export function recordSpots(stereo, camera, width, height) {
   if (!stereo || !width || !height) return []
   return parts.map((id) => ({ id, ...project(stereo.getObjectByName(id), camera, width, height) }))
 }
-export function onStereo(stereo, camera, width, height, x, y) {
-  if (!stereo || !width || !height) return false
-  const r = project(stereo, camera, width, height)
-  return Math.abs(x - r.x) <= Math.max(17, r.w / 2) && Math.abs(y - r.y) <= Math.max(14, r.h / 2)
-}

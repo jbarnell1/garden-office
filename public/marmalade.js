@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import { atelierKit } from './atelier-kit.js'
+import { pulse } from './gesture-beats.js'
 
 const { sin, cos, abs, PI } = Math
 const { smoothstep } = T.MathUtils
@@ -181,9 +182,21 @@ export function sleepingCat() {
   const { muzzle, left, right } = face()
   root.add(body, tail, muzzle)
 
+  // A tap lives on the wall clock, separate from the reversible story
+  // clock. Ignore extra taps during the stroke and a short rest after it.
+  const settle = 2.35
+  let tapped,
+    ready = -Infinity
+  function pet(now, quiet = false) {
+    if (quiet || !Number.isFinite(now) || now < ready) return false
+    tapped = now
+    ready = now + 3.4
+    return true
+  }
+
   // Use the scene clock for reversible poses when scrubbing. A nearby reader
   // draws a sleepy turn of the head, with the chin settling back onto the paws.
-  function update(time, reader = 0, quiet = false, glance = 0, tailCurl = 0) {
+  function update(time, reader = 0, quiet = false, glance = 0, tailCurl = 0, now = time) {
     const t = quiet ? 0 : time
     const notice = quiet ? 0 : glance
     const lift = quiet ? 0 : Math.max(reader, notice)
@@ -199,7 +212,29 @@ export function sleepingCat() {
     left.rotation.z = 0.27 + 0.33 * flick(5.7) + 0.12 * flick(6.02) - 0.09 * lift
     right.rotation.z = -0.27 - 0.26 * flick(12.5) - 0.18 * lift
     tail.rotation.x = -0.053 * (1 - cos(t * 0.96)) - 0.14 * lift - (quiet ? 0 : 0.268 * tailCurl)
+
+    if (tapped === undefined) return false
+    if (quiet || !Number.isFinite(now) || now < tapped || now >= tapped + settle) {
+      tapped = undefined
+      return false
+    }
+    // One ear turns first. Lean a cheek into the stroke with eyes shut,
+    // then lower the chin and let the tail unfurl a beat later. Defer
+    // to the reader's farewell so the two gestures never stack.
+    const age = now - tapped
+    const weight = 1 - Math.max(notice, tailCurl)
+    const lean = weight * pulse(age, 0.04, 0.62, 1.04, 2.06)
+    const cheek = weight * pulse(age, 0.26, 0.87, 1.17, 1.95)
+    right.rotation.z -= 0.36 * weight * pulse(age, 0, 0.19, 0.23, 0.54)
+    left.rotation.z += 0.16 * weight * pulse(age, 0.12, 0.39, 0.51, 0.88)
+    muzzle.position.x += 0.021 * cheek
+    muzzle.position.y += (0.082 - 0.046 * lift) * lean
+    muzzle.rotation.x -= (0.52 - 0.21 * lift) * lean
+    muzzle.rotation.y += 0.23 * lean
+    muzzle.rotation.z -= 0.24 * cheek
+    tail.rotation.x -= 0.31 * weight * pulse(age, 0.56, 1.16, 1.32, settle)
+    return true
   }
   update(0)
-  return { root, update }
+  return { root, update, pet }
 }

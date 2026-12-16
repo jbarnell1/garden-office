@@ -96,9 +96,9 @@ export function readingNook(plan) {
   root.position.set(plan.nook[0], 0, plan.nook[1])
   const bench = bake()
   root.add(bench)
-  const pet = sleepingCat()
-  root.add(pet.root)
-  return { root, update: pet.update, cover: upholstery(bench, plan.floor) }
+  const { root: cat, update, pet } = sleepingCat()
+  root.add(cat)
+  return { root, cat, update, pet, cover: upholstery(bench, plan.floor) }
 }
 export function maquette([x, z]) {
   const { block, spindle, ovoid, bake } = atelierKit()

@@ -235,6 +235,27 @@ button.pill:hover {
   cursor: grab;
   filter: drop-shadow(0 16px 17px #50372023);
 }
+#roomHint {
+  position: absolute;
+  z-index: 6;
+  transform: translate(-50%, -100%);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green);
+  border: 1px solid #fff9;
+  border-radius: 18px;
+  background: #fffff6f2;
+  box-shadow: 0 2px 15px #37231521;
+  pointer-events: none;
+  white-space: nowrap;
+}
+body:has(#sheet[open]) #roomHint {
+  display: none;
+}
+#scene[data-hover] {
+  cursor: pointer;
+}
 #scene:active {
   cursor: grabbing;
 }

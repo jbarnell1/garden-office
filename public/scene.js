@@ -1,5 +1,6 @@
 import { createStereo, updateStereo, stereoView } from './stereo.js'
-import { recordSpots, onStereo } from './stereo-picking.js'
+import { recordSpots } from './stereo-picking.js'
+import { roomPicker } from './room-picking.js'
 import { liftLayers, ridePose } from './ride.js'
 import { sunlight } from './climate.js'
 import { daylight } from './core.js'
@@ -338,7 +339,7 @@ export function createStudio(canvas) {
   }
   const footShade = [...indices, 6].map(() => shade(floorRoot, 0, 0, 0.98, 0.75, 0.47))
   for (const obj of [...seating, ...stools]) shade(obj, 0, 0, 0.88, 0.88, 0.39)
-  let plan, structure, exterior, room, stereo, partition, sequenceData, minute, ambience, season
+  let pickObject, plan, structure, exterior, room, stereo, partition, sequenceData, minute, ambience, season
   let width, height
   let aim = [0, 0],
     zoom = 1,
@@ -417,7 +418,9 @@ export function createStudio(canvas) {
     const canopy = inside.getObjectByName('Citrus canopy')
     if (plan.floor && plan.garden) roomGroup.add(draftingTable(plan.bed))
     const partition = plan.glass ? study(roomGroup, plan) : null
-    addTable(roomGroup, plan)
+    const table = new T.Group()
+    addTable(table, plan)
+    roomGroup.add(table)
     const stereo = createStereo(plan)
     roomGroup.add(stereo)
     const nook = readingNook(plan)
@@ -436,7 +439,7 @@ export function createStudio(canvas) {
     catchCloud(roomGroup)
     const dressing = roomDecor(plan, roomGroup, nook)
     const built = shell(
-      { room: roomGroup, stereo, canopy, partition, nook, ambience, dressing },
+      { room: roomGroup, table, stereo, canopy, partition, nook, ambience, dressing },
       plan,
       region,
     )
@@ -516,10 +519,12 @@ export function createStudio(canvas) {
       footShade.forEach((s) => (s.visible = false))
       floorRoot.add(...actors.map((a) => a.root), ...desks, ...chairs)
     }
-    ;({ room, stereo, structure, canopy, partition, nook, ambience } = roomFor(plan, region))
+    const entry = roomFor(plan, region)
+    ;({ room, stereo, structure, canopy, partition, nook, ambience } = entry)
     floorRoot.add(room)
     const [bx, bz] = plan.cafe
     bar.position.set(bx, 0, bz)
+    pickObject = roomPicker({ plan, table: entry.table, bar, nook, stereo })
     lights[0].position.set(-plan.width / 2 + 1, 1.84, bz)
     lights[1].position.set(-plan.width / 2 + 1.15, 1.7, -plan.depth / 2 + 1.1)
     lights[2].position.set(0, plan.floor ? 1.97 : 1.44, 0.8)
@@ -834,7 +839,14 @@ export function createStudio(canvas) {
       }
     }
     const reader = sequenceData.kind === 'read' ? frame.actors[sequenceData.ids[0]] : null
-    nook.update(ambientTime, reader?.reading, quiet, reader?.glance, reader?.tail)
+    const catMoving = nook.update(
+      ambientTime,
+      reader?.reading,
+      quiet,
+      reader?.glance,
+      reader?.tail,
+      player?.time,
+    )
     ambience.shafts(sun, air, dusk)
     const conditions = {
       time: ambientTime,
@@ -896,7 +908,7 @@ export function createStudio(canvas) {
       floorRoot.add(actors[rider].root, footShade[rider])
       floorRoot.visible = true
     }
-    if (!projectLabels) return { ...frame, zoom, cameraMoving, playerMoving }
+    if (!projectLabels) return { ...frame, zoom, cameraMoving, playerMoving, catMoving }
     const labels = frame.actors.map((p, i) => {
       const v = new T.Vector3(
         p.position[0],
@@ -925,7 +937,7 @@ export function createStudio(canvas) {
         top: ((1 - v.y) * height) / 2,
       }
     })
-    return { ...frame, labels, zoom, cameraMoving, playerMoving }
+    return { ...frame, labels, zoom, cameraMoving, playerMoving, catMoving }
   }
   function followActor(i) {
     decorFocus = undefined
@@ -983,7 +995,8 @@ export function createStudio(canvas) {
     focusDecor,
     decorSpots: () => decorSpots(plan, camera, width, height),
     recordSpots: () => recordSpots(stereo, camera, width, height),
-    onStereo: (x, y) => onStereo(stereo, camera, width, height, x, y),
+    roomAction: (x, y) => pickObject?.(floorRoot, structure, camera, width, height, x, y),
+    pet: (time, quiet) => nook.pet?.(time, quiet),
     // Snapshot targets rather than a transient easing frame.
     saveView({ keepFollow = false } = {}) {
       // Only an editor borrowing this exact room may resume a seat. Other
