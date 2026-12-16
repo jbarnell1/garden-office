@@ -5,7 +5,7 @@ import { regionKey, skies } from './climate.js'
 export function displayPrefs(value) {
   const out = {}
   if (!value || typeof value !== 'object' || Array.isArray(value)) return out
-  for (const field of ['tags', 'requests', 'stops', 'weather', 'loop', 'illustrate', 'motion']) {
+  for (const field of ['tags', 'requests', 'stops', 'weather', 'loop', 'illustrate', 'motion', 'keys']) {
     if (typeof value[field] === 'boolean') out[field] = value[field]
   }
   for (const field of ['quietStart', 'quietEnd', 'daily']) {

@@ -24,6 +24,7 @@ export function displayControls(options, { mac, simulation, companion }) {
     ${check('illustrate', 'Illustrate local events and breaks', options.illustrate)}
     ${check('tags', 'Name tags', options.tags)}
     ${check('loop', 'Loop example scenes', options.loop)}
+    <button class="secondary" data-command="guide">Keyboard shortcuts</button>
     ${sounds}
     <div class="dailyTime">
       <label class="formrow" for="daily">Daily standup</label>

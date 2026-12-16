@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="projects.css" />
     <link rel="stylesheet" href="display.css" />
     <link rel="stylesheet" href="quiet.css" />
+    <link rel="stylesheet" href="shortcuts.css" />
   </head>
   <body>
     <header>
@@ -58,7 +59,7 @@
           <div id="windows" hidden></div>
         </div>
         <div class="under">
-          <span class="hint">Drag to rotate <span>·</span> Shift + drag to pan</span>
+            <button class="hint" id="shortcut-hint" data-command="guide" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">Drag to rotate <span>·</span> Shift + drag to pan <kbd>?</kbd></button>
           <div class="pill tools">
             <button data-act="out" aria-label="Zoom out" data-i="minus"></button>
             <button data-act="reset" id="percent" title="Reset camera">100%</button>

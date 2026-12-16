@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { quietRequest, quietShortcut, updateQuietBar } from '../public/quiet.js'
+import { quietRequest, updateQuietBar } from '../public/quiet.js'
+import { shortcut } from '../public/shortcuts.js'
+const quietShortcut = (e) => shortcut(e) === 'quiet'
 
 const request = { name: 'Finn', personId: 'f', level: 0, kind: 'permission', detail: 'sensitive summary' }
 const state = { local: true, story: { needs: [request] } }

@@ -39,6 +39,21 @@ For a quieter moment, choose **Reading break** with **Follow the scene** on. The
 
 ![An autumn design huddle in New England](screenshots/loft.webp)
 
+## Keyboard shortcuts
+
+Press **?** to see the available commands and choose one. On a touch screen, use **Motion and display → Keyboard shortcuts**. Turn off **Single-key shortcuts** here if you use a screen reader or prefer pointer controls. Typing in a field never runs a single-key command.
+
+| Key | Result |
+| --- | --- |
+| **N** | Visit the next waiting person, even upstairs. With no current requests the room stays still. |
+| **Ctrl+K** or **⌘K** | Find someone by name, ticket or connected checkout. |
+| **B** | Switch between your floor and the building. |
+| **[** and **]** | Move to the previous or next floor. |
+| **Z** | Toggle Quiet view. |
+| **L** | Choose the light, region and weather. |
+| **0** | Reset the camera. |
+| **Esc** | Close the current view or return from a visit. |
+
 ## Quiet view
 
 Choose the leaf beside the zoom controls or press **Z**. The room fills the window. You can still drag, orbit, zoom and visit a character. Name tags, the roster and playback controls disappear. Any scene you chose keeps playing. Automatic visits and scheduled standups won’t start while this view is open.

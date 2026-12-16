@@ -27,16 +27,3 @@ export function updateQuietBar(button, request) {
   const text = request?.text ?? ''
   if (button.textContent !== text) button.textContent = text
 }
-
-export function quietShortcut(e) {
-  return (
-    !e.repeat &&
-    !e.altKey &&
-    !e.ctrlKey &&
-    !e.metaKey &&
-    !e.shiftKey &&
-    e.key.toLowerCase() === 'z' &&
-    !e.target.isContentEditable &&
-    !e.target.matches?.('input, textarea, select, [role=textbox]')
-  )
-}

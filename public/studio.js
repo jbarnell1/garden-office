@@ -7,7 +7,8 @@ import { bindProjects, readerShortcut } from './projects.js'
 import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { claudeWatch, withClaude } from './claude.js'
-import { quietRequest, quietShortcut, updateQuietBar } from './quiet.js'
+import { quietRequest, updateQuietBar } from './quiet.js'
+import { shortcut, shortcutGuide, waitingDesk } from './shortcuts.js'
 import { createCompanion } from './companion.js'
 import { readPostcard } from './postcards.js'
 import { showChanges } from './changes.js'
@@ -76,6 +77,7 @@ const defaults = {
   season: 'Auto',
   setting: 'hillside',
   tags: true,
+  keys: true,
   requests: false,
   stops: false,
   quietStart: '18:00',
@@ -160,18 +162,19 @@ const companion = createCompanion({
   change: (enabled) => quietView(enabled),
   refresh: poll,
   busy: () => modal.open,
-  visit: (id) => {
-    quietView(false, false)
-    if (standup?.story) savedTour = standup
-    if (standup || liveReplay) {
-      pending = []
-      resume()
-    }
-    if (!locate(id)) briefing()
-    else if (selectedId !== id) visitDesk(id, true)
-    else $('#profile [data-act=dismiss]')?.focus({ preventScroll: true })
-  },
+  visit: (id) => visitRequest(id),
 })
+function visitRequest(id, keyboard = true) {
+  quietView(false, false)
+  if (standup?.story) savedTour = standup
+  if (standup || liveReplay) {
+    pending = []
+    resume()
+  }
+  if (!id || !locate(id)) briefing()
+  else if (selectedId !== id) visitDesk(id, keyboard)
+  else if (keyboard) $('#profile [data-act=dismiss]')?.focus({ preventScroll: true })
+}
 function quietBar() {
   if (quiet) updateQuietBar($('#quiet-need'), quietRequest({ local, story, disconnected, selectedId }))
 }
@@ -251,7 +254,7 @@ function enter(id, instant = false) {
     return
   }
   if (overview || level !== dest.level) {
-    const prior = overview ? beforeFind?.origin : visitOrigin ?? bookmarkRoom()
+    const prior = overview ? beforeFind?.origin : (visitOrigin ?? bookmarkRoom())
     changeFloor(dest.level)
     visitOrigin = prior
   }
@@ -731,7 +734,11 @@ function updatePanel() {
     const empty = !project.simulation && !sessions.length && !disconnected
     const welcome = empty && !project.codex
     if (!project.simulation) {
-      const connectButton = secondary('connect', claude.state.target !== undefined ? 'Watching Claude' : 'Connect a host', 'monitor')
+      const connectButton = secondary(
+        'connect',
+        claude.state.target !== undefined ? 'Watching Claude' : 'Connect a host',
+        'monitor',
+      )
       if (welcome) tools.unshift(connectButton)
       else tools.push(connectButton)
     }
@@ -1967,7 +1974,56 @@ function visitDesk(id, keyboard) {
   if (flight) flight.keyboard = keyboard
   else if (keyboard) $('#profile [data-act=dismiss]')?.focus({ preventScroll: true })
 }
+function commandAvailable(action) {
+  if (action === 'attention') return !!(local && !disconnected && story?.needs.length)
+  if (['guide', 'quiet', 'light', 'companion'].includes(action)) return true
+  if (standup || liveReplay || flight) return false
+  if (action === 'prevFloor' || action === 'nextFloor') return !overview && floorCount() > 1
+  return ['building', 'find', 'reset'].includes(action)
+}
+function runCommand(action) {
+  if (!commandAvailable(action)) return
+  if (action === 'guide') {
+    const mac = (window.gardenDesktop?.platform ?? navigator.platform).toLowerCase().match(/mac|darwin/)
+    sheet(
+      'Keyboard shortcuts',
+      shortcutGuide({
+        mac: !!mac,
+        desktop: !!window.gardenDesktop?.setCompanion,
+        keys: options.keys,
+        available: commandAvailable,
+      }),
+    )
+    return
+  }
+  if (action === 'attention') return visitRequest(waitingDesk(story.needs, selectedId))
+  if (action === 'light') return light()
+  if (action === 'find') {
+    quietView(false, false)
+    if (!overview) {
+      beforeFind = {
+        selectedId,
+        level,
+        roomKey,
+        view: engine.saveView(),
+        origin: visitOrigin ?? bookmarkRoom(),
+      }
+      toggleBuilding()
+    }
+    return directory.find()
+  }
+  handleAction(action)
+  if (action !== 'quiet' && action !== 'companion') canvas.focus({ preventScroll: true })
+}
+function keyHints() {
+  $('#shortcut-hint kbd').hidden = !options.keys
+  $('#quiet').title = options.keys ? 'Quiet view (Z)' : 'Quiet view'
+  $('#quiet').setAttribute('aria-keyshortcuts', options.keys ? 'z' : '')
+  $('#quiet-exit').setAttribute('aria-keyshortcuts', options.keys ? 'Escape z' : 'Escape')
+  if ($('#shortcuts')) $('#shortcuts').dataset.enabled = String(options.keys)
+}
 function bind() {
+  keyHints()
   peek = bindPeek({
     highlight: highlightWindows,
     pick(x, y) {
@@ -2014,6 +2070,11 @@ function bind() {
     dirty = true
     // The attention button can change its action while a visit redraws the panel.
     const data = { ...button.dataset }
+    if (data.command) {
+      if (modal.open && data.command !== 'guide') modal.close()
+      runCommand(data.command)
+      return
+    }
     if (button.id === 'quiet-need') {
       quietView(false, false)
       if (!data.visit && local && !disconnected && !selectedId) briefing()
@@ -2050,12 +2111,7 @@ function bind() {
     if (data.return) returnHost(data.return)
     if (data.visit) {
       modal.close()
-      if (liveReplay || standup) {
-        if (standup?.story) savedTour = standup
-        pending = []
-        resume()
-      }
-      if (data.visit !== selectedId) visitDesk(data.visit, !e.detail)
+      visitRequest(data.visit, !e.detail)
     }
     if (data.clip === 'lift') exampleTrip()
     else if (data.clip) changeStory(data.clip, true)
@@ -2111,6 +2167,7 @@ function bind() {
     }
     if (a.type === 'checkbox' && Object.hasOwn(defaults, a.id)) {
       options[a.id] = a.checked
+      if (a.id === 'keys') keyHints()
       if (a.checked && ['requests', 'stops'].includes(a.id)) chimes.unlock()
       remember(a.id)
       updatePanel()
@@ -2175,21 +2232,20 @@ function bind() {
   )
   document.addEventListener('keydown', (e) => {
     if (modal.open || e.defaultPrevented || e.isComposing) return
-    if (quietShortcut(e) || (quiet && e.key === 'Escape')) {
+    if (quiet && e.key === 'Escape') {
       e.preventDefault()
-      quietView(!quiet)
+      quietView(false)
       return
     }
-    if (findDeskShortcut(e) && !standup && !liveReplay && !flight) {
-      if (e.target.isContentEditable || e.target.matches?.('input:not(#directory input),textarea,select'))
+    const command = findDeskShortcut(e) ? 'find' : options.keys && shortcut(e)
+    if (command && commandAvailable(command)) {
+      if (
+        command === 'find' &&
+        (e.target.isContentEditable || e.target.matches?.('input:not(#directory input),textarea,select'))
+      )
         return
       e.preventDefault()
-      quietView(false, false)
-      if (!overview) {
-        beforeFind = { selectedId, level, roomKey, view: engine.saveView(), origin: visitOrigin ?? bookmarkRoom() }
-        toggleBuilding()
-      }
-      directory.find()
+      runCommand(command)
       return
     }
     if (e.key === 'Escape') {
