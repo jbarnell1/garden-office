@@ -12,6 +12,7 @@ export const secondary = (id, title, symbol = '') =>
 export const range = (id, title, min, max, step, value) =>
   `<label class="formrow">${title}<input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}"><output>${display(id, value)}</output></label>`
 export function display(id, v) {
+  if (id === 'volume') return v + '%'
   return id === 'hour' ? timeLabel(v) : Number(v).toFixed(id === 'deskShift' ? 2 : 1) + ' m'
 }
 export const check = (id, title, val) =>

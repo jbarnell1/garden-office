@@ -34,7 +34,7 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 - **Compare local changes.** Open **Changes** on a profile to check Git status and see how many tracked paths overlap with another connected checkout. Filenames stay out of the viewer.
 - **Return to Codex.** The optional [Codex Desktop reader](docs/CODEX.md) matches recent chats to desks. Search by worker, ticket or local label to reopen the original conversation. In the [desktop app](docs/DESKTOP.md), choose **File → Codex reader** for one visit. Tap a heart to label a chat locally.
 - **Plan the team.** Choose 1–50 desks or get suggestions from local Git history and recent activity. Preview each floor in miniature, name the rooms and reserve a review desk.
-- **Change the view.** Watch a [winter sunset](docs/GUIDE.md) over Cascadia’s blue firs, try a sunny afternoon in San Diego or bring snow to New England. The local viewer remembers each project’s scenery, motion, quiet hours and standup time.
+- **Change the view.** Watch a [winter sunset](docs/GUIDE.md) over Cascadia’s blue firs, try a sunny afternoon in San Diego or bring snow to New England. Open the clock and choose **Listen** for soft surf, wind or rain. The local viewer remembers each project’s scenery, motion, quiet hours and standup time.
 
 <p align="center">
   <img src="docs/screenshots/worktrees.webp" width="49%" alt="The windows for Worktree 1 glow green while Finn’s request stays amber upstairs">

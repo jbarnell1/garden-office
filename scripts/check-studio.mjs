@@ -50,6 +50,33 @@ async function preview() {
   return { url: 'http://127.0.0.1:' + server.address().port + prefix, close: () => server.close() }
 }
 
+// Render the actual Web Audio graph into memory. A responsive volume
+// slider alone cannot tell us whether the scene is silent or clipping.
+async function checkSound(page) {
+  const peaks = await page.evaluate(async () => {
+    const { windowMix } = await import('./window-sounds.js')
+    const { climate } = await import('./climate.js')
+    const values = []
+    for (const [region, sky] of [
+      ['cascadia', 'clear'],
+      ['sandiego', 'clear'],
+      ['atlantic', 'clear'],
+      ['cascadia', 'rain'],
+      ['atlantic', 'snow'],
+    ]) {
+      const ctx = new OfflineAudioContext(2, 44100 * 3, 44100)
+      windowMix(ctx, climate({ region, sky, minutes: 720, season: 'Winter' }), 100)
+      const audio = await ctx.startRendering()
+      for (const channel of [0, 1]) {
+        const peak = audio.getChannelData(channel).reduce((max, v) => Math.max(max, Math.abs(v)), 0)
+        values.push({ region, sky, channel, peak })
+      }
+    }
+    return values
+  })
+  for (const row of peaks) assert.ok(row.peak > 0.01 && row.peak < 0.9, JSON.stringify(row))
+}
+
 async function check(browser, url, touch) {
   const page = await browser.newPage({
     viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 720 },
@@ -99,6 +126,17 @@ async function check(browser, url, touch) {
     assert.equal(await page.getAttribute('#hour', 'aria-valuetext'), await read('#clock'))
     await press('[data-sky=snow]')
     assert.equal(await read('#forecast'), 'Snow')
+    assert.equal(await read('#soundTitle'), 'Wind in snow')
+    assert.equal(await page.isVisible('#volume'), false)
+    await press('#listen')
+    await wait('#volume')
+    await page.locator('#volume').press('ArrowRight')
+    assert.equal(await read('#soundLevel output'), '33%')
+    await press('[data-sky=rain]')
+    assert.equal(await read('#soundTitle'), 'Rain on glass')
+    assert.equal(await page.inputValue('#volume'), '33')
+    await press('#listen')
+    assert.equal(await page.isVisible('#volume'), false)
     await press('[data-sky=partly]')
     await press('[data-season=Spring]')
     await press('.modalHead button')
@@ -278,6 +316,7 @@ async function check(browser, url, touch) {
       if (step === 3) await wait('[data-act=follow]')
       if (step === 4) await wait('#catchup[data-visit]')
     }
+    if (!touch) await checkSound(page)
     assert.deepEqual(issues, [])
     console.log(
       touch ? 'Phone, touch and reduced motion passed.' : 'Laptop, hover and camera movement passed.',

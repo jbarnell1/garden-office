@@ -45,6 +45,10 @@ Hillside uses one perspective camera for the office, garden, inlet, islands and 
 
 **Auto** simulates regional weather from the local calendar, season and office clock. Cascadia favors mist and clouds, San Diego gets marine mornings, and New England can turn snowy. No location data or live forecasts are used. Choose a weather override to keep a particular sky. The local viewer saves your choices for this project on this device, even when the next launch uses a different port. Choose **Local time** or **Auto** to return to the clock, season or regional weather.
 
+Choose **Listen** below Weather to hear the landscape. Switch from rain in Cascadia to clear skies in San Diego to hear the patter fade into surf. Snow softens the wind. The office synthesizes stereo sound locally, without streaming audio or using a microphone.
+
+While sound is on, the clock shows a speaker. Open it to adjust the volume or choose **Mute**. Playback pauses when you hide the tab and starts off on each new visit. Quiet hours apply to [session chimes](#set-a-quiet-routine), independently of this player.
+
 For a winter sunset, choose **Cascadia → Partly cloudy → Sunset → Winter**. Look for red berries and straw-colored grasses along the steps. Choose **Snow** to cover the slopes and firs. In New England the snow stays on the ground under clear winter skies, while rain reveals a dormant garden. San Diego keeps its palms in the mild winter unless you choose snow.
 
 ![The Canopy studio above Cascadia’s winter garden at sunset](screenshots/winter.webp)
