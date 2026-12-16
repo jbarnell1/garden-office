@@ -1,4 +1,5 @@
 import { officeSeats } from './board.js'
+import { decisionCaption, openDecisions, ownerNote } from './decisions.js'
 import { nameFloors } from './floor-names.js'
 import { stageLabel } from './review-stages.js'
 import { allocate, generate, capacityOf, dimensions, inferZone, sampleRoles } from './architect.js'
@@ -130,7 +131,7 @@ export function transitions(before, after, updates, previous, now = Date.now()) 
   const seen = new Set(previous.map((u) => u.id))
   const kinds = { review: 'review', deliver: 'deliver', brief: 'brief', request: 'visit', reply: 'visit' }
   for (const u of updates) {
-    if (!u.branchChanged && !seen.has(u.id) && u.to && kinds[u.kind] && now - u.at < 30000)
+    if (!ownerNote(u) && !u.branchChanged && !seen.has(u.id) && u.to && kinds[u.kind] && now - u.at < 30000)
       scenes.push({
         kind: kinds[u.kind],
         noteId: u.id,
@@ -147,16 +148,24 @@ export function transitions(before, after, updates, previous, now = Date.now()) 
 
 export function recap(office, updates, example, board = officeSeats(office)) {
   const latest = new Map()
-  if (!example)
+  const decisions = new Map()
+  if (!example) {
+    for (const question of openDecisions(updates)) {
+      const { person } = board.resolve(question)
+      if (person && !decisions.has(person.id)) decisions.set(person.id, question)
+    }
     for (const note of updates) {
-      if (stageLabel(note)) continue
+      if (ownerNote(note) || stageLabel(note)) continue
       const { person } = board.resolve(note)
       if (person) latest.set(person.id, note)
     }
-  return office.floors.flatMap(({ base, people, plan }, level) =>
+  }
+  const rows = office.floors.flatMap(({ base, people, plan }, level) =>
     people.flatMap((p, index) => {
       if (!p) return []
       const seat = base + index + 1
+      const question = decisions.get(p.id)
+      if (question) return [{ ...decisionCaption(question, p), level, index, seat }]
       const note = latest.get(p.id)
       return [
         {
@@ -181,6 +190,11 @@ export function recap(office, updates, example, board = officeSeats(office)) {
       ]
     }),
   )
+  // One visit per desk. Questions precede routine activity, retaining floor
+  // order within each group rather than sending the camera back and forth.
+  return decisions.size
+    ? rows.sort((a, b) => Number(b.kind === 'decision') - Number(a.kind === 'decision'))
+    : rows
 }
 // A short-lived receipt is independent of the longer optional playback.
 // Pin the participant IDs now so a recycled desk cannot inherit a handoff.

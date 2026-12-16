@@ -1,4 +1,5 @@
 import { boardSeats, seatKey } from './board.js'
+import { decisionCaption, openDecisions, ownerNote } from './decisions.js'
 import { minimumAbsence } from './arrival.js'
 import { hosts, nextSignal } from './core.js'
 import { stageLabel } from './review-stages.js'
@@ -126,7 +127,7 @@ const noteLabels = {
 function conversations(ctx, owner) {
   const threads = new Map()
   for (const note of ctx.notes) {
-    if (!Object.hasOwn(noteLabels, note.kind) || note.branchChanged) continue
+    if (ownerNote(note) || !Object.hasOwn(noteLabels, note.kind) || note.branchChanged) continue
     const pair = note.to ? [note.seat, note.to].sort((a, b) => a - b).join('/') : note.seat
     const key = seatKey(note, pair)
     const previous = threads.get(key)?.rows.at(-1)
@@ -177,8 +178,16 @@ function helpers(ctx) {
   })
 }
 
-function selectMoments(ctx, owner, changes) {
+function selectMoments(ctx, owner, changes, decisions) {
+  const visited = new Set()
   const candidates = [
+    ...decisions
+      .filter((row) => {
+        if (!ctx.fresh(row) || !row.personId || visited.has(row.personId)) return false
+        visited.add(row.personId)
+        return true
+      })
+      .map((row) => ({ rows: [row], rank: 5, at: row.at })),
     ...conversations(ctx, owner),
     ...helpers(ctx),
     ...changes.map((row) => ({ rows: [row], rank: 3, at: row.at })),
@@ -233,7 +242,12 @@ export function returnStory({
   }
   const { resolve: owner } = boardSeats(sessions, history)
   const { stages, ready, blocked, changes } = stageReports(ctx, owner)
-  const moments = selectMoments(ctx, owner, changes)
+  const decisions = openDecisions(reports).flatMap((note) => {
+    const { person, superseded } = owner(note)
+    if (superseded) return []
+    return [{ ...rowFor(note, person, office), ...decisionCaption(note, person) }]
+  })
+  const moments = selectMoments(ctx, owner, changes, decisions)
   const oldest = Math.min(history[0]?.at ?? Infinity, reports[0]?.at ?? Infinity)
   const partial =
     !!offline ||
@@ -257,6 +271,7 @@ export function returnStory({
     (knownAbsence ? returnedAt - awaySince >= minimumAbsence : reopened)
   return {
     ...attention(ctx),
+    decisions,
     stages,
     ready,
     blocked,

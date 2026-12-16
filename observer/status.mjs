@@ -8,6 +8,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { stageKinds, stageLabel } from '../public/review-stages.js'
+import { openDecisions, ownerSeat } from '../public/decisions.js'
 
 const kinds = ['status', 'request', 'reply', 'review', 'brief', 'deliver', ...stageKinds]
 const lifetime = 12 * 60 * 60 * 1000
@@ -15,7 +16,7 @@ const limit = 120
 const maxBytes = 2048
 const filePattern = /^(\d{13})-([0-9a-f]{24})\.(json|part)$/
 const validSeat = (n) => Number.isInteger(n) && n >= 1 && n <= 50
-const keys = ['seat', 'to', 'kind', 'text', 'result']
+const keys = ['seat', 'to', 'kind', 'text', 'result', 'replyTo']
 
 function message(input) {
   if (
@@ -25,15 +26,18 @@ function message(input) {
     Object.keys(input).some((k) => !keys.includes(k))
   )
     throw new RangeError('Unexpected update fields.')
-  const { seat, to, kind, result } = input
-  if (!validSeat(seat) || !kinds.includes(kind))
+  const { seat, to, kind, result, replyTo } = input
+  const answer = seat === ownerSeat && kind === 'reply'
+  if ((!validSeat(seat) && !answer) || !kinds.includes(kind))
     throw new RangeError('Choose a seat from 1 to 50 and a valid kind.')
+  if (answer ? typeof replyTo !== 'string' || !/^[0-9a-f]{24}$/.test(replyTo) : replyTo !== undefined)
+    throw new RangeError('Only an owner reply takes a request ID. Use --reply-to <id>.')
   const stage = stageLabel(input)
   if (kind === 'checks' && !stage) throw new RangeError('Checks require --result pass or --result fail.')
   if (kind !== 'checks' && result !== undefined) throw new RangeError('Only checks accept --result.')
   if (stage) {
     if (to !== undefined) throw new RangeError('A review stage belongs to the reporting seat. Omit --to.')
-  } else if (to !== undefined || kind !== 'status') {
+  } else if ((to !== undefined || kind !== 'status') && !(kind === 'request' && to === ownerSeat)) {
     if (!validSeat(to) || seat === to) throw new RangeError('Choose a different target seat from 1 to 50.')
   }
   const text = input.text === undefined && stage ? stage : input.text
@@ -47,7 +51,14 @@ function message(input) {
   const clean = text.trim().normalize('NFC')
   if (!clean || [...clean].length > 280 || !/[^\s\p{Cf}]/u.test(clean))
     throw new RangeError('Write an update of 1 to 280 characters.')
-  return { seat, ...(to !== undefined && { to }), kind, ...(result && { result }), text: clean }
+  return {
+    seat,
+    ...(to !== undefined && { to }),
+    kind,
+    ...(result && { result }),
+    ...(replyTo && { replyTo }),
+    text: clean,
+  }
 }
 
 async function directory(project, create = false) {
@@ -98,6 +109,11 @@ async function entries(dir, clear = false) {
   const keep = []
   const trash = []
   for (const file of files) {
+    if (file.isFile() && /^[0-9a-f]{24}\.replying$/.test(file.name)) {
+      const info = await lstat(join(dir, file.name)).catch(() => undefined)
+      if (clear || info?.mtimeMs < now - 60_000) trash.push(file.name)
+      continue
+    }
     const match = file.isFile() && file.name.match(filePattern)
     if (!match) continue
     const at = Number(match[1])
@@ -139,6 +155,10 @@ async function load(dir, name) {
 export async function readUpdates(project) {
   const dir = await directory(project)
   if (!dir) return []
+  return readBoard(dir)
+}
+
+async function readBoard(dir) {
   const files = await entries(dir)
   const result = []
   for (let i = 0; i < files.length; i += 12) {
@@ -151,7 +171,28 @@ export async function readUpdates(project) {
 export async function publishUpdate(project, input, { enabled = false } = {}) {
   if (enabled !== true) throw new RangeError('Enable local updates explicitly.')
   const data = message(input)
-  const dir = await directory(project, true)
+  const dir = await directory(project, !data.replyTo)
+  if (!data.replyTo) return append(dir, data)
+  if (!dir) throw new RangeError('The question is no longer available.')
+  // A second viewer or CLI can be answering concurrently. Only the holder
+  // of this question's short-lived lock can validate and publish its reply.
+  const lock = join(dir, data.replyTo + '.replying')
+  try {
+    await writeFile(lock, '', { flag: 'wx', mode: 0o600 })
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new RangeError('A reply is already being posted.')
+    throw error
+  }
+  try {
+    const question = openDecisions(await readBoard(dir)).find((row) => row.id === data.replyTo)
+    if (!question || question.seat !== data.to) throw new RangeError('Check the open question and its seat.')
+    return await append(dir, data)
+  } finally {
+    await remove(lock)
+  }
+}
+
+async function append(dir, data) {
   const id = randomBytes(12).toString('hex')
   const at = Date.now()
   const base = join(dir, at + '-' + id)
@@ -178,6 +219,9 @@ const help = [
   'node observer/status.mjs --enable --project <folder> --seat <n> --kind checks --result pass|fail [--text "Detail"]',
   'node observer/status.mjs --enable --project <folder> --seat <n> --kind ready|rework|blocked [--text "Detail"]',
   'node observer/status.mjs --enable --project <folder> --seat <n> --inbox',
+  'node observer/status.mjs --enable --project <folder> --seat <n> --to owner --kind request --text "Question"',
+  'node observer/status.mjs --enable --project <folder> --seat owner --inbox',
+  'node observer/status.mjs --enable --project <folder> --seat owner --to <n> --kind reply --reply-to <id> --text "Answer"',
   'node observer/status.mjs --enable --project <folder> --clear',
   'Kinds: ' +
     kinds.join(', ') +
@@ -186,6 +230,7 @@ const help = [
 ].join('\n')
 
 function seatNumber(value) {
+  if (value === ownerSeat) return ownerSeat
   if (!/^(?:[1-9]|[1-4]\d|50)$/.test(value)) throw new RangeError('Choose a seat from 1 to 50.')
   return Number(value)
 }
@@ -207,6 +252,7 @@ async function cli() {
         kind: str,
         result: str,
         text: str,
+        'reply-to': str,
       },
     }).values
   } catch {
@@ -218,7 +264,7 @@ async function cli() {
   if (
     !args.project ||
     ((args.clear || args.inbox) &&
-      [args.text, args.to, args.kind, args.result].some((value) => value !== undefined))
+      [args.text, args.to, args.kind, args.result, args['reply-to']].some((value) => value !== undefined))
   )
     throw new RangeError(help)
   if (args.clear) {
@@ -229,12 +275,13 @@ async function cli() {
   const seat = seatNumber(args.seat ?? process.env.GARDEN_SEAT)
   if (args.inbox) {
     const messages = await readUpdates(args.project)
+    if (seat === ownerSeat) return console.log(JSON.stringify(openDecisions(messages)))
     return console.log(JSON.stringify(messages.filter((row) => row.to === seat)))
   }
   const to = args.to === undefined ? undefined : seatNumber(args.to)
   const sent = await publishUpdate(
     args.project,
-    { seat, to, kind: args.kind, text: args.text, result: args.result },
+    { seat, to, kind: args.kind, text: args.text, result: args.result, replyTo: args['reply-to'] },
     { enabled: true },
   )
   console.log(JSON.stringify({ id: sent.id, at: sent.at }))

@@ -168,3 +168,115 @@ test('local viewer to native CLI round trip, origin checks, validation and share
   )
   assert.deepEqual(await (await fetch(url)).json(), [])
 })
+
+test('owner replies bind to a single retained question on this board, even across concurrent writers', async (t) => {
+  const { project, other, cli } = await fixture(t)
+  const ask = (text) => cli(['--enable', '--seat', '8', '--kind', 'request', '--to', 'owner', '--text', text])
+  const first = await ask('Which landing?')
+  const second = await ask('Which lights?')
+  const inbox = () => cli(['--enable', '--seat', 'owner', '--inbox'])
+  assert.deepEqual(
+    (await inbox()).map((row) => row.id),
+    [first.id, second.id],
+  )
+  const body = { seat: 'owner', kind: 'reply', to: 8, replyTo: first.id, text: 'Use the west side.' }
+  for (const invalid of [
+    { to: 9 },
+    { to: 'owner' },
+    { kind: 'request' },
+    { kind: 'checks', result: 'pass' },
+    { seat: 1 },
+    { replyTo: 'bad id' },
+    { replyTo: undefined },
+    { replyTo: '0'.repeat(24) },
+    { answer: 'a chat' },
+    { text: 'a\nb' },
+    { prompt: 'unwanted' },
+  ])
+    await assert.rejects(publishUpdate(project, { ...body, ...invalid }, enabled), RangeError)
+  await assert.rejects(publishUpdate(other, body, enabled), RangeError)
+  await assert.rejects(publishUpdate(project, body), RangeError)
+  for (const kind of ['brief', 'status', 'reply', 'deliver', 'review']) {
+    await assert.rejects(
+      publishUpdate(project, { seat: 2, kind, to: 'owner', text: 'Invalid' }, enabled),
+      RangeError,
+    )
+  }
+  const writes = await Promise.allSettled(
+    Array.from({ length: 6 }, () => publishUpdate(project, body, enabled)),
+  )
+  assert.equal(writes.filter((r) => r.status === 'fulfilled').length, 1)
+  await assert.rejects(publishUpdate(project, body, enabled), RangeError)
+  assert.deepEqual(
+    (await inbox()).map((row) => row.id),
+    [second.id],
+  )
+  await cli([
+    '--enable',
+    '--seat',
+    'owner',
+    '--kind',
+    'reply',
+    '--to',
+    '8',
+    '--reply-to',
+    second.id,
+    '--text',
+    'Warm lamps.',
+  ])
+  assert.deepEqual(await inbox(), [])
+  const messages = await cli(['--enable', '--seat', '8', '--inbox'])
+  assert.equal(messages.length, 2)
+  assert.deepEqual(
+    messages.map((row) => row.replyTo),
+    [first.id, second.id],
+  )
+  assert.deepEqual(await readEvents(project), [])
+  assert.deepEqual(await readUpdates(other), [])
+  await clearUpdates(project)
+  await assert.rejects(publishUpdate(project, body, enabled), RangeError)
+})
+
+test('the desk posts only an explicit owner reply, preserving approval and event isolation', async (t) => {
+  const { project, cli } = await fixture(t)
+  const question = await cli([
+    '--enable',
+    '--seat',
+    '4',
+    '--kind',
+    'request',
+    '--to',
+    'owner',
+    '--text',
+    'Use amber?',
+  ])
+  const app = await startServer({ projectPath: project })
+  t.after(() => app.close())
+  const url = app.url + 'api/updates'
+  const headers = { origin: new URL(url).origin, 'x-garden': 'update', 'content-type': 'application/json' }
+  const body = {
+    enabled: true,
+    replyTo: question.id,
+    seat: 'owner',
+    kind: 'reply',
+    to: 4,
+    text: 'Yes, please.',
+  }
+  const post = (data) => fetch(url, { method: 'POST', headers, body: JSON.stringify(data) })
+  assert.equal((await post({ ...body, enabled: false })).status, 403)
+  assert.equal((await post({ ...body, to: 3 })).status, 400)
+  assert.equal((await post({ ...body, approval: true })).status, 400)
+  assert.equal((await post(body)).status, 200)
+  assert.equal((await post(body)).status, 400)
+  const [reply] = await cli(['--enable', '--seat', '4', '--inbox'])
+  assert.deepEqual(reply, {
+    at: reply.at,
+    id: reply.id,
+    seat: 'owner',
+    to: 4,
+    kind: 'reply',
+    replyTo: question.id,
+    text: body.text,
+  })
+  assert.deepEqual(await readEvents(project), [])
+})

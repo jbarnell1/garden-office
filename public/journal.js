@@ -2,6 +2,7 @@ import { activity, hosts, currentSignal } from './core.js'
 
 import { esc } from './studio-ui.js'
 import { stageLabel } from './review-stages.js'
+import { boardAddress } from './decisions.js'
 const clock = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
 const time = (at) =>
   `<time datetime="${new Date(at).toISOString()}" title="${esc(new Date(at).toLocaleString())}">${esc(clock.format(at))}</time>`
@@ -128,7 +129,7 @@ export function journalMarkup(book, tab, { reviewed, offline, icon, returnable, 
     .join('')
   const card = (g) => {
     if (g.note)
-      return `<article class="thread paper" data-entry="${esc(g.id)}"><div>${icon('messages-square')} Desk ${g.note.seat}${g.note.to ? ' → Desk ' + g.note.to : ''} · ${esc([g.note.ticket, g.note.worktreeLabel, stageLabel(g.note) || g.note.kind].filter(Boolean).join(' · '))} ${time(g.at)}</div><p>${esc(g.note.text ?? '')}</p></article>`
+      return `<article class="thread paper" data-entry="${esc(g.id)}"><div>${icon('messages-square')} ${esc(boardAddress(g.note, 'Desk'))} · ${esc([g.note.ticket, g.note.worktreeLabel, stageLabel(g.note) || g.note.kind].filter(Boolean).join(' · '))} ${time(g.at)}</div><p>${esc(g.note.text ?? '')}</p></article>`
     const owner = g.parent?.name || 'Parent session'
     const last = g.members[0]
     const currentParent = !g.historical && g.parent && !g.parent.history?.at(-1)?.branchChanged

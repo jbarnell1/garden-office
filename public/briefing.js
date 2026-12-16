@@ -4,6 +4,7 @@ import { copyBriefing } from './return-story.js'
 
 const groups = [
   ['needs', 'Needs you', 'hand'],
+  ['decisions', 'Desk questions', 'messages-square'],
   ['ready', 'Ready for review', 'git-pull-request'],
   ['blocked', 'Blocked', 'hourglass'],
   ['check', 'Check in host', 'history'],
@@ -12,8 +13,8 @@ const subject = (row) => [row.name || 'Desk ' + row.seat, row.ticket].filter(Boo
 const label = (count, noun) => count + ' ' + noun + (count === 1 ? '' : 's')
 
 export function invitation(story, offline, morning) {
-  const { needs, ready, blocked, check, partial, moments } = story
-  const reports = ready.length + blocked.length
+  const { needs, ready, blocked, check, partial, moments, decisions = [] } = story
+  const reports = ready.length + blocked.length + decisions.length
   const urgent = needs[0]
   const visible = !!(
     urgent ||
@@ -36,7 +37,11 @@ export function invitation(story, offline, morning) {
       : morning
         ? 'Morning check'
         : reports
-          ? [ready.length && ready.length + ' ready', blocked.length && blocked.length + ' blocked']
+          ? [
+              decisions.length && label(decisions.length, 'desk question'),
+              ready.length && ready.length + ' ready',
+              blocked.length && blocked.length + ' blocked',
+            ]
               .filter(Boolean)
               .join(' · ')
           : check.length
@@ -84,7 +89,10 @@ export function attentionRail(story, disconnected, morning, selectedId) {
 
 // No private note text in the folded rows or clipboard default.
 // The source timestamp stays visible even after a worker leaves.
-export function briefingMarkup(story, { office, offline, now, canTour, savedTour, returnable, windows }) {
+export function briefingMarkup(
+  story,
+  { office, offline, now, canTour, savedTour, returnable, windows, morning },
+) {
   const rowMarkup = (row, group) => {
     const id = row.personId
     const assigned = id && office.assigned[id]
@@ -97,6 +105,16 @@ export function briefingMarkup(story, { office, offline, now, canTour, savedTour
     )
     const visitAttrs =
       visit && `data-visit="${esc(id)}" data-brief-id="${esc(row.id)}" aria-label="Visit ${who}"`
+    // An owner question stays on the local board. Omit it from copy controls
+    // and session-return actions, even if that worker has a live terminal.
+    if (group === 'decisions') {
+      const meta = [row.worktreeLabel, row.label, timeText(row.at, now)].filter(Boolean).join(' · ')
+      return `<li class="brief-line"><div>
+        ${visit ? `<button class="brief-desk" ${visitAttrs}><strong>${name}</strong>${icon('chevron-right', 13)}</button>` : `<strong>${name}</strong>`}
+        <small>${esc(meta)}</small></div>
+        ${!offline && !row.linked ? `<button data-decision="${esc(row.id)}" aria-haspopup="dialog" aria-label="Answer ${who}">Answer</button>` : ''}
+      </li>`
+    }
     const title =
       group === 'needs' && !row.stale && go && visit
         ? `<button class="brief-desk" ${visitAttrs}><strong>${name}</strong>${icon('chevron-right', 13)}</button>`
@@ -116,10 +134,13 @@ export function briefingMarkup(story, { office, offline, now, canTour, savedTour
       }
       </li>`
   }
-  const sections = groups.filter(([key]) => story[key].length)
+  const sections = groups.filter(([key]) => story[key]?.length)
   const hint = offline
     ? 'Connection lost. Check each host for current requests.'
-    : [story.coverage, story.partial && story.oldest && 'Oldest saved item ' + timeText(story.oldest, now)]
+    : [
+        (morning || story.coverage !== 'Recent activity') && story.coverage,
+        story.partial && story.oldest && 'Oldest saved item ' + timeText(story.oldest, now),
+      ]
         .filter(Boolean)
         .join(' · ')
   return `<section id="briefing">
@@ -127,7 +148,11 @@ export function briefingMarkup(story, { office, offline, now, canTour, savedTour
     ${
       sections
         .map(
-          ([key, title, image]) => `<details data-group="${key}" ${key === 'needs' ? 'open' : ''}>
+          ([
+            key,
+            title,
+            image,
+          ]) => `<details data-group="${key}" ${key === 'needs' || (key === 'decisions' && !story.needs.length) ? 'open' : ''}>
       <summary>${icon(image)}<strong>${title}</strong><b>${story[key].length}</b>${icon('chevron-down', 15)}</summary>
       <ol>${story[key].map((row) => rowMarkup(row, key)).join('')}</ol>
     </details>`,
@@ -139,7 +164,7 @@ export function briefingMarkup(story, { office, offline, now, canTour, savedTour
     ${canTour ? `<button data-act="story" class="primary">${icon('messages-square', 16)} ${savedTour ? 'Resume standup' : 'Standup · ' + label(story.moments.length, 'update')}</button>` : ''}
     <div class="duo">
       <button class="secondary" data-act="journal">${icon('history', 16)} History</button>
-      ${sections.length ? `<button class="secondary" data-preview>${icon('copy', 16)} Copy as text</button>` : ''}
+      ${sections.some(([key]) => key !== 'decisions') ? `<button class="secondary" data-preview>${icon('copy', 16)} Copy as text</button>` : ''}
     </div>
     <div class="brief-copy" hidden>
       <small>Review selected items. Names and note text stay private.</small>
@@ -187,7 +212,7 @@ export function showBriefing(sheet, story, options, refresh = false) {
   const copy = panel.querySelector('[data-copy]')
   const includeTickets = panel.querySelector('[data-include-tickets]')
   includeTickets.checked = withTickets
-  const rows = groups.flatMap(([key]) => story[key])
+  const rows = groups.flatMap(([key]) => (key === 'decisions' ? [] : story[key]))
   const sync = () => {
     if (!preview) return
     const marked = new Set([...panel.querySelectorAll('.brief-line input:checked')].map((i) => i.value))

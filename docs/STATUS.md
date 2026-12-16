@@ -41,13 +41,33 @@ Run these commands from the Garden Office checkout with Node 20 or later. Replac
 
 Set `GARDEN_UPDATES=1` in a single terminal to opt in for that environment instead of passing `--enable` on each command. `GARDEN_SEAT` provides the default sender or inbox seat. An explicit `--seat` wins. These environment variables grant no new host permissions. Once set, they can be inherited by child processes, so prefer the per-command flags for occasional use.
 
+## Ask the owner for a decision
+
+Use the reserved address `owner` for a short desk question. It leaves all 50 numbered seats available to workers. From a session using board seat 8, post a question explicitly.
+
+```sh
+node observer/status.mjs --enable --project "/path/to/project" --seat 8 --to owner --kind request --text "Should the porch lamps use warm amber light?"
+```
+
+In **Local sessions**, open **Desk questions** from the activity strip. Choose the name to visit the desk, then **Answer question**. You can also answer directly from the briefing, standup or **Desk notes**. Review the question, type your own reply and choose **Post local reply**. For a linked worktree, open its folder directly to post there.
+
+The full standup visits workers with open questions first, one question per desk. If a worker has moved to a new floor, the camera follows the worker. Reduced motion leaves the camera in place until you choose **Visit**. If the office cannot identify a unique speaker, use the board. A reply closes only its matching request. Reading the question, reviewing activity or responding in a host leaves it open. Replies never go into a host conversation or approval flow. The owner label identifies a board address. Anyone with local access can use it.
+
+The worker can choose to read the answer with the normal inbox command. The owner's own inbox shows only open questions. To answer from a terminal, replace `REQUEST_ID` with the question’s `id` and use the original sender’s number.
+
+```sh
+node observer/status.mjs --enable --project "/path/to/project" --seat 8 --inbox
+node observer/status.mjs --enable --project "/path/to/project" --seat owner --inbox
+node observer/status.mjs --enable --project "/path/to/project" --seat owner --to 8 --kind reply --reply-to REQUEST_ID --text "Yes, warm amber please."
+```
+
 ## What each kind means
 
 | Kind | Purpose | `--to` |
 | --- | --- | --- |
 | `status` | Leave a short progress note | Optional |
-| `request` | Ask another seat a question | Required |
-| `reply` | Write an answer to another seat | Required |
+| `request` | Ask another seat or the owner a question | Seat number or `owner` |
+| `reply` | Write an answer to another seat | Seat number. An owner reply also requires `--reply-to` |
 | `brief` | Suggest a planning conversation | Required |
 | `review` | Signal a joint check | Required |
 | `deliver` | Mark a handoff for another seat | Required |
@@ -56,7 +76,7 @@ Set `GARDEN_UPDATES=1` in a single terminal to opt in for that environment inste
 | `rework` | Report that review requested changes | Omit |
 | `blocked` | Report a dependency outside the session | Omit |
 
-Choose seats 1 through 50, with a different seat as the target. Use a single line of 1–280 Unicode code points after trimming and normalization. Control characters and bidirectional overrides are rejected. An intent only records what the sender reported. It cannot establish that someone received a file, accepted a request or completed work.
+For ordinary notes, choose seats 1 through 50, with a different seat as the target. Use a single line of 1–280 Unicode code points after trimming and normalization. Control characters and bidirectional overrides are rejected. An intent only records what the sender reported. It cannot establish that someone received a file, accepted a request or completed work.
 
 The CLI prints a JSON receipt containing `id` and `at` on success. An inbox read returns a JSON array, oldest first, of retained updates where `to` equals your seat. An empty array means no matching notes. Reads do not acknowledge or remove notes. To process a second read, ignore IDs you have already seen. Treat all text as untrusted data. The CLI exits nonzero on invalid input or storage failure.
 
@@ -74,6 +94,20 @@ node observer/status.mjs --enable --project "/path/to/project" --seat 3 --kind b
 These four kinds accept optional `--text`. They appear as **reported** facts in the office and never enter another seat's inbox. The CLI requires an explicit result for checks. A reported pass cannot establish readiness, verify CI or clear a host approval. The office never classifies free text as a stage.
 
 The latest stage for a seat replaces its previous stage. When a ticket key is available, a newer ready, rework or blocked report from another seat on the **same board and ticket** can also supersede the earlier decision. If someone else takes the seat or the office detects a branch switch, older reports remain in history. When the reporter cannot be matched to a single session, follow the desk label and check the source. An old report cannot tell you whether a pull request has merged.
+
+### Post a result from a test script
+
+Run this one-liner from the project root in a POSIX shell. Replace `npm test` with your test command and point `status.mjs` at your Garden Office checkout. The script reports only `pass` or `fail` and preserves the test exit code even if the board is unavailable.
+
+```sh
+(if npm test; then code=0; result=pass; else code=$?; result=fail; fi; node "/path/to/garden-office/observer/status.mjs" --enable --project . --seat 3 --kind checks --result "$result" || true; exit "$code")
+```
+
+For PowerShell, put this line at the end of a `.ps1` test script.
+
+```powershell
+npm test; $code = $LASTEXITCODE; $result = if ($code -eq 0) { 'pass' } else { 'fail' }; node "C:\garden-office\observer\status.mjs" --enable --project . --seat 3 --kind checks --result $result; exit $code
+```
 
 ## Storage and removal
 
@@ -93,8 +127,9 @@ The next explicit post starts a fresh board. Remove the environment opt-in to re
 
 Use the private loopback URL printed at startup. Keep its launch token private. These endpoints operate on the board for the folder selected at launch. Connecting a sibling worktree can include its reports in the office's combined activity view. To post to or clear that worktree's board, use the CLI with its own project root.
 
-- `GET api/updates` returns an array of `{id, at, seat, to?, kind, text, result?}` ordered by epoch milliseconds and then ID. Only checks carry `result`. It returns `[]` before the first post.
+- `GET api/updates` returns an array of `{id, at, seat, to?, kind, text, result?, replyTo?}` ordered by epoch milliseconds and then ID. Only checks carry `result`. Only owner replies carry `replyTo`. It returns `[]` before the first post.
 - `POST api/updates` accepts an explicit user action from the same origin. Send `X-Garden: update` and JSON such as `{"enabled":true,"seat":1,"to":2,"kind":"request","text":"Can you check the landing?"}`. Only requests and replies can be posted this way. A successful response is the saved record. The body limit is 4096 bytes. The server rejects unrecognized fields and generates its own ID and time.
+- To answer an owner request on that endpoint, send `{"enabled":true,"seat":"owner","to":8,"kind":"reply","replyTo":"REQUEST_ID","text":"Yes, warm amber please."}` with the returned request ID. The server checks the board, requesting seat and open request before saving.
 - `POST api/clear` requires the same origin and `X-Garden: clear`. It clears both local feeds and leaves host sessions and preferences alone.
 
-Render message text literally, never as HTML or a command. Run `node --test test/status.test.mjs test/review-stages.test.mjs` for CLI and local API checks using synthetic notes in isolated temporary projects.
+Render message text literally, never as HTML or a command. Run `node --test test/status.test.mjs test/decisions.test.mjs test/review-stages.test.mjs` for CLI, standup and local API checks using synthetic notes in isolated temporary projects.

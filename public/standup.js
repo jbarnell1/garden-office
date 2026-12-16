@@ -48,7 +48,10 @@ export function standupMarkup(
     `<button data-act="${act}" title="${title}" aria-label="${title}" ${extra}>${icon(image, 16)}</button>`
   if (tour.inside) return insideMarkup(tour, { motion, face, action })
   const done = row.ids?.every((id) => reviewed.ids.includes(id))
-  const detail = [row.worktreeLabel, row.ticket, row.to ? row.label : row.source].filter(Boolean).join(' · ')
+  const decision = row.kind === 'decision'
+  const detail = [row.worktreeLabel, row.ticket, row.to || decision ? row.label : row.source]
+    .filter(Boolean)
+    .join(' · ')
   const count = tour.rows.length
   const more = tour.index + 1 < count
   const letters = Array.from(row.text)
@@ -67,7 +70,8 @@ export function standupMarkup(
       ${action('restartTour', 'Replay standup', 'rotate-ccw')}
       ${motion ? action('pauseTour', tour.paused ? 'Play standup' : 'Pause standup', tour.paused ? 'play' : 'pause') : ''}
       ${row.ids ? action('sourceMoment', 'Show source', 'file-text') : ''}
-      ${row.ids ? action('reviewMoment', done ? 'Reviewed' : 'Mark this update reviewed', done ? 'circle-check' : 'check', done || saving || offline ? 'disabled' : '') : ''}
+      ${row.ids && !decision ? action('reviewMoment', done ? 'Reviewed' : 'Mark this update reviewed', done ? 'circle-check' : 'check', done || saving || offline ? 'disabled' : '') : ''}
+      ${decision && !row.linked && !offline ? `<button data-decision="${esc(row.id)}" aria-haspopup="dialog">Answer</button>` : ''}
       ${canVisit && !offline ? `<button data-visit="${esc(row.personId)}">Visit</button>` : ''}
       ${canOpenReview && !offline ? '<button data-act="reviewDesk">Review desk</button>' : ''}
       <button class="tour-next" data-act="advance">${more ? 'Next' : 'Done'} ${icon(more ? 'chevron-right' : 'check', 14)}</button>
