@@ -23,11 +23,11 @@
 
 You leave two terminal tabs working while you get coffee. When you come back, a reviewer has finished, a developer needs permission, and the lead is still working. Garden Office lets you see all three at a glance.
 
-Run it locally alongside Claude Code and Codex. A background hook reports activity such as reading, editing or waiting for input. You keep working in the original apps, with the permissions you already chose. The office makes no model calls.
+Run it locally alongside Claude Code, Codex or the Copilot CLI preview. Optional hooks report activity such as reading, editing or waiting for input. You keep working in the original apps, with the permissions you already chose. The office makes no model calls.
 
 ## Inside the 3D office
 
-- **Find the person who needs you.** Pick an amber window to fly to that desk. The profile shows the host, model when available and recent activity. Choose **Edit character** to personalize a worker’s name, role and knitwear.
+- **Find the person who needs you.** Pick an amber window or press **N** to fly to the next waiting desk. Press **?** for more shortcuts. The profile shows the host, model when available and recent activity. Choose **Edit character** to personalize a worker’s name, role and knitwear.
 - **Follow a handoff.** A second line under a name briefly shows who’s helping and on which floor. [Visit a helper](docs/GUIDE.md) from the lead’s profile or read their short history after they leave.
 - **Catch up across floors.** [Try a morning return](https://jbarnell1.github.io/garden-office/#morning). Visit the worker with an open approval or follow a short standup, one change at a time.
 - **Find a desk.** Press **Ctrl+K** (**⌘K** on Mac) and search by worker, ticket or local chat label. Use the arrow keys to preview matches. Choose **Building → Worktrees** to light up everyone sharing a checkout across floors.
@@ -68,6 +68,8 @@ node server.mjs
 Open the private address printed in your terminal. To try the guided workflow locally, run `npm run demo` instead.
 
 For a native window, use Node.js 22.12 or newer and run `npm run desktop -- --project "/path/to/your/project"`. The [desktop launcher](docs/DESKTOP.md) installs Electron in its own folder on first use. Run `npm run desktop:check` to test it with two temporary projects.
+
+Keep the garden beside your editor with **View → Companion view** (**⌘⇧M** on Mac or **Ctrl+Shift+M** on Windows). The sprout menu lets you return to a waiting desk. Pinning and native alerts are optional.
 
 ### Watch your own project
 
