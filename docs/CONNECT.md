@@ -2,6 +2,8 @@
 
 Garden Office is an optional viewer. Continue using Claude Code, Codex or Copilot where you already work. Each person sets up their own copy. Only the original host can accept your instructions or approvals.
 
+For a missing desk, [check local connections](DOCTOR.md) across selected projects. The command can compare project hook files to the expected configuration without running any hooks.
+
 For Codex Desktop, the [optional chat directory](CODEX.md) can match local conversations to workers and [check hook registration and delivery](CODEX.md#check-a-connection) separately for each selected checkout. The steps below work independently.
 
 ## Watch Claude Code without hooks

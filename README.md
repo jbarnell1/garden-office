@@ -50,7 +50,7 @@ Run it locally alongside Claude Code, Codex or the Copilot preview. Optional hoo
 
 **[Try your first visit](https://jbarnell1.github.io/garden-office/#firstday)** with no installation or account. Follow the amber request upstairs and check a fictional pull request in four steps. Use the menu beside **Garden Office** to explore freely, try a morning return or follow a review in the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour). The [illustrated demo](https://jbarnell1.github.io/garden-office/classic.html) works without WebGL 2.
 
-**[Go behind the build](https://jbarnell1.github.io/garden-office/#inside)** to see how a real Garden Office feature works. Three fictional workers trace an overlap across checkouts. Choose **Try it yourself** to compare those worktrees.
+**[Go behind the build](https://jbarnell1.github.io/garden-office/#inside)** to see how a real Garden Office feature works. Three fictional workers trace an overlap across checkouts. Choose **Try it yourself** to compare those worktrees. You can also [rehearse a reviewed change offline](docs/REHEARSAL.md).
 
 Choose **Reading break**, turn on **Follow the scene** and look for [Marmalade](docs/GUIDE.md), the tabby asleep on the window seat. Tap the leaf beside the zoom controls or press **Z** to fill the window with the garden. An amber button still lets you know if someone needs you. Press **Esc** to bring the controls back.
 
@@ -85,6 +85,8 @@ node server.mjs --project "/path/to/your/project"
 ```
 
 In the 3D studio, choose **Local sessions → Connect a host**. Claude Code users can start with **Watch here**. In the classic office, choose **Connect sessions**. Follow the [connection guide](docs/CONNECT.md) to review the hooks and merge them into your project settings. Start a new session in your usual app to check delivery. Each coworker runs their own copy.
+
+If a desk stays empty, [check local connections](docs/DOCTOR.md). The optional command compares project settings with the expected hooks across linked checkouts and leaves your settings alone.
 
 ### Classic office
 
