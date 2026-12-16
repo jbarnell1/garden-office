@@ -27,8 +27,8 @@
   font-weight: 500;
   text-decoration: none;
 }
-.inside-story .inside-source:hover,
-.inside-story .inside-source:focus-visible {
+.inside-story a.inside-source:hover,
+.inside-story a.inside-source:focus-visible {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

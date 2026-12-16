@@ -6,6 +6,8 @@
 
 **[Try the public prototype](https://jbarnell1.github.io/garden-office/#inside)** · The three fictional speakers discuss a [real change](https://github.com/jbarnell1/garden-office/commit/41da90c60f56a4cae2096d8f05890941ffdb3837). Choose **Try it yourself** after the review to compare the same example worktrees. The sample uses a scripted story. There are no live agents or company connections on the site.
 
+**[Rehearse your own change offline](REHEARSAL.md)** · A separate local build can now turn three reviewed captions into a playable scene tied to an exact Git revision. The hosting, independent approval and external jobs below remain proposals.
+
 ## What a visitor sees
 
 A worker at intake has one question. “If several agents edit different checkouts, how can I see where their work overlaps?” Select the desk to read the source. A short visit to planning reveals the smallest experiment. A second visit shows the review decision and the relevant test. Press **Try it** to explore the feature in a fictional project.

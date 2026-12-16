@@ -30,7 +30,7 @@ function insideOffice(now = Date.now()) {
     simulation: {
       index: -2,
       total: 3,
-      text: 'Three fictional desks trace the story behind Worktrees.',
+      text: 'Three fictional desks trace a change from the first question to the review.',
       action: 'Replay the story',
     },
   }

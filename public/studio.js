@@ -1802,6 +1802,12 @@ function handleAction(id) {
     case 'changes':
       changesFor(locate(selectedId)?.p)
       break
+    case 'tryShortcuts':
+    case 'tryLandscape':
+      if (!standup?.inside) return
+      resume()
+      runCommand(id === 'tryLandscape' ? 'light' : 'guide')
+      break
     case 'worktreeOverview':
       if (standup?.inside) resume()
       if (canInspectGit({}))
