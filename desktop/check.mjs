@@ -123,6 +123,10 @@ async function companionCheck(win) {
   assert.equal(menuItem('notify').checked, false)
   assert.equal(menuItem('notify').enabled, false)
   assert.equal(menuItem('visitWaiting').enabled, true)
+  // Exercise only the boolean bridge. Keep sound and the native tray off.
+  assert.equal(await run("gardenDesktop.setListening('true')"), false)
+  assert.equal(await run('gardenDesktop.setListening(true)'), true)
+  assert.equal(await run('gardenDesktop.setListening(false)'), true)
   assert.equal(await run("gardenDesktop.setCompanion('true')"), false)
   assert.equal(await run('gardenDesktop.setCompanion(true)'), true)
   await until(small)
@@ -267,6 +271,7 @@ async function verify(win, index) {
   await classic
   assert.match(page.getURL(), /index\.html$/)
   assert.equal(menuItem('companion').enabled, false)
+  assert.equal(await run('gardenDesktop.setListening(true)'), false)
   assert.equal(await run('gardenDesktop.setCompanion(true)'), false)
   assert.equal(await run('gardenDesktop.attention([],false)'), false)
   writeFileSync(join(home, 'passed'), 'ok')

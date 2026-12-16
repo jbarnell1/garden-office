@@ -38,6 +38,8 @@ Camera moves and illustrated trips can draw up to 60 frames per second. A settle
 
 Open **Local sessions** in a project you selected. The sprout in the Mac menu bar or system tray follows that project's active requests. The Mac menu bar shows a count. Windows shows an amber dot and a count on hover. Click the sprout on Windows to show Garden Office, or right-click for the menu. Tray availability on Linux varies by desktop.
 
+When you [listen to the landscape or music](LISTEN.md), the sprout adds **Mute player**. Use it from your editor to silence the mix. The office stays in the background. This leaves your separate notification settings intact.
+
 Select **Visit waiting desk** in the sprout menu or **View**, or use **⌘⇧J** on Mac or **Ctrl+Shift+J** on Windows and Linux in Garden Office. The app checks the request again before visiting that worker. A missing or replaced request cannot open another person's desk. If you have a dialog open, finish it first. Use the original host for decisions.
 
 ### Optional notifications

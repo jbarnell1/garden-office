@@ -2,7 +2,9 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 // The first feed can load before the main process commits a folder switch.
-const active = new Promise((resolve) => ipcRenderer.once('garden:ready', () => resolve()))
+// Keep this document's generation private so a delayed update can't
+// change the player menu in a later project or page.
+const active = new Promise((resolve) => ipcRenderer.once('garden:ready', (_event, page) => resolve(page)))
 
 contextBridge.exposeInMainWorld('gardenDesktop', {
   platform: process.platform,
@@ -10,6 +12,10 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
   setCompanion: async (on) => {
     await active
     return ipcRenderer.invoke('garden:companion', on)
+  },
+  setListening: async (enabled) => {
+    if (typeof enabled !== 'boolean') return false
+    return ipcRenderer.invoke('garden:listening', await active, enabled)
   },
   attention: async (rows, muted) => {
     await active
@@ -48,6 +54,7 @@ ipcRenderer.on('garden:request', (_event, { id, personId }) => {
 })
 
 ipcRenderer.on('garden:campus-check', () => window.dispatchEvent(new Event('garden-campus-check')))
+ipcRenderer.on('garden:sound-stop', () => window.dispatchEvent(new Event('garden-sound-stop')))
 
 ipcRenderer.on('garden:material', (_event, enabled, requested, reduced) => {
   const state = document.documentElement.dataset

@@ -85,6 +85,9 @@ ipcMain.handle('garden:companion', (event, on) =>
 ipcMain.handle('garden:attention', (event, rows, muted) =>
   trusted(event) ? companion.attention(rows, muted) : false,
 )
+ipcMain.handle('garden:listening', (event, page, enabled) =>
+  trusted(event) ? companion.setListening(page, enabled) : false,
+)
 ipcMain.handle('garden:choose', (event) => (trusted(event) ? chooseProject() : false))
 ipcMain.handle('garden:view', (event, ids) =>
   trusted(event) ? projects.view(ids, active.loadedCheckouts()) : undefined,
@@ -233,8 +236,8 @@ async function openProject(options, folder) {
     const refreshDisplay = watchDisplay(win, screen, powerMonitor)
     function ready() {
       const studio = [server.url, server.url + 'studio.html'].includes(page.getURL())
-      companion.attach(win, studio, !!folder)
-      page.send('garden:ready')
+      const generation = companion.attach(win, studio, !!folder)
+      page.send('garden:ready', generation)
       refreshDisplay()
       applyGlass()
     }

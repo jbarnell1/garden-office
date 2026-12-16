@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { companionController } from './companion.mjs'
@@ -12,20 +13,23 @@ const left = { x: -1080, y: -220, width: 1080, height: 1800 }
 const initial = { x: 24, y: 40, width: 820, height: 560 }
 const desk = { id: 'a'.repeat(24), personId: 'b'.repeat(24) }
 
-test('native drawing hints respect display edges, sleep, battery changes and window disposal', () => {
+test('native drawing hints and player stops respect power events even while minimized', () => {
   const sent = []
+  const stops = []
   let bounds = initial,
     battery = false,
-    minimized = false
+    minimized = false,
+    destroyed = false
   const win = Object.assign(new EventEmitter(), {
     getBounds: () => bounds,
     isDestroyed: () => false,
     isMinimized: () => minimized,
     webContents: {
-      isDestroyed: () => false,
-      send(channel, mode) {
+      isDestroyed: () => destroyed,
+      send(channel, ...args) {
+        if (channel === 'garden:sound-stop') return stops.push(args)
         assert.equal(channel, 'garden:cadence')
-        sent.push(mode)
+        sent.push(args[0])
       },
     },
   })
@@ -50,11 +54,23 @@ test('native drawing hints respect display edges, sleep, battery changes and win
   minimized = true
   bounds = initial
   win.emit('move')
+  assert.deepEqual(stops, [[], []])
+  for (const name of [
+    'lock-screen',
+    'suspend',
+    'resume',
+    'unlock-screen',
+    'user-did-resign-active',
+    'user-did-become-active',
+  ])
+    power.emit(name, { private: true })
   minimized = false
   win.emit('restore')
   power.emit('speed-limit-change', { limit: 75 })
   ready()
   power.emit('speed-limit-change', { limit: 100 })
+  destroyed = true
+  power.emit('lock-screen')
   assert.deepEqual(sent, [
     'normal',
     'reserve',
@@ -66,10 +82,54 @@ test('native drawing hints respect display edges, sleep, battery changes and win
     'reserve',
     'normal',
   ])
+  assert.deepEqual(stops, [[], [], [], [], []])
   win.emit('closed')
   assert.deepEqual(power.eventNames(), [])
   assert.deepEqual(displays.eventNames(), [])
   assert.deepEqual(win.eventNames(), [])
+})
+
+test('the preload sends a page-scoped listening flag and receives payload-free stops', async () => {
+  const window = new EventTarget()
+  const ipcRenderer = new EventEmitter()
+  const events = []
+  const calls = []
+  let api
+  ipcRenderer.invoke = async (...args) => {
+    calls.push(args)
+    return true
+  }
+  window.addEventListener('garden-sound-stop', (event) => events.push(event))
+  const contextBridge = {
+    exposeInMainWorld(_name, bridge) {
+      api = bridge
+      assert.equal(bridge.stopSound, undefined)
+    },
+  }
+  runInNewContext(readFileSync(new URL('./preload.cjs', import.meta.url), 'utf8'), {
+    window,
+    Event,
+    process: { platform: 'darwin' },
+    require(name) {
+      assert.equal(name, 'electron')
+      return { contextBridge, ipcRenderer }
+    },
+  })
+  assert.equal(await api.setListening('yes'), false)
+  const pending = api.setListening(true, { extra: 'private' })
+  assert.deepEqual(calls, [])
+  ipcRenderer.emit('garden:ready', {}, 27)
+  assert.equal(await pending, true)
+  ipcRenderer.emit('garden:ready', {}, 28)
+  assert.equal(await api.setListening(false), true)
+  assert.deepEqual(calls, [
+    ['garden:listening', 27, true],
+    ['garden:listening', 27, false],
+  ])
+  ipcRenderer.emit('garden:sound-stop', { sender: 'private' }, 'reason')
+  assert.equal(events.length, 1)
+  assert.equal(events[0].detail, undefined)
+  assert.equal(events[0].sender, undefined)
 })
 
 function fixture(t) {
@@ -105,7 +165,7 @@ function fixture(t) {
   items = controller.viewItems
   const win = Object.assign(new EventEmitter(), {
     bounds: initial,
-    webContents: { send: (...args) => messages.push(args) },
+    webContents: { isDestroyed: () => false, send: (...args) => messages.push(args) },
     getNormalBounds() {
       return this.bounds
     },
@@ -137,9 +197,10 @@ function fixture(t) {
       this.active = true
     },
   })
-  controller.attach(win, true, true)
+  const page = controller.attach(win, true, true)
   return {
     controller,
+    page,
     win,
     screen,
     directory,
@@ -154,6 +215,54 @@ function fixture(t) {
     },
   }
 }
+
+test('Mute player is tray-only while enabled and leaves the minimized companion undisturbed', (t) => {
+  const { controller, page, win, find, trayItem, busy, messages } = fixture(t)
+  controller.setSmall(true)
+  win.isMinimized = () => true
+  for (const invalid of ['true', null, 0, [], {}]) assert.equal(controller.setListening(page, invalid), false)
+  assert.equal(trayItem('mutePlayer'), undefined)
+  assert.equal(controller.setListening(page, true), true)
+  assert.equal(find('mutePlayer'), undefined)
+  const action = trayItem('mutePlayer')
+  assert.equal(action.label, 'Mute player')
+  assert.equal(controller.setListening(page, true), true)
+  busy(true)
+  messages.length = 0
+  action.click()
+  action.click()
+  assert.equal(win.active, undefined)
+  assert.deepEqual(messages, [['garden:sound-stop']])
+  assert.equal(trayItem('mutePlayer'), undefined)
+  controller.close()
+})
+
+test('player updates and mute actions cannot cross document or project boundaries', (t) => {
+  const { controller, win, page, trayItem, messages } = fixture(t)
+  controller.setListening(page, true)
+  const previous = trayItem('mutePlayer')
+  controller.reset()
+  assert.equal(controller.setListening(page, true), false)
+  const reloaded = controller.attach(win, true, true)
+  assert.equal(controller.setListening(page, true), false)
+  assert.equal(trayItem('mutePlayer'), undefined)
+  assert.equal(controller.setListening(reloaded, true), true)
+  previous.click()
+  assert.equal(trayItem('mutePlayer').label, 'Mute player')
+  assert.equal(
+    messages.some(([name]) => name === 'garden:sound-stop'),
+    false,
+  )
+  const welcome = controller.attach(Object.create(win), true, false)
+  assert.equal(trayItem('mutePlayer'), undefined)
+  assert.equal(controller.setListening(welcome, true), true)
+  assert.equal(controller.setListening(reloaded, false), false)
+  assert.equal(controller.setListening(welcome, false), true)
+  assert.equal(trayItem('mutePlayer'), undefined)
+  const classic = controller.attach(win, false, true)
+  assert.equal(controller.setListening(classic, true), false)
+  controller.close()
+})
 
 test('the campus command is project-scoped, generic and returns the companion to full size', (t) => {
   const { controller, win, find, trayItem, offices, busy, messages } = fixture(t)

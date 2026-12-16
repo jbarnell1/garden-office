@@ -9,6 +9,8 @@ export function companionController({ positions, menu, status, busy, otherOffice
   let alerts = false
   let supported = status.supported
   let trayGeneration = 0
+  let page = 0
+  let listening = false
 
   function available() {
     return !!win && !win.isDestroyed() && !busy()
@@ -124,6 +126,19 @@ export function companionController({ positions, menu, status, busy, otherOffice
     }
     const fullscreen = appMenu?.getMenuItemById('fullscreen')
     if (fullscreen) fullscreen.enabled = !small
+    // Tray only. A listener can silence the player without restoring the
+    // office, even when a project picker is open. Never start playback.
+    if (listening)
+      items.push({
+        id: 'mutePlayer',
+        label: 'Mute player',
+        click() {
+          if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return
+          listening = false
+          win.webContents.send('garden:sound-stop')
+          refresh()
+        },
+      })
     const generation = ++trayGeneration
     const guarded = items
       .filter((item) => item.id !== 'visitWaiting' || watcher.count)
@@ -146,7 +161,7 @@ export function companionController({ positions, menu, status, busy, otherOffice
   // Invalidate links as navigation starts. A tab reload, Classic, or a
   // different project must never inherit the old notification subscription.
   function reset() {
-    alerts = false
+    listening = alerts = false
     if (small && win && !win.isDestroyed()) {
       positions.capture(win, true)
       win.setAlwaysOnTop(false)
@@ -159,6 +174,8 @@ export function companionController({ positions, menu, status, busy, otherOffice
     refresh()
   }
   function attach(target, isStudio, explicit) {
+    listening = false
+    page++
     if (win !== target) {
       win = target
       small = alerts = false
@@ -170,6 +187,15 @@ export function companionController({ positions, menu, status, busy, otherOffice
     project = explicit
     win.webContents.send('garden:companion', small)
     refresh()
+    return page
+  }
+  function setListening(source, enabled) {
+    if (!studio || source !== page || typeof enabled !== 'boolean') return false
+    if (listening !== enabled) {
+      listening = enabled
+      refresh()
+    }
+    return true
   }
   function savePosition() {
     if (win) positions.capture(win, small)
@@ -187,6 +213,7 @@ export function companionController({ positions, menu, status, busy, otherOffice
     viewItems,
     projectsChanged: refresh,
     setSmall,
+    setListening,
     attention: (rows, muted) => !!(studio && project && watcher.update(rows, muted)),
     attach,
     reset,

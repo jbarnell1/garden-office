@@ -32,7 +32,7 @@ export function fitWindow(saved, area, companion = false) {
 
 // DOM visibility handles tab switches and hidden windows. A desktop window
 // can also be entirely beyond a display edge or behind a locked screen.
-// Only the drawing hint crosses IPC. Keep monitor geometry in this process.
+// Keep monitor geometry and the reason for a sound stop in this process.
 export function watchDisplay(win, screen, power) {
   let battery = power.isOnBatteryPower()
   let limited = false
@@ -40,8 +40,9 @@ export function watchDisplay(win, screen, power) {
   let locked = false
   let previous
   const releases = []
+  const alive = () => !win.isDestroyed() && !win.webContents.isDestroyed()
   function refresh() {
-    if (win.isDestroyed() || win.webContents.isDestroyed()) return
+    if (!alive()) return
     const { x, y, width, height } = win.getBounds()
     const displays = screen.getAllDisplays()
     const outside =
@@ -55,16 +56,23 @@ export function watchDisplay(win, screen, power) {
     previous = mode
     win.webContents.send('garden:cadence', mode)
   }
-  function watch(source, events, update) {
-    const handler = (event) => {
-      update?.(event)
-      refresh()
-    }
+  function listen(source, events, handler) {
     for (const name of events) {
       source.on(name, handler)
       releases.push(() => source.off(name, handler))
     }
   }
+  function watch(source, events, update) {
+    listen(source, events, (event) => {
+      update?.(event)
+      refresh()
+    })
+  }
+  // A minimized office may already be paused for drawing. Its player
+  // still needs a stop signal, with no matching autoplay on return.
+  listen(power, ['lock-screen', 'suspend', 'user-did-resign-active'], () => {
+    if (alive()) win.webContents.send('garden:sound-stop')
+  })
   watch(win, ['move', 'resize', 'minimize', 'restore'])
   watch(screen, ['display-added', 'display-removed', 'display-metrics-changed'])
   watch(power, ['on-ac', 'on-battery'], () => (battery = power.isOnBatteryPower()))
