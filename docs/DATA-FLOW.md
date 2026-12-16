@@ -1,6 +1,6 @@
 # What crosses the office door
 
-Garden Office runs on one person's machine. Its viewer shows signals from existing coding tools. The host retains the conversation, permissions and approval decisions. It observes by default. For an explicit project, [invitations](INVITE.md) can start a Claude Code session, submit messages to verified sessions the office started, request recent output or stop a session. Approval decisions always stay in the host. A desk animation is an interpretation of a signal. Check the original host before acting on it.
+Garden Office runs on one person's machine. By default it shows signals from existing coding tools. In a trusted local project you can also open [conversations](CONVERSATIONS.md) and respond to provider requests at a desk. Separate [background invitations](INVITE.md) can start and manage Claude Code background workers. The provider enforces its policies in each case. A desk animation illustrates a signal and cannot confirm completion.
 
 For a first evaluation, use the [local fictional walkthrough](ADOPTION.md#4-run-a-local-pilot). It runs in a temporary private state directory. No assistant account, hook installation, external API or real project is required.
 
@@ -43,6 +43,12 @@ These features have different trust requirements. Only use approved integrations
 | [Desktop and campus](DESKTOP.md) | The desktop app holds recent project paths in memory. A manual campus check reads retained hook activity from visited offices and their previously opened, still-selected worktrees. Optional notifications show a generic attention request. | Campus counts may be stale. The check does not start readers or run Git in other projects. Review desktop visibility, notifications and any login setting separately. |
 | [VS Code launcher](VSCODE.md) | After review, the extension passes a canonical local workspace path to a separately selected desktop application. | The path can appear in process arguments. No editor text, terminal capture or automatic hook changes. Use a trusted local workspace and an approved app installation. |
 
+### Conversations you open in the office
+
+**New conversation** checks for native executables. The review screen receives the resolved project folder and application path. Trusting them starts a CLI with your account environment. Codex desktop sign-in opens a verified provider login URL in your browser. Credentials remain managed by Codex. Provider hooks, configured tools and model requests may transmit data, change files or incur usage.
+
+The private viewer sends your text and files to the local server. Selected files are staged in memory until sent, discarded or the session ends. Text attachments become named message data. Images travel as image inputs. Only sending submits them to the provider. The server holds recent conversation content and pending decisions in memory for each open desk. Reloading a browser loses unsent text but can reconnect to running sessions. Closing a browser tab leaves the server running. Forwarding sends the reviewed text to another provider session. Provider history and external effects can survive closing the office.
+
 ### Where information can leave the machine
 
 The base viewer requires no external service. Independent tools such as npm, Electron installers, GitHub CLI, coding assistants and the browser can have network access. Use managed network controls to enforce restrictions across child processes. The in-app controls describe user choices and do not implement organization-wide policy.
@@ -55,6 +61,7 @@ Use a private local directory with appropriate OS access controls. The default i
 
 | Directory | Stored information | Retention |
 | --- | --- | --- |
+| `conversations/` | Optional local resume links with provider thread IDs, model preference, name, task label, desk, timestamp and opaque checkout identity | Up to 48 per project. Use **Forget** on a closed link or remove the directory after shutdown. Provider history is separate. |
 | `events/` | Activity signals and any optional return-target fingerprints | The viewer reads up to 600 events from 12 hours. Storage rotates in hourly segments, up to 14 completed segments plus the active segment. |
 | `updates/` | Explicit local note text, seat and timing | Up to 120 shown from 12 hours. |
 | `usage/` | Validated numeric Claude readings and opaque keys | Latest sample per session, up to 50 sessions per project. Expires after five minutes. |

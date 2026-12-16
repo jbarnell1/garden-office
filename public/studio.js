@@ -18,6 +18,7 @@ import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { planningBoard } from './planning-board.js'
 import { deskControls } from './drive.js'
+import { deskChat } from './desk-chat.js'
 import { claudeWatch, withClaude } from './claude.js'
 import { quietRequest, updateQuietBar } from './quiet.js'
 import {
@@ -273,6 +274,7 @@ function inspect(index) {
   }
   visitOrigin ??= bookmarkRoom()
   selectedId = p.id
+  profileOnly = undefined
   visitStarted = options.motion ? performance.now() / 1000 : -Infinity
   label('#returnStatus', '')
   camera(index)
@@ -374,6 +376,10 @@ function refreshProfile(panel, input) {
 }
 function showContext() {
   const selected = locate(selectedId)
+  const ownChat = driveAvailable() && selected && chats.person(selectedId)
+  if (ownChat && profileOnly !== selectedId && !standup && !overview && !liveReplay && !quiet)
+    chats.select(selectedId)
+  else chats.hide()
   const panel = $('#profile')
   panel.hidden = !selected
   $('#people').hidden = !!selected || overview || !!standup
@@ -408,6 +414,11 @@ function showContext() {
       board,
       usage: !disconnected && local && usageText(usageFor(p), Date.now()),
     })
+    if (ownChat && !panel.querySelector('[data-act=resumeConversation]'))
+      panel.insertAdjacentHTML(
+        'afterbegin',
+        secondary('resumeConversation', 'Return to conversation', 'messages-square'),
+      )
   } else {
     if (panel.dataset.session) invitations.clear()
     delete panel.dataset.session
@@ -500,7 +511,40 @@ async function returnHost(grant) {
 }
 const supportsInvitations = () => !!(local && project?.explicit && !project.simulation && !project.hosted)
 const driveAvailable = () => supportsInvitations() && !disconnected
-let invitedVisit
+let invitedVisit, chatVisit, profileOnly
+const chats = deskChat({
+  root: $('#conversation'),
+  modal,
+  sheet,
+  context: () => ({
+    available: driveAvailable(),
+    trees: worktrees,
+    folder: project.name,
+    occupied: office.occupied,
+    capacity: office.capacity,
+    levels: floorCount(),
+  }),
+  changed() {
+    if (!driveAvailable() || !loaded) return
+    if (polling) polling.then(poll)
+    else poll()
+  },
+  focus(id) {
+    chatVisit = id
+    profileOnly = undefined
+    if (polling) polling.then(poll)
+    else poll()
+  },
+  done: () => dismiss(),
+  profile() {
+    profileOnly = selectedId
+    updatePanel()
+  },
+  background(seat) {
+    const f = office.floors.find((f) => seat > f.base && seat <= f.base + f.people.length)
+    invitations.invite({ seat, zone: f?.plan.zones[seat - f.base - 1] ?? 'studio' })
+  },
+})
 const invitations = deskControls({
   invalidate: () => invalidate(),
   sheet,
@@ -534,14 +578,22 @@ const invitations = deskControls({
 function occupants(events, settings, previous, includeOwned = driveAvailable()) {
   const watched = withClaude(events, claude.state.snapshot, worktrees)
   const visible = includeOwned ? invitations.client.merge(watched, worktrees) : watched
-  const rows = roster(visible, settings, project.simulation ? events.at(-1)?.at : undefined, previous)
+  const rows = roster(
+    includeOwned ? chats.merge(visible, worktrees) : visible,
+    settings,
+    project.simulation ? events.at(-1)?.at : undefined,
+    previous,
+  )
   claude.label(rows)
-  if (includeOwned) invitations.client.mark(rows)
+  if (includeOwned) {
+    invitations.client.mark(rows)
+    chats.mark(rows)
+  }
   return rows
 }
 function inviteAt(index) {
   if (!driveAvailable() || pair[index] || index < 0 || index >= pair.length) return
-  invitations.invite({ seat: floor().base + index + 1, zone: floor().plan.zones[index] })
+  chats.launch({ seat: floor().base + index + 1 })
 }
 const claude = claudeWatch(() => {
   if (loaded && local && !standup && !liveReplay) updatePanel()
@@ -849,7 +901,7 @@ function updatePanel() {
       secondary('signals', 'History', 'history'),
       secondary('updates', 'Desk notes', 'messages-square'),
     ]
-    if (driveAvailable() && pair.some((p) => !p)) tools.push(secondary('invite', 'Invite someone', 'plus'))
+
     if (local && desktop && !disconnected) tools.push(secondary('codexChats', codexLabel(desktop), 'monitor'))
     if (sessions.length || worktrees.length > 1 || Object.keys(config().homes ?? {}).length)
       tools.push(secondary('desks', 'Assign desks', 'layers'))
@@ -868,9 +920,14 @@ function updatePanel() {
       if (welcome) tools.unshift(connectButton)
       else tools.push(connectButton)
     }
+    if (driveAvailable()) {
+      tools.unshift(secondary('conversations', 'Conversations', 'messages-square'))
+      tools.unshift(secondary('invite', 'New conversation', 'plus'))
+    }
     const shortcut = welcome && project.explicit && window.gardenDesktop?.platform
     const hint =
       notice ||
+      (chats.paused && 'Reconnecting to conversations…') ||
       claude.state.error ||
       (worktrees.some((t) => t.missing)
         ? 'A worktree is unavailable. Check host connections.'
@@ -878,6 +935,7 @@ function updatePanel() {
     box.innerHTML = liveReplay
       ? `<h2>Illustration · ${actions[kind][0]}</h2><p>${esc(liveReplay.source)} · ${clockText(liveReplay.at)}. Movements are staged.</p>${liveReplay.trip ? '<p>' + esc(liveReplay.a.name) + ' · Floor ' + (liveReplay.a.level + 1) + ' → ' + esc(liveReplay.b.name) + ' · Floor ' + (liveReplay.b.level + 1) + '</p>' : ''}${secondary('feed', local ? 'Return to live view' : 'End visit')}`
       : `<h2>${disconnected ? 'Feed unavailable' : empty ? 'No one at a desk' : office.occupied.size + ' seated · ' + sessions.length + ' recent'}</h2>
+   ${chats.ended ? `<p role="status">${esc(chats.ended)}</p>${secondary('acknowledgeChat', 'Dismiss', 'x')}` : ''}
    <div class="office-tools${welcome ? ' welcome' : ''}">${tools.join('')}</div>
    ${link ? secondary('follow', 'Follow ' + esc(link.a.name) + ' → ' + esc(link.b.name) + ' · F' + (link.b.level + 1), 'layers') : ''}
    ${child ? secondary('handoff', 'Illustrate parent link') : ''}
@@ -1161,7 +1219,7 @@ async function readActivity() {
       if (
         modal.open &&
         $(
-          '.codex-target,.codex-list,#changes,#tree-overview,#desk-assignments,#connections,#notes[data-board],#owner-reply,#drive-invite,#drive-review,#planning-board',
+          '.codex-target,.codex-list,#changes,#tree-overview,#desk-assignments,#connections,#notes[data-board],#owner-reply,#drive-invite,#drive-review,#planning-board,.chat-setup',
         )
       )
         modal.close()
@@ -1285,6 +1343,15 @@ async function readActivity() {
               p.type === 'idle' && !p.invited && Date.now() - p.at >= 120000 && config().pins?.[n] !== p.id,
           )
           if (changed || freed) sync()
+          if (chatVisit && !modal.open) {
+            const row = chats.lookup(chatVisit)
+            if (row?.state === 'closed') chatVisit = undefined
+            else if (row && locate(row.session)) {
+              chatVisit = undefined
+              if (selectedId === row.session) updatePanel()
+              else visitDesk(row.session)
+            }
+          }
           if (invitedVisit && locate(invitedVisit) && !modal.open) {
             visitDesk(invitedVisit)
             invitedVisit = undefined
@@ -1304,6 +1371,9 @@ async function readActivity() {
       standup = null
       playing = false
       disconnected = true
+      chatVisit = undefined
+      chats.hide()
+      if (modal.open && $('.chat-setup')) modal.close()
       invitedVisit = undefined
       invitations.reset()
       if (modal.open && $('.codex-target,.codex-list,#changes,#tree-overview,#desk-assignments'))
@@ -1331,6 +1401,8 @@ function source(useLocal) {
     followedPull.clear()
   }
   local = useLocal
+  chatVisit = profileOnly = undefined
+  chats.enable(supportsInvitations())
   if (loaded) desktopView()
   standup = null
   level = 0
@@ -2164,7 +2236,18 @@ function handleAction(id) {
       markSeen(standup.rows[standup.index].ids)
       break
     case 'invite':
-      inviteAt(pair.findIndex((p) => !p))
+      if (driveAvailable()) chats.launch()
+      break
+    case 'acknowledgeChat':
+      chats.acknowledge()
+      updatePanel()
+      break
+    case 'conversations':
+      if (driveAvailable()) chats.list()
+      break
+    case 'resumeConversation':
+      profileOnly = undefined
+      updatePanel()
       break
     case 'gather':
       tour(local && !!offerStory())
@@ -2447,7 +2530,7 @@ function bind() {
   document.addEventListener('click', (e) => {
     if ((options.requests || options.stops) && !project.simulation) chimes.unlock()
     const button = e.target.closest('button')
-    if (!button) return
+    if (!button || button.closest('#conversation, .chat-setup')) return
     invalidate()
     // The attention button can change its action while a visit redraws the panel.
     const data = { ...button.dataset }
@@ -2661,6 +2744,11 @@ function bind() {
   )
   document.addEventListener('keydown', (e) => {
     if (modal.open || e.defaultPrevented || e.isComposing) return
+    if (driveAvailable() && (e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'o') {
+      e.preventDefault()
+      chats.launch({ from: chats.person(selectedId) })
+      return
+    }
     if (byWindow && e.key === 'Escape') {
       e.preventDefault()
       return direct(false)
@@ -2764,7 +2852,7 @@ async function start() {
         chapterFor(location.hash) ||
         readPostcard(location.hash) ||
         recordLink(location.hash) ||
-        ['#campus', '#portrait', '#marmalade'].includes(location.hash)
+        ['#campus', '#portrait', '#marmalade', '#conversation'].includes(location.hash)
       )
         location.reload()
     })
@@ -2775,7 +2863,7 @@ async function start() {
     postcardView = true
     Object.assign(options, { decor: {} }, card.light, { example: card.plan, setting: 'hillside' })
   }
-  if (portraitVisit || catVisit) {
+  if (portraitVisit || catVisit || (project.hosted && request.demoConversation)) {
     postcardView = true
     Object.assign(options, { example: {}, region: 'cascadia', setting: 'hillside' })
   }
@@ -2819,6 +2907,16 @@ async function start() {
   if (project.hosted && location.hash === '#campus') campus.open()
   if (recordVisit) sound.open(recordVisit)
   if (catVisit) changeStory('marmalade')
+  if (project.hosted && request.demoConversation && pair[0]) {
+    inspect(0)
+    request.demoConversation({
+      root: $('#conversation'),
+      profile: $('#profile'),
+      name: labelAt(pair[0]),
+      dismiss,
+      motion: options.motion,
+    })
+  }
   if (portraitVisit) {
     inspect(0)
     $('#profile [data-act=portrait]')?.focus({ preventScroll: true })

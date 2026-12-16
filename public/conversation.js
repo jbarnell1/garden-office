@@ -1,0 +1,661 @@
+import { esc, icon } from './studio-ui.js'
+import { streamLog } from './conversation-text.js'
+
+import {
+  conversationDrafts,
+  maxFiles,
+  messageLimit,
+  messageOk,
+  failure,
+  hasUnclaimedFiles,
+} from './conversation-drafts.js'
+
+const states = {
+  starting: 'Starting',
+  working: 'Working',
+  idle: 'Ready',
+  waiting: 'Waiting',
+  closed: 'Ended',
+  error: 'Interrupted',
+}
+const providers = { claude: 'Claude Code', codex: 'Codex' }
+const ready = (s) => ['idle', 'error'].includes(s.state) && !s.prompts?.length
+const activeTurn = (s) => s.state === 'working' || s.state === 'waiting'
+const control = (name, label, symbol) =>
+  `<button type="button" data-chat="${name}" title="${label}" aria-label="${label}">${icon(symbol, 17)}</button>`
+const set = (el, text) => {
+  if (el.textContent !== text) el.textContent = text
+}
+
+export function contextReading(usage) {
+  if (
+    !usage ||
+    !Number.isSafeInteger(usage.tokens) ||
+    usage.tokens < 0 ||
+    !Number.isSafeInteger(usage.limit) ||
+    usage.limit < 1
+  )
+    return
+  const left = Math.max(0, Math.round((100 * (usage.limit - usage.tokens)) / usage.limit))
+  return {
+    label: left + '% context left',
+    description:
+      usage.tokens.toLocaleString() + ' of ' + usage.limit.toLocaleString() + ' context tokens used',
+  }
+}
+
+// Never make a permanent grant, synthesize an answer, or associate a click
+// with a replacement prompt that happens to occupy the same screen position.
+export function decisions(prompt) {
+  if (prompt?.type !== 'approval') return []
+  const options = prompt.options
+  return Array.isArray(options) ? ['deny', 'allow'].filter((option) => options.includes(option)) : []
+}
+// Preserve the evidence in a permission request while making normally
+// invisible direction overrides and control characters explicit.
+export const permissionText = (value) =>
+  String(value).replace(
+    /[\p{Bidi_Control}\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b\ufeff]/gu,
+    (c) => '⟦U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0') + '⟧',
+  )
+function signature(prompt) {
+  return JSON.stringify([
+    prompt.key,
+    prompt.type,
+    prompt.title,
+    prompt.detail,
+    prompt.options,
+    prompt.choices,
+    prompt.scope,
+  ])
+}
+
+function layout(uploads, newConversation, switchConversation, profile) {
+  const worker = profile
+    ? `<button type="button" data-chat="profile" title="View worker details"><strong></strong>${icon('chevron-right', 12)}</button>`
+    : '<strong></strong>'
+  return `<div class="cv-head">
+    ${control('back', 'Back to office', 'chevron-left')}
+    <div class="cv-who"><div>${worker}<span class="cv-state" role="status"></span></div>
+      <small><span class="cv-provider"></span><span class="cv-model"></span></small></div>
+    ${newConversation ? `<button type="button" data-chat="new" title="New conversation in this folder" aria-label="New conversation" aria-keyshortcuts="Control+Shift+O Meta+Shift+O" aria-haspopup="dialog">${icon('plus', 17)}</button>` : ''}
+    <button type="button" data-chat="end" title="End session" aria-label="End session">End</button>
+  </div>
+  <div class="cv-context">
+    <small>${icon('folder', 14)}<span></span></small>
+    ${switchConversation ? `<button type="button" data-chat="switch" aria-label="Switch conversation" aria-haspopup="dialog" title="Switch to another agent">${icon('users-round', 15)} Switch agent ${icon('chevron-down', 12)}</button>` : ''}
+  </div>
+  <div class="cv-body">
+    <button type="button" class="cv-skip">Skip to message</button>
+    <div class="cv-log" tabindex="0" aria-label="Conversation history" role="region">
+      <div class="cv-empty" hidden>${icon('sprout', 27)}<b>What shall we work on?</b><span>Send a message to get started.</span></div>
+      <div class="cv-feed"></div>
+      <div class="cv-busy" hidden><span aria-hidden="true">•••</span><small></small></div>
+    </div>
+    <button class="cv-jump" type="button" hidden>${icon('chevron-down', 14)} Latest</button>
+  </div>
+  <div class="cv-tray">
+    <div class="cv-problem" hidden><span role="alert"></span>${control('clear-error', 'Dismiss error', 'x')}</div>
+    <div class="cv-action" role="group" tabindex="-1" hidden></div>
+    <form class="cv-entry" autocomplete="off">
+      <div class="cv-staged" hidden>
+        <small>This session has other pending files.</small>
+        <button type="button" data-chat="discard">Discard unsent files</button>
+      </div>
+      <div class="cv-files" hidden></div>
+      <textarea rows="1" aria-label="Message" title="Shift + Enter for a new line" enterkeyhint="send" autocomplete="off" spellcheck="false"></textarea>
+      <div class="cv-bar">
+        ${uploads ? `${control('attach', 'Attach image, text or code', 'plus')}<input type="file" hidden multiple>` : ''}
+        <small class="cv-help"></small>
+        <small class="cv-usage" hidden></small>
+        <button type="button" data-chat="interrupt" hidden>${icon('circle-pause', 16)} Interrupt</button>
+        <button type="submit" data-chat="send" aria-label="Send message" title="Send message" aria-keyshortcuts="Enter">${icon('arrow-right', 19)}</button>
+      </div>
+    </form>
+  </div>`
+}
+
+function fit(field) {
+  field.style.height = 'auto'
+  field.style.height = field.scrollHeight + 2 + 'px'
+}
+
+function onEnter(event) {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  if (!event.repeat) event.currentTarget.form.requestSubmit()
+}
+
+export function conversationPanel({
+  root,
+  send,
+  interrupt,
+  respond,
+  stop,
+  dismiss,
+  attach,
+  detach,
+  discard,
+  handoff,
+  newConversation,
+  switchConversation,
+  profile,
+}) {
+  let view
+  const current = (record) => view?.record === record
+  const refresh = (record) => {
+    if (current(record)) update()
+  }
+  const {
+    use,
+    issue,
+    run: dispatch,
+    stage,
+    removeFile,
+    clear: forget,
+  } = conversationDrafts({ attach, detach, refresh })
+  function run(record, kind, invoke, success) {
+    if (!current(record)) return
+    return dispatch(record, kind, invoke, success, kind === 'respond' ? view.prompt.key : undefined)
+  }
+  const canAttach = typeof attach === 'function'
+  const canDiscard = (v) =>
+    typeof discard === 'function' && !v.discarded && hasUnclaimedFiles(v.record, v.session.staged)
+  root.setAttribute('aria-label', 'Desk conversation')
+
+  function hide() {
+    view = undefined
+    root.hidden = true
+    root.replaceChildren()
+    root.classList.remove('cv-drag')
+    delete root.dataset.provider
+    delete root.dataset.phase
+  }
+  function clear(id) {
+    forget(id)
+    if (id === undefined || view?.session.id === id) hide()
+  }
+
+  function compose(v) {
+    const { record, entry, field, help, usage, submit, interruptButton, add, files, session } = v
+    const busy = record.files.some((file) => file.busy)
+    const over = record.text.length > messageLimit
+    const working = activeTurn(session)
+    const starting = session.state === 'starting'
+    v.staged.hidden = !canDiscard(v)
+    field.readOnly = record.pending === 'send'
+    field.placeholder =
+      working || starting ? 'Draft your next message…' : 'Message ' + (session.name || 'your agent') + '…'
+    if (record.pending === 'send' && document.activeElement === submit) field.focus({ preventScroll: true })
+    submit.disabled = !!record.pending || busy || !ready(session) || !messageOk(record.text)
+    submit.hidden = working
+    interruptButton.hidden = !working
+    interruptButton.disabled = !!record.pending
+    if (add) add.disabled = starting || !!record.pending || record.files.length >= maxFiles
+    const signature = JSON.stringify([record.files, !!record.pending])
+    if (v.fileSignature !== signature) {
+      v.fileSignature = signature
+      files.replaceChildren()
+      files.hidden = !record.files.length
+      record.files.forEach((item) => {
+        const chip = document.createElement('button')
+        chip.type = 'button'
+        chip.disabled = item.busy || !!record.pending
+        chip.title = 'Remove ' + item.name
+        chip.setAttribute('aria-label', chip.title)
+        chip.innerHTML = `<span>${esc(item.name)}</span>${item.busy ? '…' : icon('x', 13)}`
+        chip.onclick = () => removeFile(record, item)
+        files.append(chip)
+      })
+    }
+    help.classList.toggle('cv-over', over)
+    const reading = contextReading(session.usage)
+    const showUsage =
+      !!reading && !record.files.length && !record.pending && record.text.length <= messageLimit - 500
+    usage.hidden = !showUsage
+    help.hidden = showUsage
+    if (showUsage) {
+      set(usage, reading.label)
+      usage.title = reading.description
+      usage.setAttribute('aria-label', reading.label + ' · ' + reading.description)
+    }
+    set(
+      help,
+      over || record.text.length > messageLimit - 500
+        ? record.text.length + ' / ' + messageLimit
+        : busy
+          ? 'Preparing files…'
+          : record.pending === 'send'
+            ? 'Sending…'
+            : record.files.length
+              ? 'Files go with your message'
+              : working || starting
+                ? 'Draft only'
+                : 'Shift + Enter for a new line',
+    )
+    entry.setAttribute('aria-busy', String(record.pending === 'send' || busy))
+  }
+
+  function confirmAction(v, action) {
+    if (view !== v || v.record.pending) return
+    const previous = v.confirm
+    v.confirm = action
+    v.confirmTurn = action === 'interrupt' ? v.session.turn : undefined
+    v.confirmCount = action === 'discard' ? v.session.staged : undefined
+    update()
+    if (action) v.action.querySelector('[data-cancel]')?.focus()
+    else
+      (previous === 'stop'
+        ? v.end
+        : previous === 'discard'
+          ? v.discardButton
+          : v.action.querySelector('.cv-pause') || v.interruptButton
+      ).focus()
+  }
+  function confirmation(v) {
+    const { action, confirm, record, confirmTurn } = v
+    const end = confirm === 'stop'
+    const remove = confirm === 'discard'
+    const title = end ? 'End session' : remove ? 'Discard unsent files' : 'Interrupt this turn'
+    const note = end
+      ? 'Ends the session and clears its conversation and draft.'
+      : remove
+        ? 'Removes all pending attachments for this session, including those in other tabs. Your draft text and original files stay intact.'
+        : 'The session stays open. Changes already made may remain.'
+    action.innerHTML = `<div class="cv-confirm"><strong>${title}?</strong>
+      <p>${note}</p>
+      <div class="cv-options"><button type="button" data-cancel>Cancel</button>
+        <button type="button" class="cv-danger">${end ? 'End session' : remove ? 'Discard files' : 'Interrupt'}</button></div></div>`
+    action.querySelector('[data-cancel]').onclick = () => confirmAction(v, null)
+    action.querySelector('.cv-danger').onclick = () => {
+      if (view !== v || v.confirm !== confirm) return
+      if (remove) {
+        if (!canDiscard(v) || v.confirmCount !== v.session.staged) return
+        return run(
+          record,
+          confirm,
+          () => discard(record.id),
+          () => {
+            v.confirm = null
+            v.discarded = true
+            record.files = []
+          },
+        )
+      }
+      if (!end && (!activeTurn(v.session) || v.session.turn !== confirmTurn)) return
+      run(
+        record,
+        confirm,
+        () => (end ? stop(record.id) : interrupt(record.id, confirmTurn)),
+        () => {
+          v.confirm = null
+          if (end) clear(record.id)
+        },
+      )
+    }
+  }
+
+  function promptAction(v, prompt) {
+    const { action, record } = v
+    const approval = prompt.type === 'approval'
+    const token = signature(prompt)
+    const options = decisions(prompt)
+    const title = prompt.title || (approval ? 'Permission requested' : 'Question for you')
+    const choices = Array.isArray(prompt.choices) ? prompt.choices.filter((c) => typeof c === 'string') : []
+    const submit = (payload) => {
+      if (
+        view !== v ||
+        v.confirm ||
+        !v.prompt ||
+        signature(v.prompt) !== token ||
+        record.answered.has(prompt.key)
+      )
+        return
+      run(record, 'respond', () => respond(record.id, prompt.key, payload))
+    }
+    action.innerHTML = `<div class="cv-ask ${approval ? 'cv-approval' : 'cv-question'}">
+      <div class="cv-eyeline">${icon(approval ? 'hand' : 'message-circle', 15)}${approval ? 'Permission request' : 'Question'}<span></span>
+        <button type="button" class="cv-pause" title="Interrupt this turn">${icon('circle-pause', 15)} Interrupt</button></div>
+      <strong role="status"></strong>
+      ${prompt.detail ? '<pre tabindex="0"></pre>' : ''}
+      <div class="cv-options"></div>
+    </div>`
+    action.querySelector('.cv-pause').onclick = () => confirmAction(v, 'interrupt')
+    action.querySelector('strong').textContent = approval ? permissionText(title) : title
+    if (prompt.detail)
+      action.querySelector('pre').textContent = approval ? permissionText(prompt.detail) : prompt.detail
+    const buttons = action.querySelector('.cv-options')
+    if (approval) {
+      for (const decision of options) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.textContent =
+          decision === 'allow' ? (prompt.scope === 'turn' ? 'Allow for this turn' : 'Allow once') : 'Decline'
+        button.onclick = (event) => {
+          if (event.detail < 2) submit({ decision })
+        }
+        buttons.append(button)
+      }
+      if (!options.length) buttons.textContent = 'No supported actions available.'
+      return
+    }
+    if (prompt.type !== 'question') {
+      buttons.textContent = 'Unsupported request. Check the session.'
+      return
+    }
+    if (record.question?.key !== prompt.key) record.question = { key: prompt.key, text: '' }
+    const form = document.createElement('form')
+    form.autocomplete = 'off'
+    form.innerHTML =
+      '<textarea rows="1" aria-label="Your answer" placeholder="Your answer…" spellcheck="false"></textarea><div class="cv-options"><button type="button">Decline</button><small></small><button type="submit">Reply</button></div>'
+    form.querySelector('[type=button]').onclick = () => submit({ decision: 'deny' })
+    buttons.after(form)
+    const field = form.querySelector('textarea')
+    field.value = record.question.text
+    field.onkeydown = onEnter
+    field.oninput = () => {
+      if (record.question?.key !== prompt.key) return
+      record.question.text = field.value
+      fit(field)
+      for (const choice of buttons.children)
+        choice.setAttribute('aria-pressed', String(choice.textContent === field.value))
+      form.querySelector('small').textContent =
+        field.value.length > messageLimit ? 'Limit 16,000 characters' : ''
+      form.querySelector('[type=submit]').disabled = !!record.pending || !messageOk(field.value)
+    }
+    form.onsubmit = (event) => {
+      event.preventDefault()
+      if (messageOk(field.value)) submit({ answer: field.value })
+    }
+    for (const choice of choices) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.textContent = choice
+      button.onclick = () => {
+        field.value = choice
+        field.oninput()
+        field.focus()
+      }
+      buttons.append(button)
+    }
+    if (!choices.length) buttons.hidden = true
+    field.oninput()
+  }
+
+  function update(first = false) {
+    if (!view) return
+    const v = view
+    const { record, session, action } = v
+    const prompts = session.prompts ?? []
+    const waiting = prompts.filter((p) => p.key && !record.answered.has(p.key))
+    v.prompt = waiting[0]
+    if (v.confirm === 'interrupt' && (!activeTurn(session) || v.confirmTurn !== session.turn))
+      v.confirm = null
+    if (
+      v.confirm === 'discard' &&
+      !record.pending &&
+      (!canDiscard(v) || v.confirmCount !== session.staged || v.prompt)
+    )
+      v.confirm = null
+    const slot = v.confirm || (v.prompt && signature(v.prompt))
+    const restoreFocus =
+      v.slot !== slot && (action.contains(document.activeElement) || v.entry.contains(document.activeElement))
+    if (v.slot !== slot) {
+      v.slot = slot
+      action.replaceChildren()
+      action.hidden = !slot
+      if (v.confirm) confirmation(v)
+      else if (v.prompt) promptAction(v, v.prompt)
+      action.scrollTop = 0
+    }
+    action.hidden = !slot
+    v.entry.hidden = !!slot
+    set(v.skip, slot ? 'Skip to request' : 'Skip to message')
+    v.end.disabled = !!record.pending
+    if (slot) {
+      root.classList.remove('cv-drag')
+      const counter = action.querySelector('.cv-eyeline span')
+      if (counter) set(counter, waiting.length > 1 ? '1 of ' + waiting.length : '')
+      const pause = action.querySelector('.cv-pause')
+      if (pause) pause.hidden = !activeTurn(session)
+      // Keep the keyboard at this request as buttons are briefly disabled.
+      if (record.pending && action.contains(document.activeElement)) action.focus({ preventScroll: true })
+      for (const el of action.querySelectorAll('button,textarea')) el.disabled = !!record.pending
+      const reply = action.querySelector('textarea')
+      if (reply) action.querySelector('[type=submit]').disabled = !!record.pending || !messageOk(reply.value)
+    } else compose(v)
+    const stopped = session.state === 'error' && !session.messages?.some((item) => item.type === 'error')
+    const issueText =
+      record.error || (stopped && (session.error || 'This turn stopped. Send another message to continue.'))
+    v.problem.hidden = !issueText
+    v.problem.querySelector('button').hidden = !record.error
+    set(v.problem.firstElementChild, issueText || '')
+    const working =
+      session.state === 'working' ||
+      session.state === 'starting' ||
+      (session.state === 'waiting' && !v.prompt)
+    v.empty.hidden = !!session.messages?.length || working || !!slot || session.state === 'error'
+    v.busy.hidden = !working || !!v.prompt
+    set(
+      v.busy.lastElementChild,
+      session.state === 'starting'
+        ? 'Connecting…'
+        : session.state === 'waiting'
+          ? 'Awaiting the provider…'
+          : 'Working…',
+    )
+    v.log(session.messages ?? [], working, first)
+    if (restoreFocus) focusEntry(v)
+  }
+
+  function focusEntry(v) {
+    if (v.action.hidden) v.field.focus({ preventScroll: true })
+    else v.action.focus({ preventScroll: true })
+  }
+
+  function mount(session, record) {
+    const v = { session, record }
+    view = v
+    root.innerHTML = layout(canAttach, newConversation, switchConversation, profile)
+    root.hidden = false
+    const get = (selector) => root.querySelector(selector)
+    const button = (key) => get('[data-chat="' + key + '"]')
+    Object.assign(v, {
+      name: get('.cv-who strong'),
+      provider: get('.cv-provider'),
+      model: get('.cv-model'),
+      state: get('.cv-state'),
+      folder: get('.cv-context small span'),
+      context: get('.cv-context'),
+      profile: button('profile'),
+      empty: get('.cv-empty'),
+      busy: get('.cv-busy'),
+      problem: get('.cv-problem'),
+      action: get('.cv-action'),
+      skip: get('.cv-skip'),
+      entry: get('.cv-entry'),
+      field: get('.cv-entry textarea'),
+      help: get('.cv-help'),
+      usage: get('.cv-usage'),
+      files: get('.cv-files'),
+      submit: button('send'),
+      add: button('attach'),
+      end: button('end'),
+      interruptButton: button('interrupt'),
+      discardButton: button('discard'),
+      staged: get('.cv-staged'),
+    })
+    v.log = streamLog(
+      get('.cv-log'),
+      get('.cv-feed'),
+      get('.cv-jump'),
+      (text) => issue(record, text),
+      handoff ? (text) => run(record, 'forward', () => handoff(record.id, text)) : null,
+    )
+    button('back').onclick = () => closePanel(v)
+    v.skip.onclick = () => focusEntry(v)
+    if (newConversation) button('new').onclick = () => navigate(v, newConversation)
+    if (switchConversation) button('switch').onclick = () => navigate(v, switchConversation)
+    if (profile) v.profile.onclick = () => navigate(v, profile)
+    button('clear-error').onclick = () => issue(record, '')
+    v.end.onclick = () => confirmAction(v, 'stop')
+    v.interruptButton.onclick = () => confirmAction(v, 'interrupt')
+    v.discardButton.onclick = () => {
+      if (canDiscard(v)) confirmAction(v, 'discard')
+    }
+    v.field.value = record.text
+    fit(v.field)
+    v.field.oninput = () => {
+      record.text = v.field.value
+      fit(v.field)
+      compose(v)
+    }
+    v.field.onkeydown = onEnter
+    v.entry.onsubmit = (event) => {
+      event.preventDefault()
+      if (view !== v || v.entry.hidden || v.submit.disabled || !ready(v.session)) return
+      const text = record.text
+      const turn = v.session.turn
+      run(
+        record,
+        'send',
+        () =>
+          send(
+            record.id,
+            text,
+            record.files.map((f) => f.id),
+            turn,
+          ),
+        () => {
+          record.files = []
+          record.text = ''
+          if (current(record)) {
+            view.field.value = ''
+            fit(view.field)
+            view.field.focus({ preventScroll: true })
+          }
+        },
+      )
+    }
+    if (v.add) {
+      const picker = get('.cv-entry input')
+      v.add.onclick = () => picker.click()
+      picker.onchange = () => {
+        if (view === v && !v.entry.hidden) stage(record, picker.files)
+        picker.value = ''
+      }
+    }
+  }
+
+  function show(session) {
+    if (!session?.id) return hide()
+    if (session.state === 'closed') {
+      if (view?.session.id === session.id && view.closed) return
+      clear(session.id)
+      view = { session: { id: session.id }, closed: true }
+      root.hidden = false
+      const reason = session.reason || session.error
+      root.innerHTML =
+        '<div class="cv-empty">' +
+        icon('leaf', 24) +
+        '<strong>Session ended</strong>' +
+        (reason ? '<span role="alert">' + esc(reason) + '</span>' : '') +
+        '<button type="button">Back to office</button></div>'
+      root.querySelector('button').onclick = () => closePanel(view)
+      return
+    }
+    const record = use(session)
+    const first = !current(record)
+    if (first) mount(session, record)
+    view.session = session
+    view.discarded = false
+    root.dataset.provider = session.provider
+    root.dataset.phase = session.state
+    set(view.name, session.name || 'Agent')
+    if (view.profile)
+      view.profile.setAttribute('aria-label', 'View worker details for ' + view.name.textContent)
+    set(view.provider, providers[session.provider] || 'Agent')
+    set(view.model, session.model || '')
+    view.model.title = session.model || ''
+    const label = [session.topic, session.folderLabel].filter(Boolean).join(' · ')
+    set(view.folder, label)
+    view.folder.title = label
+    view.folder.parentElement.hidden = !label
+    view.context.hidden = !label && !switchConversation
+    set(view.state, states[session.state] || 'Connecting')
+    update(first)
+  }
+
+  async function navigate(v, callback) {
+    if (view !== v) return
+    try {
+      await callback(v.record.id)
+    } catch (error) {
+      if (view === v) issue(v.record, failure(error, 'Could not open that conversation.'))
+    }
+  }
+
+  async function closePanel(v) {
+    if (!v || view !== v) return
+    try {
+      await dismiss()
+      if (view === v) hide()
+    } catch (error) {
+      if (v.record) issue(v.record, failure(error, 'Could not close this conversation.'))
+    }
+  }
+
+  root.addEventListener('click', (event) => event.stopPropagation())
+  root.addEventListener('keydown', (event) => {
+    if (!view) return
+    event.stopPropagation()
+    if (event.isComposing || event.defaultPrevented) return
+    if (event.repeat && event.key === 'Enter' && event.target.closest('button')) {
+      event.preventDefault()
+      return
+    }
+    if (
+      newConversation &&
+      view?.record &&
+      (event.ctrlKey || event.metaKey) &&
+      event.shiftKey &&
+      !event.altKey &&
+      event.key.toLowerCase() === 'o'
+    ) {
+      event.preventDefault()
+      if (!event.repeat) navigate(view, newConversation)
+      return
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      if (view?.confirm) confirmAction(view, null)
+      else closePanel(view)
+    }
+  })
+  for (const name of ['dragenter', 'dragover', 'drop'])
+    root.addEventListener(name, (event) => {
+      if (!view || !event.dataTransfer?.types?.includes('Files')) return
+      event.preventDefault()
+      if (!canAttach || !view?.entry || view.entry.hidden || view.session.state === 'starting') return
+      if (name === 'drop') {
+        root.classList.remove('cv-drag')
+        stage(view.record, event.dataTransfer.files)
+      } else root.classList.add('cv-drag')
+    })
+  root.addEventListener('dragleave', (event) => {
+    if (!root.contains(event.relatedTarget)) root.classList.remove('cv-drag')
+  })
+  root.addEventListener('paste', (event) => {
+    if (
+      event.clipboardData?.files?.length &&
+      canAttach &&
+      view?.entry &&
+      !view.entry.hidden &&
+      view.session.state !== 'starting'
+    ) {
+      event.preventDefault()
+      stage(view.record, event.clipboardData.files)
+    }
+  })
+  return { show, hide, clear }
+}

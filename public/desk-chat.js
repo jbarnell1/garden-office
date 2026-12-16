@@ -1,0 +1,314 @@
+import { request } from './api.js'
+import { conversationPanel } from './conversation.js'
+import { conversationChooser, providerName } from './desk-choice.js'
+import { esc } from './studio-ui.js'
+
+const errors = {
+  changed: 'This conversation or folder changed. Review the current desk before trying again.',
+  busy: 'This worker or desk is already busy. Check its current status.',
+  resumeFailed:
+    'Could not reopen this thread. Check its provider history, account and folder access. No new chat was started.',
+  missing: 'This provider is unavailable. Verify the installation and review the folder again.',
+  expired: 'This preview expired. Go back to review it again.',
+  unavailable: 'The provider did not confirm the request. Check the account and session before retrying.',
+  invalid: 'Check the desk name, model, message or attachment.',
+  offline: 'Lost contact with this project. No message will be retried.',
+}
+export async function conversationRequest(body, signal) {
+  const route = body.action === 'attach' ? 'attachment' : 'conversations'
+  let result
+  try {
+    const response = await request('api/' + route, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Garden': route },
+      cache: 'no-store',
+      signal,
+      body: JSON.stringify(body),
+    })
+    if (response.ok) result = await response.json()
+    else if (response.status === 400 || response.status === 413) result = { status: 'invalid' }
+  } catch {}
+  if (!result || !['ok', 'preview'].includes(result.status))
+    throw Error(errors[result?.status] || errors.offline)
+  return result
+}
+
+export function applyPresence(history, rows, trees) {
+  const events = [...history]
+  for (const r of rows) {
+    const tree = trees.find((t) => !t.missing && (r.tree === null ? t.current : t.id === r.tree))
+    if (!tree && (r.tree !== null || trees.length)) continue
+    const prior = history.findLast((e) => !e.agent && e.session === r.session)
+    if (r.state === 'closed' && !prior) continue
+    const type = {
+      starting: 'start',
+      working: 'working',
+      error: 'error',
+      idle: 'idle',
+      waiting: 'waiting',
+      closed: 'end',
+    }[r.state]
+    if (!type) continue
+    if (prior && r.state === 'working' && prior.at > r.at && !['waiting', 'end', 'idle'].includes(prior.type))
+      continue
+    events.push({
+      id: r.id,
+      session: r.session,
+      at: Math.max(r.at, prior?.at ?? 0),
+      host: r.provider,
+      type,
+      ...(r.model && { model: r.model }),
+      ...(r.attention && { request: r.attention === 'approval' ? 'permission' : 'question' }),
+      ...(tree && {
+        worktree: tree.id,
+        worktreeLabel: tree.label,
+        linked: !tree.current,
+        ...(tree.ticket && { ticket: tree.ticket }),
+      }),
+    })
+  }
+  return events.sort((a, b) => a.at - b.at)
+}
+function base64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result.split(',')[1])
+    reader.onerror = () => reject(Error('Could not read the selected file.'))
+    reader.readAsDataURL(file)
+  })
+}
+
+export function deskChat({ root, modal, sheet, context, changed, focus, done, background, profile }) {
+  let rows = [],
+    selected,
+    detail,
+    revision,
+    controller,
+    timer,
+    enabled = false,
+    paused = false,
+    ended = ''
+  const lookup = (id) => rows.find((r) => r.id === id)
+  const person = (session) => rows.find((r) => r.session === session && r.state !== 'closed')
+  const ctx = () => {
+    const current = context()
+    return {
+      ...current,
+      folderLabel: (tree) =>
+        tree === null
+          ? current.folder
+          : (current.trees.find((t) => t.id === tree)?.label ?? 'Unavailable folder'),
+    }
+  }
+  const call = async (body, signal) => {
+    if (!ctx().available) throw Error(errors.offline)
+    return conversationRequest(body, signal)
+  }
+  const visit = (id) => {
+    if (lookup(id)?.state === 'closed') return
+    focus(id)
+    refresh()
+  }
+  const chooser = conversationChooser({ sheet, modal, context: ctx, call, visit, background, opened: visit })
+  function hide() {
+    if (!selected) return
+    detail = selected = undefined
+    panel.hide()
+    refresh()
+  }
+  function select(session) {
+    const row = person(session)
+    if (!row || !enabled) return hide()
+    if (row.id !== selected) {
+      selected = row.id
+      detail = undefined
+      panel.hide()
+      refresh()
+    }
+    if (detail?.id === row.id) panel.show({ ...detail, folderLabel: ctx().folderLabel(row.tree) })
+  }
+  function requireRow(id) {
+    const row = lookup(id)
+    if (!enabled || paused || !row || row.state === 'closed') throw Error(errors.offline)
+    return row
+  }
+  async function perform(body) {
+    requireRow(body.id)
+    if (['send', 'interrupt'].includes(body.action) && !body.turn) throw Error(errors.changed)
+    try {
+      return await call(body)
+    } finally {
+      refresh()
+    }
+  }
+  async function send(id, text, attachments = [], turn) {
+    await perform({ action: 'send', id, text, attachments, turn })
+  }
+  function handoff(source, text) {
+    const targets = rows.filter((r) => r.id !== source && ['idle', 'error'].includes(r.state))
+    const from = lookup(source)
+    if (!from) return
+    const contents = 'From ' + from.name + ':\n' + text
+    sheet(
+      'Forward a reply',
+      `<div id="chat-forward" class="chat-setup">${
+        targets.length
+          ? `<label>Recipient<select>${targets.map((r, i) => `<option value="${i}">${esc(r.name)}${r.topic ? ' · ' + esc(r.topic) : ''} · Desk ${r.seat} · ${providerName(r.provider)} · ${esc(ctx().folderLabel(r.tree))}</option>`).join('')}</select></label>
+     <label>Review message<textarea maxlength="16000" rows="7"></textarea></label><small>The recipient will receive this text as a new message. Review it for private details before sharing.</small>
+     <small role="status"></small><button class="primary">Send to desk</button>`
+          : 'Open another conversation and wait for that worker to be ready before forwarding.'
+      }</div>`,
+    )
+    if (!targets.length) return
+    const form = modal.querySelector('#chat-forward')
+    const line = form.querySelector('textarea'),
+      button = form.querySelector('button'),
+      target = form.querySelector('select'),
+      note = form.querySelector('[role=status]')
+    line.value = contents
+    button.onclick = async () => {
+      const dest = targets[+target.value]
+      if (!line.value.trim() || line.value.length > 16000) {
+        note.textContent = 'Use 1 to 16,000 characters.'
+        return
+      }
+      button.disabled = target.disabled = line.disabled = true
+      try {
+        await perform({ action: 'send', id: dest.id, text: line.value, turn: dest.turn })
+        if (form.isConnected && modal.open) {
+          modal.close()
+          visit(dest.id)
+        }
+      } catch (e) {
+        note.textContent = e.message
+        button.disabled = target.disabled = line.disabled = false
+      }
+    }
+  }
+  const panel = conversationPanel({
+    root,
+    send,
+    profile,
+    newConversation: (id) => chooser.launch({ from: lookup(id) }),
+    switchConversation: (id) => chooser.list(lookup(id)),
+    interrupt: (id, turn) => perform({ action: 'interrupt', id, turn }),
+    respond: (id, key, answer) => perform({ action: 'respond', id, key, ...answer }),
+    async attach(id, file) {
+      requireRow(id)
+      return (await call({ action: 'attach', id, name: file.name, data: await base64(file) })).file
+    },
+    detach: (id, file) => call({ action: 'detach', id, file }),
+    discard: (id) => perform({ action: 'discard', id }),
+    async stop(id) {
+      await call({ action: 'close', id })
+      panel.clear(id)
+      if (selected === id) {
+        hide()
+        done()
+      }
+      refresh()
+    },
+    handoff,
+    dismiss: () => {
+      hide()
+      done()
+    },
+  })
+  function refresh() {
+    clearTimeout(timer)
+    controller?.abort()
+    if (enabled) timer = setTimeout(() => watch(true), 0)
+  }
+  async function watch(immediate) {
+    if (!enabled) return
+    const job = new AbortController()
+    controller = job
+    const id = selected
+    let delay = 140
+    try {
+      const response = await call(
+        { action: 'status', ...(id && { id }), ...(!immediate && !paused && { revision }) },
+        job.signal,
+      )
+      if (job.signal.aborted || !enabled) return
+      const old = rows
+      revision = response.revision
+      rows = response.rows
+      for (const r of old) {
+        const now = lookup(r.id)
+        if (!now || now.state === 'closed') panel.clear(r.id)
+        if (r.state !== 'closed' && now?.state === 'closed' && now.reason) ended = r.name + ' · ' + now.reason
+      }
+      if (id && id === selected) {
+        detail = response.view
+        if (detail) panel.show({ ...detail, folderLabel: ctx().folderLabel(detail.tree) })
+        else hide()
+      }
+      const needsUpdate = paused || JSON.stringify(old) !== JSON.stringify(rows)
+      paused = false
+      if (needsUpdate) changed()
+      if (!rows.some((r) => r.state !== 'closed')) delay = 3200
+    } catch {
+      if (job.signal.aborted) return
+      if (!paused) {
+        paused = true
+        panel.hide()
+        detail = undefined
+        changed()
+      }
+      delay = 2300
+    } finally {
+      if (enabled && !job.signal.aborted) timer = setTimeout(() => watch(false), delay)
+    }
+  }
+  function enable(value) {
+    if (value === enabled) return
+    enabled = value
+    if (!value) {
+      controller?.abort()
+      clearTimeout(timer)
+      panel.clear()
+      detail = selected = revision = undefined
+      rows = []
+      ended = ''
+      paused = false
+    } else refresh()
+  }
+  return {
+    enable,
+    select,
+    hide,
+    lookup,
+    person,
+    get ended() {
+      return ended
+    },
+    acknowledge() {
+      ended = ''
+    },
+    get paused() {
+      return paused
+    },
+    get open() {
+      return !!selected
+    },
+    get count() {
+      return rows.filter((r) => r.state !== 'closed').length
+    },
+    launch: chooser.launch,
+    list: chooser.list,
+    merge: (history, trees) => applyPresence(history, rows, trees),
+    mark(people) {
+      for (const p of people) {
+        const row = person(p.id)
+        if (!row) continue
+        p.name = row.name
+        p.invited = true
+        p.invitedDesk = row.seat
+        p.type =
+          { idle: 'idle', waiting: 'waiting', error: 'error' }[row.state] ??
+          (p.type === 'stale' ? 'working' : p.type)
+      }
+    },
+  }
+}

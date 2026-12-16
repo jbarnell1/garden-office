@@ -39,7 +39,7 @@ Pause the pointer on a piece to discover what it does, or tap it directly. Dragg
 
 - Tap the [turntable](LISTEN.md) on the back cabinet or press **R**. Use its power button and choose a sleeve. You can browse the artwork in silence.
 - Hover over a computer or the front of a desk to find its owner, even when they’re across the room. Click to visit. On a phone, tap once for a preview and again to visit. Someone typing may look up to greet you. A hand resting under the chin is a thinking pause. Look for the raised hand and amber light when the host needs you.
-- The framed landscape opens the weather and light controls. Select the lift to travel between floors. In Local sessions, select an empty desk to [invite someone](INVITE.md).
+- The framed landscape opens the weather and light controls. Select the lift to travel between floors. In Local sessions, select an empty desk to [start a conversation](CONVERSATIONS.md) or [invite a Claude background worker](INVITE.md).
 - Open the planning board on either floor or press **P**. It links to **Layout** and can show how many commits each tracked checkout is behind. Counts use the remote-tracking refs already on disk. The fetch age belongs to the checkout and may reflect a different branch. Garden Office does not contact the remote or show commit text.
 - With invitations enabled, select an invited lead at the board and review the check-in before sending it. To answer a question addressed to the [owner’s seat](STATUS.md), visit the requesting desk during standup and reply in Desk notes. The reply stays on the local board.
 - Select the round table to start a standup. In [Morning return](https://jbarnell1.github.io/garden-office/#morning), a blue envelope on the table invites you to catch up. It clears when the standup ends. Hover over the table to see how many updates are waiting.
@@ -76,6 +76,7 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 
 | Key | Result |
 | --- | --- |
+| **Ctrl+Shift+O** or **⌘⇧O** | Start another conversation in this folder on desktop. In a browser that reserves this shortcut, use **New conversation** or **+**. |
 | **N** | Visit the next waiting person, even upstairs. With no current requests the room stays still. |
 | **J** and **K** | Visit the next or previous occupied desk in floor order. During a standup or replay, step one caption forward or back and pause. |
 | **P** | Open the planning board. During a standup or replay, pause or resume automatic playback. Reduced motion keeps captions manual. |
@@ -148,6 +149,12 @@ For a winter sunset, choose **Cascadia → Partly cloudy → Sunset → Winter**
 ![The Canopy studio above Cascadia’s winter garden at sunset](screenshots/winter.webp)
 
 The passing cloud, indoor shadows and window light share the same timing. The renderer approximates atmospheric scattering by sampling toward the sun and tracing light through the window openings. The 8 AM to 5 PM clock reaches golden hour around 4:20 PM. Disable ambient motion to freeze the weather.
+
+## Talk to your agents
+
+[Try a scripted desk conversation](https://jbarnell1.github.io/garden-office/#conversation) with Maya. Decline or allow the proposed calendar fix, ask “show the diff” and try “start over”.
+
+For your own work open a project, choose **New conversation**, review Claude Code or Codex and confirm the folder. The **+** beside the worker’s name opens another independent conversation in that folder. You can switch agents without stopping the first turn. Search by person, task, folder or provider in **Conversations**. The [conversation guide](CONVERSATIONS.md) covers attachments, permission requests, private links, interruption, forwarding and limits.
 
 ## Watch your own project
 
@@ -293,7 +300,7 @@ Garden Office checks the local feed about every 2.4 seconds while visible. **His
 
 **Compatibility.** The hook adapters are experimental. The test suite invokes the generated commands with synthetic payloads. It does not sign in to your hosts. Client versions, trust settings and managed policies affect which events arrive. A waiting signal can be stale. Check the original app before acting. The local ID is a fingerprint, not a host resume command.
 
-The default view observes. [Allow invitations](INVITE.md) to start Claude Code at an empty desk and send a reviewed message to a session the office started. For other sessions use the original app. All approvals stay with the host. GitHub and Teams rooms can reflect recognized tool categories. This release includes no independent service login, coworker presence or remote access.
+Observation is the default. [New conversation](CONVERSATIONS.md) lets you respond to provider requests inside the office. [Background invitations](INVITE.md) offer a separate Claude Code workflow. For background or externally started sessions, use the original host for approvals. GitHub and Teams rooms can reflect recognized tool categories. There is no shared coworker presence or remote access.
 
 ## How the planner chooses a team
 

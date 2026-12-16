@@ -20,12 +20,13 @@ import { readOfficeCounts } from './campus.mjs'
 import { claudeCampus } from './claude.mjs'
 import { startupChoices } from './startup.mjs'
 import { readerMenu } from './reader.mjs'
+import { signIn } from './codex-login.mjs'
 import { placement, minimum, watchDisplay } from './placement.mjs'
 import { companionController } from './companion.mjs'
 import { sprout } from './sprout.mjs'
 import { chooseNode, finderEnvironment, loginItem, windowsEnvironment } from './finder.mjs'
 import { projectOptions } from '../lib/launch.mjs'
-import { glassEnabled, launchPolicy, returnToChat } from './policy.mjs'
+import { confirmLeaving, glassEnabled, launchPolicy, returnToChat } from './policy.mjs'
 
 app.setName('Garden Office')
 app.commandLine.appendSwitch('disable-background-networking')
@@ -43,6 +44,7 @@ let configureReader
 let companion
 let exampleRoot
 let active
+let signing
 let choosing = false
 let returning = false
 let quitting = false
@@ -103,7 +105,9 @@ ipcMain.handle(
 )
 ipcMain.handle('garden:campus', (event) => (trusted(event) ? projects.campus() : []))
 const liveStudio = (event, page) => !quitting && trusted(event) && !!page && active.studio === page
+ipcMain.handle('garden:codex-sign-in', (event, page) => (liveStudio(event, page) ? signInCodex() : false))
 function leaveStudio() {
+  signing?.abort()
   active.studio = undefined
   clearInterval(active.pulse)
   claude.clear()
@@ -249,6 +253,9 @@ function closeServer(server) {
 }
 
 async function openProject(options, folder, startWatch = false) {
+  const source = active
+  const confirmed = active?.activeConversations() ?? 0
+  if (confirmed && !confirmLeaving(active, dialog, true)) return false
   if (!folder && options.projectPath) folder = await identifyFolder(options.projectPath)
   const server = await startServer({
     ...options,
@@ -257,7 +264,10 @@ async function openProject(options, folder, startWatch = false) {
     native: true,
     port: 0,
   })
-  if (quitting) return closeServer(server)
+  if (quitting || source !== active) {
+    closeServer(server)
+    return false
+  }
   let win
   try {
     const glass = isMac ? await server.readGlass() : false
@@ -282,8 +292,9 @@ async function openProject(options, folder, startWatch = false) {
         devTools: false,
       },
     })
-    win.once('close', () => {
+    win.on('close', (event) => {
       if (active?.win === win) {
+        if (!quitting && !confirmLeaving(active, dialog)) return event.preventDefault()
         leaveStudio()
         companion.close()
       }
@@ -339,7 +350,16 @@ async function openProject(options, folder, startWatch = false) {
       if (active?.win === win) ready()
     })
     await win.loadURL(server.url)
-    if (quitting || win.isDestroyed()) return
+    if (quitting || source !== active || win.isDestroyed()) {
+      if (!win.isDestroyed()) win.destroy()
+      return false
+    }
+    // The original project remains interactive during loading. Do not drop
+    // a newly started conversation without confirmation.
+    if (active?.activeConversations() > confirmed && !confirmLeaving(active, dialog, true)) {
+      win.destroy()
+      return false
+    }
     const previous = active?.win
     if (previous) leaveStudio()
     if (folder) projects.visit(folder)
@@ -351,7 +371,10 @@ async function openProject(options, folder, startWatch = false) {
       resolveChat: server.resolveChat,
       saveGlass: server.saveGlass,
       loadedCheckouts: server.loadedCheckouts,
+      activeConversations: server.activeConversations,
+      codexBinary: options.codex?.binary,
     }
+    Menu.getApplicationMenu().getMenuItemById('codexSignIn').enabled = !!folder
     const item = Menu.getApplicationMenu().getMenuItemById('reader')
     item.enabled = !!folder
     const reopen = Menu.getApplicationMenu().getMenuItemById('reopen')
@@ -366,10 +389,32 @@ async function openProject(options, folder, startWatch = false) {
     ready()
     win.show()
     previous?.destroy()
+    return true
   } catch (error) {
     if (!win) closeServer(server)
     else if (!win.isDestroyed()) win.destroy()
     throw error
+  }
+}
+
+async function signInCodex() {
+  if (signing || choosing || returning || quitting || !active?.folder) return false
+  const source = active
+  const job = new AbortController()
+  signing = job
+  const item = Menu.getApplicationMenu().getMenuItemById('codexSignIn')
+  item.label = 'Cancel Codex sign-in'
+  const task = signIn({ source, dialog, open: (url) => shell.openExternal(url), signal: job.signal })
+  pendingClose.add(task)
+  try {
+    return await task
+  } catch {
+    if (!job.signal.aborted) dialog.showErrorBox('Garden Office', 'Could not start Codex sign-in.')
+    return false
+  } finally {
+    pendingClose.delete(task)
+    signing = undefined
+    item.label = 'Sign in to Codex…'
   }
 }
 
@@ -460,8 +505,7 @@ async function chooseProject(key, fromClaude) {
     }
     if (!folder || quitting || !active) return false
     // A new project never inherits the previous host reader, limits or storage.
-    await openProject({}, folder, !!fromClaude)
-    return true
+    return await openProject({}, folder, !!fromClaude)
   } catch {
     if (!quitting)
       dialog.showErrorBox('Garden Office', 'Could not open this project. Choose a readable local folder.')
@@ -472,8 +516,10 @@ async function chooseProject(key, fromClaude) {
 }
 
 app.on('window-all-closed', () => app.quit())
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
+  if (!quitting && !confirmLeaving(active, dialog)) return event.preventDefault()
   quitting = true
+  signing?.abort()
 })
 app.once('will-quit', (event) => {
   if (!pendingClose.size) return
@@ -509,6 +555,12 @@ const menuTemplate = (tools) => [
           ]
         : []),
       ...(isMac || isWindows ? [{ id: 'node', label: 'Node for hooks…', click: nodeForHooks }] : []),
+      {
+        id: 'codexSignIn',
+        label: 'Sign in to Codex…',
+        enabled: false,
+        click: () => (signing ? signing.abort() : signInCodex()),
+      },
       {
         id: 'reader',
         label: 'Codex reader…',

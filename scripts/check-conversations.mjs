@@ -1,0 +1,268 @@
+// Full local app and real HTTP routes, with in-memory providers only.
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { mkdtemp, mkdir, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import { chromium } from 'playwright'
+import { startServer } from '../server.mjs'
+
+const { values } = parseArgs({ options: { channel: { type: 'string' }, shots: { type: 'string' } } })
+const root = await mkdtemp(join(await realpath(tmpdir()), 'office-chat-'))
+const previous = process.env.GARDEN_OFFICE_HOME
+let browser
+async function exercise(touch) {
+  const label = touch ? 'Phone' : 'Laptop'
+  const path = join(root, label)
+  await mkdir(path)
+  const hosts = []
+  const conversationAdapters = {
+    find: async (provider) => ({ file: 'synthetic-' + provider, stamp: 'fixture' }),
+    async open(provider, { cwd, resumeId, emit }) {
+      const host = { provider, cwd, id: resumeId || randomUUID(), messages: [], decisions: [], emit }
+      hosts.push(host)
+      emit({ type: 'ready', hostId: host.id, model: provider === 'codex' ? 'gpt-5' : 'claude-sonnet-4' })
+      return {
+        async send(text) {
+          host.messages.push(text)
+          if (text.startsWith('Hold')) return
+          if (text.startsWith('Check')) {
+            emit({ type: 'tool', text: 'Checking a sample…' })
+            emit({
+              type: 'approval',
+              key: 1,
+              title: 'Write report?',
+              detail: 'sample.txt',
+              options: ['allow', 'deny'],
+            })
+          } else {
+            emit({ type: 'text', text: 'A sample ' })
+            emit({ type: 'text', text: 'reply.' })
+            emit({ type: 'done' })
+          }
+        },
+        async interrupt() {
+          host.interrupted = true
+          emit({ type: 'done' })
+        },
+        async respond(key, value) {
+          host.decisions.push([key, value])
+          if (key === 1)
+            emit({
+              type: 'approval',
+              key: 2,
+              title: 'Read file?',
+              detail: 'notes.txt',
+              options: ['allow', 'deny'],
+            })
+          if (key === 2) emit({ type: 'question', key: 3, title: 'Which coast?' })
+          if (key === 3) {
+            emit({ type: 'text', text: 'The coast is clear.' })
+            emit({ type: 'done' })
+          }
+        },
+        async close() {
+          host.closed = true
+        },
+      }
+    },
+  }
+  const app = await startServer({ projectPath: path, conversationAdapters })
+  const p = await browser.newPage({
+    viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 800 },
+    hasTouch: touch,
+    reducedMotion: touch ? 'reduce' : 'no-preference',
+    serviceWorkers: 'block',
+  })
+  const issues = []
+  p.on('pageerror', (e) => issues.push(e.stack))
+  p.setDefaultTimeout(13000)
+  const shot = async (name) => {
+    if (values.shots) await p.screenshot({ path: join(values.shots, label + '-' + name + '.png') })
+  }
+  const click = (s) => (touch ? p.tap(s) : p.click(s))
+  const wait = (s) => p.waitForSelector(s)
+  const entry = '#conversation .cv-entry textarea'
+  const worker = (name) => wait('#conversation .cv-who strong:text-is("' + name + '")')
+  const connect = async () => {
+    await click('[data-preview]')
+    await wait('[data-trust]')
+    assert.equal(await p.isDisabled('[data-open]'), true)
+    await click('[data-trust]')
+    await click('[data-open]')
+  }
+  const send = async (text) => {
+    await p.fill(entry, text)
+    await click('[data-chat=send]')
+  }
+  try {
+    let drop = false
+    await p.route('**/*', async (route) => {
+      const req = route.request()
+      if (!req.url().startsWith(app.url)) return route.abort()
+      if (drop && req.url() === app.url + 'api/conversations' && req.postDataJSON().action === 'status') {
+        drop = false
+        return route.fulfill({ status: 503 })
+      }
+      return route.continue()
+    })
+    await p.goto(app.url)
+    await click('[data-act=invite]')
+    await click('label[data-provider=codex]')
+    await p.fill('.chat-launch [name=nickname]', 'Finch')
+    await click('.chat-launch summary')
+    await p.fill('.chat-launch [name=topic]', 'The coast')
+    await click('.chat-launch [name=remember]')
+    await shot('new')
+    await connect()
+    await worker('Finch')
+    await p.setInputFiles('#conversation input[type=file]', {
+      name: 'shore.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('daybreak'),
+    })
+    await send('Check this file')
+    await wait('.cv-action button:text-is("Decline")')
+    await shot('permission')
+    await click('.cv-action button:text-is("Decline")')
+    await wait('.cv-action:has-text("Read file?")')
+    await click('.cv-action button:text-is("Allow once")')
+    await p.fill('[aria-label="Your answer"]', 'West')
+    await click('.cv-action button:text-is("Reply")')
+    await wait('.cv-feed:has-text("coast is clear")')
+    assert.match(hosts[0].messages[0], /daybreak/)
+    assert.deepEqual(hosts[0].decisions, [
+      [1, { decision: 'deny' }],
+      [2, { decision: 'allow' }],
+      [3, { answer: 'West' }],
+    ])
+    await send('Hold this turn')
+    await wait('[data-chat=interrupt]')
+    await p.fill(entry, 'A private draft')
+    await click('[data-chat=new]')
+    await wait('.chat-launch')
+    assert.equal(await p.isChecked('input[name=provider][value=codex]'), true)
+    await click('label[data-provider=claude]')
+    await p.fill('.chat-launch [name=nickname]', 'Clover')
+    await connect()
+    await worker('Clover')
+    assert.equal(await p.inputValue(entry), '')
+    assert.equal(hosts[0].cwd, hosts[1].cwd)
+    assert.notEqual(hosts[0].id, hosts[1].id)
+    assert.equal(hosts[0].closed, undefined)
+    assert.deepEqual(hosts[1].messages, [])
+    await send('Hello')
+    await wait('.cv-feed:has-text("A sample reply.")')
+    await shot('ready')
+    await click('[data-chat=switch]')
+    await click('#chat-list [data-row]:has-text("Finch")')
+    await worker('Finch')
+    assert.equal(await p.inputValue(entry), 'A private draft')
+    await click('[data-chat=interrupt]')
+    await click('.cv-danger')
+    await wait('#conversation .cv-state:has-text("Ready")')
+    assert.ok(hosts[0].interrupted)
+    await shot('draft')
+    drop = true
+    const failed = p.waitForResponse((r) => r.status() === 503)
+    hosts[0].emit({ type: 'note', text: 'Before reconnect' })
+    await failed
+    hosts[0].emit({ type: 'note', text: 'After reconnect' })
+    await wait('.cv-feed:has-text("After reconnect")')
+    assert.equal(await p.inputValue(entry), 'A private draft')
+    assert.equal(hosts[0].messages.length, 2)
+    await click('.cv-feed button:text-is("Forward")')
+    await wait('#chat-forward textarea')
+    assert.match(await p.inputValue('#chat-forward textarea'), /coast is clear/)
+    assert.equal(hosts[1].messages.length, 1)
+    await p.fill('#chat-forward textarea', 'Reviewed sample')
+    await click('#chat-forward button')
+    await worker('Clover')
+    assert.deepEqual(hosts[1].messages, ['Hello', 'Reviewed sample'])
+    await click('[data-chat=switch]')
+    await click('#chat-list [data-row]:has-text("Finch")')
+    await worker('Finch')
+    assert.equal(await p.inputValue(entry), 'A private draft')
+    await click('[data-chat=end]')
+    await click('.cv-danger')
+    await click('[data-act=conversations]')
+    await p.fill('#chat-list input[type=search]', 'The coast')
+    assert.equal(await p.locator('#chat-list [data-row]').count(), 1)
+    await click('#chat-list [data-row]:has-text("Finch")')
+    await connect()
+    await worker('Finch')
+    assert.equal(hosts[2].id, hosts[0].id)
+    assert.equal(hosts[0].closed, true)
+    assert.equal(hosts.filter((h) => !h.closed).length, 2)
+    if (!touch) {
+      for (const name of ['Ollie', 'June', 'Iris']) {
+        await click('[data-chat=new]')
+        await p.fill('.chat-launch [name=nickname]', name)
+        if (name === 'Iris') await wait('.chat-location:has-text("New floor")')
+        await connect()
+        await worker(name)
+      }
+      await send('Hello upstairs')
+      await wait('.cv-feed:has-text("A sample reply.")')
+      await shot('upstairs')
+      assert.deepEqual(hosts.at(-1).messages, ['Hello upstairs'])
+      hosts.at(-1).emit({ type: 'exit', text: 'Fixture ended' })
+      await wait('#observations:has-text("Fixture ended")')
+      await click('[data-act=acknowledgeChat]')
+      await click('[data-act=conversations]')
+      await click('#chat-list [data-row]:has-text("Clover")')
+      await worker('Clover')
+      await p.setInputFiles(
+        '#conversation input[type=file]',
+        Array.from({ length: 4 }, (_, i) => ({
+          name: 'sample' + i + '.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('synthetic'),
+        })),
+      )
+      await wait('.cv-files button:not([disabled])')
+      await p.waitForFunction(
+        () => document.querySelectorAll('.cv-files button:not([disabled])').length === 4,
+      )
+      await p.reload()
+      await click('[data-act=conversations]')
+      await click('#chat-list [data-row]:has-text("Clover")')
+      await worker('Clover')
+      await click('[data-chat=discard]')
+      await click('.cv-danger')
+      await p.setInputFiles('#conversation input[type=file]', {
+        name: 'fresh.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('new text'),
+      })
+      await send('After reload')
+      await wait('.cv-feed:has-text("After reload")')
+      assert.match(hosts[1].messages.at(-1), /new text/)
+      assert.doesNotMatch(hosts[1].messages.at(-1), /synthetic/)
+    }
+    assert.deepEqual(issues, [])
+    console.log(
+      label,
+      'passed. Attachment, approval, refusal, question, independent agents, draft, interrupt, reconnect, forwarding, restart.',
+    )
+  } catch (error) {
+    await shot('error')
+    console.error(issues, (await p.locator('body').innerText()).slice(-1300))
+    throw error
+  } finally {
+    await p.close()
+    await app.close()
+  }
+}
+try {
+  process.env.GARDEN_OFFICE_HOME = join(root, 'state')
+  browser = await chromium.launch({ channel: values.channel, headless: true })
+  await exercise(false)
+  await exercise(true)
+} finally {
+  await browser?.close()
+  if (previous === undefined) delete process.env.GARDEN_OFFICE_HOME
+  else process.env.GARDEN_OFFICE_HOME = previous
+  await rm(root, { recursive: true, force: true })
+}

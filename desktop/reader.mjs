@@ -115,18 +115,19 @@ export function readerMenu({ dialog, initial, inspect = inspectCodex }) {
       await verifyProject(folder)
       if (connected) {
         if (!current()) return false
-        await reopen({})
+        if ((await reopen({})) === false) return false
         return true
       }
       await verifyFile(selected)
       if (!current()) return false
-      await reopen({
+      const opened = await reopen({
         codex: {
           binary: selected.binary,
           limits: result.checkboxChecked === true,
           inspect: guardedInspection(folder, selected, inspect),
         },
       })
+      if (opened === false) return false
       previous = selected
       return true
     }

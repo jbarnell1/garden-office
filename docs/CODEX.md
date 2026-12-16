@@ -2,6 +2,8 @@
 
 [Garden Office](../README.md) · [Connect the observer](CONNECT.md) · [Terminal shortcuts](RETURN.md)
 
+To start or continue an office-owned conversation, use [New conversation](CONVERSATIONS.md) or [Conversations](CODEX-SESSION.md). The optional reader described here only discovers existing chats.
+
 Use **Local sessions → Codex chats** in the 3D browser viewer or [desktop shell](DESKTOP.md#return-to-codex) to find recent chats in the current project and selected worktrees. Try **Codex chats** in the [fictional morning demo](https://jbarnell1.github.io/garden-office/#morning) to see how the desk directory works. The public demo can visit a character. Only the local viewer can open the app.
 
 ![The fictional Morning review label points to Finn’s chat above Theo’s desk and a recent conversation](screenshots/codex.webp)

@@ -89,6 +89,7 @@ async function exercise(touch) {
     })
     await p.goto(app.url)
     await press('[data-act=invite]')
+    await press('[data-background]')
     await check('#drive-invite [data-drive-toggle]')
     assert.equal(await p.isVisible('#drive-invite form'), false)
     await press('#drive-invite [data-drive-toggle]')

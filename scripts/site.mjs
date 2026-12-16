@@ -33,6 +33,10 @@ export async function assembleSite(tracked) {
   write('index.html', html)
   write('morning.js', await readFile(new URL('morning.mjs', import.meta.url), 'utf8'))
   write('walkthrough.js', await readFile(new URL('walkthrough.mjs', import.meta.url), 'utf8'))
+  if (!tracked || tracked.has('scripts/conversation-demo.mjs')) {
+    const demo = await readFile(new URL('conversation-demo.mjs', import.meta.url), 'utf8')
+    write('conversation-demo.js', demo.replace('../public/conversation.js', './conversation.js'))
+  }
   const api = (await readFile(new URL('pages-api.mjs', import.meta.url), 'utf8'))
     .replace('./walkthrough.mjs', './walkthrough.js')
     .replace('./morning.mjs', './morning.js')
@@ -46,7 +50,13 @@ export const request=await createDemo(async size=>{
   plans??=fetch('./plans.json').then(r=>r.json())
   return (await plans)[size]
 },['#tour','#morning','#firstday'].includes(location.hash),['#morning','#firstday'].includes(location.hash),!!chapterFor(location.hash))
-`,
+` +
+      (files.has('conversation-demo.js')
+        ? `if (location.hash === '#conversation') {
+  request.demoConversation = (await import('./conversation-demo.js')).demoConversation
+}
+`
+        : ''),
   )
   const sizes = ['auto', ...Array.from({ length: 50 }, (_, i) => i + 1)]
   const plans = Object.fromEntries(

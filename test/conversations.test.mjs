@@ -1,0 +1,331 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { mkdtemp, realpath, mkdir, rm, rename, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { digest } from '../observer/events.mjs'
+import { startServer } from '../server.mjs'
+import { conversations } from '../lib/conversations.mjs'
+import { chooseSeat, nextName } from '../public/desk-choice.js'
+import { applyPresence } from '../public/desk-chat.js'
+
+async function fixture(t) {
+  const home = process.env.GARDEN_OFFICE_HOME
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'office-conversations-'))
+  const dir = (process.env.GARDEN_OFFICE_HOME = join(root, 'state'))
+  const path = join(root, 'project'),
+    other = join(root, 'linked')
+  await mkdir(path)
+  await mkdir(other)
+  const project = digest(path),
+    tree = digest(other)
+  const sources = [
+    { path, row: { current: true, id: project } },
+    { path: other, row: { id: tree } },
+  ]
+  const hosts = []
+  const adapters = {
+    stamp: 'first',
+    async find(provider) {
+      return { file: provider, stamp: adapters.stamp }
+    },
+    async open(provider, { emit, cwd, resumeId }) {
+      const id = adapters.override ?? resumeId ?? randomUUID()
+      const host = {
+        provider,
+        emit,
+        cwd,
+        id,
+        messages: [],
+        answers: [],
+        async close() {
+          host.closed = true
+        },
+        async send(text, images) {
+          host.messages.push({ text, images })
+        },
+        async interrupt() {
+          host.interrupted = true
+          emit({ type: 'done' })
+        },
+        async respond(key, value) {
+          host.answers.push({ key, value })
+        },
+      }
+      hosts.push(host)
+      emit({ type: 'ready', hostId: id })
+      return host
+    },
+  }
+  const create = () => conversations({ sources: async () => sources }, project, adapters)
+  let app = create()
+  const request = (action, body = {}, signal) => app.request({ action, ...body }, signal)
+  const preview = (overrides = {}) =>
+    request('preview', {
+      provider: 'codex',
+      seat: 1,
+      name: 'Finch',
+      remember: false,
+      tree: null,
+      ...overrides,
+    })
+  const start = async (overrides) => {
+    const plan = await preview(overrides)
+    assert.equal(plan.status, 'preview')
+    return request('open', { confirm: plan.confirm, trusted: true })
+  }
+  const status = async (id) => (await request('status', { id })).view
+  const send = async (id, text = 'Private sample', attachments) =>
+    request('send', { id, text, attachments, turn: (await status(id)).turn })
+  t.after(async () => {
+    await app.close()
+    if (home === undefined) delete process.env.GARDEN_OFFICE_HOME
+    else process.env.GARDEN_OFFICE_HOME = home
+    await rm(root, { recursive: true, force: true })
+  })
+  return {
+    path,
+    tree,
+    other,
+    sources,
+    adapters,
+    hosts,
+    request,
+    preview,
+    start,
+    send,
+    status,
+    history: join(dir, 'conversations', project + '.json'),
+    async restart() {
+      await app.close()
+      app = create()
+    },
+    recheck: () => app.recheck(),
+  }
+}
+
+test('preview binds the executable, physical checkout and one trust decision', async (t) => {
+  const { request, preview, start, path, adapters, hosts } = await fixture(t)
+  for (const bad of [
+    { provider: 'other' },
+    { name: '<script>' },
+    { tree: '../' },
+    { seat: 0 },
+    { model: '--flags' },
+    { cwd: path },
+    { provider: 'claude', model: 'gpt-5' },
+  ])
+    await assert.rejects(preview(bad), RangeError)
+  let { confirm } = await preview()
+  assert.equal((await request('open', { confirm, trusted: false })).status, 'expired')
+  assert.equal((await request('open', { confirm, trusted: true })).status, 'expired')
+  confirm = (await preview()).confirm
+  adapters.stamp = 'next'
+  assert.equal((await request('open', { confirm, trusted: true })).status, 'changed')
+  confirm = (await preview()).confirm
+  await rename(path, path + '-old')
+  await mkdir(path)
+  assert.equal((await request('open', { confirm, trusted: true })).status, 'changed')
+  const opens = await Promise.all([start(), start()])
+  assert.deepEqual(opens.map((o) => o.status).sort(), ['busy', 'ok'])
+  assert.equal(hosts.length, 1)
+})
+
+test('separate chats in one folder cannot reuse a turn, interrupt or an approval', async (t) => {
+  const { start, request, status, send, hosts } = await fixture(t)
+  const { id } = await start()
+  const { id: other } = await start({ seat: 2, provider: 'claude' })
+  assert.notEqual((await status(id)).session, (await status(other)).session)
+  const turn = (await status(id)).turn
+  const go = () => request('send', { id, turn, text: 'Run once' })
+  const pair = await Promise.all([go(), go()])
+  assert.equal(pair.filter((r) => r.status === 'ok').length, 1)
+  await send(other)
+  const approval = {
+    type: 'approval',
+    key: 7,
+    scope: 'turn',
+    title: 'Permit?',
+    detail: 'notes.md',
+    options: ['allow', 'deny'],
+  }
+  for (const host of hosts) host.emit(approval)
+  const [pending] = (await status(id)).prompts
+  assert.equal(pending.scope, 'turn')
+  assert.equal(
+    (await request('respond', { id: other, key: pending.key, decision: 'allow' })).status,
+    'changed',
+  )
+  await assert.rejects(request('respond', { id, key: pending.key, decision: 'always' }), RangeError)
+  await request('respond', { id, key: pending.key, decision: 'deny' })
+  hosts[0].emit(approval)
+  assert.equal((await request('respond', { id, key: pending.key, decision: 'allow' })).status, 'changed')
+  assert.deepEqual(hosts[0].answers, [{ key: 7, value: { decision: 'deny' } }])
+  assert.deepEqual(hosts[1].answers, [])
+  assert.equal((await request('interrupt', { id, turn })).status, 'changed')
+  await request('interrupt', { id, turn: (await status(id)).turn })
+  assert.equal(hosts[0].interrupted, true)
+  assert.equal((await go()).status, 'changed')
+  assert.equal(hosts[0].messages.length, 1)
+  assert.equal((await status(other)).state, 'waiting')
+})
+
+test('questions, streaming, context and recovery are scoped to the open view', async (t) => {
+  const { start, request, status, send, hosts } = await fixture(t)
+  const { id } = await start()
+  await send(id)
+  const { emit } = hosts[0]
+  const { revision } = await request('status')
+  const changed = request('status', { revision, id })
+  emit({ type: 'text', text: 'abc' })
+  assert.equal((await changed).view.messages.at(-1).text, 'abc')
+  emit({ type: 'text', text: 'def' })
+  emit({ type: 'usage', tokens: 10, limit: 100 })
+  emit({ type: 'question', key: 'native-key', title: 'Which folder?' })
+  const detail = await status(id)
+  assert.equal(detail.messages.at(-1).text, 'abcdef')
+  assert.deepEqual(detail.usage, { tokens: 10, limit: 100 })
+  assert.doesNotMatch(JSON.stringify(await request('status')), /abcdef|Which folder|Private sample/)
+  assert.doesNotMatch(JSON.stringify(detail), /native-key/)
+  const answer = { id, key: detail.prompts[0].key, answer: 'Folder B' }
+  await request('respond', answer)
+  assert.equal((await request('respond', answer)).status, 'changed')
+  assert.deepEqual(hosts[0].answers, [{ key: 'native-key', value: { answer: 'Folder B' } }])
+  emit({ type: 'error', text: 'Disconnected' })
+  assert.equal((await status(id)).state, 'error')
+  assert.equal(hosts[0].messages.length, 1)
+  await send(id, 'Try once more')
+  assert.equal(hosts[0].messages.length, 2)
+  emit({ type: 'exit' })
+  assert.deepEqual((await status(id)).messages, [])
+  assert.equal((await send(id)).status, 'changed')
+})
+
+test('attachments stay in one draft, never in a status snapshot or another chat', async (t) => {
+  const { start, request, status, send, hosts } = await fixture(t)
+  const { id } = await start()
+  const { id: other } = await start({ seat: 2 })
+  const attach = (name, data) => request('attach', { id, name, data })
+  const data = Buffer.from('private contents').toString('base64')
+  for (const args of [
+    ['a', data + '-'],
+    ['../a', data],
+    ['nul', 'AA=='],
+    ['a', Buffer.alloc(131073, 32).toString('base64')],
+  ])
+    await assert.rejects(attach(...args), RangeError)
+  const text = (await attach('doc.md', data)).file
+  const image = (await attach('pic.png', 'iVBORw0KGgo=')).file
+  await assert.rejects(send(other, 'Read', [text.id]), RangeError)
+  await assert.rejects(send(id, 'Read', [text.id, text.id]), RangeError)
+  await send(id, 'Read', [image.id, text.id])
+  assert.match(hosts[0].messages[0].text, /private contents/)
+  assert.equal(hosts[0].messages[0].images[0].mimeType, 'image/png')
+  assert.doesNotMatch(JSON.stringify(await status(id)), /private contents|iVBOR/)
+  hosts[0].emit({ type: 'done' })
+  await assert.rejects(send(id, 'Again', [text.id]), RangeError)
+  assert.equal(hosts[1].messages.length, 0)
+  const files = await Promise.all([1, 2, 3, 4].map((i) => attach('orphan' + i, data)))
+  assert.equal((await status(id)).staged, 4)
+  await assert.rejects(attach('extra', data), RangeError)
+  await request('discard', { id })
+  assert.equal((await status(id)).staged, 0)
+  await assert.rejects(send(id, 'Stale', [files[0].file.id]), RangeError)
+  assert.ok((await attach('after-reload', data)).file.id)
+})
+
+test('two identically named workers keep the right thread and folder after a restart', async (t) => {
+  const { start, preview, request, send, hosts, tree, other, path, history, restart, sources, recheck } =
+    await fixture(t)
+  const first = await start({ remember: true, topic: 'Morning check' })
+  const second = await start({ remember: true, tree, seat: 2 })
+  const third = await start({ seat: 3 })
+  for (const [i, row] of [first, second, third].entries()) {
+    await send(row.id)
+    hosts[i].emit({ type: 'text', text: 'A private reply' })
+    hosts[i].emit({ type: 'done' })
+  }
+  await restart()
+  const contents = await readFile(history, 'utf8')
+  assert.doesNotMatch(contents, /private|sample|reply|project|linked/i)
+  assert.ok(!contents.includes(hosts[2].id))
+  const { recent } = await request('catalog')
+  assert.equal(recent.length, 2)
+  assert.equal(recent.find((c) => c.seat === 1).topic, 'Morning check')
+  assert.doesNotMatch(hosts[0].messages[0].text, /Morning check/)
+  for (const card of recent) {
+    const index = card.tree === null ? 0 : 1
+    assert.equal((await preview({ resume: card.id, tree: index ? null : tree })).status, 'changed')
+    const plan = { resume: card.id, seat: card.seat, tree: card.tree }
+    assert.equal((await start(plan)).status, 'ok')
+    assert.equal(hosts.at(-1).id, hosts[index].id)
+    assert.equal(hosts.at(-1).cwd, index ? other : path)
+    assert.equal((await start({ ...plan, seat: 4 })).status, 'busy')
+  }
+  sources.pop()
+  await recheck()
+  assert.equal((await request('catalog')).recent.find((c) => c.seat === 2).missing, true)
+  assert.equal(hosts.slice(3).find((h) => h.cwd === other).closed, true)
+  await request('forget', { resume: recent[0].id })
+  assert.equal((await request('catalog')).recent.length, 1)
+})
+
+test('identity mismatches and disconnected checkouts fail closed', async (t) => {
+  const { start, request, send, hosts, adapters, path } = await fixture(t)
+  const { id } = await start()
+  adapters.override = hosts[0].id
+  assert.equal((await start({ seat: 2 })).status, 'unavailable')
+  await send(id)
+  hosts[0].emit({ type: 'approval', key: 1, title: 'Read?', options: ['allow', 'deny'] })
+  const { key } = (await request('status', { id })).view.prompts[0]
+  await rename(path, path + '-prior')
+  await mkdir(path)
+  assert.equal((await request('respond', { id, key, decision: 'allow' })).status, 'changed')
+  assert.equal(hosts[0].answers.length, 0)
+  assert.ok(hosts[0].closed)
+})
+
+test('only explicit projects accept same-origin action-specific POSTs', async (t) => {
+  const { path, adapters } = await fixture(t)
+  for (const mode of [{ projectPath: path }, { projectPath: path, rehearsal: {} }, { exampleRoot: path }]) {
+    const app = await startServer({ ...mode, conversationAdapters: adapters })
+    try {
+      const origin = new URL(app.url).origin
+      const call = (body, headers = {}, route = 'conversations') =>
+        fetch(app.url + 'api/' + route, {
+          method: 'POST',
+          headers: { origin, 'x-garden': 'conversations', 'content-type': 'application/json', ...headers },
+          body: JSON.stringify(body),
+        })
+      const catalog = { action: 'catalog' }
+      const enabled = !!mode.projectPath && !mode.rehearsal
+      assert.equal((await call(catalog)).status, enabled ? 200 : 403)
+      assert.equal((await call(catalog, { origin: 'https://example.invalid' })).status, 403)
+      assert.equal((await call(catalog, { 'x-garden': 'drive' })).status, 403)
+      assert.equal((await fetch(app.url + 'api/conversations')).status, 403)
+      if (enabled) {
+        assert.equal((await call({ action: 'attach' })).status, 400)
+        assert.equal((await call(catalog, { 'x-garden': 'attachment' }, 'attachment')).status, 400)
+        assert.equal((await call({ ...catalog, path })).status, 400)
+      }
+    } finally {
+      await app.close()
+    }
+  }
+})
+
+test('seats overflow to the next floor and presence respects the connected checkout', () => {
+  const occupied = new Map([
+    [1, { name: 'Maya' }],
+    [2, {}],
+    [3, {}],
+  ])
+  assert.equal(chooseSeat(occupied, [{ seat: 4, state: 'idle' }], 1), 5)
+  assert.notEqual(nextName(occupied, 1), 'Maya')
+  const row = { id: 'desk', session: 'chat', tree: null, state: 'waiting', attention: 'approval', at: 40 }
+  const [event] = applyPresence([], [row], [])
+  assert.equal(event.request, 'permission')
+  assert.equal(event.session, 'chat')
+  assert.deepEqual(applyPresence([], [{ ...row, tree: 'missing' }], []), [])
+})

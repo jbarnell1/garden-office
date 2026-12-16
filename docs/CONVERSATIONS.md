@@ -1,0 +1,58 @@
+# Conversations at a desk
+
+[Try the fictional conversation](https://jbarnell1.github.io/garden-office/#conversation) · [Studio guide](GUIDE.md) · [Product plan](../PLAN.md)
+
+Maya is fixing a double booking at Marmalade’s window seat. Try declining the edit, ask “show the diff”, then type “start over” to try a different decision. The Pages example is scripted and keeps typed messages in the page only.
+
+## Start a real conversation
+
+**Experimental.** Use a private copy, a folder you trust and an approved provider account. An ordinary folder works without Git. Start the [desktop app](DESKTOP.md) with that project or launch the browser viewer from the Garden Office checkout.
+
+```sh
+node server.mjs --project "/path/to/your/project"
+```
+
+1. In **Local sessions**, click an empty desk or choose **New conversation**. No observer hooks are required.
+2. Choose [Claude Code](CLAUDE-SESSION.md) or [Codex](CODEX-SESSION.md). Check the folder, give the person a name and optionally enter a supported model ID. Leave the model blank for the provider default. The provider can reject an unavailable model.
+3. For easier recall, give the conversation an optional task label. **Keep a local link in Recent** saves a shortcut after work starts. Keep personal or sensitive details out of names and labels.
+4. Choose **Review and connect**. Check the absolute path and native program before trusting them. The CLI runs as you. Project configuration and hooks may run. Your account, tool policies and provider history apply. A request may incur usage and change files.
+5. Send a message. Use **Shift+Enter** for a new line. Expand tool activity for details, select the worker’s name for their profile or use the back arrow to leave them working. **Escape** backs out of a confirmation or conversation.
+
+The [Codex desktop sign-in flow](CODEX-SESSION.md#connect-an-account) opens the provider’s browser login. Configure Claude Code separately with an approved account. Keep secrets out of the conversation and model fields.
+
+## Start another agent in this folder
+
+Use **+** beside the person’s name. It opens a separate thread in the same checkout by default. You can pick another provider or connected worktree before connecting. The desktop shortcut is **Ctrl+Shift+O** or **⌘⇧O**. Some browsers reserve this shortcut.
+
+The first person keeps working. The office assigns an open desk and adds a floor when needed. Switch between people with **Switch agent**, **Conversations** or their characters. Drafts stay with the conversation during the visit. An office can have up to 24 open conversation processes, subject to available desks and machine resources.
+
+**Shared files matter.** A new worker receives no earlier messages from Garden Office. Both workers can still see changes in the same folder, project instructions and anything their provider makes available. Prefer separate connected worktrees for parallel edits. To share a specific answer, use **Forward**, pick a ready worker, review or edit the text and choose **Send to desk**. This sends one message to that worker’s provider. Attachments and earlier turns stay behind. A local desk note is separate.
+
+## Keep control
+
+- **Attach** up to four files per message. Drop or paste an image, or use **+** beside the message. PNG, JPEG, GIF and WebP have a 3 MiB limit each. UTF-8 text and source files have a 128 KiB limit each. Text files are included as named JSON data. Send a message of up to 16,000 characters with them. Provider limits may be lower.
+- **Answer a question** in the request area. Review the proposed action and target before allowing a permission request. The available scope comes from the provider. Existing provider rules can allow or block work without a prompt. A line of ordinary chat cannot grant permission.
+- **Interrupt** asks the provider to stop this turn. Already completed actions remain. Check the result before sending again. The office never automatically retries a send or approval after an uncertain connection.
+- **End** closes the session and clears this visit’s conversation, pending files and draft. Closing a browser tab leaves its local server and active workers running. Reloading loses unsent text. Use **Discard unsent files** if files from a previous tab are still staged at that desk. This clears unsent files for that session in all tabs.
+- Switching projects or quitting the desktop app warns about open conversations. Confirming closes them. Keep this project open to preserve active work. A provider process can have external effects that outlive the window.
+
+## Come back
+
+Choose **Conversations**, then search by person, task label, provider or folder. Active entries return to an open worker. A saved link reopens a particular provider thread after another folder and program check. Close that thread in other clients first. Two copies of the app cannot establish exclusive ownership across processes. A missing folder or failed resume needs attention. Start a fresh conversation explicitly if you want a clean slate.
+
+The local server retains a bounded view of each open conversation in memory, up to 180 entries and about 256,000 characters. Codex may supply a few recent messages when resuming. Claude Code restores its own context and shows new messages from this visit. Context remaining appears only when the provider supplies usable metrics. **Forget** removes a closed conversation’s local shortcut. It leaves the provider’s own history and files untouched. See [data flow and retention](DATA-FLOW.md).
+
+A session opened elsewhere remains observational. [Background invitations](INVITE.md), [Codex discovery](CODEX.md) and [host hooks](CONNECT.md) have separate controls. Automatic team delegation is still on the [roadmap](../PLAN.md).
+
+## Verify the workflow
+
+Run the offline tests from the checkout. The browser check needs Playwright and Chromium, or add `--channel msedge`. It uses the real local server with simulated providers and temporary folders.
+
+```sh
+node --test test/conversations.test.mjs test/conversation-panel.test.mjs test/conversation-claude.test.mjs test/conversation-codex.test.mjs
+node scripts/check-conversations.mjs
+```
+
+The optional [Claude Code](CLAUDE-SESSION.md) and [Codex](CODEX-SESSION.md) compatibility checks run installed binaries with isolated profiles and local model fixtures. They exercise the native protocols separately from account access.
+
+For an authorized live trial, use an empty disposable project and an account allowed to run these checks. Attach a small sample, ask a follow-up and verify the same worker saw it once. Decline a proposed change, check the file stayed untouched, then allow a separate harmless action and verify the result. Interrupt another turn. Temporarily disconnect the page, reconnect, and check for duplicates. Record only version, platform and pass or failure per step. An account whose policy suppresses a request cannot verify that decision. Leave the check outstanding.

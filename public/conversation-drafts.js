@@ -1,0 +1,159 @@
+// This store lives only as long as the panel. Never retain the session, feed,
+// host prompt details or original File objects here.
+export const messageLimit = 16000
+export const maxFiles = 4
+export const messageOk = (value) =>
+  typeof value === 'string' &&
+  !!value.trim() &&
+  value.length <= messageLimit &&
+  !/[\u0000\p{Cs}]/u.test(value)
+export const failure = (error, fallback) =>
+  typeof error?.message === 'string' && error.message ? error.message : fallback
+
+// Other windows and reloads can leave pending uploads without a corresponding
+// chip in this draft. Never remove those without a separate confirmation.
+export const hasUnclaimedFiles = (record, staged) =>
+  Number.isSafeInteger(staged) &&
+  staged > record.files.length &&
+  !record.files.some((f) => f.busy) &&
+  !record.pending
+
+// The server validates actual content. Browser MIME may be absent for source
+// files. Never send an attachment automatically when staging completes.
+export function fileProblem(file) {
+  if (!file || !file.name || !Number.isSafeInteger(file.size) || file.size <= 0)
+    return 'Choose a nonempty file.'
+  const image =
+    /^image\/(png|jpeg|gif|webp)$/i.test(file.type) ||
+    (!file.type && /\.(png|jpe?g|gif|webp)$/i.test(file.name))
+  if (!image && /^image\//i.test(file.type)) return 'Choose a PNG, JPEG, WebP or GIF image.'
+  if (image && file.size > 3 * 1024 * 1024) return 'Choose an image up to 3 MiB.'
+  if (!image && file.size > 128 * 1024) return 'Choose a text or code file up to 128 KiB.'
+}
+
+export function conversationDrafts({ attach, detach, refresh }) {
+  const drafts = new Map()
+  const retained = (record) => drafts.get(record.id) === record
+  async function release(id, ref) {
+    if (!ref) return
+    try {
+      await detach?.(id, ref)
+    } catch {
+      // The connection may already have closed. Any remaining uploads
+      // can be discarded at that desk if the user reconnects.
+    }
+  }
+  function clear(id) {
+    if (id === undefined) {
+      for (const key of drafts.keys()) clear(key)
+      return
+    }
+    const record = drafts.get(id)
+    if (!record) return
+    drafts.delete(id)
+    record.text = ''
+    if (!['send', 'discard', 'stop'].includes(record.pending))
+      for (const f of record.files) if (!f.busy) release(id, f.id)
+    record.files = []
+    record.answered.clear()
+    delete record.question
+    delete record.task
+    delete record.error
+  }
+  function use({ id, prompts = [] }) {
+    let record = drafts.get(id)
+    if (!record) {
+      record = { id, text: '', files: [], answered: new Set() }
+      drafts.set(id, record)
+    }
+    const active = (key) => prompts.some((p) => p.key === key)
+    if (record.question && !active(record.question.key)) delete record.question
+    for (const key of record.answered) if (!active(key)) record.answered.delete(key)
+    // A cancelled request can't lock the next one or report a late failure
+    // over its replacement. A new request always gets a new key.
+    if (record.task?.prompt && !active(record.task.prompt)) {
+      record.pending = ''
+      record.task = undefined
+    }
+    return record
+  }
+  function issue(record, text) {
+    if (!retained(record)) return
+    record.error = text
+    refresh(record)
+  }
+  async function run(record, kind, invoke, success, prompt) {
+    if (!retained(record) || record.pending) return
+    const task = { prompt }
+    record.task = task
+    record.pending = kind
+    record.error = ''
+    refresh(record)
+    try {
+      await invoke()
+      if (record.task !== task) return
+      if (prompt) {
+        record.answered.add(prompt)
+        if (record.question?.key === prompt) delete record.question
+      }
+      success?.()
+    } catch (error) {
+      if (record.task === task)
+        record.error = failure(error, 'Could not confirm this action. Check the session and try again.')
+    } finally {
+      if (record.task === task) {
+        delete record.task
+        record.pending = ''
+        refresh(record)
+      }
+    }
+  }
+  function stage(record, files) {
+    if (!attach || !retained(record) || record.pending) return
+    const batch = Array.from(files)
+    if (!batch.length) return
+    if (batch.length + record.files.length > maxFiles)
+      return issue(record, 'Attach up to four files per message.')
+    const problem = batch.map(fileProblem).find(Boolean)
+    if (problem) return issue(record, problem)
+    record.error = ''
+    const pending = batch.map((file) => {
+      const item = { name: file.name, busy: true }
+      record.files.push(item)
+      return upload(record, item, file)
+    })
+    refresh(record)
+    return Promise.all(pending)
+  }
+  async function upload(record, item, file) {
+    try {
+      const result = await attach(record.id, file)
+      if (!retained(record)) return release(record.id, result?.id)
+      if (!result?.id) throw Error('The file could not be attached.')
+      item.id = result.id
+      item.name = result.name || item.name
+    } catch (error) {
+      if (!retained(record)) return
+      record.files = record.files.filter((f) => f !== item)
+      record.error = failure(error, 'The file could not be attached.')
+    } finally {
+      item.busy = false
+      if (retained(record)) refresh(record)
+    }
+  }
+  async function removeFile(record, item) {
+    if (!retained(record) || item.busy || record.pending || !record.files.includes(item)) return
+    item.busy = true
+    refresh(record)
+    try {
+      await detach?.(record.id, item.id)
+      record.files = record.files.filter((f) => f !== item)
+    } catch (error) {
+      if (retained(record)) record.error = failure(error, 'Could not remove that file. Try again.')
+    } finally {
+      item.busy = false
+      if (retained(record)) refresh(record)
+    }
+  }
+  return { use, clear, issue, run, stage, removeFile }
+}

@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
     return ipcRenderer.invoke('garden:attention', rows, muted)
   },
   chooseProject: () => ipcRenderer.invoke('garden:choose'),
+  signInCodex: async () => ipcRenderer.invoke('garden:codex-sign-in', await active),
   officeView: async (ids) => {
     await active
     return ipcRenderer.invoke('garden:view', ids)

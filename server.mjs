@@ -18,6 +18,7 @@ import { projectOptions } from './lib/launch.mjs'
 import { codexReader } from './lib/codex.mjs'
 import { readClaude } from './lib/claude.mjs'
 import { createDrive } from './lib/drive.mjs'
+import { conversations } from './lib/conversations.mjs'
 import { readPull } from './lib/github.mjs'
 import { readChanges } from './lib/changes.mjs'
 import { readWorktreeOverview } from './lib/worktree-overview.mjs'
@@ -48,7 +49,15 @@ async function jsonBody(req, limit) {
   }
 }
 
-export async function startServer({ projectPath, exampleRoot, port = 0, rehearsal, codex, native = false } = {}) {
+export async function startServer({
+  projectPath,
+  exampleRoot,
+  port = 0,
+  rehearsal,
+  codex,
+  native = false,
+  conversationAdapters,
+} = {}) {
   const explicit = Boolean(projectPath)
   // Finder can set cwd to the filesystem root. A packaged welcome window
   // gets a private empty folder, without granting explicit project access.
@@ -76,6 +85,8 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
   const review = checkIn(local.id)
   const connections = worktrees(root, local.id, !!rehearsal)
   const drive = explicit && !rehearsal ? createDrive(connections) : undefined
+  const chats =
+    drive && conversations(connections, local.id, { binary: codex?.binary, ...conversationAdapters })
   const terminals = terminalReturns(async () => {
     if (rehearsal) return []
     const { events, worktrees } = await readActivity(connections, { targets: true })
@@ -152,15 +163,19 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
         if (!['0', '1'].includes(enable)) return send(400, 'Choose a preference')
         return json(await memory.setEnabled(enable === '1'))
       }
-      if (file === 'api/drive') {
-        if (!drive || !allows('drive') || query !== undefined) return send(403, 'Denied')
-        const body = await jsonBody(req, 16384)
+      if (['api/drive', 'api/conversations', 'api/attachment'].includes(file)) {
+        if (!drive || !allows(file.slice(4)) || query !== undefined) return send(403, 'Denied')
+        const upload = file === 'api/attachment'
+        const body = await jsonBody(req, upload ? 4200000 : file === 'api/drive' ? 16384 : 100000)
+        if ((body?.action === 'attach') !== upload) return send(400, 'Invalid request')
         if (res.destroyed) return
         const job = new AbortController()
         const cancel = () => job.abort()
         res.once('close', cancel)
         try {
-          return json(await drive.request(body, job.signal))
+          const response = await (file === 'api/drive' ? drive : chats).request(body, job.signal)
+          if (!res.destroyed) return json(response)
+          return
         } finally {
           res.off('close', cancel)
         }
@@ -216,6 +231,7 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
         if (!allows('worktrees')) return send(403, 'Denied')
         const result = await connections.picker(await jsonBody(req, 2048))
         reader?.reset()
+        await chats?.recheck()
         return json(result)
       }
       if (file === 'api/chat-label' && reader) {
@@ -364,6 +380,7 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
     url: 'http://127.0.0.1:' + server.address().port + prefix,
     ...(reader && native && { resolveChat: reader.link }),
     ...(native && {
+      activeConversations: () => chats?.count() ?? 0,
       loadedCheckouts: () => loadedCheckouts,
       readGlass: async () => (await prefs.load()).glass !== false,
       saveGlass: (on) => prefs.save(on, 'glass'),
@@ -371,7 +388,7 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
     close: async () => {
       drive?.close()
       reader?.close()
-      await new Promise((done) => server.close(done))
+      await Promise.all([chats?.close(), new Promise((done) => server.close(done))])
       await prefs.flush()
     },
   }

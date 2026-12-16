@@ -44,7 +44,7 @@ Select **Visit waiting desk** in the sprout menu or **View**, or use **⌘⇧J**
 
 ### Optional notifications
 
-**View → Notify for this project** starts off. Enable it while connected to get a silent desktop alert for a new request when the window is in the background. The message says “Someone needs your attention.” Project names, agent names, host details and prompt text stay out of the notification. Clicking the alert uses the same verified visit. Approvals always stay in the original host.
+**View → Notify for this project** starts off. Enable it while connected to get a silent desktop alert for a new request when the window is in the background. The message says “Someone needs your attention.” Project names, agent names, host details and prompt text stay out of the notification. Clicking the alert visits the desk and never approves the request.
 
 The first poll, reconnects, repeated signals for a person who is already waiting and [quiet hours](GUIDE.md#set-a-quiet-routine) stay silent. The tray still shows pending requests during quiet hours. Notifications are limited to one every 15 seconds. The active route expires after 90 seconds without a valid feed update. A project switch, reload or quit clears notification consent.
 
@@ -52,7 +52,9 @@ System notification settings also apply. [Electron requires code signing for not
 
 ## Switch project offices
 
-Open the folder menu beside **Garden Office** and select **Choose a folder**. You can also use **File → Open project**, **⌘O** on Mac or **Ctrl+O** on Windows and Linux. Pick a directory in the native dialog. Garden Office loads the new view before closing the old one. Only the current office watches for activity. Agent sessions continue in their original hosts.
+Open the folder menu beside **Garden Office** and select **Choose a folder**. You can also use **File → Open project**, **⌘O** on Mac or **Ctrl+O** on Windows and Linux. Pick a directory in the native dialog. Garden Office loads the new view before closing the old one. Only the current office watches for activity. Independently started agents continue in their original hosts.
+
+With office conversations open, Garden Office asks for confirmation before switching projects, reopening to change the reader or quitting. Choose **Keep open** to stay. Ending those connections can interrupt work and clears pending decisions. File changes already made remain on disk.
 
 ![Three example project shortcuts in the desktop viewer](screenshots/projects.webp)
 
@@ -100,6 +102,12 @@ Leave **Local sessions** in the 3D studio to work in another project. If you ret
 
 The app keeps a departure time and a fingerprint of the selected worktrees in memory with each shortcut. It checks retained activity only when you reopen that project. A quick switch stays quiet. Leaving from **Example** skips this marker. Changing which checkouts are connected invalidates it. Forgetting a shortcut or quitting clears it. Live requests and your separate review history still apply.
 
+## Talk to Codex
+
+Use the [Codex conversation guide](CODEX-SESSION.md) to start a native Codex thread, send messages and review decisions. The optional reader below is separate.
+
+To sign in without a terminal, open a local project and choose **File → Sign in to Codex…**. Close any open office conversations first. Check the program in the native prompt, then use **Continue in browser** to let Codex handle sign-in. This can change the account other Codex clients use. Choose **File → Cancel Codex sign-in** to stop waiting.
+
 ## Return to Codex
 
 The optional [Codex reader](CODEX.md) can connect to the project you have open. You can switch projects and reconnect without restarting Garden Office from a terminal.
@@ -139,7 +147,7 @@ Each project opens in an isolated in-memory browser partition with cache disable
 
 The native process holds project paths in memory. The optional `garden-startup.json` in Electron’s user data directory stores opaque identities for remembered watches, the session-name preference and, only when reopening is enabled, the last project path. On opening the project menu, the page receives folder names, random shortcut keys and display information. A page cannot supply a filesystem path to open. A Codex return follows the same pattern. The renderer passes a project-scoped session key. Only the main process resolves and [opens the verified destination](https://www.electronjs.org/docs/latest/tutorial/security#15-do-not-use-shellopenexternal-with-untrusted-content). The page cannot supply a URL to open.
 
-The main entry is an ES module. The [sandboxed preload](https://www.electronjs.org/docs/latest/tutorial/esm#sandboxed-preload-scripts-cant-use-esm-imports) is deliberately a plain script. It exposes the platform, project shortcuts, local view registration, verified chat return, companion and material controls through `window.gardenDesktop`. The sprout receives opaque request and person identifiers, a quiet-hours flag and a separate flag for whether sound is on. These stay in memory. The host shell writes the two window rectangles to `garden-windows.json` in Electron's user data directory.
+The main entry is an ES module. The [sandboxed preload](https://www.electronjs.org/docs/latest/tutorial/esm#sandboxed-preload-scripts-cant-use-esm-imports) is deliberately a plain script. It exposes the platform, project shortcuts, local view registration, verified chat return, native Codex sign-in prompt, companion and material controls through `window.gardenDesktop`. The sprout receives opaque request and person identifiers, a quiet-hours flag and a separate flag for whether sound is on. These stay in memory. The host shell writes the two window rectangles to `garden-windows.json` in Electron's user data directory.
 
 ## Verify
 

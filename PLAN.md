@@ -18,9 +18,18 @@ When you come back, one amber desk needs a decision. Select it to see the questi
 
 ## What is true today
 
-The [baseline release](https://github.com/jbarnell1/garden-office/tree/e0a7e5c) has a 3D office, [project watches](docs/DESKTOP.md), [Codex chat discovery](docs/CODEX.md), [optional Claude background invitations](docs/INVITE.md), helper signals, local notes, Git and PR checks, standups and [reviewed replays](docs/REHEARSAL.md). The public demo is fictional.
+The [3D studio](docs/GUIDE.md) now supports [conversations at a desk](docs/CONVERSATIONS.md), alongside [project watches](docs/DESKTOP.md), [Codex chat discovery](docs/CODEX.md), [Claude background invitations](docs/INVITE.md), helper signals, local notes, Git and PR checks, standups and [reviewed replays](docs/REHEARSAL.md). The [public conversation](https://jbarnell1.github.io/garden-office/#conversation) is scripted.
 
-A Claude background invitation supports short messages and a manually requested log excerpt. That path has been exercised with a simulated host. Codex discovery is read-only. A desk note does not deliver a model message. Full two-way conversations, in-office approvals and delegated teams are **planned**. A prototype or a mocked walkthrough does not change that status.
+**Milestone 1 passed on Windows on December 16, 2026.** The desktop sign-in flow has simulated coverage. Both live trials used existing sign-ins and the local office in Edge. Provider versions, accounts and policies can affect available requests. Treat support as experimental.
+
+| Provider | Live evidence in disposable folders |
+| --- | --- |
+| [Claude Code 2.1.346](docs/CLAUDE-SESSION.md) | Verified a unique text attachment, reloaded the page, found one answer, recalled the value on a follow-up, declined a write and confirmed the file stayed absent, allowed a separate write and verified the contents, interrupted a turn and ended the session. |
+| [Codex 0.177.1](docs/CODEX-SESSION.md) | Verified the same attachment, reload, follow-up, declined write, absent file, interruption and close. The first approval check declined an unexpected path format. An additional authorized trial matched the JSON-quoted absolute path, approved the single-file addition and verified its contents. |
+
+Both first attempts checked the screen before the new reply had arrived. The corrected checks waited for the submitted message. Five Claude submissions and six Codex submissions were made in total. Native loopback checks cover image input for Codex, streaming and resume. Automated browser tests cover a dropped connection, decisions, draft isolation, task search, an extra floor and reviewed forwarding. Grouped question routing uses protocol fixtures. No live question, new account login or Mac run is claimed.
+
+**Milestone 2 is in progress.** Multiple conversations can run in the same folder. Drafts follow the correct desk. Optional local links preserve a provider thread, person, checkout and task label. Restart tests distinguish same-name workers in different folders and refuse missing targets. Keeping the office open across desktop project changes remains in progress. Sessions owned by other clients remain observational. Reviewed forwarding sends one message. Autonomous delegated teams are planned.
 
 ## What belongs where
 
@@ -38,7 +47,7 @@ The office stays calm. Use the character, a small cue and a focused side window 
 
 ## Build order
 
-The next milestone is **1**. Complete the journey with one provider, prove it with the second, then advance. Keep each milestone playable in the office. A screenshot alone cannot pass a workflow test.
+The next milestone is **2**. Complete the journey with one provider, prove it with the second, then advance. Keep each milestone playable in the office. A screenshot alone cannot pass a workflow test.
 
 ### 1. Talk to one agent
 

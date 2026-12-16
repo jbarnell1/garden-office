@@ -140,3 +140,15 @@ test('a replacement project or CLI cannot take over an open confirmation', async
   assert.deepEqual(s.launches, [])
   assert.deepEqual(s.reads, [])
 })
+
+test('canceling a conversation close prevents connecting or disconnecting the reader', async (t) => {
+  const s = await setup(t)
+  if (!s) return
+  const configure = s.make()
+  s.answer = () => ({ response: 1 })
+  const current = () => true
+  const keepOpen = async () => false
+  assert.equal(await configure({ folder: s.folder }, current, keepOpen), false)
+  assert.equal(await configure({ folder: s.folder, resolveChat: () => {} }, current, keepOpen), false)
+  assert.deepEqual(s.reads, [])
+})

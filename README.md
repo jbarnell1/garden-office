@@ -4,14 +4,14 @@
 
 # Garden Office
 
-**Watch Claude Code and Codex work together in a little office on the coast.**
+**Talk to Claude Code and Codex in a little office on the coast.**
 
 [![CI](https://github.com/jbarnell1/garden-office/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jbarnell1/garden-office/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/jbarnell1/garden-office)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/jbarnell1/garden-office)](https://github.com/jbarnell1/garden-office/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/jbarnell1/garden-office/main)](https://github.com/jbarnell1/garden-office/commits/main)
 
-**[Explore the office](https://jbarnell1.github.io/garden-office/)** &nbsp; · &nbsp; **[Visit the campus](https://jbarnell1.github.io/garden-office/#campus)** &nbsp; · &nbsp; [Morning demo](https://jbarnell1.github.io/garden-office/#morning) &nbsp; · &nbsp; [Run it locally](#quick-start)
+**[Explore the office](https://jbarnell1.github.io/garden-office/)** &nbsp; · &nbsp; **[Visit the campus](https://jbarnell1.github.io/garden-office/#campus)** &nbsp; · &nbsp; [Try a conversation](https://jbarnell1.github.io/garden-office/#conversation) &nbsp; · &nbsp; [Run it locally](#quick-start)
 
 <a href="https://jbarnell1.github.io/garden-office/"><img src="docs/screenshots/hero.webp" alt="Four workers in the 3D garden studio overlooking Cascadia, with a desk visit in progress" width="960"></a>
 
@@ -21,9 +21,13 @@
 
 ## What it is
 
-You leave two terminal tabs working while you get coffee. When you come back, a reviewer has finished, a developer needs permission, and the lead is still working. Garden Office lets you see all three at a glance.
+Pick an empty desk, choose Claude Code or Codex and start a conversation. While one worker fixes a bug, open a second conversation in the same folder to ask for a review. Switch between their desks, answer a permission request, or forward one reply after checking what you want to share.
 
-Run it locally alongside Claude Code, Codex or the Copilot preview. Optional hooks report activity such as reading, editing or waiting for input. You keep working in the original apps, with the permissions you already chose. By default the office observes. In a local project, [allow invitations](docs/INVITE.md) to start a Claude Code background session at an empty desk. View the exact command before sending. Approvals stay in Claude Code.
+**[Desk conversations](docs/CONVERSATIONS.md) are experimental.** They use the native tools on your computer, with their existing accounts and policies. Keep the launch address private. The [public demo](https://jbarnell1.github.io/garden-office/#conversation) is fictional and needs no account.
+
+Prefer to watch existing sessions? Optional hooks show activity from Claude Code, Codex and the Copilot preview. [Claude background invitations](docs/INVITE.md) are available separately. See the [product plan](PLAN.md) for progress on team delegation.
+
+[![Maya asks permission to fix Marmalade’s double booking in the scripted demo](docs/screenshots/conversation.png)](https://jbarnell1.github.io/garden-office/#conversation)
 
 ## Inside the 3D office
 
@@ -85,7 +89,9 @@ From the Garden Office checkout, point the viewer at a project on the same compu
 node server.mjs --project "/path/to/your/project"
 ```
 
-In the 3D studio, choose **Local sessions → Connect a host**. Claude Code users can start with **Watch here**. Follow the [connection guide](docs/CONNECT.md) to review the hooks and merge them into your project settings. Start a new session in your usual app to check delivery. Each coworker runs their own copy.
+In **Local sessions**, choose **[New conversation](docs/CONVERSATIONS.md)** to start an agent. Use **+** inside a conversation for a separate thread. Select **Conversations** to find an existing worker or resume a saved link.
+
+To observe sessions running elsewhere, choose **Local sessions → Connect a host**. Claude Code users can start with **Watch here**. Follow the [connection guide](docs/CONNECT.md) to review the hooks and merge them into your project settings. Start a new session in your usual app to check delivery. Each coworker runs their own copy.
 
 If a desk stays empty, [check local connections](docs/DOCTOR.md). The optional command compares project settings with the expected hooks across linked checkouts and leaves your settings alone.
 
@@ -95,7 +101,7 @@ If a desk stays empty, [check local connections](docs/DOCTOR.md). The optional c
 
 The public demo has no connection to your machine’s sessions. Its tour uses simulated events in the current tab.
 
-The local viewer listens on `127.0.0.1` at a private address. It reads up to 600 signals from the last 12 hours. The observer keeps activity labels and opaque identifiers. It discards prompts, replies, commands, tool inputs, results and transcript paths. Only the original host can approve a request. Ticket keys, Claude usage readings and chimes are optional. Checking a PR contacts GitHub.com through your signed-in GitHub CLI. Choosing **Follow** also checks it about once a minute while the window is visible for up to 30 minutes. The Codex reader is off by default. Its optional shared limit check can contact OpenAI through Codex. The 3D planner can optionally remember daily activity categories and peak overlap for 14 days.
+The local viewer listens on `127.0.0.1` at a private address. It reads up to 600 signals from the last 12 hours. The observer keeps activity labels and opaque identifiers. It discards prompts, replies, commands, tool inputs, results and transcript paths. For office conversations the local server also handles private message text, files and your responses to provider requests. Provider tools can send data externally and use your plan. See [data flow](docs/DATA-FLOW.md). Ticket keys, Claude usage readings and chimes are optional. Checking a PR contacts GitHub.com through your signed-in GitHub CLI. Choosing **Follow** also checks it about once a minute while the window is visible for up to 30 minutes. The Codex reader is off by default. Its optional shared limit check can contact OpenAI through Codex. The 3D planner can optionally remember daily activity categories and peak overlap for 14 days.
 
 ## Documentation
 

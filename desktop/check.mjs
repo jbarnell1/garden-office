@@ -45,6 +45,7 @@ function fail(reason) {
 
 process.on('unhandledRejection', fail)
 dialog.showErrorBox = () => fail('Desktop startup failed.')
+dialog.showMessageBoxSync = () => fail('Unexpected conversation close confirmation.')
 dialog.showMessageBox = async (_, options) => {
   if (!welcome || !options.detail?.includes(process.env.GARDEN_CHECK_NODE))
     return fail('Unexpected native prompt.')
@@ -83,6 +84,8 @@ async function welcomeCheck(page) {
   assert.equal(menuItem('reopen').checked, false)
   assert.equal(menuItem('reopen').enabled, false)
   assert.equal(menuItem('reader').enabled, false)
+  assert.equal(menuItem('codexSignIn').enabled, false)
+  assert.equal(await run('window.gardenDesktop.signInCodex()'), false)
   assert.ok(menuItem('node').enabled)
   if (process.platform === 'darwin') {
     assert.ok(menuItem('glass'))
@@ -200,6 +203,8 @@ async function verify(win, index) {
   assert.equal(menuItem('checkOffices').enabled, index > 1)
   if (index === 0) return welcomeCheck(page)
   assert.ok(menuItem('reader').enabled)
+  assert.ok(menuItem('codexSignIn').enabled)
+  assert.equal(await run('typeof window.gardenDesktop.signInCodex'), 'function')
   assert.equal(await run("window.gardenDesktop.returnChat('a'.repeat(24))"), 'unavailable')
   assert.equal(projects[0].name, index === 1 ? 'Juniper Studio' : 'Orchard')
   assert.equal(await run("fetch('api/codex').then(r=>r.status)"), 404)
