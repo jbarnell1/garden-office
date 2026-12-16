@@ -1,3 +1,5 @@
+import { daylight } from './core.js'
+
 export const locations = {
   cascadia: 'Cascadia',
   socal: 'SoCal',
@@ -38,10 +40,10 @@ const clamp = (v) => Math.min(1, Math.max(0, v))
 const smooth = (v) => clamp(v) ** 2 * (3 - 2 * clamp(v))
 const mix = (a, b, t) => a + (b - a) * t
 
-// Art direction, not a forecast. The same region and local calendar day
-// reproduce the same front even after a reload or a backwards clock scrub.
-function dayNoise(day, seed) {
-  let n = Math.imul(day ^ seed, 0x45d9f3b)
+// A day or cloud number always samples the same value, including after
+// a backwards clock scrub. No timer or sequence state to restore.
+function noise(index, seed) {
+  let n = Math.imul(index ^ seed, 0x45d9f3b)
   n = Math.imul(n ^ (n >>> 16), 0x45d9f3b)
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296
 }
@@ -51,7 +53,7 @@ export function climate({ region, sky, season, minutes, date = new Date() }) {
   if (!Object.hasOwn(skies, sky)) sky = 'auto'
   const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000
   const seed = region.charCodeAt(0) * 31 + region.length
-  const front = mix(dayNoise(day, seed), dayNoise(day, seed + 37), smooth((minutes - 550) / 420))
+  const front = mix(noise(day, seed), noise(day, seed + 37), smooth((minutes - 550) / 420))
   const morning = 1 - smooth((minutes - 480) / 180)
   const evening = smooth((minutes - 840) / 180)
   const lowSun = Math.max(morning, evening * 0.82)
@@ -99,15 +101,40 @@ export function climate({ region, sky, season, minutes, date = new Date() }) {
             ? 'Partly cloudy'
             : 'Clear'
   const direct = 1 - 0.5 * clouds - 0.18 * fog
-  return { region, sky, condition, clouds, fog, rain, snow, ground, direct }
+  // The sun and its cloud shadow fade together. Desk lamps stay independent.
+  return {
+    region,
+    sky,
+    condition,
+    clouds,
+    fog,
+    rain,
+    snow,
+    ground,
+    direct,
+    daylight: 1 - daylight(minutes).dusk,
+  }
 }
-// A cloud drifts across the sun. The office and cloud bank use the same
-// relative centre and opacity. A soft penumbra
-// traverses the office while the broad daylight fades and recovers.
+
+// Keep the opening sunbreak at 7.2 seconds. Once that cloud has cleared,
+// vary the time, speed and strength of each crossing. Even the widest
+// cloud (84 seconds) clears both ends of its interval before the next.
 export function passingLight(air, time) {
-  const transit = (time / 36 + 0.3) % 1
+  const elapsed = time - 25.2
+  let transit = time / 36 + 0.3
+  let strength = 1
+  if (elapsed >= 0) {
+    const interval = 135
+    const index = Math.floor(elapsed / interval)
+    const centre = mix(44, interval - 44, noise(index, 153))
+    const duration = mix(64, 84, noise(index, 323))
+    transit = clamp(0.5 + ((elapsed % interval) - centre) / duration)
+    strength = mix(0.52, 0.94, noise(index, 59))
+  }
   const offset = (transit - 0.5) * 1.3
   const amount =
+    (air.daylight ?? 1) *
+    strength *
     (1 - smooth((Math.abs(offset) - 0.47) / 0.17)) *
     smooth((air.clouds - 0.095) / 0.24) *
     (0.78 + 0.18 * air.clouds)

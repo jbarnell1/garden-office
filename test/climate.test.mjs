@@ -73,3 +73,55 @@ test('a passing cloud blocks and releases the sun, with a continuous penumbra an
     assert.equal(passingLight(clear, t).shade, 0)
   }
 })
+
+test('dawn and dusk fade only the passing shadow, leaving the winter sky and weather intact at night', () => {
+  for (const id of Object.keys(locations)) {
+    for (const sky of ['partly', 'rain', 'snow']) {
+      const peak = (minute) => passingLight(sample(id, minute, 'Winter', sky), 7.2)
+      const midday = peak(720)
+      assert.ok(midday.shade > 0.75)
+      for (const [minute, daylight] of [
+        [0, 0],
+        [420, 0],
+        [450, 0.5],
+        [480, 1],
+        [980, 1],
+        [1000, 0.5],
+        [1020, 0],
+        [1120, 0],
+      ]) {
+        const pass = peak(minute)
+        assert.equal(pass.amount, midday.amount * daylight)
+        assert.equal(pass.shade, midday.shade * daylight)
+        for (const key of ['clouds', 'snow', 'rain', 'ground']) assert.equal(pass[key], midday[key])
+      }
+    }
+  }
+})
+
+test('long sessions vary the intervals and strength of sunbreaks without jumps or an accumulating timer', () => {
+  const sky = sample('cascadia', 758, 'Spring', 'partly')
+  const starts = []
+  const peaks = []
+  let previous = passingLight(sky, 0)
+  for (let second = 1; second <= 8 * 3600; second++) {
+    const pass = passingLight(sky, second)
+    if (pass.shade && !previous.shade) {
+      starts.push(second)
+      peaks.push(pass.shade)
+    } else if (pass.shade) peaks[peaks.length - 1] = Math.max(peaks.at(-1), pass.shade)
+    // The offset wraps only while the crossing is invisible.
+    if (pass.offset < previous.offset) {
+      assert.equal(previous.amount, 0)
+      assert.equal(pass.amount, 0)
+    }
+    previous = pass
+  }
+  const gaps = starts.slice(1).map((start, i) => start - starts[i])
+  assert.ok(new Set(gaps).size > 10)
+  assert.ok(Math.min(...gaps) > 60 && Math.max(...gaps) < 190)
+  assert.ok(new Set(peaks.map((n) => n.toFixed(1))).size > 3)
+  assert.ok(Math.max(...peaks.slice(1)) < peaks[0])
+  assert.equal(passingLight(sky, 7.2).shade, peaks[0])
+  assert.equal(passingLight(sky, 43.2).shade, 0)
+})

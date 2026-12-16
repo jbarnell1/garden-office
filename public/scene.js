@@ -1,5 +1,6 @@
 import { liftLayers, ridePose } from './ride.js'
 import { sunlight } from './climate.js'
+import { daylight } from './core.js'
 import { fitLens, aimLens } from './lens.js'
 import { createBuilding } from './building.js'
 import { createCampus } from './campus-scene.js'
@@ -562,7 +563,7 @@ export function createStudio(canvas) {
       return
     Object.assign(sun.userData, { shade, direct, scattered })
     minute = m
-    dusk = smooth(m, 980, 1020) + (1 - smooth(m, 420, 480))
+    dusk = daylight(m).dusk
     const gold = smooth(m, 827, 984),
       early = 1 - smooth(m, 480, 650)
     const elevation = sunlight(sun.position, m).y
