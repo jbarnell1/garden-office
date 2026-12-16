@@ -211,6 +211,12 @@ export function returnStory({
   const reports = retained(notes ?? [], now)
   const people = new Map(sessions.map((p) => [p.id, p]))
   const latest = new Map(history.map((event) => [speaker(event), event]))
+  // A live CLI snapshot may answer or surface a request, but it is never
+  // part of the saved journal or an invented standup item.
+  for (const person of sessions) {
+    const live = person.history?.at(-1)
+    if (live?.presence && live.at >= (latest.get(person.id)?.at ?? 0)) latest.set(person.id, live)
+  }
   const ctx = {
     latest,
     people,

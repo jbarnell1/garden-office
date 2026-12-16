@@ -4,6 +4,18 @@ Garden Office is an optional viewer. Continue using Claude Code or Codex where y
 
 For Codex Desktop, the [optional chat directory](CODEX.md) can match local conversations to workers and [check hook registration and delivery](CODEX.md#check-a-connection) separately for each selected checkout. The steps below work independently.
 
+## Watch Claude Code without hooks
+
+Open a trusted project with the desktop app or `node server.mjs --project "/path/to/project"`. In **Local sessions → Connect a host → Claude Code**, choose **Watch here**. With connected worktrees, first select the checkout to watch. **Switch here** replaces the previous selection.
+
+![Claude Code reports one fictional session without installing a hook](screenshots/claude-watch.webp)
+
+- Requires a native `claude` executable on your PATH with [agent view JSON support](https://code.claude.com/docs/en/agent-view#read-session-state-from-a-script). The local server runs `claude agents --json --cwd <checkout>` on request and roughly every 20 seconds while the local tab is visible. It does not launch an agent, submit a prompt or change the host’s permissions.
+- Up to 50 active interactive or background sessions with a valid session UUID can appear. An active session can be idle. A blocked worker may need a decision, a sign-in or a first prompt. Only an explicit permission prompt is labeled as an approval. Handle it in Claude Code.
+- The CLI can return names, paths, process IDs and sessions in nested projects. The server checks exact working directories and returns only a project-scoped opaque identity, session kind and coarse status. No listing is written to the activity log. Two conflicting reports of the same identity are omitted. Sessions without a listing disappear on refresh unless the hooks also have activity for them.
+- Hooks remain useful for recent actions, helper relationships, history and [terminal shortcuts](RETURN.md). Matching signals share one desk. **Check hook delivery** tests the separate hook stream.
+- Select **Watching Claude → Disconnect** to end the check. Leaving Local sessions, switching worktrees, reloading the tab or losing the connection to the CLI also stops the subscription. The public demo never runs a host command.
+
 ## Preview the hooks
 
 Use a trusted checkout and Node 20 or later. From the Garden Office directory, replace the example path with the project you want to watch. Run the command for your host, or both if you use both.

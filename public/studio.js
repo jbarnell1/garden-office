@@ -6,6 +6,7 @@ import { outfitPicker, bindOutfit } from './outfit-picker.js'
 import { bindProjects, readerShortcut } from './projects.js'
 import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
+import { claudeWatch, withClaude } from './claude.js'
 import { showChanges } from './changes.js'
 import { chatKey } from './codex-link.js'
 import { codexLabel, codexThread, showCodex, prepareChat, refreshCodex } from './codex.js'
@@ -372,7 +373,11 @@ async function returnHost(session = locate(selectedId)?.p.history?.at(-1)?.sessi
         : 'Target unavailable. Open the original session.',
     )
 }
-function connect(host = project.codex ? 'codex' : 'claude') {
+const claude = claudeWatch(() => {
+  if (loaded && local && !standup && !liveReplay) updatePanel()
+  poll()
+})
+function connect(host = project.codex && claude.state.target === undefined ? 'codex' : 'claude') {
   openConnections({
     worktrees,
     api,
@@ -383,6 +388,7 @@ function connect(host = project.codex ? 'codex' : 'claude') {
     icon,
     getEvents: () => (disconnected ? null : historyLog),
     getDesktop: () => (disconnected ? null : desktop),
+    claude: project.explicit && !project.simulation ? claude : undefined,
     refreshDesktop: project.codex ? () => refreshCodex(poll) : undefined,
   })
 }
@@ -652,13 +658,14 @@ function updatePanel() {
     const empty = !project.simulation && !sessions.length && !disconnected
     const welcome = empty && !project.codex
     if (!project.simulation) {
-      const connectButton = secondary('connect', 'Connect a host', 'monitor')
+      const connectButton = secondary('connect', claude.state.target !== undefined ? 'Watching Claude' : 'Connect a host', 'monitor')
       if (welcome) tools.unshift(connectButton)
       else tools.push(connectButton)
     }
     const shortcut = welcome && project.explicit && window.gardenDesktop?.platform
     const hint =
       notice ||
+      claude.state.error ||
       (worktrees.some((t) => t.missing)
         ? 'A worktree is unavailable. Check host connections.'
         : !sessions.length && !disconnected && connectionHint(desktop, shortcut && readerShortcut(shortcut)))
@@ -930,6 +937,7 @@ async function readActivity() {
       if (loaded && !project.simulation) arrival = returnWindow()
     }
     if (scopeChanged) {
+      if (loaded) claude.stop()
       beforeFind = undefined
       directory.reset()
       if (modal.open && $('.codex-target,.codex-list,#changes,#connections,#notes[data-board]')) modal.close()
@@ -949,7 +957,9 @@ async function readActivity() {
     const linkChange =
       nextReturn.size !== returnable.size || [...nextReturn].some((id) => !returnable.has(id))
     returnable = nextReturn
-    const rows = roster(history, prefs, project.simulation ? history.at(-1)?.at : undefined)
+    if (local && !document.hidden) claude.tick()
+    const visible = withClaude(history, claude.state.snapshot, worktrees)
+    const rows = roster(visible, prefs, project.simulation ? history.at(-1)?.at : undefined)
     const changed =
       scopeChanged ||
       priorGap !== historyGap ||
@@ -1066,6 +1076,7 @@ function source(useLocal) {
   flight = null
   selectedId = null
   connections = []
+  if (!useLocal) claude.stop()
   local = useLocal
   if (loaded) desktopView()
   standup = null
@@ -1610,7 +1621,7 @@ function editWorker() {
     }
     const settings = { ...config(), cast }
     sessions = roster(
-      historyLog,
+      withClaude(historyLog, claude.state.snapshot, worktrees),
       { ...prefs, studio: settings },
       project.simulation ? historyLog.at(-1)?.at : undefined,
     )

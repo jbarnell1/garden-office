@@ -16,6 +16,7 @@ import { preferences, chatLabel } from './lib/preferences.mjs'
 import { worktrees } from './lib/worktrees.mjs'
 import { projectOptions } from './lib/launch.mjs'
 import { codexReader } from './lib/codex.mjs'
+import { readClaude } from './lib/claude.mjs'
 import { readPull } from './lib/github.mjs'
 import { readChanges } from './lib/changes.mjs'
 import { readActivity } from './lib/activity.mjs'
@@ -62,6 +63,7 @@ export async function startServer({ projectPath, port = 0, rehearsal, codex, nat
     if (marker?.isDirectory() || marker?.isFile()) local.git = true
   }
   let advancing = false,
+    checkingClaude = false,
     checkingPull = false,
     scanning = false
   const prefs = preferences(local.id)
@@ -134,6 +136,17 @@ export async function startServer({ projectPath, port = 0, rehearsal, codex, nat
         const enable = params.get('enable')
         if (!['0', '1'].includes(enable)) return send(400, 'Choose a preference')
         return json(await memory.setEnabled(enable === '1'))
+      }
+      if (file === 'api/claude' && explicit && !rehearsal) {
+        if (!allows('claude')) return send(403, 'Denied')
+        const body = await jsonBody(req, 96)
+        if (checkingClaude) return send(409, 'Already checking Claude Code')
+        checkingClaude = true
+        try {
+          return json(await readClaude(connections, body))
+        } finally {
+          checkingClaude = false
+        }
       }
       if (file === 'api/pull' && local.git) {
         if (!allows('pull')) return send(403, 'Denied')

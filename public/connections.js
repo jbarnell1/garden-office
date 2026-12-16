@@ -1,3 +1,4 @@
+import { bindClaude } from './claude.js'
 import { bindHookCheck } from './hook-check.js'
 import { hosts } from './core.js'
 import { eventLabel } from './journal.js'
@@ -39,6 +40,7 @@ export function openConnections({
   getEvents = () => api('events'),
   getDesktop = () => undefined,
   refreshDesktop,
+  claude,
 }) {
   const opened = Date.now()
   const providers = Object.keys(targets)
@@ -72,6 +74,15 @@ export function openConnections({
   const picker = panel.querySelector('#hook-tree')
   let selected, events, timer
   let tree = worktrees.find((t) => t.current)?.id
+  if (
+    picker &&
+    host === 'claude' &&
+    claude?.state.target &&
+    worktrees.some((t) => t.id === claude.state.target)
+  ) {
+    tree = claude.state.target
+    picker.value = tree
+  }
   if (picker)
     picker.onchange = () => {
       tree = picker.value
@@ -92,8 +103,9 @@ export function openConnections({
         key,
         opened,
       )
-      tab.dataset.status = status
-      tab.querySelector('span').textContent = label
+      const watching = key === 'claude' && claude?.state.target === (tree ?? null)
+      tab.dataset.status = watching ? 'recent' : status
+      tab.querySelector('span').textContent = watching ? 'Watching sessions' : label
       if (key !== selected) continue
       const report = guide.querySelector('[role="status"]')
       const time = latest && new Date(latest.at).toLocaleTimeString()
@@ -126,7 +138,17 @@ export function openConnections({
     selected = key
     for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.host === key))
     const live = key === 'codex' && refreshDesktop
+    const discover = key === 'claude' && claude
     guide.innerHTML = `
+      ${
+        discover
+          ? `<section class="hook-check">
+        <b>Watch active sessions</b>
+        <p>See who’s busy or waiting without installing hooks. This tab checks the selected folder about every 20 seconds while visible.</p>
+        <div><small aria-live="polite" data-watch-label></small><button data-watch>Watch here</button></div>
+      </section>`
+          : ''
+      }
       ${
         live
           ? `<section class="hook-check">
@@ -140,8 +162,8 @@ export function openConnections({
       </section>`
           : ''
       }
-      <details class="hook-setup" ${live ? '' : 'open'}>
-        <summary>Review configuration</summary>
+      <details class="hook-setup" ${live || discover ? '' : 'open'}>
+        <summary>${discover ? 'Optional hooks for detailed activity' : 'Review configuration'}</summary>
         <p>Garden Office saves activity labels. Prompts and replies stay in ${hosts[key]}.</p>
         <details><summary>View JSON</summary>
           <textarea readonly spellcheck="false" aria-label="Hook configuration" id="connectionText">Loading…</textarea>
@@ -149,11 +171,13 @@ export function openConnections({
         <button class="secondary" data-copy-hooks disabled>${icon('copy', 15)} Copy configuration</button>
         <p>Merge only missing entries into <code>${targets[key]}</code>. Preserve other settings and keep local paths out of Git.</p>
       </details>
+      ${discover ? '<details class="connection-help"><summary>Check hook delivery</summary>' : ''}
       <div class="delivery">
-        <b>Check delivery</b>
+        ${discover ? '' : '<b>Check delivery</b>'}
         <p>${live ? 'After reviewing the hooks, start a turn in this checkout.' : `Review entries in <code>/hooks</code>${key === 'codex' ? ' or Settings → Hooks' : ''}, then start a session in this project.`}</p>
         <div role="status">Checking local activity…</div>
       </div>
+      ${discover ? '</details>' : ''}
       <details class="connection-help">
         <summary>Return to a worker’s terminal</summary>
         <p>${project.windows ? 'In a dedicated Windows Terminal window, run the script below from Garden Office before launching your CLI in the watched project. Keep one session per window.' : 'In the first shell of a dedicated tmux pane, run this in your project. Quitting the CLI normally closes the pane.'}</p>
@@ -168,7 +192,11 @@ export function openConnections({
         <p>To disconnect, remove only the Garden Office <code>capture.mjs</code> entries and reload the host. See docs/CONNECT.md for clearing history.</p>
       </details>`
     const setup = guide.querySelector('.hook-setup')
-    registration = live ? bindHookCheck(guide, tree, getDesktop, refreshDesktop) : undefined
+    registration = live
+      ? bindHookCheck(guide, tree, getDesktop, refreshDesktop)
+      : discover
+        ? bindClaude(guide, claude, tree ?? null, worktrees)
+        : undefined
     display()
     const json = guide.querySelector('textarea')
     const copy = guide.querySelector('[data-copy-hooks]')
