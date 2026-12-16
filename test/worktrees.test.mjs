@@ -386,6 +386,9 @@ test('on-demand Git counts stay project-scoped and comparisons omit untracked fi
   const b = tree.find((t) => !t.current).id
   assert.equal((await read('project')).git, true)
   assert.equal((await get('changes')).status, 403)
+  assert.equal((await get('worktree-overview')).status, 403)
+  assert.equal((await post('worktree-overview', {}, { 'x-garden': 'changes' })).status, 403)
+  assert.equal((await post('worktree-overview', { tree: 'extra' })).status, 400)
   assert.equal((await post('changes', { tree: null }, { 'x-garden': 'other' })).status, 403)
   for (const body of [
     { tree: b },
@@ -426,6 +429,18 @@ test('on-demand Git counts stay project-scoped and comparisons omit untracked fi
     assert.equal(result.overlap, 1)
     assert.doesNotMatch(JSON.stringify(result), /confidential|private|other\.txt|version|APP-42/)
   }
+  const report = await post('worktree-overview', {})
+  assert.equal(report.status, 200)
+  const summary = await report.json()
+  assert.deepEqual(
+    summary.rows.map((r) => r.tree),
+    [a, b],
+  )
+  assert.deepEqual(
+    summary.rows.map((r) => r.shared),
+    [1, 1],
+  )
+  assert.doesNotMatch(JSON.stringify(summary), /confidential|private|other\.txt|version|APP-42/)
   assert.equal((await post('changes', { tree: null })).status, 400)
   assert.equal((await read('activity')).counts, undefined)
   await post('worktrees', { ids: [], tickets: false })

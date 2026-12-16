@@ -1,0 +1,158 @@
+#sheet:has(#tree-overview) {
+  width: min(476px, 94vw);
+}
+#tree-overview {
+  color: #52655a;
+  font-size: 13px;
+  line-height: 1.45;
+}
+#tree-overview .tree-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -3px 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+#tree-overview button {
+  font-size: inherit;
+  font-weight: 650;
+  padding: 4px 10px;
+  color: var(--green);
+}
+#tree-overview input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  margin-bottom: 10px;
+  border-radius: 12px;
+}
+#tree-overview .tree-cards {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 12px;
+}
+#tree-overview .tree-empty::before {
+  content: 'No matching checkouts';
+  padding: 14px 0;
+  text-align: center;
+}
+.tree-card {
+  margin: 0;
+  color: inherit;
+  --tint: #efe8d4;
+  --tone: #71572b;
+  background: linear-gradient(116deg, #f8f6ee, #f7f6f1);
+  border-radius: 16px;
+}
+.tree-card[data-tone='shared'] {
+  --tint: #e1e1ef;
+  --tone: #5a527c;
+}
+.tree-card[data-tone='conflict'] {
+  --tint: #f9dfd1;
+  --tone: #91482b;
+}
+.tree-card[data-tone='missing'] {
+  --tint: #eee5e6;
+  --tone: #725761;
+}
+.tree-card[data-tone='clear'] {
+  --tint: var(--soft);
+  --tone: var(--green);
+}
+.tree-card summary {
+  display: grid;
+  -webkit-tap-highlight-color: #5083601c;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 11px;
+  min-height: 60px;
+  border-radius: inherit;
+}
+.tree-card summary::-webkit-details-marker {
+  display: none;
+}
+.tree-card summary:hover {
+  background: #366c5208;
+}
+.tree-card summary:focus-visible {
+  outline: 3px solid #6fa885;
+  outline-offset: 1px;
+}
+.tree-card[open] summary > svg {
+  transform: rotate(180deg);
+}
+.tree-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--tone);
+}
+.tree-badge {
+  color: var(--tone);
+  font-weight: 650;
+  text-align: right;
+}
+.tree-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tree-main strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+.tree-main strong span {
+  display: inline-block;
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green);
+}
+.tree-main strong span::before {
+  content: '· ';
+}
+#tree-overview time {
+  white-space: nowrap;
+}
+#tree-overview small {
+  display: block;
+  font-size: inherit;
+}
+.tree-more {
+  padding: 0 12px 13px;
+}
+.tree-more > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.tree-more button {
+  background: var(--white);
+  overflow-wrap: anywhere;
+}
+.tree-more button:hover {
+  background: var(--soft);
+}
+@media (max-width: 460px) {
+  #sheet:has(#tree-overview) {
+    padding: 14px;
+  }
+  .tree-card summary {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 6px;
+  }
+  .tree-card .tree-mark {
+    display: none;
+  }
+  .tree-badge {
+    max-width: 80px;
+  }
+}

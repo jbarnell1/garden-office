@@ -1,0 +1,30 @@
+# Check the whole office
+
+Two agents are working on the same feature. A third checkout has edits left from yesterday, with no one at a desk. **Local sessions → Worktrees** gives you a snapshot of all three. With just one checkout the button reads **Git status**.
+
+Open a trusted Git project at its checkout root. [Connect any other worktrees](CONNECT.md#one-office-for-linked-git-worktrees) you want included. Each scan runs only when you open the sheet or choose **Refresh**. The time at the top shows when the check finished. Workers can keep editing during a scan.
+
+## Read the rows
+
+| Cue | What to do |
+| --- | --- |
+| **Unmerged** | Git reports unresolved entries. Check the checkout in your normal Git tools. |
+| **Shared** | Two or more checkouts have changes at the same tracked relative path. Expand a row to see which pairs overlap. This alone cannot predict a merge conflict. |
+| **Unavailable** | A checkout could have moved, disappeared or lost its connection. Open **Worktrees & tickets** to review the selected folders. A replacement needs explicit selection. |
+| **Changed during scan** | The connected path or its HEAD timestamp changed during the read. Refresh once the checkout settles. |
+| **Couldn’t check** | A scan failed, hit a limit or ran out of time. Open **Changes** for that checkout or try again later. |
+| **Changed** or **No changes** | This is the local working state across all contributors. Commits, upstream divergence and PR checks are separate. |
+
+Expand a row to see staged, unstaged, untracked and unmerged counts. A staged path with additional edits counts once in its own category. **Visit** takes you to a worker at a desk in this checkout. **Changes** opens [the full comparison](GUIDE.md#compare-checkouts) even for a checkout with no visible worker. With seven or more checkouts, filter by number, worker name, status or an enabled ticket hint.
+
+### Try the fictional example
+
+Open the [morning demo](https://jbarnell1.github.io/garden-office/#morning) and choose **Worktrees**. Expand **Current**. Seven paths changed, including two tracked paths that also changed in **Worktree 1**. Expand **Worktree 1** to see its three changed paths. The same pair appears from either direction. If three worktrees change one tracked path, each shows **1 shared**, with a match for each of the other two.
+
+## Scope and limits
+
+- The overview uses the same [local status check](CONNECT.md#on-demand-checkout-changes) as Changes. [Git status](https://git-scm.com/docs/git-status) excludes ignored files and submodule contents. Rename detection is off. Untracked files count individually but never contribute to shared counts.
+- Only the current checkout and explicitly selected [linked worktrees](https://git-scm.com/docs/git-worktree) participate. Only successful rows contribute to comparisons. If fewer than all were checked, more paths may overlap elsewhere.
+- Up to two status checks run concurrently. New checks stop starting after 20 seconds. An individual status command has a five-second timeout and a 4 MiB output limit. A scan retains at most 100,000 tracked path fingerprints in memory. Very large checkouts can exceed these limits.
+- The local server compares path fingerprints during the request. The page receives opaque checkout IDs, counts, status and a timestamp. Worker names and optional ticket hints come from the existing office feed. Filenames, branch names, file contents and diffs stay out of the overview. Results are not written to the journal.
+- Use trusted repositories and Git configuration. Git may run configured clean filters when checking files. The viewer requests no fetch, staging, commits, GitHub checks or worktree changes. It does not follow a moved checkout automatically.

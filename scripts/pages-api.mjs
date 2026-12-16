@@ -1,6 +1,13 @@
 import { morningOffice } from './morning.mjs'
 import { walkthrough } from './walkthrough.mjs'
 
+const morningCounts = [
+  { staged: 3, both: 1, unstaged: 2, untracked: 1, conflicts: 0 },
+  { staged: 2, both: 0, unstaged: 1, untracked: 0, conflicts: 0 },
+  { staged: 0, both: 0, unstaged: 0, untracked: 0, conflicts: 0 },
+]
+const morningOverlap = (i, j) => (i < 2 && j < 2 && i !== j ? 2 : 0)
+
 // No server, storage, hook installer or credentials. Each tab gets its own story.
 export async function createDemo(planFor, guided = false, preview = false) {
   let morning = preview ? morningOffice() : null
@@ -124,21 +131,28 @@ export async function createDemo(planFor, guided = false, preview = false) {
             : { status: 'different', number: body.number, at: Date.now() },
         )
       }
+      case 'api/worktree-overview': {
+        if (!morning || options.method !== 'POST') return json({}, 404)
+        if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length)
+          return json({}, 400)
+        const rows = morning.worktrees.map(({ id: tree }, i) => {
+          const matches = morning.worktrees
+            .map((other, j) => ({ tree: other.id, count: morningOverlap(i, j) }))
+            .filter((other) => other.count)
+          return { tree, status: 'ready', counts: morningCounts[i], shared: matches[0]?.count || 0, matches }
+        })
+        return json({ rows, at: Date.now() })
+      }
       case 'api/changes': {
         if (!morning) return json({}, 404)
         const index = (id) => morning.worktrees.findIndex((t) => t.id === id)
         const i = index(body?.tree)
         const j = index(body?.compare)
         if (i === -1 || (body.compare && (j === -1 || i === j))) return json({}, 400)
-        const counts = [
-          { staged: 3, both: 1, unstaged: 2, untracked: 1, conflicts: 0 },
-          { staged: 2, both: 0, unstaged: 1, untracked: 0, conflicts: 0 },
-          { staged: 0, both: 0, unstaged: 0, untracked: 0, conflicts: 0 },
-        ][i]
         return json({
-          counts,
+          counts: morningCounts[i],
           at: Date.now(),
-          ...(body.compare && { overlap: i === 2 || j === 2 ? 0 : 2 }),
+          ...(body.compare && { overlap: morningOverlap(i, j) }),
         })
       }
       case 'api/return':

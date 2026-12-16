@@ -14,6 +14,7 @@ import { shortcut, shortcutGuide, waitingDesk } from './shortcuts.js'
 import { createCompanion } from './companion.js'
 import { readPostcard } from './postcards.js'
 import { showChanges } from './changes.js'
+import { showWorktreeOverview } from './worktree-overview.js'
 import { followedPull, refreshPullWatch } from './pull.js'
 import { chatKey } from './codex-link.js'
 import { codexLabel, codexThread, showCodex, prepareChat, refreshCodex } from './codex.js'
@@ -743,6 +744,10 @@ function updatePanel() {
     ]
     if (local && desktop && !disconnected) tools.push(secondary('codexChats', codexLabel(desktop), 'monitor'))
     if (sessions.length) tools.push(secondary('desks', 'Assign desks', 'layers'))
+    if (canInspectGit({}))
+      tools.push(
+        secondary('worktreeOverview', worktrees.length > 1 ? 'Worktrees' : 'Git status', 'git-branch'),
+      )
     const empty = !project.simulation && !sessions.length && !disconnected
     const welcome = empty && !project.codex
     if (!project.simulation) {
@@ -1035,7 +1040,11 @@ async function readActivity() {
       if (loaded) claude.stop()
       beforeFind = visitOrigin = undefined
       directory.reset()
-      if (modal.open && $('.codex-target,.codex-list,#changes,#connections,#notes[data-board]')) modal.close()
+      if (
+        modal.open &&
+        $('.codex-target,.codex-list,#changes,#tree-overview,#connections,#notes[data-board]')
+      )
+        modal.close()
       followedPull.clear()
       presented.clear()
       connections = []
@@ -1077,8 +1086,6 @@ async function readActivity() {
     if (loaded && local && !project.simulation && !disconnected && !scopeChanged && !document.hidden)
       chimes.play(chimeFor(sessions, rows, options))
     sessions = rows
-    const watch = followedPull.current
-    if (watch && !rows.some((p) => (p.worktree ?? null) === watch.target.tree)) followedPull.clear()
     historyLog = history
     updates = notes
     if (changed) {
@@ -1166,7 +1173,7 @@ async function readActivity() {
       standup = null
       playing = false
       disconnected = true
-      if (modal.open && $('.codex-target,.codex-list,#changes')) modal.close()
+      if (modal.open && $('.codex-target,.codex-list,#changes,#tree-overview')) modal.close()
       connections = []
       pending = []
       rebuild(true)
@@ -1767,6 +1774,20 @@ function editWorker() {
   }
 }
 
+function workersAtDesks() {
+  return Array.from(office.occupied.values())
+}
+function changesFor(person) {
+  if (!person || !canInspectGit(person)) return
+  showChanges({
+    sheet,
+    person,
+    practice,
+    trees: worktrees,
+    demo: !!project.simulation,
+    workers: workersAtDesks(),
+  })
+}
 function handleAction(id) {
   const seq = engine.sequence
   switch (id) {
@@ -1776,19 +1797,24 @@ function handleAction(id) {
     case 'dismiss':
       dismiss()
       break
-    case 'changes': {
-      const person = locate(selectedId)?.p
-      if (person && canInspectGit(person))
-        showChanges({
+    case 'changes':
+      changesFor(locate(selectedId)?.p)
+      break
+    case 'worktreeOverview':
+      if (canInspectGit({}))
+        showWorktreeOverview({
           sheet,
-          person,
-          practice,
-          trees: worktrees,
+          workers: workersAtDesks,
+          trees: () => worktrees,
+          changes: changesFor,
+          manage: project.simulation ? undefined : () => handleAction('trees'),
           demo: !!project.simulation,
-          workers: Array.from(office.occupied.values()),
+          visit(person) {
+            modal.close()
+            visitDesk(person.id, true)
+          },
         })
       break
-    }
     case 'codexChats':
       if (local && desktop && !disconnected)
         showCodex({

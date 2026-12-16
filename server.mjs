@@ -19,6 +19,7 @@ import { codexReader } from './lib/codex.mjs'
 import { readClaude } from './lib/claude.mjs'
 import { readPull } from './lib/github.mjs'
 import { readChanges } from './lib/changes.mjs'
+import { readWorktreeOverview } from './lib/worktree-overview.mjs'
 import { readActivity } from './lib/activity.mjs'
 
 const types = {
@@ -165,14 +166,20 @@ export async function startServer({ projectPath, exampleRoot, port = 0, rehearsa
           checkingPull = false
         }
       }
-      if (file === 'api/changes' && local.git) {
-        if (!allows('changes')) return send(403, 'Denied')
-        const body = await jsonBody(req, 160)
+      if ((file === 'api/changes' || file === 'api/worktree-overview') && local.git) {
+        const overview = file === 'api/worktree-overview'
+        if (!allows(overview ? 'worktree-overview' : 'changes')) return send(403, 'Denied')
+        const body = await jsonBody(req, overview ? 32 : 160)
         if (scanning) return send(409, 'Already checking Git')
         scanning = true
+        const job = new AbortController()
+        const cancel = () => job.abort()
+        res.once('close', cancel)
         try {
+          if (overview) return json(await readWorktreeOverview(connections, body, job.signal))
           return json(await readChanges(connections, body))
         } finally {
+          res.off('close', cancel)
           scanning = false
         }
       }
