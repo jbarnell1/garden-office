@@ -35,7 +35,8 @@ When the file contains part of the [optional Claude interruption preview](CONNEC
 | --- | --- |
 | **Preview matches** with no recent signal | During ordinary work, use **Check delivery** in the same checkout. A matching file alone cannot establish host registration, policy approval or delivery. Codex users can optionally [check registration](CODEX.md#check-a-connection) separately. |
 | **Missing** | Review the event names. An intentionally smaller set of hooks can be fine. Different host versions support different events. |
-| **Changed** or **duplicates** | Check for a copied checkout fingerprint, a moved Node executable, customized matcher or repeated entries. Review the [current preview](CONNECT.md#preview-the-hooks) before changing anything. |
+| **Different checkout key** | At least one entry matches the preview except for its checkout key (`file.otherCheckout: true`). This can happen after copying hooks or moving a folder. In **Connect a host**, select the affected checkout and host, then compare **View JSON**. Keep unrelated entries. |
+| **Changed** or **duplicates** | Check for a moved Node executable, customized matcher or repeated entries. Review the [current preview](CONNECT.md#preview-the-hooks) before changing anything. |
 | **No local file** with a signal | The host may use another source, or the file may have changed after delivery. Check existing registrations before adding hooks. |
 | **Only before the checkout changed** | Open the current branch in the host and check for a new signal. This comparison uses the office's linked-worktree HEAD timestamp when available. |
 | **Unavailable** | Confirm that the selected worktree still exists and the local user can read the private Garden Office state folder. A stale selection can be disconnected in the viewer. |

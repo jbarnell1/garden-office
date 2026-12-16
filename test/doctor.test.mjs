@@ -145,10 +145,60 @@ test('changed checkout, altered matcher, duplicate actions and optional hooks ar
   assert.deepEqual(a.changed, ['Stop'])
   assert.deepEqual(a.duplicates, ['SessionStart'])
   assert.equal(a.state, 'review')
+  assert.equal(a.otherCheckout, undefined)
   assert.equal(b.matched, 0)
   assert.deepEqual(b.changed, Object.keys((await hookConfig(project, 'codex')).hooks))
+  assert.equal(b.otherCheckout, true)
   assert.deepEqual(c.changed, ['sessionStart', 'notification'])
+  assert.equal(c.otherCheckout, undefined)
   assert.match(run(['--check-files']), /duplicates · SessionStart/)
+})
+
+test('copied previews flag only the affected checkout, even alongside valid entries', async (t) => {
+  const { project, folder, install } = await fixture(t)
+  const sibling = join(folder, 'child-private')
+  await mkdir(sibling)
+  for (const host of Object.keys(hookFiles)) {
+    const preview = await hookConfig(project, host, { interrupt: host === 'claude' })
+    await install(host, preview)
+    if (host === 'copilot') {
+      const local = await hookConfig(sibling, host)
+      local.hooks.sessionStart.push(preview.hooks.sessionStart[0])
+      preview.hooks = local.hooks
+    }
+    const file = join(sibling, hookFiles[host])
+    await mkdir(dirname(file), { recursive: true })
+    await writeFile(file, raw(preview))
+  }
+  const data = await diagnose({ project, linked: true, checkFiles: true }, async () => [
+    { path: project },
+    { path: sibling },
+  ])
+  const [current, linked] = data.checkouts
+  assert.ok(current.hosts.every(({ file }) => file.state === 'match' && !file.otherCheckout))
+  assert.ok(linked.hosts.every(({ file }) => file.state === 'review' && file.otherCheckout))
+  const copilot = linked.hosts.find(({ host }) => host === 'copilot').file
+  assert.equal(copilot.matched, copilot.expected)
+  assert.deepEqual(copilot.duplicates, ['sessionStart'])
+  assert.match(describe(data), /Worktree 1[\s\S]+different checkout key/)
+  assert.doesNotMatch(describe(data) + raw(data), /child-private|sensitive-project|[a-f0-9]{24}/)
+})
+
+test('custom commands, invalid keys and changed group filters get only generic review', async (t) => {
+  const { run, folder, install } = await fixture(t)
+  for (const host of Object.keys(hookFiles)) {
+    const preview = await hookConfig(folder, host)
+    const group = preview.hooks.SessionStart ?? preview.hooks.sessionStart
+    if (host === 'codex') group[0].hooks[0].command += ' ' + secret
+    if (host === 'claude') group[0].matcher = secret
+    if (host === 'copilot') group[0].args[2] = secret
+    await install(host, {
+      ...preview,
+      hooks: { [host === 'copilot' ? 'sessionStart' : 'SessionStart']: group },
+    })
+  }
+  const { hosts } = JSON.parse(run(args)).checkouts[0]
+  assert.ok(hosts.every(({ file }) => file.state === 'review' && !file.otherCheckout))
 })
 
 test('invalid and oversized local files are skipped without exposing their content', async (t) => {
