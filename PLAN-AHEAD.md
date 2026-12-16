@@ -1,6 +1,8 @@
-# Garden Office · Plan ahead
+# Garden Office · Design notebook
 
-**Working draft for the 3D studio.** [Current implementation](PLAN.md) · [Overnight returns](#coming-back-the-next-morning) · [Ticket workflow](#ticket-driven-teams) · [MCP decision](#who-owns-the-conversation) · [Add a proposal](#add-a-proposal)
+**[The product plan](PLAN.md) governs new work.** This notebook preserves early experiments and the assumptions behind the observer release. The earlier decisions about returning to another app, deferring messaging and limiting the office to observation have been superseded.
+
+[Current user guide](docs/GUIDE.md) · [Overnight returns](#coming-back-the-next-morning) · [Ticket workflow](#ticket-driven-teams) · [MCP decision](#who-owns-the-conversation) · [Add a proposal](#add-a-proposal)
 
 When I return to the office, I want to know **who needs me**, **what changed**, and **where to pick up**. I should be able to answer the first question without opening anything.
 
@@ -10,7 +12,7 @@ When I return to the office, I want to know **who needs me**, **what changed**, 
 | Available | Character details, optional ticket keys and reported review stages, reliable jumps back to work | A person can identify the change and reach the right host without hunting through tabs. |
 | Available | [Project switching](docs/DESKTOP.md#switch-project-offices) in the desktop shell | Switching stops the previous reader. Returning to the same set of checkouts can offer a short standup for activity while away. |
 | Next to test | Confirmed handoffs across projects | A person can follow work across projects without mixing identities or permissions. |
-| Hold | A messaging server, embedded terminal and full editor | Revisit only when a concrete task fails in the simpler design. |
+| Revised | In-office conversations and delegated teams | See the [build sequence](PLAN.md#build-order) for delivery and acceptance tests. |
 
 ## Try the current build
 
@@ -138,7 +140,7 @@ These five proposals came from a ticket-driven team. Their team works on one bra
 
 ## Who owns the conversation?
 
-**The host owns the conversation and every permission decision.** An opt-in [Claude invitation](docs/INVITE.md) can start a local background session. The person at the desk can submit a message, read recent terminal output or stop that session. Garden Office can show relationships, offer a short history and take the user to the right session.
+**Observer release behavior.** The host owns the conversation and every permission decision. An opt-in [Claude invitation](docs/INVITE.md) can start a local background session. The person at the desk can submit a message, read recent terminal output or stop that session. Garden Office can show relationships, offer a short history and take the user to the right session.
 
 | Need | Existing path | Office responsibility |
 | --- | --- | --- |
@@ -146,13 +148,15 @@ These five proposals came from a ticket-driven team. Their team works on one bra
 | Return findings or coordinate in Claude Code | [Subagents](https://code.claude.com/docs/en/sub-agents), [cross-session messages](https://code.claude.com/docs/en/cross-session-messaging) for eligible sessions, [agent teams](https://code.claude.com/docs/en/agent-teams) when enabled experimentally | Animate only observed exchanges. Never turn on experimental features for the user. |
 | Share a decision between independent hosts | Try a user-selected PR or artifact link and the existing [local desk notes](docs/STATUS.md) | Show a voluntary handoff. A desk label is not proof of identity. Delivery, reading and acceptance are distinct. |
 
-**MCP decision · defer.** MCP could expose a small tool to both hosts. It would still need an agreement about which project, sender, recipient and content can cross the boundary. It does not make another agent's private results available by itself.
+**Earlier MCP decision, superseded by [team delegation](PLAN.md#3-let-a-lead-run-a-team).** MCP could expose a small tool to both hosts. It would still need an agreement about which project, sender, recipient and content can cross the boundary. It does not make another agent's private results available by itself.
 
 The ticket team found no missing exchange. The PR already carries the work across hosts, and preserving an independent review is intentional. If another workflow requires a handoff, try a short, redacted artifact reference in the same project. The recipient chooses to read it and replies through its normal workflow. Record what failed or required repeated manual copying. If this works, stop there.
 
 Reconsider a narrowly scoped adapter only after repeated failures with supported host features and the notes path. Require explicit project opt-in, revocation, bounded retention and a clear sender preview. Start with reading selected references. Exclude automatic prompt injection, full result forwarding, terminal typing, approvals, session launching and a second task scheduler. Retire the adapter if native support covers the need.
 
 ## An office that maintains itself
+
+The [always-on agent milestone](PLAN.md#6-always-on-agents) defines the in-office experience for a continuing assignment. The private pilot below is one deployment option.
 
 **Proposed internal pilot.** [The maintenance loop](docs/SELF-REVIEW.md) starts with a real change to this project. A scout brings a primary source, a reviewer checks whether the idea fits the code, and a maintainer decides whether to try it. One approved experiment runs in its own checkout. An independent reviewer can decline it. A successful change can become a short, replayable story on an access-controlled site.
 

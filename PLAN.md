@@ -1,42 +1,123 @@
-# Garden Office · Local edition
+# Garden Office · Product plan
 
-**Implementation notes for v0.1**
+**Garden Office is the place you talk to your coding agents.** Click a person to continue a conversation. Give a lead a goal and a budget to work with a team. Come back to the same people, the decisions that need you and the work they produced.
 
-See [Plan ahead](PLAN-AHEAD.md) for proposed changes to the 3D office, return standups and host integrations.
+This is the source of truth for product direction and build order. The [user guide](docs/GUIDE.md) describes shipping behavior. The [design notebook](PLAN-AHEAD.md) preserves earlier ideas. When priorities conflict, follow this plan.
 
-The office renders work that people already run in Claude Code and Codex. Each collaborator clones the same application and keeps an independent office. The first release has no workplace accounts, network discovery, shared relay or remote control.
+**Build sequence** [Conversation](#1-talk-to-one-agent) → [Continuity](#2-keep-your-people-and-conversations) → [Delegation](#3-let-a-lead-run-a-team) → [Delivery](#4-finish-work-inside-the-conversation) → [Office](#5-complete-the-office-experience) → [Always-on agents](#6-always-on-agents)
 
-## Boundaries
+## The experience
 
-1. The viewer observes by default. A person may opt into [Claude Code background sessions](docs/INVITE.md) in an explicit project, start a session at an empty desk, send a message to that verified session, request recent output or stop it. The host controls models, credentials, memory, execution, permissions and approvals. Background hook commands return no text, decisions or prompt context. A lost viewer cannot adjudicate an action.
-2. An observer reduces events to a local allowlist before any storage. The window receives a category, time, opaque session and agent references, an optional model and an optional seat number. The observer never stores prompts or answers. Opt-in message and output captions live in memory and are never appended to the observer log.
-3. Observed sessions, fictional activity and proposed seats have separate states in the UI. A proposed role has an empty workstation. Applying a plan saves only local character assignments.
-4. Each workspace has an independent identity and preferences. A numbered seat can keep its look, display name and home room across sessions. An invitation can include a visible role sentence only if the person selects it and reviews the complete first message.
-5. The local HTTP viewer binds to the loopback address with a fresh launch path. The optional Electron process provides a native folder picker and Mac materials. Project data stays off the public repository.
+You open a project and find Maya at her desk. You ask her to fix a bug and attach a screenshot. The camera settles beside her. Her conversation opens at the edge of the room, with the provider, model and project in view. You can keep talking, interrupt her, inspect a change or respond to a permission request here. You can also stay in the conversation without moving the camera.
 
-## Layers
+Now you ask Maya to lead a larger change. She recommends splitting it across implementation, tests and independent review. You adjust the team and approve the assignment once. Maya can recruit within those limits, ask teammates questions and collect results. You can speak directly to any teammate. You can see what Maya asked them to do and what they actually returned.
 
-| Layer | Responsibility |
+When you come back, one amber desk needs a decision. Select it to see the question in context. A short standup takes you through the rest at your pace. Maya brings back the proposed change, the checks that ran, the reviewer's findings and anything unresolved. You can ask for another pass from the same conversation.
+
+**The acceptance test** is a complete day of agent work without opening a separate terminal, editor, Claude Desktop or Codex Desktop. A provider may require a browser for sign-in. Routine work happens inside Garden Office.
+
+## What is true today
+
+The [baseline release](https://github.com/jbarnell1/garden-office/tree/e0a7e5c) has a 3D office, [project watches](docs/DESKTOP.md), [Codex chat discovery](docs/CODEX.md), [optional Claude background invitations](docs/INVITE.md), helper signals, local notes, Git and PR checks, standups and [reviewed replays](docs/REHEARSAL.md). The public demo is fictional.
+
+A Claude background invitation supports short messages and a manually requested log excerpt. That path has been exercised with a simulated host. Codex discovery is read-only. A desk note does not deliver a model message. Full two-way conversations, in-office approvals and delegated teams are **planned**. A prototype or a mocked walkthrough does not change that status.
+
+## What belongs where
+
+| Surface | Everyday action | Details on demand |
+| --- | --- | --- |
+| Campus | Choose a project and return to its people. | Recent conversations, working folders, account connection and worktrees. |
+| Desk | Start or resume a conversation with Claude Code or Codex. | Files, model, recent tools, context, usage, permissions, changes and history. |
+| Planning board | Give one agent a goal or approve a team plan. | Roles, allowed projects, budget, dependencies and worktree choices. |
+| Team | Ask the lead or a particular teammate a question. | Who delegated what, message recipients, replies and evidence of delivery. |
+| Review table | Inspect a result, request revisions or accept the work. | Diffs, tests, review findings, branch state and pull request. |
+| Standup | Catch up one decision or change at a time. | Full timeline, earlier attempts, blockers and gaps in the record. |
+| Resident agent’s desk | Talk to someone with an ongoing assignment. | What they monitor, recent findings, last successful check, next run, budget and pause controls. |
+
+The office stays calm. Use the character, a small cue and a focused side window before adding a permanent control. Keep every action available by keyboard and touch. Respect reduced motion. Show the provider’s actual acknowledgement immediately. Walking, lift trips and typing bubbles illustrate events and never delay them. Idle behavior never fabricates progress.
+
+## Build order
+
+The next milestone is **1**. Complete the journey with one provider, prove it with the second, then advance. Keep each milestone playable in the office. A screenshot alone cannot pass a workflow test.
+
+### 1. Talk to one agent
+
+- Open a trusted folder, including a non-Git one. Detect a configured provider and explain missing setup in the app. Support sign-in from the app wherever the provider permits it.
+- Click an empty desk, choose Claude Code or Codex and use the configured model or another supported model. Show the actual folder, provider and account implications before launch.
+- Start a **New conversation** from the current folder or any open conversation. Open a separate desk in the same checkout by default. The first agent keeps working, its draft stays intact and the new agent receives no prior messages unless explicitly shared. Offer another floor automatically when the current one fills.
+- Stream the conversation. Support multiline input, files and images, code blocks, tool progress, follow-ups, questions, interruption, retry by choice and ending a session. Keep the character in view. A desk can show a short excerpt while the full conversation stays available.
+- Present the exact action, target and available decisions for a provider request. Route the person's answer only to that pending request. Never auto-approve. Reconnect safely after a network interruption.
+
+**Pass when** each provider independently completes a real, authorized, disposable-project trial. Send an attachment, ask a follow-up, decline one action, approve another, interrupt a turn, disconnect and reconnect. Verify the intended session received each message once, no rejected action ran and no other app was needed for the work. Mark each provider separately until both pass.
+
+### 2. Keep your people and conversations
+
+- Resume the exact thread from the project or character, preserving the worker's identity across restarts. Search recent conversations by project, person and task. Show what history is available. Offer clear controls to forget a link or clear local data.
+- Run multiple conversations at once. Switching desks, floors or projects keeps work visible and preserves unsent drafts for the visit. Explain what closing the app will do to active work before it happens.
+- Safely connect existing sessions when a provider supports it. Show unsupported sessions as observed only. Never silently start a copy or claim an active session owned by another client.
+
+**Pass when** two people with the same name in different checkouts survive a restart, each opens the right history, and a missing or ambiguous session cannot receive a message.
+
+### 3. Let a lead run a team
+
+- Offer Auto or an exact team size, using project history and the stated goal. Treat [parallel exploration](https://www.anthropic.com/institute/scaling-agents) as an option to evaluate. Explain which work can run in parallel, which work depends on another result and when one person is enough. A proposed desk costs nothing. Keep personality separate from task instructions.
+- Show the goal, team, roles, context to share, providers, project scope, worktrees, time and budget in one editable plan. Show the total including the lead and reviewer before anyone is launched. Start work only after the person accepts that plan.
+- Within the approved limits, the lead may start helpers, delegate tasks, send messages, ask follow-ups and gather results without another click per handoff. A person can join any conversation, redirect, pause or stop the team. Provider permissions remain in force.
+- Prefer native delegation when it covers the job. Add a narrow office messaging or MCP adapter for gaps such as cross-provider delivery. Identify sender and recipient, share only the selected task context and distinguish queued, delivered, answered and failed. Give the reviewer the assignment and evidence needed to form an independent judgment.
+
+**Budget rule.** Enforce limits the app can control, including simultaneous workers, launches, turns and elapsed time. Reserve capacity before starting work. Pause new work at the limit and surface remaining activity. Interrupt running work where supported and report any unconfirmed stops. Distinguish provider-reported usage from estimates. Never promise a hard spending ceiling without enforceable provider support. Expanding scope or budget needs a new decision.
+
+**Pass when** one approved assignment runs four workers and an independent reviewer under a lead. A teammate can ask another a question and receive a reply. The reviewer catches a seeded defect. A duplicate request, lost connection or exhausted budget cannot create extra work. The lead reports incomplete tasks honestly.
+
+### 4. Finish work inside the conversation
+
+- Default to an isolated Git worktree for each parallel writer when available. Let people choose the base branch, reuse a checkout, share intentionally or work without Git. Surface overlaps and other occupants quietly.
+- Let people inspect a diff, attach a file, ask for changes, run or request checks, read failures and review the exact revision. Support deliberate commit, push and pull-request actions with explicit destination and change review.
+- At departure show what remains. Protect uncommitted changes and unpublished commits. Offer keep, park and reviewed cleanup. Preserve work after crashes and provider failures.
+
+**Pass when** two agents make overlapping changes, the reviewer asks for a correction, tests fail then pass, and the person can verify and deliver the corrected revision without switching apps. A dirty worktree survives an interrupted cleanup.
+
+### 5. Complete the office experience
+
+- Bring urgent decisions forward first, then offer a short standup with links back to the exact messages, changes and tests. Automate standups on a user schedule. Keep long summaries optional.
+- Expand the room editor, reusable layouts, named areas, furniture, user assets, character wardrobe, pets, regional architecture, weather and shareable music. Preserve a sensible automatic layout for every team size.
+- Make onboarding a guided, interactive office visit. Offer a fictional trial before a real agent incurs usage. Support desktop distribution, a local browser and an explicitly paired private phone experience.
+
+**Pass when** a new person can learn the office with no credentials, start a real project deliberately, work through a full day, and return the next morning to the right people and decisions. Verify desktop, narrow screen, keyboard, reduced motion and long-running stability.
+
+### 6. Always-on agents
+
+**Future capability.** Give an agent a continuing assignment and a familiar desk that survives individual sessions, scheduled runs and restarts. You can start a conversation with that person between runs or while they are working. No standing assignment is created by adding a character.
+
+For example, Iris watches Anthropic's research and release announcements. Click her desk and ask, “What did I miss since Monday?” She leads with the most relevant change, explains why it matters to this project and links to the original source. Ask “Would that simplify our team handoffs?” to explore the finding. You can send the idea to the planning board for review. Monitoring alone gives Iris no authority to change code.
+
+- **Give a brief.** Choose sources or events, schedule, project scope, budget per period, quiet hours and what deserves an interruption. Decide what findings may be retained and for how long. Allow pause, run now, revise and retire from the desk.
+- **Show the real state.** Distinguish checking, waiting for the next run, paused, blocked, offline and overdue. Show the last successful check separately from the most recent attempt. “Nothing changed” and “I could not check” must look different.
+- **Keep a short activity record.** Store approved findings with dates, sources, coverage and follow-ups. Collapse duplicate announcements. Use a small desk cue for a meaningful change and offer one item at a time in standup. Open the full record on request. Keep source material separate from instructions.
+- **Separate identity from execution.** Design the earlier milestones so one person can have many conversations and runs. A local worker depends on its machine being awake. For coverage while the laptop is closed, support an explicitly connected, trusted remote worker with a health signal. Prevent duplicate runs after reconnect. A conversation can never silently expand the standing assignment.
+
+**Pass when** Iris checks a controlled set of announcements twice, reports one new item once, answers a follow-up with a source and remembers the finding after restart. Simulate a missed run, a failed source and a budget limit. The desk shows each accurately, pause stops future checks, and no code change or external post occurs without separate authority.
+
+## Pixel Agents coverage
+
+Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.
+
+| Capability | Target milestone |
 | --- | --- |
-| Observation | Read opt-in background events. Degrade to a quiet room when no feed is available. |
-| Interpretation | Keep latest state, freshness, subagent links, local standup and an activity history. Distinguish observed signals from inferred results. |
-| Planning | Count categories of changed paths in local Git history. Estimate distinct work streams and explain roles for Auto or an exact size. |
-| Identity | Preserve appearance per session or named terminal seat. Randomize on request. Keep labels, voice and agent instructions separate. |
-| Presentation | Render one 3D office with procedural rooms, rigged characters, labels, daylight and seasonal scenery. |
+| Launch, model choice, attachments, questions, permissions, context and usage | 1 |
+| Directory defaults, all-session discovery, familiar characters, recent conversations and resume | 2 |
+| Helpers, teammate communication, cross-project launches and scoped office tools | 3 |
+| Worktree lifecycle, file handling, command output and optional in-office shell access | 4 |
+| Layout export and import, custom assets, interactive furniture, character tools, radio, tutorial and private mobile use | 5 |
 
-## Quality gates
+Include opt-in, revocable office tools for inspecting the team, arranging a room, requesting a visit and launching authorized helpers. Allow people to choose read and write access by capability. Undo layout changes independently of agent work.
 
-- Run the Node test suite. Cover real subprocesses with synthetic events, narrow data storage, simultaneous writers, expired logs, local endpoint checks and floor capacity.
-- Exercise the complete browser story on desktop and narrow screens. Check a permission signal, dismissal through the original host, profile persistence, focus and return, early and late lighting, two floors, clear and reconnect.
-- Before claiming compatibility for a specific host build, compare a disposable project with and without the hooks. Check an existing hook, a normal turn, a rejected request, an interruption, a child starting and stopping, and removal. Record any missing signals. See [the connection guide](docs/CONNECT.md).
-- Test the optional native shell on macOS, including Reduce Transparency, clipboard, project switching and a light and dark wallpaper.
+An embedded shell can serve an advanced task. It must never be required to talk to an agent. A full code editor and an editor extension are secondary to completing work through conversation. Keep the existing VS Code launcher optional. The goal is equivalent capability with the Garden Office interaction model and original artwork.
 
-## Future work
+## Engineering and release rules
 
-A shared view of another person's building would be a separate opt-in feature. Keep the renderer independent of event transport. A future shared feed should contain explicitly chosen high-level presence only. It should never carry raw host events, terminal access, local paths, approval controls or private history.
-
-Other candidates include verified routes back to existing host tabs, more authored walk cycles, richer per-floor architecture, and a free-form room editor. All need the same tests for continuity of the host's work.
-
-## Design references
-
-[Anthropic's study](https://www.anthropic.com/institute/scaling-agents) inspired a practical question about which parts of a job can run independently. Garden Office makes no speedup promises. [Agents Office](https://github.com/ajsahni/agents-office) and [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents) inspired the spatial view and activity cues. The implementation and art in this repository were created separately.
+1. **One interface, provider-owned execution.** Keep Claude Code and Codex behind separate adapters. Target [Claude interaction controls](https://platform.claude.com/docs/en/agent-sdk/user-input) and [Codex app-server requests](https://developers.openai.com/codex/app-server/). Keep provider credentials, model execution, tool rules and permission enforcement with the provider. Surface any limitations before a person starts work.
+2. **Identity before action.** Bind project, checkout, provider, native thread, turn and pending request. Character names and desk positions are display choices. Treat provider text and tool output as untrusted data. Never execute a pasted command or grant a permission because an agent requested it in a message.
+3. **Private by default.** The observer stores categories only. Keep conversation content, drafts and attachments out of telemetry, postcards and public demos. Prefer provider history and explicit local resume links. Explain retention before saving more. Each coworker has an independent office. Shared buildings, company identity, Teams, Slack, webhooks and hosted workers belong to a separate [private deployment track](docs/SELF-REVIEW.md).
+4. **Show evidence.** Test provider adapters with disposable fixtures and exercise the real UI. Record live provider results separately. Verify cancellations, denial, budget races, reload, stale identities and bad connections. Run CI, check the packaged app and verify the hosted demo against the published revision. Keep the demo isolated from live work.
+5. **Keep this document current.** At each milestone update the baseline, next milestone, evidence and outstanding gaps. Put detailed experiments in the notebook. Changes to product scope or authority belong here before implementation.

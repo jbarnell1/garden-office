@@ -102,7 +102,8 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | Guide | What it covers |
 | --- | --- |
 | [Office tour](docs/GUIDE.md) | Controls, lighting, standups and team planning on this branch |
-| [Plan ahead](PLAN-AHEAD.md) | Working draft for return standups, character details and host integrations |
+| [Product plan](PLAN.md) | In-office conversations, delegated teams, always-on agents and acceptance tests |
+| [Design notebook](PLAN-AHEAD.md) | Earlier experiments with standups, character details and host integrations |
 | [An office that maintains itself](docs/SELF-REVIEW.md) | A proposed pilot for research, human review and a replay of the project’s own improvements |
 | [Connecting a project](docs/CONNECT.md) | Hook setup, compatibility, retention and removal |
 | [Inviting Claude](docs/INVITE.md) | Start, message and stop your own background sessions |

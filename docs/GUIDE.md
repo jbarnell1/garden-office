@@ -309,7 +309,7 @@ These are estimates. Git history misses work outside version control and cannot 
 - Hooks receive host event payloads locally. They retain only allowed activity fields. They do not save prompt text, terminal commands, transcript paths, tool inputs or results. The UI requests up to 600 recent events within a 12-hour window. Old files are pruned on subsequent reads or writes.
 - The local project plan, seat preferences, scenery, motion, quiet hours and 3D standup schedule persist in the studios directory. Browser storage keeps the example layout per project and origin. A new port or private desktop session resets that example layout.
 - Event data and studio preferences live in `~/.garden-office` by default. Set `GARDEN_OFFICE_HOME` consistently in both the viewer and the host to change it. **Motion and display → Clear local activity** clears that project’s observer logs, local updates, review markers and trend data. This also turns off trend collection. Up to 120 voluntary notes are retained for 12 hours and pruned on subsequent access. Character choices remain in the studios directory.
-- [Connection and removal instructions](CONNECT.md) cover setup and limitations. [Design notes](../PLAN.md) describe the boundaries and future work.
+- [Connection and removal instructions](CONNECT.md) cover setup and limitations. The [product plan](../PLAN.md) distinguishes current behavior from the next milestones.
 
 ## Development
 

@@ -1,6 +1,6 @@
 # The office that maintains Garden Office
 
-[Plan ahead](../PLAN-AHEAD.md) · [Internal adoption](ADOPTION.md) · [Current data flow](DATA-FLOW.md)
+[Product plan](../PLAN.md) · [Internal adoption](ADOPTION.md) · [Current data flow](DATA-FLOW.md)
 
 **Proposal for a private pilot.** The office observes local work by default. An individual can [invite Claude Code](INVITE.md) for a local project and explicitly send a message, view recent output or stop a session they started through the office. This does not authorize an external channel or a scheduled job. The hosted components below are proposed separately. Try them with fictional inputs first.
 
