@@ -8,10 +8,10 @@ The office renders work that people already run in Claude Code and Codex. Each c
 
 ## Boundaries
 
-1. The host controls prompts, models, credentials, memory, instructions, permissions, execution and approvals. Background hook commands return no text, decisions or prompt context. A lost viewer cannot adjudicate an action.
-2. An observer reduces events to a local allowlist before any storage. The window receives a category, time, opaque session and agent references, an optional model and an optional seat number. No terminal or raw host history is required.
+1. The viewer observes by default. A person may opt into [Claude Code background sessions](docs/INVITE.md) in an explicit project, start a session at an empty desk, send a message to that verified session, request recent output or stop it. The host controls models, credentials, memory, execution, permissions and approvals. Background hook commands return no text, decisions or prompt context. A lost viewer cannot adjudicate an action.
+2. An observer reduces events to a local allowlist before any storage. The window receives a category, time, opaque session and agent references, an optional model and an optional seat number. The observer never stores prompts or answers. Opt-in message and output captions live in memory and are never appended to the observer log.
 3. Observed sessions, fictional activity and proposed seats have separate states in the UI. A proposed role has an empty workstation. Applying a plan saves only local character assignments.
-4. Each workspace has an independent identity and preferences. A numbered seat can keep its look, display name and home room across sessions. The role planner offers one optional sentence to copy. It has no path to send it to a model.
+4. Each workspace has an independent identity and preferences. A numbered seat can keep its look, display name and home room across sessions. An invitation can include a visible role sentence only if the person selects it and reviews the complete first message.
 5. The local HTTP viewer binds to the loopback address with a fresh launch path. The optional Electron process provides a native folder picker and Mac materials. Project data stays off the public repository.
 
 ## Layers
@@ -22,7 +22,7 @@ The office renders work that people already run in Claude Code and Codex. Each c
 | Interpretation | Keep latest state, freshness, subagent links, local standup and an activity history. Distinguish observed signals from inferred results. |
 | Planning | Count categories of changed paths in local Git history. Estimate distinct work streams and explain roles for Auto or an exact size. |
 | Identity | Preserve appearance per session or named terminal seat. Randomize on request. Keep labels, voice and agent instructions separate. |
-| Presentation | Compose authored room plates, empty or occupied stations, character pose sheets, labels, seasonal effects and daylight. |
+| Presentation | Render one 3D office with procedural rooms, rigged characters, labels, daylight and seasonal scenery. |
 
 ## Quality gates
 

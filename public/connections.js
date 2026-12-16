@@ -38,6 +38,7 @@ export function openConnections({
   getDesktop = () => undefined,
   refreshDesktop,
   claude,
+  invitations,
 }) {
   let opened = Date.now()
   const providers = Object.keys(targets)
@@ -143,7 +144,7 @@ export function openConnections({
         discover
           ? `<section class="hook-check">
         <b>Watch active sessions</b>
-        <p>See who’s busy or waiting without installing hooks. This tab checks the selected folder about every 20 seconds while visible.</p>
+        <p data-watch-hint>See who’s busy or waiting without installing hooks. This tab checks the selected folder about every 20 seconds while visible.</p>
         <div><small aria-live="polite" data-watch-label></small><button data-watch>Watch here</button></div>
       </section>`
           : ''
@@ -204,6 +205,12 @@ export function openConnections({
         }
         <p>To disconnect, remove only the Garden Office <code>capture.mjs</code> entries and reload the host. See docs/CONNECT.md for clearing history.</p>
       </details>`
+    if (discover && invitations) {
+      const controls = document.createElement('section')
+      controls.className = 'hook-check'
+      guide.querySelector('[data-watch]').closest('section').after(controls)
+      invitations.setup(controls)
+    }
     const setup = guide.querySelector('.hook-setup')
     registration = live
       ? bindHookCheck(guide, tree, getDesktop, refreshDesktop)

@@ -138,7 +138,7 @@ These five proposals came from a ticket-driven team. Their team works on one bra
 
 ## Who owns the conversation?
 
-**Leave delegation, permission decisions, sending instructions and reading results with the host.** Garden Office can show relationships, offer a short history and take the user to the right session.
+**The host owns the conversation and every permission decision.** An opt-in [Claude invitation](docs/INVITE.md) can start a local background session. The person at the desk can submit a message, read recent terminal output or stop that session. Garden Office can show relationships, offer a short history and take the user to the right session.
 
 | Need | Existing path | Office responsibility |
 | --- | --- | --- |

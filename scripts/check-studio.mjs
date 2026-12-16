@@ -180,6 +180,9 @@ async function check(browser, url, touch) {
       await key('Escape')
       await page.waitForSelector('#sheet[open]', { state: 'detached' })
     }
+    await key('p')
+    await wait('#planning-board [data-tracking]:has-text("2 commits behind")')
+    await closeSheet()
     await press('[data-act=worktreeOverview]')
     await wait('#tree-overview .tree-card')
     assert.equal(await page.locator('.tree-card').count(), 3)

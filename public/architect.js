@@ -15,7 +15,7 @@ export const zoneNames = {
 }
 export const sampleRoles = ['intake', 'review', 'github', 'studio', 'planning', 'teams', 'studio', 'github']
 export const isActive = (p, now) =>
-  p.type !== 'end' && p.type !== 'stale' && (p.type !== 'idle' || now - p.at < 120000)
+  p.type !== 'end' && p.type !== 'stale' && (p.invited || p.type !== 'idle' || now - p.at < 120000)
 export function inferZone(p) {
   const activity = p?.history
     ?.slice()
@@ -56,6 +56,8 @@ export function allocate(
   // the same number, keep its existing occupant across changing signal order.
   for (const p of active) if (p.seat && previous[p.id] === p.seat) take(p, p.seat, true)
   for (const p of active) take(p, p.seat, true)
+  // An invitation reserves a place in the drawing, never a real hook seat.
+  for (const p of active) if (p.invitedDesk) take(p, p.invitedDesk, true)
   for (const p of active) take(p, previous[p.id])
   const arrivals = active
     .filter((p) => !assigned[p.id])

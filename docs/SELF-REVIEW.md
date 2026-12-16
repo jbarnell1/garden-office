@@ -2,11 +2,11 @@
 
 [Plan ahead](../PLAN-AHEAD.md) · [Internal adoption](ADOPTION.md) · [Current data flow](DATA-FLOW.md)
 
-**Proposal for a private pilot.** The running office currently observes local work. The hosted components below are proposed separately. Try them with fictional inputs first.
+**Proposal for a private pilot.** The office observes local work by default. An individual can [invite Claude Code](INVITE.md) for a local project and explicitly send a message, view recent output or stop a session they started through the office. This does not authorize an external channel or a scheduled job. The hosted components below are proposed separately. Try them with fictional inputs first.
 
 **[Try the public prototype](https://jbarnell1.github.io/garden-office/#inside)** · The three fictional speakers discuss a [real change](https://github.com/jbarnell1/garden-office/commit/41da90c60f56a4cae2096d8f05890941ffdb3837). Choose **Try it yourself** after the review to compare the same example worktrees. The sample uses a scripted story. There are no live agents or company connections on the site.
 
-**[Rehearse your own change offline](REHEARSAL.md)** · A separate local build can now turn three reviewed captions into a playable scene tied to an exact Git revision. The hosting, independent approval and external jobs below remain proposals.
+**[Rehearse your own change offline](REHEARSAL.md)** · One static site can hold a collection of stories with separate revisions, digests and follow-up links. The hosting, independent approval and external jobs below remain proposals.
 
 In the public example, open **Behind the build** on the replay card to choose another story. Try [a song for every coast](https://jbarnell1.github.io/garden-office/#inside=records), [portrait privacy](https://jbarnell1.github.io/garden-office/#inside=portrait), [the keyboard tour](https://jbarnell1.github.io/garden-office/#inside=shortcuts) or [three coastlines](https://jbarnell1.github.io/garden-office/#inside=landscape). Each reenactment points to its own commit. A private rehearsal has just the one reviewed change and no public commit link.
 

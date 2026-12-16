@@ -1,3 +1,5 @@
+import { deskDecision } from './desk-notes.js'
+import { compose } from './drive.js'
 import { familyPanel, familyRole } from './helpers.js'
 import { officeSeats, seatNotes } from './board.js'
 import { eventLabel } from './journal.js'
@@ -137,10 +139,20 @@ function deskNotes(p, updates, desk, now, writable, board) {
     .slice(0, 2)
   return `<div class="p-notes"><div class="between"><h2>${esc(heading)}</h2>
     ${writable ? '<button data-act="deskNotes" aria-haspopup="dialog">' + icon('pen-line', 14) + ' New note</button>' : viewBoard}</div>
+    ${deskDecision(p, updates, board, writable)}
     ${
       notes
         .map((u) => {
-          const from = u.seat !== seat ? 'From seat ' + u.seat : u.to ? 'To seat ' + u.to : 'This seat'
+          const from =
+            u.seat === 'owner'
+              ? 'From owner'
+              : u.to === 'owner'
+                ? 'For you'
+                : u.seat !== seat
+                  ? 'From seat ' + u.seat
+                  : u.to
+                    ? 'To seat ' + u.to
+                    : 'This seat'
           return `<blockquote><small>${esc(from)} ${stamp(u.at, now)}</small><span>${esc(u.text)}</span></blockquote>`
         })
         .join('') || '<small>No recent notes. Notes stay on this device.</small>'
@@ -190,6 +202,7 @@ export function profile({
   returnGrant,
   codexSession,
   canInspectGit = false,
+  owned,
   stage,
   writable = true,
   usage,
@@ -217,7 +230,7 @@ export function profile({
     ? `
     ${codexSession && !disconnected ? `<button class="primary" data-chat="${esc(codexSession)}">${icon('messages-square')} ${p.parent ? 'Parent chat in Codex' : 'Return to Codex'}</button>` : ''}
     ${returnGrant && !disconnected ? `<button class="primary" data-return="${esc(returnGrant)}">${icon('panels-top-left')} ${desktopReturn ? 'Show terminal window' : 'Select tmux pane'}</button>` : ''}
-    <small class="p-hint">${disconnected ? 'Check the original conversation for the latest status.' : `Reply and handle approvals in ${esc(host || 'the original app')}.`}</small>`
+    ${owned ? compose(owned) : `<small class="p-hint">${disconnected ? 'Check the original conversation for the latest status.' : host === 'Claude Code' ? 'Return to terminal to reply. This office can only message sessions it started.' : `Reply and handle approvals in ${esc(host || 'the original app')}.`}</small>`}`
     : ''
 
   return `<div class="p-wrap p-${area}">
@@ -234,7 +247,7 @@ export function profile({
     <section class="p-activity">
     <div class="p-state${local && (disconnected || ['end', 'stale', 'idle'].includes(p.type)) ? ' quiet' : local && ['waiting', 'error'].includes(p.type) ? ' alert' : ''}">
       <b>${esc(state)}</b>${local ? stamp(p.at, now) : ''}</div>
-    ${local && p.history?.at(-1)?.presence ? `<div class="p-hint">Claude Code · ${p.history.at(-1).presence === 'background' ? 'Background' : 'Interactive'} session · Status only</div>` : ''}
+    ${local && !owned && p.history?.at(-1)?.presence ? `<div class="p-hint">Claude Code · ${p.history.at(-1).presence === 'background' ? 'Background' : 'Interactive'} session · Status only</div>` : ''}
     ${local && stage ? `<div class="p-hint">${esc(stage.label)} · ${stamp(stage.at, now)}</div>` : ''}
     ${local && usage ? '<div class="p-hint">' + esc(usage) + '</div>' : ''}
     ${hostAction}
@@ -248,6 +261,6 @@ export function profile({
     }
     ${links(rows, local)}
     ${!local || p.worker ? '<button class="secondary" data-act="worker">' + icon('user-round', 15) + (local ? ' Edit character' : ' Wardrobe') + '</button>' : ''}
-    ${story ? `<div class="p-paper"><h2>${icon('pin', 13)} Sample note</h2>${esc(story[5])}</div>` : deskNotes(p, updates, desk, now, writable, board ?? officeSeats(office))}
+    ${story ? `<div class="p-paper"><h2>${icon('pin', 13)} Sample note</h2>${esc(story[5])}</div>` : deskNotes(p, updates, desk, now, writable && !disconnected, board ?? officeSeats(office))}
     </div>`
 }

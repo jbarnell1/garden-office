@@ -1,0 +1,61 @@
+import { remoteMovement } from './worktree-overview.js'
+import { boardPrompt } from './drive-client.js'
+import { esc, secondary } from './studio-ui.js'
+
+// Prefer an occupied planning desk, then the earliest invited worker.
+// A floor title or seat alone never confers permission to send.
+export function checkInChoices(office, owned) {
+  const targets = []
+  for (const [number, p] of office.occupied) {
+    const session = owned(p.id)
+    if (!session || p.parent || !['idle', 'working'].includes(session.type)) continue
+    const floor = office.floors.find((f) => number > f.base && number <= f.base + f.people.length)
+    targets.push({
+      id: p.id,
+      number,
+      name: p.name,
+      lead: floor?.plan.zones[number - floor.base - 1] === 'planning',
+    })
+  }
+  return targets.sort((a, b) => Number(b.lead) - Number(a.lead) || a.number - b.number)
+}
+
+export function planningBoard({ sheet, office, local, hosted, git, trees, controls, available, layout }) {
+  const targets = available ? checkInChoices(office, controls.client.get) : []
+  sheet(
+    'Planning board',
+    `<section id="planning-board" class="drive-sheet">
+  ${git ? `<b>${hosted ? 'Example · ' : ''}Remote movement</b><div data-tracking role="status">Checking local tracking refs…</div><small>Counts reflect local Git data. A fetch timestamp applies to the checkout, not necessarily this branch.</small>` : ''}
+  ${
+    targets.length
+      ? `<form><label>Ask for a check-in<select name="worker">${targets.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} · Desk ${p.number}${p.lead ? ' · Planning' : ''}</option>`).join('')}</select></label>
+  <small>${esc(boardPrompt)}</small><button class="primary">Review check-in</button></form>`
+      : available
+        ? '<small>Invite someone at an empty desk to request a check-in. Waiting agents need a response in their host first.</small>'
+        : ''
+  }
+  ${local ? secondary('updates', 'Desk notes', 'messages-square') : ''}
+  <button class="secondary" data-layout>${local ? 'Plan the team' : 'Explore the layout'}</button>
+ </section>`,
+  )
+  const root = document.getElementById('planning-board')
+  root.querySelector('[data-layout]').onclick = layout
+  const form = root.querySelector('form')
+  if (form)
+    form.onsubmit = (e) => {
+      e.preventDefault()
+      const id = form.elements.worker.value
+      if (targets.some((t) => t.id === id) && controls.client.get(id)) controls.brief(id)
+    }
+  if (!git) return
+  const panel = root.querySelector('[data-tracking]')
+  const controller = new AbortController()
+  const modal = root.closest('dialog')
+  modal.addEventListener('close', () => controller.abort(), { once: true })
+  remoteMovement(trees, controller.signal).then((rows) => {
+    if (!panel.isConnected || !modal.open) return
+    panel.innerHTML = rows.length
+      ? rows.map((r) => `<p><strong>${esc(r.label)}</strong> · ${esc(r.caption)}</p>`).join('')
+      : 'No verified tracking branch available.'
+  })
+}

@@ -162,6 +162,18 @@ export async function createDemo(planFor, guided = false, preview = false, insid
       }
       case 'api/worktree-overview': {
         if (!morning || options.method !== 'POST') return json({}, 404)
+        if (body?.tracking === true && Object.keys(body).length === 1) {
+          const at = Date.now()
+          return json({
+            at,
+            rows: morning.worktrees.map(({ id: tree }, i) => ({
+              tree,
+              status: 'ready',
+              behind: i === 1 ? 2 : 0,
+              fetchedAt: at - 35 * 60000,
+            })),
+          })
+        }
         if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length)
           return json({}, 400)
         const rows = morning.worktrees.map(({ id: tree }, i) => {

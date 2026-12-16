@@ -16,6 +16,8 @@ import { furnishingEditor } from './decor-editor.js'
 import { behindTheBuild, chapterFor, chapterShelf } from './inside.js'
 import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
+import { planningBoard } from './planning-board.js'
+import { deskControls } from './drive.js'
 import { claudeWatch, withClaude } from './claude.js'
 import { quietRequest, updateQuietBar } from './quiet.js'
 import {
@@ -38,7 +40,9 @@ import { codexLabel, codexThread, showCodex, prepareChat, refreshCodex } from '.
 import { request } from './api.js'
 import { journal } from './journal.js'
 import { dress, roster } from './roster.js'
-import { boardSeats, seatNotes } from './board.js'
+import { noteList, answerDecision } from './desk-notes.js'
+import { staleDecisions } from './decisions.js'
+import { boardSeats } from './board.js'
 import { connectionHint } from './hook-check.js'
 import { openConnections } from './connections.js'
 import { openLayout } from './layout-editor.js'
@@ -53,7 +57,7 @@ import { bindPeek, peekLinks, usageText } from './peek.js'
 import { returnWindow, watchAbsence } from './arrival.js'
 import { historyPanel } from './history-search.js'
 import { createChimes, chimeFor } from './chimes.js'
-import { returnStory, stageLabel } from './return-story.js'
+import { returnStory } from './return-story.js'
 import { createTour, nextMoment, standupMarkup } from './standup.js'
 import { attentionRail, showBriefing } from './briefing.js'
 import { worktreePicker } from './worktree-picker.js'
@@ -238,6 +242,7 @@ function bookmarkRoom() {
   return { level, width, depth, view: engine.saveView() }
 }
 function dismiss(restore = true) {
+  invitations.clear()
   const prior = restore && selectedId && visitOrigin
   visitOrigin = undefined
   selectedId = null
@@ -254,6 +259,7 @@ function dismiss(restore = true) {
   updatePanel()
 }
 function inspect(index) {
+  if (selectedId && pair[index]?.id !== selectedId) invitations.clear()
   if (quiet && !pair[index]) return
   quietView(false, false)
   if (standup || liveReplay) {
@@ -294,6 +300,7 @@ function enter(id, instant = false) {
   }
 }
 function toggleBuilding() {
+  invitations.clear()
   if (overview) {
     const prior = beforeFind
     changeFloor(level)
@@ -320,6 +327,7 @@ function zoom(factor) {
 }
 function canInspectGit(p) {
   return (
+    !invitations.client.get(p.id)?.isolated &&
     local &&
     !disconnected &&
     (project.git || (project.hosted && arrival.morning)) &&
@@ -334,11 +342,17 @@ function refreshProfile(panel, input) {
   const focus = same && panel.contains(document.activeElement) ? document.activeElement : null
   const scroll = $('aside').scrollTop
   panel.dataset.session = input.p.id
+  const selection = focus?.name === 'line' ? [focus.selectionStart, focus.selectionEnd] : null
   panel.innerHTML = profile(input)
+  invitations.bindProfile(panel, input.p)
   refreshPullWatch(input.p.worktree ?? null)
   const details = panel.querySelector('.family details')
   if (expanded && details) details.open = true
-  if (focus) {
+  if (selection && panel.querySelector('.drive-compose input')) {
+    const field = panel.querySelector('.drive-compose input')
+    field.focus({ preventScroll: true })
+    field.setSelectionRange(...selection)
+  } else if (focus) {
     const match = [...panel.querySelectorAll('button, summary')].find(
       (b) =>
         b.tagName === focus.tagName &&
@@ -377,6 +391,7 @@ function showContext() {
       disconnected,
       desktopReturn: project.windows,
       canInspectGit: canInspectGit(p),
+      owned: driveAvailable() && invitations.client.get(p.id),
       codexSession: local && project.codex && chatKey(codexThread(desktop, p)),
       returnGrant: returnable.get(p.history?.at(-1)?.session),
       stage: local && story?.stages.get(p.id),
@@ -385,6 +400,7 @@ function showContext() {
       usage: !disconnected && local && usageText(usageFor(p), Date.now()),
     })
   } else {
+    if (panel.dataset.session) invitations.clear()
     delete panel.dataset.session
     panel.replaceChildren()
     label('#returnStatus', '')
@@ -473,6 +489,51 @@ async function returnHost(grant) {
         : 'Target unavailable. Open the original session.',
     )
 }
+const driveAvailable = () =>
+  !!(local && project?.explicit && !project.simulation && !project.hosted && !disconnected)
+let invitedVisit
+const invitations = deskControls({
+  invalidate: () => invalidate(),
+  sheet,
+  modal,
+  api,
+  context: () => ({
+    available: driveAvailable(),
+    trees: worktrees,
+    git: project.git,
+    size: config().roles?.length ?? 0,
+    selected: selectedId,
+    vacant: (seat) => !office.occupied.has(seat),
+  }),
+  changed() {
+    if (!driveAvailable()) return
+    if (polling) polling.then(poll)
+    else poll()
+    if (loaded) updatePanel()
+  },
+  onStart(id) {
+    invitedVisit = id
+  },
+  onBoard(id) {
+    const spot = locate(id)
+    if (!spot) return
+    if (selectedId !== id) visitDesk(id)
+    if (spot.level === level && options.illustrate && options.motion) engine.visitBoard(id)
+    invalidate()
+  },
+})
+function occupants(events, settings, previous) {
+  const watched = withClaude(events, claude.state.snapshot, worktrees)
+  const visible = driveAvailable() ? invitations.client.merge(watched, worktrees) : watched
+  const rows = roster(visible, settings, project.simulation ? events.at(-1)?.at : undefined, previous)
+  claude.label(rows)
+  if (driveAvailable()) invitations.client.mark(rows)
+  return rows
+}
+function inviteAt(index) {
+  if (!driveAvailable() || pair[index] || index < 0 || index >= pair.length) return
+  invitations.invite({ seat: floor().base + index + 1, zone: floor().plan.zones[index] })
+}
 const claude = claudeWatch(() => {
   if (loaded && local && !standup && !liveReplay) updatePanel()
   poll()
@@ -488,6 +549,7 @@ function connect(host = project.codex && claude.state.target === undefined ? 'co
     icon,
     getEvents: () => (disconnected ? null : historyLog),
     getDesktop: () => (disconnected ? null : desktop),
+    invitations: driveAvailable() ? invitations : undefined,
     claude: project.explicit && !project.simulation ? claude : undefined,
     refreshDesktop: project.codex ? () => refreshCodex(poll) : undefined,
   })
@@ -778,6 +840,7 @@ function updatePanel() {
       secondary('signals', 'History', 'history'),
       secondary('updates', 'Desk notes', 'messages-square'),
     ]
+    if (driveAvailable() && pair.some((p) => !p)) tools.push(secondary('invite', 'Invite someone', 'plus'))
     if (local && desktop && !disconnected) tools.push(secondary('codexChats', codexLabel(desktop), 'monitor'))
     if (sessions.length || worktrees.length > 1 || Object.keys(config().homes ?? {}).length)
       tools.push(secondary('desks', 'Assign desks', 'layers'))
@@ -1081,13 +1144,13 @@ async function readActivity() {
     }
     if (scopeChanged) {
       companion.reset()
-      if (loaded) claude.stop()
+      if (loaded) claude.scopeChanged(worktrees)
       beforeFind = visitOrigin = undefined
       directory.reset()
       if (
         modal.open &&
         $(
-          '.codex-target,.codex-list,#changes,#tree-overview,#desk-assignments,#connections,#notes[data-board]',
+          '.codex-target,.codex-list,#changes,#tree-overview,#desk-assignments,#connections,#notes[data-board],#owner-reply,#drive-invite,#drive-review,#planning-board',
         )
       )
         modal.close()
@@ -1109,14 +1172,10 @@ async function readActivity() {
       nextReturn.size !== returnable.size ||
       [...nextReturn].some(([id, grant]) => returnable.get(id) !== grant)
     returnable = nextReturn
-    if (local && !document.hidden) claude.tick()
-    const visible = withClaude(history, claude.state.snapshot, worktrees)
-    const rows = roster(
-      visible,
-      prefs,
-      project.simulation ? history.at(-1)?.at : undefined,
-      scopeChanged ? [] : sessions,
-    )
+    if (local && project.explicit && !project.simulation && (!document.hidden || window.gardenDesktop))
+      claude.tick(worktrees)
+    if (driveAvailable()) invitations.client.tick()
+    const rows = occupants(history, prefs, scopeChanged ? [] : sessions)
     const changed =
       scopeChanged ||
       priorGap !== historyGap ||
@@ -1141,11 +1200,14 @@ async function readActivity() {
       connections = connections.filter(valid)
       pending = pending.filter(valid)
     }
-    if (changed && (savedTour || standup?.story)) {
+    if (changed && (savedTour || standup)) {
       const retained = new Set([...history, ...notes].filter((e) => !e.branchChanged).map((e) => e.id))
-      const expired = (tour) => tour?.rows.some((row) => row.ids?.some((id) => !retained.has(id)))
+      const expired = (tour) =>
+        staleDecisions(tour, notes, board) ||
+        tour?.rows.some((row) => row.ids?.some((id) => !retained.has(id)))
       if (expired(savedTour)) savedTour = null
-      if (local && standup?.story && expired(standup)) resume()
+      if (local && standup && (standup.story ? expired(standup) : staleDecisions(standup, notes, board)))
+        resume()
     }
     if (changed && modal.open && $('#notes')) {
       const list = $('#notes')
@@ -1202,9 +1264,14 @@ async function readActivity() {
         if (pending[0]?.kind === 'deliver') pump()
         if (!liveReplay) {
           const freed = Array.from(office.occupied).some(
-            ([n, p]) => p.type === 'idle' && Date.now() - p.at >= 120000 && config().pins?.[n] !== p.id,
+            ([n, p]) =>
+              p.type === 'idle' && !p.invited && Date.now() - p.at >= 120000 && config().pins?.[n] !== p.id,
           )
           if (changed || freed) sync()
+          if (invitedVisit && locate(invitedVisit) && !modal.open) {
+            visitDesk(invitedVisit)
+            invitedVisit = undefined
+          }
           pump()
         }
       }
@@ -1239,6 +1306,8 @@ function source(useLocal) {
   selectedId = null
   connections = []
   if (!useLocal) {
+    invitedVisit = undefined
+    invitations.reset()
     claude.stop()
     followedPull.clear()
   }
@@ -1354,6 +1423,7 @@ function draw(dt, dirty, reserve) {
     byWindow: !detail && byWindow,
     director: !detail && director,
   })
+  if (detail) invitations.position([], null, false)
   if (player.focused) {
     sound.position(engine.recordSpots(), !result.cameraMoving)
     return frameRate({
@@ -1378,6 +1448,11 @@ function draw(dt, dirty, reserve) {
   const hz = frameRate({ focused, reserve, quiet, moving: !modal.open && moving, animated: feed && ambient })
   // Leave hidden name tags, playback and desk text alone. Exiting quiet
   // view schedules a fresh frame, also when ambient motion is off.
+  invitations.position(
+    pair,
+    result.labels,
+    driveAvailable() && !quiet && !standup && !liveReplay && !modal.open,
+  )
   if (quiet) return hz
   tags.draw(result.labels)
   result.labels.forEach((_, i) => {
@@ -1483,16 +1558,7 @@ function writableBoard(item) {
   return !item.worktree || worktrees.some((t) => t.id === item.worktree && t.current)
 }
 function updateList(scope) {
-  const notes = scope ? seatNotes(updates, scope) : updates
-  if (!notes.length) return '<li><p>No updates yet.</p></li>'
-  return notes
-    .slice()
-    .reverse()
-    .map(
-      (u) =>
-        `<li class="note"><small>Seat ${u.seat}${u.to ? ' → ' + u.to : ''} · ${esc([u.worktreeLabel, stageLabel(u) || u.kind].filter(Boolean).join(' · '))} · ${clockText(u.at)}</small>${esc(u.text ?? '')}${u.to && !scope && !project.hosted && writableBoard(u) ? `<button class="reply" data-reply="${u.seat}" data-from="${u.to}">Reply</button>` : ''}</li>`,
-    )
-    .join('')
+  return noteList(updates, { scope, writableBoard, clockText, hosted: project.hosted })
 }
 function showBoardNotes() {
   const spot = locate(selectedId)
@@ -1671,7 +1737,9 @@ function more() {
       mac: window.gardenDesktop?.platform === 'darwin',
       companion: !!window.gardenDesktop?.setCompanion,
       simulation: project.simulation,
-    }) + done,
+    }) +
+      (driveAvailable() ? secondary('clearActivity', 'Clear local activity', 'history') : '') +
+      done,
   )
   syncDisplayControls(reducedMotion.matches)
 }
@@ -1844,12 +1912,7 @@ function editWorker() {
       }
     }
     const settings = { ...config(), cast }
-    sessions = roster(
-      withClaude(historyLog, claude.state.snapshot, worktrees),
-      { ...prefs, studio: settings },
-      project.simulation ? historyLog.at(-1)?.at : undefined,
-      sessions,
-    )
+    sessions = occupants(historyLog, { ...prefs, studio: settings }, sessions)
     modal.close()
     sync(settings)
   }
@@ -2081,6 +2144,9 @@ function handleAction(id) {
     case 'reviewMoment':
       markSeen(standup.rows[standup.index].ids)
       break
+    case 'invite':
+      inviteAt(pair.findIndex((p) => !p))
+      break
     case 'gather':
       tour(local && !!offerStory())
       break
@@ -2130,6 +2196,31 @@ function handleAction(id) {
         engine.building.reset()
       } else dismiss(false)
       break
+    case 'clearActivity':
+      if (!driveAvailable()) return
+      sheet(
+        'Clear local activity?',
+        `<p>Remove activity, desk notes, review markers and daily trends for ${esc(project.name)}. This turns off trend collection. Linked projects and host sessions are unaffected.</p><div class="between">${secondary('close', 'Cancel')}<button class="primary" data-clear-history>Clear activity</button></div><small role="status"></small>`,
+      )
+      $('[data-clear-history]').onclick = async (event) => {
+        if (!driveAvailable()) return
+        const button = event.currentTarget
+        button.disabled = true
+        try {
+          const result = await request('api/clear', { method: 'POST', headers: { 'X-Garden': 'clear' } })
+          if (!result.ok || !(await result.json()).cleared) throw Error()
+          invitations.reset()
+          savedTour = null
+          if (standup || liveReplay) resume()
+          if (button.isConnected) modal.close()
+          await polling
+          await poll()
+        } catch {
+          if (button.isConnected)
+            label('#contents [role=status]', 'Could not confirm removal. Check the local viewer.')
+        }
+      }
+      break
     case 'close':
       modal.close()
       break
@@ -2176,6 +2267,7 @@ function commandAvailable(action) {
     return captionTarget(standup, action) !== undefined
   }
   if (liveReplay || flight) return false
+  if (action === 'board') return !overview && !quiet && !disconnected
   if (action === 'windowSeat') return !overview && !selectedId
   if (action === 'nextDesk' || action === 'prevDesk') return !!cycleTarget(action)
   if (action === 'worktreeOverview') return canInspectGit({})
@@ -2211,6 +2303,19 @@ function runCommand(action) {
   if (action === 'nextDesk' || action === 'prevDesk') return visitRequest(cycleTarget(action))
   if (action === 'gather') quietView(false, false)
   if (action === 'attention') return visitRequest(waitingDesk(story.needs, selectedId))
+  if (action === 'board')
+    return planningBoard({
+      sheet,
+      office,
+      local,
+      hosted: project.hosted,
+      git: canInspectGit({}),
+      trees: () => worktrees,
+      controls: invitations,
+      available: driveAvailable(),
+      layout,
+    })
+  if (action === 'lift') return floorMenu()
   if (action === 'light') return light()
   if (action === 'mute') return sound.mute()
   if (action === 'records') return sound.open()
@@ -2247,7 +2352,10 @@ function keyHints() {
   if ($('#shortcuts')) $('#shortcuts').dataset.enabled = String(options.keys)
 }
 function bind() {
-  window.addEventListener('pagehide', () => followedPull.clear())
+  window.addEventListener('pagehide', () => {
+    followedPull.clear()
+    invitations.reset()
+  })
   followedPull.subscribe((watch) => {
     // Discard a withdrawn PR update even if a live request interrupted
     // playback. A temporary pause or an in-flight check is not a withdrawal.
@@ -2274,7 +2382,7 @@ function bind() {
       const left = x - rect.left,
         top = y - rect.top
       const hit = controller().pick(left, top)
-      const action = roomAction(hit?.action)
+      const action = roomAction(hit)
       const title =
         action === 'windowSeat' && byWindow
           ? 'Return to the room'
@@ -2337,6 +2445,20 @@ function bind() {
     if (button.id === 'levels') floorMenu()
     if (data.level !== undefined) changeFloor(+data.level)
     if (button.id === 'edit') layout()
+    if (data.decision) {
+      if (standup) standup.paused = true
+      return answerDecision(data.decision, {
+        notes: () => updates,
+        canWrite: (u) => local && !project.hosted && !disconnected && writableBoard(u),
+        sheet,
+        request,
+        refresh: async () => {
+          await polling
+          await poll()
+          updatePanel()
+        },
+      })
+    }
     if (data.reply) {
       showUpdates(+data.from, +data.reply)
       $('#kind').value = 'reply'
@@ -2430,11 +2552,15 @@ function bind() {
     controls()
     invalidate()
   }
-  function roomAction(action) {
+  function roomAction(hit) {
+    const action =
+      hit?.action ??
+      (driveAvailable() && Number.isInteger(hit?.index) && !pair[hit.index] ? 'invite' : undefined)
     if (!action || overview || flight || (modal.open && !decorEditor.active)) return
     if (action === 'pet') return options.motion ? action : undefined
     if (decorEditor.active) return
     if (action === 'records' || action === 'light') return action
+    if (action === 'board') return commandAvailable(action) ? action : undefined
     if (action === 'windowSeat') return commandAvailable(action) ? action : undefined
     if (['food', 'water', 'marmalade'].includes(action))
       return options.motion && !standup && !liveReplay && !selectedId ? action : undefined
@@ -2486,7 +2612,8 @@ function bind() {
     const x = e.clientX - r.left,
       y = e.clientY - r.top
     const hit = controller().pick(x, y)
-    const action = roomAction(hit?.action)
+    const action = roomAction(hit)
+    if (action === 'invite') return inviteAt(hit.index)
     if (action) return useObject(action)
     if (decorEditor.active) return
     if (overview) {
@@ -2713,7 +2840,7 @@ async function start() {
 }
 start().catch((error) => {
   console.error(error)
-  $('#loading').innerHTML = project?.hosted
-    ? '<p>This view needs WebGL 2. Try the illustrated demo instead.</p><a href="classic.html">Open classic office</a>'
-    : '<p>Unable to open the studio. Check WebGL 2 and your local server.</p><a href="index.html">Open classic office</a>'
+  $('#loading').textContent = project?.hosted
+    ? 'This office needs WebGL 2. Enable hardware acceleration or try another browser.'
+    : 'Unable to open the office. Check WebGL 2 and your local server.'
 })

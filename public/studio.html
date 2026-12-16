@@ -7,6 +7,7 @@
     <link rel="icon" href="mark.svg" />
     <link rel="stylesheet" href="studio.css" />
     <link rel="stylesheet" href="profile.css" />
+    <link rel="stylesheet" href="drive.css" />
     <link rel="stylesheet" href="portrait-studio.css" />
     <link rel="stylesheet" href="journal.css" />
     <link rel="stylesheet" href="connections.css" />
@@ -33,9 +34,6 @@
     <header>
       <a class="brand" href="./"><img width="34" src="mark.svg" alt="" />Garden Office</a
       ><span class="divider"></span><span class="projectName" id="projectTitle">Canopy</span>
-      <a class="classic" aria-label="Classic office" title="Classic office" href="index.html"
-        ><span data-i="panels-top-left"></span><span>Classic office</span><span data-i="arrow-up-right"></span
-      ></a>
     </header>
     <main>
       <section class="location" aria-label="3D studio">
@@ -64,6 +62,7 @@
             aria-label="Office model. Drag to rotate, shift and drag to pan. Arrow keys rotate. Plus and minus zoom. Escape resets the camera."
           ></canvas>
           <div id="labels"></div>
+          <div id="desk-caption" hidden><span role="status"></span><button aria-label="Dismiss desk caption" data-i="x"></button></div>
           <div id="windows" hidden></div>
         </div>
         <div class="under">

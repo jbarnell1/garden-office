@@ -6,16 +6,16 @@
 
 **Watch Claude Code and Codex work together in a little office on the coast.**
 
-[![CI](https://github.com/jbarnell1/garden-office/actions/workflows/ci.yml/badge.svg?branch=prototype%2Fatelier-3d)](https://github.com/jbarnell1/garden-office/actions/workflows/ci.yml)
+[![CI](https://github.com/jbarnell1/garden-office/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jbarnell1/garden-office/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/jbarnell1/garden-office)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/jbarnell1/garden-office)](https://github.com/jbarnell1/garden-office/stargazers)
-[![Last commit](https://img.shields.io/github/last-commit/jbarnell1/garden-office/prototype%2Fatelier-3d)](https://github.com/jbarnell1/garden-office/commits/prototype/atelier-3d)
+[![Last commit](https://img.shields.io/github/last-commit/jbarnell1/garden-office/main)](https://github.com/jbarnell1/garden-office/commits/main)
 
 **[Explore the office](https://jbarnell1.github.io/garden-office/)** &nbsp; · &nbsp; **[Visit the campus](https://jbarnell1.github.io/garden-office/#campus)** &nbsp; · &nbsp; [Morning demo](https://jbarnell1.github.io/garden-office/#morning) &nbsp; · &nbsp; [Run it locally](#quick-start)
 
 <a href="https://jbarnell1.github.io/garden-office/"><img src="docs/screenshots/hero.webp" alt="Four workers in the 3D garden studio overlooking Cascadia, with a desk visit in progress" width="960"></a>
 
-<sub>The 3D preview runs in your browser. All screenshots and the live demo use the fictional Canopy team.</sub>
+<sub>The 3D office runs in your browser. All screenshots and the live demo use the fictional Canopy team.</sub>
 
 </div>
 
@@ -23,7 +23,7 @@
 
 You leave two terminal tabs working while you get coffee. When you come back, a reviewer has finished, a developer needs permission, and the lead is still working. Garden Office lets you see all three at a glance.
 
-Run it locally alongside Claude Code, Codex or the Copilot preview. Optional hooks report activity such as reading, editing or waiting for input. You keep working in the original apps, with the permissions you already chose. The office makes no model calls.
+Run it locally alongside Claude Code, Codex or the Copilot preview. Optional hooks report activity such as reading, editing or waiting for input. You keep working in the original apps, with the permissions you already chose. By default the office observes. In a local project, [allow invitations](docs/INVITE.md) to start a Claude Code background session at an empty desk. View the exact command before sending. Approvals stay in Claude Code.
 
 ## Inside the 3D office
 
@@ -49,7 +49,7 @@ Run it locally alongside Claude Code, Codex or the Copilot preview. Optional hoo
 
 ## Quick start
 
-**[Try your first visit](https://jbarnell1.github.io/garden-office/#firstday)** with no installation or account. Follow the amber request upstairs and check a fictional pull request in four steps. Use the menu beside **Garden Office** to explore freely, try a morning return or follow a review in the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour). The [illustrated demo](https://jbarnell1.github.io/garden-office/classic.html) works without WebGL 2.
+**[Try your first visit](https://jbarnell1.github.io/garden-office/#firstday)** with no installation or account. Follow the amber request upstairs and check a fictional pull request in four steps. Use the menu beside **Garden Office** to explore freely, try a morning return or follow a review in the [seven-step walkthrough](https://jbarnell1.github.io/garden-office/#tour).
 
 **[Go behind the build](https://jbarnell1.github.io/garden-office/#inside)** to follow a real change through three fictional desks. Choose **Try it yourself** to compare overlapping worktrees. Open the story menu to see [how portraits stay private](https://jbarnell1.github.io/garden-office/#inside=portrait). You can also [rehearse a reviewed change offline](docs/REHEARSAL.md).
 
@@ -59,12 +59,12 @@ Run it locally alongside Claude Code, Codex or the Copilot preview. Optional hoo
 | --- | --- | --- |
 | [![Cascadia timber offices with a rooftop garden](public/card-cascadia.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt) | [![Terracotta roofs and arched windows in SoCal](public/card-socal.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.2.isgpr) | [![A snow-covered New England gable by the lighthouse](public/card-atlantic.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr) |
 
-### Run the 3D preview
+### Run Garden Office
 
 Use Node.js 20 or newer and a browser with WebGL 2. The browser edition has no dependencies to install.
 
 ```sh
-git clone --branch prototype/atelier-3d https://github.com/jbarnell1/garden-office.git
+git clone https://github.com/jbarnell1/garden-office.git
 cd garden-office
 node server.mjs
 ```
@@ -85,28 +85,13 @@ From the Garden Office checkout, point the viewer at a project on the same compu
 node server.mjs --project "/path/to/your/project"
 ```
 
-In the 3D studio, choose **Local sessions → Connect a host**. Claude Code users can start with **Watch here**. In the classic office, choose **Connect sessions**. Follow the [connection guide](docs/CONNECT.md) to review the hooks and merge them into your project settings. Start a new session in your usual app to check delivery. Each coworker runs their own copy.
+In the 3D studio, choose **Local sessions → Connect a host**. Claude Code users can start with **Watch here**. Follow the [connection guide](docs/CONNECT.md) to review the hooks and merge them into your project settings. Start a new session in your usual app to check delivery. Each coworker runs their own copy.
 
 If a desk stays empty, [check local connections](docs/DOCTOR.md). The optional command compares project settings with the expected hooks across linked checkouts and leaves your settings alone.
 
-### Classic office
-
-The [main branch](https://github.com/jbarnell1/garden-office) opens the illustrated office. It includes six example characters, a team planner, standups and local session monitoring. The [3D preview](https://github.com/jbarnell1/garden-office/tree/prototype/atelier-3d) also includes this view under **Classic office**.
-
-<details>
-<summary>See the illustrated office and run it locally</summary>
-
-![Canopy’s illustrated garden studio at golden hour](docs/screenshots/classic.webp)
-
-```sh
-git clone https://github.com/jbarnell1/garden-office.git garden-office-classic
-cd garden-office-classic
-node server.mjs
-```
-
-</details>
-
 ## What stays on your computer
+
+[Direct sessions](docs/INVITE.md) are off by default. A confirmed message goes to the local Claude Code CLI and may start billable work. The office keeps captions in memory. Host history and operating-system visibility of command arguments are separate.
 
 The public demo has no connection to your machine’s sessions. Its tour uses simulated events in the current tab.
 
@@ -120,6 +105,9 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | [Plan ahead](PLAN-AHEAD.md) | Working draft for return standups, character details and host integrations |
 | [An office that maintains itself](docs/SELF-REVIEW.md) | A proposed pilot for research, human review and a replay of the project’s own improvements |
 | [Connecting a project](docs/CONNECT.md) | Hook setup, compatibility, retention and removal |
+| [Inviting Claude](docs/INVITE.md) | Start, message and stop your own background sessions |
+| [Installing hooks](docs/HOOKS.md) | Review a change, pin a capture copy or uninstall |
+| [Replay collections](docs/REHEARSAL.md) | Review multiple changes in one static site |
 | [Worktrees](docs/WORKTREES.md) | Check local edits across checkouts and find desks with shared work |
 | [3D terminal shortcuts](docs/RETURN.md) | Returning to a Windows Terminal window or tmux pane |
 | [3D desk notes](docs/STATUS.md) | Board seats, shared notes, reported checks and handoffs |
@@ -135,7 +123,7 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 
 ## Development
 
-Run `node --test` with Node and Git available. The tests use temporary projects. Run `npm run build:pages` to build the standalone demo in `dist/`. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
+Run `node --test` with Node and Git 2.36 or newer. The tests use temporary projects. Run `npm run build:pages` to build the standalone demo in `dist/`. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
 
 ## License
 
