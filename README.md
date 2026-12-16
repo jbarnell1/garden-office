@@ -23,11 +23,11 @@
 
 You leave two terminal tabs working while you get coffee. When you come back, a reviewer has finished, a developer needs permission, and the lead is still working. Garden Office lets you see all three at a glance.
 
-Run it locally alongside Claude Code and Codex. A background hook reports activity such as reading, editing or waiting for input. You keep working in the original apps, with the permissions you already chose. The office makes no model calls.
+Run it locally alongside Claude Code, Codex or the Copilot CLI preview. Optional hooks report activity such as reading, editing or waiting for input. You keep working in the original apps, with the permissions you already chose. The office makes no model calls.
 
 ## Inside the 3D office
 
-- **Find the person who needs you.** Pick an amber window to fly to that desk. The profile shows the host, model when available and recent activity. Choose **Edit character** to personalize a worker’s name, role and knitwear.
+- **Find the person who needs you.** Pick an amber window or press **N** to fly to the next waiting desk. Press **?** for more shortcuts. The profile shows the host, model when available and recent activity. Choose **Edit character** to personalize a worker’s name, role and knitwear.
 - **Follow a handoff.** A second line under a name briefly shows who’s helping and on which floor. [Visit a helper](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/GUIDE.md) from the lead’s profile or read their short history after they leave.
 - **Catch up across floors.** [Try a morning return](https://jbarnell1.github.io/garden-office/#morning). Visit the worker with an open approval or follow a short standup, one change at a time.
 - **Find a desk.** Press **Ctrl+K** (**⌘K** on Mac) and search by worker, ticket or local chat label. Use the arrow keys to preview matches. Choose **Building → Worktrees** to light up everyone sharing a checkout across floors.
@@ -38,7 +38,7 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 - **Return to Codex.** The optional [Codex Desktop reader](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/CODEX.md) matches recent chats to desks. Search by worker, ticket or local label to reopen the original conversation. Tap a heart to label a chat locally. In the [desktop app](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/DESKTOP.md), choose **File → Codex reader** for one visit. **Connect a host** shows which hooks need review for each checkout.
 - **Plan the team.** Choose 1–50 desks or get suggestions from local Git history and recent activity. Preview each floor in miniature, name the rooms and reserve a review desk.
 - **Share an office design.** Under **Layout → Office postcards**, copy a demo link or preview a coworker’s layout. Only the floor shape, reserved desk roles and scenery travel with it.
-- **Change the view.** Watch a [winter sunset](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/GUIDE.md) over Cascadia’s blue firs, try a sunny afternoon in San Diego or bring snow to New England. Open the clock and choose **Listen** for soft surf, wind or rain. The local viewer remembers each project’s scenery, motion, quiet hours and standup time.
+- **Change the view.** Watch a [winter sunset](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/GUIDE.md) over Cascadia’s blue firs, try a sunny afternoon in SoCal or bring snow to New England. Open the clock and choose **Listen** for soft surf, wind or rain. The local viewer remembers each project’s scenery, motion, quiet hours and standup time.
 
 <p align="center">
   <img src="docs/screenshots/worktrees.webp" width="49%" alt="The windows for Worktree 1 glow green while Finn’s request stays amber upstairs">
@@ -51,9 +51,9 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 
 Choose **Reading break**, turn on **Follow the scene** and look for [Marmalade](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/GUIDE.md), the tabby asleep on the window seat. Tap the leaf beside the zoom controls or press **Z** to fill the window with the garden. An amber button still lets you know if someone needs you. Press **Esc** to bring the controls back.
 
-| [Rain garden](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt) | [Sun terrace](https://jbarnell1.github.io/garden-office/#postcard=1.sandiego.Summer.clear.805.73.57.3.2.isgpr) | [Snow day](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr) |
+| [Rain garden](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt) | [Sun terrace](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.2.isgpr) | [Snow day](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr) |
 | --- | --- | --- |
-| [![Cascadia on a spring morning](public/card-cascadia.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt) | [![A sunny San Diego studio](public/card-sandiego.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.sandiego.Summer.clear.805.73.57.3.2.isgpr) | [![New England by the lighthouse](public/card-atlantic.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr) |
+| [![Cascadia on a spring morning](public/card-cascadia.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt) | [![A sunny SoCal studio](public/card-socal.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.2.isgpr) | [![New England by the lighthouse](public/card-atlantic.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr) |
 
 ### Run the 3D preview
 
@@ -68,6 +68,8 @@ node server.mjs
 Open the private address printed in your terminal. To try the guided workflow locally, run `npm run demo` instead.
 
 For a native window, use Node.js 22.12 or newer and run `npm run desktop -- --project "/path/to/your/project"`. The [desktop launcher](https://github.com/jbarnell1/garden-office/blob/prototype/atelier-3d/docs/DESKTOP.md) installs Electron in its own folder on first use. Run `npm run desktop:check` to test it with two temporary projects.
+
+Keep the garden beside your editor with **View → Companion view** (**⌘⇧M** on Mac or **Ctrl+Shift+M** on Windows). The sprout menu lets you return to a waiting desk. Pinning and native alerts are optional.
 
 ### Watch your own project
 
