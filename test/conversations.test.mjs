@@ -315,6 +315,66 @@ test('only explicit projects accept same-origin action-specific POSTs', async (t
   }
 })
 
+test('switching project suspends all API requests, keeps work and retires old decision keys', async (t) => {
+  const { path, adapters, hosts } = await fixture(t)
+  const app = await startServer({ projectPath: path, native: true, conversationAdapters: adapters })
+  try {
+    const post = (body) =>
+      fetch(app.url + 'api/conversations', {
+        method: 'POST',
+        headers: {
+          origin: new URL(app.url).origin,
+          'x-garden': 'conversations',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      })
+    async function action(action, data = {}) {
+      const result = await post({ action, ...data })
+      assert.equal(result.status, 200)
+      return result.json()
+    }
+    const plan = { provider: 'codex', tree: null, seat: 1, remember: false, name: 'Aki' }
+    const grant = await action('preview', plan)
+    const { id } = await action('open', { confirm: grant.confirm, trusted: true })
+    const { view } = await action('status', { id })
+    const { confirm } = await action('preview', { ...plan, seat: 2 })
+    await action('send', { id, text: 'Fixture', turn: view.turn })
+    hosts[0].emit({ type: 'approval', title: 'Read?', key: 1, options: ['allow', 'deny'] })
+    const before = (await action('status', { id })).view
+    assert.ok(app.setResting(true))
+    hosts[0].emit({ type: 'note', text: 'Arrived while away' })
+    assert.equal((await post({ action: 'catalog' })).status, 423)
+    assert.equal((await fetch(app.url + 'api/activity')).status, 423)
+    assert.equal(
+      (await post({ action: 'respond', id, key: before.prompts[0].key, decision: 'allow' })).status,
+      423,
+    )
+    assert.equal(app.activeConversations(), 1)
+    assert.ok(await app.setResting(false))
+    assert.equal((await action('open', { confirm, trusted: true })).status, 'expired')
+    const after = (await action('status', { id })).view
+    assert.equal(after.session, before.session)
+    assert.equal(after.messages.at(-1).text, 'Arrived while away')
+    assert.notEqual(after.turn, before.turn)
+    assert.notEqual(after.prompts[0].key, before.prompts[0].key)
+    assert.equal(
+      (await action('respond', { id, key: before.prompts[0].key, decision: 'allow' })).status,
+      'changed',
+    )
+    await action('respond', { id, key: after.prompts[0].key, decision: 'deny' })
+    assert.deepEqual(hosts[0].answers, [{ key: 1, value: { decision: 'deny' } }])
+    app.setResting(true)
+    await rename(path, path + '-old')
+    await mkdir(path)
+    assert.equal(await app.setResting(false), false)
+    assert.equal((await post({ action: 'catalog' })).status, 423)
+  } finally {
+    await app.close()
+  }
+  assert.equal(hosts[0].closed, true)
+})
+
 test('seats overflow to the next floor and presence respects the connected checkout', () => {
   const occupied = new Map([
     [1, { name: 'Maya' }],

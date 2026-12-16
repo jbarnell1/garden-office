@@ -18,6 +18,7 @@ import { projectOptions } from './lib/launch.mjs'
 import { codexReader } from './lib/codex.mjs'
 import { readClaude } from './lib/claude.mjs'
 import { createDrive } from './lib/drive.mjs'
+import { projectVisit } from './lib/project-visit.mjs'
 import { conversations } from './lib/conversations.mjs'
 import { readPull } from './lib/github.mjs'
 import { readChanges } from './lib/changes.mjs'
@@ -34,7 +35,7 @@ const types = {
   '.webp': 'image/webp',
 }
 
-async function jsonBody(req, limit) {
+async function readJson(req, limit, visit) {
   const chunks = []
   let bytes = 0
   for await (const chunk of req) {
@@ -42,6 +43,7 @@ async function jsonBody(req, limit) {
     if (bytes > limit) throw Object.assign(new RangeError('Too large'), { code: 'BODY_TOO_LARGE' })
     chunks.push(chunk)
   }
+  visit?.throwIfAborted()
   try {
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)))
   } catch {
@@ -112,6 +114,7 @@ export async function startServer({
       }),
     }
   }
+  const visit = native && chats ? await projectVisit(root, { chats, reader, drive }) : undefined
   let summary, loadedCheckouts
   const server = createServer(async (req, res) => {
     // During a project switch the old listener can close just before Node
@@ -120,7 +123,14 @@ export async function startServer({
     if (!address) return res.destroy()
     const host = '127.0.0.1:' + address.port
     const origin = 'http://' + host
+    const epoch = visit?.signal
+    const jsonBody = (request, limit) => readJson(request, limit, epoch)
     const send = (code, data, mime = 'text/plain') => {
+      if (epoch?.aborted) {
+        code = 423
+        data = 'Office suspended'
+        mime = 'text/plain'
+      }
       res.writeHead(code, {
         'Content-Type': mime,
         'Cache-Control':
@@ -140,6 +150,7 @@ export async function startServer({
       !req.url.startsWith(prefix)
     )
       return send(403, 'Use the private address printed by Garden Office.')
+    if (epoch?.aborted) return send(423, 'Office suspended')
     const [file, query] = req.url.slice(prefix.length).split('?')
     const params = new URLSearchParams(query)
     const allows = (action) =>
@@ -173,7 +184,8 @@ export async function startServer({
         const cancel = () => job.abort()
         res.once('close', cancel)
         try {
-          const response = await (file === 'api/drive' ? drive : chats).request(body, job.signal)
+          const signal = epoch ? AbortSignal.any([epoch, job.signal]) : job.signal
+          const response = await (file === 'api/drive' ? drive : chats).request(body, signal)
           if (!res.destroyed) return json(response)
           return
         } finally {
@@ -378,7 +390,9 @@ export async function startServer({
   await new Promise((ok, fail) => server.once('error', fail).listen(port, '127.0.0.1', ok))
   return {
     url: 'http://127.0.0.1:' + server.address().port + prefix,
-    ...(reader && native && { resolveChat: reader.link }),
+    ...(visit && { setResting: visit.setResting }),
+    ...(reader &&
+      native && { resolveChat: (...args) => (visit?.signal.aborted ? undefined : reader.link(...args)) }),
     ...(native && {
       activeConversations: () => chats?.count() ?? 0,
       loadedCheckouts: () => loadedCheckouts,
@@ -386,6 +400,7 @@ export async function startServer({
       saveGlass: (on) => prefs.save(on, 'glass'),
     }),
     close: async () => {
+      visit?.setResting(true)
       drive?.close()
       reader?.close()
       await Promise.all([chats?.close(), new Promise((done) => server.close(done))])

@@ -34,9 +34,11 @@ The first person keeps working. The office assigns an open desk and adds a floor
 - **Answer a question** in the request area. Review the proposed action and target before allowing a permission request. The available scope comes from the provider. Existing provider rules can allow or block work without a prompt. A line of ordinary chat cannot grant permission.
 - **Interrupt** asks the provider to stop this turn. Already completed actions remain. Check the result before sending again. The office never automatically retries a send or approval after an uncertain connection.
 - **End** closes the session and clears this visit’s conversation, pending files and draft. Closing a browser tab leaves its local server and active workers running. Reloading loses unsent text. Use **Discard unsent files** if files from a previous tab are still staged at that desk. This clears unsent files for that session in all tabs.
-- Switching projects or quitting the desktop app warns about open conversations. Confirming closes them. Keep this project open to preserve active work. A provider process can have external effects that outlive the window.
+- When switching projects on desktop, you can leave up to two other projects running in memory. Their windows and local APIs pause while active turns continue. Return to the original project for fresh permission requests. Your message draft and staged files survive. Partially entered answers to provider questions are cleared when the decision controls refresh. Ending a visit or confirming quit closes the affected conversations. External effects can outlive the window.
 
 ## Come back
+
+For a familiar face, select the person’s name, open **Edit character** and save a look. Your name, role and outfit stay with that conversation even after someone else takes its desk. This saves a separate local appearance preference. Use **Restore default** to remove it. Keep a link in Recent if you want to resume after restart.
 
 Choose **Conversations**, then search by person, task label, provider or folder. Active entries return to an open worker. A saved link reopens a particular provider thread after another folder and program check. Close that thread in other clients first. Two copies of the app cannot establish exclusive ownership across processes. A missing folder or failed resume needs attention. Start a fresh conversation explicitly if you want a clean slate.
 

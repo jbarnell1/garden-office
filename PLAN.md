@@ -29,7 +29,7 @@ The [3D studio](docs/GUIDE.md) now supports [conversations at a desk](docs/CONVE
 
 Both first attempts checked the screen before the new reply had arrived. The corrected checks waited for the submitted message. Five Claude submissions and six Codex submissions were made in total. Native loopback checks cover image input for Codex, streaming and resume. Automated browser tests cover a dropped connection, decisions, draft isolation, task search, an extra floor and reviewed forwarding. Grouped question routing uses protocol fixtures. No live question, new account login or Mac run is claimed.
 
-**Milestone 2 is in progress.** Multiple conversations can run in the same folder. Drafts follow the correct desk. Optional local links preserve a provider thread, person, checkout and task label. Restart tests distinguish same-name workers in different folders and refuse missing targets. Keeping the office open across desktop project changes remains in progress. Sessions owned by other clients remain observational. Reviewed forwarding sends one message. Autonomous delegated teams are planned.
+**Milestone 2 passed in isolated tests.** Multiple conversations can run in the same folder. Desktop can retain up to two other open projects. The Electron check used simulated providers and verified draft and attachment recovery, a refreshed permission, blocked access to a hidden office and confirmation before quitting. Restart tests distinguish same-name workers in different folders. Saved character preferences use the thread and physical checkout identity. Missing or replaced folders fail closed. Sessions owned by other clients remain observational. Reviewed forwarding sends one message. Autonomous delegated teams are planned.
 
 ## What belongs where
 
@@ -47,7 +47,7 @@ The office stays calm. Use the character, a small cue and a focused side window 
 
 ## Build order
 
-The next milestone is **2**. Complete the journey with one provider, prove it with the second, then advance. Keep each milestone playable in the office. A screenshot alone cannot pass a workflow test.
+The next milestone is **3**. Complete the journey with one provider, prove it with the second, then advance. Keep each milestone playable in the office. A screenshot alone cannot pass a workflow test.
 
 ### 1. Talk to one agent
 

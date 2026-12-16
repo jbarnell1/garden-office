@@ -1,0 +1,204 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { digest } from '../observer/events.mjs'
+import { filterPrefs } from '../lib/preferences.mjs'
+import { overview } from '../lib/conversation-state.mjs'
+import { conversationKey } from '../lib/conversation-history.mjs'
+import { applyPresence } from '../public/desk-chat.js'
+import { conversationName, conversationWorker, dress, roster } from '../public/roster.js'
+import { dressedLook, faceOf, outfit } from '../public/wardrobe.js'
+import { buildOffice } from '../public/work.js'
+
+const now = 1_800_000_000_000
+const row = (id, options = {}) => ({
+  id: digest('visit', id),
+  session: digest('session', id),
+  character: digest('character', id),
+  tree: null,
+  state: 'idle',
+  name: 'Robin',
+  provider: 'codex',
+  at: now,
+  ...options,
+})
+const style = { name: 'Brook', role: 'Garden planner', sprite: 4, knit: 'Sage' }
+const people = (rows, prefs, history = [], previous = [], trees = []) =>
+  roster(applyPresence(history, rows, trees), prefs, now, previous, (id) =>
+    rows.find((r) => r.session === id && r.state !== 'closed'),
+  )
+const person = (rows, session) => rows.find((p) => p.id === session)
+
+test('the saved cast contains only an opaque thread key and explicit style fields', () => {
+  const thread = {
+    ...row('memory'),
+    prompts: new Map(),
+    folder: digest('checkout'),
+    hostId: '01234567-abcd-4000-8000-0123456789ab',
+    topic: 'Private task',
+    messages: [{ type: 'text', text: 'Sensitive contents' }],
+  }
+  assert.equal(conversationWorker(overview(thread)), undefined)
+  const live = overview({ ...thread, confirmed: true })
+  const key = conversationWorker(live)
+  assert.equal(key, 'chat:' + conversationKey(thread))
+  const name = 'A'.repeat(32)
+  const cast = {
+    [key]: { ...thread, ...style, name },
+    ['chat:' + thread.hostId]: style,
+    ['chat:' + thread.topic]: style,
+  }
+  const prefs = JSON.parse(JSON.stringify(filterPrefs({ studio: { cast } })))
+  assert.deepEqual(prefs.studio.cast, { [key]: { ...style, name } })
+  assert.equal(conversationName(live, prefs.studio.cast), name)
+  for (const change of [{ provider: 'claude' }, { folder: digest('replaced') }, { hostId: 'other' }]) {
+    const other = overview({ ...thread, ...change, confirmed: true })
+    assert.equal(conversationName(other, prefs.studio.cast), thread.name)
+  }
+})
+
+test('live, resumed and Recent names resolve through the same verified character only', () => {
+  const first = row('one')
+  const cast = { ['chat:' + first.character]: style }
+  const recent = { provider: first.provider, id: first.character, name: first.name }
+  const resume = { ...first, id: digest('next visit'), seat: 12 }
+  for (const r of [first, resume, recent]) {
+    assert.equal(conversationWorker(r), 'chat:' + first.character)
+    assert.equal(conversationName(r, cast), style.name)
+    assert.equal(conversationName(r, {}), first.name)
+  }
+  for (const r of [
+    { ...first, state: 'closed' },
+    { ...first, provider: 'copilot' },
+    { ...first, character: 'invalid' },
+    { ...first, character: first.character + ':codex1' },
+    { ...first, state: 'starting', id: first.character, character: undefined },
+  ]) {
+    assert.equal(conversationWorker(r), undefined)
+    assert.equal(conversationName(r, cast), first.name)
+  }
+  assert.equal(conversationWorker(undefined), undefined)
+})
+
+test('restarting in reverse order keeps edits with the exact conversation and never consumes a host slot', () => {
+  const a = row('a')
+  const b = row('b')
+  const host = { host: 'codex', session: digest('observer'), at: now, type: 'start' }
+  const prefs = {
+    custom: { [b.session]: { ...style, name: 'Legacy' } },
+    studio: {
+      cast: {
+        codex1: { name: 'Ordinary', role: 'Editor', sprite: 1, knit: 'Marigold' },
+        [conversationWorker(a)]: style,
+      },
+    },
+  }
+  const before = JSON.stringify(prefs)
+  const first = people([a, b], prefs, [host])
+  const resumed = [
+    { ...b, id: digest('new B') },
+    { ...a, id: digest('new A') },
+  ]
+  for (const rows of [first, people(resumed, prefs, [host]), people(resumed, prefs, [host], first)]) {
+    const saved = person(rows, a.session)
+    assert.equal(saved.name, style.name)
+    assert.equal(saved.role, style.role)
+    assert.equal(saved.knit, style.knit)
+    assert.equal(saved.sprite, style.sprite)
+    assert.equal(saved.id, a.session)
+    assert.equal(saved.history.length, 1)
+    assert.equal(person(rows, b.session).name, b.name)
+    assert.equal(person(rows, b.session).knit, undefined)
+    assert.equal(person(rows, b.session).role, 'Session')
+    assert.equal(person(rows, host.session).worker, 'codex1')
+    assert.equal(person(rows, host.session).name, 'Ordinary')
+  }
+  assert.equal(JSON.stringify(prefs), before)
+  const cleared = people([a], {}, [], first)[0]
+  assert.equal(cleared.name, a.name)
+  assert.equal(cleared.knit, undefined)
+  assert.equal(cleared.role, 'Session')
+})
+
+test('opening placeholders, recycled seats, child sessions and changed checkout bindings cannot inherit a private character', () => {
+  const saved = row('private', { provider: 'claude' })
+  const cast = { [conversationWorker(saved)]: style, seat2: style, claude1: style }
+  const opening = row('opening', {
+    provider: 'claude',
+    state: 'starting',
+    session: saved.character,
+    id: saved.character,
+    character: undefined,
+  })
+  const placeholder = people([opening], { studio: { cast } })[0]
+  assert.equal(placeholder.worker, undefined)
+  assert.equal(placeholder.name, opening.name)
+  assert.equal(placeholder.knit, undefined)
+
+  const linked = row('linked', { provider: 'claude', tree: digest('other checkout') })
+  cast[linked.tree + ':seat2'] = style
+  const trees = [{ id: linked.tree, label: 'Worktree 2' }]
+  const seat = {
+    host: 'claude',
+    worktree: linked.tree,
+    linked: true,
+    session: linked.session,
+    type: 'start',
+    seat: 2,
+    at: now - 1,
+  }
+  const rows = people([linked], { studio: { cast } }, [seat], [], trees)
+  assert.equal(rows[0].name, linked.name)
+  assert.equal(rows[0].worker, conversationWorker(linked))
+  assert.equal(rows[0].knit, undefined)
+
+  const prefs = { studio: { cast: { [conversationWorker(saved)]: style } } }
+  const base = { host: 'claude', session: saved.session, type: 'start', at: now }
+  for (const event of [
+    { ...base, host: 'codex' },
+    { ...base, linked: true, worktree: linked.tree },
+    { ...base, agent: saved.session, parent: 'other' },
+  ]) {
+    const [p] = roster([event], prefs, now, [], () => saved)
+    assert.notEqual(p.name, style.name)
+    assert.notEqual(p.role, style.role)
+    assert.equal(p.knit, undefined)
+  }
+  const [p] = roster([base], prefs, now, [], () => ({ ...saved, character: digest('replacement checkout') }))
+  assert.equal(p.name, saved.name)
+  assert.equal(p.knit, undefined)
+})
+
+test('custom faces outrank generic faces and resolve same-floor conflicts consistently across arrival order', () => {
+  const a = row('saved1', { character: 'a'.repeat(24) })
+  const b = row('saved2', { character: 'b'.repeat(24) })
+  const c = row('saved3', { character: 'c'.repeat(24) })
+  const guest = { session: digest('guest'), host: 'claude', at: now, type: 'start' }
+  const cast = {
+    [conversationWorker(a)]: style,
+    [conversationWorker(b)]: { ...style, knit: 'Mulberry' },
+    [conversationWorker(c)]: { ...style, sprite: 5, knit: 'Rosehip' },
+    claude1: { ...style, knit: 'Marigold' },
+  }
+  const floor = (rows, previous) => {
+    const pins = Object.fromEntries([guest, ...rows].map((r, i) => [i + 1, r.session]))
+    const settings = { cast, pins }
+    const occupants = people(rows, { studio: settings }, [guest])
+    return dress(buildOffice('test', settings, occupants, now), previous)
+  }
+  const earlier = floor([])
+  assert.equal(faceOf(earlier.floors[0].plan.looks[0]), 4)
+  const first = floor([a, b, c], earlier)
+  for (const office of [first, floor([c, b, a]), floor([b, c, a], first)]) {
+    const {
+      people,
+      plan: { looks },
+    } = office.floors[0]
+    const look = (r) => looks[people.findIndex((p) => p.id === r.session)]
+    assert.equal(look(a), dressedLook(4, 'Sage'))
+    assert.equal(look(c), dressedLook(5, 'Rosehip'))
+    assert.equal(look(b), dressedLook(0, 'Mulberry'))
+    assert.equal(outfit(look(guest)).name, 'Marigold')
+    assert.equal(new Set(looks.map(faceOf)).size, 4)
+  }
+  assert.equal(floor([b], first).floors[0].plan.looks[1], dressedLook(4, 'Mulberry'))
+})

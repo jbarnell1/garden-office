@@ -1,4 +1,4 @@
-import { faceOf, dressedLook } from './wardrobe.js'
+import { faceOf, dressedLook, faces } from './wardrobe.js'
 import { names, observe } from './core.js'
 import { isActive } from './architect.js'
 
@@ -10,6 +10,45 @@ function checkout(p) {
 
 function workerPrefix(p, tree) {
   return (tree ? tree + ':' : '') + (p.seat ? 'seat' : p.host + (p.parent ? 'Child' : ''))
+}
+
+// A Recent card's opaque id includes the provider, thread and checkout.
+// A live row has a different, temporary id. Only its verified character
+// field can refer to the same saved outfit, even during a resume.
+export function conversationWorker(row) {
+  if (!row || row.state === 'closed' || !['claude', 'codex'].includes(row.provider)) return
+  const key = row.state === undefined && row.session === undefined ? row.id : row.character
+  if (typeof key === 'string' && /^[0-9a-f]{24}$/.test(key)) return 'chat:' + key
+}
+
+export function conversationName(row, cast) {
+  const worker = conversationWorker(row)
+  return (worker && cast?.[worker]?.name) || row?.name
+}
+
+function conversationCharacter(p, row, cast) {
+  if (
+    !row ||
+    row.state === 'closed' ||
+    row.session !== p.id ||
+    row.provider !== p.host ||
+    !['claude', 'codex'].includes(row.provider) ||
+    (row.tree === null ? p.linked : !p.linked || row.tree !== p.worktree)
+  )
+    return false
+  // Opening a conversation cannot consume a normal host slot, inherit
+  // someone's seat preferences or save an outfit under a provisional id.
+  p.name = conversationName(row, cast)
+  const worker = conversationWorker(row)
+  if (!worker) return true
+  p.worker = worker
+  const character = cast?.[worker]
+  if (character) {
+    p.role = character.role || p.role
+    p.sprite = character.sprite
+    if (character.knit) p.knit = character.knit
+  }
+  return true
 }
 
 // CLI listings can reorder and old hook events roll out of the feed. Reserve
@@ -41,13 +80,19 @@ function continuing(previous, byId, now) {
   return { reserved, preferred }
 }
 
-// A character is a reusable visual role. It must never serve as a session,
-// a return target, or a key for reading a different conversation's notes.
-export function roster(events, prefs, now = Date.now(), previous = []) {
+// Worker keys are only for drawing the cast. Observed hosts use reusable
+// slots, while office conversations keep a separate, verified identity.
+// Neither is a session, a return target or a key for reading desk notes.
+export function roster(events, prefs, now = Date.now(), previous = [], conversationFor) {
   const slots = new Map()
   const siblings = new Map()
   const rows = observe(events, now)
-  const byId = new Map(rows.map((p) => [p.id, p]))
+  const byId = new Map()
+  for (const p of rows) {
+    if (!p.parent && conversationFor && conversationCharacter(p, conversationFor(p.id), prefs.studio?.cast))
+      continue
+    byId.set(p.id, p)
+  }
   const { reserved, preferred } = continuing(previous, byId, now)
   for (const event of events) {
     const p = byId.get(event.agent || event.session)
@@ -75,7 +120,7 @@ export function roster(events, prefs, now = Date.now(), previous = []) {
     }
     slots.set(worker, { id: p.id, until: event.at + ({ end: 0, idle: 120000 }[event.type] ?? 300000) })
   }
-  for (const p of rows) personalize(p, prefs)
+  for (const p of byId.values()) personalize(p, prefs)
   return rows.sort((a, b) => b.at - a.at)
 }
 
@@ -105,12 +150,13 @@ function personalize(p, prefs) {
         ? name
         : name + ' ' + (Math.floor(n / names.length) + 1))
   if (character?.knit) p.knit = character.knit
-  p.sprite = character?.sprite ?? (offset + (p.seat ? n : index - 1 + look)) % 6
+  p.sprite = character?.sprite ?? (offset + (p.seat ? n : index - 1 + look)) % faces
   p.role = character?.role || p.role
 }
 
-// One rig of each look per floor. Resolve collisions in favor of people who
-// stayed in the same room. Leave empty seats alone for the departure animation.
+// One rig of each look per floor. Reserve saved conversation faces first.
+// If two picks conflict, a stable key order keeps both characters consistent
+// across restarts even if they reconnect in the opposite order.
 export function dress(office, previous) {
   for (const [level, { plan, people, base }] of office.floors.entries()) {
     const prior = previous?.floors[level]
@@ -121,6 +167,15 @@ export function dress(office, previous) {
       used.add(faceOf(look))
       looks[i] = people[i] ? dressedLook(look, people[i].knit) : look
     }
+    function firstFree(i, start) {
+      for (let j = 0; j < faces && looks[i] === null; j++) use(i, (start + j) % faces)
+    }
+    const customized = people
+      .map((_, i) => i)
+      .filter((i) => people[i]?.worker?.startsWith('chat:') && office.settings.cast?.[people[i].worker])
+      .sort((a, b) => people[a].worker.localeCompare(people[b].worker, 'en'))
+    for (const i of customized) use(i, people[i].sprite)
+    for (const i of customized) firstFree(i, people[i].sprite)
     people.forEach((p, i) => {
       if (!p) return
       const old = prior?.people.findIndex((q) => q?.id === p.id && q.sprite === p.sprite)
@@ -132,9 +187,7 @@ export function dress(office, previous) {
     people.forEach((p, i) => {
       if (!p) use(i, prior?.plan.looks?.[i])
     })
-    people.forEach((_, i) => {
-      for (let j = 0; looks[i] === null; j++) use(i, (base + i + j) % 6)
-    })
+    people.forEach((_, i) => firstFree(i, base + i))
     plan.looks = looks
     people.forEach((p, i) => {
       if (

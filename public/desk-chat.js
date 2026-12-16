@@ -1,3 +1,4 @@
+import { conversationName } from './roster.js'
 import { request } from './api.js'
 import { conversationPanel } from './conversation.js'
 import { conversationChooser, providerName } from './desk-choice.js'
@@ -86,6 +87,7 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
     controller,
     timer,
     enabled = false,
+    resting = false,
     paused = false,
     ended = ''
   const lookup = (id) => rows.find((r) => r.id === id)
@@ -94,6 +96,7 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
     const current = context()
     return {
       ...current,
+      name: (row) => conversationName(row, current.cast),
       folderLabel: (tree) =>
         tree === null
           ? current.folder
@@ -125,7 +128,11 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       panel.hide()
       refresh()
     }
-    if (detail?.id === row.id) panel.show({ ...detail, folderLabel: ctx().folderLabel(row.tree) })
+    if (detail?.id === row.id && !resting) display(detail)
+  }
+  function display(data) {
+    const office = ctx()
+    panel.show({ ...data, name: office.name(data), folderLabel: office.folderLabel(data.tree) })
   }
   function requireRow(id) {
     const row = lookup(id)
@@ -148,12 +155,12 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
     const targets = rows.filter((r) => r.id !== source && ['idle', 'error'].includes(r.state))
     const from = lookup(source)
     if (!from) return
-    const contents = 'From ' + from.name + ':\n' + text
+    const contents = 'From ' + ctx().name(from) + ':\n' + text
     sheet(
       'Forward a reply',
       `<div id="chat-forward" class="chat-setup">${
         targets.length
-          ? `<label>Recipient<select>${targets.map((r, i) => `<option value="${i}">${esc(r.name)}${r.topic ? ' · ' + esc(r.topic) : ''} · Desk ${r.seat} · ${providerName(r.provider)} · ${esc(ctx().folderLabel(r.tree))}</option>`).join('')}</select></label>
+          ? `<label>Recipient<select>${targets.map((r, i) => `<option value="${i}">${esc(ctx().name(r))}${r.topic ? ' · ' + esc(r.topic) : ''} · Desk ${r.seat} · ${providerName(r.provider)} · ${esc(ctx().folderLabel(r.tree))}</option>`).join('')}</select></label>
      <label>Review message<textarea maxlength="16000" rows="7"></textarea></label><small>The recipient will receive this text as a new message. Review it for private details before sharing.</small>
      <small role="status"></small><button class="primary">Send to desk</button>`
           : 'Open another conversation and wait for that worker to be ready before forwarding.'
@@ -217,10 +224,10 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
   function refresh() {
     clearTimeout(timer)
     controller?.abort()
-    if (enabled) timer = setTimeout(() => watch(true), 0)
+    if (enabled && !resting) timer = setTimeout(() => watch(true), 0)
   }
   async function watch(immediate) {
-    if (!enabled) return
+    if (!enabled || resting) return
     const job = new AbortController()
     controller = job
     const id = selected
@@ -241,7 +248,7 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       }
       if (id && id === selected) {
         detail = response.view
-        if (detail) panel.show({ ...detail, folderLabel: ctx().folderLabel(detail.tree) })
+        if (detail) display(detail)
         else hide()
       }
       const needsUpdate = paused || JSON.stringify(old) !== JSON.stringify(rows)
@@ -274,8 +281,20 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       paused = false
     } else refresh()
   }
+  function setResting(value) {
+    resting = value
+    if (value) {
+      paused = true
+      controller?.abort()
+      clearTimeout(timer)
+      detail = revision = undefined
+      panel.hide()
+    } else if (enabled) refresh()
+    else paused = false
+  }
   return {
     enable,
+    setResting,
     select,
     hide,
     lookup,
@@ -302,7 +321,7 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       for (const p of people) {
         const row = person(p.id)
         if (!row) continue
-        p.name = row.name
+        if (!p.worker?.startsWith('chat:')) p.name = row.name
         p.invited = true
         p.invitedDesk = row.seat
         p.type =

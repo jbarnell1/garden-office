@@ -40,7 +40,7 @@ import { chatKey } from './codex-link.js'
 import { codexLabel, codexThread, showCodex, prepareChat, refreshCodex } from './codex.js'
 import { request } from './api.js'
 import { journal } from './journal.js'
-import { dress, roster } from './roster.js'
+import { conversationWorker, dress, roster } from './roster.js'
 import { noteList, answerDecision } from './desk-notes.js'
 import { staleDecisions } from './decisions.js'
 import { boardSeats } from './board.js'
@@ -510,7 +510,8 @@ async function returnHost(grant) {
     )
 }
 const supportsInvitations = () => !!(local && project?.explicit && !project.simulation && !project.hosted)
-const driveAvailable = () => supportsInvitations() && !disconnected
+let resting = false
+const driveAvailable = () => supportsInvitations() && !disconnected && !resting
 let invitedVisit, chatVisit, profileOnly
 const chats = deskChat({
   root: $('#conversation'),
@@ -520,6 +521,7 @@ const chats = deskChat({
     available: driveAvailable(),
     trees: worktrees,
     folder: project.name,
+    cast: config().cast,
     occupied: office.occupied,
     capacity: office.capacity,
     levels: floorCount(),
@@ -583,6 +585,7 @@ function occupants(events, settings, previous, includeOwned = driveAvailable()) 
     settings,
     project.simulation ? events.at(-1)?.at : undefined,
     previous,
+    includeOwned ? chats.person : undefined,
   )
   claude.label(rows)
   if (includeOwned) {
@@ -792,6 +795,7 @@ function minutes() {
   return options.minute ?? 60 * d.getHours() + d.getMinutes()
 }
 function environment() {
+  if (resting) return
   const time = minutes(),
     s = season()
   refreshClimate()
@@ -1131,13 +1135,40 @@ function resume() {
 let polling = null,
   pollTimer
 function poll() {
+  if (resting) return Promise.resolve()
   if (polling) return polling
   clearTimeout(pollTimer)
   polling = readActivity().finally(() => {
     polling = null
-    if (!project.hosted) pollTimer = setTimeout(poll, document.hidden ? 10000 : 2400)
+    if (!resting && !project.hosted) pollTimer = setTimeout(poll, document.hidden ? 10000 : 2400)
   })
   return polling
+}
+// Desktop can keep this project alive while the user visits another one.
+// The server separately revokes all outstanding previews and decision keys.
+async function setResting(on) {
+  if (resting === on) return
+  resting = on
+  document.body.inert = on
+  if (on) {
+    clearTimeout(pollTimer)
+    chats.setResting(true)
+    if (modal.open) modal.close()
+    chatVisit = invitedVisit = undefined
+    companion.reset()
+    invitations.reset()
+    claude.stop()
+    followedPull.clear()
+    window.dispatchEvent(new Event('garden-sound-stop'))
+    return
+  }
+  await polling
+  if (resting) return
+  await desktopView()
+  if (resting) return
+  chats.setResting(false)
+  await poll()
+  if (!resting) invalidate()
 }
 function simCard(step) {
   const card = $('#simulation')
@@ -1180,6 +1211,7 @@ async function desktopView() {
 async function readActivity() {
   try {
     const [feed, links] = await Promise.all([api('activity'), local ? api('return').catch(() => null) : null])
+    if (resting) return
     if (feed.simulation) {
       // Each replay begins downstairs with the lead, even when a morning
       // visit or the last guided step ended at the upstairs developer.
@@ -1362,6 +1394,7 @@ async function readActivity() {
       companion.publish()
     }
   } catch (error) {
+    if (resting) return
     companion.reset()
     followedPull.clear()
     console.warn(error)
@@ -1451,6 +1484,7 @@ function tour(highlights = false, inside = false) {
   advance()
 }
 function draw(dt, dirty, reserve) {
+  if (resting) return 0
   const focused = document.hasFocus()
   if (campus.draw(dt, dirty)) return frameRate({ focused, reserve, campus: true, animated: options.motion })
   const furnishing = decorEditor.active
@@ -1972,14 +2006,17 @@ function editWorker() {
   if (!p.worker) return
   const worker = p.worker
   const current = config().cast?.[worker]
-  const labelText = p.seat
-    ? 'Host seat ' + p.seat
-    : hosts[p.host] + (p.parent ? ' subagent ' : ' worker ') + worker.match(/\d+$/)[0]
+  const chat = worker.startsWith('chat:')
+  const labelText = chat
+    ? 'Conversation'
+    : p.seat
+      ? 'Host seat ' + p.seat
+      : hosts[p.host] + (p.parent ? ' subagent ' : ' worker ') + worker.match(/\d+$/)[0]
   sheet(
     'Edit character',
     `<form id="worker">
-  <p>${esc([p.worktreeLabel, labelText].filter(Boolean).join(' · '))} · This look stays with the worker in this checkout.</p>
-  <label>Name<input type="text" name="nickname" maxlength="20" value="${esc(p.name)}" required></label>
+  <p>${esc([p.worktreeLabel, labelText].filter(Boolean).join(' · '))} · ${chat ? 'This look stays with this conversation.' : 'This look stays with the worker in this checkout.'}</p>
+  <label>Name<input type="text" name="nickname" maxlength="${chat ? 32 : 20}" value="${esc(p.name)}" required></label>
   <label>Role<input type="text" name="role" maxlength="34" placeholder="${esc(p.role)}" value="${esc(current?.role || '')}"></label>
   ${outfitPicker(p, engine.castPortraits)}
   <small>If someone on this floor already uses that face, your character keeps the sweater and takes another look.</small>
@@ -1989,6 +2026,7 @@ function editWorker() {
   bindOutfit(form, engine.previewOutfit)
   form.onsubmit = form.onreset = (e) => {
     e.preventDefault()
+    if (chat && (!driveAvailable() || conversationWorker(chats.person(p.id)) !== worker)) return modal.close()
     const cast = { ...config().cast }
     if (e.type === 'reset') delete cast[worker]
     else {
@@ -2901,6 +2939,7 @@ async function start() {
   source(project.explicit)
   environment()
   bind()
+  window.gardenDesktop?.onResting?.(setResting)
   companion.bind(window, document.documentElement)
   invalidate = watchCanvas(canvas, draw)
   $('#loading').hidden = true
@@ -2938,6 +2977,7 @@ async function start() {
       options.lastTour === localDay(now) ||
       modal.open ||
       document.hidden ||
+      resting ||
       standup ||
       liveReplay ||
       $('#gather').disabled ||
@@ -2950,7 +2990,7 @@ async function start() {
     tour()
   }, 5000)
   setInterval(() => {
-    if (document.hidden) return
+    if (resting || document.hidden) return
     bubbles()
     pump()
   }, 500)

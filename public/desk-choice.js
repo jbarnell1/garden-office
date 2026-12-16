@@ -54,6 +54,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         ` Desk ${seat} · ${newFloor ? 'New floor · ' : ''}Floor ${Math.ceil(seat / ctx.capacity)}</div>
       <div class="chat-hosts" role="group" aria-label="Provider">${['claude', 'codex'].map((id) => `<label data-provider="${id}"><input type="radio" name="provider" value="${id}" ${id === provider ? 'checked' : ''} ${card && card.provider !== id ? 'disabled' : ''}>${providerName(id)}</label>`).join('')}</div>
       <label>Folder<select name="tree" ${card ? 'disabled' : ''}>${opts.map((t) => `<option value="${esc(t.id ?? '')}" ${t.id === tree ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></label>
+      ${card && ctx.name(card) !== card.name ? `<small>Saved character · ${esc(ctx.name(card))}. Restore the default look to use this desk name.</small>` : ''}
       <label>Desk name<input name="nickname" value="${esc(initialName)}" maxlength="32" required spellcheck="false"></label>
       <label>Model<input name="model" placeholder="Provider default" value="${esc(formData?.model ?? card?.model ?? '')}" maxlength="80" spellcheck="false"></label>
       <details${card?.topic || formData?.topic ? ' open' : ''}><summary>Task label · optional</summary>
@@ -199,10 +200,11 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
           const when = r.state
             ? ''
             : new Date(r.at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
-          if (match && ![r.name, r.topic, sub].join(' ').toLowerCase().includes(match)) continue
+          const name = ctx.name(r)
+          if (match && ![name, r.name, r.topic, sub].join(' ').toLowerCase().includes(match)) continue
           const line = document.createElement('div')
           line.className = 'chat-card'
-          line.innerHTML = `<button data-row="${i}" ${r.missing ? 'disabled' : ''}><b>${esc(r.name)}${r.topic ? ' · ' + esc(r.topic) : ''}</b><small>${esc(sub)}${when ? ' · ' + esc(when) : ''}</small></button>${r.state ? '' : '<button data-forget>Forget</button>'}`
+          line.innerHTML = `<button data-row="${i}" ${r.missing ? 'disabled' : ''}><b>${esc(name)}${r.topic ? ' · ' + esc(r.topic) : ''}</b><small>${esc(sub)}${when ? ' · ' + esc(when) : ''}</small></button>${r.state ? '' : '<button data-forget>Forget</button>'}`
           line.querySelector('[data-row]').onclick = () => {
             if (!r.state) return launch({ card: r })
             modal.close()
