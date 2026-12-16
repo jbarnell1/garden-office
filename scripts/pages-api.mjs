@@ -106,6 +106,24 @@ export async function createDemo(planFor, guided = false, preview = false) {
       }
       case 'api/events':
         return json([])
+      case 'api/pull': {
+        if (!morning || options.method !== 'POST') return json({}, 404)
+        const i = morning.worktrees.findIndex((t) => t.id === body?.tree)
+        if (i < 0) return json({}, 400)
+        const number = [42, 48, 51][i]
+        if (!body.number) return json({ status: 'ready', repo: 'canopy/calendar', scope: body.tree, number })
+        if (body.scope !== body.tree) return json({}, 400)
+        const example = [
+          { state: 'OPEN', review: 'REVIEW_REQUIRED', checks: { passed: 6, pending: 1 } },
+          { state: 'OPEN', review: 'APPROVED', checks: { passed: 8 } },
+          { state: 'DRAFT', review: null, checks: { passed: 4, failed: 1, skipped: 2 } },
+        ][i]
+        return json(
+          body.number === number
+            ? { status: 'matched', ...example, at: Date.now(), number }
+            : { status: 'different', number: body.number, at: Date.now() },
+        )
+      }
       case 'api/changes': {
         if (!morning) return json({}, 404)
         const index = (id) => morning.worktrees.findIndex((t) => t.id === id)

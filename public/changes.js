@@ -1,3 +1,4 @@
+import { mountReview } from './pull.js'
 import { request } from './api.js'
 import { esc, icon } from './studio-ui.js'
 
@@ -45,6 +46,11 @@ export function showChanges({ sheet, person, trees, demo, workers }) {
     'Worktree changes',
     `<section id="changes">
     <p>${esc(name)} · ${demo ? 'Fictional example' : 'Entire checkout'}</p>
+    <div class="change-switch" role="group" aria-label="Worktree view">
+      <button aria-pressed="true" aria-controls="local-changes">${icon('git-branch', 16)} Local</button>
+      <button aria-pressed="false" aria-controls="pull-review">${icon('git-pull-request', 16)} GitHub</button>
+    </div>
+    <section id="local-changes">
     <div role="status">Checking Git…</div>
     ${
       choices.length
@@ -56,15 +62,28 @@ export function showChanges({ sheet, person, trees, demo, workers }) {
     <div class="change-tools"><button class="secondary" data-refresh>${icon('refresh-cw', 15)} Refresh</button>
       ${choices.length ? '<button class="primary" data-compare>Compare</button>' : ''}</div>
     <small>Includes everyone’s changes. No filenames or diffs are shown. Submodules are excluded.</small>
+    </section>
+    <section id="pull-review" hidden></section>
   </section>`,
   )
   const root = document.getElementById('changes')
   const active = () => root.isConnected && root.closest('dialog').open
-  const status = root.querySelector('[role=status]')
+  const changes = root.querySelector('#local-changes')
+  const github = root.querySelector('#pull-review')
+  const tabs = root.querySelectorAll('.change-switch button')
+  for (const tab of tabs) {
+    tab.onclick = () => {
+      for (const button of tabs) button.setAttribute('aria-pressed', String(tab === button))
+      changes.hidden = tab !== tabs[0]
+      github.hidden = !changes.hidden
+      if (!github.hidden && !github.hasChildNodes()) mountReview(github, tree, demo, active)
+    }
+  }
+  const status = changes.querySelector('[role=status]')
   const picker = root.querySelector('select')
   const compare = root.querySelector('[data-compare]')
   async function load(other) {
-    const controls = root.querySelectorAll('button,select')
+    const controls = changes.querySelectorAll('button,select')
     for (const el of controls) el.disabled = true
     status.textContent = 'Checking Git…'
     try {

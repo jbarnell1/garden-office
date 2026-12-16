@@ -121,6 +121,18 @@ Try the [morning demo](https://jbarnell1.github.io/garden-office/#morning). Sele
 
 ![A Git status summary with a comparison of two connected worktrees](screenshots/changes.webp)
 
+### Check a pull request
+
+From a worker’s profile, choose **Changes → GitHub**. Check the repository shown, enter the pull request number and select **Check PR**. The desk lamp reflects check results. The separate **Review** line shows the current review decision. Passing checks do not imply approval.
+
+![The miniature review desk shows eight passing checks and a separate approval for Theo’s fictional pull request](screenshots/review-desk.webp)
+
+In the [morning demo](https://jbarnell1.github.io/garden-office/#morning), use **Ctrl+K** or **⌘K** to visit Theo. Choose **Changes → GitHub → Try example**. Finn’s example has one pending check and June’s has a failure. Change any suggested number to see how the desk handles a different commit. These examples stay in the tab.
+
+For a real project, use an explicit checkout with a commit, a direct GitHub.com `origin` (HTTPS or SSH) and [GitHub CLI](https://cli.github.com/manual/gh_pr_view) signed in. The first tab reads local Git status. Selecting GitHub reads the local origin and HEAD. Only pressing **Check PR** or **Check again** contacts GitHub through `gh`. The CLI looks up the displayed repository and pull number. Your uncommitted edits stay local. The office does not retain check names, URLs, comments, logs or credentials.
+
+The PR head must match the checked-out commit. A different SHA, a checkout switch or an unverifiable response suppresses the results. Read the timestamp as a snapshot and check again after committing or pushing. A partial listing never earns a green lamp. The browser can open a verified PR in a separate tab. The desktop review stays inside the app.
+
 ### Return to the office
 
 [Try a fictional morning](https://jbarnell1.github.io/garden-office/#morning). Finn is waiting upstairs. The small button beside his request opens the morning check. Choose **Standup** to hear from the team through short captions. The demo runs in your browser and has no access to local sessions.

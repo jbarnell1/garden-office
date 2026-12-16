@@ -42,6 +42,29 @@ function desk(x, z, occupied, waiting) {
     ${waiting ? `<circle cx="0" cy="0" r=".57" transform="translate(${pt(x, z, 2)})" stroke="#fff5ce" stroke-width=".17" fill="#e89018"/>` : ''}
   </g>`
 }
+// Reuse the floor preview's materials for the pull-request desk. The lamp
+// mirrors the written check summary and never signals a human approval.
+export function reviewDesk(tone) {
+  const lamp = { clear: '#5d946c', trouble: '#c66555', busy: '#6185ad' }[tone] || '#9483a1'
+  return `<svg class="review-desk" viewBox="-3.6 -4.15 7.45 6.65" aria-hidden="true">
+    <ellipse cx="0" cy=".3" rx="3.23" ry="1.37" fill="#74472614"/>
+    ${block(0, 0, 4.7, 2.45, .24, '#fff0d9', '#eac6a1', '#d7a982', -.24)}
+    ${block(.02, -1.13, 4.7, .16, 2.16, '#fff4dc', '#b7d2cc', '#cda076')}
+    ${block(-2.24, 0, .18, 2.4, 2.16, '#fff4dc', '#c3d9d3', '#93b9b3')}
+    ${block(-.1, -1.09, .11, .17, 2.12, '#ffecc9')}
+    ${face('#fffbea70', pt(-1.96,-1),pt(-.27,-1),pt(-1.1,1.12),pt(-2.1,1.12))}
+    ${plant(-1.59,.24,.87)}
+    ${desk(.43,.33,true,false)}
+    <g transform="translate(${pt(1.81,-.65)})">
+      <ellipse cy="0" rx=".33" ry=".16" fill="#986d52"/>
+      <path d="M0 0v-1.45" stroke="#b0845d" stroke-width=".085"/>
+      <circle cy="-1.5" r=".66" fill="${lamp}" opacity=".17"/>
+      <circle cy="-1.5" r=".39" fill="${lamp}" stroke="#fff8db" stroke-width=".09"/>
+      <circle cx="-.096" cy="-1.61" r=".1" fill="#fffc"/>
+    </g>
+  </svg>`
+}
+
 export function miniature({ plan, people }, offline = false) {
   const p = floorPlan(plan),
     w = p.width / 2,

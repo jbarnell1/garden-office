@@ -32,6 +32,7 @@ Run it locally alongside Claude Code and Codex. A background hook reports activi
 - **Catch up across floors.** [Try a morning return](https://jbarnell1.github.io/garden-office/#morning). Visit the worker with an open approval or follow a short standup, one change at a time.
 - **Find a desk.** Press **Ctrl+K** (**⌘K** on Mac) and search by worker, ticket or local chat label. Use the arrow keys to preview matches. Choose **Building → Worktrees** to light up everyone sharing a checkout across floors.
 - **Compare local changes.** Open **Changes** on a profile to check Git status and see how many tracked paths overlap with another connected checkout. Filenames stay out of the viewer.
+- **Check a pull request.** Choose **Changes → GitHub** at a desk to compare a PR with the checked-out commit. Read CI results and the review decision separately. Try Theo’s passing checks and Finn’s pending check in the [morning demo](https://jbarnell1.github.io/garden-office/#morning).
 - **Return to Codex.** The optional [Codex Desktop reader](docs/CODEX.md) matches recent chats to desks. Search by worker, ticket or local label to reopen the original conversation. Tap a heart to label a chat locally. In the [desktop app](docs/DESKTOP.md), choose **File → Codex reader** for one visit. **Connect a host** shows which hooks need review for each checkout.
 - **Plan the team.** Choose 1–50 desks or get suggestions from local Git history and recent activity. Preview each floor in miniature, name the rooms and reserve a review desk.
 - **Change the view.** Watch a [winter sunset](docs/GUIDE.md) over Cascadia’s blue firs, try a sunny afternoon in San Diego or bring snow to New England. Open the clock and choose **Listen** for soft surf, wind or rain. The local viewer remembers each project’s scenery, motion, quiet hours and standup time.
@@ -92,7 +93,7 @@ node server.mjs
 
 The public demo has no connection to your machine’s sessions. Its tour uses simulated events in the current tab.
 
-The local viewer listens on `127.0.0.1` at a private address. It reads up to 600 signals from the last 12 hours. The observer keeps activity labels and opaque identifiers. It discards prompts, replies, commands, tool inputs, results and transcript paths. Only the original host can approve a request. Ticket keys, Claude usage readings and chimes are optional. The Codex reader is off by default. Its optional shared limit check can contact OpenAI through Codex. The 3D planner can optionally remember daily activity categories and peak overlap for 14 days.
+The local viewer listens on `127.0.0.1` at a private address. It reads up to 600 signals from the last 12 hours. The observer keeps activity labels and opaque identifiers. It discards prompts, replies, commands, tool inputs, results and transcript paths. Only the original host can approve a request. Ticket keys, Claude usage readings and chimes are optional. Checking a PR is optional and contacts GitHub.com through your signed-in GitHub CLI only on request. The Codex reader is off by default. Its optional shared limit check can contact OpenAI through Codex. The 3D planner can optionally remember daily activity categories and peak overlap for 14 days.
 
 ## Documentation
 

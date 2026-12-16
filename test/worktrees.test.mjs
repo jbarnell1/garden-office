@@ -6,6 +6,7 @@ import { basename, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { startServer } from '../server.mjs'
+import { readPull } from '../lib/github.mjs'
 import { countStatus } from '../lib/changes.mjs'
 import { changeSummary } from '../public/changes.js'
 import { ticketKey, worktrees } from '../lib/worktrees.mjs'
@@ -115,6 +116,55 @@ async function fixture(t) {
   const note = (project, text) => publishUpdate(project, { kind: 'status', seat: 2, text }, { enabled: true })
   return { root, sibling, home, dir, git, open, get, read, post, emit, note, hookId }
 }
+
+test('PR checks require a local preview and the connected origin and commit throughout the request', async (t) => {
+  const { root, git, get, post } = await fixture(t)
+  assert.equal((await get('pull')).status, 403)
+  assert.equal((await post('pull', { tree: null }, { 'x-garden': 'changes' })).status, 403)
+  assert.equal((await post('pull', { tree: null, number: 21 })).status, 400)
+  assert.equal((await post('pull', { tree: null, url: 'https://wrong.invalid' })).status, 400)
+  const preview = async () => (await post('pull', { tree: null })).json()
+  assert.deepEqual(await preview(), { status: 'unsupported' })
+  git(root, 'remote', 'add', 'origin', 'git@github.com:canopy/calendar.git')
+  const { scope, repo } = await preview()
+  assert.equal(repo, 'canopy/calendar')
+  assert.ok(isOpaque(scope))
+  const body = { tree: null, scope, number: 21 }
+  const connections = { sources: () => [{ path: root }] }
+  const commit = git(root, 'rev-parse', 'HEAD').toString().trim()
+  let calls = 0
+  const query = async (slug, number) => {
+    calls++
+    return {
+      url: 'https://github.com/' + slug + '/pull/' + number,
+      number,
+      headRefOid: commit,
+      reviewDecision: 'APPROVED',
+      state: 'OPEN',
+      statusCheckRollup: [{ __typename: 'StatusContext', state: 'SUCCESS', description: 'private' }],
+    }
+  }
+  const checked = await readPull(connections, body, query)
+  assert.equal(checked.status, 'matched')
+  assert.deepEqual(checked.checks, { passed: 1 })
+  assert.doesNotMatch(JSON.stringify(checked), /calendar|private|github|confidential/)
+  await assert.rejects(readPull(connections, { ...body, number: '--help' }, query), RangeError)
+  const denied = await readPull(connections, { ...body, tree: digest('unlinked') }, query)
+  assert.deepEqual(denied, { status: 'unsupported' })
+  const raced = await readPull(connections, body, async (...args) => {
+    git(root, 'commit', '-qm', 'another change', '--allow-empty')
+    return query(...args)
+  })
+  assert.deepEqual(raced, { status: 'changed' })
+  assert.deepEqual(await readPull(connections, body, query), raced)
+  const current = { ...body, scope: (await preview()).scope }
+  assert.equal((await readPull(connections, current, query)).status, 'different')
+  git(root, 'remote', 'set-url', 'origin', 'https://github.com/other/repo')
+  assert.deepEqual(await readPull(connections, current, query), raced)
+  assert.equal(calls, 3)
+  git(root, 'remote', 'set-url', 'origin', 'https://secret@github.com/canopy/calendar')
+  assert.deepEqual(await preview(), { status: 'unsupported' })
+})
 
 test('only approved checkouts share the studio, with distinct workers, boards and target ownership', async (t) => {
   const { root, sibling, home, dir, git, open, get, read, post, emit, note, hookId } = await fixture(t)

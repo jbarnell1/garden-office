@@ -15,6 +15,102 @@
   font-size: 14px;
   line-height: 1.45;
 }
+.change-switch,
+.pull-input,
+.pull-card,
+.pull-stamp,
+.pull-origin,
+#pull-review a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.change-switch {
+  background: #f1f0e9;
+  border-radius: 14px;
+  padding: 4px;
+  gap: 3px;
+}
+.change-switch button {
+  flex: 1;
+  min-height: 38px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.change-switch button[aria-pressed='true'] {
+  color: var(--green);
+  background: var(--white);
+  box-shadow: 0 2px 6px #463b2811;
+}
+#changes .pull-input button {
+  margin: 0;
+  white-space: nowrap;
+  width: auto;
+  min-width: 126px;
+}
+#pull-number {
+  min-width: 0;
+  flex: 1;
+}
+.pull-card {
+  background:
+    radial-gradient(circle at 75% 30%, #fff0cd88, transparent 50%), linear-gradient(125deg, #f4e9df, #e6e3f1);
+  border-radius: 18px;
+  padding: 13px 12px 13px 18px;
+  margin-bottom: 10px;
+  justify-content: space-between;
+}
+.pull-card .review-desk {
+  width: min(35%, 116px);
+  filter: drop-shadow(0 6px 6px #8d60471c);
+}
+#changes .pull-card strong {
+  display: block;
+  margin-bottom: 6px;
+  line-height: 1.06;
+}
+.pull-card.clear {
+  background: linear-gradient(125deg, #dcebd9, #f7efd8);
+}
+.pull-card.trouble {
+  background: linear-gradient(125deg, #fae1d5, #f5eddc);
+}
+.pull-card.busy {
+  background: linear-gradient(125deg, #dfe9f1, #f3eee2);
+}
+#pull-about,
+.pull-stamp {
+  margin: 9px 0;
+  font-size: 13px;
+  color: #56685b;
+}
+.pull-origin {
+  margin: 15px 0 10px;
+  color: var(--green);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+#pull-review a {
+  color: var(--green);
+  width: fit-content;
+  padding: 8px 0;
+}
+@media (max-height: 735px) {
+  #sheet:has(#changes) {
+    padding: 16px 19px;
+    max-height: 94dvh;
+  }
+  #sheet:has(#changes) .modalHead,
+  #changes p {
+    margin-bottom: 6px;
+  }
+  .pull-card .review-desk {
+    width: min(30%, 90px);
+  }
+  #changes #pull-review [role='status'] {
+    margin-bottom: 0;
+  }
+}
 #changes p,
 #changes small,
 #changes .change-date {
