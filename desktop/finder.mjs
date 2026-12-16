@@ -1,6 +1,6 @@
 import { mkdir, lstat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join, posix } from 'node:path'
+import { join, posix, win32 } from 'node:path'
 import { nativeCli } from './reader.mjs'
 
 // Finder doesn't read a developer's shell profile. Use known installation
@@ -16,17 +16,15 @@ export const toolFolders = (home) => [
   ...(home.includes(':') ? [] : [posix.join(home, '.local/bin')]),
 ]
 
-export async function finderEnvironment(directory, env = process.env, inspect = nativeCli) {
+async function prepareTools(directory, env, inspect, candidates, expected) {
   const root = join(directory, 'Welcome')
   await mkdir(root, { recursive: true, mode: 0o700 })
   if (!(await lstat(root)).isDirectory()) throw Error('Expected the private welcome directory')
-  const folders = toolFolders(homedir())
-  env.PATH = folders.join(':')
   delete env.npm_node_execpath
-  for (const folder of folders) {
+  for (const path of candidates) {
     try {
       // Only a preview path. Never launch a program to test it.
-      const { binary } = await inspect(posix.join(folder, 'node'), 'node')
+      const { binary } = await inspect(path, expected)
       env.npm_node_execpath = binary
       break
     } catch {
@@ -36,13 +34,42 @@ export async function finderEnvironment(directory, env = process.env, inspect = 
   return root
 }
 
-export async function chooseNode({ parent, current, dialog, env = process.env, inspect = nativeCli }) {
+export function finderEnvironment(directory, env = process.env, inspect = nativeCli) {
+  const folders = toolFolders(homedir())
+  env.PATH = folders.join(':')
+  return prepareTools(
+    directory,
+    env,
+    inspect,
+    folders.map((folder) => posix.join(folder, 'node')),
+    'node',
+  )
+}
+
+export function windowsEnvironment(directory, env = process.env, inspect = nativeCli) {
+  // Explorer does not supply npm_node_execpath. Never generate a hook
+  // against the GUI app itself or a relative binary inside a project.
+  const drivePath = (path) => typeof path === 'string' && /^[A-Z]:[\\/]/i.test(path)
+  const folders = [env.ProgramFiles, env['ProgramFiles(x86)']].filter(drivePath)
+  if (drivePath(env.LOCALAPPDATA)) folders.push(win32.join(env.LOCALAPPDATA, 'Programs'))
+  const candidates = folders.map((folder) => win32.join(folder, 'nodejs', 'node.exe'))
+  return prepareTools(directory, env, inspect, candidates, 'node.exe')
+}
+
+export async function chooseNode({
+  parent,
+  current,
+  dialog,
+  env = process.env,
+  inspect = nativeCli,
+  expected = 'node',
+}) {
   const result = await dialog.showOpenDialog(parent, {
     title: 'Choose the trusted Node.js executable for hook previews',
     properties: ['openFile'],
   })
   if (result.canceled || result.filePaths.length !== 1 || !current()) return
-  const selected = await inspect(result.filePaths[0], 'node')
+  const selected = await inspect(result.filePaths[0], expected)
   if (!current()) return
   const confirmation = await dialog.showMessageBox(parent, {
     type: 'question',
@@ -55,7 +82,7 @@ export async function chooseNode({ parent, current, dialog, env = process.env, i
     cancelId: 0,
   })
   if (!current() || confirmation.response !== 1) return
-  const verified = await inspect(selected.binary, 'node')
+  const verified = await inspect(selected.binary, expected)
   if (verified.binary !== selected.binary || verified.version !== selected.version)
     throw Error('Node changed')
   if (current()) env.npm_node_execpath = verified.binary

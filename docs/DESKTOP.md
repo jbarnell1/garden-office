@@ -4,6 +4,8 @@ The optional desktop shell presents the same local viewer in a native window. Us
 
 On a Mac, [build the local app](MAC.md) to launch from Finder, use the integrated title bar, and optionally open Garden Office at login. The source launch below works without packaging.
 
+On Windows, [build a portable app and ZIP](WINDOWS.md) to open from Explorer or the optional VS Code launcher.
+
 ## Launch
 
 Use Node.js 22.12 or newer and npm for the first desktop launch. From the repository root, run the following command with a local project folder. Omit `--project` and its value to open the default view.

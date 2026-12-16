@@ -17,6 +17,8 @@
     "desktop": "node desktop/ensure.mjs && node desktop/node_modules/electron/cli.js desktop/main.mjs",
     "desktop:check": "node desktop/ensure.mjs && node scripts/check-desktop.mjs",
     "mac:check": "node scripts/mac-check.mjs",
-    "mac:build": "node scripts/mac-build.mjs"
+    "mac:build": "node scripts/mac-build.mjs",
+    "windows:check": "node scripts/windows-check.mjs",
+    "windows:build": "node scripts/windows-build.mjs"
   }
 }

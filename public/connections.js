@@ -228,10 +228,9 @@ export function openConnections({
         copy.disabled = false
       } catch {
         if (!active() || !json.isConnected) return
-        json.value =
-          window.gardenDesktop?.platform === 'darwin'
-            ? 'Check File → Node for hooks… in Garden Office. Choose a trusted Node.js executable, then reopen Connect a host.'
-            : 'Could not generate the preview. Check the local server or use node observer/setup.mjs as described in docs/CONNECT.md.'
+        json.value = ['darwin', 'win32'].includes(window.gardenDesktop?.platform)
+          ? 'Check File → Node for hooks… in Garden Office. Choose a trusted Node.js executable, then reopen Connect a host.'
+          : 'Could not generate the preview. Check the local server or use node observer/setup.mjs as described in docs/CONNECT.md.'
         details.open = true
         copy.textContent = 'Configuration unavailable'
       }

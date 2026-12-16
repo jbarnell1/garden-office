@@ -10,7 +10,7 @@ import { readerMenu } from './reader.mjs'
 import { placement, minimum } from './placement.mjs'
 import { companionController } from './companion.mjs'
 import { sprout } from './sprout.mjs'
-import { chooseNode, finderEnvironment, loginItem } from './finder.mjs'
+import { chooseNode, finderEnvironment, loginItem, windowsEnvironment } from './finder.mjs'
 import { projectOptions } from '../lib/launch.mjs'
 import { glassEnabled, launchPolicy, returnToChat } from './policy.mjs'
 
@@ -20,6 +20,7 @@ app.enableSandbox()
 
 const isMac = process.platform === 'darwin'
 const packagedMac = isMac && app.isPackaged
+const isWindows = process.platform === 'win32'
 const titleStyle = isMac ? readFileSync(new URL('./title.css', import.meta.url), 'utf8') : undefined
 const pendingClose = new Set()
 const projects = projectShelf()
@@ -276,17 +277,17 @@ async function changeReader() {
 }
 
 async function nodeForHooks() {
-  if (!isMac || choosing || returning || !active || quitting) return
+  if (choosing || returning || !active || quitting) return
   const parent = active.win
   const current = () => active?.win === parent && !quitting && !parent.isDestroyed()
   choosing = true
   try {
-    await chooseNode({ parent, dialog, current })
+    await chooseNode({ parent, dialog, current, expected: isWindows ? 'node.exe' : 'node' })
   } catch {
     if (current())
       dialog.showErrorBox(
         'Garden Office',
-        'Choose the native Node.js executable named node. Launch scripts and application bundles cannot generate hooks.',
+        'Choose a trusted native Node.js executable. Launch scripts and application bundles cannot generate hooks.',
       )
   } finally {
     choosing = false
@@ -351,7 +352,7 @@ const menuTemplate = (tools) => [
     label: 'File',
     submenu: [
       { label: 'Open project…', accelerator: 'CmdOrCtrl+O', click: () => chooseProject() },
-      ...(isMac ? [{ label: 'Node for hooks…', click: nodeForHooks }] : []),
+      ...(isMac || isWindows ? [{ id: 'node', label: 'Node for hooks…', click: nodeForHooks }] : []),
       {
         id: 'reader',
         label: 'Codex reader…',
@@ -400,10 +401,11 @@ app
   .whenReady()
   .then(async () => {
     if (packagedMac) exampleRoot = await finderEnvironment(app.getPath('userData'))
+    if (isWindows && app.isPackaged) exampleRoot = await windowsEnvironment(app.getPath('userData'))
     companion = companionController({
       positions: placement(screen, app.getPath('userData')),
       menu: () => Menu.getApplicationMenu(),
-      status: sprout({ testing: !!process.env.GARDEN_CHECK_HOME }),
+      status: sprout({ testing: !app.isPackaged && !!process.env.GARDEN_CHECK_HOME }),
       busy: () => choosing || returning || quitting,
     })
     Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(companion.viewItems)))

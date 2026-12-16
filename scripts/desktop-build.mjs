@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { access, copyFile, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { access, copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-import { desktopId, electronVersion, manifest, stageDesktop, verifyDesktop } from './desktop-payload.mjs'
+import { fileURLToPath } from 'node:url'
+import { desktopId, desktopVerifier, electronVersion, manifest, stageDesktop } from './desktop-payload.mjs'
 
 const desktop = fileURLToPath(new URL('../desktop/', import.meta.url))
 
@@ -22,8 +22,9 @@ export async function packageDesktop({ icon, platform = process.platform, arch =
   const temp = await realpath(await mkdtemp(join(tmpdir(), 'garden payload ')))
   try {
     const staging = join(temp, 'app')
+    const verify = await desktopVerifier()
     await stageDesktop(staging)
-    await verifyDesktop(staging)
+    await verify(staging)
     // npm ci replaces its node_modules. Use a clean temporary tools folder
     // so a build never touches dependencies used by a running desktop app.
     const tools = join(temp, 'tools')
@@ -47,13 +48,12 @@ export async function packageDesktop({ icon, platform = process.platform, arch =
         stdio: 'inherit',
       },
     )
-    const { packager } = await import(pathToFileURL(join(tools, 'run.mjs')))
     const output = join(desktop, 'dist')
     await mkdir(output, { recursive: true })
     // A new directory per build avoids replacing an installed copy or
     // clobbering a previous build someone may still want to inspect.
     const release = await mkdtemp(join(output, platform + '-' + arch + '-'))
-    const paths = await packager({
+    const options = {
       dir: staging,
       out: release,
       name: manifest.productName,
@@ -68,14 +68,20 @@ export async function packageDesktop({ icon, platform = process.platform, arch =
       derefSymlinks: false,
       overwrite: false,
       ...(platform === 'darwin' && { appCategoryType: 'public.app-category.developer-tools' }),
-    })
+      ...(platform === 'win32' && { win32metadata: { CompanyName: 'Garden Office contributors' } }),
+    }
+    // Native module files stay locked until the importing process exits on
+    // Windows. Finish Packager in a child before removing its toolchain.
+    await writeFile(join(tools, 'options.json'), JSON.stringify(options), { flag: 'wx' })
+    execFileSync(process.execPath, ['run.mjs'], { cwd: tools, windowsHide: true, stdio: 'inherit' })
+    const paths = JSON.parse(await readFile(join(tools, 'paths.json'), 'utf8'))
     if (paths.length !== 1) throw Error('Expected a single native application')
     const [directory] = paths
     const mac = platform === 'darwin'
     const app = join(directory, manifest.productName + (mac ? '.app' : '.exe'))
     const resources = mac ? join(app, 'Contents', 'Resources') : join(directory, 'resources')
     await access(app)
-    await verifyDesktop(join(resources, 'app'))
+    await verify(join(resources, 'app'))
     return { directory, app, resources, release }
   } finally {
     await rm(temp, { recursive: true, force: true, maxRetries: 3 })

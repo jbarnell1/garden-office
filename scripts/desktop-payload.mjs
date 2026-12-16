@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -71,15 +72,32 @@ async function inventory(rootPath, prefix = '') {
   return files
 }
 
+const digest = async (file) =>
+  createHash('sha256')
+    .update(await readFile(file))
+    .digest('hex')
+
+// A build may take several minutes. Compare the final resources against
+// the same source snapshot that passed staging, even when editing resumes.
+export async function desktopVerifier() {
+  const files = await payloadFiles()
+  const hashes = new Map()
+  for (const file of files) hashes.set(file, await digest(join(root, file)))
+  return (destination) => verifySnapshot(destination, files, hashes)
+}
+
 export async function verifyDesktop(destination) {
+  const verify = await desktopVerifier()
+  return verify(destination)
+}
+
+async function verifySnapshot(destination, files, hashes) {
   assert.ok((await lstat(destination)).isDirectory(), 'Expected an unpacked app directory')
   const app = await realpath(destination)
-  const files = await payloadFiles()
   assert.deepEqual((await inventory(app)).sort(), [...files, 'package.json'].sort())
   assert.deepEqual(await json(join(app, 'package.json')), manifest)
   for (const file of files) {
-    const expected = await readFile(join(root, file))
-    assert.ok(expected.equals(await readFile(join(app, file))), 'Changed in package: ' + file)
+    assert.equal(await digest(join(app, file)), hashes.get(file), 'Changed in package: ' + file)
   }
   // Invoke our own verifier only after matching each file against the source.
   // Isolate preferences, observer output and process state from the caller.

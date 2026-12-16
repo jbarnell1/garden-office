@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chooseNode, finderEnvironment, loginItem, toolFolders } from './finder.mjs'
+import { chooseNode, finderEnvironment, loginItem, toolFolders, windowsEnvironment } from './finder.mjs'
 
 test('Finder starts in an empty private welcome folder and previews only a verified native Node path', async (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'garden welcome '))
@@ -24,6 +24,37 @@ test('Finder starts in an empty private welcome folder and previews only a verif
   await finderEnvironment(directory, env, async () => {
     throw Error('None')
   })
+  assert.equal(env.npm_node_execpath, undefined)
+})
+
+test('Windows opens an empty welcome project and uses verified native Node from local install locations', async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'garden explorer '))
+  t.after(() => rmSync(directory, { force: true, recursive: true }))
+  const env = {
+    ProgramFiles: 'C:\\Program Files',
+    'ProgramFiles(x86)': '\\\\remote\\share',
+    LOCALAPPDATA: 'D:\\profile',
+    PATH: '.;C:\\untrusted-project',
+    npm_node_execpath: 'C:\\untrusted-project\\node.exe',
+  }
+  const candidates = []
+  const root = await windowsEnvironment(directory, env, async (path, expected) => {
+    candidates.push(path)
+    assert.equal(expected, 'node.exe')
+    if (candidates.length === 1) throw Error('Not installed')
+    return { binary: path }
+  })
+  assert.equal(root, join(directory, 'Welcome'))
+  assert.deepEqual(readdirSync(root), [])
+  assert.deepEqual(candidates, [
+    'C:\\Program Files\\nodejs\\node.exe',
+    'D:\\profile\\Programs\\nodejs\\node.exe',
+  ])
+  assert.equal(env.npm_node_execpath, candidates[1])
+  env.ProgramFiles = 'local'
+  env.LOCALAPPDATA = 'D:relative'
+  await windowsEnvironment(directory, env, async (path) => candidates.push(path))
+  assert.equal(candidates.length, 2)
   assert.equal(env.npm_node_execpath, undefined)
 })
 
