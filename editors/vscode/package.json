@@ -1,0 +1,32 @@
+{
+  "name": "garden-office",
+  "displayName": "Garden Office",
+  "description": "Open a trusted local workspace in your installed Garden Office desktop app.",
+  "publisher": "jbarnell1",
+  "version": "0.2.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jbarnell1/garden-office.git",
+    "directory": "editors/vscode"
+  },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Other"],
+  "extensionKind": ["ui"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "main": "./extension.cjs",
+  "files": ["extension.cjs", "local.cjs", "README.md", "LICENSE"],
+  "contributes": {
+    "commands": [
+      {
+        "command": "gardenOffice.openProject",
+        "category": "Garden Office",
+        "title": "Open Project",
+        "enablement": "isWorkspaceTrusted && workspaceFolderCount > 0 && !remoteName && !virtualWorkspace"
+      }
+    ]
+  }
+}
