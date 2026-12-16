@@ -243,8 +243,22 @@ async function run(browser, touch, delivery = false) {
           permitted = text
         },
       })
+      await click('#review-desk [data-refresh]')
+      await click('.cr-follow summary')
+      await click('[data-preset=tests]')
+      const check = await draft.inputValue()
+      assert.ok(check.includes(git('rev-parse', 'HEAD')))
+      assert.match(check, /Test this commit/)
+      assert.ok(await review.locator('[data-include]').isHidden())
+      permitted = check
+      await shot('test-commit')
+      await click('.cr-follow [type=submit]')
+      await review.locator('[data-send]:has-text("Follow-up submitted")').waitFor()
+      assert.equal(messages.length, 4)
+      assert.deepEqual(messages[3], { text: check, files: [] })
+      assert.ok(requests.at(-1).expected)
       assert.deepEqual(errors, [])
-      console.log(label + ' passed. One local commit, simulated tracking ref and draft request only.')
+      console.log(label + ' passed. Local commit, simulated tracking ref, draft request and testing at HEAD.')
       return
     }
     assert.equal(await review.locator('.cr-revision code').innerText(), 'HEAD ' + head)

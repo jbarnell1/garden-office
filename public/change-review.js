@@ -158,7 +158,21 @@ const presets = {
   delivery: 'Ask for a delivery plan',
 }
 const placeholder = '[Describe the specific change]'
-export function followUp(kind, head) {
+function readyHead(data) {
+  return (
+    data?.status === 'empty' &&
+    opaque(data.digest) &&
+    typeof data.head === 'string' &&
+    hashes.test(data.head) &&
+    !/^0+$/.test(data.head) &&
+    (data.tree === null || opaque(data.tree)) &&
+    data.staged === undefined &&
+    data.unstaged === undefined &&
+    ['staged', 'unstaged', 'both', 'untracked', 'conflicts'].every((k) => data.counts?.[k] === 0)
+  )
+}
+
+export function followUp(kind, head, committed = false) {
   if (!hashes.test(head) || !Object.hasOwn(presets, kind)) throw RangeError()
   const request = {
     revision: 'Please make this revision and check the result.\n' + placeholder,
@@ -166,6 +180,12 @@ export function followUp(kind, head) {
     delivery:
       'Propose a delivery plan with checks, remaining risks and rollback steps. Leave the files unchanged.',
   }[kind]
+  if (committed) {
+    const check = 'Recheck HEAD ' + head + ' and stop if the revision changed or the checkout has edits.\n'
+    const tests =
+      'Test this commit using the project’s usual checks. Report the revision, exact commands, results, any failures and what remains untested. Leave tracked files unchanged.'
+    return check + (kind === 'tests' ? tests : request) + '\nDo not commit, push or publish.'
+  }
   return (
     'Review the tracked edits against HEAD ' + head + '.\n' + request + '\nDo not commit, push or publish.'
   )
@@ -193,13 +213,14 @@ export function reviewDraft() {
     current,
     generated = '',
     presetHead,
+    presetScope,
     insertion,
     check = false,
     accepted = false
   function accept(data, text) {
     current = undefined
     const status = reviewStatus(data)
-    if (status !== 'ok') return status
+    if (status !== 'ok' && !readyHead(data)) return status
     if (tree !== undefined && tree !== data.tree) return 'changed'
     if (prior && prior !== data.digest) {
       check = !!text
@@ -226,6 +247,8 @@ export function reviewDraft() {
       (generated.includes(placeholder) && simplify(body) === simplify(generated.replace(placeholder, '')))
     const staleHead =
       !!current && presetHead && presetHead !== current.head && body.includes('HEAD ' + presetHead)
+    const staleScope =
+      current && presetScope && presetScope !== current.status && body.includes('HEAD ' + presetHead)
     const issue =
       text.length > messageLimit
         ? 'Shorten the message to 16,000 characters.'
@@ -235,11 +258,13 @@ export function reviewDraft() {
             ? 'Remove the earlier patch before sending.'
             : staleHead
               ? 'The draft references the previous HEAD. Update the revision before sending.'
-              : emptyRequest
-                ? 'Describe the specific revision before sending.'
-                : text && !messageOk(body)
-                  ? 'Write a message for the worker.'
-                  : ''
+              : staleScope
+                ? 'The checkout changed between committed and edited work. Update the draft before sending.'
+                : emptyRequest
+                  ? 'Describe the specific revision before sending.'
+                  : text && !messageOk(body)
+                    ? 'Write a message for the worker.'
+                    : ''
     return {
       attached,
       edited,
@@ -258,14 +283,15 @@ export function reviewDraft() {
       accepted = value
     },
     submitted() {
-      current = insertion = presetHead = undefined
+      current = insertion = presetHead = presetScope = undefined
       generated = ''
       check = accepted = false
     },
     preset(kind, text) {
       if (!inspect(text).canSuggest) return text
+      presetScope = current.status
       presetHead = current.head
-      generated = followUp(kind, current.head)
+      generated = followUp(kind, current.head, current.status === 'empty')
       return generated + text.slice(message(text).length)
     },
     togglePatch(text) {
@@ -277,6 +303,7 @@ export function reviewDraft() {
         insertion = undefined
         return body
       }
+      if (current.status !== 'ok') return text
       insertion = { digest: current.digest, patch: patchText(current) }
       return text + insertion.patch
     },
@@ -388,7 +415,8 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
     submit.disabled = busy || !state.canSend
     refresh.disabled = busy
     field.readOnly = busy
-    include.disabled = busy || !state.verified || state.edited
+    include.hidden = !state.attached && current?.status === 'empty'
+    include.disabled = busy || !state.verified || state.edited || include.hidden
     include.textContent = state.edited
       ? 'Patch edited in message'
       : state.attached
@@ -418,8 +446,8 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
   function display(result) {
     const state = draft.accept(result, field.value)
     const valid = state === 'ok'
-    const same = valid && current?.digest === result.digest
-    current = valid ? result : undefined
+    const same = (valid || readyHead(result)) && current?.digest === result.digest
+    current = valid || (state === 'empty' && readyHead(result)) ? result : undefined
     if (!same) {
       patch.replaceChildren()
       positions.staged = positions.unstaged = 0

@@ -210,3 +210,42 @@ test('a desk distinguishes a worktree request from a verified local checkout', (
     assert.match(worktreeNote({ ...proof, ...override }), /Couldn’t verify/)
   }
 })
+
+test('a clean commit can be tested without a patch, but an old draft cannot switch scope', () => {
+  const clean = {
+    status: 'empty',
+    tree: null,
+    head: patch.head,
+    digest: 'd'.repeat(24),
+    counts: { staged: 0, unstaged: 0, both: 0, untracked: 0, conflicts: 0 },
+  }
+  for (const change of [
+    { digest: undefined },
+    { counts: { ...clean.counts, untracked: 1 } },
+    { head: '0'.repeat(40) },
+    { tree: 'no' },
+    { staged: 'unexpected' },
+  ]) {
+    const draft = reviewDraft()
+    draft.accept({ ...clean, ...change }, '')
+    assert.equal(draft.submission('Test'), undefined)
+  }
+  const draft = reviewDraft()
+  draft.accept(clean, '')
+  const tests = draft.preset('tests', '')
+  assert.match(tests, /Test this commit/)
+  assert.ok(tests.includes(patch.head))
+  assert.equal(draft.togglePatch(tests), tests)
+  assert.deepEqual(draft.submission(tests), { text: tests, expected: clean.digest })
+  draft.accept(patch, tests)
+  draft.confirm(true)
+  assert.equal(draft.submission(tests), undefined)
+  const next = draft.preset('tests', tests)
+  assert.equal(draft.submission(next).expected, patch.digest)
+  const attached = draft.togglePatch(next)
+  draft.accept(clean, attached)
+  draft.confirm(true)
+  assert.equal(draft.submission(attached), undefined)
+  assert.equal(draft.togglePatch(attached), next)
+  assert.equal(draft.submission(next), undefined)
+})

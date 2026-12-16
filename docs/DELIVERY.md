@@ -19,6 +19,8 @@ Check the full path, then [connect that folder](CONNECT.md#one-office-for-linked
 
 ![Fictional calendar change with staged and unstaged views, an optional follow-up and delivery choices](screenshots/review.png)
 
+After committing, **Refresh** and choose **Follow up → Ask for tests** to check that exact commit. This option needs a valid HEAD with no reported tracked or untracked changes. Review the request before sending. It asks the worker to check the revision again and report the commands, results, failures and gaps. The response is the worker’s report. Garden Office does not run the checks itself.
+
 The server rechecks the checkout, turn, revision and tracked patch before sending. If a check fails, refresh, inspect the latest change and confirm the draft again. This does not lock the files. An edit can race a send. If delivery is uncertain, check the conversation before trying again.
 
 The local preview supports up to 100 tracked paths and 12,000 UTF-16 code units across both patches. It excludes untracked contents, submodule changes and pointers. A partial clone, a tracked filter, a conflict, an oversized or binary change, unsupported text or a missing commit can make a preview unavailable. A missing preview says nothing about whether work remains.
