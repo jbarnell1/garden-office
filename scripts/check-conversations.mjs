@@ -22,6 +22,8 @@ async function exercise(touch) {
     async open(provider, { cwd, resumeId, emit }) {
       const host = { provider, cwd, id: resumeId || randomUUID(), messages: [], decisions: [], emit }
       hosts.push(host)
+      // Exercise the provisional row while the older desk is still active.
+      if (hosts.length === 2) await new Promise(resolve => setTimeout(resolve, 450))
       emit({ type: 'ready', hostId: host.id, model: provider === 'codex' ? 'gpt-5' : 'claude-sonnet-4' })
       return {
         async send(text) {

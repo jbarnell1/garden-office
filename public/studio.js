@@ -1385,7 +1385,9 @@ async function readActivity() {
           if (chatVisit && !modal.open) {
             const row = chats.lookup(chatVisit.id)
             if (row?.state === 'closed' || Date.now() > chatVisit.until) chatVisit = undefined
-            else if (row && locate(row.session)) {
+            // Before native ready, the provisional session is the launch id.
+            // Visiting it would drop the selection on the next status event.
+            else if (row?.character && locate(row.session)) {
               chatVisit = undefined
               if (selectedId === row.session) updatePanel()
               else visitDesk(row.session)
