@@ -2,6 +2,12 @@
 
 Open the [window-seat demo](https://jbarnell1.github.io/garden-office/#conversation), allow the sample edit and select the branch icon by the message box. Expand **Follow up with Maya**, choose **Ask for tests** and send. Only the fictional booking example runs on Pages.
 
+## Start from a separate branch
+
+To give a parallel writer a clean folder, open **Review tracked changes → Prepare a separate worktree**. Git 2.36 or newer and an eligible local branch are required. The picker reads up to 200 eligible local branch names and commit IDs. Choose a base and a short name, then check the branch, destination and exact request. A changed branch list requires a fresh preview.
+
+The worker receives a request for one new checkout at that commit. Uncommitted changes stay behind. Your provider decides what it can do. Verify the resulting branch and path, then [connect that folder](CONNECT.md#one-office-for-linked-git-worktrees) and choose it when opening the next conversation. Existing workers stay in their original folders.
+
 ## Check a real change
 
 1. Open an [office conversation](CONVERSATIONS.md) in a trusted local Git checkout. Select **Review tracked changes** beside the attachment button.
@@ -28,6 +34,8 @@ The office reads local Git data without fetching. Publishing requests instruct t
 ## Leave work intact
 
 Choose **End** to see tracked and untracked counts and, when available, commits ahead of the local upstream ref. This comparison can be stale. Zero ahead is no guarantee of publication. Cancel and return to the office to keep working, or switch projects on desktop to keep a visit open in memory. Confirming End clears this conversation's draft and staged message attachments. The office leaves Git files, branches and commits in place. It does not delete a worktree.
+
+To remove a connection, uncheck it in **Worktrees & tickets** and save. Review known open chats, edits and the local upstream comparison. Cancel to keep your selection or choose **Disconnect and save** to close the affected office conversations and remove their connection. Missing data means the state is unknown. Files and branches stay on disk.
 
 ## Reproduce the checks
 

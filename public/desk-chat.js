@@ -1,3 +1,4 @@
+import { mountBranch } from './branch-request.js'
 import { mountDelivery } from './delivery.js'
 import { reviewDesk } from './change-review.js'
 import { teamPlanner } from './team-planner.js'
@@ -240,14 +241,13 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
           turn = result.turn
           return result.review
         },
-        send: ({ expected, text }) =>
-          perform({
-            action: 'send',
-            id,
-            text,
-            turn,
-            [action === 'review' ? 'expected' : 'delivery']: expected,
-          }),
+        send: ({ expected, text, base, branch }) => {
+          const proof =
+            action === 'bases'
+              ? { worktree: { base, branch, expected } }
+              : { [action === 'review' ? 'expected' : 'delivery']: expected }
+          return perform({ action: 'send', id, text, turn, ...proof })
+        },
       }
     }
     const name = office.name(row)
@@ -261,6 +261,9 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
     const root = document.createElement('div')
     modal.querySelector('#review-desk').append(root)
     mountDelivery({ root, name, ...binding('delivery') })
+    const separate = document.createElement('div')
+    root.after(separate)
+    mountBranch({ root: separate, name, ...binding('bases') })
     return opening
   }
   const panel = conversationPanel({

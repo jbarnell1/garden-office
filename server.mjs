@@ -13,6 +13,7 @@ import { workflowMemory } from './lib/workflow.mjs'
 import { checkIn } from './lib/checkin.mjs'
 import { chatKey } from './public/codex-link.js'
 import { preferences, chatLabel } from './lib/preferences.mjs'
+import { leavingWorktrees } from './lib/worktree-requests.mjs'
 import { worktrees } from './lib/worktrees.mjs'
 import { projectOptions } from './lib/launch.mjs'
 import { codexReader } from './lib/codex.mjs'
@@ -239,6 +240,30 @@ export async function startServer({
           res.off('close', cancel)
           if (tracking) checkingTracking = false
           else scanning = false
+        }
+      }
+      if (file === 'api/worktree-departure') {
+        if (!local.git || !chats || !allows('worktree-departure') || query !== undefined)
+          return send(403, 'Denied')
+        const body = await jsonBody(req, 2048)
+        if (res.destroyed) return
+        if (scanning) return send(409, 'Already checking worktrees')
+        scanning = true
+        const job = new AbortController()
+        const cancel = () => job.abort()
+        res.once('close', cancel)
+        try {
+          return json(
+            await leavingWorktrees(
+              connections,
+              chats,
+              body,
+              epoch ? AbortSignal.any([epoch, job.signal]) : job.signal,
+            ),
+          )
+        } finally {
+          res.off('close', cancel)
+          scanning = false
         }
       }
       if (file === 'api/worktrees') {

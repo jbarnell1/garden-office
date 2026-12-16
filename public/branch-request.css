@@ -1,0 +1,89 @@
+#review-desk .br-panel {
+  margin: 0;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.br-panel summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  color: var(--green);
+  font-weight: 600;
+}
+.br-panel summary::-webkit-details-marker {
+  display: none;
+}
+.br-panel summary svg:last-child {
+  margin-left: auto;
+}
+.br-panel[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+#branch-review,
+#branch-review :is([data-branch-fields], section, .br-fields) {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+#branch-review [data-branch-fields]:empty {
+  display: none;
+}
+#branch-review [data-branch-refresh] {
+  flex: none;
+  padding: 6px 10px;
+  background: #eef3e9;
+  min-height: 40px;
+  font-size: 13px;
+  color: var(--green);
+}
+#branch-review .br-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+}
+#branch-review .br-fields span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#branch-review .br-fields code {
+  flex: none;
+}
+#contents #branch-review input[type='text'] {
+  font-weight: 400;
+  min-width: 0;
+}
+#branch-review pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 11px 14px;
+  margin: 0;
+  background: #f6f5ef;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  user-select: text;
+  font:
+    13.5px/1.52 DM,
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+}
+#branch-review pre:focus-visible {
+  outline: 3px solid #6fa885;
+  outline-offset: 2px;
+}
+#branch-review label.chat-save {
+  min-height: 42px;
+}
+@media (max-width: 570px) {
+  #contents #branch-review :is(select, input[type='text']) {
+    font-size: 16px;
+  }
+  #branch-review pre {
+    font-size: 14px;
+  }
+}

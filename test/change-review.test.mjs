@@ -9,6 +9,8 @@ import { departure, reviewChanges } from '../lib/change-review.mjs'
 import { conversations } from '../lib/conversations.mjs'
 import { deliveryReview, matchesDelivery } from '../lib/delivery.mjs'
 import { deliveryStep } from '../public/delivery-request.js'
+import { localBases, matchesBranch, leavingWorktrees } from '../lib/worktree-requests.mjs'
+import { branchStep } from '../public/branch-step.js'
 import { departureNote } from '../public/conversation.js'
 import { supportsWorktrees } from '../lib/git.mjs'
 
@@ -179,6 +181,38 @@ test('delivery rejects submodule pointers, untracked paths, detached HEAD and ma
   assert.equal((await review()).status, 'dirty')
   git('checkout', '-q', '--detach', 'HEAD')
   assert.equal((await review()).status, 'unsupported')
+})
+
+test('only a fresh local base can request an isolated checkout and disconnect never removes work', async (t) => {
+  const { sources, git, write, root } = await fixture(t)
+  const connections = { sources: async () => sources }
+  const tree = digest(root)
+  const count = (id) => (id === tree ? 2 : 0)
+  const prepare = () => localBases(connections, null)
+  const leave = (ids) => leavingWorktrees(connections, { count }, { ids })
+  await assert.rejects(leave([tree]), RangeError)
+  if (!supportsWorktrees(git('--version'))) return
+  const data = await prepare()
+  assert.equal(data.status, 'ok')
+  const { text, ...worktree } = branchStep(data, 'review/APP-7', 'garden/reading')
+  assert.equal(await matchesBranch(connections, null, { text, worktree }), true)
+  assert.equal(await matchesBranch(connections, null, { text: text + ' push', worktree }), false)
+  git('commit', '--allow-empty', '-qm', 'Base advanced')
+  assert.equal(await matchesBranch(connections, null, { text, worktree }), false)
+  assert.equal(git('branch', '--list', 'garden/reading'), '')
+  sources[0].row.current = false
+  await write('scratch.txt', 'Personal\n')
+  await write('office.txt', 'Uncommitted\n')
+  await assert.rejects(leave([tree, tree]), RangeError)
+  await assert.rejects(leave([digest('wrong')]), RangeError)
+  const { rows } = await leave([tree])
+  assert.equal(rows[0].sessions, 2)
+  assert.equal(rows[0].counts.untracked, 1)
+  assert.equal(rows[0].counts.unstaged, 1)
+  assert.doesNotMatch(JSON.stringify(rows), /scratch|office\.txt|Personal/)
+  assert.equal(await readFile(join(root, 'office.txt'), 'utf8'), 'Uncommitted\n')
+  sources[0].row.missing = true
+  assert.equal((await leave([tree])).rows[0].status, 'unavailable')
 })
 
 function declined(result, status) {
