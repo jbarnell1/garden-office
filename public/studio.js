@@ -23,6 +23,7 @@ import { assignDesks } from './desk-assignments.js'
 import { showChanges } from './changes.js'
 import { showWorktreeOverview } from './worktree-overview.js'
 import { followedPull, refreshPullWatch } from './pull.js'
+import { addReviewBeat } from './review-beat.js'
 import { chatKey } from './codex-link.js'
 import { codexLabel, codexThread, showCodex, prepareChat, refreshCodex } from './codex.js'
 import { request } from './api.js'
@@ -725,6 +726,7 @@ function updatePanel() {
       offline: disconnected,
       now: Date.now(),
       canVisit: !!spot,
+      canOpenReview: current.reviewBeat && current.id === followedPull.current?.beat?.id,
       portrait: spot && engine.castPortraits[floor(spot.level).plan.looks[spot.index]],
       saving: savingReview,
       partial: story?.partial,
@@ -1670,6 +1672,7 @@ function refreshJournal() {
     historyGap,
   })
   if (story.moments.every((row) => presented.has(row.id))) story.invited = false
+  if (!disconnected) addReviewBeat(story, followedPull.current, arrival, presented, worktrees)
   if (worktrees.some((t) => t.missing)) {
     story.partial = true
     story.coverage = 'Some worktrees are unavailable'
@@ -1809,9 +1812,10 @@ function editWorker() {
 function workersAtDesks() {
   return Array.from(office.occupied.values())
 }
-function changesFor(person) {
+function changesFor(person, reviewFirst = false) {
   if (!person || !canInspectGit(person)) return
   showChanges({
+    reviewFirst,
     sheet,
     person,
     practice,
@@ -1832,6 +1836,15 @@ function handleAction(id) {
     case 'changes':
       changesFor(locate(selectedId)?.p)
       break
+    case 'reviewDesk': {
+      const beat = followedPull.current?.beat
+      const row = standup?.rows[standup.index]
+      if (!beat || !row?.reviewBeat || beat.id !== row.id) return
+      standup.paused = true
+      changesFor({ worktree: beat.tree, worktreeLabel: row.worktreeLabel }, true)
+      updatePanel()
+      break
+    }
     case 'tryShortcuts':
     case 'tryLandscape':
       if (!standup?.inside) return
@@ -2135,6 +2148,9 @@ function keyHints() {
 }
 function bind() {
   window.addEventListener('pagehide', () => followedPull.clear())
+  followedPull.subscribe(() => {
+    if (local && loaded && !disconnected) updatePanel()
+  })
   keyHints()
   peek = bindPeek({
     highlight: highlightWindows,

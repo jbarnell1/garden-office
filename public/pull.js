@@ -234,6 +234,12 @@ function renderFollow(root, watch) {
   root.querySelector(':scope > small').hidden = mode === 'stopped'
   if (result) showResult(status, result, target)
   else status.innerHTML = deskCard(progress(watch))
+  if (watch.beat) {
+    const note = document.createElement('small')
+    note.className = 'pull-update'
+    note.textContent = 'Last change · ' + watch.beat.text
+    status.append(note)
+  }
 }
 
 // Closing Changes ends only its manual request. Following continues while

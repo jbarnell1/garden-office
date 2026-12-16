@@ -1,3 +1,5 @@
+import { reviewChanges } from './review-beat.js'
+
 // One opt-in per project window. No persistence, host hooks or timers until
 // a user chooses a verified, open PR. Demo transitions are entirely manual.
 const minute = 60_000
@@ -57,9 +59,15 @@ export function createPullWatch({
   cancel = clearTimeout,
 }) {
   const listeners = new Set()
+  const describe = reviewChanges()
   let current, timer, pending, deadline, next, failures
 
   function publish(value) {
+    const beat = describe(value)
+    if (value) {
+      if (beat) value.beat = beat
+      else delete value.beat
+    }
     current = value
     for (const listener of listeners) listener(value)
   }

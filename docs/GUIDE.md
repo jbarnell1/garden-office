@@ -204,6 +204,10 @@ From a worker’s profile, choose **Changes → GitHub**. Check the repository s
 
 After a match, desktop users can choose **Copy PR link** and paste it into their usual review channel. The app rechecks the local checkout and accepts matches under a minute old. It copies only the GitHub.com pull request URL. That URL includes the repository name. Choose the audience accordingly. This action makes no new GitHub request and sends no message.
 
+If you follow a PR and return after at least five minutes away, a fresh check can add one short result to your next standup. Garden Office compares the last check before you left with the first verified one within two minutes of your return. A change in the review decision, a check that needs attention or a clean run can fill an empty slot. Host updates keep priority. **Review desk** takes you to the current watch while the same result is still available. No PR update is saved to your activity history.
+
+To try it immediately in the [morning demo](https://jbarnell1.github.io/garden-office/#morning), visit Finn. Choose **Changes → GitHub → Try example → Follow example → Next example update**. Close Changes and Finn’s profile. The third stop in **Standup** is the fictional PR.
+
 ![The miniature review desk shows eight passing checks and a separate approval for Theo’s fictional pull request](screenshots/review-desk.webp)
 
 In the [morning demo](https://jbarnell1.github.io/garden-office/#morning), use **Ctrl+K** or **⌘K** to visit Theo. Choose **Changes → GitHub → Try example**. Finn’s example has one pending check and June’s has a failure. Change any suggested number to see how the desk handles a different commit. These examples stay in the tab.

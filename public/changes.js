@@ -31,7 +31,7 @@ export function changeSummary({ counts, at, overlap }, other) {
     ${compared ? `<div class="change-match">${icon('git-branch', 17)}<span>${overlap ? `<b>${paths(overlap)} in common</b> with ${esc(other)}. Check the edits before merging.` : `No tracked changes in common with ${esc(other)}.`}</span></div>` : ''}`
 }
 
-export function showChanges({ sheet, person, trees, demo, workers, practice }) {
+export function showChanges({ sheet, person, trees, demo, workers, practice, reviewFirst = false }) {
   const tree = person.worktree ?? null
   const name =
     !person.worktreeLabel || person.worktreeLabel === 'Current' ? 'Current worktree' : person.worktreeLabel
@@ -75,12 +75,17 @@ export function showChanges({ sheet, person, trees, demo, workers, practice }) {
   const guide = practice?.mount(root, person)
   guide?.('local')
   const selectReview = bindPullReview(root, tree, demo, active, guide)
+  let localOpened = !reviewFirst
   for (const tab of tabs) {
     tab.onclick = () => {
       for (const button of tabs) button.setAttribute('aria-pressed', String(tab === button))
       changes.hidden = tab !== tabs[0]
       github.hidden = !changes.hidden
       guide?.(github.hidden ? 'local' : 'github')
+      if (github.hidden && !localOpened) {
+        localOpened = true
+        load()
+      }
       selectReview()
     }
   }
@@ -112,5 +117,6 @@ export function showChanges({ sheet, person, trees, demo, workers, practice }) {
     picker.onchange = () => root.querySelector('.change-match')?.remove()
     compare.onclick = () => load(choices.find((t) => t.id === picker.value))
   }
-  load()
+  if (reviewFirst) tabs[1].click()
+  else load()
 }

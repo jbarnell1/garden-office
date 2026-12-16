@@ -35,7 +35,10 @@ export function nextMoment(tour, locate, level, motion) {
   return true
 }
 
-export function standupMarkup(tour, { reviewed, motion, offline, now, canVisit, saving, partial, portrait }) {
+export function standupMarkup(
+  tour,
+  { reviewed, motion, offline, now, canVisit, canOpenReview, saving, partial, portrait },
+) {
   const row = tour.rows[tour.index]
   const name = row.name || 'Desk ' + row.seat
   const face = validPortrait(portrait)
@@ -66,6 +69,7 @@ export function standupMarkup(tour, { reviewed, motion, offline, now, canVisit, 
       ${row.ids ? action('sourceMoment', 'Show source', 'file-text') : ''}
       ${row.ids ? action('reviewMoment', done ? 'Reviewed' : 'Mark this update reviewed', done ? 'circle-check' : 'check', done || saving || offline ? 'disabled' : '') : ''}
       ${canVisit && !offline ? `<button data-visit="${esc(row.personId)}">Visit</button>` : ''}
+      ${canOpenReview && !offline ? '<button data-act="reviewDesk">Review desk</button>' : ''}
       <button class="tour-next" data-act="advance">${more ? 'Next' : 'Done'} ${icon(more ? 'chevron-right' : 'check', 14)}</button>
     </div>
   </article>`
