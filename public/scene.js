@@ -20,6 +20,7 @@ import { makeDesk, makeChair, makeCafe } from './furniture.js'
 import { growInside, outdoors } from './garden.js'
 import { floorPlan, smooth, mix, dist } from './blocking.js'
 import { liveMotion, seated } from './live-motion.js'
+import { deliveryCard } from './delivery-card.js'
 
 function stamp(assembly) {
   // Batch furniture in object space. Chairs and desks always retain separate transforms.
@@ -311,8 +312,9 @@ export function createStudio(canvas) {
   }
   const liveDesk = liveMotion()
   const floorRoot = new T.Group()
+  const card = deliveryCard()
   scene.add(floorRoot, cab)
-  floorRoot.add(bar, ...stools)
+  floorRoot.add(bar, ...stools, card)
   const lights = Array.from({ length: 7 }, () => new T.PointLight(0xffc07d, 0, 4.6, 1.6))
   scene.add(...lights)
   const shadow = shadowMap()
@@ -714,6 +716,12 @@ export function createStudio(canvas) {
       chairs[i].position.set(pose.chair[0], 0, pose.chair[1])
       chairs[i].rotation.y = pose.swivel
     }
+    card.visible = !!frame.card && !observed && sequenceData.ids.every((i) => actors[i]?.root.visible)
+    if (card.visible) {
+      const { x, y, z, scale } = frame.card
+      card.position.set(x, y, z)
+      card.scale.setScalar(scale)
+    }
     for (let i = 0; i < 2; i++) {
       const pose = frame.actors[sequenceData.ids[i]] ?? { meetingSlide: 0 }
       const s = i ? 1 : -1
@@ -792,8 +800,8 @@ export function createStudio(canvas) {
         part.material.opacity = mix(1, i ? 0.016 : 0.084, 1 - Math.pow(1 - obscured, 2))
       }
     }
-    const reader = sequenceData.kind === 'read' ? frame.actors[sequenceData.ids[0]]?.reading : 0
-    nook.update(ambientTime, reader, quiet)
+    const reader = sequenceData.kind === 'read' ? frame.actors[sequenceData.ids[0]] : null
+    nook.update(ambientTime, reader?.reading, quiet, reader?.glance, reader?.tail)
     ambience.shafts(sun, air, dusk)
     const conditions = {
       time: ambientTime,
@@ -804,7 +812,7 @@ export function createStudio(canvas) {
       quiet,
       seasonalPlanter: !decor.planter,
     }
-    ambience.update(conditions)
+    ambience.update({ ...conditions, actors: frame.actors })
     exterior.update(
       ambientTime,
       dusk,

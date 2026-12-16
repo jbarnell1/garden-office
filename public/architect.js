@@ -1,4 +1,5 @@
 import { roomName } from './floor-names.js'
+import { coffeeBreak, handoffBeat, readingBreak } from './gesture-beats.js'
 import { preferredDesk, preferredDesks } from './preferred-desks.js'
 import { dist, sequence, smooth, turn } from './blocking.js'
 export const rideSeconds = 2.6
@@ -235,23 +236,14 @@ export function choreography(plan, kind, first = 0, second = 1) {
           smooth(t, duration - rideSeconds - 0.5, duration - rideSeconds),
         )
       if (returning) actors[first].yaw = turn(0, actors[first].yaw, smooth(t, 0, 0.35))
-      if (kind === 'read') {
-        const actor = actors[first]
-        actor.reading =
-          smooth(t, clip.chapters[2] - 0.22, clip.chapters[2] + 0.72) *
-          (1 - smooth(t, clip.chapters[3] - 0.81, clip.chapters[3] + 0.07))
-        actor.coffee = 0
-      }
-      if (kind === 'deliver' || kind === 'brief') {
-        const lead = actors[first],
-          partner = actors[second]
-        if (partner && frame.stage === 2) {
-          const since = t - clip.chapters[2]
-          lead.wave = kind === 'deliver' ? smooth(since, 0, 0.4) * (1 - smooth(since, 1.3, 1.9)) : 0
-          partner.look += 0.16 * Math.sin(since * 2)
-        }
-      }
-      return { actors, stage: frame.stage, participants: ids, ride }
+      const since = t - clip.chapters[2]
+      if (kind === 'coffee') coffeeBreak(actors[first], plan, since)
+      if (kind === 'read') readingBreak(actors[first], since, clip.chapters[3] - t)
+      const card =
+        kind === 'deliver' || kind === 'brief'
+          ? handoffBeat(kind, actors[first], actors[second], since)
+          : undefined
+      return { actors, stage: frame.stage, participants: ids, ride, card }
     },
   }
 }

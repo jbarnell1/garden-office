@@ -1003,6 +1003,7 @@ function makeShoe(root, p, side) {
 function makeHand(root, p, side) {
   const h = new Tailor()
   h.round(0, 0, 0.044, 0.043, 0.024, 0.061, p.skin, 16, 0.11 * side)
+  const thumb = h.xyz.length / 3
   h.cord(
     [
       [-0.023 * side, 0.001, 0.026],
@@ -1014,7 +1015,9 @@ function makeHand(root, p, side) {
     9,
   )
   h.round(-0.047 * side, -0.022, 0.094, 0.01, 0.011, 0.011, p.skin)
+  const fingers = []
   for (let i = 0; i < 4; i++) {
+    fingers.push(h.xyz.length / 3)
     const x = side * (i - 1.5) * 0.019,
       z = [0.145, 0.152, 0.143, 0.128][i],
       y = -0.016 - i * 0.001
@@ -1032,7 +1035,37 @@ function makeHand(root, p, side) {
     )
     h.round(x * 1.12, y, z, 0.008, 0.008, 0.008, p.skin, 8)
   }
-  return h.attach(root, 'Hand')
+  // Two independent key presses bend the fingertips from their knuckles.
+  // Keep the palm and thumb still and the entire hand in a single draw.
+  const g = h.geometry()
+  const pos = g.attributes.position
+  g.morphTargetsRelative = true
+  g.morphAttributes.position = [0, 1].map((finger) => {
+    const bend = new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3)
+    for (let i = fingers[finger]; i < fingers[finger + 1]; i++) {
+      const amount = ease((pos.getZ(i) - 0.077) / 0.067)
+      bend.setXYZ(i, 0, -0.014 * amount, -0.0035 * amount)
+    }
+    return bend
+  })
+  // Curl the fingertips in an arc around the mug handle while the thumb
+  // braces its top. Retain the thickness of each finger along the curve.
+  const hold = new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3)
+  for (let i = thumb; i < pos.count; i++) {
+    const y = pos.getY(i),
+      z = pos.getZ(i)
+    if (i < fingers[0]) {
+      const pull = ease((z - 0.035) / 0.059)
+      hold.setXYZ(i, 0, -0.015 * pull, -0.025 * pull)
+    } else if (z > 0.075) {
+      const f = clamp((z - 0.075) / 0.078)
+      const bend = f * 1.83,
+        radius = 0.033 + y + 0.017 * f * f
+      hold.setXYZ(i, 0, radius * cos(bend) - 0.033 - y, 0.075 + radius * sin(bend) - z)
+    }
+  }
+  g.morphAttributes.position.push(hold)
+  return add(root, new THREE.Mesh(g, cloth), 'Hand')
 }
 
 function makeCup(root, p) {
@@ -1255,6 +1288,7 @@ export function createPerson(look = 0) {
     opacity = 1,
     attention = 0,
     nod = 0,
+    incline = 0,
     walk = 0,
     stride = 0,
     feet,
@@ -1264,9 +1298,13 @@ export function createPerson(look = 0) {
     listen = 0,
     type = 0,
     wave = 0,
+    offer = 0,
+    handoff,
     stretch = 0,
     coffee = 0,
+    brew,
     reading = 0,
+    glance = 0,
     look = 0,
   } = {}) => {
     if (wash.opacity !== opacity) {
@@ -1282,11 +1320,12 @@ export function createPerson(look = 0) {
     const across = sin(phase - 0.09) * walk,
       swing = cos(phase - 0.12) * walk
     const load = cos(2 * phase - 0.46)
-    const lean = 0.116 * walk + 0.088 * drive + 0.012 * walk * load
+    const collect = coffee * (1 - (brew?.lift ?? 1))
+    const lean = 0.116 * walk + 0.088 * drive + 0.012 * walk * load + 0.125 * collect + 0.052 * glance
     const crouch = 4 * sit * (1 - sit)
     const rest = clamp(stretch) * (1 - walk) * (1 - wave) * (1 - coffee)
     const read = clamp(reading) * (1 - coffee)
-    const sip = coffee * ease((sin(t * 1.69 - 0.65) + 0.45) * 0.85)
+    const sip = brew?.sip ?? coffee * ease((sin(t * 1.69 - 0.65) + 0.45) * 0.85)
     pelvis.position.set(
       0.027 * across + 0.016 * drive,
       blend(0.912 - walk * (0.016 + 0.017 * load) - 0.009 * drive, 0.565, sit),
@@ -1295,8 +1334,8 @@ export function createPerson(look = 0) {
     pelvis.rotation.set(0, -0.111 * swing, 0.033 * across)
     chest.position.y = 0.0025 * breath
     chest.rotation.set(
-      0.02 + lean + 0.085 * sit + 0.108 * type + 0.25 * crouch + 0.031 * listen - 0.14 * rest,
-      0.232 * swing + 0.19 * look + 0.046 * sin(3 * t) * talk,
+      0.02 + lean + 0.085 * sit + 0.064 * type + 0.25 * crouch + 0.031 * listen - 0.14 * rest,
+      0.232 * swing + 0.19 * look + 0.046 * sin(3 * t) * talk + 0.51 * (brew?.lift ?? 0),
       -0.053 * across + 0.014 * sin(1.7 * t) + 0.063 * rest * sin(t * 1.53),
     )
     drape(sit, crouch, walk)
@@ -1305,6 +1344,7 @@ export function createPerson(look = 0) {
         0.21 * attention +
         0.22 * nod -
         0.48 * lean +
+        incline +
         0.03 * breath -
         0.05 * type -
         0.115 * crouch -
@@ -1314,8 +1354,13 @@ export function createPerson(look = 0) {
         0.087 * sip -
         0.095 * rest +
         0.045 * wave * sin(t * 4) +
-        read * (0.72 + 0.027 * sin(t * 1.84)),
-      look * 0.81 - 0.114 * swing + 0.044 * sin(1.23 * t) + read * 0.048 * sin(t * 2.24),
+        0.31 * collect +
+        max(0.65 * glance, read * (0.72 + 0.027 * sin(t * 1.84))),
+      look * 0.81 -
+        0.114 * swing +
+        0.044 * sin(1.23 * t) +
+        read * 0.048 * sin(t * 2.24) +
+        0.15 * (brew?.lift ?? 0),
       0.028 * sin(1.8 * t) + 0.073 * listen + 0.071 * wave,
       'YXZ',
     )
@@ -1324,7 +1369,7 @@ export function createPerson(look = 0) {
     eyes.position.y = -0.009 * (1 - blink)
     mouth.scale.y = 1 + talk * (0.76 + 0.55 * sin(15 * t) + 0.19 * sin(22 * t))
     mouth.position.y = -0.088 * (1 - mouth.scale.y)
-    cup.visible = coffee > 0.025
+    cup.visible = !!brew || coffee > 0.025
     if (!cup.visible) cup.position.copy(pelvis.position)
     book.visible = read > 0.27
     if (read > 0) {
@@ -1393,16 +1438,21 @@ export function createPerson(look = 0) {
       wrist.y += 0.132 * crouch
       pitch -= 0.36 * crouch
       yaw += 0.15 * s * crouch
-      const tap = sin(t * 17 + s * 1.4) + 0.34 * sin(t * 25)
+      const tap = sin(t * 9.4 + s * 1.4 + 0.42 * sin(t * 3.2))
+      hand.morphTargetInfluences[0] = type * max(0, tap)
+      hand.morphTargetInfluences[1] = type * max(0, -tap)
       reach(
         type,
         0.111 * s + 0.012 * sin(3 * t),
-        0.797 + 0.003 * tap + 0.041 * sin(type * Math.PI),
-        0.389 + 0.011 * sin(3 * t + s),
-        0.089 + 0.044 * tap,
+        0.817 + 0.001 * tap,
+        0.368 + 0.007 * sin(3 * t + s),
+        0.142,
         -0.21 * s,
         0,
       )
+      const release = sin(type * Math.PI)
+      wrist.y += 0.079 * release
+      wrist.z -= 0.056 * release
       const beat = 0.5 + 0.5 * sin(t * 3.18)
       const gesture = talk * (s > 0 ? 1 : 0.25)
       reach(
@@ -1414,6 +1464,10 @@ export function createPerson(look = 0) {
         -s * 0.32,
         -s * 2.68,
       )
+      const pass = max(0, s * offer)
+      reach(pass, s * 0.448, shoulder.y + 0.012, 0.214, -0.23, s * 0.65, -s * 2.82)
+      if (handoff?.side === s)
+        reach(handoff.weight, handoff.x, handoff.y, handoff.z, -0.05, handoff.yaw, -s * Math.PI)
       const hello = s < 0 ? wave : 0
       reach(
         hello,
@@ -1426,12 +1480,22 @@ export function createPerson(look = 0) {
       )
       wrist.x -= 0.12 * sin(Math.PI * hello)
       // Lift outwards in an arc before reaching overhead to clear the face.
-      reach(rest, shoulder.x + s * 0.088, shoulder.y + 0.528, shoulder.z + 0.058, -1.46, -0.18 * s, -0.31 * s)
-      const arc = sin(Math.PI * rest)
-      wrist.x += s * 0.315 * arc
+      const extend = rest + s * 0.43 * rest * (1 - rest)
+      reach(
+        extend,
+        shoulder.x + s * 0.093,
+        shoulder.y + 0.515 + 0.018 * s,
+        shoulder.z + 0.058,
+        -1.46,
+        -0.18 * s,
+        -0.31 * s,
+      )
+      const arc = sin(Math.PI * extend)
+      wrist.x += s * 0.292 * arc
       wrist.z += 0.09 * arc
-      const drink = s < 0 ? coffee : 0
-      if (drink > 0) {
+      const drink = s > 0 ? coffee : 0
+      hand.morphTargetInfluences[2] = drink
+      if (s > 0 && cup.visible) {
         const lip = target
           .set(0, -0.094, 0.146)
           .applyQuaternion(head.quaternion)
@@ -1440,13 +1504,15 @@ export function createPerson(look = 0) {
           .add(chest.position)
           .applyQuaternion(pelvis.quaternion)
           .add(pelvis.position)
-        const x = blend(-0.124, lip.x, sip),
-          y = blend(shoulder.y - 0.223, lip.y - 0.036, sip)
-        const z = blend(0.335, lip.z + 0.049, sip)
-        reach(drink, x - 0.08, y - 0.012, z - 0.063, 0, 0, Math.PI / 2)
-        cup.position.copy(wrist).add(target.set(0.08, 0.012, 0.063))
-        cup.rotation.x = -0.33 * sip
-        cup.scale.setScalar(ease(drink * 5))
+        const lift = brew?.lift ?? 1
+        const x = blend(blend(brew?.x ?? 0, 0.245, lift), lip.x, sip)
+        const y = blend(blend(0.964, 1.17, lift) + 0.052 * sin(lift * Math.PI), lip.y - 0.036, sip)
+        const z = blend(blend(brew?.z ?? 0, 0.283, lift), lip.z + 0.049, sip)
+        reach(drink, x + 0.08, y - 0.008, z - 0.063, 0, 0, -Math.PI / 2)
+        wrist.y += 0.119 * sin(Math.PI * drink)
+        cup.position.set(x, y, z)
+        cup.rotation.set(-0.33 * sip, Math.PI + (brew?.yaw ?? 0), 0)
+        cup.scale.setScalar(brew ? 1 : ease(drink * 5))
       }
       hand.quaternion.setFromEuler(handEuler.set(pitch, yaw, roll, 'YXZ'))
       if (read > 0) {
@@ -1458,7 +1524,14 @@ export function createPerson(look = 0) {
         wrist.lerp(target, take)
         hand.quaternion.slerp(grip.multiplyQuaternions(book.quaternion, hold), take)
       }
-      arm(shoulder, wrist, pole.set(s * (0.52 + 0.52 * drink), -0.84, -0.94), sit)
+      // Support the forearm across the bevel without burying the cuff in
+      // the desk. Let the elbow fold inward again as hands return to lap.
+      pole.set(
+        s * (0.52 + 0.52 * drink + 0.63 * type),
+        -0.84 + (0.812 + 0.46 * abs(look)) * type,
+        -0.94 + 0.14 * type,
+      )
+      arm(shoulder, wrist, pole, sit)
     }
   }
   pose()

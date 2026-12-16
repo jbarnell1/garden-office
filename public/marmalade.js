@@ -183,17 +183,22 @@ export function sleepingCat() {
 
   // Use the scene clock for reversible poses when scrubbing. A nearby reader
   // draws a sleepy turn of the head, with the chin settling back onto the paws.
-  function update(time, reader = 0, quiet = false) {
+  function update(time, reader = 0, quiet = false, glance = 0, tailCurl = 0) {
     const t = quiet ? 0 : time
-    const lift = quiet ? 0 : reader
+    const notice = quiet ? 0 : glance
+    const lift = quiet ? 0 : Math.max(reader, notice)
     const breath = sin(t * 1.95 - 0.31 * sin(t * 1.95))
     const flick = (phase) => Math.exp(-Math.pow(((t % 17) - phase) * 7, 2))
     body.scale.y = 1 + 0.035 * breath
-    muzzle.position.set(-0.137, 0.134 + 0.003 * breath + 0.047 * lift, 0.065 - 0.009 * lift)
-    muzzle.rotation.set(0.05 - 0.22 * lift, 0.15 - 0.44 * lift, -0.075 + 0.13 * lift)
+    muzzle.position.set(-0.137, 0.134 + 0.003 * breath + 0.047 * lift + 0.028 * notice, 0.065 - 0.009 * lift)
+    muzzle.rotation.set(
+      0.05 - 0.22 * lift - 0.18 * notice,
+      0.15 - 0.44 * lift - 0.26 * notice,
+      -0.075 + 0.13 * lift + 0.086 * notice,
+    )
     left.rotation.z = 0.27 + 0.33 * flick(5.7) + 0.12 * flick(6.02) - 0.09 * lift
     right.rotation.z = -0.27 - 0.26 * flick(12.5) - 0.18 * lift
-    tail.rotation.x = -0.053 * (1 - cos(t * 0.96)) - 0.14 * lift
+    tail.rotation.x = -0.053 * (1 - cos(t * 0.96)) - 0.14 * lift - (quiet ? 0 : 0.268 * tailCurl)
   }
   update(0)
   return { root, update }

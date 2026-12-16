@@ -38,13 +38,21 @@ export function createAmbience(room, plan, inside) {
     rain = false,
     quiet = false,
     seasonalPlanter = true,
+    actors,
   } = {}) {
     clock.value = quiet ? 0 : time
     drops.visible = !!rain
     vapour.visible = !quiet
     if (glow) {
-      glow.visible = dusk > 0.002
-      glow.material.uniforms.strength.value = dusk
+      const { strength, glints } = glow.material.uniforms
+      let visible = dusk > 0.002
+      strength.value = dusk
+      for (let i = 0; i < desks.length; i++) {
+        const glint = quiet ? 0 : (actors?.[i]?.glint ?? 0)
+        glints.value[i] = glint
+        if (glint) visible = true
+      }
+      glow.visible = visible
     }
     const keepsake = season === 'Dormant' ? 'Winter' : season
     if (blooms) blooms.visible = seasonalPlanter && (season === 'Spring' || season === 'Summer')
@@ -314,7 +322,7 @@ function steam(group, cups, clock) {
 // The soft shade bloom is part of the same draw, not another light pass.
 function deskGlow(group, desks) {
   const planes = []
-  for (const { x, z, task } of desks) {
+  for (const [seat, { x, z, task }] of desks.entries()) {
     const ground = new T.PlaneGeometry(1.68, 0.75).rotateX(-PI / 2).translate(x, 0.741, z)
     const centerX = task ? 0.378 : 0.642,
       centerZ = task ? 0.045 : 0.185
@@ -323,14 +331,18 @@ function deskGlow(group, desks) {
       1.027,
       z + (task ? 0.156 : 0.202),
     )
-    for (const plane of [ground, shade]) {
+    // A reflection travels along the monitor's upper rim. Packed with the
+    // existing desk lights, invisible except during a verified exchange.
+    const rim = new T.PlaneGeometry(0.6, 0.6).translate(x, 1.285, z + 0.184)
+    for (const plane of [ground, shade, rim]) {
       const p = plane.attributes.position,
         uv = plane.attributes.uv
       for (let i = 0; i < 4; i++) {
         if (plane === ground) uv.setXY(i, (p.getX(i) - x - centerX) / 0.55, (p.getZ(i) - z - centerZ) / 0.46)
         else uv.setXY(i, uv.getX(i) * 2 - 1, uv.getY(i) * 2 - 1)
       }
-      plane.setAttribute('shade', new T.Float32BufferAttribute(Array(4).fill(plane === shade ? 1 : 0), 1))
+      const channel = plane === ground ? 0 : plane === shade ? 1 : seat + 2
+      plane.setAttribute('shade', new T.Float32BufferAttribute(Array(4).fill(channel), 1))
       planes.push(plane)
     }
   }
@@ -340,25 +352,41 @@ function deskGlow(group, desks) {
     'Amber lamp pools',
     mergeGeometries(planes),
     new T.ShaderMaterial({
-      uniforms: { strength: { value: 0 } },
+      uniforms: { strength: { value: 0 }, glints: { value: new Float32Array(desks.length) } },
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
       vertexShader: `
       attribute float shade;
-      varying vec3 field;
+      uniform float glints[${desks.length}];
+      varying vec4 field;
       void main(){
-        vec3 anchor=position-shade*vec3(uv*.30,0.);
+        float billboard=min(1.,shade);
+        vec3 anchor=position-billboard*vec3(uv*.30,0.);
+        float progress=0.;
+        if(shade>1.5){
+          float phase=glints[int(shade)-2];
+          progress=abs(phase);
+          anchor.x+=sign(phase)*(smoothstep(0.,1.,progress)-.5)*.53;
+        }
         vec4 eye=modelViewMatrix*vec4(anchor,1.);
-        eye.xy+=shade*uv*.30;
-        field=vec3(uv,shade);
+        eye.xy+=billboard*uv*.30;
+        field=vec4(uv,shade,progress);
         gl_Position=projectionMatrix*eye;
       }`,
       fragmentShader: `
       uniform float strength;
-      varying vec3 field;
+      varying vec4 field;
       void main(){
         float d=dot(field.xy,field.xy);
+        if(field.z>1.5){
+          float fade=smoothstep(.0,.22,field.w)*(1.-smoothstep(.64,1.,field.w));
+          vec2 a=abs(field.xy);
+          float star=exp(-5.*(a.x+1.45*a.y+11.*a.x*a.y));
+          float shine=1.6*star+.38*exp(-d*5.);
+          gl_FragColor=vec4(1.,.724,.33,fade*shine*(1.-smoothstep(.6,1.,d)));
+          return;
+        }
         float alpha=exp(-d*3.9)*(1.-smoothstep(.55,1.,d));
         gl_FragColor=vec4(1.,.603,.225,strength*alpha*mix(.47,.32,field.z));
       }`,

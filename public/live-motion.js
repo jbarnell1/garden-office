@@ -1,8 +1,10 @@
 import { faceOf } from './wardrobe.js'
 import { passage, smooth } from './blocking.js'
+import { pulse } from './gesture-beats.js'
 
 const typing = new Set(['working', 'write', 'plan', 'github', 'test', 'teams'])
-const pulse = (t, a, b, c, d) => smooth(t, a, b) * (1 - smooth(t, c, d))
+const receiptDelay = 0.72,
+  gestureEnd = 2.29
 
 // Seated activity also drives standups and the static reduced-motion view.
 export function seated(position, state, now, i, speaking, quiet) {
@@ -28,13 +30,32 @@ export function seated(position, state, now, i, speaking, quiet) {
   }
 }
 
+// A burst can contain several links for one person. Play one coherent pair
+// per participant. Never splice a sender from one exchange onto another.
+function receipts(events, wall) {
+  if (!events?.length) return
+  const live = events.filter(
+    (e) => e.received <= wall && e.expires > wall && wall - e.received < (receiptDelay + gestureEnd) * 1000,
+  )
+  if (!live.length) return
+  const pairs = new Map()
+  live.sort((a, b) => b.received - a.received)
+  for (const event of live) {
+    const { from, to } = event
+    if (!from || !to || from === to || pairs.has(from) || pairs.has(to)) continue
+    pairs.set(from, event)
+    pairs.set(to, event)
+  }
+  return pairs
+}
+
 // A gesture is tied to the actual participants, even after a desk changes
 // hands. A very short task can have a recipient without a seated sender.
 function acknowledge(pose, id, event, people, seats, i, wall) {
   const sent = event.from === id
   const peer = people.findIndex((p) => p?.id === (sent ? event.to : event.from))
-  const time = (wall - event.received) / 1000 - (sent ? 0 : 0.72)
-  const gesture = pulse(time, 0, 0.54, 1.54, 2.29)
+  const time = (wall - event.received) / 1000 - (sent ? 0 : receiptDelay)
+  const gesture = pulse(time, 0, 0.54, 1.54, gestureEnd)
   if (!gesture) return
   const side = peer < 0 ? 1 : Math.sign(seats[peer][0] - seats[i][0]) || 1
   const turn = gesture * side * (peer < 0 ? 0.23 : 0.52)
@@ -42,7 +63,10 @@ function acknowledge(pose, id, event, people, seats, i, wall) {
   pose.look = turn
   pose.type *= 1 - gesture
   pose.stretch *= 1 - gesture
-  if (sent) pose.wave = gesture
+  // The raised hand is reserved for a host request. A handoff is a lower
+  // palm and a glint along the monitor rim, received a beat later.
+  if (time < 1.82) pose.glint = (sent ? side : -side) * (time / 1.82)
+  if (sent) pose.offer = gesture * side
   else pose.nod = gesture * (0.5 - 0.5 * Math.cos(5.2 * time))
 }
 
@@ -92,12 +116,13 @@ export function liveMotion() {
       }
     }
     if (!previous || changed) previous = { people, plan }
+    const pairs = receipts(connections, wall)
     for (const [i, pose] of poses.entries()) {
       const p = people[i]
       if (p?.type === 'waiting') {
         tracks.delete(i)
         // Raise a hand periodically, settling back between signals.
-        const beat = ((wall - p.at) / 1000) % 8
+        const beat = (Math.max(0, wall - (p.at ?? wall)) / 1000) % 8
         pose.wave = 1 - pulse(beat, 2.5, 3.2, 7.2, 8)
         continue
       }
@@ -109,14 +134,14 @@ export function liveMotion() {
         const time = enter ? duration - age : age
         if (age < duration) {
           if (path) Object.assign(pose, path.sample(age))
-          else pose.wave = pulse(time, 0.12, 0.55, 1.01, 1.62)
+          else pose.offer = pulse(time, 0.12, 0.55, 1.01, 1.62)
           pose.type *= 1 - smooth(time, 0, 0.39)
           pose.stretch = 0
           pose.opacity = 1 - smooth(time, duration - 0.66, duration)
           pose.departing = !enter
           if (!enter && path) {
-            pose.wave = pulse(age, 0.05, 0.47, 0.93, 1.43)
-            pose.look = pose.wave * 0.35
+            pose.offer = pulse(age, 0.05, 0.47, 0.93, 1.43)
+            pose.look = pose.offer * 0.35
             // Ease the chair back under the desk as its owner walks away.
             pose.chair[1] += 0.68 * smooth(age, duration - 1, duration)
           }
@@ -124,8 +149,8 @@ export function liveMotion() {
         }
         tracks.delete(i)
       }
-      if (!p) continue
-      const event = connections.find((e) => e.expires > wall && (e.from === p.id || e.to === p.id))
+      if (!p || p.type === 'stale' || p.type === 'end') continue
+      const event = pairs?.get(p.id)
       if (event) acknowledge(pose, p.id, event, people, plan.seats, i, wall)
     }
   }
