@@ -37,6 +37,12 @@ ipcRenderer.on('garden:companion', (_event, small) => {
   window.dispatchEvent(new Event('garden-companion-change'))
 })
 
+ipcRenderer.on('garden:cadence', (_event, mode) => {
+  if (!document.documentElement || !['normal', 'reserve', 'pause'].includes(mode)) return
+  document.documentElement.dataset.cadence = mode
+  window.dispatchEvent(new Event('garden-cadence'))
+})
+
 ipcRenderer.on('garden:request', (_event, { id, personId }) => {
   window.dispatchEvent(new CustomEvent('garden-request', { detail: { id, personId } }))
 })

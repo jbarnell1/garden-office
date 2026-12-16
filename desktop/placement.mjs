@@ -30,6 +30,57 @@ export function fitWindow(saved, area, companion = false) {
   return { x: clamp(x, area.x, area.x + dx), y: clamp(y, area.y, area.y + dy), width, height }
 }
 
+// DOM visibility handles tab switches and hidden windows. A desktop window
+// can also be entirely beyond a display edge or behind a locked screen.
+// Only the drawing hint crosses IPC. Keep monitor geometry in this process.
+export function watchDisplay(win, screen, power) {
+  let battery = power.isOnBatteryPower()
+  let limited = false
+  let sleeping = false
+  let locked = false
+  let previous
+  const releases = []
+  function refresh() {
+    if (win.isDestroyed() || win.webContents.isDestroyed()) return
+    const { x, y, width, height } = win.getBounds()
+    const displays = screen.getAllDisplays()
+    const outside =
+      displays.length > 0 &&
+      !displays.some(
+        ({ bounds: b }) => x < b.x + b.width && y < b.y + b.height && x + width > b.x && y + height > b.y,
+      )
+    const pause = sleeping || locked || outside || win.isMinimized()
+    const mode = pause ? 'pause' : battery || limited ? 'reserve' : 'normal'
+    if (previous === mode) return
+    previous = mode
+    win.webContents.send('garden:cadence', mode)
+  }
+  function watch(source, events, update) {
+    const handler = (event) => {
+      update?.(event)
+      refresh()
+    }
+    for (const name of events) {
+      source.on(name, handler)
+      releases.push(() => source.off(name, handler))
+    }
+  }
+  watch(win, ['move', 'resize', 'minimize', 'restore'])
+  watch(screen, ['display-added', 'display-removed', 'display-metrics-changed'])
+  watch(power, ['on-ac', 'on-battery'], () => (battery = power.isOnBatteryPower()))
+  watch(power, ['speed-limit-change'], ({ limit }) => (limited = limit < 100))
+  watch(power, ['lock-screen'], () => (locked = true))
+  watch(power, ['unlock-screen'], () => (locked = false))
+  watch(power, ['suspend'], () => (sleeping = true))
+  watch(power, ['resume'], () => (sleeping = false))
+  win.once('closed', () => releases.forEach((release) => release()))
+  return () => {
+    // New pages have their own preload and need the current state, even if unchanged.
+    previous = undefined
+    refresh()
+  }
+}
+
 export function placement(screen, directory) {
   const file = join(directory, 'garden-windows.json')
   let office, companion

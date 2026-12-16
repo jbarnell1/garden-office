@@ -32,6 +32,8 @@ This shrinks the same window, preserving the camera, scene and local feed. Choos
 
 Press the same shortcut to return to your prior view, including [Quiet view](GUIDE.md#quiet-view). **Back to office**, **Esc**, **Z** or a desk visit brings back the full controls. **Z** on its own in a regular office keeps the current window size. Classic uses the regular window.
 
+Camera moves and illustrated trips can draw up to 60 frames per second. A settled live office targets 30, a compact or unfocused one 20, and a desktop on battery or under a CPU limit 15. Hidden, minimized and off-screen scenes pause drawing. A still view repaints when something changes. Activity checks run independently, so a waiting desk can still reach the sprout.
+
 ## See a request from another app
 
 Open **Local sessions** in a project you selected. The sprout in the Mac menu bar or system tray follows that project's active requests. The Mac menu bar shows a count. Windows shows an amber dot and a count on hover. Click the sprout on Windows to show Garden Office, or right-click for the menu. Tray availability on Linux varies by desktop.
@@ -112,6 +114,8 @@ The main entry is an ES module. The [sandboxed preload](https://www.electronjs.o
 ## Verify
 
 Run `npm run desktop:check` on a computer with a graphical desktop and WebGL 2. The check opens two hidden windows using temporary projects, verifies the sandbox and hook preview, visits a simulated request from companion mode, restores window bounds, cancels a folder selection, changes offices and checks Classic isolation and shutdown. It runs without an account, real projects, installed hooks, OS notifications or a visible tray icon.
+
+After `npm run desktop:setup`, run `node scripts/check-frames.mjs` for an optional offscreen Electron benchmark with 52 synthetic desks across 13 floors. It counts drawn frames, animation callbacks, JavaScript time and activity polls while exercising focus, compact sizing, simulated power changes, reduced motion and WebGL recovery where supported. The measurements cover this renderer on your machine. They cannot predict battery life.
 
 Run `node --test desktop/policy.test.mjs desktop/attention.test.mjs desktop/companion.test.mjs test/companion.test.mjs test/codex.test.mjs test/projects.test.mjs test/reader-menu.test.mjs` to check launch paths, origin restrictions, notification routes, stale clicks, native confirmation, chat selection and window preferences without a GUI.
 

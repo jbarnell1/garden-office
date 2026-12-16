@@ -86,7 +86,7 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
         busy = false
       let checked = new Map(),
         lastCheck
-      const state = (view = { root, model, anchor, tab, pins, time: 0, last: -Infinity })
+      const state = (view = { root, model, anchor, tab, pins, time: 0 })
       function describe(index) {
         chosen = index
         const row = rows[index]
@@ -185,15 +185,13 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
       opening = false
     }
   }
-  function draw(wall, dirty) {
+  function draw(dt, dirty) {
     if (!view) return false
     if (!modal.open || !view.root.isConnected) {
       stop()
       return false
     }
-    if (!dirty && (!motion() || wall - view.last < 1000 / 24)) return true
-    if (motion() && Number.isFinite(view.last)) view.time += Math.min(0.1, (wall - view.last) / 1000)
-    view.last = wall
+    if (motion()) view.time += dt
     const spots = view.model.render(view.time)
     if (spots !== view.spots || dirty)
       for (const [i, spot] of spots.entries()) {

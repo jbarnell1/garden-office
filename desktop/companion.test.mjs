@@ -5,12 +5,72 @@ import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { companionController } from './companion.mjs'
-import { placement, fitWindow } from './placement.mjs'
+import { placement, fitWindow, watchDisplay } from './placement.mjs'
 
 const primary = { x: 0, y: 30, width: 1440, height: 870 }
 const left = { x: -1080, y: -220, width: 1080, height: 1800 }
 const initial = { x: 24, y: 40, width: 820, height: 560 }
 const desk = { id: 'a'.repeat(24), personId: 'b'.repeat(24) }
+
+test('native drawing hints respect display edges, sleep, battery changes and window disposal', () => {
+  const sent = []
+  let bounds = initial,
+    battery = false,
+    minimized = false
+  const win = Object.assign(new EventEmitter(), {
+    getBounds: () => bounds,
+    isDestroyed: () => false,
+    isMinimized: () => minimized,
+    webContents: {
+      isDestroyed: () => false,
+      send(channel, mode) {
+        assert.equal(channel, 'garden:cadence')
+        sent.push(mode)
+      },
+    },
+  })
+  const displays = Object.assign(new EventEmitter(), {
+    getAllDisplays: () => [{ bounds: primary }, { bounds: left }],
+  })
+  const power = Object.assign(new EventEmitter(), { isOnBatteryPower: () => battery })
+  const ready = watchDisplay(win, displays, power)
+  ready()
+  bounds = { ...initial, x: -1080 }
+  win.emit('move')
+  battery = true
+  power.emit('on-battery')
+  power.emit('lock-screen')
+  power.emit('suspend')
+  power.emit('unlock-screen')
+  power.emit('resume')
+  bounds = { ...initial, x: 1440 }
+  win.emit('move')
+  battery = false
+  power.emit('on-ac')
+  minimized = true
+  bounds = initial
+  win.emit('move')
+  minimized = false
+  win.emit('restore')
+  power.emit('speed-limit-change', { limit: 75 })
+  ready()
+  power.emit('speed-limit-change', { limit: 100 })
+  assert.deepEqual(sent, [
+    'normal',
+    'reserve',
+    'pause',
+    'reserve',
+    'pause',
+    'normal',
+    'reserve',
+    'reserve',
+    'normal',
+  ])
+  win.emit('closed')
+  assert.deepEqual(power.eventNames(), [])
+  assert.deepEqual(displays.eventNames(), [])
+  assert.deepEqual(win.eventNames(), [])
+})
 
 function fixture(t) {
   const directory = mkdtempSync(join(tmpdir(), 'garden-views-'))

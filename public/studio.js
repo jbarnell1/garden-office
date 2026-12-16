@@ -1,4 +1,5 @@
 import { soundProfile, windowSounds } from './window-sounds.js'
+import { frameRate, watchCanvas } from './frame-clock.js'
 import { nameTags } from './nametags.js'
 import { displayControls, syncDisplayControls } from './display-controls.js'
 import { displayPrefs, localDay, motionEnabled } from './display.js'
@@ -107,10 +108,9 @@ let engine,
   t = 0,
   elapsed = 0,
   person = -1,
-  last = 0,
-  dirty = true
-let director = false,
-  settle = 0
+  director = false
+// Setup may select a view before the scene and its first frame are ready.
+let invalidate = () => {}
 let local = false,
   disconnected = false,
   sessions = [],
@@ -147,15 +147,11 @@ let peek,
 function usageFor(p) {
   return codexThread(desktop, p) ? desktop.usage : metrics[p.id]
 }
-const tags = nameTags($('#labels'), () => {
-  dirty = true
-})
+const tags = nameTags($('#labels'), () => invalidate())
 const directory = createDirectory({
   panel: $('#directory'),
   windows: $('#windows'),
-  change: () => {
-    dirty = true
-  },
+  change: () => invalidate(),
   visit: (id) => visitDesk(id, true),
 })
 let windowLight, beforeFind, visitOrigin, campus, practice
@@ -193,7 +189,7 @@ function quietView(on, focus = true) {
   if (quiet) peek.close()
   quietBar()
   if (focus) (quiet ? canvas : $('#quiet')).focus({ preventScroll: true })
-  dirty = true
+  invalidate()
 }
 let overview = false,
   selectedId = null,
@@ -254,7 +250,7 @@ function enter(id, instant = false) {
   if (!dest) return
   if (overview && options.motion && !instant) {
     flight = { id, progress: 0 }
-    dirty = true
+    invalidate()
     return
   }
   if (overview || level !== dest.level) {
@@ -404,10 +400,7 @@ function drawBuilding(dt) {
     disconnected: local && disconnected,
   })
   if (!result) return
-  if (quiet) {
-    dirty = false
-    return
-  }
+  if (quiet) return
   const buttons = $('#windows').children
   result.labels.forEach(({ left, top, wide }, i) => {
     const tag = buttons[i]
@@ -425,7 +418,6 @@ function drawBuilding(dt) {
     tag.style.transform = `translate(${left}px,${top}px) translate(-50%,-50%)`
   })
   label('#percent', Math.round(result.zoom * 100) + '%')
-  dirty = false
 }
 async function returnHost(session = locate(selectedId)?.p.history?.at(-1)?.session) {
   const id = selectedId
@@ -609,13 +601,13 @@ function changeStory(id, run = options.motion, first = 0, second = 1, docked = f
   if (!docked) camera(-1)
   else if (person >= 0) camera(first)
   direct(following && !isFeed())
-  dirty = true
+  invalidate()
   updatePanel()
 }
 function direct(enabled) {
   director = enabled
   $('button[data-act=director]').setAttribute('aria-pressed', String(enabled))
-  dirty = true
+  invalidate()
 }
 function camera(who) {
   direct(false)
@@ -623,7 +615,7 @@ function camera(who) {
   if (who < 0) engine.reset()
   else engine.followActor(who)
   $$('[data-person]').forEach((b) => b.classList.toggle('on', +b.dataset.person === who))
-  dirty = true
+  invalidate()
 }
 function season() {
   return options.season === 'Auto' ? currentSeason(new Date().getMonth()) : options.season
@@ -656,7 +648,7 @@ function environment() {
         : { Winter: '#dce8ec', Summer: '#f7e9c5', Spring: '#f4dedc', Autumn: '#f8dbc7' }[s],
   )
   main.style.setProperty('--sky', time >= 1000 || time < 450 ? '#f4efee' : '#faf7f1')
-  dirty = true
+  invalidate()
 }
 
 // Keep the last roster through a lost connection, but drop live poses and cues.
@@ -778,7 +770,7 @@ function updatePanel() {
   if (project.simulation) for (const el of document.querySelectorAll('[data-act=connect]')) el.hidden = true
   peek?.refresh()
   controls()
-  dirty = true
+  invalidate()
 }
 function controls() {
   const play = $('#play')
@@ -1237,31 +1229,17 @@ function tour(highlights = false) {
   }
   advance()
 }
-function draw(wall) {
-  requestAnimationFrame(draw)
-  if (document.hidden) {
-    last = 0
-    return
-  }
-  if (campus?.draw(wall, dirty)) {
-    dirty = false
-    last = 0
-    return
-  }
-  // A settled garden can sit open for hours. Keep full cadence during
-  // navigation and ease back to about 30 fps for unattended animation.
-  const hz = quiet && wall > settle && !flight ? 31 : 61
-  if (wall - last < 1000 / hz && !dirty) return
-  const dt = last ? Math.min(0.08, (wall - last) / 1000) : 0
-  last = wall
+function draw(dt, dirty, reserve) {
+  const focused = document.hasFocus()
+  if (campus.draw(dt, dirty)) return frameRate({ focused, reserve, campus: true, animated: options.motion })
   if (standup && !standup.paused && !modal.open && options.motion && (standup.delay -= dt) <= 0) advance()
   const feed = isFeed()
-  if (dirty) settle = wall + 1200
+  const ambient = !modal.open && options.motion && !standup?.paused
   if (overview) {
-    if (dirty || flight || (!modal.open && options.motion)) drawBuilding(dt)
-    return
+    if (dirty || flight || ambient) drawBuilding(dt)
+    return frameRate({ focused, reserve, quiet, moving: flight, animated: ambient })
   }
-  if (wall > settle && (modal.open || !(feed ? options.motion : playing)) && !dirty) return
+  if (modal.open && !dirty) return 0
   const active = playing && !feed && !modal.open
   let { duration } = engine.sequence
   if (active) {
@@ -1283,7 +1261,7 @@ function draw(wall) {
       }
     }
   }
-  if (options.motion && (active || (feed && !modal.open))) elapsed += dt * (feed ? 1 : speed)
+  if (options.motion && (active || (feed && ambient))) elapsed += dt * (feed ? 1 : speed)
   const result = engine.render({
     t,
     dt,
@@ -1304,14 +1282,17 @@ function draw(wall) {
     air: atmosphere(),
     instant: !options.motion,
     quiet: !options.motion,
+    labels: !quiet,
     director,
   })
+  const moving =
+    result.cameraMoving ||
+    (!feed && playing) ||
+    (ambient && (standup || result.actors.some((p) => p.walk > 0 || p.departing)))
+  const hz = frameRate({ focused, reserve, quiet, moving: !modal.open && moving, animated: feed && ambient })
   // Leave hidden name tags, playback and desk text alone. Exiting quiet
   // view schedules a fresh frame, also when ambient motion is off.
-  if (quiet) {
-    dirty = false
-    return
-  }
+  if (quiet) return hz
   tags.draw(result.labels)
   result.labels.forEach((_, i) => {
     if (!pair[i]) return
@@ -1352,7 +1333,7 @@ function draw(wall) {
     label('#timer', fmt(t) + ' / ' + fmt(duration))
   }
   label('#percent', Math.round(result.zoom * 100) + '%')
-  dirty = false
+  return hz
 }
 
 function sheet(title, body) {
@@ -1506,7 +1487,7 @@ function refreshClimate() {
         views.set(current, texture)
         if (air.region === current) {
           air.painting = texture
-          dirty = true
+          invalidate()
         }
       })
       .catch(() => {
@@ -1604,7 +1585,7 @@ function applyMotion() {
     if (liveReplay) resume()
     direct(false)
   }
-  dirty = true
+  invalidate()
   updatePanel()
   if ($('#motion')) $('#motion').checked = options.motion
   syncDisplayControls(reducedMotion.matches)
@@ -2018,7 +1999,7 @@ function highlightWindows(input) {
     button.classList.toggle('lit', button.dataset.peer === windowLight?.id)
     button.classList.toggle('linked', !!windowLight?.peers.has(button.dataset.peer))
   }
-  dirty = true
+  invalidate()
 }
 function visitDesk(id, keyboard) {
   enter(id)
@@ -2119,7 +2100,7 @@ function bind() {
     if ((options.requests || options.stops) && !project.simulation) chimes.unlock()
     const button = e.target.closest('button')
     if (!button) return
-    dirty = true
+    invalidate()
     // The attention button can change its action while a visit redraws the panel.
     const data = { ...button.dataset }
     if (data.command) {
@@ -2226,14 +2207,14 @@ function bind() {
     }
   })
   modal.addEventListener('close', () => {
-    dirty = true
+    invalidate()
     pump()
   })
   $('#timeline').oninput = (e) => {
     t = (e.target.valueAsNumber * engine.sequence.duration) / 1000
     playing = false
     controls()
-    dirty = true
+    invalidate()
   }
   const pointers = new Map()
   let moved = false
@@ -2254,7 +2235,7 @@ function bind() {
       zoom(Math.max(1, dist(q, other)) / Math.max(1, dist(p, other)))
     } else (e.shiftKey ? controller().pan : controller().orbit)(q[0] - p[0], q[1] - p[1])
     pointers.set(e.pointerId, q)
-    dirty = true
+    invalidate()
   }
   canvas.onpointercancel = (e) => pointers.delete(e.pointerId)
   canvas.onpointerup = (e) => {
@@ -2278,7 +2259,7 @@ function bind() {
       e.preventDefault()
       direct(false)
       zoom(Math.exp(-e.deltaY * 0.0014))
-      dirty = true
+      invalidate()
     },
     { passive: false },
   )
@@ -2314,9 +2295,8 @@ function bind() {
     else return
     direct(false)
     e.preventDefault()
-    dirty = true
+    invalidate()
   })
-  new ResizeObserver(() => (dirty = true)).observe(canvas)
   if (!project.simulation)
     watchAbsence(
       storeKey + ':away',
@@ -2380,9 +2360,7 @@ async function start() {
     canvas,
     engine,
     beforeSwitch,
-    refresh: () => {
-      dirty = true
-    },
+    refresh: () => invalidate(),
     motion: () => options.motion,
     live: () =>
       local &&
@@ -2399,7 +2377,7 @@ async function start() {
   environment()
   bind()
   companion.bind(window, document.documentElement)
-  draw(performance.now())
+  invalidate = watchCanvas(canvas, draw)
   $('#loading').hidden = true
   if (project.hosted && location.hash === '#campus') campus.open()
   poll()

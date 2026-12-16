@@ -259,7 +259,8 @@ export function createStudio(canvas) {
   renderer.autoClear = false
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.09
-  renderer.setPixelRatio(Math.min(Math.max(1.28, devicePixelRatio), 2))
+  const pixelRatio = () => Math.min(Math.max(1.28, devicePixelRatio), 2)
+  renderer.setPixelRatio(pixelRatio())
   const shadowBand = { value: new T.Vector2() }
   // Three computes vViewPosition before shading. Recover each surface
   // position to sweep a soft cloud boundary over the solid room geometry.
@@ -414,8 +415,7 @@ export function createStudio(canvas) {
     if (plan.garden) shade(roomGroup, ...plan.bed, 2.28, 2.3, 0.63)
     shade(roomGroup, ...plan.cafe, 1.37, 3.5, 0.36)
     shade(roomGroup, ...plan.table, 1.45, 1.55, 0.47)
-    for (const [x, z] of cornerPots(plan.width, plan.depth))
-      shade(roomGroup, x, z, 1.2, 1.26, 0.53)
+    for (const [x, z] of cornerPots(plan.width, plan.depth)) shade(roomGroup, x, z, 1.2, 1.26, 0.53)
     catchCloud(roomGroup)
     const built = shell({ room: roomGroup, canopy, partition, nook, ambience }, plan, region)
     rooms.set(key, built)
@@ -562,6 +562,8 @@ export function createStudio(canvas) {
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas
     if (!w || !h) return
+    const ratio = pixelRatio()
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
     if (width !== w || height !== h) {
       renderer.setSize(w, h, false)
       width = w
@@ -586,8 +588,13 @@ export function createStudio(canvas) {
     // Sweep clear of the desk in front of the window seat, then ease back
     // to the user's original angle as the reader leaves.
     const reading = framing?.reading ?? 0
-    az = mix(az, mix(desiredAz, 0.88, reading), f)
-    el = mix(el, mix(desiredEl, 0.76, reading), f)
+    // Land on the exact target once the remaining movement is subpixel.
+    // A still view can then stop scheduling frames, even on slow displays.
+    const approach = (from, to) => (Math.abs(from - to) < 0.0001 || f === 1 ? to : mix(from, to, f))
+    const goalAz = mix(desiredAz, 0.88, reading)
+    const goalEl = mix(desiredEl, 0.76, reading)
+    az = approach(az, goalAz)
+    el = approach(el, goalEl)
     const v = Math.sin(az),
       u = Math.cos(az),
       sn = Math.sin(el),
@@ -607,16 +614,19 @@ export function createStudio(canvas) {
     )
     const span = lens.distance * lens.tangent
     const close = span / Math.max(1.36, 1.6 / lens.aspect)
-    zoom = mix(zoom, reading ? close ** reading : (framing?.zoom ?? desiredZoom), f)
+    const goalZoom = reading ? close ** reading : (framing?.zoom ?? desiredZoom)
+    zoom = approach(zoom, goalZoom)
     const half = span / zoom
     if (framing) offset.copy(framing.at)
     else if (focus) offset.set(focus.position[0], 1.05 - 0.16 * focus.sit, focus.position[1])
     else offset.set(extension / 2, centre, 0)
     offset.addScaledVector(new T.Vector3(u, 0, -v), aim[0] * half)
     offset.addScaledVector(new T.Vector3(-v * sn, cs, -u * sn), aim[1] * half)
-    target.lerp(offset, f)
+    if (f === 1 || target.distanceToSquared(offset) < 1e-7) target.copy(offset)
+    else target.lerp(offset, f)
     aimLens(camera, lens, target, zoom)
     first = false
+    return az !== goalAz || el !== goalEl || zoom !== goalZoom || !target.equals(offset)
   }
   function render({
     t,
@@ -638,6 +648,7 @@ export function createStudio(canvas) {
     destination,
     instant = false,
     quiet = false,
+    labels: projectLabels = true,
     director = false,
   }) {
     hillside = setting === 'hillside'
@@ -734,7 +745,7 @@ export function createStudio(canvas) {
         framing.zoom = mix(framing.zoom, Math.min(2.54, canvas.clientWidth / 325 + 1), factor)
       }
     }
-    adjustCamera(dt, frame.actors, instant, framing, progress)
+    const cameraMoving = adjustCamera(dt, frame.actors, instant, framing, progress)
     if (trip) {
       // Keep the car higher in frame after ascending, through the visit.
       const offset = plan.guest !== undefined ? -trip * (1 - progress) : trip * progress
@@ -815,6 +826,7 @@ export function createStudio(canvas) {
       floorRoot.add(actors[rider].root, footShade[rider])
       floorRoot.visible = true
     }
+    if (!projectLabels) return { ...frame, zoom, cameraMoving }
     const labels = frame.actors.map((p, i) => {
       const v = new T.Vector3(
         p.position[0],
@@ -843,7 +855,7 @@ export function createStudio(canvas) {
         top: ((1 - v.y) * height) / 2,
       }
     })
-    return { ...frame, labels, zoom }
+    return { ...frame, labels, zoom, cameraMoving }
   }
   function followActor(i) {
     aim = [0, 0]

@@ -1,4 +1,15 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, screen, session, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeTheme,
+  powerMonitor,
+  screen,
+  session,
+  shell,
+} from 'electron'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -7,7 +18,7 @@ import { startServer } from '../server.mjs'
 import { projectShelf, identifyFolder } from './projects.mjs'
 import { readOfficeCounts } from './campus.mjs'
 import { readerMenu } from './reader.mjs'
-import { placement, minimum } from './placement.mjs'
+import { placement, minimum, watchDisplay } from './placement.mjs'
 import { companionController } from './companion.mjs'
 import { sprout } from './sprout.mjs'
 import { chooseNode, finderEnvironment, loginItem, windowsEnvironment } from './finder.mjs'
@@ -213,10 +224,12 @@ async function openProject(options, folder) {
     })
     page.on('will-redirect', (event) => event.preventDefault())
     page.on('will-attach-webview', (event) => event.preventDefault())
+    const refreshDisplay = watchDisplay(win, screen, powerMonitor)
     function ready() {
       const studio = [server.url, server.url + 'studio.html'].includes(page.getURL())
       companion.attach(win, studio, !!folder)
       page.send('garden:ready')
+      refreshDisplay()
       applyGlass()
     }
     page.on('did-start-navigation', (details) => {
