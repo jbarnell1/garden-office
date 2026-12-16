@@ -1070,25 +1070,99 @@ summary {
     display: none;
   }
 }
-.label.message {
-  font-weight: 600;
-  background: #fdf3dc;
-  border-color: #efdbb5;
-  color: #6c4a30;
-  max-width: 210px;
+/* Identity stays on the first line while a handoff passes underneath. */
+#labels .label {
+  overflow: visible;
+  width: max-content;
 }
-.label.message:before {
-  background: #d88d48;
-  animation: breathe 1.1s ease-in-out infinite alternate;
+#labels .label > span,
+#labels .label > small {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-@keyframes breathe {
-  to {
-    opacity: 0.35;
+#labels .label::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  pointer-events: none;
+  height: var(--stem, 0px);
+  width: 1.5px;
+  border-radius: 1px;
+  background: #fffcf0cc;
+  box-shadow: 0 1px 2px #493c3538;
+  transform-origin: top;
+  transform: rotate(var(--angle, 0rad));
+}
+#labels .label > small:empty {
+  display: none;
+}
+#labels .label.ask:not(:hover, :focus-visible, .on, .speaking) {
+  background: #fff1d4;
+  color: #7e420c;
+  border-color: #f5d5a4;
+}
+#labels .label.message {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  border-radius: 14px;
+  row-gap: 1px;
+  column-gap: 6px;
+  max-width: min(182px, 42vw);
+  padding: 5px 11px;
+  line-height: 1.24;
+  text-align: left;
+  box-shadow: 0 3px 13px #38245024;
+}
+#labels .label.message:not(:hover, .on) {
+  background: linear-gradient(#fffefa, #f6f2fff7);
+  border-color: #fffefad9;
+  color: #41394e;
+}
+#labels .label.message:before {
+  display: block;
+  background: #9881b3;
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+}
+#labels .message > span {
+  font-weight: 700;
+}
+#labels .message > small {
+  color: inherit;
+  grid-column: 1/-1;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+#labels .message:not(:hover, .on) > small {
+  color: #665576;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #labels .message:not(.quiet-speaker) > small {
+    animation: receipt 210ms ease-out;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .label.message:before {
-    animation: none;
+@keyframes receipt {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+@media (max-width: 800px) {
+  #labels .label.message {
+    padding: 4px 8px;
+    border-radius: 11px;
+    column-gap: 4px;
+  }
+  #labels .message > small {
+    font-size: 10px;
+  }
+  #labels .label.message:before {
+    width: 5px;
+    height: 5px;
   }
 }
 @media (min-width: 801px) {

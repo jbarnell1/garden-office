@@ -1,3 +1,4 @@
+import { nameTags } from './nametags.js'
 import { displayControls, syncDisplayControls } from './display-controls.js'
 import { displayPrefs, localDay, motionEnabled } from './display.js'
 import { outfitPicker, bindOutfit } from './outfit-picker.js'
@@ -134,6 +135,9 @@ let peek,
 function usageFor(p) {
   return codexThread(desktop, p) ? desktop.usage : metrics[p.id]
 }
+const tags = nameTags($('#labels'), () => {
+  dirty = true
+})
 const directory = createDirectory({
   panel: $('#directory'),
   windows: $('#windows'),
@@ -589,12 +593,7 @@ function updatePanel() {
         `<button class="clip ${kind === key ? 'on' : ''}" data-clip="${key}" aria-pressed="${kind === key}"><span>${icon(symbol, 19)}</span><div><b>${name}</b><small>${desc}</small></div>${icon(key === kind ? 'circle-dot' : 'chevron-right', 16)}</button>`,
     )
     .join('')
-  $('#labels').innerHTML = pair
-    .map(
-      (p, i) =>
-        `<button class="label ${p?.id === selectedId ? 'on' : ''} ${observedType(p) === 'waiting' ? 'ask' : ''}" data-person="${i}" ${!p || !options.tags ? 'hidden' : ''}>${esc(p?.name ?? '')}</button>`,
-    )
-    .join('')
+  tags.sync(pair, selectedId, options.tags)
   $('#people').innerHTML = pair
     .map((p, i) => {
       if (!p) return ''
@@ -693,34 +692,7 @@ function rememberEvent(scene, building = office) {
 const labelAt = (p) =>
   p?.name + (local && pair.filter((q) => q?.name === p?.name).length > 1 ? ' · ' + p.desk : '')
 function bubbles() {
-  const now = Date.now()
-  for (const [i, tag] of Array.from($$('#labels .label')).entries()) {
-    const p = pair[i]
-    if (!p) continue
-    const event = connections.find((e) => e.expires > now && (e.from === p.id || e.to === p.id))
-    const show = !disconnected && event && p.type !== 'waiting' && !standup
-    tag.classList.toggle('speaking', standup?.speaker === i)
-    tag.classList.toggle('quiet-speaker', !options.motion)
-    tag.classList.toggle('message', !!show)
-    let value = labelAt(p)
-    if (show) {
-      const sent = event.from === p.id,
-        other = sent ? event.b : event.a
-      const verb = {
-        deliver: 'Handoff',
-        brief: 'Briefing',
-        review: 'Review',
-        visit: event.source.includes('reply') ? 'Reply' : 'Request',
-      }[event.kind]
-      value = event.finishedBetweenPolls
-        ? event.finishedBetweenPolls + ' finished'
-        : verb + (sent ? ' → ' : ' ← ') + other.name + (event.across ? ' · F' + (other.level + 1) : '')
-    }
-    if (tag.textContent !== value) {
-      tag.textContent = value
-      dirty = true
-    }
-  }
+  tags.update(pair, { name: labelAt, connections, standup, disconnected, motion: options.motion })
 }
 function replayLink(connection) {
   const home = level
@@ -1178,21 +1150,9 @@ function draw(wall) {
     quiet: !options.motion,
     director,
   })
-  const tags = $$('#labels .label')
-  const placed = []
-  result.labels.forEach(({ left, top, opacity }, i) => {
-    const tag = tags[i]
+  tags.draw(result.labels)
+  result.labels.forEach((_, i) => {
     if (!pair[i]) return
-    while (
-      placed.some(
-        ([x, y]) => Math.abs(x - left) < (canvas.clientWidth < 530 ? 50 : 82) && Math.abs(y - top) < 25,
-      )
-    )
-      top -= 26
-    if (opacity > 0.15) placed.push([left, top])
-    tag.style.opacity = String(opacity)
-    tag.style.pointerEvents = opacity < 0.2 ? 'none' : ''
-    tag.style.transform = `translate(${left.toFixed(1)}px,${top.toFixed(1)}px) translate(-50%,-100%)`
     if (!$('#state' + i)) return
     const actor = result.actors[i]
     const state = local
@@ -1810,7 +1770,9 @@ function handleAction(id) {
 }
 function pickTag(i) {
   const tag = $('#labels').children[i]
-  return tag && !tag.hidden ? tag : $('#people [data-person="' + i + '"]')
+  return tag && !tag.hidden && tag.style.visibility !== 'hidden'
+    ? tag
+    : $('#people [data-person="' + i + '"]')
 }
 function buildingTag(hit) {
   const p = hit && floor(hit.level).people[hit.index]

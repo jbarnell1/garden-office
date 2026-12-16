@@ -243,6 +243,13 @@ async function check(browser, url, touch) {
       await press('#simulation [data-act=step]')
       await wait('#simulation[data-step="' + step + '"]')
       if (step === 1 || step === 2) {
+        if (step === 1) {
+          const tag = '#labels .label.message[data-person="0"]'
+          await wait(tag)
+          assert.equal(await read(tag + ' span'), 'Ivy')
+          assert.equal(await read(tag + ' small'), 'Helper · Elias')
+          await fit(tag)
+        }
         const lead = '#people [data-person="0"]'
         if (touch) await press(lead)
         else await page.hover(lead)

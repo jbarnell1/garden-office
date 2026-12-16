@@ -1,0 +1,194 @@
+// A brief receipt stays with its observed participant. It never replaces
+// the worker's name or a request that needs the user's attention.
+export function receipt(id, connections, now) {
+  const e = connections.find((row) => row.expires > now && (row.from === id || row.to === id))
+  if (!e) return ''
+  if (e.finishedBetweenPolls) return e.to === id ? e.finishedBetweenPolls + ' finished' : ''
+  const sent = e.from === id
+  const peer = sent ? e.b : e.a
+  if (!peer) return ''
+  const place = peer.name + (e.across ? ' · F' + (peer.level + 1) : '')
+  if (e.source === 'Subagent started') return (sent ? 'Helper · ' : 'Parent · ') + place
+  if (e.source === 'Subagent finished') return sent ? 'Finished → ' + place : peer.name + ' finished'
+  const verb = {
+    deliver: 'Handoff',
+    brief: 'Briefing',
+    review: 'Review',
+    visit: e.source?.includes('reply') ? 'Reply' : 'Request',
+  }[e.kind]
+  return verb ? verb + (sent ? ' → ' : ' ← ') + place : ''
+}
+
+const margin = 6
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi))
+const overlaps = (a, b) =>
+  a.x < b.x + b.w + margin && b.x < a.x + a.w + margin && a.y < b.y + b.h + margin && b.y < a.y + a.h + margin
+
+// Fit at most six actual button rectangles between the camera controls.
+// Try the natural anchor first. If people converge, try the nearest side
+// or a higher row, keeping a small clear area around the other faces.
+export function placeTags(rows, { width, top, bottom }) {
+  const positions = new Map()
+  const visible = rows.filter(
+    (r) =>
+      r.opacity >= 0.16 &&
+      r.left >= 0 &&
+      r.left <= width &&
+      r.top >= 0 &&
+      r.top < bottom &&
+      r.w > 0 &&
+      r.h > 0 &&
+      r.w <= width - margin * 2,
+  )
+  const faces = visible.map((r) => ({ x: r.left - 12, y: r.top + margin, w: 24, h: 28 }))
+  const placed = []
+  for (const row of visible.sort((a, b) => b.priority - a.priority || a.index - b.index)) {
+    const { w, h, left } = row
+    const anchor = left - w / 2
+    const base = row.top - h
+    if (row.top < top + h - 8 || h > bottom - top) continue
+    const natural = { x: clamp(anchor, margin, width - margin - w), y: Math.max(top, base), w, h }
+    const blockers = [...placed, ...faces]
+    let best,
+      cost = Infinity
+    function consider(x, y) {
+      if (y < top || y > natural.y || x < margin || x + w > width - margin) return
+      const candidate = { x, y, w, h }
+      if (placed.some((r) => overlaps(candidate, r))) return
+      const penalty =
+        (x - anchor) ** 2 * 1.35 +
+        (y - base) ** 2 +
+        (faces.some((face) => overlaps(candidate, face)) ? 2600 : 0)
+      if (penalty < cost) {
+        best = candidate
+        cost = penalty
+      }
+    }
+    consider(natural.x, natural.y)
+    if (!best || cost >= 2600) {
+      for (const box of blockers) {
+        if (!overlaps(natural, box)) continue
+        consider(box.x - w - margin, natural.y)
+        consider(box.x + box.w + margin, natural.y)
+      }
+      for (const box of placed) consider(natural.x, box.y - h - margin)
+      // If two faces line up with a caption, lift it above both.
+      for (const face of faces) if (face.y < base + h) consider(natural.x, face.y - h - margin)
+    }
+    if (!best) continue
+    positions.set(row.index, best)
+    placed.push(best)
+  }
+  return positions
+}
+
+export function nameTags(root, redraw) {
+  const stage = root.parentElement
+  const top = stage.parentElement.querySelector('.top')
+  const bottom = stage.parentElement.querySelector('.under')
+  const sizes = new WeakMap()
+  let bounds
+  const observer = new ResizeObserver(() => {
+    bounds = null
+    redraw()
+  })
+  for (const el of [stage, top, bottom]) observer.observe(el)
+  // Font loading and viewport changes can resize a name after first paint.
+  const resized = new ResizeObserver((entries) => {
+    for (const { target } of entries) sizes.delete(target)
+    redraw()
+  })
+
+  function sync(people, selected, enabled) {
+    while (root.children.length > people.length) {
+      resized.unobserve(root.lastChild)
+      root.lastChild.remove()
+    }
+    people.forEach((p, i) => {
+      let button = root.children[i]
+      if (!button || button.dataset.worker !== p?.id) {
+        const next = document.createElement('button')
+        next.className = 'label'
+        next.dataset.person = i
+        if (p) next.dataset.worker = p.id
+        next.innerHTML = '<span></span><small></small>'
+        if (button) {
+          resized.unobserve(button)
+          button.replaceWith(next)
+        } else root.append(next)
+        button = next
+        resized.observe(button)
+      }
+      button.hidden = !p || !enabled
+      button.classList.toggle('on', !!p && p.id === selected)
+      sizes.delete(button)
+    })
+  }
+
+  function update(people, { name, connections, standup, disconnected, motion, now = Date.now() }) {
+    for (const [i, p] of people.entries()) {
+      const button = root.children[i]
+      if (!p || !button || button.hidden) continue
+      const ask = !disconnected && p.type === 'waiting'
+      const note = ask || disconnected || standup ? '' : receipt(p.id, connections, now)
+      const title = name(p)
+      const speaking = standup?.speaker === i
+      if (
+        button.firstChild.textContent === title &&
+        button.lastChild.textContent === note &&
+        button.classList.contains('speaking') === speaking &&
+        button.classList.contains('ask') === ask &&
+        button.classList.contains('quiet-speaker') === !motion
+      )
+        continue
+      button.classList.toggle('speaking', speaking)
+      button.classList.toggle('quiet-speaker', !motion)
+      button.classList.toggle('message', !!note)
+      button.classList.toggle('ask', ask)
+      button.firstChild.textContent = title
+      button.lastChild.textContent = note
+      button.ariaLabel = [title, ask ? 'Needs you' : note].filter(Boolean).join(' · ')
+      sizes.delete(button)
+      redraw()
+    }
+  }
+
+  function draw(labels) {
+    if (!bounds)
+      bounds = {
+        width: stage.clientWidth,
+        top: top.offsetTop + top.offsetHeight + margin,
+        bottom: bottom.offsetTop - margin,
+      }
+    const rows = []
+    for (const [index, label] of labels.entries()) {
+      const button = root.children[index]
+      if (!button || button.hidden) continue
+      if (!sizes.has(button)) sizes.set(button, { w: button.offsetWidth, h: button.offsetHeight })
+      const priority = button.classList.contains('ask')
+        ? 4
+        : button.classList.contains('speaking')
+          ? 3
+          : button.classList.contains('on')
+            ? 2
+            : button.classList.contains('message')
+              ? 1
+              : 0
+      rows.push({ index, button, priority, ...label, ...sizes.get(button) })
+    }
+    const positions = placeTags(rows, bounds)
+    for (const { index, button, opacity, left, top } of rows) {
+      const box = positions.get(index)
+      button.style.visibility = box ? '' : 'hidden'
+      if (!box) continue
+      button.style.opacity = String(opacity)
+      button.style.transform = `translate(${box.x.toFixed(1)}px,${box.y.toFixed(1)}px)`
+      const dx = left - box.x - box.w / 2,
+        dy = top - box.y - box.h
+      const length = Math.hypot(dx, dy)
+      button.style.setProperty('--stem', length > 14 ? (length - 4).toFixed(1) + 'px' : '0px')
+      button.style.setProperty('--angle', Math.atan2(-dx, dy).toFixed(3) + 'rad')
+    }
+  }
+  return { sync, update, draw }
+}
