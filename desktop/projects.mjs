@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { digest, isOpaque } from '../observer/events.mjs'
+import { regionKey } from '../public/climate.js'
 
 // Session-only addresses. No history file, directory watching or background reads.
 export async function identifyFolder(path) {
@@ -58,6 +59,39 @@ export function projectShelf() {
       duplicate: entries.some((e) => e.key !== key && commonName(e.name) === commonName(name)),
     }))
   }
+  function design({ region, floors } = {}) {
+    const current = entries[0]
+    const key = regionKey(region)
+    if (!current || !key || !Number.isInteger(floors) || floors < 1 || floors > 50) return false
+    current.design = { region: key, floors }
+    return true
+  }
+  function campus() {
+    return list().map((row, i) => ({ ...row, ...entries[i].design }))
+  }
+  // Never let a caller supply a path. Discard a late reading if a directory
+  // changed identity or the user forgot or switched the project in between.
+  async function glance(read) {
+    const start = entries[0]
+    const rows = []
+    for (const entry of entries.slice(1)) {
+      const { key, folder } = entry
+      if (start !== entries[0]) return []
+      if (!entries.includes(entry)) continue
+      let counts
+      try {
+        if (sameFolder(folder, await identifyFolder(folder.root))) {
+          const result = await read(folder.root)
+          if (sameFolder(folder, await identifyFolder(folder.root))) counts = result
+        }
+      } catch {
+        // No path or OS error details leave this process.
+      }
+      rows.push({ key, counts })
+    }
+    if (start !== entries[0]) return []
+    return rows.filter(({ key }) => entries.some((entry) => entry.key === key))
+  }
   function forget(key) {
     const index = entries.findIndex((e) => e.key === key)
     if (index <= 0) return false
@@ -77,5 +111,5 @@ export function projectShelf() {
     if (!sameFolder(folder, entry.folder)) throw new Error('This folder changed. Choose it again.')
     return folder
   }
-  return { visit, view, list, forget, reopen }
+  return { visit, view, list, forget, reopen, design, campus, glance }
 }

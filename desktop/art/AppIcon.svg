@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Garden Office sprout in morning light</title>
+  <defs>
+    <path id="tile" d="M512 100C706 100 803 100 864 161C924 221 924 318 924 512S924 803 864 864C803 924 706 924 512 924S221 924 160 864C100 803 100 706 100 512S100 221 160 161C221 100 318 100 512 100Z"/>
+    <clipPath id="inside"><use xlink:href="#tile"/></clipPath>
+    <linearGradient id="porcelain" x2=".28" y2="1">
+      <stop stop-color="#fff"/><stop offset=".36" stop-color="#fff8e5"/>
+      <stop offset=".79" stop-color="#f9ebd0"/><stop offset="1" stop-color="#d8d8bc"/>
+    </linearGradient>
+    <linearGradient id="glaze" x2=".25" y2="1">
+      <stop stop-color="#fff"/><stop offset=".66" stop-color="#fffcf0"/><stop offset="1" stop-color="#98865f"/>
+    </linearGradient>
+    <linearGradient id="fir" x1=".3" y1="0" x2=".8" y2="1">
+      <stop stop-color="#73b38d"/><stop offset=".42" stop-color="#3f946d"/><stop offset="1" stop-color="#125640"/>
+    </linearGradient>
+    <linearGradient id="fern" x1=".12" y1=".1" x2=".93" y2=".8">
+      <stop stop-color="#a1c674"/><stop offset=".68" stop-color="#509663"/><stop offset="1" stop-color="#307757"/>
+    </linearGradient>
+    <linearGradient id="sun" x1=".3" x2=".64" y2="1">
+      <stop stop-color="#ffe08f"/><stop offset=".5" stop-color="#ffbc64"/><stop offset="1" stop-color="#ef824f"/>
+    </linearGradient>
+    <radialGradient id="shine">
+      <stop stop-color="#ffc378" stop-opacity=".47"/><stop offset="1" stop-color="#fff3cc" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft" x="-.5" y="-.5" width="2" height="2">
+      <feGaussianBlur stdDeviation="15"/>
+    </filter>
+    <path id="right" d="M546 572C443 379 604 240 795 228C811 227 823 238 822 254C811 462 724 589 576 602C600 554 651 445 724 350C651 412 587 496 546 572Z"/>
+    <path id="left" d="M453 741C305 699 223 617 211 458C210 441 219 430 235 430C381 436 486 512 472 683C433 623 384 567 316 527C373 587 419 665 453 741Z"/>
+    <path id="stem" d="M477 797C472 742 449 683 401 628C447 650 473 681 489 705C504 584 568 482 646 420C554 550 537 694 539 796C537 841 481 842 477 797Z"/>
+  </defs>
+  <use xlink:href="#tile" transform="translate(0 17)" fill="#46382a" opacity=".26" filter="url(#soft)"/>
+  <use xlink:href="#tile" fill="url(#porcelain)"/>
+  <g clip-path="url(#inside)">
+    <circle cx="342" cy="311" r="310" fill="url(#shine)"/>
+    <path fill="#c8d5a8" opacity=".63" d="M95 664C380 584 614 806 945 542V940H95Z"/>
+    <path fill="#98b792" opacity=".42" d="M95 783C420 899 586 587 945 715V940H95Z"/>
+    <path fill="#719e88" opacity=".4" d="M95 723C397 713 490 924 945 778V940H95Z"/>
+  </g>
+  <use xlink:href="#tile" fill="none" stroke="url(#glaze)" stroke-width="8" opacity=".76"/>
+  <g filter="url(#soft)" fill="#553817" opacity=".24" transform="translate(0 20)">
+    <circle cx="342" cy="303" r="86"/>
+    <use xlink:href="#left"/><use xlink:href="#right"/><use xlink:href="#stem"/>
+  </g>
+  <circle cx="342" cy="303" r="86" fill="url(#sun)" stroke="#ffa462" stroke-width="4"/>
+  <path d="M270 291Q290 204 381 238Q301 223 270 291Z" fill="#fff5b9"/>
+  <use xlink:href="#right" fill="url(#fir)"/>
+  <use xlink:href="#left" fill="url(#fern)"/>
+  <path d="M526 475Q526 277 803 234Q551 291 526 475ZM220 445Q413 452 450 589Q389 469 220 445Z" fill="#e9ffc7" opacity=".58"/>
+  <use xlink:href="#stem" fill="#225a41"/>
+</svg>

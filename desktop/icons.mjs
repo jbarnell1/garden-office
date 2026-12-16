@@ -6,6 +6,31 @@ import { fileURLToPath } from 'node:url'
 
 const directory = new URL('./assets/', import.meta.url)
 mkdirSync(directory, { recursive: true })
+execFileSync(
+  'magick',
+  [
+    '-background',
+    'none',
+    '-density',
+    '192',
+    fileURLToPath(new URL('./art/AppIcon.svg', import.meta.url)),
+    '-resize',
+    '1024x1024',
+    '-strip',
+    'PNG32:' + fileURLToPath(new URL('AppIcon.png', directory)),
+  ],
+  { windowsHide: true },
+)
+execFileSync(
+  'magick',
+  [
+    fileURLToPath(new URL('AppIcon.png', directory)),
+    '-define',
+    'icon:auto-resize=256,128,64,48,32,24,16',
+    fileURLToPath(new URL('AppIcon.ico', directory)),
+  ],
+  { windowsHide: true },
+)
 function render(name, size, art) {
   const path = fileURLToPath(new URL(name + '.png', directory))
   const scale = size + 'x' + size

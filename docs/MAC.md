@@ -1,0 +1,64 @@
+# Garden Office for Mac
+
+<img alt="Garden Office sprout in morning light" src="../desktop/assets/AppIcon.png" width="128" align="right">
+
+Build the desktop app from an approved checkout of the 3D studio. The build uses the Mac's current Node architecture, creates a local `.app` and ZIP, and checks the finished application files. It does not request a certificate, sign, notarize, install, publish or launch the app.
+
+Use **Node.js 22.12 or newer**, npm and a Mac with WebGL 2 support. On Apple silicon, check that `node -p process.arch` returns `arm64`. Use `x64` on an Intel Mac.
+
+## Build
+
+From the root of the 3D checkout, run
+
+```sh
+npm run mac:check
+npm run mac:build
+```
+
+The first command runs on any supported development platform. It stages the runtime files under a temporary path with spaces, loads the local viewer and verifies a synthetic hook from a separate Node process. It leaves your projects and host settings alone.
+
+The second command runs only on Mac. It installs [Electron Packager](https://electron.github.io/packager/main/) from the [separate build lockfile](../desktop/packaging/package-lock.json) with npm dependency scripts disabled. The first build needs access to the npm registry and an Electron runtime download. The app uses the same [pinned Electron version](../desktop/package.json) as the source launch. Built-in macOS tools convert the artwork to a Dock icon, check bundle metadata and create an archive.
+
+Each build prints two paths in a fresh folder under `desktop/dist/`. Use the app on an approved Mac, or give the archive to your internal packaging team for review. **Managed Macs may block an unsigned build.** Follow your organization's software approval process. For distribution, review [signing and notarization](https://www.electronjs.org/docs/latest/tutorial/code-signing).
+
+To compare a built app with the same checkout, pass its full path.
+
+```sh
+npm run mac:check -- "/path/to/Garden Office.app"
+```
+
+### What goes into the app
+
+The [staging script](../scripts/desktop-payload.mjs) copies the desktop runtime, local server, observer, browser views, artwork, fonts and license notices. It excludes the repository history, package tooling, dependency directories, private settings and local demo recordings. Review changes to the runtime source and artwork directories before building, particularly in a customized checkout. Only distribute an approved revision.
+
+The JavaScript files live under `Contents/Resources/app`. This lets a host launch the observer with ordinary Node. A hook command must never point to the Garden Office executable. Move the app to its final approved location **before** generating a hook preview. Regenerate the preview if you later move the app or replace Node.
+
+## Open a project
+
+1. Open **Garden Office** in Finder. The welcome example starts with a private empty folder under Electron's app data directory. It never infers a project from Finder's working directory.
+2. Use **⌘O** and choose one local project. Follow the [connection guide](CONNECT.md) for Claude Code, Codex or Copilot CLI. The Codex reader has a separate native picker under **File → Codex reader…**.
+3. Use **⌘⇧M** to keep a [small companion](DESKTOP.md#keep-a-companion-beside-your-editor) beside your editor. Choose **Keep companion on top** from the sprout menu if you like. Press **⌘⇧J** in Garden Office to visit the first waiting desk. Replies and permissions remain in the original app.
+
+**File → Open at login** is optional in the packaged app. Choosing it requests the change from macOS. Check **System Settings → General → Login Items** if macOS requires approval. Login starts at the welcome view without a project, reader or saved request destination.
+
+### When a tool works only in Terminal
+
+Finder launches do not normally read a shell profile. The packaged app looks in the usual system directories, `/opt/homebrew/bin`, `/usr/local/bin`, `/opt/local/bin` and `~/.local/bin`. It reads no shell initialization files. An existing hook continues to work regardless of whether a fresh hook preview is available.
+
+If Node lives elsewhere, run `node -p process.execPath` in your usual trusted terminal. In **File → Node for hooks…**, press **⌘⇧G**, paste the absolute path, check the file and confirm. Then reopen **Connect a host**. This changes previews for the current run. The picker checks the program's name, native format and file identity. It cannot verify the publisher or Node version. No hook is installed by selecting it.
+
+## Mac acceptance checks
+
+| Try | Look for |
+| --- | --- |
+| Start with `npm run desktop:check` from source | Two temporary projects, a synthetic approval, companion and Classic navigation, and a clean exit. No real notifications. |
+| Launch the built app from Finder | The sprout appears in the Dock and menu bar. The welcome project opens with no reader connected. |
+| Resize both studios and drag the header | Traffic lights stay clear of controls. Clicking a project or link still works. |
+| Toggle Reduce Transparency and Reduce Motion | The edges become opaque and the garden respects system motion preferences. |
+| Pin, resize and unpin the companion | The full window returns to its own position. Move the companion to another display, disconnect it, then relaunch and check both windows are reachable. |
+| Switch from one approved folder to another | A previous request cannot visit a desk in the new project. Notification consent starts off. |
+| On an approved signed build, enable notifications outside quiet hours | A new background request shows a generic message. A stale click cannot open a replacement conversation. [Electron requires signing for Mac notifications](https://www.electronjs.org/docs/latest/api/notification). |
+
+## Optional manual CI
+
+The [macOS preview workflow](../.github/workflows/macOS.yml) runs only when requested. Choose a trusted 3D branch, tag or commit and either Apple silicon or Intel. The workflow uses read-only repository access and retains the unsigned ZIP as a GitHub Actions artifact for seven days. It publishes no release and uses no Apple credentials. GitHub [requires the workflow on the default branch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch) for manual dispatch. Use local builds when company policy disallows hosted artifacts.

@@ -1,0 +1,48 @@
+name: macOS local preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Trusted Garden Office 3D branch, release tag or commit SHA
+        required: true
+        default: prototype/atelier-3d
+        type: string
+      architecture:
+        description: Mac hardware
+        type: choice
+        default: arm64
+        options:
+          - arm64
+          - x64
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ${{ inputs.architecture == 'x64' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.source }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          architecture: ${{ inputs.architecture }}
+          package-manager-cache: false
+      - name: Verify staging and desktop policies
+        run: |
+          npm run mac:check
+          node --test desktop/*.test.mjs test/companion.test.mjs test/reader-menu.test.mjs
+      - name: Assemble and verify the unsigned app
+        run: npm run mac:build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Garden-Office-Mac-${{ inputs.architecture }}-unsigned
+          path: desktop/dist/darwin-*/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

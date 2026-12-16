@@ -2,6 +2,8 @@
 
 The optional desktop shell presents the same local viewer in a native window. Use the browser version if you prefer to skip Electron.
 
+On a Mac, [build the local app](MAC.md) to launch from Finder, use the integrated title bar, and optionally open Garden Office at login. The source launch below works without packaging.
+
 ## Launch
 
 Use Node.js 22.12 or newer and npm for the first desktop launch. From the repository root, run the following command with a local project folder. Omit `--project` and its value to open the default view.
@@ -87,7 +89,9 @@ Select **Codex chats → Return** or use a linked worker’s shortcut. The nativ
 
 ## Materials
 
-On macOS, choose **Motion and display → Translucent edges** or **View → Translucent edges**. The office remembers this setting for the current project. System **Reduce Transparency** keeps the window opaque until you turn it off. The window uses an opaque background on other platforms. See Electron’s [window material options](https://www.electronjs.org/docs/latest/api/base-window#winsetvibrancytype-macos) and [native theme preferences](https://www.electronjs.org/docs/latest/api/native-theme).
+On macOS, drag an open part of the header to move the window. In Companion or Quiet view, drag the top edge of the scene beside the window buttons. Drag farther down to orbit the room.
+
+Choose **Motion and display → Translucent edges** or **View → Translucent edges**. The office remembers this setting for the current project. System **Reduce Transparency** keeps the window opaque until you turn it off. The window uses an opaque background on other platforms. See Electron’s [window material options](https://www.electronjs.org/docs/latest/api/base-window#winsetvibrancytype-macos) and [native theme preferences](https://www.electronjs.org/docs/latest/api/native-theme).
 
 ## Local boundaries
 

@@ -21,6 +21,12 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
     return ipcRenderer.invoke('garden:view', ids)
   },
   projects: () => ipcRenderer.invoke('garden:projects'),
+  officeDesign: async (region, floors) => {
+    await active
+    return ipcRenderer.invoke('garden:design', region, floors)
+  },
+  campus: () => ipcRenderer.invoke('garden:campus'),
+  checkOffices: () => ipcRenderer.invoke('garden:check-offices'),
   visitProject: (key) => ipcRenderer.invoke('garden:visit', key),
   forgetProject: (key) => ipcRenderer.invoke('garden:forget', key),
   returnChat: (session) => ipcRenderer.invoke('garden:return-chat', session),

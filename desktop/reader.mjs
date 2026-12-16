@@ -17,11 +17,11 @@ async function stamp(binary) {
 
 // Catch accidental selection of a wrapper or the desktop app. This checks
 // file type, not provenance. The person choosing the CLI must trust its path.
-async function nativeCli(path) {
+export async function nativeCli(path, expected = name) {
   if (!displayable(path)) throw Error('Invalid selection')
   const binary = await realpath(path)
   const leaf = basename(binary)
-  if (!displayable(binary) || leaf !== name) throw Error('Select the native Codex CLI')
+  if (!displayable(binary) || leaf !== expected) throw Error('Select the native executable')
   const version = await stamp(binary)
   await access(binary, constants.X_OK)
   const file = await open(binary, 'r')

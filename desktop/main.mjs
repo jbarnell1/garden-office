@@ -1,13 +1,16 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, screen, session, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { startServer } from '../server.mjs'
 import { projectShelf, identifyFolder } from './projects.mjs'
+import { readOfficeCounts } from './campus.mjs'
 import { readerMenu } from './reader.mjs'
 import { placement, minimum } from './placement.mjs'
 import { companionController } from './companion.mjs'
 import { sprout } from './sprout.mjs'
+import { chooseNode, finderEnvironment, loginItem } from './finder.mjs'
 import { projectOptions } from '../lib/launch.mjs'
 import { glassEnabled, launchPolicy, returnToChat } from './policy.mjs'
 
@@ -16,10 +19,13 @@ app.commandLine.appendSwitch('disable-background-networking')
 app.enableSandbox()
 
 const isMac = process.platform === 'darwin'
+const packagedMac = isMac && app.isPackaged
+const titleStyle = isMac ? readFileSync(new URL('./title.css', import.meta.url), 'utf8') : undefined
 const pendingClose = new Set()
 const projects = projectShelf()
 let configureReader
 let companion
+let exampleRoot
 let active
 let choosing = false
 let returning = false
@@ -70,6 +76,23 @@ ipcMain.handle('garden:attention', (event, rows, muted) =>
 ipcMain.handle('garden:choose', (event) => (trusted(event) ? chooseProject() : false))
 ipcMain.handle('garden:view', (event, ids) => (trusted(event) ? projects.view(ids) : undefined))
 ipcMain.handle('garden:projects', (event) => (trusted(event) ? projects.list() : []))
+ipcMain.handle(
+  'garden:design',
+  (event, region, floors) => !!(trusted(event) && active.folder && projects.design({ region, floors })),
+)
+ipcMain.handle('garden:campus', (event) => (trusted(event) ? projects.campus() : []))
+let checkingOffices = false
+ipcMain.handle('garden:check-offices', async (event) => {
+  if (!trusted(event) || !active.folder || choosing || quitting || checkingOffices) return
+  const source = active
+  checkingOffices = true
+  try {
+    const rows = await projects.glance(readOfficeCounts)
+    if (source === active && !choosing && trusted(event)) return rows
+  } finally {
+    checkingOffices = false
+  }
+})
 ipcMain.handle('garden:forget', (event, key) => trusted(event) && !choosing && projects.forget(key))
 ipcMain.handle('garden:visit', (event, key) =>
   trusted(event) && typeof key === 'string' ? chooseProject(key) : false,
@@ -136,7 +159,13 @@ function closeServer(server) {
 
 async function openProject(options, folder) {
   if (!folder && options.projectPath) folder = await identifyFolder(options.projectPath)
-  const server = await startServer({ ...options, projectPath: folder?.root, native: true, port: 0 })
+  const server = await startServer({
+    ...options,
+    exampleRoot,
+    projectPath: folder?.root,
+    native: true,
+    port: 0,
+  })
   if (quitting) return closeServer(server)
   let win
   try {
@@ -150,6 +179,7 @@ async function openProject(options, folder) {
       title: 'Garden Office',
       backgroundColor: '#faf8f2',
       autoHideMenuBar: !isMac,
+      ...(isMac && { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 20 } }),
       webPreferences: {
         session: privateSession(allows),
         preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)),
@@ -169,6 +199,12 @@ async function openProject(options, folder) {
       closeServer(server)
     })
     const page = win.webContents
+    if (titleStyle)
+      page.on('dom-ready', () => {
+        page.insertCSS(titleStyle).catch(() => {
+          if (!win.isDestroyed()) console.warn('Could not apply the Mac title bar.')
+        })
+      })
     page.setWindowOpenHandler(() => ({ action: 'deny' }))
     const pages = ['index.html', 'studio.html', ''].map((name) => server.url + name)
     page.on('will-navigate', (event) => {
@@ -239,6 +275,24 @@ async function changeReader() {
   }
 }
 
+async function nodeForHooks() {
+  if (!isMac || choosing || returning || !active || quitting) return
+  const parent = active.win
+  const current = () => active?.win === parent && !quitting && !parent.isDestroyed()
+  choosing = true
+  try {
+    await chooseNode({ parent, dialog, current })
+  } catch {
+    if (current())
+      dialog.showErrorBox(
+        'Garden Office',
+        'Choose the native Node.js executable named node. Launch scripts and application bundles cannot generate hooks.',
+      )
+  } finally {
+    choosing = false
+  }
+}
+
 async function confirmFolder(path) {
   const result = await dialog.showMessageBox(active.win, {
     type: 'question',
@@ -297,6 +351,7 @@ const menuTemplate = (tools) => [
     label: 'File',
     submenu: [
       { label: 'Open project…', accelerator: 'CmdOrCtrl+O', click: () => chooseProject() },
+      ...(isMac ? [{ label: 'Node for hooks…', click: nodeForHooks }] : []),
       {
         id: 'reader',
         label: 'Codex reader…',
@@ -304,6 +359,16 @@ const menuTemplate = (tools) => [
         enabled: false,
         click: changeReader,
       },
+      ...(packagedMac
+        ? [
+            loginItem(app, () =>
+              dialog.showErrorBox(
+                'Garden Office',
+                'macOS could not confirm the change. Check System Settings → General → Login Items. Your organization may require an approved signed build.',
+              ),
+            ),
+          ]
+        : []),
       { role: isMac ? 'close' : 'quit' },
     ],
   },
@@ -333,7 +398,8 @@ const menuTemplate = (tools) => [
 ]
 app
   .whenReady()
-  .then(() => {
+  .then(async () => {
+    if (packagedMac) exampleRoot = await finderEnvironment(app.getPath('userData'))
     companion = companionController({
       positions: placement(screen, app.getPath('userData')),
       menu: () => Menu.getApplicationMenu(),

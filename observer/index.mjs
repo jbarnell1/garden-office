@@ -12,7 +12,7 @@ const filePattern = /^\d{13}-\d{5}\.jsonl$/
 const maxSegment = 128 * 1024
 const limit = 600
 
-async function segments(dir, now, clear = false) {
+async function segments(dir, now, clear = false, prune = true) {
   const entries = await readdir(dir, { withFileTypes: true })
   const files = entries
     .filter((d) => d.isFile() && filePattern.test(d.name))
@@ -22,7 +22,7 @@ async function segments(dir, now, clear = false) {
   for (const file of files) {
     const hour = Number(file.slice(0, 13))
     if (clear || hour + HOUR <= now - RETAIN || hour > now) {
-      if (clear || hour <= now)
+      if (clear || (prune && hour <= now))
         await unlink(join(dir, file)).catch((error) => {
           // Concurrent hooks may all try to prune the same expired file.
           // A sharing violation must not drop the current event. Try pruning
@@ -33,6 +33,7 @@ async function segments(dir, now, clear = false) {
       keep.push(file)
     }
   }
+  if (!prune) return keep.slice(-14)
   while (keep.length > 14) await unlink(join(dir, keep.shift())).catch(() => {})
   return keep
 }
@@ -66,11 +67,11 @@ export async function recordHook(project, host, input, at = Date.now()) {
   await appendFile(filename(), '\n' + JSON.stringify(value) + '\n', { mode: 0o600 })
 }
 
-export async function readEvents(projectPath, { targets = false } = {}) {
+export async function readEvents(projectPath, { targets = false, prune = true } = {}) {
   const dir = await observerDirectory(await projectKey(projectPath), 'events')
   if (!dir) return []
   const now = Date.now()
-  const files = await segments(dir, now)
+  const files = await segments(dir, now, false, prune)
   const found = new Map()
   for (const file of files.reverse()) {
     const path = join(dir, file)

@@ -145,6 +145,26 @@ async function verify(win, index) {
   assert.equal(menuItem('notify').checked, false)
   await run("document.getElementById('projectSwitch').click()")
   while (!(await run("document.querySelectorAll('.officeRow').length===2"))) await delay(120)
+  await run("document.querySelector('[data-campus]').click()")
+  while (!(await run("document.querySelectorAll('#campus [data-site]').length === 2"))) await delay(90)
+  assert.equal(await run("document.querySelectorAll('#campus .waiting').length"), 0)
+  await run("document.querySelector('[data-survey]').click()")
+  while (!(await run("!document.querySelector('[data-survey]').disabled"))) await delay(90)
+  assert.equal(await run('document.querySelector(\'[data-site="1"] .campus-hint\').textContent'), '1 waiting')
+  assert.equal(menuItem('visitWaiting').enabled, false)
+  if (pictures) {
+    for (let i = 0; i < 4; i++) {
+      await page.capturePage(undefined, { stayHidden: true, stayAwake: true })
+      await delay(500)
+    }
+    assert.ok(await run("document.querySelector('[data-site]').offsetHeight > 0"))
+    writeFileSync(
+      join(pictures, 'campus.png'),
+      (await page.capturePage(undefined, { stayHidden: true })).toPNG(),
+    )
+  }
+  await run("document.querySelector('.campus-close').click()")
+  while (!(await run("!!document.querySelector('#stage #scene')"))) await delay(90)
   assert.ok(!(await page.capturePage()).isEmpty())
   const classic = new Promise((resolve) => page.once('did-finish-load', resolve))
   await run("document.querySelector('a.classic').click()")
