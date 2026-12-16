@@ -4,6 +4,17 @@ import { postcards, postcardLink, readPostcard } from '../public/postcards.js'
 import { buildOffice } from '../public/work.js'
 import { zones } from '../public/architect.js'
 
+test('city links still open, but new cards always use SoCal', () => {
+  const { link, plan, light } = postcards[1]
+  assert.equal(light.region, 'socal')
+  const old = link.replace('.socal.', '.sandiego.')
+  assert.deepEqual(readPostcard(old), { plan, light })
+  assert.equal(postcardLink(plan, { ...light, region: 'sandiego' }), link)
+  assert.equal(readPostcard(old + '.extra'), undefined)
+  assert.equal(readPostcard(old.replace('805', '0805')), undefined)
+  assert.equal(readPostcard(old.replace('sandiego', 'sandiego$&')), undefined)
+})
+
 test('each postcard is a bounded floor plan that opens as a fictional office', () => {
   for (const { link, plan, light } of postcards) {
     assert.deepEqual(readPostcard(link), { plan, light })

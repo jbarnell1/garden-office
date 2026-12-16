@@ -6,7 +6,7 @@ const sample = (region, minutes = 720, season = 'Winter', sky = 'auto', date = n
   climate({ region, minutes, season, sky, date })
 
 test('all three coastal panoramas are bundled locally', async () => {
-  assert.deepEqual(Object.keys(locations), ['cascadia', 'sandiego', 'atlantic'])
+  assert.deepEqual(Object.keys(locations), ['cascadia', 'socal', 'atlantic'])
   assert.deepEqual(sample('alpine'), sample('cascadia'))
   for (const id of Object.keys(locations)) {
     const file = await readFile(new URL('../public/' + id + '.webp', import.meta.url))
@@ -20,10 +20,10 @@ test('regional weather is repeatable and adjustable, including the marine layer'
     const date = new Date(2026, 0, i)
     const get = (place, time = 720) => sample(place, time, 'Summer', 'auto', date)
     northwest += get('cascadia').clouds
-    pacific += get('sandiego').clouds
+    pacific += get('socal').clouds
     assert.deepEqual(get('atlantic'), get('atlantic'))
-    assert.ok(get('sandiego', 480).fog > get('sandiego', 720).fog)
-    assert.ok(!sample('sandiego', 480, 'Winter', 'auto', date).snow)
+    assert.ok(get('socal', 480).fog > get('socal', 720).fog)
+    assert.ok(!sample('socal', 480, 'Winter', 'auto', date).snow)
   }
   assert.ok(northwest > pacific * 1.5)
 })
@@ -47,7 +47,7 @@ test('coastal winter keeps dormant gardens between showers while snow cover foll
     const northwest = sample('cascadia', 720, 'Winter', sky)
     assert.equal(northwest.ground, northwest.snow ? 'Winter' : 'Dormant')
     assert.equal(sample('atlantic', 720, 'Winter', sky).ground, sky === 'rain' ? 'Dormant' : 'Winter')
-    assert.equal(sample('sandiego', 720, 'Winter', sky).ground, sky === 'snow' ? 'Winter' : 'Summer')
+    assert.equal(sample('socal', 720, 'Winter', sky).ground, sky === 'snow' ? 'Winter' : 'Summer')
   }
   for (const season of ['Spring', 'Summer', 'Autumn']) {
     assert.equal(sample('cascadia', 720, season, 'rain').ground, season)
@@ -62,7 +62,7 @@ test('coastal winter keeps dormant gardens between showers while snow cover foll
   assert.deepEqual(year, new Set(['Winter', 'Dormant']))
 })
 test('a passing cloud blocks and releases the sun, with a continuous penumbra and clear-sky bypass', () => {
-  const clear = sample('sandiego', 720, 'Spring', 'clear')
+  const clear = sample('socal', 720, 'Spring', 'clear')
   const air = sample('cascadia', 720, 'Winter', 'partly')
   assert.equal(passingLight(air, 0).shade, 0)
   assert.ok(passingLight(air, 7.2).shade > 0.75)

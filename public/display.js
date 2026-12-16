@@ -1,4 +1,4 @@
-import { locations, skies } from './climate.js'
+import { regionKey, skies } from './climate.js'
 
 // Shared by the local server and viewer. These are presentation choices only.
 // Never store a camera target, active session, host data or example cast here.
@@ -12,7 +12,8 @@ export function displayPrefs(value) {
     if (typeof value[field] === 'string' && /^(?:([01]\d|2[0-3]):[0-5]\d)?$/.test(value[field]))
       out[field] = value[field]
   }
-  if (typeof value.region === 'string' && Object.hasOwn(locations, value.region)) out.region = value.region
+  const region = regionKey(value.region)
+  if (region) out.region = region
   if (typeof value.sky === 'string' && Object.hasOwn(skies, value.sky)) out.sky = value.sky
   if (['Auto', 'Winter', 'Spring', 'Summer', 'Autumn'].includes(value.season)) out.season = value.season
   if (['hillside', 'studio'].includes(value.setting)) out.setting = value.setting

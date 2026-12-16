@@ -8,7 +8,7 @@ function outside(region = 'cascadia', sky = 'clear') {
 }
 test('the simulated region, fog and precipitation shape the same window sound', () => {
   const woods = soundProfile(outside())
-  const sunny = soundProfile(outside('sandiego'))
+  const sunny = soundProfile(outside('socal'))
   const harbor = soundProfile(outside('atlantic'))
   const rain = soundProfile(outside('atlantic', 'rain'))
   const snow = soundProfile(outside('atlantic', 'snow'))

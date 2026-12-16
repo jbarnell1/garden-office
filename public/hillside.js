@@ -54,7 +54,7 @@ export function terrainHeight(x, z, w, d) {
 export const floorRise = (level) => 2.87 * (1 - exp(-level * 0.72))
 
 export function headland(scene, plan, season, region) {
-  const pacific = region === 'sandiego' && season !== 'Winter'
+  const pacific = region === 'socal' && season !== 'Winter'
   const w = plan.width / 2,
     d = plan.depth / 2
   // Sheltered coves to the north and west leave an open channel behind

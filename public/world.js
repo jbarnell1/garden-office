@@ -118,7 +118,7 @@ function dome(uniforms) {
 // crest has its own radius, folded flanks and a seasonally changing snowline.
 function ranges(region, season, uniforms) {
   const north = region === 'cascadia' || !region,
-    pacific = region === 'sandiego'
+    pacific = region === 'socal'
   const radius = [85, 137, 215]
   const shore = season === 'Dormant' ? 0x647e88 : season === 'Winter' ? 0x849aa6 : 0x508577
   const tones = pacific ? [0xcb9c75, 0xb98385, 0x847faa] : [shore, 0x577595, 0x726e9c]
@@ -371,7 +371,7 @@ export function world(scene, region, season) {
   // horizontal interval containing the distant portion of each postcard.
   const framing = {
     cascadia: [0.501, 0.012, 1.8, 0.66, 0.015, 0.774],
-    sandiego: [0.49, 0.48, 1.88, 1.03, 0.126, 0.858],
+    socal: [0.49, 0.48, 1.88, 1.03, 0.126, 0.858],
     atlantic: [0.518, 0.495, 2.64, 1.14, 0.227, 0.781],
   }[region]
   const horizon = new T.Vector4()

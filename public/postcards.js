@@ -1,4 +1,4 @@
-import { locations, skies } from './climate.js'
+import { locations, regionKey, skies } from './climate.js'
 import { esc, icon } from './studio-ui.js'
 import { timeLabel } from './core.js'
 
@@ -17,15 +17,15 @@ const step = (value, scale, min, max) => {
 }
 
 export function postcardLink(plan, light) {
-  const { region, season, sky, minute } = light
+  const { season, sky, minute } = light
+  const region = regionKey(light.region)
   if (
-    !Object.hasOwn(locations, region) ||
+    !region ||
     !seasons.includes(season) ||
     !Object.hasOwn(skies, sky) ||
     !Number.isInteger(minute) ||
     minute < 480 ||
     minute > 1020 ||
-    typeof region !== 'string' ||
     typeof sky !== 'string'
   )
     throw RangeError('Invalid light')
@@ -68,17 +68,21 @@ export function readPostcard(value) {
     garden: !!(Number(flags) & 1),
     roles: Array.from(desks, (k) => roles[k]),
   }
-  const light = { region, season, sky, minute: Number(minute) }
+  const light = { region: regionKey(region), season, sky, minute: Number(minute) }
   // Canonical round trip rejects trailing fields, script fragments, strange
   // numeric encodings, unsupported versions and values outside the editor.
   try {
-    if (postcardLink(plan, light) === link) return { plan, light }
+    const canonical = link.replace(
+      base + prefix + '1.' + region + '.',
+      base + prefix + '1.' + light.region + '.',
+    )
+    if (postcardLink(plan, light) === canonical) return { plan, light }
   } catch {}
 }
 
 export const postcards = [
   { title: 'Rain garden', code: '1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt' },
-  { title: 'Sun terrace', code: '1.sandiego.Summer.clear.805.73.57.3.2.isgpr' },
+  { title: 'Sun terrace', code: '1.socal.Summer.clear.805.73.57.3.2.isgpr' },
   { title: 'Snow day', code: '1.atlantic.Winter.snow.960.55.50.1.3.psgr' },
 ].map(({ title, code }) => ({ title, link: base + prefix + code, ...readPostcard(prefix + code) }))
 

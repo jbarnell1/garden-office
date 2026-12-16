@@ -59,7 +59,7 @@ async function checkSound(page) {
     const values = []
     for (const [region, sky] of [
       ['cascadia', 'clear'],
-      ['sandiego', 'clear'],
+      ['socal', 'clear'],
       ['atlantic', 'clear'],
       ['cascadia', 'rain'],
       ['atlantic', 'snow'],
@@ -185,7 +185,10 @@ async function check(browser, url, touch) {
     await press('[data-flip="1"]')
     assert.equal(await read('#draftLabel'), 'Floor 1 of 2')
     await press('#postcards summary')
+    await press('[data-preset="1"]')
+    assert.match(await read('.postcard-status'), /SoCal/)
     await press('[data-preset="2"]')
+    assert.match(await read('.postcard-status'), /New England/)
     await fit('.postcard-row')
     assert.equal(await read('#width + output'), '11.0 m')
     assert.equal(await read('#estimate'), '3 desks per floor · 2 floors')
@@ -337,7 +340,7 @@ async function check(browser, url, touch) {
     await page.fill('#pull-number', '43')
     assert.equal(await page.locator('.pull-stamp').count(), 0)
     await press('#pull-review button.primary')
-    assert.match(await read('#pull-review'), /Different commit/)
+    await page.locator('#pull-review').getByText('Different commit', { exact: true }).waitFor()
     await press('[aria-controls=local-changes]')
     assert.match(await read('.change-match'), /No tracked changes/)
     await press('.modalHead button')
@@ -404,7 +407,7 @@ async function check(browser, url, touch) {
     // Open the shared link in a fresh document with this recipient’s existing storage.
     await page.goto('about:blank')
     await page.goto(url + new URL(publicURL).hash)
-    await wait('#light[title*="San Diego"]')
+    await wait('#light[title*="SoCal"]')
     assert.equal(await read('#season'), 'Summer')
     assert.equal(await saved(), beforeLink)
     await page.keyboard.press('z')

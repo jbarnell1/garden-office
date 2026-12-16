@@ -3,7 +3,7 @@ import * as T from './three.js'
 export const seaLevel = -4.65
 const palettes = {
   cascadia: [0x658d9d, 0x9cccc5],
-  sandiego: [0x479eb3, 0x88d9d2],
+  socal: [0x479eb3, 0x88d9d2],
   atlantic: [0x4c7fae, 0x88bcc7],
 }
 

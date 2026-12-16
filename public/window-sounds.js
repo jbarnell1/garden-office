@@ -2,14 +2,14 @@
 // context. It is independent of notification chimes and never saved.
 export function soundProfile({ region, rain, snow, fog = 0, clouds = 0 }) {
   const coast = region !== 'cascadia'
-  const swell = region === 'sandiego' ? 0.104 : 0.133
+  const swell = region === 'socal' ? 0.104 : 0.133
   const veil = 1 - 0.38 * fog
   return {
     title: snow
       ? 'Wind in snow'
       : rain
         ? 'Rain on glass'
-        : region === 'sandiego'
+        : region === 'socal'
           ? 'Pacific surf'
           : coast
             ? 'Atlantic tide'

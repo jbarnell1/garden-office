@@ -48,7 +48,7 @@ function miniature(root, bearing, lamps) {
 }
 
 export function landmarks(root, region, season) {
-  const winter = season === 'Winter' && region !== 'sandiego'
+  const winter = season === 'Winter' && region !== 'socal'
   const fall = season === 'Autumn'
   const dormant = season === 'Dormant'
   const grass = dormant ? winterGarden.moss : winter ? snow : fall ? 0xd3a05e : 0x96b778
@@ -361,7 +361,7 @@ export function landmarks(root, region, season) {
   const [left, right] = {
     cascadia: [crossing, seattle],
     atlantic: [beacon, village],
-    sandiego: [beach, bluff],
+    socal: [beach, bluff],
   }[region] ?? [crossing, seattle]
   for (const [bearing, build] of [
     [1.008, left],

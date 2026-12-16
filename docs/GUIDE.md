@@ -26,7 +26,7 @@ For a guided workflow across both hosts, run `npm run demo` and open the separat
 2. Drag to orbit, Shift-drag to pan, scroll or pinch to zoom, and press Escape to reset. With the canvas focused, use the arrow keys and + or −.
 3. Play **Desk visit**, **Coffee break** or **Reading break**. Pause, scrub the timeline, skip to the next part or compare motions at half speed.
 4. In **Layout**, choose a team size or use **Suggest team**. Assign each desk to reception, review, the studio, planning, GitHub or Teams. Resize the building, shift the front bay or change the planter and glass study. Applying a layout recalculates routes across the building.
-5. Open the clock for **Light & landscape**. Choose **Cascadia**, **San Diego** or **New England**. Try **Partly cloudy** around noon and watch the light cross the desks. Tilt down by dragging downward to explore the shoreline, or up to look across the bay. Switch **Hillside** to **Studio** for a cutaway with the view confined to the windows.
+5. Open the clock for **Light & landscape**. Choose **Cascadia**, **SoCal** or **New England**. Try **Partly cloudy** around noon and watch the light cross the desks. Tilt down by dragging downward to explore the shoreline, or up to look across the bay. Switch **Hillside** to **Studio** for a cutaway with the view confined to the windows.
 6. Try **Take the lift**. Maya visits Aya upstairs and rides back to her own desk. While she walks to the glass lift, the viewer prepares the next floor. Both rooms slide past the same cab as the camera follows it. Use the floor directory to explore the planning loft or start **Standup** to visit each occupied desk.
 
 7. Select **Building** or zoom out again at 75%. Each window represents one desk. Select a window or use the floor directory to glide inside. Try Ivy upstairs, then follow the example handoff to Iris. With ambient motion disabled the jump is immediate.
@@ -51,7 +51,7 @@ To leave without visiting anyone, use the leaf, **Esc** or **Z**. Quiet view las
 
 ## Share an office postcard
 
-Open **Layout → Office postcards** to try a rainy spring garden in Cascadia, a sunny San Diego terrace or a winter afternoon in New England. The miniature, measurements and floor count update while you try designs. Close the editor to cancel. **Apply layout** adopts the draft and its scenery.
+Open **Layout → Office postcards** to try a rainy spring garden in Cascadia, a sunny SoCal terrace or a winter afternoon in New England. The miniature, measurements and floor count update while you try designs. Close the editor to cancel. **Apply layout** adopts the draft and its scenery.
 
 **Copy demo link** puts a link on the clipboard for you to share. It works with drafts, so you can share a layout without changing your own office. Open a link in a browser to explore with a fictional team. Visiting a link never overwrites your saved example. To bring the design into a local project, choose **Paste link → Preview** in the layout editor and review the desk count before applying.
 
@@ -61,13 +61,13 @@ The link has a short, readable code for floor width, depth, front bay position, 
 
 Hillside uses one perspective camera for the office, garden, inlet, islands and foothills. Drag up to look across the room at eye level or down to see the coastline from above. The distant coast uses [locally bundled artwork](LANDSCAPES.md) that moves with the camera and appears in the water reflections. Studio shows the same coast through the windows.
 
-**Auto** simulates regional weather from the local calendar, season and office clock. Cascadia favors mist and clouds, San Diego gets marine mornings, and New England can turn snowy. No location data or live forecasts are used. Choose a weather override to keep a particular sky. The local viewer saves your choices for this project on this device, even when the next launch uses a different port. Choose **Local time** or **Auto** to return to the clock, season or regional weather.
+**Auto** simulates regional weather from the local calendar, season and office clock. Cascadia favors mist and clouds, SoCal gets marine mornings, and New England can turn snowy. No location data or live forecasts are used. Choose a weather override to keep a particular sky. The local viewer saves your choices for this project on this device, even when the next launch uses a different port. Choose **Local time** or **Auto** to return to the clock, season or regional weather.
 
-Choose **Listen** below Weather to hear the landscape. Switch from rain in Cascadia to clear skies in San Diego to hear the patter fade into surf. Snow softens the wind. The office synthesizes stereo sound locally, without streaming audio or using a microphone.
+Choose **Listen** below Weather to hear the landscape. Switch from rain in Cascadia to clear skies in SoCal to hear the patter fade into surf. Snow softens the wind. The office synthesizes stereo sound locally, without streaming audio or using a microphone.
 
 While sound is on, the clock shows a speaker. Open it to adjust the volume or choose **Mute**. Playback pauses when you hide the tab and starts off on each new visit. Quiet hours apply to [session chimes](#set-a-quiet-routine), independently of this player.
 
-For a winter sunset, choose **Cascadia → Partly cloudy → Sunset → Winter**. Look for red berries and straw-colored grasses along the steps. Choose **Snow** to cover the slopes and firs. In New England the snow stays on the ground under clear winter skies, while rain reveals a dormant garden. San Diego keeps its palms in the mild winter unless you choose snow.
+For a winter sunset, choose **Cascadia → Partly cloudy → Sunset → Winter**. Look for red berries and straw-colored grasses along the steps. Choose **Snow** to cover the slopes and firs. In New England the snow stays on the ground under clear winter skies, while rain reveals a dormant garden. SoCal keeps its palms in the mild winter unless you choose snow.
 
 ![The Canopy studio above Cascadia’s winter garden at sunset](screenshots/winter.webp)
 

@@ -1,8 +1,15 @@
 export const locations = {
   cascadia: 'Cascadia',
-  sandiego: 'San Diego',
+  socal: 'SoCal',
   atlantic: 'New England',
 }
+
+// v1 postcards and saved project preferences originally used a city key.
+export function regionKey(value) {
+  if (value === 'sandiego') return 'socal'
+  if (typeof value === 'string' && Object.hasOwn(locations, value)) return value
+}
+
 export const skies = {
   auto: 'Auto',
   clear: 'Clear',
@@ -40,7 +47,7 @@ function dayNoise(day, seed) {
 }
 
 export function climate({ region, sky, season, minutes, date = new Date() }) {
-  if (!Object.hasOwn(locations, region)) region = 'cascadia'
+  region = regionKey(region) ?? 'cascadia'
   if (!Object.hasOwn(skies, sky)) sky = 'auto'
   const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000
   const seed = region.charCodeAt(0) * 31 + region.length
@@ -50,7 +57,7 @@ export function climate({ region, sky, season, minutes, date = new Date() }) {
   const lowSun = Math.max(morning, evening * 0.82)
   const winter = season === 'Winter'
   const summer = season === 'Summer'
-  const marine = region === 'sandiego'
+  const marine = region === 'socal'
   const northwest = region === 'cascadia'
   const wetSeason = winter || season === 'Autumn'
   let clouds = clamp(

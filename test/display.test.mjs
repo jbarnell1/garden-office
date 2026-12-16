@@ -8,6 +8,12 @@ import { displayPrefs, localDay, motionEnabled } from '../public/display.js'
 import { displayControls } from '../public/display-controls.js'
 import { filterPrefs } from '../lib/preferences.mjs'
 
+test('old city preferences open in the same landscape after the regional rename', () => {
+  assert.deepEqual(displayPrefs({ region: 'sandiego', sky: 'mist' }), { region: 'socal', sky: 'mist' })
+  assert.deepEqual(displayPrefs({ region: ['socal'] }), {})
+  assert.deepEqual(displayPrefs({ region: 'San Diego' }), {})
+})
+
 test('display choices are bounded and cannot store example casts or host data', () => {
   const clean = {
     region: 'atlantic',
@@ -100,7 +106,7 @@ test('display changes, classic edits, window material and layout saves coexist a
   assert.equal((await post('display', { secret: 'x'.repeat(1500) })).status, 413)
   assert.equal(await app.readGlass(), true)
   const responses = await Promise.all([
-    post('display', { region: 'sandiego', minute: 750, quietStart: '18:00' }),
+    post('display', { region: 'socal', minute: 750, quietStart: '18:00' }),
     post('display', { requests: true, example: { hidden: 'private' } }),
     post('studio', { roles: ['review'], floorNames: ['Heron'] }),
     post('preferences', { motion: true, minute: 540, display: { sky: 'mist' } }),
@@ -120,5 +126,5 @@ test('display changes, classic edits, window material and layout saves coexist a
   assert.equal(saved.motion, true)
   assert.equal(saved.studio.floorNames[0], 'Heron')
   assert.equal(await app.readGlass(), false)
-  assert.deepEqual(saved.display, { region: 'sandiego', minute: null, requests: true, quietStart: '' })
+  assert.deepEqual(saved.display, { region: 'socal', minute: null, requests: true, quietStart: '' })
 })
