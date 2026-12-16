@@ -533,7 +533,8 @@ const chats = deskChat({
     else poll()
   },
   focus(id) {
-    chatVisit = id
+    // The office poll can finish before the new provider row arrives.
+    chatVisit = { id, until: Date.now() + 30000 }
     invitedVisit = profileOnly = undefined
     pending = []
     if (standup?.story) savedTour = standup
@@ -1382,8 +1383,8 @@ async function readActivity() {
           )
           if (changed || freed) sync()
           if (chatVisit && !modal.open) {
-            const row = chats.lookup(chatVisit)
-            if (!row || row.state === 'closed') chatVisit = undefined
+            const row = chats.lookup(chatVisit.id)
+            if (row?.state === 'closed' || Date.now() > chatVisit.until) chatVisit = undefined
             else if (row && locate(row.session)) {
               chatVisit = undefined
               if (selectedId === row.session) updatePanel()
