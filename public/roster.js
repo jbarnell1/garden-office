@@ -1,4 +1,4 @@
-import { isOpaque } from './contracts-identity.js'
+import { conversationLook, isOpaque } from './contracts-identity.js'
 import { presenceFor } from './contracts-presence.js'
 import { faceOf, dressedLook, faces } from './wardrobe.js'
 import { hosts, names, observe } from './core.js'
@@ -26,9 +26,7 @@ export function conversationWorker(row) {
 // An appearance may follow a reviewed pass. Routing and saved records
 // always use the new provider's own confirmed key.
 function lookKey(row, cast) {
-  const key = conversationWorker(row)
-  if (!key || cast?.[key]) return key
-  if (isOpaque(row.previousCharacter)) return 'chat:' + row.previousCharacter
+  return conversationLook(conversationWorker(row), row?.previousCharacter, cast)
 }
 
 export function conversationName(row, cast) {

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { identifyFolder, projectShelf } from '../desktop/projects.mjs'
 import { projectCards, demoOffices } from '../public/projects.js'
 import { digest } from '../observer/events.mjs'
+import { preferences } from '../lib/preferences.mjs'
 import { conversationHistory } from '../lib/conversation-history.mjs'
 
 async function folders(t) {
@@ -81,7 +82,23 @@ test('project search checks live desk labels and opt-in links without exporting 
   for (const term of ['private', 'codex', 'gpt-5', '0bb619fb', 'Zoe review', 'a'.repeat(161), '\n', null])
     assert.deepEqual(await shelf.search(term, live), [])
   const [card] = await history.list()
+  const outfit = (name) => ({ name, role: 'Reviewer', sprite: 1 })
+  const current = 'a'.repeat(24)
+  const prior = 'b'.repeat(24)
+  const cast = { ['chat:' + prior]: outfit('Linden') }
+  const prefs = preferences(digest(grove.root))
+  await prefs.save({ cast }, 'studio')
+  const renamed = (folder, matches) => folder === grove && matches('Piper', 'Test coverage', current, prior)
+  assert.deepEqual(await shelf.search('Linden test', renamed), [{ key: here.key, match: 'live' }])
+  cast['chat:' + current] = outfit('Aster')
+  await prefs.save({ cast }, 'studio')
+  assert.deepEqual(await shelf.search('Linden', renamed), [])
+  assert.deepEqual(await shelf.search('Aster', renamed), [{ key: here.key, match: 'live' }])
+  assert.deepEqual(await shelf.search('Piper', renamed), [{ key: here.key, match: 'live' }])
+  await preferences(digest(sea.root)).save({ cast: { ['chat:' + card.id]: outfit('Fennel') } }, 'studio')
+  assert.deepEqual(await shelf.search('Fennel', renamed), [{ key: away.key, match: 'recent' }])
   await history.forget(card.id)
+  assert.deepEqual(await shelf.search('Fennel', renamed), [])
   assert.deepEqual(await shelf.search('iris', live), [])
 })
 

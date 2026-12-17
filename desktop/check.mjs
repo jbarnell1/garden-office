@@ -325,14 +325,22 @@ async function checkRestored(win, key) {
     field.value = 'overlap'
     field.dispatchEvent(new Event('input'))
   }`)
-  await type()
-  await other.until("document.querySelector('[data-office] small')?.textContent.includes('Live desk')")
-  await keyPress('ArrowDown')
-  assert.equal(await other.run('document.activeElement.dataset.office'), key)
-  await keyPress('Escape')
-  assert.ok(
-    await other.run("document.activeElement.matches('[data-find-office]') && !document.activeElement.value"),
-  )
+  for (let i = 0; i < 3; i++) {
+    await type()
+    await other.until("document.querySelector('[data-office] small')?.textContent.includes('Live desk')")
+    await keyPress('ArrowDown')
+    assert.equal(await other.run('document.activeElement.dataset.office'), key)
+    await keyPress('Escape')
+    assert.deepEqual(
+      await other.run(`({
+        focus:document.activeElement.matches('[data-find-office]'),
+        empty:document.querySelector('[data-find-office]')?.value === '',
+        visible:!!document.querySelector('dialog[open] [data-find-office]'),
+        active:document.activeElement.tagName,
+      })`),
+      { focus: true, empty: true, visible: true, active: 'INPUT' },
+    )
+  }
   await type()
   responses.push('Keep open and switch')
   await keyPress('Enter')

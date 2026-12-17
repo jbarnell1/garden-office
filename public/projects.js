@@ -128,8 +128,11 @@ function officeSearch(root, desktop) {
     if (event.isComposing || event.defaultPrevented || root.hasAttribute('aria-busy')) return
     if (event.key === 'Escape' && input.value) {
       event.preventDefault()
+      // Move focus before removing the active result, so focus never
+      // falls through the dialog while the full list replaces it.
+      input.focus({ preventScroll: true })
       reset()
-      return input.focus()
+      return
     }
     if (event.key === 'Enter' && event.target === input) {
       event.preventDefault()
@@ -153,6 +156,8 @@ function officeSearch(root, desktop) {
   modal.addEventListener(
     'close',
     () => {
+      // A previous sheet can finish closing after this picker opened.
+      if (visible()) return
       clearTimeout(timer)
       generation++
       input.value = ''

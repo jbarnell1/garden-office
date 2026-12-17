@@ -4,6 +4,8 @@ import { basename } from 'node:path'
 import { digest, isOpaque } from '../observer/events.mjs'
 import { regionKey } from '../public/climate.js'
 import { chatMatches, normalize } from '../public/contracts-search.js'
+import { conversationLook } from '../public/contracts-identity.js'
+import { preferences } from '../lib/preferences.mjs'
 import { conversationHistory } from '../lib/conversation-history.mjs'
 import { rememberCheckouts, checkOffices } from './campus.mjs'
 
@@ -101,14 +103,27 @@ export function projectShelf() {
       entries.map(async ({ key, folder, name }) => {
         if (chatMatches(name, term)) return { key, match: 'project' }
         if (term.length < 2) return
-        // Match all terms in one label pair. Never combine separate people.
-        const matches = (person, topic = '') => chatMatches(name + ' ' + person + ' ' + topic, term)
         const valid = async () => sameFolder(folder, await identifyFolder(folder.root)) && current()
         try {
           if (!(await valid())) return
+          const project = digest(folder.root)
+          const cast = (await preferences(project).load()).studio?.cast
+          if (!(await valid())) return
+          // Match all terms at one desk. A saved costume alone never creates a hit.
+          const matches = (person, topic = '', character, previous) => {
+            const key = conversationLook(
+              isOpaque(character) ? 'chat:' + character : undefined,
+              previous,
+              cast,
+            )
+            return chatMatches([name, person, topic, key && cast?.[key]?.name].join(' '), term)
+          }
           if (live(folder, matches)) return { key, match: 'live' }
-          const cards = await recent(digest(folder.root))
-          if (cards.some((card) => matches(card.name, card.topic)) && (await valid()))
+          const cards = await recent(project)
+          if (
+            cards.some((card) => matches(card.name, card.topic, card.id, card.previousCharacter)) &&
+            (await valid())
+          )
             return { key, match: 'recent' }
         } catch {
           // A moved folder or unreadable local history cannot yield a desk.
