@@ -1,5 +1,5 @@
 /* Keep the standard conversation sheet's spacing and controls. */
-#sheet:has(#team-planner) {
+#sheet:has(#contents > #team-planner) {
   width: min(540px, 94vw);
   max-height: min(90dvh, 900px);
   scrollbar-color: #b5c0b5 transparent;

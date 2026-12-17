@@ -52,16 +52,19 @@ export function morningExample({ page, people, open, portraits }) {
       { alex: notes, plan },
     )
   }
-  function plan() {
+  function roster(running) {
     const roles = [
-      [1, 'Theo', 'Reproduce the retry failure'],
-      [4, 'June', 'Check Reporting in parallel'],
-      ...(reuse ? [] : [[0, 'Iris', 'Recheck the package']]),
-      [2, 'Elias', 'Review once both services are checked'],
+      [1, 'Theo', 'Reproduce the retry failure', 'Reproduced all three failures'],
+      [4, 'June', 'Check Reporting in parallel', 'Checking the reporting contract'],
+      ...(reuse ? [] : [[0, 'Iris', 'Recheck the package', 'Confirmed the field name changed']]),
+      [2, 'Elias', 'Review once both services are checked', 'Waiting for June’s result'],
     ]
+    return `<div class="hq-roster">${roles.map(([i, name, role, status]) => `<div><img src="${portraits[i]}" alt=""><span><b>${name}</b><small>${running ? status : role}</small></span></div>`).join('')}</div>`
+  }
+  function plan() {
     page(
       `<h3>Today’s team</h3><p>${reuse ? 'We’ll use Iris’s notes and save a handoff.' : 'Iris will check the package again.'} I’ll bring the findings back to you.</p>
-    <div class="hq-roster">${roles.map(([i, name, role]) => `<div><img src="${portraits[i]}" alt=""><span><b>${name}</b><small>${role}</small></span></div>`).join('')}</div>
+    ${roster(false)}
     <button class="primary" data-run>Rehearse this plan</button>
     <button class="secondary" data-iris>${reuse ? 'Revisit the evidence' : 'Has Iris already checked?'}</button>`,
       { run, iris: notes },
@@ -69,10 +72,12 @@ export function morningExample({ page, people, open, portraits }) {
   }
   function run() {
     page(
-      `<h3>At the planning table</h3><p>Theo reproduced all three failures. June is checking the reporting contract. Elias is waiting for her result.</p>
+      `<h3>At the planning table</h3>
+   ${roster(true)}
    <small>INV-4821 · Scripted handoffs · No services contacted</small>
-   <button data-advance class="primary">Hear the review</button>`,
-      { advance: review },
+   <button data-advance class="primary">Hear the review</button>
+   <button data-plan class="secondary">Revisit the plan</button>`,
+      { advance: review, plan },
     )
   }
   function review() {

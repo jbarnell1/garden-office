@@ -37,14 +37,19 @@ In the fictional example, ask about the overnight failures. Open the source note
 
 ## Work with Maya
 
-In an open local project Maya presents one cue from the current office. A permission request takes precedence over a question, an interrupted desk or a returned result. To check other visited offices on desktop, use **Ctrl/⌘+Shift+L**. The campus gets aggregate counts. The details remain in each office.
+In an open local project Maya presents one cue from the current office. A permission request takes precedence over a question, an interrupted desk or a returned result. To check other visited offices on desktop, use **Ctrl/⌘+Shift+L**. Choose **Find another office** at Reception to search by project, person or task on desktop. Open the project and choose the conversation there. You can start a new one in a project that allows invitations. The campus gets aggregate counts. The details remain in each office.
 
 1. Choose **Bring Maya a task**. Enter a goal or a ticket reference.
 2. Choose **Discuss with Maya**. Edit the draft, then choose a conversation. Maya's reception view uses local status. A provider only sees a message you send from a connected desk.
 3. Check the provider, model and folder. The proposed desk name is Maya and the suggested task label is **HQ · Intake**. Choose **Keep a local link in Recent** if you want to return after restarting. Leave the label in place to find the thread from reception. Matching labels help discovery. The office verifies the thread separately.
 4. Review the conversation and send when ready. If your provider already has authorized tools for Jira, Teams, Slack or test results, ask for evidence from those tools. The request to stay read-only is a prompt. Provider permissions still govern actions. Garden Office does not sign in to or poll those services.
-5. Choose **Forward → Use as team context** on a reply. Shorten it to 3,000 characters or fewer and remove private details before sharing. Write the actual goal yourself. Only the edited reference enters the context box. No roster or work starts automatically.
-6. For a goal you already know, **Draft a team plan** skips the planning conversation. Solo work opens a normal conversation. [Team work](TEAMS.md) asks for approval before delegation.
+5. Choose **Plan** under an **HQ · Intake** reply. In other conversations use **Forward → Use as team context**. Select an excerpt first if the reply exceeds 3,000 characters. Only that reply goes into the editable reference field. Remove private details and write the goal yourself. You can return to the conversation with your chat draft intact.
+
+### Start with a goal
+
+Choose **Bring Maya a task → Draft a team plan**. Try “Fix the retry bug, then get an independent review.” You’ll see the proposed desks beside Maya. **Back** lets you adjust the goal, add shared context or choose a different size. **Back to Maya** carries the edited goal and context back to Reception. For a single owner, the planner offers a regular conversation with an unsent draft.
+
+Check the [team](TEAMS.md), folders and provider applications before approving. Follow the handoffs in the panel or come back through **See the team** when Maya highlights the assignment. Select a teammate to visit their project desk. Leaving Reception does not stop a running team.
 
 An idle desk that is awaiting another worker's return shows who it is waiting for. The resting pose and glance are illustrative. An actual question or approval takes precedence. Reduced motion keeps the text. A break has no effect on scheduling, provider sessions or usage.
 

@@ -78,6 +78,10 @@ The controlled walkthrough covers duplicate and new releases, missed or failed r
 
 **Milestones 9.1–9.4 have a first working path.** [Headquarters](docs/HEADQUARTERS.md) shows confirmed dependencies, one project update, intake drafts, explicit feedback and reversible preferences. The four-floor interior is open from the demo gallery, campus, building overview and Q. Its hosts guide you to project actions without creating sessions. The loft, library and rooftop have separate layouts, with an interactive telescope and a temporary night preview. Repeated comparable ratings can support a limited retrospective. The [fictional morning](https://jbarnell1.github.io/garden-office/#hq) rehearses the connected day. Enterprise authentication, background collection, automatic controlled experiments and autonomous cross-project staffing remain open.
 
+**Reception to delegation.** The desktop project finder is accessible at Reception. A local intake reply can become editable reference material in one action. A user-written goal that warrants a team goes straight to roster review beside Maya. The same panel shows the confirmed assignment and its returns. Project access, folder review and provider authorization stay local.
+
+**Open session continuity work.** An observed terminal session remains read-only. Before offering a handoff, verify a provider-supported resume target in the selected checkout, establish that the original writer has released it and ask the user to confirm. Test restarts, simultaneous use, stale identities and revoked project access. For watch-only helper seating, require a provider-reported parent relationship or a hook. A shared directory alone cannot establish delegation.
+
 ## What belongs where
 
 | Surface | Everyday action | Details on demand |

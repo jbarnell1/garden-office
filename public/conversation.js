@@ -1,4 +1,5 @@
 import { checkpointDraft } from './handover-note.js'
+import { intakeTopic } from './contracts-conversation.js'
 import { dependencyLabel } from './contracts-team.js'
 import { hosts } from './core.js'
 import { esc, icon } from './studio-ui.js'
@@ -140,6 +141,7 @@ export function conversationPanel({
   detach,
   discard,
   handoff,
+  planReply,
   pass,
   newConversation,
   switchConversation,
@@ -550,6 +552,9 @@ export function conversationPanel({
       get('.cv-jump'),
       (text) => issue(record, text),
       handoff ? (text) => run(record, 'forward', () => handoff(record.id, text)) : null,
+      planReply && session.topic === intakeTopic
+        ? (text) => run(record, 'forward', () => planReply(record.id, text))
+        : null,
     )
     button('back').onclick = () => closePanel(v)
     v.skip.onclick = () => focusEntry(v)

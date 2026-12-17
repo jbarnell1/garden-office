@@ -221,7 +221,7 @@ export function headquartersVisit({
     find('[data-stargaze]').onclick = () => twilight(!visit.sky)
     find('[data-purpose]').onclick = () => use(visit.floor)
     tag.onclick = () => use(visit.floor)
-    for (const button of root.querySelectorAll('[data-stop]')) {
+    for (const button of root.querySelectorAll('nav [data-stop]')) {
       button.onclick = () => ride(+button.dataset.stop)
     }
     for (const button of root.querySelectorAll('[data-lens]'))
@@ -276,7 +276,7 @@ export function headquartersVisit({
   }
   function ride(next) {
     visit.root
-      .querySelectorAll('[data-stop]')
+      .querySelectorAll('nav [data-stop]')
       .forEach((button, i) => button.classList.toggle('bound', next === i && next !== visit.floor))
     if (next === visit.floor) {
       visit.pending = undefined
@@ -311,7 +311,7 @@ export function headquartersVisit({
       departments.map((_, i) => departmentPlan(i)),
       floor,
     )
-    for (const button of root.querySelectorAll('[data-stop]')) {
+    for (const button of root.querySelectorAll('nav [data-stop]')) {
       button.classList.remove('bound')
       button.setAttribute('aria-current', +button.dataset.stop === floor ? 'location' : 'false')
     }

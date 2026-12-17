@@ -2971,6 +2971,7 @@ async function start() {
       sheet, modal, chats, example, available: driveAvailable, panel: hq.panel,
       project: project.name, git: !!project.git, portraits,
       request: conversationRequest, board,
+      findOffice: commandAvailable('findOffice') ? () => runCommand('findOffice') : null,
     })
     if (department === 1) return board()
     if (department === 2) return peoplePractice({ sheet: hq.panel, example, portraits, back: hq.dismiss })

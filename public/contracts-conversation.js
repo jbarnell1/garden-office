@@ -1,6 +1,8 @@
 // Shared wire limits count UTF-16 code units, just like HTML maxlength.
 // A valid form grants no access. The server still checks the checkout,
 // executable, session identity, permissions and capacity at dispatch.
+// Discovery hint only. This editable label conveys no provider authority.
+export const intakeTopic = 'HQ · Intake'
 export const hosts = Object.freeze({ claude: 'Claude Code', codex: 'Codex', copilot: 'Copilot' })
 export const providers = Object.freeze(/** @type {const} */ (['claude', 'codex', 'copilot']))
 /** @typedef {typeof providers[number]} Provider */

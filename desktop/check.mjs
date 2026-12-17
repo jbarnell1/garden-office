@@ -6,6 +6,7 @@ import { app, dialog, Menu, shell } from 'electron'
 import { join } from 'node:path'
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
+import { stableNode } from '../observer/node-path.mjs'
 import { projectKey } from '../observer/project.mjs'
 import { recordHook } from '../observer/index.mjs'
 
@@ -393,7 +394,7 @@ async function verify(win, index) {
     const preview = await run(
       "fetch('api/hooks?host=claude').then(r=>r.json()).then(v=>v.hooks.SessionStart[0].hooks[0])",
     )
-    assert.equal(preview.command, process.env.npm_node_execpath)
+    assert.equal(preview.command, stableNode(process.env.npm_node_execpath))
     if (packaged) assert.equal(preview.args[0], join(app.getAppPath(), 'observer', 'capture.mjs'))
     assert.equal(await run('window.gardenDesktop.chooseProject()'), false)
     assert.ok(!win.isDestroyed())
@@ -408,16 +409,23 @@ async function verify(win, index) {
   assert.equal(picks, 2)
   assert.equal(menuItem('visitWaiting').enabled, false)
   assert.equal(menuItem('notify').checked, false)
-  await run("document.getElementById('projectSwitch').click()")
-  while (!(await run("document.querySelectorAll('.officeRow').length===2"))) await delay(120)
+  // Reception opens the same project picker as File → Find project office.
+  await run("document.dispatchEvent(new KeyboardEvent('keydown',{key:'q',bubbles:true}))")
+  await until("document.querySelector('#hq-visit [data-purpose]')")
+  await run("document.querySelector('#hq-visit [data-purpose]').click()")
+  await until("document.querySelector('#headquarters [data-find]')")
+  await run("document.querySelector('#headquarters [data-find]').click()")
+  await until("document.activeElement?.matches('[data-find-office]')")
+  await until("document.querySelectorAll('.officeRow').length === 2")
   menuItem('checkOffices').click()
   await delay(100)
   assert.ok(await run("!!document.querySelector('dialog[open] #projectShelf')"))
   await run("document.querySelector('[data-campus]').click()")
-  while (!(await run("document.querySelectorAll('#campus [data-site]').length === 2"))) await delay(90)
+  await until("document.querySelectorAll('#campus [data-site]').length === 3")
+  assert.equal(await run("document.querySelector('#campus [data-site]:last-child b').textContent"), 'Headquarters')
   assert.equal(await run("document.querySelectorAll('#campus .waiting').length"), 0)
   await run("document.querySelector('[data-survey]').click()")
-  while (!(await run("!document.querySelector('[data-survey]').disabled"))) await delay(90)
+  await until("!document.querySelector('[data-survey]').disabled")
   assert.equal(await run('document.activeElement?.dataset.site'), '1')
   assert.equal(await run('document.querySelector(\'[data-site="1"] .campus-hint\').textContent'), '2 waiting')
   assert.equal(
@@ -426,7 +434,7 @@ async function verify(win, index) {
   )
   assert.equal(menuItem('visitWaiting').enabled, false)
   await run("document.querySelector('.campus-close').click()")
-  while (!(await run("!!document.querySelector('#stage #scene')"))) await delay(90)
+  await until("document.querySelector('#stage #scene')")
   // A native check can bring the map forward, never switch a project.
   assert.equal(await run('gardenDesktop.setCompanion(true)'), true)
   await until("document.documentElement.dataset.companion === 'true'")

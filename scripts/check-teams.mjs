@@ -177,7 +177,10 @@ async function exercise(browser, touch) {
   }
   const stage = async (name) => {
     await shot(name)
-    const width = await find('dialog[open]').evaluate((el) => el.scrollWidth - el.clientWidth)
+    const width = await find('dialog[open]').evaluate((el) => {
+      const surface = el.querySelector('.hq-panel') ?? el
+      return surface.scrollWidth - surface.clientWidth
+    })
     assert.ok(width <= 2, label + ' ' + name + ' overflowing by ' + width + 'px')
   }
   const planner = async () => click('#chat-list [data-team]')
@@ -236,9 +239,25 @@ async function exercise(browser, touch) {
     assert.deepEqual(solo[0].messages, [])
     assert.equal(solo[0].closed, 1)
     assert.deepEqual(actions, [])
-    await click('[data-act=conversations]')
-    await planner()
+    // Let the camera finish leaving the solo desk before entering HQ.
+    for (let retry = 0; retry < 20 && !(await find('#hq-visit').count()); retry++) {
+      await delay(200)
+      await page.keyboard.press('q')
+    }
+    await click('#hq-visit [data-purpose]')
+    await click('#headquarters [data-plan]')
+    await find('#headquarters textarea').fill(typo + ' Then get an independent review.')
+    await click('#headquarters [data-brief]')
+    await wait('.hq-panel .tp-roster')
+    assert.equal(await find('.tp-person').count(), 2)
+    assert.deepEqual(actions, [])
+    await click('.tp-roster [data-back]')
     await find('.tp-goal [name=goal]').fill(goal)
+    await click('.tp-goal [data-back-draft]')
+    await wait('#headquarters textarea')
+    assert.equal(await find('#headquarters textarea').inputValue(), goal)
+    await click('#headquarters [data-brief]')
+    await wait('.hq-panel .tp-goal')
     await click('.tp-goal details:has([name=context]) summary')
     await find('.tp-goal [name=context]').fill(context)
     await find('.tp-goal [name=size]').selectOption('3')
@@ -325,7 +344,7 @@ async function exercise(browser, touch) {
     assert.equal(hosts.length, 0)
     approve('team')
     await click('.tp-review [data-start]')
-    await wait('.tp-live')
+    await wait('.hq-panel .tp-live')
     if (tree) assert.match(await find('.tp-members button').nth(1).innerText(), /Worktree 1/)
     const lead = await turn(0, 1, [])
     assert.equal(hosts.length, 1)
@@ -366,7 +385,6 @@ async function exercise(browser, touch) {
     // result and a human choice. No feedback action should send a turn.
     await page.keyboard.press('Escape')
     await find('#team-planner').waitFor({ state: 'hidden' })
-    await page.keyboard.press('q')
     await click('#hq-visit [data-purpose]')
     await click('#headquarters [data-hq-people]')
     await wait('[data-practice-member="0"]')
@@ -394,7 +412,7 @@ async function exercise(browser, touch) {
     await click('[data-practice-back]')
     await click('[data-practice-back]')
     await click('#headquarters [data-visit]:text-is("See the team")')
-    await wait('.tp-live')
+    await wait('.hq-panel .tp-live')
     assert.deepEqual(
       hosts.map((h) => h.messages.length),
       [3, 1, 1],

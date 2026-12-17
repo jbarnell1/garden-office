@@ -255,7 +255,7 @@ export function deskChat({
             'Choose a shorter excerpt without hidden characters, up to ' + teamLimits.brief + ' characters.'
           return
         }
-        team.fromReply(context)
+        team.fromReply(context, (draft) => handoff(source, text, suggestedTopic, discussion, draft.context))
       }
     fresh.onclick = () => {
       if (valid()) chooser.launch({ draft: line.value, suggestedTopic, backToDraft })
@@ -370,6 +370,13 @@ export function deskChat({
       refresh()
     },
     handoff,
+    planReply(id, text) {
+      const row = lookup(id)
+      if (modal.open || !row || row.state === 'closed') return
+      // Longer replies need a human-selected excerpt. Never truncate evidence.
+      if (briefProblem('Plan', text)) return handoff(id, text)
+      return team.fromIntake(text)
+    },
     pass(source, current, reserve, checkpoint) {
       return passDesk({
         request,

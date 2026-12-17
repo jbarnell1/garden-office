@@ -122,7 +122,7 @@ function tools(row, existing) {
   return box
 }
 
-function bubble(row, report, forward) {
+function bubble(row, report, forward, plan) {
   const article = element('article', 'cv-' + row.type)
   if (row.type === 'user') {
     article.setAttribute('aria-label', 'You')
@@ -133,6 +133,7 @@ function bubble(row, report, forward) {
     const controls = element('div', 'cv-reply-tools')
     controls.append(copy(row.text, report))
     if (forward) controls.append(action('Forward', 'arrow-up-right', () => forward(row.text)))
+    if (plan) controls.append(action('Plan', 'sprout', () => plan(row.text)))
     article.append(controls)
   } else article.textContent = row.text
   return article
@@ -144,7 +145,7 @@ export function nearBottom({ scrollHeight, scrollTop, clientHeight }) {
 
 // Reconcile the changed tail only. In particular, expanded tool groups,
 // selections, and scroll anchors survive identical updates and new messages.
-export function streamLog(scroll, feed, jump, report, forward) {
+export function streamLog(scroll, feed, jump, report, forward, plan) {
   let previous = []
   let following = true
   let height
@@ -181,7 +182,7 @@ export function streamLog(scroll, feed, jump, report, forward) {
         continue
       }
       changed = true
-      const next = row.type === 'tool' ? tools(row, group && old) : bubble(row, report, forward)
+      const next = row.type === 'tool' ? tools(row, group && old) : bubble(row, report, forward, plan)
       next.classList.toggle('cv-stream', !!row.streaming)
       if (!old) feed.append(next)
       else if (old !== next) old.replaceWith(next)

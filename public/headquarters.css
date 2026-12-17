@@ -149,6 +149,11 @@
   --desk-width: clamp(336px, 27vw, 394px);
   grid-template-columns: minmax(0, 1fr) var(--desk-width);
 }
+@media (min-width: 761px) {
+  #hq-visit:has(#team-planner) {
+    --desk-width: clamp(400px, 35vw, 510px);
+  }
+}
 .hq-scene {
   position: relative;
   isolation: isolate;

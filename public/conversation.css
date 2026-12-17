@@ -357,6 +357,7 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   margin-top: 0.6em;
 }
 #conversation .cv-reply-tools {
+  flex-wrap: wrap;
   gap: 3px;
   margin: 3px 0 -5px -6px;
 }

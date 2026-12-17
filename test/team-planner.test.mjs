@@ -88,6 +88,24 @@ test('a resident drafts plain editable text without submitting or accepting any 
   assert.deepEqual(calls, [{ action: 'status' }])
 })
 
+test('reception and reply shortcuts cannot replace another editor or route unchecked input', async () => {
+  const { team, modal, calls } = plannerFixture()
+  const panel = () => assert.fail('unexpected visit')
+  assert.equal(team.atReception(panel, { goal }), false)
+  for (const text of ['', ' ', 'x'.repeat(3001), 'a\u202eb', { goal }]) {
+    assert.equal(team.fromIntake(text), false)
+  }
+  modal.open = true
+  assert.equal(team.fromIntake('An agent reply'), false)
+  assert.equal(team.atReception(panel), false)
+  assert.equal(team.fromReply('A reply'), false)
+  modal.querySelector = (selector) => selector === '#headquarters'
+  assert.equal(team.atReception(panel, { goal: ' ' }), false)
+  assert.equal(team.atReception(panel, { goal, context: 'a\u202eb' }), false)
+  assert.equal(await team.draft({ goal }), false)
+  assert.deepEqual(calls, [])
+})
+
 test('a handoff validates both fields before replacing a sheet, and leaves unrelated drafts alone', async () => {
   const { team, calls, modal, details, elements } = plannerFixture()
   for (const input of [

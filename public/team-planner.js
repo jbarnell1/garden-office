@@ -254,7 +254,12 @@ function rosterForm(draft, ctx, catalog) {
   </form>`
 }
 
-function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profiles }, suggestion) {
+function rewindPlanner(root, modal) {
+  const surface = root.closest?.('.hq-panel') ?? modal
+  surface.scrollTop = 0
+}
+
+function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profiles }, suggestion, route) {
   root.innerHTML = briefForm(suggestion?.source)
   const brief = root.querySelector('form')
   if (suggestion) {
@@ -267,7 +272,7 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
   }
   const change = (section) => {
     for (const page of root.children) page.hidden = page !== section
-    root.closest('dialog').scrollTop = 0
+    rewindPlanner(root, root.closest('dialog'))
     section.querySelector('h2,textarea')?.focus({ preventScroll: true })
   }
   function lock(form, busy) {
@@ -407,6 +412,10 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
       lock(brief, false)
     }
   }
+  // Maya already received this goal from the user. Only skip the duplicate
+  // goal step when sizing leads to an editable roster, never a solo launch.
+  if (route?.suggest && workShape(suggestion.goal).count > 1) brief.requestSubmit()
+
   function approve(form, data, preview, warnings) {
     const page = document.createElement('section')
     page.className = 'tp-review'
@@ -635,7 +644,7 @@ function teamStatus({ root, modal, team, active, call, visit, context }) {
     <div class="tp-members"></div>
     <b data-count></b><div class="tp-events"></div>
   </section>`
-  modal.scrollTop = 0
+  rewindPlanner(root, modal)
   const get = (s) => root.querySelector(s)
   const buttons = [...root.querySelectorAll('[data-control]')]
   const note = get('[data-offline]')
@@ -772,9 +781,10 @@ function teamStatus({ root, modal, team, active, call, visit, context }) {
 }
 
 export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit, conversation, profiles }) {
-  async function show(suggestion) {
+  async function show(suggestion, route) {
     if (!context().available) return false
-    sheet(
+    const present = route?.panel ?? sheet
+    present(
       'Team planner',
       '<section id="team-planner" class="chat-setup"><small role="status">Checking team status…</small></section>',
     )
@@ -789,6 +799,20 @@ export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit,
       },
       { once: true },
     )
+    const returnLink = (form) => {
+      if (!route?.back) return
+      const link = document.createElement('button')
+      link.type = 'button'
+      link.className = 'secondary'
+      link.dataset.backDraft = ''
+      link.textContent = route.label
+      link.onclick = () => {
+        if (!active()) return
+        route.back(form ? { goal: form.elements.goal.value, context: form.elements.context.value } : suggestion)
+      }
+      const parent = form ?? root
+      parent.append(link)
+    }
     const watch = (team) => {
       if (team) teamStatus({ root, modal, team, active, call, visit, context })
       else root.textContent = 'Reopen the team planner to check the current status.'
@@ -801,20 +825,25 @@ export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit,
         root.innerHTML = `<p>This project already has a team. Return to ${suggestion.source || 'the planner'} after dismissing the team to draft a new plan.</p>
           <button type="button" class="secondary" data-current-team>View current team</button>`
         const current = root.querySelector('[data-current-team]')
-        current.onclick = () => active() && open()
+        current.onclick = () => active() && show(undefined, { panel: route?.panel })
+        returnLink()
         current.focus()
         return false
       }
       const solo = (request) =>
         conversation({
           draft: [request.goal, request.context].filter(Boolean).join('\n\n'),
-          backToDraft: () => show({ ...request, source: suggestion?.source }),
+          backToDraft: () => show({ ...request, source: suggestion?.source }, { ...route, suggest: false }),
         })
-      teamDraft({ root, ctx: context, active, call, catalog, plan, watch, solo, profiles }, suggestion)
-      modal.scrollTop = 0
+      teamDraft({ root, ctx: context, active, call, catalog, plan, watch, solo, profiles }, suggestion, route)
+      returnLink(root.querySelector('.tp-goal'))
+      rewindPlanner(root, modal)
       return true
     } catch (error) {
-      if (active()) root.textContent = error.message
+      if (active()) {
+        root.textContent = error.message
+        returnLink()
+      }
       return false
     }
   }
@@ -823,20 +852,32 @@ export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit,
   const open = () => show()
   // A coworker's suggestion is reference material. A person must supply
   // the goal explicitly before automatic sizing or any approval can occur.
-  open.fromReply = (text) => {
+  open.fromReply = (text, back) => {
     if (!modal.open || !modal.querySelector('#chat-forward') || !text || briefProblem('Plan', text))
       return false
-    return show({ goal: '', context: text, source: 'a conversation' })
+    return show({ goal: '', context: text, source: 'a conversation' }, { back, label: 'Back to reply' })
+  }
+  open.fromIntake = (text) => {
+    if (modal.open || !text || briefProblem('Plan', text)) return false
+    return show(
+      { goal: '', context: text, source: 'an intake conversation' },
+      { back: () => modal.close(), label: 'Back to conversation' },
+    )
+  }
+  open.atReception = (panel, draft, back) => {
+    if (!modal.open || !modal.querySelector('#headquarters')) return false
+    if (!draft) return show(undefined, { panel })
+    const { goal, context = '' } = draft
+    if (briefProblem(goal, context)) return false
+    return show({ goal, context, source: 'Maya' }, { panel, back, label: 'Back to Maya', suggest: true })
   }
   open.draft = async (input) => {
     const { goal, context = '' } = input ?? {}
-    const source = modal.querySelector('#headquarters')
-      ? 'Maya'
-      : modal.querySelector('#project-duty')
-        ? 'Rowan'
-        : modal.querySelector('#base-office')
-          ? 'the planning board'
-          : 'Iris'
+    const source = modal.querySelector('#project-duty')
+      ? 'Rowan'
+      : modal.querySelector('#base-office')
+        ? 'the planning board'
+        : 'Iris'
     if (
       briefProblem(goal, context) ||
       (modal.open &&

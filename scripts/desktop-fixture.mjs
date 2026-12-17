@@ -43,7 +43,8 @@ try {
   }
   const config = await (await get('api/hooks?host=claude')).json()
   const { command, args } = config.hooks.SessionStart[0].hooks[0]
-  assert.equal(command, process.execPath)
+  const { stableNode } = await import(pathToFileURL(join(app, 'observer', 'node-path.mjs')).href)
+  assert.equal(command, stableNode(process.execPath))
   assert.equal(args[0], join(app, 'observer', 'capture.mjs'))
   execFileSync(command, args, {
     env: { ...process.env, CLAUDE_CODE_SESSION_ID: 'synthetic-test' },

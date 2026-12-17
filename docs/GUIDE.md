@@ -76,7 +76,7 @@ The [desktop app](DESKTOP.md) shows the folders you opened this run. The map sha
 
 ### Find a desk across projects
 
-In the desktop app, choose **File → Find project office**. Search by project name or type at least two characters of a desk name or task. Results draw on running conversations and explicitly saved Recent links in visited offices. Open the office, then use **Conversations** to choose the exact thread. Within a project you can combine words in any order, such as **checkpoint Maya** or **Desk 3 Codex**. **Passed from Codex** finds a handover in that direction.
+In the desktop app, choose **File → Find project office** or **Find another office** at Maya’s desk in a connected project. Search by project name or type at least two characters of a desk name or task. Results draw on running conversations and explicitly saved Recent links in visited offices. Open the office, then use **Conversations** to choose the exact thread. Within a project you can combine words in any order, such as **checkpoint Maya** or **Desk 3 Codex**. **Passed from Codex** finds a handover in that direction.
 
 After urgent questions, a standup can bring you to a stopped desk with a checkpoint. **Visit desk** checks the current conversation before opening it. The room never reads the checkpoint or the interrupted request aloud. Visiting does not send anything.
 
@@ -396,7 +396,7 @@ Use **Conversations → Team planner** or press **P** in a trusted local project
 
 ## Headquarters
 
-Choose **Headquarters** in **Explore the demos** or select its island on **Project campus**. From a room use **Q**, **Building → HQ** or **P → Headquarters · Maya**. Visit Reception, Planning, People and the Observatory with the lift or **Page Up** and **Page Down**. Select Maya once at reception or choose **Talk to Maya**. Close the side panel to return to the same camera view. The office shortcuts **[** and **]** also change floors in HQ. Upstairs, visit the drafting station, the reading circle or the [rooftop observatory](https://jbarnell1.github.io/garden-office/#observatory). Tap the telescope or choose **Stargaze** for a temporary evening preview. [Meet Maya](HEADQUARTERS.md) to discuss a task, review one decision or give feedback on a returned contribution. [Rehearse a fictional morning](https://jbarnell1.github.io/garden-office/#hq) without a provider account.
+Choose **Headquarters** in **Explore the demos** or select its island on **Project campus**. From a room use **Q**, **Building → HQ** or **P → Headquarters · Maya**. Visit Reception, Planning, People and the Observatory with the lift or **Page Up** and **Page Down**. Select Maya once at reception or choose **Talk to Maya**. Close the side panel to return to the same camera view. The office shortcuts **[** and **]** also change floors in HQ. Upstairs, visit the drafting station, the reading circle or the [rooftop observatory](https://jbarnell1.github.io/garden-office/#observatory). Tap the telescope or choose **Stargaze** for a temporary evening preview. [Meet Maya](HEADQUARTERS.md) to discuss a task, review one decision or give feedback on a returned contribution. In an **HQ · Intake** conversation, choose **Plan** under a reply to review it as shared context. Your unsent chat stays at the desk. To go straight to staffing from Reception, choose **Bring Maya a task → Draft a team plan**. [Rehearse a fictional morning](https://jbarnell1.github.io/garden-office/#hq) without a provider account.
 
 ## Who should take this?
 
