@@ -4,6 +4,7 @@ import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { digest, isOpaque } from '../observer/events.mjs'
 import { projectDuty } from '../lib/project-duty.mjs'
+import { dutyReader } from '../lib/project-duty-git.mjs'
 import { projectDutyFixture as fixture } from '../scripts/quality/project-duty-fixture.mjs'
 
 const hour = 3600000
@@ -124,27 +125,55 @@ test('branch or folder replacement hides evidence even with identical HEAD', asy
 })
 
 test('suspending a visit or retiring during a comparison cannot publish a late finding', async (t) => {
-  const { start, commit, request, act, clock, open } = await fixture(t)
+  const { start, commit, act, clock, open, root, home } = await fixture(t)
   await start('tests')
   await commit('change.js')
   clock.at += hour
+  // A fast Git subprocess can finish between a status read and retirement.
+  // Hold a real comparison result just before the publication transaction.
+  async function comparing(signal) {
+    let arrive, release
+    const ready = new Promise((resolve) => { arrive = resolve })
+    const hold = new Promise((resolve) => { release = resolve })
+    const duty = projectDuty(root, digest(root), {
+      home,
+      now: () => clock.at,
+      createReader(path, abort) {
+        const reader = dutyReader(path, abort)
+        return {
+          ...reader,
+          async compare(reservation) {
+            const result = await reader.compare(reservation)
+            arrive(result)
+            await hold
+            return result
+          },
+        }
+      },
+    })
+    const pending = duty.request({ action: 'tick' }, signal)
+    const outcome = await Promise.race([ready, pending])
+    assert.ok(outcome.finding)
+    return { pending, release }
+  }
   const controller = new AbortController()
-  const inFlight = request({ action: 'tick' }, controller.signal)
-  // A queued status read observes the durable debit before the completion.
+  const first = await comparing(controller.signal)
   const reserved = (await act('status')).duty
   assert.equal(reserved.remaining, 7)
   controller.abort()
-  assert.equal((await inFlight).status, 'unavailable')
+  first.release()
+  assert.equal((await first.pending).status, 'unavailable')
   const after = (await open()({ action: 'tick' })).duty
   assert.equal(after.finding, undefined)
   assert.equal(after.remaining, 7)
   assert.equal(after.issue, 'unavailable')
   clock.at += hour
-  const later = act('tick')
+  const later = await comparing()
   const pending = (await act('status')).duty
   assert.equal(pending.remaining, 6)
   assert.equal((await act('retire', pending)).status, 'ok')
-  assert.equal((await later).status, 'changed')
+  later.release()
+  assert.equal((await later.pending).status, 'changed')
   assert.equal((await act('status')).duty, null)
 })
 
