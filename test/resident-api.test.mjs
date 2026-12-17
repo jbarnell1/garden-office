@@ -1,9 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, realpath, rename, rm } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { mkdir, mkdtemp, realpath, rename, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startServer } from '../server.mjs'
+import { conversationHistory } from '../lib/conversation-history.mjs'
+import { conversationLocation } from '../lib/conversations.mjs'
+import { digest } from '../observer/events.mjs'
 
 const config = { source: 'copilot', interval: 6, budget: 4, keep: 5, quiet: false }
 const start = { action: 'start', config }
@@ -196,6 +200,73 @@ test('quiet desk and local bookmarks survive restart without affecting reads or 
   assert.equal(cleared.next, first.next)
   assert.equal(cleared.used, 1)
   assert.deepEqual(await latest(), cleared)
+  assert.deepEqual(reads, [config.source])
+})
+
+test('a private discussion link needs an exact saved thread in this project and a present folder', async (t) => {
+  const { open, request, root, projectPath, latest, reads } = await fixture(t)
+  const { folder } = await conversationLocation({ path: projectPath })
+  const history = conversationHistory(digest(projectPath))
+  const foreign = conversationHistory(digest('different-project'))
+  const card = {
+    provider: 'codex',
+    name: 'Finch',
+    topic: 'Private title',
+    folder,
+    seat: 1,
+    model: '',
+    at: Date.now(),
+  }
+  const hostId = randomUUID()
+  await foreign.remember({ ...card, hostId: randomUUID() })
+  const [outside] = await foreign.list()
+  await history.remember({ ...card, hostId: randomUUID(), folder: digest('disconnected') })
+  await history.remember({ ...card, hostId })
+  const [saved, missing] = await history.list()
+  let calls = 0
+  const options = {
+    projectPath,
+    conversationAdapters: {
+      find() {
+        calls++
+        throw Error()
+      },
+      open() {
+        calls++
+        throw Error()
+      },
+    },
+  }
+  await open(options)
+  await request(start)
+  const first = await latest()
+  const link = (w, discussion) => request({ ...act(w, 'discussion'), discussion })
+  for (const bad of [undefined, '', 'Finch', hostId, [saved.id], { id: saved.id }])
+    assert.equal((await link(first, bad)).status, 'invalid')
+  for (const id of [outside.id, missing.id, digest('unknown')])
+    assert.equal((await link(first, id)).status, 'changed')
+  const { watch: linked } = await link(first, saved.id)
+  assert.deepEqual(linked, { ...first, version: linked.version, discussion: saved.id })
+  assert.notEqual(linked.version, first.version)
+  assert.equal((await link(first, null)).status, 'changed')
+  assert.equal((await latest()).discussion, undefined)
+  const file = join(root, 'state', 'residents', digest(projectPath, folder), 'watch.json')
+  const raw = await readFile(file, 'utf8')
+  assert.doesNotMatch(raw, /Finch|Private title|hostId|codex/)
+  assert.ok(!raw.includes(hostId))
+  await open(options)
+  assert.deepEqual((await request(status)).watch, linked)
+  const { watch: cleared } = await link(linked, null)
+  assert.deepEqual(cleared, { ...first, version: cleared.version })
+  assert.deepEqual(await history.list(), [saved, missing])
+  const { watch: restored } = await link(cleared, saved.id)
+  await history.forget(saved.id)
+  await history.remember({ ...card, hostId: randomUUID() })
+  assert.deepEqual((await request(status)).watch, restored)
+  const { watch: detached } = await link(restored, null)
+  assert.equal((await link(detached, saved.id)).status, 'changed')
+  assert.equal((await request(status)).watch.discussion, undefined)
+  assert.equal(calls, 0)
   assert.deepEqual(reads, [config.source])
 })
 

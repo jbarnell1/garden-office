@@ -15,6 +15,7 @@ const modules = [
   'observer/return-target.mjs',
   'observer/copilot.mjs',
   'public/host-files.js',
+  'public/contracts-identity.js',
 ]
 const folders = ['observer', 'public']
 const entry = modules[0]

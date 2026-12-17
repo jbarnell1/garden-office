@@ -1,3 +1,4 @@
+import { isOpaque } from './contracts-identity.js'
 import { request } from './api.js'
 
 // Only split known implementation specialties. A role edited
@@ -51,7 +52,7 @@ export function folderAdvice(members, ctx, hosts, snapshot, chosen = new Set(), 
     Array.isArray(workers) &&
     Array.isArray(hosts?.rows) &&
     trees.filter((t) => t.current).length === 1 &&
-    trees.every((t) => /^[a-f0-9]{24}$/.test(t.id)) &&
+    trees.every((t) => isOpaque(t.id)) &&
     !workers.some((p) => p.linked && !p.worktree && p.type !== 'end') &&
     !active.has(undefined) &&
     Number.isSafeInteger(at) &&

@@ -714,6 +714,8 @@ async function check(browser, url, touch) {
     await press('[data-brief-ask]')
     await wait('[data-brief-answer]:has-text("9:59")')
     await wait('[data-brief-source] p')
+    await press('[data-brief-more]')
+    await wait('[data-brief-answer]:has-text("one confirmation")')
     await press('[data-brief-plan]')
     await wait('[data-brief-proposal]:has-text("Canopy 1.4")')
     await press('[data-brief-next]')

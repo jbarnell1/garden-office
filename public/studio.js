@@ -552,7 +552,8 @@ const iris = releaseOffice({
     if (playback.current || liveReplay) resume()
     if (selectedId !== id || overview) visitDesk(id)
   },
-  discuss: (text, topic) => chats.discussRelease(text, topic),
+  discuss: (...args) => chats.discussRelease(...args),
+  conversations: () => chats.discussion,
   plan: (brief) => chats.team.draft(brief),
 })
 const pocket = pocketDesk({
@@ -2313,6 +2314,10 @@ function handleAction(id) {
       break
     case 'quiet':
       quietView(!quiet)
+      break
+    case 'irisTalk':
+      playback.pause()
+      iris.talk(selectedId)
       break
     case 'resident':
       playback.pause()

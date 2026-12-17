@@ -1,6 +1,7 @@
+import { isOpaque } from './contracts-identity.js'
 // Preferences belong to the studio. The current checkout also works when
 // the host feed omits worktree metadata for a single-folder project.
-const valid = (key) => key === 'current' || /^[a-f0-9]{24}$/.test(key)
+const valid = (key) => key === 'current' || isOpaque(key)
 export function preferredDesks(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return {}
   const homes = {}

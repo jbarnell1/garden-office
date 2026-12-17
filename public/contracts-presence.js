@@ -1,3 +1,4 @@
+import { isOpaque } from './contracts-identity.js'
 import { validProvider } from './contracts-conversation.js'
 
 // The display key survives movement. A recent character can survive a new
@@ -44,7 +45,7 @@ export function presenceFor(p, row) {
     kind: 'conversation',
     person: p.id,
     visit: row.id,
-    ...(row.character && /^[a-f0-9]{24}$/.test(row.character) && { character: row.character }),
+    ...(row.character && isOpaque(row.character) && { character: row.character }),
   }
 }
 

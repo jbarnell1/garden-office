@@ -16,29 +16,15 @@ export function showFindingHint(element, item) {
   element.replaceChildren(heading, hint.question)
 }
 
-// Always use the time Iris first saw a tag. The publication could be older
-// than the assignment. A short retention window is not a full release log.
-export function retainedSince(items, period, now = Date.now()) {
-  if (period === 'new') return items.filter((item) => item.unread)
-  if (period === 'follow') return items.filter((item) => item.follow === true)
-  const first = new Date(now)
-  first.setHours(0, 0, 0, 0)
-  first.setDate(first.getDate() - (period === 'week' ? 6 : (first.getDay() + 6) % 7))
-  return items.filter((item) => item.at >= first.getTime() && item.at <= now)
-}
+import { retainedSince, findingPeriods } from './release-draft.js'
+export { retainedSince }
 
 const date = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
 // Only the fictional Canopy releases have a scripted rehearsal.
 function exampleProposal(item) {
-  const rehearsal =
-    item.tag === '1.4'
-      ? 'Allow back-to-back bookings. Keep Marmalade’s seat until 10. Try booking Maya at 9:59, then at 10:00. Only the second booking should work.'
-      : item.tag === '1.3'
-        ? 'Offer a freed seat to the first person waiting. Repeat the same cancellation twice. Only that person should receive a single offer.'
-        : item.idea
   return `<strong>Sample proposal · Canopy ${esc(item.tag)}</strong>
-    <p>${esc(rehearsal)}</p>
+    <p>${esc(item.proposal ?? item.idea)}</p>
     <small>Test with sample bookings. Keep the current rules if the check fails.</small>`
 }
 
@@ -46,7 +32,7 @@ export function releaseBrief(panel, { watch, ask, plan, example = false }) {
   const root = panel.querySelector('[data-brief]')
   if (!root || !watch) return
   const source = example ? 'Canopy' : releaseSources[watch.config.source]
-  const scopes = { new: 'Unread', monday: 'Since Monday', week: 'Last 7 days' }
+  const scopes = { ...findingPeriods }
   let period = 'new',
     index = 0
   const reply = root.querySelector('[data-brief-answer]')
@@ -54,12 +40,15 @@ export function releaseBrief(panel, { watch, ask, plan, example = false }) {
   const periodButtons = root.querySelector('[data-brief-period]')
   const next = root.querySelector('[data-brief-next]')
   const draftQuestion = root.querySelector('[data-brief-ask]')
+  const more = root.querySelector('[data-brief-more]')
   const propose = root.querySelector('[data-brief-plan]')
   const preview = root.querySelector('[data-brief-proposal]')
   const hint = root.querySelector('[data-brief-hint]')
   const evidence = root.querySelector('[data-brief-source]')
   const findings = example ? watch.items : watch.items.filter((row) => releaseInfo(watch.config.source, row))
   if (findings.some((row) => row.follow === true)) scopes.follow = 'Follow-ups'
+  // Keep the reply and its choices together below the pinned office on phones.
+  const reveal = () => root.querySelector('[data-brief-turn]')?.scrollIntoView({ block: 'nearest' })
   let item
   function answer() {
     const items = retainedSince(findings, period)
@@ -74,6 +63,7 @@ export function releaseBrief(panel, { watch, ask, plan, example = false }) {
     reply.hidden = false
     preview.hidden = true
     preview.replaceChildren()
+    if (more) more.hidden = true
     propose.hidden = !item || example || !plan
     showFindingHint(hint, watch.config?.topics === true && item)
     draftQuestion.hidden = !item
@@ -121,25 +111,44 @@ export function releaseBrief(panel, { watch, ask, plan, example = false }) {
     const size = retainedSince(findings, period).length
     index = index + 1 < size ? index + 1 : 0
     answer()
+    if (example) reveal()
   }
   draftQuestion.onclick = () => {
     if (!item) return
     if (!example) return ask({ ...item, source: watch.config.source })
     reply.textContent = item.idea
     draftQuestion.hidden = true
+    if (more && item.followUp) {
+      more.textContent = item.followUp.question
+      more.hidden = false
+    }
     propose.hidden = false
     evidence.open = true
     evidence.querySelector('summary').focus({ preventScroll: true })
+    reveal()
   }
+  if (more)
+    more.onclick = () => {
+      if (!example || more.hidden || !item?.followUp) return
+      more.hidden = true
+      evidence.open = false
+      const prompt = document.createElement('strong')
+      prompt.textContent = item.followUp.question
+      reply.replaceChildren(prompt, item.followUp.answer)
+      propose.focus({ preventScroll: true })
+      reveal()
+    }
   propose.onclick = () => {
     if (!item) return
     if (!example) return plan?.({ ...item, source: watch.config.source })
+    if (more) more.hidden = true
     propose.hidden = true
     reply.hidden = true
     evidence.open = false
     preview.innerHTML = exampleProposal(item)
     preview.hidden = false
-    preview.focus()
+    preview.focus({ preventScroll: true })
+    reveal()
   }
   periodButtons.innerHTML = Object.entries(scopes)
     .map(([k, label]) => `<button data-period="${k}">${label}</button>`)
@@ -152,6 +161,7 @@ export function briefMarkup(example) {
     <button class="secondary" data-brief-question>What did I miss?</button>
     <div hidden data-brief-results>
       <div data-brief-period role="group" aria-label="Show findings"></div>
+      ${example ? '<div data-brief-turn>' : ''}
       <p aria-live="polite" data-brief-answer></p>
       <p data-brief-hint hidden></p>
       <section data-brief-proposal hidden tabindex="-1" aria-label="Sample proposal"></section>
@@ -159,9 +169,11 @@ export function briefMarkup(example) {
       <small>${example ? 'Fictional releases and scripted replies. Nothing is sent or saved.' : 'Saved sightings only. A check can miss releases between visits.'}</small>
       <div class="iris-drafts">
         <button class="${example ? 'primary' : 'secondary'}" data-brief-ask></button>
+        ${example ? '<button class="primary" data-brief-more hidden></button>' : ''}
         <button class="secondary" data-brief-plan hidden>${example ? 'Preview a proposal' : 'Draft a proposal'}</button>
       </div>
       <button class="secondary" data-brief-next></button>
+      ${example ? '</div>' : ''}
     </div>
   </div>`
 }

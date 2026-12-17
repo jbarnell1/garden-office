@@ -391,7 +391,11 @@ export async function startServer({
         if (desktop) activity.desktop = desktop
         if (iris) {
           const snapshot = await iris.request({ action: 'status' })
-          if (snapshot.status === 'ok') activity.resident = snapshot.watch
+          if (snapshot.status === 'ok') {
+            // Only the private resident controls need the Recent reference.
+            if (snapshot.watch) delete snapshot.watch.discussion
+            activity.resident = snapshot.watch
+          }
         }
         memory.observe(currentEvents).catch(() => {})
         const reviewed = await review.load().catch(() => null)
@@ -435,7 +439,7 @@ export async function startServer({
     }
   })
   await new Promise((ok, fail) => server.once('error', fail).listen(port, '127.0.0.1', ok))
-  if (chats) iris = await releaseWatch(root, visit, residentRead)
+  if (chats) iris = await releaseWatch(root, visit, residentRead, chats.canDiscuss)
   return {
     url: 'http://127.0.0.1:' + server.address().port + prefix,
     ...(visit && {

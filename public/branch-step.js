@@ -1,3 +1,4 @@
+import { isOpaque } from './contracts-identity.js'
 // Shared by the preview and server. Only render literal, unambiguous local refs.
 function safeRef(ref) {
   return (
@@ -14,7 +15,7 @@ export function branchBases(data) {
   if (
     data?.status !== 'ok' ||
     typeof data.digest !== 'string' ||
-    !/^[a-f0-9]{24}$/.test(data.digest) ||
+    !isOpaque(data.digest) ||
     !Array.isArray(data.bases)
   )
     return []

@@ -1,3 +1,4 @@
+import { isOpaque } from './contracts-identity.js'
 import { icon } from './studio-ui.js'
 import { permissionText } from './conversation.js'
 import { messageLimit, messageOk } from './conversation-drafts.js'
@@ -14,7 +15,6 @@ const phases = ['staged', 'unstaged']
 const labels = { staged: 'Staged', unstaged: 'Unstaged' }
 const normalize = (text) => permissionText(text.replaceAll('\r\n', '\n'))
 const hashes = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
-const opaque = (value) => typeof value === 'string' && /^[0-9a-f]{24}$/.test(value)
 
 // File markers and changed lines may both begin with +++ or ---. Only
 // interpret a prefix as an edit inside the range declared by a hunk.
@@ -102,10 +102,10 @@ export function reviewStatus(data) {
   if (!data || data.status !== 'ok')
     return Object.hasOwn(statuses, data?.status) ? data.status : 'unavailable'
   if (
-    !opaque(data.digest) ||
+    !isOpaque(data.digest) ||
     typeof data.head !== 'string' ||
     !hashes.test(data.head) ||
-    !(data.tree === null || opaque(data.tree)) ||
+    !(data.tree === null || isOpaque(data.tree)) ||
     phases.some((p) => typeof data[p] !== 'string') ||
     !(data.staged || data.unstaged) ||
     data.staged.length + data.unstaged.length > 12000
@@ -161,11 +161,11 @@ const placeholder = '[Describe the specific change]'
 function readyHead(data) {
   return (
     data?.status === 'empty' &&
-    opaque(data.digest) &&
+    isOpaque(data.digest) &&
     typeof data.head === 'string' &&
     hashes.test(data.head) &&
     !/^0+$/.test(data.head) &&
-    (data.tree === null || opaque(data.tree)) &&
+    (data.tree === null || isOpaque(data.tree)) &&
     data.staged === undefined &&
     data.unstaged === undefined &&
     ['staged', 'unstaged', 'both', 'untracked', 'conflicts'].every((k) => data.counts?.[k] === 0)

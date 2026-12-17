@@ -169,6 +169,7 @@ export function conversationPanel({
     stage,
     removeFile,
     clear: forget,
+    prepareDraft,
   } = conversationDrafts({ attach, detach, refresh })
   function run(record, kind, invoke, success) {
     if (!current(record)) return
@@ -692,10 +693,5 @@ export function conversationPanel({
       stage(view.record, event.clipboardData.files)
     }
   })
-  function prepareDraft(id, text) {
-    if (!id || !messageOk(text)) return
-    const record = use({ id })
-    if (!record.text && !record.pending && !record.files.length) record.text = text
-  }
   return { show, hide, clear, prepareDraft }
 }

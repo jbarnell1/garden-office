@@ -98,6 +98,7 @@ async function fixture(t) {
     send,
     status,
     history: join(dir, 'conversations', project + '.json'),
+    canDiscuss: (id) => app.canDiscuss(id),
     async restart() {
       await app.close()
       app = create()
@@ -271,6 +272,55 @@ test('two identically named workers keep the right thread and folder after a res
   assert.equal(hosts.slice(3).find((h) => h.cwd === other).closed, true)
   await request('forget', { resume: recent[0].id })
   assert.equal((await request('catalog')).recent.length, 1)
+})
+
+test('Recent only opens a confirmed matching provider, thread and connected physical checkout', async (t) => {
+  const { request, start, hosts, send, restart, tree, adapters, other, canDiscuss } = await fixture(t)
+  const original = await start({ remember: true, tree })
+  await send(original.id)
+  hosts[0].emit({ type: 'done' })
+  const recent = async () => (await request('catalog')).recent[0]
+  const card = await recent()
+  assert.equal(card.open, original.id)
+  assert.equal(await canDiscuss(card.id), true)
+  await restart()
+  adapters.override = hosts[0].id
+  for (const options of [{ tree: null }, { tree, provider: 'claude' }]) {
+    const otherSession = await start(options)
+    assert.equal(otherSession.status, 'ok')
+    assert.equal((await recent()).open, undefined)
+    await request('close', { id: otherSession.id })
+  }
+  const open = adapters.open
+  let starting, confirm
+  const entered = new Promise((resolve) => {
+    starting = resolve
+  })
+  const ready = new Promise((resolve) => {
+    confirm = resolve
+  })
+  adapters.open = async (...args) => {
+    starting()
+    await ready
+    return open(...args)
+  }
+  await restart()
+  const pending = start({ tree, resume: card.id })
+  await entered
+  try {
+    assert.equal((await recent()).open, undefined)
+  } finally {
+    confirm()
+  }
+  const resumed = await pending
+  assert.equal(resumed.status, 'ok')
+  assert.equal((await recent()).open, resumed.id)
+  await rename(other, other + '-prior')
+  await mkdir(other)
+  const missing = await recent()
+  assert.equal(missing.missing, true)
+  assert.equal(missing.open, undefined)
+  assert.equal(await canDiscuss(card.id), false)
 })
 
 test('identity mismatches and disconnected checkouts fail closed', async (t) => {

@@ -1,13 +1,13 @@
+import { isOpaque } from './contracts-identity.js'
 import { quietHours } from './chimes.js'
 
 // No host names, directory paths, text or URLs cross this boundary. The native
 // process is given a short-lived route, not a command or a physical desk.
-const opaque = (id) => typeof id === 'string' && /^[a-f0-9]{24}$/.test(id)
 export function attentionRoutes({ local, project, disconnected, story }) {
   if (!local || !project?.explicit || project.hosted || project.simulation || disconnected || !story)
     return null
   return story.needs
-    .filter((row) => !row.stale && opaque(row.id) && opaque(row.personId))
+    .filter((row) => !row.stale && isOpaque(row.id) && isOpaque(row.personId))
     .map(({ id, personId }) => ({ id, personId }))
 }
 
@@ -65,7 +65,7 @@ export function createCompanion({ native, snapshot, change, refresh, visit, busy
 
   async function open(detail) {
     const { id, personId } = detail ?? {}
-    if (!opaque(id) || !opaque(personId) || busy()) return
+    if (!isOpaque(id) || !isOpaque(personId) || busy()) return
     const matches = () => attentionRoutes(snapshot())?.some((r) => r.id === id && r.personId === personId)
     if (!matches()) return
     const ticket = ++generation

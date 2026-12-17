@@ -1,3 +1,4 @@
+import { isOpaque } from './contracts-identity.js'
 import { presenceFor } from './contracts-presence.js'
 import { faceOf, dressedLook, faces } from './wardrobe.js'
 import { hosts, names, observe } from './core.js'
@@ -6,7 +7,7 @@ import { isActive } from './architect.js'
 // Current-project keys predate worktree support. Scope linked characters
 // by opaque checkout ID, never their display order.
 function checkout(p) {
-  return p.linked && /^[0-9a-f]{24}$/.test(p.worktree) ? p.worktree : undefined
+  return p.linked && isOpaque(p.worktree) ? p.worktree : undefined
 }
 
 function workerPrefix(p, tree) {
@@ -19,7 +20,7 @@ function workerPrefix(p, tree) {
 export function conversationWorker(row) {
   if (!row || row.state === 'closed' || !Object.hasOwn(hosts, row.provider)) return
   const key = row.state === undefined && row.session === undefined ? row.id : row.character
-  if (typeof key === 'string' && /^[0-9a-f]{24}$/.test(key)) return 'chat:' + key
+  if (isOpaque(key)) return 'chat:' + key
 }
 
 export function conversationName(row, cast) {

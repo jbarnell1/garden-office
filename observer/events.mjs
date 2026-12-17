@@ -1,10 +1,11 @@
+import { isOpaque } from '../public/contracts-identity.js'
 import { hookFiles } from '../public/host-files.js'
 import { createHash, randomUUID } from 'node:crypto'
 
 // Only one way in. The viewer never receives the original event, even on parse failure.
 export const digest = (...parts) =>
   createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 24)
-export const isOpaque = (value) => typeof value === 'string' && /^[0-9a-f]{24}$/.test(value)
+export { isOpaque }
 const supported = (host) => typeof host === 'string' && Object.hasOwn(hookFiles, host)
 const isIdentifier = (value) => typeof value === 'string' && value.trim() && value.length <= 512
 export const sessionKey = (project, host, id) =>

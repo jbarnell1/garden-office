@@ -193,6 +193,31 @@
   padding: 6px;
   line-height: 1.25;
 }
+#profile .iris-drafts [data-brief-more] {
+  text-wrap: balance;
+}
+@media (max-width: 800px) and (min-height: 621px) {
+  #profile [data-brief-turn] {
+    scroll-margin-block-start: calc(max(210px, 34dvh) + 8px);
+  }
+}
+@media (max-width: 380px) {
+  #profile [data-brief-turn] details {
+    margin-bottom: 5px;
+  }
+  #profile [data-brief-turn] [data-brief-answer] {
+    padding: 9px;
+    margin: 7px 0;
+  }
+  #profile [data-brief-turn] .iris-drafts button {
+    font-size: 13px;
+  }
+}
+#profile [data-brief-answer] strong {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--green);
+}
 #profile [data-brief-hint],
 #resident-desk [data-resident-hint] {
   color: var(--ink);

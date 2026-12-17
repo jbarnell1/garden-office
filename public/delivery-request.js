@@ -1,3 +1,4 @@
+import { isOpaque } from './contracts-identity.js'
 const hash = (value) =>
   typeof value === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value) && !/^0+$/.test(value)
 const branch = (value) =>
@@ -22,7 +23,7 @@ export function deliveryStep(data) {
     !branch(data.branch) ||
     /^(?:main|master)$/i.test(data.branch) ||
     typeof data.digest !== 'string' ||
-    !/^[a-f0-9]{24}$/.test(data.digest) ||
+    !isOpaque(data.digest) ||
     typeof data.patch !== 'string' ||
     !data.patch.trim() ||
     data.patch.length > 12000 ||

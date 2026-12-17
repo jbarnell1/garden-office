@@ -1,3 +1,4 @@
+import { discussionSheet } from './resident-discussion.js'
 import { residentPresence } from './contracts-presence.js'
 import { request } from './api.js'
 import { residentDesk, releaseStates } from './resident-desk.js'
@@ -11,6 +12,7 @@ export function releaseOffice({
   refresh,
   visit,
   discuss,
+  conversations,
   plan,
   transport = request,
 }) {
@@ -54,18 +56,19 @@ export function releaseOffice({
       )
     }
     if (proposal) return plan(draft.proposal)
-    discuss(draft.text, draft.topic)
+    discuss(draft.text, draft.topic, latest.discussion)
+  }
+  function updated(next) {
+    if (!available()) return
+    ++revision
+    watch = next
+    refresh()
   }
   const desk = residentDesk({
     modal,
     sheet,
     request: read,
-    updated(next) {
-      if (!available()) return
-      ++revision
-      watch = next
-      refresh()
-    },
+    updated,
     visit() {
       if (watch && available()) visit(watch.id)
     },
@@ -82,6 +85,10 @@ export function releaseOffice({
       if (expected !== revision) return
       watch = next
       desk.refresh(next)
+    },
+    talk(id) {
+      if (!available() || !watch || id !== watch.id) return
+      return discussionSheet({ modal, sheet, available, read, updated, chats: conversations(), watchId: id })
     },
     open(row) {
       if (!available()) return

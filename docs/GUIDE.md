@@ -76,7 +76,7 @@ The [desktop app](DESKTOP.md) shows the folders you opened this run. The map sha
 
 ## Catch up with Iris
 
-[Visit Iris in the public demo](https://jbarnell1.github.io/garden-office/#iris) or choose **Demos → Catch up with Iris**. Try **How could we use it? → Preview a proposal**, then **Next finding**. Canopy’s releases and recommendations are scripted. There is no subscription or account connection.
+[Visit Iris in the public demo](https://jbarnell1.github.io/garden-office/#iris) or choose **Demos → Catch up with Iris**. Try **How could we use it? → What if two people book at 10? → Preview a proposal**, then **Next finding**. Canopy’s releases and recommendations are scripted. There is no subscription or account connection.
 
 In a trusted local project, open **Motion and display → Resident desk · Iris**. Pick Claude Code, Codex or Copilot CLI, a schedule, a daily cap and how many releases to keep. **Start release watch** authorizes a recurring anonymous read of that tool’s [latest stable GitHub release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release). No model runs for a check. The first sighting is new. Iris can miss releases that appear between checks.
 
@@ -89,6 +89,13 @@ In a trusted local project, open **Motion and display → Resident desk · Iris*
 - **Pause** stops checks. Starting or resuming makes a check due, subject to the daily cap and quiet hours. **Run now** can skip quiet hours while active. Failed attempts count toward the cap. **Retire watch** removes settings and saved releases. The daily count carries over until local midnight.
 
 Checks run while the local project server is active and the computer is awake. Closing just a browser tab or viewing Example does not stop the server. Switching away in the desktop app suspends that project. After a missed interval Iris can catch up once. [See the data flow](DATA-FLOW.md#release-watch).
+
+### Keep a conversation at Iris’s desk
+
+1. Select Iris → **Conversation with Iris** in your local project. Choose a saved thread from **Recent**, check its provider and folder and select **Link to Iris**. If you need a new one, open **New conversation**, select **Keep a local link in Recent**, and send a first message. Then return to Iris to link it.
+2. Choose **Visit conversation** to go to an open desk. If the thread is closed, **Review and resume** shows the usual provider and folder confirmation. The provider keeps its history. The watch itself never receives the chat or permission to send messages.
+3. For an optional catch-up, choose a period under **Bring a catch-up draft**. You’ll see only periods with saved findings. Iris includes the latest three matching sources at most and tells you how many matched. Review or edit the question in the composer. An occupied composer keeps its contents. Choose **No draft** to return to that work.
+4. **Unlink conversation** clears the shortcut and keeps the thread in Recent. If you forget the saved thread or disconnect its folder, Iris can’t open it. A similar name or desk never takes its place.
 
 ## Pocket view
 

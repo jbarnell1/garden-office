@@ -155,5 +155,14 @@ export function conversationDrafts({ attach, detach, refresh }) {
       if (retained(record)) refresh(record)
     }
   }
-  return { use, clear, issue, run, stage, removeFile }
+  function prepareDraft(id, text) {
+    if (!id || !messageOk(text)) return false
+    // Applying an optional draft must never reconcile or clear a live prompt.
+    const record = drafts.get(id) ?? use({ id })
+    if (record.text || record.pending || record.files.length || record.question || record.answered.size)
+      return false
+    record.text = text
+    return true
+  }
+  return { use, clear, issue, run, stage, removeFile, prepareDraft }
 }

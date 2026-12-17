@@ -11,8 +11,15 @@ export function exampleWatch(now = Date.now()) {
         at: now,
         unread: true,
         summary: 'Two people can now share the window seat at different times.',
-        note: 'Canopy 1.4 · Adjacent bookings can share a boundary. Overlaps are still blocked.',
-        idea: 'Marmalade can nap until 10. Maya can book the seat from 10 onward. I’d ask the team to check both 9:59 and 10:00.',
+        note: 'Canopy 1.4 · Bookings can touch but never overlap.',
+        idea: 'Marmalade naps until 10. Maya can book the seat at 10:00. A 9:59 start still overlaps.',
+        followUp: {
+          question: 'What if two people book at 10?',
+          answer:
+            'I’d try both at once. We should see one confirmation and one invitation to join the waiting list.',
+        },
+        proposal:
+          'Allow back-to-back bookings. Keep Marmalade’s seat until 10. Try booking Maya at 9:59, then at 10:00. Only the second booking should work.',
       },
       {
         tag: '1.3',
@@ -20,8 +27,15 @@ export function exampleWatch(now = Date.now()) {
         at: earlier,
         unread: true,
         summary: 'Cancellations can now wake up a waiting list.',
-        note: 'Canopy 1.3 · A cancelled reservation emits one vacancy event.',
-        idea: 'We could offer a free seat to the next person in line. I’d check that a repeated cancellation never offers it twice.',
+        note: 'Canopy 1.3 · One cancellation opens one seat.',
+        idea: 'Maya’s first in line. If a seat opens up, I’d send her a single offer, even if we hear about it twice.',
+        followUp: {
+          question: 'What if Maya passes?',
+          answer:
+            'I’d offer it to the next person in line. Even if Maya taps “Pass” twice, nobody should lose their turn.',
+        },
+        proposal:
+          'Offer a freed seat to the first person waiting. Repeat the same cancellation twice. Only that person should receive a single offer.',
       },
     ],
   }

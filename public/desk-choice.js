@@ -1,3 +1,4 @@
+import { isOpaque } from './contracts-identity.js'
 import { decisionLabel, sameDecision } from './contracts-turn.js'
 import { hosts, names } from './core.js'
 import { esc, icon } from './studio-ui.js'
@@ -39,19 +40,83 @@ export function nextName(occupied, seat) {
   return 'Agent ' + seat
 }
 
+const changedThread = 'This saved conversation changed. Check Recent before resuming.'
+
+// A saved card is a snapshot. A similarly named character or a newly
+// occupied desk must never become the destination of the pending draft.
+function currentCard(catalog, card) {
+  if (catalog.historyUnavailable || !isOpaque(card.id) || card.missing || card.open) return
+  const matches = catalog.recent.filter((row) => row.id === card.id)
+  const [row] = matches
+  if (
+    matches.length !== 1 ||
+    row.missing ||
+    row.open ||
+    row.provider !== card.provider ||
+    row.tree !== card.tree ||
+    row.at !== card.at
+  )
+    return
+  return row
+}
+
 export function conversationChooser({ sheet, modal, context, call, visit, background, opened, team }) {
-  const launch = async ({ seat: requested, from, card, formData, draft, suggestedTopic } = {}) => {
-    const ctx = context()
-    if (!ctx.available) return
-    sheet(
-      card ? 'Resume conversation' : 'New conversation',
-      '<div class="chat-setup" role="status">Checking this project…</div>',
+  let pending
+  function step(title, markup) {
+    pending?.abort()
+    const job = new AbortController()
+    pending = job
+    const { signal } = job
+    sheet(title, markup)
+    const root = modal.querySelector('.chat-setup')
+    // A shortcut can reopen the dialog before its previous close event runs.
+    // Keep listening for the close that actually belongs to this sheet.
+    modal.addEventListener(
+      'close',
+      () => {
+        if (!modal.open || !root.isConnected) job.abort()
+      },
+      { signal },
     )
-    const holder = modal.querySelector('.chat-setup')
-    const active = () => modal.open && holder.isConnected && context().available
+    const active = () => !signal.aborted && modal.open && root.isConnected && context().available
+    return { root, active, signal, cancel: () => job.abort() }
+  }
+
+  const launch = async ({
+    seat: requested,
+    from,
+    card,
+    formData,
+    draft,
+    suggestedTopic,
+    backToDraft,
+  } = {}) => {
+    if (!context().available) return
+    const { root, active, signal, cancel } = step(
+      card ? 'Resume conversation' : 'New conversation',
+      `<div class="chat-setup">
+        <div data-options role="status">Checking this project…</div>
+        ${backToDraft ? '<button type="button" class="secondary" data-back-draft>Back to draft</button>' : ''}
+      </div>`,
+    )
+    const holder = root.querySelector('[data-options]')
+    if (backToDraft)
+      root.querySelector('[data-back-draft]').onclick = () => {
+        if (!active()) return
+        cancel()
+        backToDraft()
+      }
     try {
-      const catalog = await call({ action: 'catalog' })
+      const catalog = await call({ action: 'catalog' }, signal)
       if (!active()) return
+      const ctx = context()
+      if (card) {
+        card = currentCard(catalog, card)
+        if (!card) {
+          holder.textContent = changedThread
+          return
+        }
+      }
       const seat = chooseSeat(ctx.occupied, catalog.rows, requested ?? card?.seat)
       if (!seat || catalog.rows.length >= conversationLimits.active) {
         holder.textContent = 'All places are in use. End a conversation before starting another.'
@@ -60,20 +125,21 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       const opts = ctx.trees.length
         ? ctx.trees.filter((t) => !t.missing).map((t) => ({ id: t.current ? null : t.id, label: t.label }))
         : [{ id: null, label: ctx.folder }]
-      const tree = formData ? formData.tree : card ? card.tree : (from?.tree ?? null)
+      const tree = card ? card.tree : formData ? formData.tree : (from?.tree ?? null)
       if (!opts.some((t) => t.id === tree)) {
         holder.textContent = 'The original checkout is unavailable. Reconnect it before continuing.'
         return
       }
       const provider =
-        formData?.provider ?? card?.provider ?? from?.provider ?? catalog.installed[0] ?? 'claude'
+        card?.provider ?? formData?.provider ?? from?.provider ?? catalog.installed[0] ?? 'claude'
       const choices = providerChoices(catalog.installed)
-      if (!choices.includes(provider)) {
+      if (!choices.includes(provider) || (card && !catalog.installed.includes(provider))) {
         holder.textContent = providerName(provider) + ' is unavailable. Check the installation and try again.'
         return
       }
       const initialName = formData?.name ?? card?.name ?? nextName(ctx.occupied, seat)
       const newFloor = seat > ctx.capacity * ctx.levels
+      holder.removeAttribute('role')
       holder.innerHTML =
         `<form autocomplete="off" class="chat-launch">
       <div class="chat-location">` +
@@ -90,7 +156,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       <label class="chat-save"><input type="checkbox" name="remember" ${(formData?.remember ?? !!card) ? 'checked' : ''}>Keep a local link in Recent</label>
       <small>${card ? 'Resume this thread with its provider history. Close it elsewhere first.' : 'A fresh thread in this folder. Other conversations keep running.'} A saved link includes the thread ID, name, label, model and checkout identity. The provider keeps its own history.</small>
       <small role="status"></small><button class="primary" data-preview>Review and connect</button>
-      ${window.gardenDesktop?.signInCodex ? '<button type="button" data-signin>Sign in with ChatGPT</button>' : ''}
+      ${globalThis.gardenDesktop?.signInCodex ? '<button type="button" data-signin>Sign in with ChatGPT</button>' : ''}
       ${draft ? '<small>Your draft stays in this window until you send it from the conversation.</small>' : ''}
       ${!card && !from && !draft && background ? '<button type="button" data-background>Use a Claude background session</button>' : ''}
       </form>`
@@ -123,7 +189,8 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       if (signin)
         signin.onclick = async () => {
           signin.disabled = true
-          const signed = await window.gardenDesktop.signInCodex().catch(() => false)
+          const signed = await globalThis.gardenDesktop.signInCodex().catch(() => false)
+          if (!active()) return
           signin.disabled = false
           note.textContent = signed ? 'Signed in.' : 'Sign-in was not completed.'
         }
@@ -141,25 +208,34 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
           remember: controls.remember.checked,
           ...(card && { resume: card.id }),
         }
+        if (card && (data.provider !== card.provider || data.tree !== card.tree)) {
+          note.textContent = changedThread
+          return
+        }
         const issue = conversationProblem(data)
         if (issue) {
           const field = controls[issue === 'name' ? 'nickname' : issue]
           if (issue === 'topic') form.querySelector('details').open = true
-          note.textContent = {
-            name: 'Start with a letter or number. Spaces, periods, hyphens and underscores are allowed.',
-            topic: 'Use a task label without hidden control characters.',
-            model: 'Enter a supported model ID or leave it blank for the provider default.',
-          }[issue] ?? 'Review the provider and desk before connecting.'
+          note.textContent =
+            {
+              name: 'Start with a letter or number. Spaces, periods, hyphens and underscores are allowed.',
+              topic: 'Use a task label without hidden control characters.',
+              model: 'Enter a supported model ID or leave it blank for the provider default.',
+            }[issue] ?? 'Review the provider and desk before connecting.'
           field?.focus?.()
           return
         }
         submit.disabled = true
         note.textContent = 'Verifying the selected folder…'
         try {
-          const preview = await call({ action: 'preview', ...data })
+          const preview = await call({ action: 'preview', ...data }, signal)
           if (!active()) return
-          review(preview, data, () => launch({ seat, from, card, formData: data, draft }), draft)
+          if (preview.status !== 'preview' || preview.provider !== data.provider || !isOpaque(preview.confirm))
+            throw Error('Could not verify the selected provider. Review the connection again.')
+          const back = () => launch({ seat, from, card, formData: data, draft, suggestedTopic, backToDraft })
+          review(preview, data, back, draft, card)
         } catch (e) {
+          if (!active()) return
           submit.disabled = false
           note.textContent = e.message
         }
@@ -169,12 +245,18 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     }
   }
 
-  function review(preview, data, back, draft) {
+  function review(preview, data, back, draft, card) {
     const provider = providerName(data.provider)
-    sheet(
+    const {
+      root: holder,
+      active,
+      signal,
+    } = step(
       data.resume ? 'Resume with ' + esc(provider) : 'Connect to ' + provider,
       `<section class="chat-setup chat-review">
     <b>${esc(data.name)} · Desk ${data.seat} · ${esc(data.model || 'Provider default')}</b>
+    ${card ? `<small>Saved thread · ${esc(card.name)}${card.topic ? ' · ' + esc(card.topic) : ''} · ${esc(new Date(card.at).toLocaleString())}</small>` : ''}
+    ${draft ? '<small>Your draft will open for review. Only Send shares it with the provider.</small>' : ''}
     <div><small>Working folder</small><code>${esc(preview.folder)}</code></div><div><small>Application</small><code>${esc(preview.binary)}</code></div>
     <p>This starts ${provider} under your account. Project settings and hooks may run. Messages and attachments can use your plan, run commands and change files under your provider’s rules.</p>
     ${data.provider === 'claude' ? '<small>Claude Code’s noninteractive mode skips its usual folder trust dialog. Check the path before connecting.</small>' : ''}
@@ -183,31 +265,31 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     <small role="status"></small>
     <div class="between"><button class="secondary" data-back>Back</button><button class="primary" data-open disabled>${data.resume ? 'Resume' : 'Open conversation'}</button></div></section>`,
     )
-    const holder = modal.querySelector('.chat-setup')
     const trust = holder.querySelector('[data-trust]')
     const button = holder.querySelector('[data-open]')
     const prev = holder.querySelector('[data-back]')
     const note = holder.querySelector('[role=status]')
-    prev.onclick = back
+    prev.onclick = () => active() && !prev.disabled && back()
     trust.onchange = () => {
       button.disabled = !trust.checked
     }
     button.onclick = async () => {
-      if (!modal.open || !trust.checked || button.disabled || !context().available) return
+      if (!active() || !trust.checked || trust.disabled || button.disabled) return
       if (context().occupied.has(data.seat)) {
         note.textContent = 'That desk filled up. Go back to choose another.'
         return
       }
       button.disabled = trust.disabled = prev.disabled = true
       note.textContent = 'Opening a private connection…'
-      const job = new AbortController()
-      modal.addEventListener('close', () => job.abort(), { once: true })
       try {
-        const result = await call({ action: 'open', confirm: preview.confirm, trusted: true }, job.signal)
-        if (!holder.isConnected || !modal.open) return
+        const result = await call({ action: 'open', confirm: preview.confirm, trusted: true }, signal)
+        if (!active()) return
+        if (result.status !== 'ok' || !isOpaque(result.id))
+          throw Error('Check Conversations before trying again.')
         modal.close()
         opened(result.id, draft)
       } catch (e) {
+        if (!active()) return
         note.textContent = e.message
         prev.disabled = false
         button.hidden = true

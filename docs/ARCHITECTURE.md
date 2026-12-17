@@ -43,7 +43,9 @@ Keep one-way projections small. The desk signal contains activity kind, timing, 
 
 The watch owns a bounded history of sightings. The [topic matcher](../public/contracts-finding.js) runs only by request. It reduces public notes to known subjects, each with a question written for the office. This is a heuristic. Verification belongs in a separately approved conversation or assignment.
 
-[Release office](../public/release-office.js) checks that the same finding is still visible after requesting current status. [Draft construction](../public/release-draft.js) matches the watch, version, source, tag and publication time. It builds the source URL from the trusted repository map. The team planner can prefill its existing form without acquiring a budget or starting work. Continuing a saved chat goes through the usual physical folder check, provider preview and confirmation. The watch has no access to message contents, saved thread IDs or tools.
+[Release office](../public/release-office.js) checks that the same finding is still visible after requesting current status. [Draft construction](../public/release-draft.js) matches the watch, version, source, tag and publication time. It builds the source URL from the trusted repository map. The team planner can prefill its existing form without acquiring a budget or starting work. Continuing a saved chat goes through the usual physical folder check, provider preview and confirmation. The watch has no access to message contents, provider-native thread IDs or tools.
+
+[Resident discussion](../public/resident-discussion.js) resolves the explicit local reference against Recent on each visit. The catalog verifies the physical checkout. A live visit also matches its confirmed conversation identity. Recheck the target before navigating. The [draft store](../public/conversation-drafts.js) rejects an optional catch-up if a draft, attachment, action or prompt already occupies the composer. A closed conversation returns to the ordinary resume preview. Unlinking does not end the session.
 
 ## Recovery choices
 

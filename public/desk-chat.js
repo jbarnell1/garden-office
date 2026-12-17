@@ -186,20 +186,40 @@ export function deskChat({
   async function send(id, text, attachments = [], turn) {
     await perform({ action: 'send', id, text, attachments, turn })
   }
-  function handoff(source, text, suggestedTopic) {
+  function details(row) {
+    const office = ctx()
+    const title = [office.name(row), row.topic].filter(Boolean).join(' · ')
+    const subtitle = [
+      providerName(row.provider),
+      row.model,
+      office.folderLabel(row.tree),
+      row.state
+        ? 'Desk ' + row.seat + ' · ' + row.state
+        : new Date(row.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+      row.team ? 'Team assignment' : undefined,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    return { title, subtitle }
+  }
+  function describe(row) {
+    const { title, subtitle } = details(row)
+    return title + ' · ' + subtitle
+  }
+  function handoff(source, text, suggestedTopic, discussion, edited) {
     const targets = rows.filter((r) => r.id !== source && ['idle', 'error'].includes(r.state))
     const from = lookup(source)
     if (!from && source !== null) return
-    const contents = from ? 'From ' + ctx().name(from) + ':\n' + text : text
+    const contents = edited ?? (from ? 'From ' + ctx().name(from) + ':\n' + text : text)
     sheet(
       from ? 'Forward a reply' : 'Discuss release',
       `<div id="chat-forward" class="chat-setup">${
         targets.length
-          ? `<label>Recipient<select>${targets.map((r, i) => `<option value="${i}">${esc(ctx().name(r))}${r.topic ? ' · ' + esc(r.topic) : ''} · Desk ${r.seat} · ${providerName(r.provider)} · ${esc(ctx().folderLabel(r.tree))}</option>`).join('')}</select></label>`
+          ? `<label>Recipient<select>${targets.map((r, i) => `<option value="${i}">${esc(describe(r))}${discussion && r.character === discussion ? ' · Linked to Iris' : ''}</option>`).join('')}</select></label>`
           : ''
       }
       <label>Review message<textarea maxlength="${messageLimit}" rows="7"></textarea></label>
-      <small>Review for private details. A new conversation opens with an unsent draft.</small>
+      <small>Review for private details. Send to desk sends immediately. New and resumed conversations open with an unsent draft.</small>
       <small role="status"></small>
       ${targets.length ? '<button class="primary" data-forward>Send to desk</button>' : ''}
       <button class="${targets.length ? 'secondary' : 'primary'}" data-new-draft>Draft in new conversation</button>
@@ -217,8 +237,9 @@ export function deskChat({
       note.textContent = 'Use 1 to ' + messageLimit.toLocaleString('en-US') + ' characters.'
       return false
     }
+    const backToDraft = () => handoff(source, text, suggestedTopic, discussion, line.value)
     fresh.onclick = () => {
-      if (valid()) chooser.launch({ draft: line.value, suggestedTopic })
+      if (valid()) chooser.launch({ draft: line.value, suggestedTopic, backToDraft })
     }
     if (!from) {
       const saved = form.querySelector('[data-saved-draft]')
@@ -229,24 +250,17 @@ export function deskChat({
           if (!form.isConnected || !modal.open || !ctx().available) return
           const links = recent.filter((r) => !r.open && !r.missing)
           if (!links.length) return
-          const options = links.map((r, i) => {
-            const parts = [
-              ctx().name(r),
-              r.topic,
-              providerName(r.provider),
-              r.model,
-              ctx().folderLabel(r.tree),
-              new Date(r.at).toLocaleString(),
-            ]
-            return `<option value="${i}">${esc(parts.filter(Boolean).join(' · '))}</option>`
-          })
+          const options = links.map(
+            (r, i) =>
+              `<option value="${i}" ${discussion === r.id ? 'selected' : ''}>${esc(describe(r))}${discussion === r.id ? ' · Linked to Iris' : ''}</option>`,
+          )
           saved.innerHTML = `<details><summary>Continue a recent conversation</summary>
           <label>Saved thread<select>${options.join('')}</select></label>
           <button class="secondary" data-resume-draft>Review and resume with draft</button></details>`
           saved.hidden = false
           saved.querySelector('button').onclick = () => {
             const card = links[+saved.querySelector('select').value]
-            if (!line.disabled && card && valid()) chooser.launch({ card, draft: line.value })
+            if (!line.disabled && card && valid()) chooser.launch({ card, draft: line.value, backToDraft })
           }
         })
         .catch(() => {
@@ -492,7 +506,32 @@ export function deskChat({
       return rows.filter((r) => r.state !== 'closed').length
     },
     team,
-    discussRelease: (text, topic) => handoff(null, text, topic),
+    discussion: {
+      describe,
+      details,
+      catalog: () => call({ action: 'catalog' }),
+      launch: chooser.launch,
+      async visit(row, draft, here) {
+        const { view } = await call({ action: 'status', id: row.id })
+        if (!here() || view?.id !== row.id || view.character !== row.character) return false
+        if (!enabled || paused || resting || !ctx().available) throw Error()
+        const current = requireRow(row.id)
+        if (!row.character || current.character !== row.character) throw Error()
+        if (
+          draft &&
+          (view.state !== 'idle' ||
+            view.staged ||
+            view.turn !== row.turn ||
+            current.turn !== view.turn ||
+            !panel.prepareDraft(row.id, draft))
+        )
+          return false
+        modal.close()
+        visit(row.id, view.state === 'waiting')
+        return true
+      },
+    },
+    discussRelease: (text, topic, discussion) => handoff(null, text, topic, discussion),
     launch: chooser.launch,
     list: chooser.list,
     merge: (history, trees) => applyPresence(history, rows, trees),

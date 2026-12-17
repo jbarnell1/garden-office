@@ -578,6 +578,38 @@ test('orphaned reservations keep the debit and cannot overwrite a later manual r
   assert.equal(retried.failed, undefined)
 })
 
+test('switching projects while verifying a discussion leaves the original watch unchanged', async (t) => {
+  const f = await fixture(t)
+  const folder = join(f.root, 'project')
+  await mkdir(folder)
+  const epoch = new AbortController()
+  const visit = { signal: epoch.signal }
+  const discussion = digest('saved')
+  let checks = 0
+  const desk = await releaseWatch(
+    folder,
+    visit,
+    async () => release(1),
+    async (id) => {
+      assert.equal(id, discussion)
+      checks++
+      epoch.abort()
+      visit.signal = new AbortController().signal
+      return true
+    },
+  )
+  try {
+    await start(desk, { quiet: false })
+    const watch = await settle(desk)
+    const result = await act(desk, watch, 'discussion', { discussion })
+    assert.equal(checks, 1)
+    assert.deepEqual(result, { status: 'unavailable', watch: null })
+    assert.deepEqual(await status(desk), watch)
+  } finally {
+    await desk.close()
+  }
+})
+
 test('a dropped project visit aborts a read and discards even a successful late response', async (t) => {
   const f = await fixture(t)
   const folder = join(f.root, 'project')
@@ -661,6 +693,8 @@ test('restart preserves corrupted or foreign evidence without restoring authorit
       }),
     ),
     JSON.stringify({ ...data, watch: { ...data.watch, pending: digest('pending') } }),
+    JSON.stringify({ ...data, watch: { ...data.watch, discussion: 'private title' } }),
+    JSON.stringify({ ...data, watch: { ...data.watch, discussion: { id: digest('saved') } } }),
     JSON.stringify({ ...data, watch: { ...data.watch, extra: 'unknown' } }),
   ]) {
     await writeFile(file, damaged)
