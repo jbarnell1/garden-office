@@ -377,3 +377,59 @@
   border-radius: 12px;
   font: inherit;
 }
+
+#iris-trial {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.45;
+}
+#iris-trial summary {
+  padding-block: 12px;
+  color: var(--green);
+  cursor: pointer;
+  font-weight: 600;
+}
+#contents #iris-trial :is(button,p,ol) {
+  margin: 0;
+}
+#contents #iris-trial button {
+  min-height: 40px;
+  padding: 6px 10px;
+}
+#iris-trial small {
+  display: block;
+  color: var(--muted);
+}
+#iris-trial small:not(:empty) {
+  margin: 7px 0;
+}
+#iris-trial section {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: linear-gradient(130deg,#e6f2ea,#edf0f6);
+}
+#iris-trial .trial-review {
+  background: linear-gradient(130deg,#fbf0d7,#f5e9dc);
+}
+#iris-trial strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--green);
+  font-size: 16px;
+}
+#contents #iris-trial [data-trial-finding] {
+  margin-top: 7px;
+  font-size: 13px;
+}
+#iris-trial ol {
+  padding-inline-start: 22px;
+}
+#iris-trial .trial-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+#contents #iris-trial .trial-actions button {
+  flex: 1;
+}

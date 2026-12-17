@@ -81,6 +81,49 @@ try {
   assert.equal(await page.isChecked('[name=topics]'), false)
   await page.check('[name=topics]')
   await shot('setup')
+  phase = 'local rehearsal report'
+  const blocked = {
+    trace: ['stage', 'pass', 'replay', 'race'],
+    passed: true,
+    opens: 0,
+    sends: 0,
+    successes: 0,
+  }
+  const chooseReport = async (rows) =>
+    page.setInputFiles('#iris-trial input', {
+      name: 'result-0.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ at: Date.now(), prior: 4, rows })),
+    })
+  await click('#iris-trial summary')
+  await chooseReport([{ ...blocked, trace: ['pass', 'replay', 'race', '<script>'] }])
+  await wait('[data-trial-note]:has-text("Choose one")')
+  const sampleRows = [blocked, { ...blocked, trace: ['suspend', 'fail', 'race', 'pass'], sends: 1 }]
+  await chooseReport(sampleRows)
+  await wait('[data-trial-note]:has-text("Unverified report")')
+  await wait('[data-trial-page]:has-text("Case 2 of 2")')
+  await wait('[data-trial-finding]:has-text("disagree")')
+  await page.locator('[data-trial-next]').press('Enter')
+  await wait('[data-trial-title]:has-text("file was added")')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await click('[data-trial-detail] summary')
+  assert.equal(await page.locator('#iris-trial li').count(), 4)
+  await wait('[data-trial-counts]:has-text("Sends 0")')
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[data-trial-clear]').getBoundingClientRect().bottom <=
+      document.querySelector('#sheet').getBoundingClientRect().bottom,
+  )
+  await shot('trial-phone')
+  assert.ok(await page.locator('#iris-trial').evaluate((node) => node.scrollWidth <= node.clientWidth + 1))
+  await click('[data-trial-clear]')
+  assert.equal(await page.isVisible('[data-trial-story]'), false)
+  await chooseReport(sampleRows)
+  await wait('[data-trial-story]')
+  await click('#iris-trial summary')
+  await page.waitForFunction(() => !document.querySelector('[data-trial-title]').textContent)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  assert.equal(await page.isChecked('[name=topics]'), true)
   assert.deepEqual(reads, [])
   phase = 'first release'
   await click('[data-resident-start]')

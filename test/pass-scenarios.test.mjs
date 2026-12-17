@@ -84,3 +84,15 @@ test('a new source turn invalidates even concurrent and faulted handoff attempts
     assert.deepEqual(await evaluateTrace(steps), blocked)
   assert.deepEqual(await evaluateTrace(['interrupt', 'pass', 'replay', 'send', 'finish']), delivered)
 })
+
+test('a new attachment or project switch blocks replay despite faults and competing requests', async () => {
+  for (const steps of [
+    ['stage', 'pass', 'replay', 'race'],
+    ['suspend', 'stage', 'suspend', 'pass', 'replay'],
+    ['stage', 'suspend', 'fail', 'pass', 'replay'],
+    ['stage', 'suspend', 'ambiguous', 'race', 'replay'],
+    ['stage', 'replace', 'decline', 'pass', 'race'],
+    ['suspend', 'suspend', 'pass', 'replay', 'stage', 'race'],
+  ])
+    assert.deepEqual(await evaluateTrace(steps), blocked)
+})

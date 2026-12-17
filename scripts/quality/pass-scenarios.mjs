@@ -5,51 +5,13 @@ import { conversations } from '../../lib/conversations.mjs'
 import { isOpaque } from '../../observer/events.mjs'
 import { projectKey } from '../../observer/project.mjs'
 
-export const events = Object.freeze([
-  'send',
-  'finish',
-  'stage',
-  'replace',
-  'race',
-  'suspend',
-  'pass',
-  'replay',
-  'close',
-  'fail',
-  'decline',
-  'interrupt',
-  'ambiguous',
-])
+import { events, expected } from '../../public/contracts-relay.js'
+
+export { events }
 
 const checkpoint = 'Review the public sample for overlapping bookings.'
 const secret = 'Private sample for the original desk only.'
 const person = { name: 'Finch', seat: 1, topic: 'Booking rules' }
-
-// The only reviewed checkpoint belongs to the original completed turn.
-// Even completing a later turn cannot bring that authority back. Compute
-// expected effects from input alone, independent of all adapter responses.
-function expected(trace) {
-  let eligible = true
-  let failedStart = false
-  let uncertain = false
-  let opens = 0,
-    sends = 0,
-    successes = 0
-  return trace.map((step) => {
-    if (['send', 'stage', 'replace', 'suspend', 'close', 'decline'].includes(step)) eligible = false
-    if (step === 'fail') failedStart = true
-    if (step === 'ambiguous') uncertain = true
-    if (eligible && ['race', 'pass', 'replay'].includes(step)) {
-      eligible = false
-      opens++
-      if (!failedStart) {
-        sends++
-        if (!uncertain) successes++
-      }
-    }
-    return { opens, sends, successes }
-  })
-}
 
 function check(value) {
   if (!value) throw Error()

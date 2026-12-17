@@ -45,6 +45,8 @@ Keep one-way projections small. The desk signal contains activity kind, timing, 
 
 The optional developer trial uses the same transfer with a synthetic source and a tightly restricted Claude turn. [The evaluator](../scripts/quality/pass-scenarios.mjs) computes expected effects from fixed events and separately inspects actual calls against the conversation service. Only event traces and measurements can inform another round. A claim is recorded before each attempt. A crash requires inspection. Monitoring account quota and extracting provider histories are outside the trial.
 
+The [trial reader](../public/relay-story.js) accepts only the finite result schema in a local file picker. It shares the [event vocabulary and expected counts](../public/contracts-relay.js) with the evaluator. The evaluator exercises each prefix against an isolated conversation service. The reader compares final totals and flags any reported failure. Files have no trusted provenance. The reader has no API for rerunning or resuming them.
+
 ## From a finding to a draft
 
 The watch owns a bounded history of sightings. The [topic matcher](../public/contracts-finding.js) runs only by request. It reduces public notes to known subjects, each with a question written for the office. This is a heuristic. Verification belongs in a separately approved conversation or assignment.

@@ -1,4 +1,5 @@
-import { events, evaluateTrace } from './pass-scenarios.mjs'
+import { events, validTrialTrace } from '../../public/contracts-relay.js'
+import { evaluateTrace } from './pass-scenarios.mjs'
 
 // The sole unattended assignment is public and finite. No arbitrary task,
 // provider output, checkout content or conversation text enters a later prompt.
@@ -22,16 +23,7 @@ export function parseCases(reply) {
   if (typeof reply !== 'string' || reply.length > 4096) throw RangeError()
   const traces = JSON.parse(reply.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'))
   if (!Array.isArray(traces) || traces.length < 1 || traces.length > 8) throw RangeError()
-  for (const trace of traces) {
-    if (
-      !Array.isArray(trace) ||
-      trace.length < 4 ||
-      trace.length > 10 ||
-      !trace.every((step) => events.includes(step)) ||
-      !trace.some((step) => ['pass', 'race', 'replay'].includes(step))
-    )
-      throw RangeError()
-  }
+  if (!traces.every(validTrialTrace)) throw RangeError()
   return traces
 }
 export function brief(index, history) {

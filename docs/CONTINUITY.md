@@ -27,6 +27,14 @@ The preview lasts two minutes. A changed turn, checkout, application or project 
 
 **Context nearly full** appears on an eligible desk when a completed turn's context reading leaves 15% or less of the conversation window available. You can continue with this provider. On your next send, the previous reading clears. An interrupted or failed turn leaves no reminder. A provider context window, a weekly account allowance and a network disconnect are different things. Garden Office cannot infer a weekly reset from context usage. The live desk needs a completed reply and explicit approval. Make a handoff before exhausting a provider. An external desktop app's private context, unfinished actions, authorizations and unsent drafts cannot be transferred.
 
+## Read one trial result at Iris’s desk
+
+In a local project, open **Motion and display → Resident desk · Iris → Handover rehearsal**. Choose **Open result file** and select one `result-N.json` produced by the developer trial. You can do this with the release watch off.
+
+Iris starts with the first case that needs review. **Inspect steps and totals** shows the simulated actions, startup attempts, sends and confirmations. For instance, adding a file after reviewing the note should prevent delivery. A missing acknowledgement can leave one send and zero confirmations. Never repeat a real send on the strength of that count.
+
+An **Unverified report** is a local observation. The browser checks the reported counts against the handover rules. It cannot authenticate the file or establish that a procedure ran. **Clear**, collapse the rehearsal or close the desk to discard the view. No model or release check is needed.
+
 ## A bounded unattended trial
 
 The developer trial tests one concrete assignment. A prepared Codex checkpoint asks Claude Code to propose event sequences that might break a desk transfer. The original side is a fixture. The receiving side uses the local Claude Code installation in an empty temporary directory. Each completed set becomes evidence for the next round. The runner exercises the actual conversation dispatcher with simulated providers, compares opens, deliveries and confirmations to independent expectations, and saves the sanitized traces. It never executes model output as code.

@@ -80,6 +80,8 @@ After a completed reply, choose **Pass the desk**. If the provider reports 15% o
 
 The same person can change providers more than once. If you save a different name, role or outfit on an intermediate desk, the next handover uses that look. Earlier conversations keep their own settings. Forgetting a Recent shortcut leaves the character settings in place.
 
+If you have a [local handover trial result](CONTINUITY.md#read-one-trial-result-at-iriss-desk), choose **Resident desk · Iris → Handover rehearsal**. Open one result file and step through the reported cases. This works with the release watch off.
+
 ## Check a work setup
 
 Open **New conversation → Check work tools**. Enter the executable names you use and choose **Check visibility**. The office only checks for files. See [work tools](WORK-TOOLS.md) for PATH differences, provider permissions and privacy.

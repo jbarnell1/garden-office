@@ -1,3 +1,4 @@
+import { trialMarkup, trialStory } from './relay-story.js'
 import { workerLink, pairControls, remoteControls } from './worker-link.js'
 import { icon, esc } from './studio-ui.js'
 import { releaseInfo, releaseSources } from './release-info.js'
@@ -203,7 +204,8 @@ export function residentDesk({
   let refreshView
   const worker = workerLink({ available, request, updated, view: (watch) => refreshView?.(watch) })
   function open(initial) {
-    sheet('Iris · Release watch', markup())
+    sheet('Iris · Release watch', markup() + trialMarkup)
+    trialStory(modal, available)
     const root = modal.querySelector('#resident-desk')
     const active = () => modal.open && root.isConnected
     const field = (key) => root.querySelector('[data-resident-' + key + ']')
