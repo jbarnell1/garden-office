@@ -188,10 +188,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .campus-pin {
-    transition:
-      background 0.2s,
-      color 0.2s,
-      transform 0.22s;
+    transition: transform 0.22s;
   }
   .campus-stop.selected .campus-pin {
     transform: translateY(-4px);

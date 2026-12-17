@@ -13,6 +13,8 @@
 
 ## Verification log
 
+[Using the planner on this repository](RESIDENTS.md#using-garden-office-on-itself) exposed overstaffing and a missed request for review. Live Claude Code and Codex sessions reviewed the staffing logic through the office. The test driver still needed developer tools to prepare an isolated repository, run checks and publish the result. The new solo path and campus priority are covered with simulated providers.
+
 December 17, 2026 · Windows desktop and Edge with synthetic providers. The project switch, retained approval, draft and staged file passed in a hidden Electron window. The conversation walkthrough exercised a limit, an earlier checkpoint, provider choice, an expired preview, a new approval, an uncertain delivery and a saved arrival after restart. The public example is scripted.
 
 | Question that came up | Resolution |

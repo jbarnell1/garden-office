@@ -143,8 +143,8 @@ test('a late status result cannot put resident text into a closed or superseded 
 })
 
 test('recommended teams use the goal and project without launching, sharing context or touching occupied desks', () => {
-  const draft = example('auto')
-  assert.equal(draft.members.length, recommend(sampleSummary).suggested)
+  const draft = example(6)
+  assert.equal(draft.members.length, 6)
   assert.match(draft.members[0].role, /^Lead/)
   assert.match(draft.members.at(-1).role, /Independent reviewer/)
   assert.ok(draft.members.some((m) => m.role.includes('Accessibility reviewer')))
@@ -159,7 +159,45 @@ test('recommended teams use the goal and project without launching, sharing cont
   }
   assert.equal(project.occupied.size, 1)
   assert.equal(catalog.rows.length, 1)
-  assert.equal(suggestTeam({ goal, size: 'auto' }, null, project, catalog).members.length, 3)
+  assert.equal(suggestTeam({ goal, size: 'auto' }, null, project, catalog).members.length, 1)
+})
+
+test('automatic sizing follows independent tasks, not repository volume or keyword count', () => {
+  const draft = (goal) => suggestTeam({ goal, size: 'auto' }, { suggested: 50 }, project, catalog)
+  for (const goal of [
+    'Fix the typo in the planner button label.',
+    'Improve the team planner so simple jobs need one worker. Add a regression test for redundant handoffs.',
+    'First fix the planning UI, then test that same button, then update the docs once it passes.',
+    'Do not ask for independent review.',
+    "Don't skip tests but skip the independent review.",
+    'In parallel, check the API and investigate server errors.',
+    'Fix the API and then update docs in parallel.',
+    'Do not work in parallel, inspect the API and audit the UI.',
+  ]) {
+    const team = draft(goal)
+    assert.equal(team.members.length, 1, goal)
+    assert.equal(team.turns, 1)
+  }
+  assert.match(
+    draft('Update the README to explain how the API and UI tests run. Do not change code.').members[0].role,
+    /Technical writer/,
+  )
+  assert.equal(draft('Fix the login bug. Do not skip the independent review.').members.length, 2)
+  assert.equal(draft("Don't skip the independent review.").members.length, 2)
+  assert.equal(draft('In parallel, audit the UI and check the API before Friday.').members.length, 3)
+  assert.equal(draft('Add the missing tests without delay then get an independent review.').members.length, 2)
+  assert.equal(draft('Do not skip a peer review.').members.length, 2)
+  const pair = draft('Fix the UI then request independent review.')
+  assert.equal(pair.members.length, 2)
+  assert.match(pair.members[1].role, /Independent reviewer/)
+  const audits = draft(
+    'In parallel, audit keyboard navigation in the planning UI, investigate server-side budget enforcement, and independently review the onboarding docs. Report findings only.',
+  )
+  assert.equal(audits.members.length, 4)
+  ;['Accessibility reviewer', 'API builder', 'Technical writer', 'Independent reviewer'].forEach((role, i) =>
+    assert.ok(audits.members[i].role.includes(role)),
+  )
+  assert.equal(planProblem({ ...audits, goal: 'Audit', context: '' }, project, catalog), undefined)
 })
 
 test('sizes 1–12 produce valid plans and leave room for a final lead turn', () => {
@@ -168,7 +206,7 @@ test('sizes 1–12 produce valid plans and leave room for a final lead turn', ()
     assert.equal(draft.members.length, n)
     assert.equal(new Set(draft.members.map((m) => m.seat)).size, n)
     assert.equal(new Set(draft.members.map((m) => m.name)).size, n)
-    assert.equal(draft.turns, 2 * n + 2)
+    assert.equal(draft.turns, n === 1 ? 1 : 2 * n + 2)
     assert.equal(minimumTurns(n), n === 1 ? 1 : n + 1)
     const check = (data) => planProblem(data, project, catalog)
     assert.equal(check(draft), undefined)
@@ -179,13 +217,15 @@ test('sizes 1–12 produce valid plans and leave room for a final lead turn', ()
 })
 
 test('only suggest an available provider, current folder and seats within the project limit', () => {
-  const auto = { goal, size: 'auto' }
+  const auto = { goal: 'In parallel, audit UI, inspect the API and check docs.', size: 'auto' }
+  const solo = { goal, size: 'auto' }
   const rec = { suggested: 18 }
   const full = {
     ...project,
     occupied: new Map(Array.from({ length: 49 }, (_, i) => [i + 1, { name: 'Other' }])),
   }
-  const last = suggestTeam(auto, rec, full, { installed: ['claude'], rows: [] })
+  assert.throws(() => suggestTeam(auto, rec, full, catalog), /second desk/)
+  const last = suggestTeam(solo, rec, full, { installed: ['claude'], rows: [] })
   assert.deepEqual(
     last.members.map((m) => m.seat),
     [50],
@@ -199,7 +239,7 @@ test('only suggest an available provider, current folder and seats within the pr
     rows: Array.from({ length: 22 }, (_, i) => ({ seat: i + 1, id: 'chat-' + i, name: 'Other' })),
   }
   assert.equal(suggestTeam(auto, rec, project, nearlyFull).members.length, 2)
-  assert.equal(suggestTeam(auto, rec, project, catalog).members.length, 12)
+  assert.equal(suggestTeam(auto, rec, project, catalog).members.length, 4)
 })
 
 test('Copilot is available only when installed and preserves existing provider defaults', () => {

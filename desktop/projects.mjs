@@ -134,13 +134,14 @@ export function projectShelf() {
   }
   // Never let a caller supply a path. Discard a late reading if a directory
   // changed identity or the user forgot or switched the project in between.
-  function glance(read) {
+  function glance(read, desks) {
     const start = revision
     return checkOffices(
       entries.slice(),
       read,
       () => revision === start,
       async (folder) => sameFolder(folder, await identifyFolder(folder.root)),
+      desks,
     )
   }
   function forget(key) {

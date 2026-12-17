@@ -392,7 +392,13 @@ Observation is the default. [New conversation](CONVERSATIONS.md) lets you respon
 
 ## Run an assignment
 
-Use **Conversations → Team planner** or press **P** in a trusted local project. Describe the goal, review the suggested people and choose each one's provider and worktree. **Separate editing desks** uses available clean worktrees at the current commit. Override any choice before starting. Set a time and turn budget before approving the brief. Automatic handoffs can share work between providers. After the lead replies, check how many specialists replied and when the review was requested. Visit the reviewer’s desk for the actual findings. After requesting a local commit, reopen **Review tracked changes** at the same desk to check the saved revision against the request. [Read the limits and controls](TEAMS.md).
+Use **Conversations → Team planner** or press **P** in a trusted local project. Describe the goal, review the suggested people and choose each one's provider and worktree. **Separate editing desks** uses available clean worktrees at the current commit. Override any choice before starting. One person opens an ordinary conversation with an unsent draft. For a team, **Advanced** adjusts automatic delegation. You can talk directly to open desks even after the automatic work ends. Automatic handoffs can share work between providers. After the lead replies, check how many specialists replied and when the review was requested. Visit the reviewer’s desk for the actual findings. After requesting a local commit, reopen **Review tracked changes** at the same desk to check the saved revision against the request. [Read the limits and controls](TEAMS.md).
+
+## Who should take this?
+
+Press **P → Who should take this?** to try a goal, compare three examples, or expand **Behind this office** for local evidence. [Try the examples online](https://jbarnell1.github.io/garden-office/#crew). A desk is available space. A suggested person starts no process.
+
+**P → Project review · Rowan** is available in an opened local Git project. Pick documentation, tests or architecture and choose an interval. Look for one question on the board when you return. **Verify & draft review** checks the current revision and opens editable text. **Pause** suspends checks and **Stop** clears the finding. [How project review works](RESIDENTS.md).
 
 ## How the planner chooses a team
 

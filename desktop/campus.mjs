@@ -1,5 +1,5 @@
 import { readEvents } from '../observer/index.mjs'
-import { digest } from '../observer/events.mjs'
+import { digest, isOpaque } from '../observer/events.mjs'
 import { observe } from '../public/core.js'
 import { checkoutMarker, selectedWorktrees } from '../lib/worktrees.mjs'
 import { lstat, realpath } from 'node:fs/promises'
@@ -7,17 +7,21 @@ import { isAbsolute, join, resolve } from 'node:path'
 
 // Manual, one-shot observation of an already visited checkout. Do not start a
 // reader, run Git, request return targets, or prune another project's log.
-export async function readOfficeCounts(path) {
+export async function readOfficeCounts(path, retained) {
   const events = await readEvents(path, { prune: false })
   const at = Date.now()
   const workers = observe(events, at)
+  const overlaps = []
   let working = 0,
     waiting = 0
   for (const person of workers) {
-    if (person.type === 'waiting') waiting++
-    else if (!['stale', 'end', 'idle', 'error'].includes(person.type)) working++
+    if (['stale', 'end', 'idle', 'error'].includes(person.type)) continue
+    const pending = person.type === 'waiting'
+    if (pending) waiting++
+    else working++
+    if (retained?.has(person.id)) overlaps.push([person.id, pending ? 'waiting' : 'working'])
   }
-  return { at, working, waiting }
+  return { at, working, waiting, ...(overlaps.length && { overlaps }) }
 }
 
 const keyOf = (path) => (process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path))
@@ -98,7 +102,44 @@ async function allowed(entry) {
   }
 }
 
-export async function checkOffices(entries, read, current, sameRoot) {
+// A retained desk belongs to its home office even if another office owns
+// the hook count for a shared checkout. Only reconcile a desk once both
+// the physical folder and selected checkout scope have been verified.
+function deskSnapshot(entries, desks, read) {
+  const retained = new Set(entries.slice(1).flatMap(({ folder }) => desks(folder).map((d) => d.session)))
+  const owned = new Set()
+  const duplicates = []
+  async function observePath(path) {
+    try {
+      return await read(path, retained)
+    } catch {
+      // An unreadable hook log needn't hide a verified provider request.
+      return { working: 0, waiting: 0, incomplete: true }
+    }
+  }
+  function include(folder, linked, counts, overlaps) {
+    for (const { session, tree, attention, working } of desks(folder)) {
+      if (!isOpaque(session) || !retained.has(session) || owned.has(session)) continue
+      if (tree !== null && !linked.has(tree)) {
+        counts.incomplete = true
+        continue
+      }
+      owned.add(session)
+      if (attention === 'approval' || attention === 'question') {
+        counts.waiting++
+        const field = attention === 'approval' ? 'approvals' : 'questions'
+        counts[field] = (counts[field] ?? 0) + 1
+      } else if (working) counts.working++
+    }
+    for (const [session, field] of overlaps) duplicates.push({ counts, session, field })
+  }
+  function reconcile() {
+    for (const { counts, session, field } of duplicates) if (owned.has(session)) counts[field]--
+  }
+  return { observePath, include, reconcile }
+}
+
+export async function checkOffices(entries, read, current, sameRoot, desks = () => []) {
   if (entries.length < 2) return []
   const at = Date.now()
   const fresh = () => {
@@ -115,6 +156,7 @@ export async function checkOffices(entries, read, current, sameRoot) {
     })
   }
   const claimed = new Set([...here, ...entries.map((entry) => keyOf(entry.folder.root))])
+  const snapshot = deskSnapshot(entries, desks, read)
   const rows = []
   for (const entry of entries.slice(1)) {
     if (!fresh()) return []
@@ -123,45 +165,52 @@ export async function checkOffices(entries, read, current, sameRoot) {
     try {
       if (!(await sameRoot(folder))) throw Error()
       let shared = 0
+      const linked = new Set()
+      const overlaps = []
+      let incomplete = false
       let working = 0,
         waiting = 0
       const add = (result) => {
         working += result.working
         waiting += result.waiting
+        incomplete ||= result.incomplete
+        if (result.overlaps) overlaps.push(...result.overlaps)
       }
       if (here.has(keyOf(folder.root))) shared++
-      else if (fresh()) add(await read(folder.root))
+      else if (fresh()) add(await snapshot.observePath(folder.root))
       if (!fresh()) return []
       const scope = await allowed(entry)
-      let incomplete = scope.incomplete
+      incomplete ||= scope.incomplete
       const readings = await batches(scope.links, async (tree) => {
         if (!fresh() || !(await matches(tree))) return
         const path = keyOf(tree.path)
         if (claimed.has(path)) return { shared: true }
-        try {
-          if (!fresh()) return
-          const result = await read(tree.path)
-          if (await matches(tree)) return result
-        } catch {
-          // Retain confirmed counts for unaffected checkouts.
-        }
+        if (!fresh()) return
+        const result = await snapshot.observePath(tree.path)
+        if (await matches(tree)) return result
       })
       const after = scope.links.length ? await allowed(entry) : scope
       incomplete ||= after.incomplete
       if (!(await sameRoot(folder))) throw Error()
       for (const [index, result] of readings.entries()) {
-        if (!result || !after.links.includes(scope.links[index])) incomplete = true
-        else if (result.shared) shared++
+        if (!result || !after.links.includes(scope.links[index])) {
+          incomplete = true
+          continue
+        }
+        linked.add(scope.links[index].id)
+        if (result.shared) shared++
         else {
           claimed.add(keyOf(scope.links[index].path))
           add(result)
         }
       }
       counts = { at, working, waiting, ...(incomplete && { incomplete: true }), ...(shared && { shared }) }
+      snapshot.include(folder, linked, counts, overlaps)
     } catch {
       // No paths or OS error details leave this process.
     }
     rows.push({ key, counts })
   }
+  snapshot.reconcile()
   return fresh() ? rows : []
 }

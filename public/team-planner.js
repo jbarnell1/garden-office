@@ -4,20 +4,8 @@ import { briefProblem, minimumTurns, teamLimits, teamProblem, validTeamSize } fr
 import { esc, icon } from './studio-ui.js'
 import { folderChoices, folderPanel } from './team-folders.js'
 
-// The local recommendation supplies the headcount and project specialties.
-// Goal matching only reorders or adds fixed specialties. Never turn user or
-// repository prose into a role, and don't send the brief to the plan API.
-const specialties = [
-  [/\b(ui|interface|component|front.?end|mobile|screen|layout|button)s?\b/i, 'UI builder'],
-  [/\b(api|endpoint|service|back.?end|server)s?\b/i, 'API builder'],
-  [/\b(schema|database|sql|migration|data)s?\b/i, 'Data steward'],
-  [/\b(test|tests|testing|regression|qa|coverage)\b/i, 'Test engineer'],
-  [/\b(doc|docs|documentation|readme|guide|tutorial|writing)\b/i, 'Technical writer'],
-  [/\b(deploy|deployment|release|packaging|ci)\b/i, 'Release engineer'],
-  [/\b(asset|illustration|artwork|animation|visual)s?\b/i, 'Visual designer'],
-  [/\b(accessibility|keyboard|a11y|contrast)\b/i, 'Accessibility reviewer'],
-  [/\b(research|investigate|compare|sources)\b/i, 'Researcher'],
-]
+import { workShape, suggestedTurns } from './work-shape.js'
+
 const rank = (i, n) => (!i ? 'Lead' : i === n - 1 ? 'Independent reviewer' : 'Specialist')
 const assignment = (role, index, count) => {
   const position = rank(index, count)
@@ -49,16 +37,16 @@ export function suggestTeam({ goal, size }, project, ctx, catalog) {
     occupied.set(seat, true)
   }
   const available = seats.length
-  const goalRoles = specialties.filter(([pattern]) => pattern.test(goal)).map(([, role]) => role)
-  const suggested = project?.suggested || project?.count || 1
-  const automatic = Math.max(suggested, goalRoles.length > 1 ? goalRoles.length + 1 : 1)
+  const { count: automatic, roles: goalRoles, reason } = workShape(goal)
   const count = size === 'auto' ? Math.min(automatic, available) : size
   if (!validTeamSize(count) || count > available)
     throw Error('Choose a smaller team or end a conversation to make room.')
+  if (size === 'auto' && automatic > 1 && count === 1)
+    throw Error('An independent review needs a second desk. Free a desk or explicitly choose one person.')
   const titles = [...new Set([...goalRoles, ...(project?.roles ?? []).map((r) => r.title)])].filter(
     (t) => t && !/^(?:Project lead|Reviewer|Reserve \d+)$/.test(t),
   )
-  const leadSkill = goalRoles.length > Math.max(0, count - 2) ? titles.shift() : ''
+  const leadSkill = goalRoles.length ? titles.shift() : ''
   const lead = leadSkill ? 'Lead · ' + leadSkill : 'Lead'
   const names = new Map(ctx.occupied)
   live.forEach((r) => names.set(r.id, r))
@@ -70,7 +58,7 @@ export function suggestTeam({ goal, size }, project, ctx, catalog) {
       i === 0
         ? count === 1
           ? lead + ' · Complete the work and verify the result'
-          : lead + ' · Coordinate the work, integrate changes and report the result'
+          : lead + ' · Own the first task, integrate results and request review'
         : i === count - 1
           ? 'Independent reviewer · Check the result against the goal and report gaps'
           : titles[i - 1] || 'Contributor ' + i
@@ -78,16 +66,14 @@ export function suggestTeam({ goal, size }, project, ctx, catalog) {
     names.set(seat, member)
     members.push(member)
   }
-  const explanation = [
-    project
-      ? 'Project history suggests ' + number(suggested, 'desk') + '.'
-      : 'No project history was available.',
-    goalRoles.length ? 'Goal matches ' + goalRoles.join(', ') + '.' : '',
-    size === 'auto' && automatic > count ? 'Limited to ' + number(count, 'worker') + ' for this run.' : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
-  return { members, explanation, minutes: 30, turns: 2 * count + 2 }
+  const turns = suggestedTurns(count)
+  const explanation =
+    size !== 'auto'
+      ? 'You chose the team size.'
+      : automatic > count
+        ? 'Fewer desks are free. The lead covers remaining tasks.'
+        : reason
+  return { members, explanation, minutes: 30, turns }
 }
 
 const briefMessages = {
@@ -153,8 +139,8 @@ export function reviewTeam(data, locations, warnings = []) {
   const count = members.length
   return `<h2 tabindex="-1">Review before starting</h2>
     ${briefSummary(data)}
-    <div class="tp-limits"><strong>${number(turns, 'turn')} total · ${number(minutes, 'minute')}</strong>
-    <small>Up to ${number(count, 'launch')} and ${number(count, 'worker')} at once. These limits do not cap spending. Check each provider’s plan and usage controls before approving.</small></div>
+    <div class="tp-limits"><strong>Automatic work · ${number(turns, 'turn')} total · ${number(minutes, 'minute')}</strong>
+    <small>Up to ${number(count, 'launch')} and ${number(count, 'worker')} at once. Your direct messages stay outside this count. These limits do not cap spending. Check each provider’s plan and usage controls before approving.</small></div>
     ${[...groups.values()]
       .map(
         ({ folder, binary, rows }) => `<div class="tp-location">
@@ -176,8 +162,8 @@ export function reviewTeam(data, locations, warnings = []) {
     <button class="primary" data-start disabled>Start lead</button></div>`
 }
 
-const briefForm = (suggested) => `<form autocomplete="off" class="tp-goal">
-    <h2 class="tp-heading" tabindex="-1">${icon('sprout', 21)} <span>${suggested ? 'Review a suggestion from Iris' : 'Start with a shared goal'}</span></h2>
+const briefForm = (source) => `<form autocomplete="off" class="tp-goal">
+    <h2 class="tp-heading" tabindex="-1">${icon('sprout', 21)} <span>${source ? 'Review a suggestion from ' + source : 'Start with a shared goal'}</span></h2>
     <label>What should the team accomplish?
       <textarea name="goal" rows="4" maxlength="${teamLimits.brief}" required spellcheck="false" placeholder="Find why bookings overlap, fix the issue and add a regression test."></textarea>
     </label>
@@ -187,7 +173,7 @@ const briefForm = (suggested) => `<form autocomplete="off" class="tp-goal">
     <label>Team size<select name="size"><option value="auto">Recommend a size</option>
       ${Array.from({ length: teamLimits.members }, (_, i) => `<option value="${i + 1}">${i ? i + 1 + ' people' : '1 person'}</option>`).join('')}
     </select></label>
-    <small>Suggestions use the goal and local project activity. Choose workers and limits next. Nothing starts until you approve.</small>
+    <small>Start with one owner. Ask for independent review or name distinct tasks to do in parallel. Nothing starts until you approve.</small>
     <small role="status"></small>
     <button class="primary" type="submit">Suggest team ${icon('arrow-right')}</button>
   </form>`
@@ -198,7 +184,6 @@ function rosterForm(draft, ctx, catalog) {
   const folders = projectFolders(ctx)
   return `<form autocomplete="off" class="tp-roster">
     <h2 tabindex="-1">Meet the team</h2><small>${esc(explanation)} Open a desk to make changes.</small>
-    ${n > 1 ? '<small>Split independent tasks for parallel work. Finish dependent changes in order, then ask the reviewer to check the combined result with fresh context.</small>' : ''}
     ${folderPanel(members, ctx)}
     ${members
       .map(
@@ -222,23 +207,25 @@ function rosterForm(draft, ctx, catalog) {
       </fieldset></details>`,
       )
       .join('')}
+    <details class="tp-advanced"><summary>Advanced · Automatic delegation</summary>
     <div class="tp-budget">
       <label>Minutes<input name="minutes" type="number" step="1" min="1" max="${teamLimits.minutes}" value="${minutes}" required></label>
-      <label>Total turns<input name="turns" type="number" step="1" min="${minimumTurns(n)}" max="${teamLimits.turns}" value="${turns}" required></label>
+      <label>Automatic turns<input name="turns" type="number" step="1" min="${minimumTurns(n)}" max="${teamLimits.turns}" value="${turns}" required></label>
     </div>
-    <small>${n > 1 ? `At least ${minimumTurns(n)} turns for the lead, helpers and final summary. ` : ''}The clock keeps running while paused. These limits do not cap spending.</small>
+    <small>${n > 1 ? `At least ${minimumTurns(n)} turns for the lead, helpers and final summary. ` : ''}The clock keeps running while paused. These limits do not cap spending.</small></details>
     <small role="status"></small><div class="tp-controls"><button type="button" class="secondary" data-back>Back</button>
     <button class="primary" type="submit">Review plan</button></div>
   </form>`
 }
 
-function teamDraft({ root, ctx, active, call, catalog, plan, watch }, suggestion) {
-  root.innerHTML = briefForm(!!suggestion)
+function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo }, suggestion) {
+  root.innerHTML = briefForm(suggestion?.source)
   const brief = root.querySelector('form')
   if (suggestion) {
     // A finding is editable text only. Leave size, roster and trust at their defaults.
     brief.elements.goal.value = suggestion.goal
     brief.elements.context.value = suggestion.context
+    if (suggestion.size) brief.elements.size.value = String(suggestion.size)
     brief.querySelector('details').open = !!suggestion.context
     brief.querySelector('.tp-heading').focus({ preventScroll: true })
   }
@@ -271,6 +258,9 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch }, suggestion
     lock(brief, true)
     note.textContent = 'Checking available desks and project activity…'
     try {
+      if (request.size === 1 || (request.size === 'auto' && workShape(request.goal).count === 1)) {
+        return solo(request)
+      }
       const [hosts, project] = await Promise.all([catalog(), plan(request.size).catch(() => null)])
       if (!active()) return
       const draft = suggestTeam(request, project, ctx(), hosts)
@@ -529,7 +519,7 @@ function teamAdvice({ budget, finished }, blocked) {
   if (state === 'running')
     return remaining.turns
       ? 'Visit a desk to read results or answer requests. Switching projects pauses new sends.'
-      : 'No turns left. Save the results at each desk before stopping.'
+      : 'Automatic delegation has ended. You can still talk to an open desk.'
   return finished ? 'All team sessions have ended.' : 'Waiting for team sessions to close.'
 }
 
@@ -550,7 +540,7 @@ export function teamHeading({ budget, members, events, evidence }) {
     (last?.state === 'answered' && last.from === members[0].name && last.to === 'Office')
   )
     return 'Lead replied'
-  if (!budget.remaining.turns) return 'Turn limit reached'
+  if (!budget.remaining.turns) return 'Available for follow-up'
   return 'Team ready'
 }
 function showEvents(root, events) {
@@ -581,7 +571,7 @@ function showEvents(root, events) {
 function teamStatus({ root, modal, team, active, call, visit, context }) {
   root.innerHTML = `<section class="tp-live">
     <div class="tp-limits">
-      <h2 tabindex="-1" data-state></h2><b data-counts></b><small data-active></small>
+      <h2 tabindex="-1" data-state></h2><details class="tp-usage"><summary>Delegation details</summary><b data-counts></b><small data-active></small></details>
     </div>
     <small data-feedback aria-live="polite"></small><small data-advice></small><small role="status" data-offline></small>
     <div class="tp-controls">
@@ -735,7 +725,7 @@ function teamStatus({ root, modal, team, active, call, visit, context }) {
   get('[data-state]').focus({ preventScroll: true })
 }
 
-export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit }) {
+export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit, conversation }) {
   async function show(suggestion) {
     if (!context().available) return false
     sheet(
@@ -762,14 +752,19 @@ export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit 
       if (!active()) return false
       if (result.team) {
         if (!suggestion) return watch(result.team)
-        root.innerHTML = `<p>This project already has a team. Return to Iris after dismissing the team to draft a new plan.</p>
+        root.innerHTML = `<p>This project already has a team. Return to ${suggestion.source || 'the planner'} after dismissing the team to draft a new plan.</p>
           <button type="button" class="secondary" data-current-team>View current team</button>`
         const current = root.querySelector('[data-current-team]')
         current.onclick = () => active() && open()
         current.focus()
         return false
       }
-      teamDraft({ root, ctx: context, active, call, catalog, plan, watch }, suggestion)
+      const solo = (request) =>
+        conversation({
+          draft: [request.goal, request.context].filter(Boolean).join('\n\n'),
+          backToDraft: () => show({ ...request, source: suggestion?.source }),
+        })
+      teamDraft({ root, ctx: context, active, call, catalog, plan, watch, solo }, suggestion)
       modal.scrollTop = 0
       return true
     } catch (error) {
@@ -782,12 +777,20 @@ export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit 
   const open = () => show()
   open.draft = async (input) => {
     const { goal, context = '' } = input ?? {}
+    const source = modal.querySelector('#project-duty')
+      ? 'Rowan'
+      : modal.querySelector('#base-office')
+        ? 'the planning board'
+        : 'Iris'
     if (
       briefProblem(goal, context) ||
-      (modal.open && !modal.querySelector('#resident-desk') && !modal.querySelector('#resident-fit'))
+      (modal.open &&
+        source === 'Iris' &&
+        !modal.querySelector('#resident-desk') &&
+        !modal.querySelector('#resident-fit'))
     )
       return false
-    return show({ goal, context })
+    return show({ goal, context, source })
   }
   return open
 }

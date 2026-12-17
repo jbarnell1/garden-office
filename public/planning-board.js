@@ -1,3 +1,5 @@
+import { baseOffice } from './base-office.js'
+import { dutyHint, projectDutyDesk } from './project-duty.js'
 import { remoteMovement } from './worktree-overview.js'
 import { boardPrompt } from './drive-client.js'
 import { esc, secondary } from './studio-ui.js'
@@ -20,23 +22,18 @@ export function checkInChoices(office, owned) {
   return targets.sort((a, b) => Number(b.lead) - Number(a.lead) || a.number - b.number)
 }
 
-export function planningBoard({
-  sheet,
-  office,
-  local,
-  hosted,
-  git,
-  trees,
-  controls,
-  available,
-  layout,
-  team,
-}) {
+export function planningBoard(options, preview = false) {
+  const { sheet, office, local, hosted, git, trees, controls, available, layout, team } = options
+  const back = () => planningBoard(options)
+  const suggest = () => baseOffice(options, back)
+  if (preview) return suggest()
   const targets = available ? checkInChoices(office, controls.client.get) : []
   sheet(
     'Planning board',
     `<section id="planning-board" class="drive-sheet">
   ${available && team ? '<button class="primary" data-team>Team planner</button>' : ''}
+  <button class="secondary" data-base>Who should take this?</button>
+  ${available && git ? '<button class="secondary" data-duty>Project review · Rowan</button>' : ''}
   ${git ? `<b>${hosted ? 'Example · ' : ''}Remote movement</b><div data-tracking role="status">Checking local tracking refs…</div><small>Counts reflect local Git data. A fetch timestamp applies to the checkout, not necessarily this branch.</small>` : ''}
   ${
     targets.length
@@ -53,6 +50,12 @@ export function planningBoard({
   const root = document.getElementById('planning-board')
   root.querySelector('[data-layout]').onclick = layout
   if (available && team) root.querySelector('[data-team]').onclick = team
+  root.querySelector('[data-base]').onclick = suggest
+  const duty = root.querySelector('[data-duty]')
+  if (duty) {
+    dutyHint(duty)
+    duty.onclick = () => projectDutyDesk({ sheet, team, back })
+  }
   const form = root.querySelector('form')
   if (form)
     form.onsubmit = (e) => {

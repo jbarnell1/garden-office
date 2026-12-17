@@ -1,5 +1,24 @@
-import { demoCampus, officeLabel, describeOffice, activityLabel, officeReading } from './campus.js'
+import {
+  demoCampus,
+  officeLabel,
+  describeOffice,
+  activityLabel,
+  intakeReason,
+  officeReading,
+} from './campus.js'
 import { esc, icon } from './studio-ui.js'
+
+function surveyButton(rows, hosted, claude) {
+  if (claude)
+    return claude.length > 6
+      ? '<button type="button" class="secondary" data-next-offices>Next six</button>'
+      : ''
+  if (hosted)
+    return rows[0].active
+      ? ''
+      : `<button class="secondary" data-sample-check>${icon('eye')} Try a check</button>`
+  return `<button class="secondary" data-survey title="Check open desks and local hooks once in visited offices and their connected worktrees">${icon('eye')} Check other offices</button>`
+}
 
 function markup(rows, hosted, claude, title) {
   const maps = rows
@@ -19,7 +38,7 @@ function markup(rows, hosted, claude, title) {
     <button type="button" data-act="close" class="campus-close pill" aria-label="Leave campus">${icon('x', 20)}</button>
     <div class="campus-dock">
       <div class="campus-readout" aria-live="polite"></div>
-      ${claude ? (claude.length > 6 ? '<button type="button" class="secondary" data-next-offices>Next six</button>' : '') : hosted ? '' : `<button class="secondary" data-survey title="Read local hooks once in visited offices and their connected worktrees">${icon('eye')} Check other offices</button>`}
+      ${surveyButton(rows, hosted, claude)}
       <button class="primary" data-visit-site></button>
     </div>
     <div class="campus-status" role="status"></div>
@@ -101,7 +120,7 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
       plot.before(canvas)
       const pins = [...root.querySelectorAll('[data-site]')]
       const go = root.querySelector('[data-visit-site]')
-      const survey = root.querySelector('[data-survey]')
+      const survey = root.querySelector('[data-survey], [data-sample-check]')
       const status = root.querySelector('.campus-status')
       const target = root.querySelector('.campus-readout')
       let chosen = Math.max(
@@ -109,15 +128,18 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
           rows.findIndex((r) => r.active),
         ),
         busy = false
-      let reading
+      let reading,
+        selection = 0
       const state = (view = { root, model, anchor, tab, pins, time: 0, claude: !!claude })
       const current = () => view === state && modal.open && root.isConnected
       function describe(index) {
+        selection++
         chosen = index
         const row = rows[index]
         for (const [i, pin] of pins.entries()) pin.classList.toggle('selected', i === index)
-        target.innerHTML = `<strong dir="auto">${esc(officeLabel(row))}</strong><span>${esc(describeOffice(row))}</span>`
-        if (hosted) status.textContent = row.description
+        const reason = intakeReason(reading?.counts.get(row.key))
+        target.innerHTML = `<strong dir="auto">${esc(officeLabel(row))}</strong><span>${esc(reason ?? describeOffice(row))}</span>`
+        if (hosted && !reading) status.textContent = row.description
         go.innerHTML =
           (claude
             ? 'Review folder'
@@ -137,11 +159,12 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
         }
         if (reading && !reading.fresh(now)) {
           reading = undefined
+          describe(chosen)
           status.textContent = 'Counts expired. Check again for a fresh view.'
         }
         for (const [i, row] of rows.entries()) {
-          const info = claude ? row.counts : row.active ? live() : reading?.counts.get(row.key)
-          const label = hosted ? undefined : activityLabel(info, now)
+          const info = claude ? row.counts : row.active && !hosted ? live() : reading?.counts.get(row.key)
+          const label = hosted && !info?.waiting ? undefined : activityLabel(info, now)
           const hint = pins[i].querySelector('.campus-hint')
           let text = label
           if (claude && !info.waiting && !info.working) text = 'Idle'
@@ -151,7 +174,7 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
             pins[i].setAttribute('aria-label', officeLabel(row) + (text ? ' · ' + text : ''))
           }
           hint.hidden = !text
-          pins[i].classList.toggle('waiting', !!(label && !hosted && info?.waiting))
+          pins[i].classList.toggle('waiting', !!(label && info?.waiting))
         }
       }
       async function visit(i) {
@@ -213,12 +236,14 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
         status.textContent =
           rows.length < 2
             ? 'Open another project to add its building.'
-            : 'Check reads local hooks once in visited offices and their connected worktrees.'
-        function focusWaiting() {
-          const next = reading.next(pins.indexOf(document.activeElement))
+            : 'Check open desks and local hooks once, including connected worktrees.'
+        function focusWaiting(from = pins.indexOf(document.activeElement)) {
+          const next = reading.next(from)
           if (next === undefined) return
+          const prior = selection
           pins[next].focus({ preventScroll: true })
-          if (chosen !== next) describe(next)
+          // An already focused pin or a background window gets no focus event.
+          if (selection === prior) describe(next)
         }
         state.check = async (shortcut) => {
           if (busy || survey.disabled || !current()) return
@@ -226,15 +251,22 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
           const prior = document.activeElement
           survey.disabled = true
           reading = undefined
+          describe(chosen)
+          const startingSelection = selection
           counts()
           status.textContent = 'Checking other offices…'
           try {
-            const result = await desktop.checkOffices()
+            const result = hosted
+              ? rows.map(({ key }) => {
+                  const approvals = Number(key === '#morning')
+                  return { key, counts: { at: Date.now(), working: 0, waiting: approvals, approvals } }
+                })
+              : await desktop.checkOffices()
             if (!current()) return
             reading = officeReading(rows, result)
             counts()
             if (!reading) return
-            const key = desktop.platform === 'darwin' ? '⌘⇧L' : 'Ctrl+Shift+L'
+            const key = desktop?.platform === 'darwin' ? '⌘⇧L' : 'Ctrl+Shift+L'
             const partial = reading.missing || reading.partial
             const summary =
               reading.waiting === 0
@@ -258,7 +290,8 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
             const held =
               document.activeElement === prior ||
               (prior === survey && document.activeElement === document.body)
-            if (!busy && shortcut && held) focusWaiting()
+            if (!busy && held && selection === startingSelection) focusWaiting(-1)
+            else describe(chosen)
           } catch {
             if (current()) status.textContent = 'Counts unavailable. Try again.'
           } finally {

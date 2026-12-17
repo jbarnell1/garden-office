@@ -74,6 +74,8 @@ The controlled walkthrough covers duplicate and new releases, missed or failed r
 
 **Milestone 8 is in trial.** Desktop project search uses task and person labels from running and saved conversations. A standup can return to an interrupted desk, and the conversation search can find recovery and provider limits. Keyboard focus leaves the decision to the person. Worktrees distinguish occupants by assigned desk. See the [daily walkthrough and coverage checklist](docs/EVERYDAY.md). A full human workday and the Mac build remain open.
 
+**Milestone 9 has a working first duty.** [Rowan](docs/RESIDENTS.md) checks committed changes in one active local project. The [planning board](https://jbarnell1.github.io/garden-office/#crew) separates available desks from active work. Desktop campus prioritizes one pending decision across offices on request. A scheduled check led to an approved assignment and independent review with simulated providers. A separate manual check led to a live Claude Code and Codex review of Garden Office’s own planner in a disposable repository. A full workday and corporate connectors remain unverified.
+
 ## What belongs where
 
 | Surface | Everyday action | Details on demand |
@@ -244,6 +246,14 @@ Keep Iris at her desk when the provider changes. Maintain a bounded local checkp
 ### 9. A living organization
 
 Give residents durable, optional duties such as research, dependency maintenance, build triage, review and coordination. Each duty has an owner, schedule, scope, budget, stop control and evidence. Use native delegation where available. Ask a resident what changed and inspect the source before acting.
+
+**The base office.** Offer intake, architecture, implementation, documentation and independent review as responsibilities. One person can cover several. Keep them available without running a model. Show how the project’s own change history and optional activity trends shaped the suggestion. Reserve space for recurring work. Size each assignment separately, starting with one owner. Add a specialist only for work that can proceed independently and explain who integrates it. A deliberate size override stays available.
+
+**Conversation first.** Solo plans open an ordinary provider conversation with an unsent draft. No office timer or turn allowance applies to ordinary conversations. Keep automatic delegation limits in an optional advanced section and disclose them at approval. Pause and stop remain visible. Direct follow-ups at a running team desk never consume automatic handoffs or trigger more delegation. They still respect the approved assignment lifetime and provider permissions.
+
+**HQ is a shared view.** On request, surface the most important outstanding decision across visited offices using local metadata. Prefer a real permission request over an observed wait. Deduplicate signals, keep project details in their own building and verify the destination before navigating. Do not create a global model session, auto-answer or move focus while someone is typing.
+
+**First local duty.** Let a project opt into a resident checking recent committed changes for missing documentation, missing tests or a possible architecture review. Each check compares a verified local Git revision against a stored baseline. Run only in the selected office on a bounded schedule. Keep one short finding with its revisions and aggregate evidence, no source text. Offer a deliberate handoff to an editable team plan. Never run an agent, change files, contact a service or send a brief merely because a check became due. Stopping or replacing a duty invalidates old actions.
 
 **Pass when** a scheduled finding leads to one scoped, approved assignment and independent review. Revocation stops future work.
 

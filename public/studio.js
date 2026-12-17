@@ -1290,7 +1290,7 @@ async function readActivity() {
       if (
         modal.open &&
         $(
-          '.codex-target,.codex-list,#changes,#tree-overview,#desk-assignments,#connections,#notes[data-board],#owner-reply,#drive-invite,#drive-review,#planning-board,.chat-setup',
+          '.codex-target,.codex-list,#changes,#tree-overview,#desk-assignments,#connections,#notes[data-board],#owner-reply,#drive-invite,#drive-review,#planning-board,#project-duty,#base-office,.chat-setup',
         )
       )
         modal.close()
@@ -2453,7 +2453,7 @@ function commandAvailable(action) {
   if (action === 'prevFloor' || action === 'nextFloor') return !overview && floorCount() > 1
   return ['building', 'find', 'reset'].includes(action)
 }
-function runCommand(action) {
+function runCommand(action, preview = false) {
   if (!commandAvailable(action)) return
   invalidate()
   if (action === 'guide') {
@@ -2492,9 +2492,11 @@ function runCommand(action) {
       trees: () => worktrees,
       controls: invitations,
       team: chats.team,
+      portraits: engine.castPortraits,
+      plan: () => api('plan?size=auto' + (driveAvailable() ? '&refresh=1' : '&sample=1')),
       available: driveAvailable(),
       layout,
-    })
+    }, preview === true)
   if (action === 'lift') return floorMenu()
   if (action === 'light') return landscape.open()
   if (action === 'mute') return sound.mute()
@@ -2834,6 +2836,7 @@ async function start() {
   options = { ...defaults, ...displayPrefs(saved), ...displayPrefs(config.display), example: saved.example }
   if (project.hosted && location.hash === '#iris')
     irisSample = (await import('./release-example.js')).exampleWatch()
+  const crewVisit = project.hosted && location.hash === '#crew'
   const portraitVisit = project.hosted && location.hash === '#portrait'
   const catVisit = project.hosted && location.hash === '#marmalade'
   const recordVisit = project.hosted && recordLink(location.hash)
@@ -2851,7 +2854,7 @@ async function start() {
         chapterFor(location.hash) ||
         readPostcard(location.hash) ||
         recordLink(location.hash) ||
-        ['#campus', '#iris', '#portrait', '#marmalade', '#conversation'].includes(location.hash)
+        ['#crew', '#campus', '#iris', '#portrait', '#marmalade', '#conversation'].includes(location.hash)
       )
         location.reload()
     })
@@ -2862,7 +2865,7 @@ async function start() {
     postcardView = true
     Object.assign(options, { decor: {} }, card.light, { example: card.plan, setting: 'hillside' })
   }
-  if (irisSample || portraitVisit || catVisit || (project.hosted && request.demoConversation)) {
+  if (crewVisit || irisSample || portraitVisit || catVisit || (project.hosted && request.demoConversation)) {
     postcardView = true
     Object.assign(options, { example: {}, region: 'cascadia', setting: 'hillside' })
   }
@@ -2929,6 +2932,7 @@ async function start() {
   invalidate = watchCanvas(canvas, draw)
   $('#loading').hidden = true
   if (project.hosted && location.hash === '#campus') campus.open()
+  if (crewVisit) runCommand('board', true)
   if (recordVisit) sound.open(recordVisit)
   if (catVisit) changeStory('marmalade')
   if (project.hosted && request.demoConversation) showSample(request.demoConversation)

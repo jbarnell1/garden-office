@@ -418,7 +418,12 @@ async function verify(win, index) {
   assert.equal(await run("document.querySelectorAll('#campus .waiting').length"), 0)
   await run("document.querySelector('[data-survey]').click()")
   while (!(await run("!document.querySelector('[data-survey]').disabled"))) await delay(90)
-  assert.equal(await run('document.querySelector(\'[data-site="1"] .campus-hint\').textContent'), '1 waiting')
+  assert.equal(await run('document.activeElement?.dataset.site'), '1')
+  assert.equal(await run('document.querySelector(\'[data-site="1"] .campus-hint\').textContent'), '2 waiting')
+  assert.equal(
+    await run("document.querySelector('.campus-readout span').textContent"),
+    'Review a permission request',
+  )
   assert.equal(menuItem('visitWaiting').enabled, false)
   await run("document.querySelector('.campus-close').click()")
   while (!(await run("!!document.querySelector('#stage #scene')"))) await delay(90)
@@ -428,8 +433,8 @@ async function verify(win, index) {
   menuItem('checkOffices').click()
   await until("document.activeElement?.matches('#campus [data-site].waiting')")
   assert.equal(await run("document.activeElement.querySelector('b').textContent"), 'Juniper Studio')
-  assert.equal(await run("document.activeElement.querySelector('.campus-hint').textContent"), '1 waiting')
-  assert.equal(await run("document.activeElement.getAttribute('aria-label')"), 'Juniper Studio · 1 waiting')
+  assert.equal(await run("document.activeElement.querySelector('.campus-hint').textContent"), '2 waiting')
+  assert.equal(await run("document.activeElement.getAttribute('aria-label')"), 'Juniper Studio · 2 waiting')
   assert.equal(
     await run("document.querySelector('[aria-current=location] .campus-hint').textContent"),
     'Here',
@@ -459,7 +464,12 @@ async function verify(win, index) {
   await until("document.activeElement?.matches('#campus [data-site].waiting')")
   await run("document.querySelector('[data-survey]').click()")
   await until("!document.querySelector('[data-survey]').disabled")
-  assert.equal(await run("document.querySelectorAll('#campus .waiting').length"), 0)
+  assert.equal(await run("document.querySelectorAll('#campus .waiting').length"), 1)
+  const [retained] = await run('gardenDesktop.checkOffices()')
+  assert.deepEqual(retained, {
+    key: projects[1].key,
+    counts: { at: retained.counts.at, waiting: 1, working: 0, approvals: 1 },
+  })
   await run("document.querySelector('dialog').requestClose()")
   await until("document.querySelector('#stage #scene')")
   assert.ok(

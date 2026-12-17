@@ -17,6 +17,8 @@ const { values } = parseArgs({
   options: { channel: { type: 'string' }, shots: { type: 'string' }, worktrees: { type: 'boolean' } },
 })
 const home = await mkdtemp(join(await realpath(tmpdir()), 'garden-planner-'))
+const typo = 'Fix the typo in the planner button label.'
+const hint = 'Keep the existing keyboard shortcut.'
 const goal = 'Check the calendar for overlapping meetings and add a boundary test.'
 const context = 'Meetings may touch at an endpoint. Keep the calendar in local time.'
 const providers = ['claude', 'codex', 'claude']
@@ -72,15 +74,20 @@ async function checkout(folder) {
 
 function fixture(folder, tree) {
   const hosts = []
-  let approved = false
+  const solo = []
+  let approved
   const adapters = {
     find: async (provider) => ({ file: 'sample-' + provider, stamp: 'fixture' }),
     async open(provider, { cwd, signal, emit }) {
       assert.ok(approved)
-      assert.equal(cwd, tree && hosts.length === 1 ? tree.linked : folder)
-      assert.equal(provider, providers[hosts.length])
+      const ordinary = approved === 'solo'
+      assert.equal(cwd, !ordinary && tree && hosts.length === 1 ? tree.linked : folder)
+      assert.equal(provider, ordinary ? 'codex' : providers[hosts.length])
       const host = { emit, signal, closed: 0, messages: [] }
-      hosts.push(host)
+      if (ordinary) {
+        solo.push(host)
+        approved = undefined
+      } else hosts.push(host)
       emit({ type: 'ready', hostId: randomUUID(), model: provider === 'codex' ? 'gpt-5' : 'claude-sonnet-4' })
       return {
         async send(text) {
@@ -128,10 +135,11 @@ function fixture(folder, tree) {
   }
   return {
     hosts,
+    solo,
     adapters,
     turn,
-    approve() {
-      approved = true
+    approve(scope) {
+      approved = scope
     },
   }
 }
@@ -141,7 +149,7 @@ async function exercise(browser, touch) {
   const folder = join(home, label + ' calendar')
   await mkdir(folder)
   const tree = values.worktrees ? await checkout(folder) : undefined
-  const { hosts, adapters, turn, approve } = fixture(folder, tree)
+  const { hosts, solo, adapters, turn, approve } = fixture(folder, tree)
   const app = await startServer({ projectPath: folder, conversationAdapters: adapters })
   const page = await browser.newPage({
     viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 800 },
@@ -180,6 +188,10 @@ async function exercise(browser, touch) {
         errors.push('Non-local request blocked.')
         return route.abort()
       }
+      if ([typo, hint].some((text) => request.postData()?.includes(text))) {
+        errors.push('Unsent planner text left the browser.')
+        return route.abort()
+      }
       if (request.url() === app.url + 'api/team') {
         const { action } = request.postDataJSON()
         if (action === 'preview') previews.push(request.postDataJSON().members)
@@ -188,6 +200,42 @@ async function exercise(browser, touch) {
       return route.continue()
     })
     await page.goto(app.url)
+    await click('[data-act=conversations]')
+    await planner()
+    // One owner uses the normal conversation path. Back preserves the brief
+    // and connecting prepares an editable draft without dispatching a turn.
+    await find('.tp-goal [name=goal]').fill(typo)
+    await click('.tp-goal summary')
+    await find('.tp-goal [name=context]').fill(hint)
+    await click('.tp-goal [type=submit]')
+    await wait('.chat-launch')
+    assert.equal(await find('.tp-roster').count(), 0)
+    await click('[data-back-draft]')
+    assert.equal(await find('.tp-goal [name=goal]').inputValue(), typo)
+    assert.equal(await find('.tp-goal [name=context]').inputValue(), hint)
+    assert.equal(await find('.tp-goal [name=size]').inputValue(), 'auto')
+    if (touch) await find('.tp-goal [name=size]').selectOption('1')
+    await click('.tp-goal [type=submit]')
+    await click('.chat-launch label[data-provider=codex]')
+    await click('[data-preview]')
+    await wait('[data-trust]')
+    assert.ok(await find('[data-open]').isDisabled())
+    assert.equal(solo.length, 0)
+    await click('[data-trust]')
+    approve('solo')
+    await click('[data-open]')
+    const entry = find('#conversation .cv-entry textarea')
+    await entry.waitFor()
+    assert.ok(await entry.isEditable())
+    assert.equal(await entry.inputValue(), typo + '\n\n' + hint)
+    await shot('solo')
+    await click('[data-chat=end]')
+    await click('.cv-danger')
+    await entry.waitFor({ state: 'hidden' })
+    assert.equal(solo.length, 1)
+    assert.deepEqual(solo[0].messages, [])
+    assert.equal(solo[0].closed, 1)
+    assert.deepEqual(actions, [])
     await click('[data-act=conversations]')
     await planner()
     await find('.tp-goal [name=goal]').fill(goal)
@@ -243,6 +291,8 @@ async function exercise(browser, touch) {
         assert.equal(await find('.tp-roster [role=status]').textContent(), '')
       }
     }
+    assert.equal(await find('.tp-budget').isVisible(), false)
+    await click('.tp-advanced summary')
     await find('.tp-budget [name=minutes]').fill('15')
     await find('.tp-budget [name=turns]').fill('8')
     await stage('roster')
@@ -273,7 +323,7 @@ async function exercise(browser, touch) {
     const checks = tree && !touch ? ['preview', 'preview'] : ['preview']
     assert.deepEqual(actions, checks)
     assert.equal(hosts.length, 0)
-    approve()
+    approve('team')
     await click('.tp-review [data-start]')
     await wait('.tp-live')
     if (tree) assert.match(await find('.tp-members button').nth(1).innerText(), /Worktree 1/)
@@ -309,6 +359,7 @@ async function exercise(browser, touch) {
       hosts.map((h) => h.messages.length),
       [3, 1, 1],
     )
+    await click('.tp-usage summary')
     assert.match(await find('[data-counts]').innerText(), /3 of 8 turns left/)
     await stage('returned')
     await click(find('.tp-members button').nth(1))
@@ -350,7 +401,7 @@ async function exercise(browser, touch) {
     assert.deepEqual(errors, [])
     console.log(
       label +
-        ' passed. Trust gate, three desks, both providers, pause, return, review, desk visit, stop and dismiss.',
+        ' passed. Unsent solo draft, trust gate, three desks, both providers, pause, return, review, desk visit, stop and dismiss.',
     )
   } catch (error) {
     await shot('error')

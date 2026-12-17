@@ -7,9 +7,16 @@ import { identifyFolder, projectShelf } from '../desktop/projects.mjs'
 import { readOfficeCounts } from '../desktop/campus.mjs'
 import { recordHook } from '../observer/index.mjs'
 import { projectKey } from '../observer/project.mjs'
-import { digest } from '../observer/events.mjs'
+import { digest, sessionKey } from '../observer/events.mjs'
 import { checkoutMarker } from '../lib/worktrees.mjs'
-import { campusPlan, demoCampus, activityLabel, describeOffice, officeReading } from '../public/campus.js'
+import {
+  campusPlan,
+  demoCampus,
+  activityLabel,
+  describeOffice,
+  intakeReason,
+  officeReading,
+} from '../public/campus.js'
 import { readPostcard } from '../public/postcards.js'
 async function pair(t) {
   const home = await realpath(await mkdtemp(join(tmpdir(), 'campus-')))
@@ -81,6 +88,60 @@ test('a check that outlives a shortcut or directory identity cannot report count
     }),
     [],
   )
+})
+
+test('retained desks supersede matching hook activity, with one count per session and no private fields', async (t) => {
+  const { shelf, folders } = await pair(t)
+  const cwd = folders[0].root
+  const project = await projectKey(cwd)
+  const signals = ['PermissionRequest', 'PreToolUse', 'PermissionRequest']
+  const desks = []
+  for (const [index, hook_event_name] of signals.entries()) {
+    const session_id = 'private-' + index
+    await recordHook(project, 'claude', { cwd, session_id, hook_event_name, tool_name: 'Read' })
+    desks.push({
+      session: sessionKey(project, 'claude', session_id),
+      tree: null,
+      attention: ['question', 'approval', undefined][index],
+      detail: 'private decision',
+    })
+  }
+  shelf.visit(folders[1])
+  const [row] = await shelf.glance(readOfficeCounts, () => [...desks, desks[0]])
+  assert.deepEqual(row, {
+    key: shelf.list()[1].key,
+    counts: { at: row.counts.at, working: 0, waiting: 2, approvals: 1, questions: 1 },
+  })
+  const [partial] = await shelf.glance(
+    async () => {
+      throw Error('private log path')
+    },
+    () => desks,
+  )
+  assert.deepEqual(partial.counts, { ...row.counts, at: partial.counts.at, incomplete: true })
+})
+
+test('intake ranks retained permissions before questions and observed waits, preserving ties', () => {
+  const at = Date.now()
+  const rows = ['observed', 'question', 'approval', 'another', 'invalid'].map((key) => ({ key }))
+  const result = [
+    {},
+    { questions: 1 },
+    { approvals: 1 },
+    { approvals: 1 },
+    { approvals: 1, questions: 1 },
+  ].map((fields, index) => ({
+    ...rows[index],
+    counts: { at, working: 0, waiting: 1, ...fields, detail: 'discard me' },
+  }))
+  const reading = officeReading(rows, result, at)
+  assert.deepEqual([-1, 2, 3, 1, 0].map(reading.next), [2, 3, 1, 0, 2])
+  assert.equal(reading.missing, 1)
+  assert.equal(reading.waiting, 4)
+  assert.equal(intakeReason(reading.counts.get('approval')), 'Review a permission request')
+  assert.equal(intakeReason(reading.counts.get('question')), 'Answer a question')
+  assert.equal(intakeReason(reading.counts.get('observed')), 'A local session may need you')
+  assert.doesNotMatch(JSON.stringify([...reading.counts]), /discard/)
 })
 
 test('a campus shortcut moves only among other waiting islands in shelf order', () => {
@@ -168,6 +229,29 @@ test('the active office wins overlaps, followed by roots then the most recent li
   // A shortcut can be forgotten while that checkout is still an
   // independently selected worktree in another, retained office.
   assert.deepEqual(reads.sort(), [b.path, shared.path].sort())
+})
+
+test('a shared checkout routes a decision only to its verified home office until the link is removed', async (t) => {
+  const { shelf, project, visit, other } = await linkedFixture(t)
+  const [home, linked] = await Promise.all(['home', 'linked'].map(project))
+  const { ids, save } = await visit(home, linked)
+  const cwd = linked.path
+  const key = await projectKey(cwd)
+  await recordHook(key, 'claude', { cwd, session_id: 'private', hook_event_name: 'PermissionRequest' })
+  const decision = { session: sessionKey(key, 'claude', 'private'), tree: ids[1], attention: 'approval' }
+  const desks = (folder) => (folder.root === home.path ? [decision] : [])
+  shelf.visit(await identifyFolder(cwd))
+  shelf.visit(other)
+  const [root, owner] = await shelf.glance(readOfficeCounts, desks)
+  assert.equal(root.counts.waiting, 0)
+  assert.equal(owner.counts.waiting, 1)
+  assert.equal(owner.counts.approvals, 1)
+  await save([])
+  const [observed, disconnected] = await shelf.glance(readOfficeCounts, desks)
+  assert.equal(observed.counts.waiting, 1)
+  assert.equal(observed.counts.approvals, undefined)
+  assert.equal(disconnected.counts.incomplete, true)
+  assert.equal(disconnected.counts.waiting, 0)
 })
 
 test('a replaced linked directory or missing registration yields a partial count, never a new path', async (t) => {

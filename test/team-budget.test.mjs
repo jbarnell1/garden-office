@@ -30,6 +30,28 @@ function example(changes = {}) {
   }
 }
 
+test('direct chat honours worker identity, pause, concurrency and expiry after automatic work ends', () => {
+  const { budget, advance } = example({ turns: 1 })
+  assert.equal(budget.reserveDirect('missing').reason, 'not-ready')
+  const launch = budget.reserveLaunch('start', 'a')
+  launch.ready()
+  const automated = budget.reserveTurn('brief', 'a')
+  assert.equal(budget.reserveDirect('a').reason, 'busy')
+  automated.finish()
+  budget.pause()
+  assert.equal(budget.reserveDirect('a').reason, 'paused')
+  budget.resume()
+  assert.equal(budget.reserveTurn('more', 'a').reason, 'turns')
+  const direct = budget.reserveDirect('a')
+  assert.equal(direct.ok, true)
+  assert.equal(budget.snapshot().active.turns, 1)
+  assert.equal(budget.snapshot().remaining.turns, 0)
+  assert.equal(budget.reserveDirect('a').reason, 'busy')
+  advance(60000)
+  assert.ok(direct.signal.aborted)
+  assert.equal(budget.reserveDirect('a').reason, 'expired')
+})
+
 test('Only exact bounded numeric team limits are accepted, frozen and copied', () => {
   for (const [key, min, max] of [
     ['workers', 1, 12],

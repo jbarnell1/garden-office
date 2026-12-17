@@ -1,0 +1,43 @@
+#project-duty .duty-body,
+#project-duty .duty-note {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+#project-duty :is(.duty-body, form, label) {
+  grid-template-columns: minmax(0, 1fr);
+}
+#project-duty .duty-body:focus {
+  outline: none;
+}
+#project-duty :is(.duty-body, [role='status']):empty {
+  display: none;
+}
+#project-duty .duty-note {
+  padding: 15px;
+  border-radius: 16px;
+  background: #f9f3e6;
+}
+#project-duty .duty-note small {
+  text-wrap: balance;
+}
+#project-duty select {
+  min-height: 42px;
+}
+#project-duty .duty-row {
+  display: flex;
+  gap: 6px;
+}
+#project-duty .duty-row button {
+  flex: 1;
+  padding: 0 6px;
+}
+#project-duty svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+#project-duty code {
+  font-size: 0.94em;
+  user-select: text;
+}

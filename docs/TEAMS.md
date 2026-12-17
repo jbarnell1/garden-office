@@ -4,12 +4,12 @@
 
 ## Give the team one goal
 
-Open **Conversations → Team planner**, or press **P** and select **Team planner** from the planning board. For a first task try “Find why two adjacent bookings conflict. Reproduce the bug, suggest a fix and have another person review the boundary cases.”
+Open **Conversations → Team planner**, or press **P** and select **Team planner** from the planning board. For a first task try “Find why two adjacent bookings conflict. Reproduce the bug, suggest a fix and request an independent review of the boundary cases.”
 
-1. Write the shared goal and optional constraints. Choose **Recommend a size** or choose 1–12 people, **including** the lead and independent reviewer. The suggestion uses a local history summary and keywords in your goal. Editing a plan uses no model turns.
+1. Write the shared goal and optional constraints. Choose **Recommend a size** or choose 1–12 people. One person opens a regular conversation with an unsent draft and no office timer. Use **Back to draft** to change the goal. Ask for independent review to add a second person. For parallel work, name distinct actions, for example “In parallel, audit keyboard navigation, inspect the API and review onboarding docs.” [How the suggestion works](RESIDENTS.md).
 2. Expand each desk to check its name, role, provider and folder. The first worker leads. For teams of at least two the last worker reviews. Give parallel writers separate connected worktrees. Everyone in the same folder sees the same files.
-3. Set total turns and wall time. Allow time for the lead to collect replies and request revisions. Review every folder and application before trusting them. **Start lead** authorizes the displayed assignment, including automatic handoffs between the listed providers.
-4. Select a worker in the team view to see the conversation. **Team** returns to the plan. A direct user message to a team member uses a turn. Answer provider questions and permission requests at their desk. A person can refuse an action, ask for a change or interrupt the current turn.
+3. For a team, adjust **Advanced · Automatic delegation** if needed. Allow time for the lead to collect replies and request revisions. Review every folder and application before trusting them. **Start lead** authorizes the displayed assignment, including automatic handoffs between the listed providers.
+4. Select a worker in the team view to see the conversation. **Team** returns to the plan. Your own messages never consume the automatic allowance. Open **Delegation details** for the remaining time and automatic turns. Answer provider questions and permission requests at their desk. A person can refuse an action, ask for a change or interrupt the current turn.
 
 **Separate editing desks** starts on when the plan has a recognized writing role and connected linked folders. The planner checks local Git status, branch, revision and known workers. It chooses a distinct, clean linked worktree at the current commit for each eligible writer while those folders last. Main, master, detached checkouts and folders with an uncertain status stay out of automatic placement. Local edits in the original folder stay there.
 
@@ -29,7 +29,7 @@ Progress stays visible at the desk. When the provider distinguishes a final answ
 
 ## Keep a limit
 
-The approved roster caps office launches and concurrent workers. A turn is a message submitted for work, including the initial brief, a helper assignment, a return to the lead or a direct follow-up. The clock starts on approval. Reservations happen before work begins. An attempted launch or message can consume capacity even when delivery fails.
+The approved roster caps office launches and concurrent workers. Automatic turns count the initial brief, helper assignments, reviews and returns. You can still talk to running desks when those turns run out. A direct reply cannot dispatch work. Pausing or ending the team still blocks new messages. All provider usage can incur charges. The clock starts on approval. Reservations happen before work begins. An attempted launch or message can consume capacity even when delivery fails.
 
 These limits apply to actions dispatched by the office. **They do not enforce a spending ceiling.** Provider-internal calls, tool activity, native helpers and charges are governed by each provider. Use provider policies for any required restrictions. A team can finish early or fail to finish within its limits.
 

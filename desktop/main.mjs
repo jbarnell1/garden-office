@@ -199,7 +199,10 @@ ipcMain.handle('garden:check-offices', async (event) => {
   const source = active
   checkingOffices = true
   try {
-    const rows = await projects.glance(readOfficeCounts)
+    const rows = await projects.glance(readOfficeCounts, (folder) => {
+      const visit = visits.find(folder)
+      return visit?.resting && sameFolder(folder, visit.folder) ? visit.campusDesks() : []
+    })
     if (source === active && !choosing && trusted(event)) return rows
   } finally {
     checkingOffices = false
@@ -488,6 +491,7 @@ async function openProject(options, folder, startWatch = false, switching = fals
       loadedCheckouts: server.loadedCheckouts,
       activeConversations: server.activeConversations,
       matchesDesk: server.matchesDesk,
+      campusDesks: server.campusDesks,
       codexBinary: options.codex?.binary,
     }
     return activate(visit, glass, departure)

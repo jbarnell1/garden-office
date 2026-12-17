@@ -328,13 +328,16 @@ export function createCampus(renderer, resize, offices) {
     const zmax = Math.max(...sites.map((site) => site.z))
     const heightSpan = (zmax - zmin) * 0.6 + 22
     const horizontal = cols * 25 + 1 + (cols === 1 && n > 1 ? 8 : 0)
-    const reserve = h < 502 ? 108 : w < 600 ? 223 : 175
+    // On narrow displays the check button occupies a second row below
+    // the readout. Keep the last island's label clear of that dock.
+    const stacked = h > 502 && w <= 650
+    const reserve = h <= 502 ? 108 : stacked ? 246 : 175
     scale = Math.min((w - 18) / horizontal, Math.max(120, h - reserve) / heightSpan)
     const ww = w / scale,
       hh = h / scale
     size = ww
     Object.assign(camera, { left: -ww / 2, right: ww / 2, top: hh / 2, bottom: -hh / 2 })
-    aim = v(0, 2.55, (zmin + zmax) / 2)
+    aim = v(0, 2.55 - (stacked ? 32 / scale : 0), (zmin + zmax) / 2)
     camera.position.copy(aim).add(v(0, 90, 120))
     camera.lookAt(aim)
     camera.updateProjectionMatrix()

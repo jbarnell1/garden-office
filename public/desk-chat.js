@@ -23,7 +23,7 @@ const errors = {
   noImages: 'This Copilot CLI doesn’t support images. Remove the image and send again.',
   folderChanged: 'An automatic folder changed or is in use. Go back and check worktrees again.',
   staleReview: 'The tracked changes or revision changed. Refresh the patch before sending.',
-  limited: 'Check the team plan. This assignment is paused, busy or out of turns.',
+  limited: 'Check the team plan. This assignment is paused, busy or closed.',
   changed: 'This conversation or folder changed. Review the current desk before trying again.',
   busy: 'This worker or desk is already busy. Check its current status.',
   resumeFailed:
@@ -123,6 +123,7 @@ export function deskChat({
     context: ctx,
     plan,
     visit,
+    conversation: (options) => chooser.launch(options),
     catalog: () => call({ action: 'catalog' }),
     async call(body) {
       if (!ctx().available) throw Error(errors.offline)

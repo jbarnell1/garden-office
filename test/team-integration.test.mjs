@@ -295,7 +295,7 @@ test('six desks route nested work, collect four returns, review a planted bug an
   review.reply('This direct answer belongs only at the desk.')
   assert.match((await f.desk(5)).messages.at(-1).text, /only at the desk/)
   assert.doesNotMatch(JSON.stringify(await f.status()), /only at the desk|privately/)
-  assert.equal((await f.status()).budget.remaining.turns, 1)
+  assert.equal((await f.status()).budget.remaining.turns, 2)
   await f.stopped()
   assert.equal((await f.start(confirm)).status, 'expired')
 })
@@ -327,7 +327,7 @@ test('suspending a project holds a completed delegation until resume, then disco
   await f.stopped()
 })
 
-test('an exhausted turn budget blocks new delegations and direct sends, with no retries', async (t) => {
+test('an exhausted assignment blocks delegation but allows direct conversation after resume', async (t) => {
   const f = await fixture(t, { size: 2, turns: 3 })
   await f.launch()
   ;(await f.task(0)).reply('Review please.', [{ to: 1, text: 'Inspect the calendar.' }])
@@ -341,9 +341,12 @@ test('an exhausted turn budget blocks new delegations and direct sends, with no 
   const message = (await f.desk(0)).messages.at(-1).text
   assert.match(message, /Handoff blocked/)
   assert.doesNotMatch(message, /Team request|gardenOffice/)
-  await f.control('resume')
   assert.equal((await f.send(1, 'Another example')).status, 'limited')
-  assert.equal(f.hosts.get(1).messages.length, 1)
+  await f.control('resume')
+  assert.equal((await f.send(1, 'Another example')).status, 'ok')
+  assert.equal(f.hosts.get(1).messages.length, 2)
+  assert.equal((await f.status()).budget.remaining.turns, 0)
+  assert.equal(f.hosts.get(0).messages.length, 2)
   await f.stopped()
 })
 

@@ -52,8 +52,14 @@ export function activityLabel(counts, now) {
   return 'No recent activity'
 }
 
-// One reading belongs to the open map. A shortcut moves through its
-// waiting islands in map order without asking for the hook files again.
+export function intakeReason(counts) {
+  if (counts?.approvals) return 'Review a permission request'
+  if (counts?.questions) return 'Answer a question'
+  if (counts?.waiting) return 'A local session may need you'
+}
+
+// Confirmed decisions precede observed waits. A shortcut cycles through
+// one snapshot, preserving shelf order for equally actionable offices.
 export function officeReading(rows, result, now = Date.now()) {
   if (!Array.isArray(result)) throw Error('No office counts')
   const counts = new Map()
@@ -65,10 +71,14 @@ export function officeReading(rows, result, now = Date.now()) {
   for (const [index, row] of rows.entries()) {
     if (row.active) continue
     const info = result.find((entry) => entry?.key === row.key)?.counts
+    const { approvals = 0, questions = 0 } = info ?? {}
     if (
       !info ||
       !recent(info.at, now) ||
-      ![info.waiting, info.working].every((value) => Number.isSafeInteger(value) && value >= 0)
+      ![info.waiting, info.working, approvals, questions].every(
+        (value) => Number.isSafeInteger(value) && value >= 0,
+      ) ||
+      approvals + questions > info.waiting
     ) {
       missing++
       continue
@@ -81,12 +91,19 @@ export function officeReading(rows, result, now = Date.now()) {
       at: info.at,
       waiting: info.waiting,
       working: info.working,
+      ...(approvals && { approvals }),
+      ...(questions && { questions }),
       ...(incomplete && { incomplete }),
       ...(shared && { shared }),
     })
     oldest = Math.min(oldest, info.at)
     if (info.waiting) waiting.push(index)
   }
+  const rank = (i) => {
+    const info = counts.get(rows[i].key)
+    return info.approvals ? 0 : info.questions ? 1 : 2
+  }
+  waiting.sort((a, b) => rank(a) - rank(b))
   return {
     counts,
     missing,
@@ -94,7 +111,12 @@ export function officeReading(rows, result, now = Date.now()) {
     overlap,
     waiting: waiting.length,
     fresh: (time) => time >= now && recent(oldest, time),
-    next: (index) => waiting.find((i) => i > index) ?? waiting[0],
+    next: (index) => {
+      const position = waiting.indexOf(index)
+      if (position !== -1) return waiting[position + 1] ?? waiting[0]
+      if (index < 0 || waiting.some((i) => rank(i) < 2)) return waiting[0]
+      return waiting.find((i) => i > index) ?? waiting[0]
+    },
   }
 }
 

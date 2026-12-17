@@ -22,6 +22,7 @@ import { readClaude } from './lib/claude.mjs'
 import { createDrive } from './lib/drive.mjs'
 import { teams } from './lib/team.mjs'
 import { releaseWatch } from './lib/release-watch.mjs'
+import { projectDuty } from './lib/project-duty.mjs'
 import { projectVisit } from './lib/project-visit.mjs'
 import { conversations } from './lib/conversations.mjs'
 import { readPull } from './lib/github.mjs'
@@ -126,6 +127,17 @@ export async function startServer({
     }
   }
   const visit = native && chats ? await projectVisit(root, { chats, reader, drive }) : undefined
+  const shutdown = new AbortController()
+  const duty = local.git && chats ? projectDuty(root, local.id) : undefined
+  // A read of the active office drives the clock. No resident timers run
+  // after the window closes. Never stall the activity feed on a Git read.
+  let nextTick = 0, ticking = false
+  function pollDuty(signal) {
+    if (!duty || ticking || signal.aborted || Date.now() < nextTick) return
+    nextTick = Date.now() + 60000
+    ticking = true
+    duty.request({ action: 'tick' }, signal).catch(() => {}).finally(() => { ticking = false })
+  }
   let iris
   let summary, loadedCheckouts
   const server = createServer(async (req, res) => {
@@ -179,6 +191,13 @@ export async function startServer({
         } finally {
           advancing = false
         }
+      }
+      if (file === 'api/project-duty') {
+        if (!duty || !allows('project-duty') || query !== undefined) return send(403, 'Denied')
+        const body = await jsonBody(req, 512)
+        if (res.destroyed) return
+        if (body?.action === 'tick') return send(400, 'Invalid request')
+        return json(await duty.request(body, epoch ?? shutdown.signal))
       }
       if (file === 'api/resident' || file === 'api/bulletin') {
         if (!chats || !allows('resident') || query !== undefined) return send(403, 'Denied')
@@ -405,6 +424,7 @@ export async function startServer({
             activity.resident = snapshot.watch
           }
         }
+        pollDuty(epoch ?? shutdown.signal)
         memory.observe(currentEvents).catch(() => {})
         const reviewed = await review.load().catch(() => null)
         if (opened) {
@@ -461,11 +481,13 @@ export async function startServer({
     ...(native && {
       activeConversations: () => chats?.count() ?? 0,
       matchesDesk: (matches) => chats?.matchesDesk(matches) ?? false,
+      campusDesks: () => chats?.campusDesks() ?? [],
       loadedCheckouts: () => loadedCheckouts,
       readGlass: async () => (await prefs.load()).glass !== false,
       saveGlass: (on) => prefs.save(on, 'glass'),
     }),
     close: async () => {
+      shutdown.abort()
       team?.close()
       visit?.setResting(true)
       drive?.close()

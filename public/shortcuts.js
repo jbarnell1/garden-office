@@ -148,7 +148,7 @@ const synonyms = {
   worktreeOverview: 'checkout branch changes shared conflicts',
   building: 'outside exterior',
   gather: 'stand-up recap updates',
-  board: 'check-in remote moved behind fetch Git progress team',
+  board: 'check-in remote moved behind fetch Git progress team Rowan project review staffing',
   find: 'worker agent search',
   light: 'landscape region weather season clock time rain surf sound',
   records: 'music vinyl radio record player album listen audio soundtrack mix volume',
