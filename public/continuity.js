@@ -2,7 +2,7 @@ import { conversationLimits, providers, validMessage, validProvider } from './co
 import { checkpointText, reviewWindow, sections } from './handover-note.js'
 import { isOpaque } from './contracts-identity.js'
 import { completedExchange } from './contracts-checkpoint.js'
-import { sameReply } from './contracts-turn.js'
+import { sameRecovery, sameReply } from './contracts-turn.js'
 import { hosts } from './core.js'
 import { esc } from './studio-ui.js'
 import { passChoice } from './pass-preference.js'
@@ -51,28 +51,9 @@ export function providerReading(session) {
   }
 }
 
-function sameCheckpoint(source, current) {
-  return (
-    !!current &&
-    !current.missing &&
-    isOpaque(source?.checkpoint) &&
-    source.checkpoint === current.checkpoint &&
-    source.state === current.state &&
-    !source.hasReply &&
-    !current.hasReply &&
-    (source.state === 'idle' || (!!providerReading(source) && !!providerReading(current))) &&
-    !!source.id &&
-    source.id === current.id &&
-    !!source.session &&
-    source.session === current.session &&
-    !!source.turn &&
-    source.turn === current.turn
-  )
-}
-
 export function sameDeskReply(source, current) {
   return (
-    (source?.checkpoint ? sameCheckpoint(source, current) : sameReply(source, current)) &&
+    (source?.checkpoint ? sameRecovery(source, current) : sameReply(source, current)) &&
     !current.team &&
     !current.passPending &&
     source.provider === current.provider &&

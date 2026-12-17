@@ -36,14 +36,45 @@ test('conversation chords open navigation only, without taking other fields or s
   assert.equal(conversationShortcut({ ...chord, target }, target), 'conversations')
 })
 
+test('request navigation never captures text editing, composition or a repeating key', () => {
+  const chord = { ctrlKey: true, shiftKey: true, key: ' ' }
+  const field = { matches: () => true }
+  assert.equal(conversationShortcut(chord), 'focusDecision')
+  assert.equal(conversationShortcut({ key: ' ', metaKey: true, shiftKey: true }), 'focusDecision')
+  assert.equal(conversationShortcut({ ...chord, target: field }, field), undefined)
+  for (const change of [
+    { repeat: true },
+    { isComposing: true },
+    { keyCode: 229 },
+    { defaultPrevented: true },
+    { target: field },
+    { target: { isContentEditable: true } },
+    { shiftKey: false },
+    { ctrlKey: false },
+    { metaKey: true },
+    { altKey: true },
+    { key: 'Enter' },
+  ])
+    assert.equal(conversationShortcut({ ...chord, ...change }), undefined)
+  assert.equal(shortcut(chord), undefined)
+  assert.equal(shortcut({ key: ' ' }), undefined)
+})
+
 test('only live projects offer the conversation forms in the guide', () => {
   const config = { keys: false, available: () => true }
   assert.doesNotMatch(shortcutGuide(config), /data-command="invite"|data-command="conversations"/)
   const live = { ...config, conversations: true }
+  assert.match(shortcutGuide({ ...live, desktop: true }), /Ctrl\+Shift\+P/)
+  assert.doesNotMatch(shortcutGuide({ ...live, desktop: false }), /data-command="findOffice"/)
   assert.match(shortcutGuide(live), /Ctrl\+Shift\+Y/)
   assert.match(shortcutGuide(live), /Ctrl\+Shift\+O/)
   assert.match(shortcutGuide({ ...live, mac: true }), /⌘⇧Y/)
   assert.match(shortcutGuide({ ...live, mac: true }), /⌘⇧O/)
+  assert.match(shortcutGuide(live), /Ctrl\+Shift\+Space/)
+  assert.match(shortcutGuide({ ...live, mac: true }), /⌘⇧Space/)
+  assert.match(shortcutGuide({ ...live, available: () => false }), /data-command="focusDecision" disabled/)
+  assert.doesNotMatch(shortcutGuide({ ...live, tour: {} }), /data-command="focusDecision"/)
+  assert.ok(matchesAction('focusDecision', 'Focus current request', 'review permission'))
   assert.doesNotMatch(shortcutGuide({ ...live, tour: {} }), /data-command="invite"/)
   assert.ok(matchesAction('conversations', 'Conversations', 'switch agent'))
   assert.ok(matchesAction('invite', 'New conversation', 'start chat'))

@@ -66,6 +66,7 @@ import { returnWindow, watchAbsence } from './arrival.js'
 import { historyPanel } from './history-search.js'
 import { createChimes, chimeFor } from './chimes.js'
 import { returnStory } from './return-story.js'
+import { sameRecovery } from './contracts-turn.js'
 import { liveStandup } from './standup.js'
 import { standupController, renderStandup } from './standup-controller.js'
 import { attentionRail, showBriefing } from './briefing.js'
@@ -905,6 +906,8 @@ function updatePanel() {
     const current = standup.rows[standup.index]
     if (current.request && !chats.waiting().some((r) => r.attentionId === current.request.attentionId))
       current.withdrawn = true
+    if (current.recovery && !chats.recoveries().some((r) => sameRecovery(current.recovery, r)))
+      current.withdrawn = true
     const spot = locate(current.personId)
     if (
       current.release &&
@@ -1499,6 +1502,7 @@ function tour(highlights = false, inside = false) {
           recap(office, updates, !local, board),
           local ? chats.waiting() : [],
           local ? chats.replies() : [],
+          local ? chats.recoveries() : [],
         )
   if (!rows.length || playback.current) return
   if (modal.open) modal.close()
@@ -2089,10 +2093,11 @@ function handleAction(id) {
     case 'changes':
       changesFor(locate(selectedId)?.p)
       break
+    case 'openCheckpoint':
     case 'openReply':
     case 'openDecision':
       playback.visit(
-        id === 'openDecision' ? 'request' : 'reply',
+        id === 'openDecision' ? 'request' : id === 'openCheckpoint' ? 'recovery' : 'reply',
         (target, stillHere) => chats.visitMoment(target, stillHere),
         () => local && !modal.open && !disconnected,
       )
@@ -2137,7 +2142,7 @@ function handleAction(id) {
       if (canInspectGit({}))
         showWorktreeOverview({
           sheet,
-          workers: workersAtDesks,
+          workers: () => office.occupied,
           trees: () => worktrees,
           changes: changesFor,
           manage: project.simulation ? undefined : () => handleAction('trees'),
@@ -2423,6 +2428,10 @@ function cycleTarget(action) {
   return nearbyDesk(office.floors, level, selectedId, action === 'prevDesk' ? -1 : 1)
 }
 function commandAvailable(action) {
+  if (action === 'findOffice')
+    return !project.hosted && !project.simulation && !!window.gardenDesktop?.findOffice && !playback.current
+  if (action === 'focusDecision')
+    return driveAvailable() && !playback.current && !liveReplay && !!chats.requestTarget()
   if (action === 'invite' || action === 'conversations')
     return driveAvailable() && !playback.current && !liveReplay && !$('#conversation .cv-confirm')
   if (action === 'mute') return sound.enabled
@@ -2466,6 +2475,8 @@ function runCommand(action) {
   const target = captionTarget(playback.current, action)
   if (action === 'invite') return chats.launch({ from: chats.person(selectedId) })
   if (action === 'conversations') return chats.list(chats.person(selectedId))
+  if (action === 'findOffice') return $('#projectSwitch')?.click()
+  if (action === 'focusDecision') return chats.requestTarget()?.focus()
   if (target !== undefined) return playback.seek(target, true)
   if (action === 'pauseTour') return handleAction(action)
   if (action === 'nextDesk' || action === 'prevDesk') return visitRequest(cycleTarget(action))

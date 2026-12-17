@@ -250,6 +250,13 @@ async function openDesk(page, draft = false) {
     "document.dispatchEvent(new KeyboardEvent('keydown',{key:'O',ctrlKey:true,shiftKey:true,bubbles:true}))",
   )
   await until("document.querySelector('dialog[open] [data-preview]:enabled')")
+  if (draft) {
+    await run(`{
+      const field = document.querySelector('.chat-launch [name=topic]')
+      field.value = 'Calendar overlap'
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    }`)
+  }
   await run("document.querySelector('[data-preview]').click()")
   await until("document.querySelector('[data-trust]')")
   await run("document.querySelector('[data-trust]').click();document.querySelector('[data-open]').click()")
@@ -286,6 +293,7 @@ async function checkResting(page) {
   assert.notEqual(original.session, page.session)
   await until("window.visitLog?.join() === 'true' && document.querySelector('#conversation').hidden")
   assert.equal(await run('gardenDesktop.projects().then(rows=>rows.length)'), 0)
+  assert.deepEqual(await run("gardenDesktop.findOffice('Calendar')"), [])
   assert.equal(await run('gardenDesktop.attention([],false)'), false)
   assert.equal(await run('gardenDesktop.setListening(true)'), false)
   assert.equal(
@@ -302,11 +310,32 @@ async function checkRestored(win, key) {
   await openDesk(win.webContents)
   assert.equal(hosts.length, 2)
   assert.ok(!hosts.some((h) => h.closed))
-  responses.push('Keep open and switch')
-  assert.equal(
-    await win.webContents.executeJavaScript('gardenDesktop.visitProject(' + JSON.stringify(key) + ')'),
-    true,
+  const other = pageCheck(win.webContents)
+  assert.deepEqual(await other.run("gardenDesktop.findOffice('Juniper overlap')"), [{ key, match: 'live' }])
+  for (const term of ['Example message', 'Juniper draft', 'example.txt', 'Sample latest'])
+    assert.deepEqual(await other.run('gardenDesktop.findOffice(' + JSON.stringify(term) + ')'), [])
+  menuItem('findOffice').click()
+  await other.until("document.activeElement?.matches('[data-find-office]')")
+  const keyPress = (key) =>
+    other.run(`document.activeElement.dispatchEvent(
+    new KeyboardEvent('keydown',{key:${JSON.stringify(key)},bubbles:true,cancelable:true}))`)
+  const type = () =>
+    other.run(`{
+    const field = document.querySelector('[data-find-office]')
+    field.value = 'overlap'
+    field.dispatchEvent(new Event('input'))
+  }`)
+  await type()
+  await other.until("document.querySelector('[data-office] small')?.textContent.includes('Live desk')")
+  await keyPress('ArrowDown')
+  assert.equal(await other.run('document.activeElement.dataset.office'), key)
+  await keyPress('Escape')
+  assert.ok(
+    await other.run("document.activeElement.matches('[data-find-office]') && !document.activeElement.value"),
   )
+  await type()
+  responses.push('Keep open and switch')
+  await keyPress('Enter')
   const { run, until } = pageCheck(firstOffice.webContents)
   await until(
     "window.visitLog?.join()==='true,false' && document.querySelector('.cv-ask strong')?.textContent==='Sample latest'",

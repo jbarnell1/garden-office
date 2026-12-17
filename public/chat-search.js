@@ -1,17 +1,5 @@
-// Only index the displayed text column. Opaque keys, button labels and
-// unrendered host fields never participate in matching.
-export const normalize = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-
-export function chatMatches(text, query) {
-  const words = normalize(query).match(/(?:worktree|desk|chat)\s+\d+\b|\S+/g) || []
-  const row = normalize(text)
-  return words.every((word) => {
-    const address = /^(worktree|desk|chat)\s+(\d+)$/.exec(word)
-    if (!address) return row.includes(word)
-    const [, field, number] = address
-    return new RegExp('\\b' + field + ' ' + Number(number) + '\\b').test(row)
-  })
-}
+import { chatMatches } from './contracts-search.js'
+export { chatMatches, normalize } from './contracts-search.js'
 
 export function bindChatSearch(section, query = '') {
   const input = section.querySelector('.chat-find input')

@@ -81,6 +81,20 @@ header:has(#projectSwitch) .brand {
   margin: 2px 4px 0;
   font-size: 12px;
 }
+#projectShelf [data-find-office] {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 14px;
+  background: var(--tint);
+  border: 1px solid #c1d7bc;
+  border-radius: 14px;
+  color: var(--ink);
+  font: inherit;
+}
+#projectShelf :is([data-find-office], .officeCard):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
 #projectShelf[aria-busy] button {
   cursor: wait;
 }

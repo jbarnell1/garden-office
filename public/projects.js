@@ -50,7 +50,7 @@ export function demoOffices(hash) {
 }
 export function projectCards(rows, hosted = false) {
   return rows
-    .map(({ name, number, duplicate, art, key, detail, active }) => {
+    .map(({ name, number, duplicate, art, key, detail, active, match }) => {
       const title = duplicate ? name + ' · ' + number : name
       const subtitle = hosted
         ? detail
@@ -59,8 +59,9 @@ export function projectCards(rows, hosted = false) {
           : duplicate
             ? 'Confirm location to open'
             : 'Open project'
+      const hint = match === 'live' ? 'Live desk' : match === 'recent' ? 'Saved in Recent' : ''
       const body = `<img width="114" height="84" alt="" src="assets/office-${photos[art] || photos[0]}.webp"/>
-      <span><b dir="auto">${esc(title)}</b><small>${esc(subtitle)}</small></span>
+      <span><b dir="auto">${esc(title)}</b><small>${esc(hint ? hint + ' · ' + subtitle : subtitle)}</small></span>
       ${icon(active ? 'check' : 'chevron-right', 16)}`
       return `<div class="officeRow">
      ${
@@ -76,9 +77,101 @@ export function projectCards(rows, hosted = false) {
 
 export const readerShortcut = (platform) => (platform === 'darwin' ? '⌘⇧K' : 'Ctrl+Shift+K')
 
+function officeSearch(root, desktop) {
+  const input = root.querySelector('[data-find-office]')
+  const list = root.querySelector('.officeRows')
+  const status = root.querySelector('[role=status]')
+  const modal = root.closest('dialog')
+  const visible = () => root.isConnected && modal.open
+  const choices = () => [...list.querySelectorAll('[data-office]')]
+  let rows,
+    hint,
+    timer,
+    generation = 0
+  const search = async (id) => {
+    if (!visible() || id !== generation) return false
+    try {
+      const hits = await desktop.findOffice(input.value.trim())
+      if (!visible() || id !== generation) return false
+      const matches = new Map(hits.map(({ key, match }) => [key, match]))
+      const found = rows
+        .filter((row) => matches.has(row.key))
+        .map((row) => ({ ...row, match: matches.get(row.key) }))
+      list.innerHTML = projectCards(found)
+      status.textContent = !found.length
+        ? 'No matching office. Try a project name, desk name or task label.'
+        : found.some((row) => row.match !== 'project')
+          ? 'Choose the office, then open Conversations to see the matching desk.'
+          : found.length + (found.length === 1 ? ' matching office.' : ' matching offices.')
+      return found.length === 1
+    } catch {
+      if (visible() && id === generation)
+        status.textContent = 'Couldn’t search offices. Clear the search to see all projects.'
+      return false
+    }
+  }
+  function reset() {
+    clearTimeout(timer)
+    generation++
+    input.value = ''
+    list.innerHTML = projectCards(rows)
+    status.textContent = hint
+  }
+  input.oninput = () => {
+    clearTimeout(timer)
+    if (!input.value.trim()) return reset()
+    list.replaceChildren()
+    status.textContent = 'Finding offices…'
+    timer = setTimeout(search, 160, ++generation)
+  }
+  root.onkeydown = async (event) => {
+    if (event.isComposing || event.defaultPrevented || root.hasAttribute('aria-busy')) return
+    if (event.key === 'Escape' && input.value) {
+      event.preventDefault()
+      reset()
+      return input.focus()
+    }
+    if (event.key === 'Enter' && event.target === input) {
+      event.preventDefault()
+      if (event.repeat || !input.value.trim()) return
+      clearTimeout(timer)
+      const id = ++generation
+      const single = await search(id)
+      if (!visible() || id !== generation || document.activeElement !== input) return
+      const [first] = choices()
+      if (single) first?.click()
+      else first?.focus()
+      return
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    const fields = [input, ...choices()]
+    const index = fields.indexOf(event.target)
+    if (index < 0) return
+    event.preventDefault()
+    fields[index + (event.key === 'ArrowDown' ? 1 : -1)]?.focus()
+  }
+  modal.addEventListener(
+    'close',
+    () => {
+      clearTimeout(timer)
+      generation++
+      input.value = ''
+    },
+    { once: true },
+  )
+  return (items) => {
+    rows = items
+    hint = status.textContent
+    reset()
+    input.hidden = !items.length
+    if (visible() && items.length) input.focus()
+  }
+}
+
 export function bindProjects({ project, sheet, title, beforeSwitch, showCampus }) {
   const desktop = window.gardenDesktop
   const hosted = project.hosted
+  const searchable = !hosted && !project.simulation && desktop?.findOffice
   if (!hosted && !desktop?.projects) return
   const trigger = document.createElement('button')
   trigger.id = 'projectSwitch'
@@ -89,6 +182,11 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus }
   title.replaceWith(trigger)
   trigger.firstElementChild.after(title)
   if (hosted) title.insertAdjacentHTML('afterend', '<span class="compactDemo">Demos</span>')
+  if (searchable)
+    window.addEventListener('garden-find-office', () => {
+      if (!document.querySelector('dialog[open]')) trigger.click()
+      else document.querySelector('dialog[open] [data-find-office]')?.focus()
+    })
 
   if (hosted) {
     const route = location.hash
@@ -100,6 +198,7 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus }
     sheet(
       hosted ? 'Explore the demos' : 'Project offices',
       `<section id="projectShelf" ${hosted ? 'data-demos' : ''}>
+    ${searchable ? '<input hidden data-find-office type="search" aria-label="Find a project, desk name or task label" placeholder="Project, person or task" maxlength="160" autocomplete="off" spellcheck="false">' : ''}
     ${hosted ? '' : `<button hidden class="campus-link" data-campus>${icon('building-2')} <span>Explore campus</span>${icon('arrow-up-right')}</button>`}
     ${!hosted && !project.simulation && showCampus && desktop?.claudeCampus ? `<button class="campus-link" data-claude-campus>${icon('eye')} <span>Claude across folders…</span>${icon('arrow-up-right')}</button>` : ''}
     <div class="officeRows"></div>
@@ -119,12 +218,12 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus }
     const root = document.getElementById('projectShelf')
     const list = root.querySelector('.officeRows')
     const status = root.querySelector('[role=status]')
+    const resetSearch = searchable && officeSearch(root, desktop)
     let busy = false
     async function refresh() {
       const items = hosted ? demoOffices(location.hash) : await desktop.projects()
       root.querySelector('[data-campus]').hidden =
         !showCampus || (!hosted && (!desktop.campus || !items.length))
-      list.innerHTML = projectCards(items, hosted)
       status.textContent = hosted
         ? 'Each visit starts a fresh scene with a fictional team.'
         : project.codex
@@ -132,6 +231,8 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus }
           : items.length
             ? `Shortcuts clear when you quit. Use ${readerShortcut(desktop.platform)} to connect Codex for this visit.`
             : 'Choose a project to see its local sessions. Recent folders stay here until you quit.'
+      if (resetSearch) resetSearch(items)
+      else list.innerHTML = projectCards(items, hosted)
     }
     try {
       await refresh()

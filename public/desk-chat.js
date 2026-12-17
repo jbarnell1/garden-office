@@ -1,3 +1,4 @@
+import { sameRecovery } from './contracts-turn.js'
 import { applyPresence } from './contracts-presence.js'
 import { mountBranch } from './branch-request.js'
 import { mountDelivery } from './delivery.js'
@@ -492,7 +493,12 @@ export function deskChat({
     hide,
     lookup,
     person,
+    requestTarget() {
+      if (enabled && !paused && !resting && selected && sameDecision(detail, lookup(selected)))
+        return panel.requestTarget()
+    },
     waiting: () => (!paused && enabled ? waitingConversations(rows) : []),
+    recoveries: () => (!paused && enabled ? rows.filter((row) => sameRecovery(row, row)) : []),
     replies: () => (!paused && enabled ? rows.filter((row) => sameReply(row, row)) : []),
     async visitMoment(row, stillHere) {
       const before = revision
@@ -506,7 +512,7 @@ export function deskChat({
       }
       const latest = response.rows
       const decision = row.state === 'waiting'
-      const matches = decision ? sameDecision : sameReply
+      const matches = decision ? sameDecision : row.checkpoint ? sameRecovery : sameReply
       if (
         !stillHere() ||
         !matches(row, lookup(row.id)) ||

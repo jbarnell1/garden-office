@@ -25,7 +25,9 @@ Try **Practice chat** in an empty office or open **Example** to rehearse with fi
 
 Pick an empty desk, choose Claude Code, Codex or the [GitHub Copilot CLI preview](docs/CONVERSATIONS.md#github-copilot-cli-preview) and start a conversation. Use **Ctrl/⌘+Shift+Y** to search conversations. While one worker fixes a bug, open a second conversation in the same folder to ask for a review. Switch between their desks, answer a permission request, or forward one reply after checking what you want to share.
 
-**[Pass the desk](docs/CONTINUITY.md)** to continue with another provider in the same checkout. Review the note, confirm the application and keep the same person at the desk. In the [interactive example](https://jbarnell1.github.io/garden-office/#conversation), answer Maya’s request and select **Pass the desk → Try handover**.
+**[Pass the desk](docs/CONTINUITY.md)** to continue with another provider in the same checkout. Review the note, confirm the application and keep the same person at the desk. In the [interactive example](https://jbarnell1.github.io/garden-office/#conversation), answer Maya’s request and choose **Pass the desk → Simulate a limit → Recover checkpoint → Try handover**. The next provider checks all 441 booking pairs.
+
+**Find your work.** In the desktop app, press **Ctrl/⌘+Shift+P** and search for a project, person or task. Use **W** to see who shares a checkout. From conversation history, press **Ctrl/⌘+Shift+Space** to focus a waiting question or permission request.
 
 Using a managed laptop? [Check work tools](docs/WORK-TOOLS.md) from **New conversation** to see which commands the office can find without running them. Your provider’s permissions and company access controls still apply.
 
@@ -120,6 +122,7 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 | --- | --- |
 | [Architecture and quality checks](docs/ARCHITECTURE.md) | How the office coordinates agents, validates outcomes and recovers local state |
 | [Office tour](docs/GUIDE.md) | Controls, lighting, standups and team planning on this branch |
+| [Everyday workspace](docs/EVERYDAY.md) | Two-project walkthrough, current evidence and the Pixel Agents checklist |
 | [Product plan](PLAN.md) | In-office conversations, delegated teams, always-on agents and acceptance tests |
 | [Design notebook](PLAN-AHEAD.md) | Earlier experiments with standups, character details and host integrations |
 | [An office that maintains itself](docs/SELF-REVIEW.md) | A proposed pilot for research, human review and a replay of the project’s own improvements |

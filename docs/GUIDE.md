@@ -74,6 +74,12 @@ Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or 
 
 The [desktop app](DESKTOP.md) shows the folders you opened this run. The map shares the office’s 3D renderer. For legibility its miniatures show at most three storeys, while the detail below gives the actual floor count. The map follows reduced motion.
 
+### Find a desk across projects
+
+In the desktop app, choose **File → Find project office**. Search by project name or type at least two characters of a desk name or task. Results draw on running conversations and explicitly saved Recent links in visited offices. Open the office, then use **Conversations** to choose the exact thread. Within a project you can combine words in any order, such as **checkpoint Maya** or **Desk 3 Codex**. **Passed from Codex** finds a handover in that direction.
+
+After urgent questions, a standup can bring you to a stopped desk with a checkpoint. **Visit desk** checks the current conversation before opening it. The room never reads the checkpoint or the interrupted request aloud. Visiting does not send anything.
+
 ## Keep the same person across providers
 
 After a completed reply, choose **Pass the desk**. If the provider reports 15% or less of the conversation window remaining, the button adds **Context nearly full**. Weekly account usage is separate. Nothing switches automatically. Edit the proposed note. **Add a checkpoint** helps you include the goal, evidence, open questions and one next step. Back or closing before sending clears your trust choice and requests withdrawal of that preview. Your edits stay available while this reply stays open. During review, **Copy note** puts just the combined text on your clipboard, which may sync across devices. If the two-minute review expires, choose **Review again** and confirm trust again. If it expires during setup and the office confirms nothing was sent, your edits reopen for a fresh review. Check the new provider, checkout and application. **Pass and send** starts a fresh thread with the exact note. The original provider’s history, tokens and decisions stay behind. See [the handover guide](CONTINUITY.md) and [what each part of the office means](../PLAN.md#what-the-office-means).
@@ -149,6 +155,8 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 
 | Key | Result |
 | --- | --- |
+| **Ctrl+Shift+P** or **⌘⇧P** | Find a project office on desktop. Enter opens a single match through the usual switch prompts. |
+| **Ctrl+Shift+Space** or **⌘⇧Space** | From the conversation history, focus the current permission title or question field. Tab through the options. This never selects a decision. |
 | **Ctrl+Shift+O** or **⌘⇧O** | Start another conversation in this folder on desktop. In a browser that reserves this shortcut, use **New conversation** or **+**. |
 | **Ctrl+Shift+Y** or **⌘⇧Y** | Open Conversations in a local project. Filter by typing, move with ↑ and ↓ and press Enter to open a single match. With several matches, Enter focuses the first. Resuming a saved conversation still needs confirmation. |
 | **N** | Visit the next waiting person, even upstairs. With no current requests the room stays still. |
@@ -283,6 +291,8 @@ Filtering stays in this window. A [local Codex chat label](CODEX.md#save-a-local
 ![Theo and Elias in the selected worktree, with Finn’s request visible upstairs](screenshots/worktrees.webp)
 
 ### Compare checkouts
+
+Press **W** and expand a checkout. **Visit someone** shows who is working there by desk, provider and activity, even if two people have the same name. Shared occupancy alone does not mean files overlap. In larger offices, search by desk, provider or ticket. Refresh if someone moved while you were looking.
 
 For the story behind this feature, [follow three desks](https://jbarnell1.github.io/garden-office/#inside). The reference links to the real Garden Office change. The speakers, actions and checkouts are fictional. Select **Try it yourself** to explore the example.
 

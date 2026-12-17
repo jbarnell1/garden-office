@@ -68,6 +68,14 @@ In a packaged Mac or Windows app, choose **File → Reopen last project on launc
 
 A plain local folder works too. Choose it as usual to watch Claude or use the planner. Without Git history, the planner starts with one generalist unless you have enabled workflow memory and it finds repeated overlap. You can always choose your own team size.
 
+### Find an office by person or task
+
+Choose **File → Find project office** or press **⌘⇧P** on Mac or **Ctrl+Shift+P** on Windows and Linux. Type a project name or at least two characters from a desk name or task label. Try `Juniper calendar` to find an office with the matching task. Terms can occur in any order and accents are optional.
+
+Press **Enter** to visit the only matching office. With multiple matches, Enter focuses the first available destination. Use **↑** and **↓** to navigate and **Esc** to clear the filter. The ordinary folder and switch confirmations still apply. Open **Conversations** in the destination to select the live desk or review a link in Recent.
+
+Search covers this run’s project shortcuts, including desks in offices kept open and links you chose to save in Recent. Each match reports the project and whether it came from a live desk or saved link. A saved link may point to a disconnected checkout. The office rechecks it before resume. Queries stay local and clear on close. Search skips chat text, prompts, attachments, host discovery and model catalogs.
+
 ### Watch Claude across folders
 
 1. Open the project menu and select **Claude across folders…**. Review the native prompt and choose **Show campus**. This runs [`claude agents --json`](https://code.claude.com/docs/en/agent-view#list-sessions-as-json) once. It needs a compatible Claude Code CLI on the desktop app’s search path.

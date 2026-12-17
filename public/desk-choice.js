@@ -1,6 +1,7 @@
-import { passLabel } from './continuity.js'
+import { passLabel, providerReading } from './continuity.js'
+import { chatMatches } from './contracts-search.js'
 import { isOpaque } from './contracts-identity.js'
-import { decisionLabel, sameDecision } from './contracts-turn.js'
+import { decisionLabel, sameDecision, sameRecovery } from './contracts-turn.js'
 import { hosts, names } from './core.js'
 import { esc, icon } from './studio-ui.js'
 import { toolLimits, validTools } from './contracts-tools.js'
@@ -425,7 +426,8 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         if (!active() || checking) return
         if (!row.state) return launch({ card: row })
         const decision = decisionLabel(row)
-        if (decision) {
+        const recovery = sameRecovery(row, row)
+        if (decision || recovery) {
           // Verify that this desk still needs input. Never open a different
           // desk in its place or submit a response from the chooser.
           checking = true
@@ -433,8 +435,10 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
             const latest = (await call({ action: 'status' })).rows
             if (!active()) return
             const current = latest.find((r) => r.id === row.id)
-            if (!sameDecision(row, current)) {
-              note.textContent = 'That request changed. Check the updated list.'
+            if (!(recovery ? sameRecovery(row, current) : sameDecision(row, current))) {
+              note.textContent = recovery
+                ? 'That checkpoint changed. Check the updated list.'
+                : 'That request changed. Check the updated list.'
               refreshList?.(latest)
               return
             }
@@ -467,7 +471,8 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
             r.model,
             path,
             'Desk ' + r.seat,
-            !decision && (r.state ?? 'Recent'),
+            !decision && (providerReading(r)?.label || (r.state ?? 'Recent')),
+            sameRecovery(r, r) && 'Recover checkpoint',
           ]
             .filter(Boolean)
             .join(' · ')
@@ -475,8 +480,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
             ? ''
             : new Date(r.at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
           const name = ctx.name(r)
-          if (match && ![name, r.name, r.topic, sub, r.state].join(' ').toLowerCase().includes(match))
-            continue
+          if (match && !chatMatches([name, r.name, r.topic, sub, r.state].join(' '), match)) continue
           const line = document.createElement('div')
           line.className = 'chat-card'
           if (decision) line.dataset.decision = r.attention

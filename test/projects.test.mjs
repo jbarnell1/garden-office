@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { identifyFolder, projectShelf } from '../desktop/projects.mjs'
 import { projectCards, demoOffices } from '../public/projects.js'
+import { digest } from '../observer/events.mjs'
+import { conversationHistory } from '../lib/conversation-history.mjs'
 
 async function folders(t) {
   const home = await mkdtemp(join(tmpdir(), 'garden-shelf-'))
@@ -43,6 +45,75 @@ test('only explicitly visited folders become shortcuts and history stays in one 
   for (let i = 0; i < 7; i++) shelf.visit(await make('team' + i))
   assert.equal(shelf.list().length, 6)
   assert.equal(await shelf.reopen(row.key), undefined)
+})
+
+test('project search checks live desk labels and opt-in links without exporting metadata', async (t) => {
+  const make = await folders(t)
+  const previous = process.env.GARDEN_OFFICE_HOME
+  process.env.GARDEN_OFFICE_HOME = (await make('state')).root
+  t.after(() => {
+    if (previous) process.env.GARDEN_OFFICE_HOME = previous
+    else delete process.env.GARDEN_OFFICE_HOME
+  })
+  const shelf = projectShelf()
+  const sea = await make('private/Sea')
+  const grove = await make('Grove')
+  shelf.visit(sea)
+  shelf.visit(grove)
+  const [here, away] = shelf.list()
+  const live = (folder, matches) => folder === grove && matches('Zoë', 'Booking')
+  const history = conversationHistory(digest(sea.root))
+  await history.remember({
+    provider: 'codex',
+    hostId: '0bb619fb-0cfa-4926-86e4-f95e96a9f898',
+    folder: digest(sea.root),
+    name: 'Iris',
+    topic: 'Billing review',
+    seat: 3,
+    model: 'gpt-5',
+    at: Date.now(),
+  })
+  assert.deepEqual(await shelf.search('Sea', live), [{ key: away.key, match: 'project' }])
+  assert.deepEqual(await shelf.search('grove zoe book', live), [{ key: here.key, match: 'live' }])
+  const found = await shelf.search('sea iris REVIEW', live)
+  assert.deepEqual(found, [{ key: away.key, match: 'recent' }])
+  assert.match(projectCards([{ ...away, ...found[0] }]), /Saved in Recent/)
+  for (const term of ['private', 'codex', 'gpt-5', '0bb619fb', 'Zoe review', 'a'.repeat(161), '\n', null])
+    assert.deepEqual(await shelf.search(term, live), [])
+  const [card] = await history.list()
+  await history.forget(card.id)
+  assert.deepEqual(await shelf.search('iris', live), [])
+})
+
+test('a late office search cannot resurrect a forgotten or replaced folder', async (t) => {
+  const make = await folders(t)
+  const original = await make('Orchard')
+  const other = await make('Pines')
+  const shelf = projectShelf()
+  shelf.visit(original)
+  shelf.visit(other)
+  const [, away] = shelf.list()
+  const none = () => false
+  const entries = [
+    { name: 'Iris', topic: 'Release' },
+    { name: 'Maya', topic: 'Merge' },
+  ]
+  const saved = async (id) => (id === digest(original.root) ? entries : [])
+  assert.deepEqual(await shelf.search('Maya release', none, saved), [])
+  const late = shelf.search('Iris', none, saved)
+  await shelf.search('Maya', none, saved)
+  assert.deepEqual(await late, [])
+  const changing = await shelf.search('Iris', none, async (id) => {
+    if (id !== digest(original.root)) return []
+    await rename(original.root, original.root + '-old')
+    await mkdir(original.root)
+    return entries
+  })
+  assert.deepEqual(changing, [])
+  assert.deepEqual(await shelf.search('Iris', (folder) => folder === original, saved), [])
+  const pending = shelf.search('Maya', none, saved)
+  assert.ok(shelf.forget(away.key))
+  assert.deepEqual(await pending, [])
 })
 
 test('same-name projects require a native location check and replacements invalidate old keys', async (t) => {

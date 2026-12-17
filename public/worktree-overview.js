@@ -1,10 +1,49 @@
 import { request } from './api.js'
+import { isActive } from './architect.js'
+import { projectWorker } from './contracts-presence.js'
+import { activity, hosts } from './core.js'
 import { esc, icon } from './studio-ui.js'
 
 const label = (i) => (i ? 'Worktree ' + i : 'Current')
 const treeOf = (person) => person.worktree ?? null
 const team = (workers, tree) =>
   workers.filter((p) => !p.parent && p.type !== 'end' && p.type !== 'stale' && treeOf(p) === tree)
+
+// A hook's seat is only a request. Two checkouts can request the same
+// number, so use the office's actual placement and keep only display data.
+export function deskOccupants(occupied, now = Date.now()) {
+  const people = []
+  for (const [desk, p] of occupied) {
+    if (!projectWorker(p) || p.parent || !isActive(p, now)) continue
+    const { id, name, host, type, ticket, worktree } = p
+    people.push({ desk, id, name, host, type, ticket, worktree })
+  }
+  return people.sort((a, b) => a.desk - b.desk)
+}
+
+export function visitOccupant(occupied, tree, target) {
+  if (!target?.id) return
+  return deskOccupants(occupied).find(
+    (p) =>
+      treeOf(p) === tree &&
+      p.desk === target.desk &&
+      p.id === target.id &&
+      p.host === target.host &&
+      p.name === target.name &&
+      p.ticket === target.ticket,
+  )
+}
+
+function deskCaption(p) {
+  return [
+    p.desk && 'Desk ' + p.desk,
+    Object.hasOwn(hosts, p.host) && hosts[p.host],
+    Object.hasOwn(activity, p.type) && activity[p.type],
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 const paths = (n) => n + (n === 1 ? ' path' : ' paths')
 const badges = [
   ['conflict', 'git-branch'],
@@ -119,16 +158,19 @@ export function overviewCards(rows, workers) {
       const [priority, caption] = badge(row)
       const [tone, glyph] = badges[priority]
       const available = ['ready', 'unavailable'].includes(row.status)
-      const people = available
-        ? team(workers, row.tree).map(({ id, name, ticket }) => ({ id, name, ticket }))
-        : []
+      const people = available ? team(workers, row.tree) : []
       const tickets = new Set(people.map((p) => p.ticket).filter(Boolean))
       const ticket = tickets.size === 1 ? [...tickets][0] : ''
       const names = people.slice(0, 2).map((p) => p.name)
+      if (people.length > 1) names.unshift(people.length + ' desks')
+      else if (people[0]?.desk) names.unshift('Desk ' + people[0].desk)
       if (people.length > 2) names.push('+' + (people.length - 2))
       const hint = names.length ? names.join(' · ') : row.status === 'ready' ? 'No workers at a desk' : ''
       const view = people
-        .map((p, i) => `<button data-tree-visit="${i}">${icon('map-pin', 14)}Visit ${esc(p.name)}</button>`)
+        .map(
+          (p, i) =>
+            `<button data-tree-visit="${i}">${icon('map-pin', 14)}<span>Visit ${esc(p.name)}<small>${esc(deskCaption(p))}</small></span></button>`,
+        )
         .join('')
       const changes = available ? `<button data-changes>${icon('git-branch', 14)}Changes</button>` : ''
       const markup = `<details class="tree-card" data-index="${index}" data-tone="${tone}">
@@ -138,7 +180,9 @@ export function overviewCards(rows, workers) {
       </summary>
       <div class="tree-more">${breakdown(row, rows)}${view || changes ? '<div>' + view + changes + '</div>' : ''}</div>
     </details>`
-      const search = [label(index), ticket, caption, ...people.map((p) => p.name)].join(' ').toLowerCase()
+      const search = [label(index), caption, ...people.flatMap((p) => [p.name, p.ticket, deskCaption(p)])]
+        .join(' ')
+        .toLowerCase()
       return { index, priority, markup, search, people }
     })
     .sort((a, b) => a.priority - b.priority)
@@ -153,7 +197,7 @@ export function showWorktreeOverview({ sheet, workers, trees, visit, changes, ma
       <span role="status"></span>
       <button data-refresh>${icon('refresh-cw', 14)}Refresh</button>
     </div>
-    <input type="search" aria-label="Filter worktrees" placeholder="Find a worktree, worker or ticket" hidden>
+    <input type="search" aria-label="Filter worktrees" placeholder="Find a desk, worker, provider or ticket" hidden>
     <div class="tree-cards"></div>
     <small>${demo ? 'Fictional example. ' : ''}${multiple ? 'Shared paths are tracked edits in more than one checkout. ' : ''}Changes include everyone’s work.</small>
     ${manage ? '<button class="secondary" data-manage>Worktrees &amp; tickets</button>' : ''}
@@ -181,8 +225,8 @@ export function showWorktreeOverview({ sheet, workers, trees, visit, changes, ma
     if (!sameSelection(rows, current) || current[index]?.missing) return stale()
     if (button.hasAttribute('data-changes')) return changes({ worktree: tree, worktreeLabel: label(index) })
     const target = cards.find((card) => card.index === index)?.people[Number(button.dataset.treeVisit)]
-    const found = team(workers(), tree).find((p) => p.id === target?.id)
-    if (!found || found.name !== target.name || found.ticket !== target.ticket) return stale()
+    const found = visitOccupant(workers(), tree, target)
+    if (!found) return stale()
     visit(found)
   }
   filter.oninput = () => {
@@ -218,11 +262,12 @@ export function showWorktreeOverview({ sheet, workers, trees, visit, changes, ma
       if (!active()) return
       rows = result.rows
       if (!sameSelection(rows, trees())) return stale()
-      cards = overviewCards(rows, workers())
+      const occupants = deskOccupants(workers())
+      cards = overviewCards(rows, occupants)
       list.innerHTML = cards.map((card) => card.markup).join('')
       for (const detail of list.children)
         if (open.has(rows[Number(detail.dataset.index)].tree)) detail.open = true
-      filter.hidden = cards.length <= 6
+      filter.hidden = cards.length <= 6 && occupants.length <= 6
       if (filter.hidden) filter.value = ''
       filter.oninput()
       const checked = rows.filter((row) => row.status === 'ready').length

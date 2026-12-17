@@ -71,3 +71,14 @@ test('only displayed chat fields and confirmed work status reach the directory',
     /chat-find/,
   )
 })
+
+test('an origin label must match the direction of a handover while other words stay flexible', () => {
+  const current = 'Linden · Claude Code · Passed from Codex · Desk 5 · Usage limit'
+  const prior = 'Linden · Codex · Passed from Claude Code · Desk 5 · Recent'
+  assert.equal(chatMatches(current, 'Passed from Codex'), true)
+  assert.equal(chatMatches(prior, 'Passed from Codex'), false)
+  assert.equal(chatMatches(current, 'Passed from Claude Code'), false)
+  assert.equal(chatMatches(prior, 'recent passed from claude'), true)
+  assert.equal(chatMatches(current, 'limit desk 5 Linden'), true)
+  assert.equal(chatMatches('Copilot · Sending note from Codex', 'sending note from copilot'), false)
+})

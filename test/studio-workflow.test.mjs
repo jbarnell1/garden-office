@@ -6,6 +6,7 @@ import { buildOffice, exchange, recap, transitions } from '../public/work.js'
 import { roster } from '../public/roster.js'
 import { returnStory } from '../public/return-story.js'
 import { briefingMarkup, invitation } from '../public/briefing.js'
+import { sameRecovery } from '../public/contracts-turn.js'
 import { sameDecision, sameReply } from '../public/desk-choice.js'
 import { createTour, liveStandup, nextMoment, standupMarkup } from '../public/standup.js'
 import { minimumAbsence, returnWindow } from '../public/arrival.js'
@@ -288,4 +289,42 @@ test('standup links only the same finished reply, without copying the conversati
   assert.doesNotMatch(markup(), /openReply|data-visit/)
   const [decision] = liveStandup([{ ...source, kind: 'decision' }], [], [row])
   assert.equal(decision.reply, undefined)
+})
+
+test('standup can return to a stopped desk without exposing or authorizing a checkpoint', () => {
+  const row = {
+    id: 'a',
+    session: 'one',
+    turn: 't',
+    state: 'error',
+    providerLimit: { kind: 'rate' },
+    checkpoint: 'd'.repeat(24),
+    checkpointNote: 'private request',
+    topic: 'private task',
+  }
+  const seats = [{ personId: 'one', name: 'Iris', text: 'private task' }]
+  const cards = liveStandup(seats, [], [], [row])
+  assert.equal(cards.length, 1)
+  assert.doesNotMatch(JSON.stringify(cards), /private/)
+  const tour = createTour(cards)
+  nextMoment(tour, () => undefined, 0, false)
+  const show = () => standupMarkup(tour, { canVisit: true, motion: false, now })
+  assert.match(show(), /openCheckpoint/)
+  assert.match(show(), /Rate limit/)
+  assert.doesNotMatch(show(), /data-visit|private|dddddddd/)
+  const ref = cards[0].recovery
+  assert.ok(sameRecovery(ref, row))
+  for (const patch of [
+    { session: 'other' },
+    { id: 'new' },
+    { turn: 'new' },
+    { state: 'idle' },
+    { passPending: true },
+    { providerLimit: undefined },
+    { checkpoint: 'e'.repeat(24) },
+  ])
+    assert.equal(sameRecovery(ref, { ...row, ...patch }), false)
+  tour.rows[0].withdrawn = true
+  assert.doesNotMatch(show(), /openCheckpoint|data-visit|stopped mid-task/)
+  assert.match(show(), /moved on/)
 })

@@ -9,7 +9,7 @@ import { readWorktreeOverview } from '../lib/worktree-overview.mjs'
 import { gitRequirement, worktreeSupport } from '../lib/git.mjs'
 import { worktrees } from '../lib/worktrees.mjs'
 import { digest } from '../observer/events.mjs'
-import { overviewCards } from '../public/worktree-overview.js'
+import { deskOccupants, overviewCards, visitOccupant } from '../public/worktree-overview.js'
 import { createDemo } from '../scripts/pages-api.mjs'
 
 const source = (i) => ({ path: 'sensitive-' + i, row: { id: digest('fixture', i) }, since: 1 })
@@ -207,6 +207,59 @@ test('morning demo keeps Changes and the worktree overview consistent', async ()
     rows.map((r) => r.shared),
     [2, 2, 0],
   )
+})
+
+test('worktree visits disambiguate names with assigned desks and recheck the occupant', async () => {
+  const { rows } = await stub([source(1), source(2)], () => none)
+  const worktree = rows[0].tree
+  const occupant = {
+    name: 'Ivy',
+    worktree,
+    seat: 1,
+    ticket: 'APP-1',
+    host: 'codex',
+    type: 'waiting',
+    model: 'private model',
+    history: ['private task'],
+  }
+  const occupied = new Map([
+    [9, { ...occupant, id: 'chat-9' }],
+    [4, { ...occupant, id: 'chat-4', host: 'claude', type: 'write' }],
+    [1, { ...occupant, id: 'chat-1', worktree: rows[1].tree }],
+    [3, { ...occupant, id: 'helper', parent: 'chat-4' }],
+    [6, { ...occupant, id: 'resident', presence: { kind: 'resident' } }],
+    [7, { ...occupant, id: 'ended', type: 'end' }],
+    [8, { ...occupant, id: 'stale', type: 'stale' }],
+    [10, { ...occupant, id: 'old pin', type: 'idle', at: 1 }],
+  ])
+  const people = deskOccupants(occupied, 300000)
+  assert.deepEqual(
+    people.map((p) => p.desk),
+    [1, 4, 9],
+  )
+  const [card, other] = overviewCards(rows, people)
+  assert.match(card.markup, /2 desks/)
+  assert.match(card.markup, /Desk 4 · Claude Code · Editing/)
+  assert.match(card.markup, /Desk 9 · Codex · Needs you/)
+  assert.match(card.search, /desk 9 · codex · needs you/)
+  assert.doesNotMatch(card.markup, /Desk 1|chat-|private/)
+  assert.doesNotMatch(JSON.stringify(card), /private/)
+  assert.match(other.markup, /Desk 1 · Ivy/)
+  const target = card.people[1]
+  assert.equal(visitOccupant(occupied, worktree, target).id, 'chat-9')
+  for (const patch of [
+    { id: 'replacement' },
+    { ticket: 'APP-2' },
+    { host: 'claude' },
+    { worktree: rows[1].tree },
+    { type: 'end' },
+  ]) {
+    const next = new Map(occupied).set(9, { ...occupied.get(9), ...patch })
+    assert.equal(visitOccupant(next, worktree, target), undefined)
+  }
+  occupied.set(2, occupied.get(9))
+  occupied.delete(9)
+  assert.equal(visitOccupant(occupied, worktree, target), undefined)
 })
 
 test('disposable Git checkouts exclude unselected worktrees, retain the index and handle a moved checkout', async (t) => {

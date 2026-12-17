@@ -1,10 +1,11 @@
 import { esc, icon, validPortrait } from './studio-ui.js'
+import { sameRecovery } from './contracts-turn.js'
 import { stamp } from './profile.js'
 import { insideMarkup } from './inside.js'
 
 // Carry a non-actionable reference through the tour. Permission text,
 // approval keys and private drafts are only available at the desk.
-export function liveStandup(rows, waiting, replies = []) {
+export function liveStandup(rows, waiting, replies = [], recoveries = []) {
   const byPerson = new Map(rows.map((row) => [row.personId, row]))
   const first = []
   for (const request of waiting) {
@@ -24,6 +25,26 @@ export function liveStandup(rows, waiting, replies = []) {
           ? 'I need your permission before I can continue.'
           : 'I have a question for you.',
       request: { id, session, attention, attentionId, at, turn, state: 'waiting' },
+    })
+    byPerson.delete(session)
+  }
+  // Present the last safe stopping point after urgent decisions. Never
+  // repeat a private message, failed request or error in the room.
+  for (const row of recoveries) {
+    const seat = byPerson.get(row.session)
+    if (!seat || !sameRecovery(row, row)) continue
+    const { id, session, turn, state, checkpoint, at } = row
+    const kind = row.providerLimit?.kind
+    first.push({
+      personId: session,
+      seat: seat.seat,
+      level: seat.level,
+      index: seat.index,
+      name: seat.name,
+      at,
+      source: kind === 'usage' ? 'Usage limit' : kind === 'rate' ? 'Rate limit' : 'Interrupted',
+      text: 'I stopped mid-task. My last completed exchange is at my desk. Check what changed before continuing.',
+      recovery: { id, session, turn, state, checkpoint, ...(kind && { providerLimit: { kind } }) },
     })
     byPerson.delete(session)
   }
@@ -95,16 +116,18 @@ export function standupMarkup(
   if (tour.inside) return insideMarkup(tour, { motion, face, action })
   const done = row.ids?.every((id) => reviewed.ids.includes(id))
   const decision = row.kind === 'decision'
-  const withdrawn = (row.request || row.reply || row.release) && row.withdrawn
+  const withdrawn = (row.request || row.reply || row.recovery || row.release) && row.withdrawn
   const detail = [
     row.worktreeLabel,
     row.ticket,
     withdrawn && row.release
       ? 'Previous release'
       : withdrawn
-        ? row.reply
-          ? 'Previous reply'
-          : 'Previous request'
+        ? row.recovery
+          ? 'Previous checkpoint'
+          : row.reply
+            ? 'Previous reply'
+            : 'Previous request'
         : row.to || decision
           ? row.label
           : row.source,
@@ -117,7 +140,7 @@ export function standupMarkup(
     withdrawn && row.release
       ? 'That release has been read or the watch has changed.'
       : withdrawn
-        ? row.reply
+        ? row.reply || row.recovery
           ? 'This conversation moved on. Check Conversations for the latest.'
           : 'That request changed. Check Conversations for the latest.'
         : row.text
@@ -140,9 +163,10 @@ export function standupMarkup(
       ${row.ids && !decision ? action('reviewMoment', done ? 'Reviewed' : 'Mark this update reviewed', done ? 'circle-check' : 'check', done || saving || offline ? 'disabled' : '') : ''}
       ${decision && !row.linked && !offline ? `<button data-decision="${esc(row.id)}" aria-haspopup="dialog">Answer</button>` : ''}
       ${row.request && !row.withdrawn && canVisit && !offline ? '<button data-act="openDecision">Open desk</button>' : ''}
+      ${row.recovery && !withdrawn && canVisit && !offline ? '<button data-act="openCheckpoint">Visit desk</button>' : ''}
       ${row.reply && !row.withdrawn && canVisit && !offline ? `<button data-act="openReply">${row.reply.reviewedReply ? 'Review reply' : 'Read reply'}</button>` : ''}
       ${row.release && !withdrawn && canVisit && !offline ? '<button data-act="resident">View release</button>' : ''}
-      ${!row.release && !row.request && !row.reply && canVisit && !offline ? `<button data-visit="${esc(row.personId)}">Visit</button>` : ''}
+      ${!row.release && !row.request && !row.reply && !row.recovery && canVisit && !offline ? `<button data-visit="${esc(row.personId)}">Visit</button>` : ''}
       ${canOpenReview && !offline ? '<button data-act="reviewDesk">Review desk</button>' : ''}
       <button class="tour-next" data-act="advance">${more ? 'Next' : 'Done'} ${icon(more ? 'chevron-right' : 'check', 14)}</button>
     </div>

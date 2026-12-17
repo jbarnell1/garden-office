@@ -1,3 +1,5 @@
+import { isOpaque } from './contracts-identity.js'
+
 /**
  * @typedef {{id:string,session:string,turn:string}} Turn
  * @typedef {Turn & {at:number,attention?:string,attentionId?:string,state:string,missing?:boolean}} Decision
@@ -39,5 +41,32 @@ export function sameReply(row, current) {
     current.hasReply === true &&
     !current.missing &&
     current.state === 'idle'
+  )
+}
+
+/**
+ * A tour only carries a reference to the stopped turn and its checkpoint.
+ * @typedef {Reply & {checkpoint?:string, team?:unknown, passPending?:boolean, providerLimit?:{kind?:string}}} Recovery
+ * @param {Recovery} source
+ * @param {Recovery|undefined} current
+ */
+export function sameRecovery(source, current) {
+  if (
+    !current ||
+    current.missing ||
+    current.team ||
+    current.passPending ||
+    !isOpaque(source?.checkpoint) ||
+    current.checkpoint !== source.checkpoint ||
+    source.hasReply ||
+    current.hasReply ||
+    source.state !== current.state ||
+    !sameTurn(source, current)
+  )
+    return false
+  if (source.state === 'idle') return true
+  const kind = source.providerLimit?.kind
+  return (
+    source.state === 'error' && (kind === 'rate' || kind === 'usage') && current.providerLimit?.kind === kind
   )
 }

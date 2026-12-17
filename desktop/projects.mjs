@@ -3,6 +3,8 @@ import { realpath, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { digest, isOpaque } from '../observer/events.mjs'
 import { regionKey } from '../public/climate.js'
+import { chatMatches, normalize } from '../public/contracts-search.js'
+import { conversationHistory } from '../lib/conversation-history.mjs'
 import { rememberCheckouts, checkOffices } from './campus.mjs'
 
 // Session-only addresses. No history file, directory watching or background reads.
@@ -16,6 +18,7 @@ export async function identifyFolder(path) {
 export const sameFolder = (a, b) => a.root === b.root && a.device === b.device && a.file === b.file
 export const folderAddress = ({ root }) => (process.platform === 'win32' ? root.toLowerCase() : root)
 const commonName = (name) => name.normalize('NFC').toLowerCase()
+const savedLinks = (project) => conversationHistory(project).list()
 export function projectShelf() {
   let entries = [],
     next = 0
@@ -84,6 +87,36 @@ export function projectShelf() {
   function campus() {
     return list().map((row, i) => ({ ...row, ...entries[i].design }))
   }
+  // Search the six shortcuts on demand. A match is a hint about the office,
+  // never a path, a thread address or permission to resume a conversation.
+  let searchId = 0
+  async function search(query, live, recent = savedLinks) {
+    const request = ++searchId
+    const start = revision
+    const current = () => request === searchId && revision === start
+    if (typeof query !== 'string' || query.length > 160 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(query)) return []
+    const term = normalize(query.trim())
+    if (!term) return []
+    const hits = await Promise.all(
+      entries.map(async ({ key, folder, name }) => {
+        if (chatMatches(name, term)) return { key, match: 'project' }
+        if (term.length < 2) return
+        // Match all terms in one label pair. Never combine separate people.
+        const matches = (person, topic = '') => chatMatches(name + ' ' + person + ' ' + topic, term)
+        const valid = async () => sameFolder(folder, await identifyFolder(folder.root)) && current()
+        try {
+          if (!(await valid())) return
+          if (live(folder, matches)) return { key, match: 'live' }
+          const cards = await recent(digest(folder.root))
+          if (cards.some((card) => matches(card.name, card.topic)) && (await valid()))
+            return { key, match: 'recent' }
+        } catch {
+          // A moved folder or unreadable local history cannot yield a desk.
+        }
+      }),
+    )
+    return current() ? hits.filter(Boolean) : []
+  }
   // Never let a caller supply a path. Discard a late reading if a directory
   // changed identity or the user forgot or switched the project in between.
   function glance(read) {
@@ -116,5 +149,5 @@ export function projectShelf() {
     return folder
   }
   const folderFor = (key) => entries.find((e) => e.key === key)?.folder
-  return { visit, view, list, forget, reopen, design, campus, glance, folderFor }
+  return { visit, view, list, search, forget, reopen, design, campus, glance, folderFor }
 }

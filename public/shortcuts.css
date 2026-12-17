@@ -92,7 +92,8 @@
     [data-command='find'],
     [data-command='companion'],
     [data-command='invite'],
-    [data-command='conversations']
+    [data-command='conversations'],
+    [data-command='focusDecision']
   )
   kbd {
   text-decoration: line-through;
@@ -118,6 +119,9 @@
   margin: 6px 0;
 }
 @media (max-width: 370px) {
+  #shortcuts [data-command='focusDecision'] kbd {
+    font-size: 11px;
+  }
   #sheet:has(#shortcuts) {
     padding: 16px 18px;
   }

@@ -34,6 +34,7 @@ const commandsFor = (tour) => (tour ? tourCommands : commands)
 const conversationCommands = [
   ['invite', 'New conversation', 'O', 'plus'],
   ['conversations', 'Conversations', 'Y', 'messages-square'],
+  ['focusDecision', 'Focus current request', 'Space', 'hand'],
 ]
 
 export function conversationShortcut(event, composer) {
@@ -50,7 +51,9 @@ export function conversationShortcut(event, composer) {
       event.target?.matches?.('input,textarea,select,[role=textbox],[role=combobox],[role=slider]'))
   )
     return
-  return conversationCommands.find(([, , key]) => key === event.key?.toUpperCase())?.[0]
+  if (event.key === ' ' && composer && event.target === composer) return
+  const pressed = event.key === ' ' ? 'Space' : event.key?.toUpperCase()
+  return conversationCommands.find(([, , key]) => key === pressed)?.[0]
 }
 
 export function captionTarget(tour, action) {
@@ -116,6 +119,10 @@ export function shortcutGuide({ mac, desktop, keys, available, tour, conversatio
           `<button data-command="${id}" ${available(id) ? '' : 'disabled'}>${icon(symbol)}<span>${label}</span>${key((mac ? '⌘⇧' : 'Ctrl+Shift+') + k)}</button>`,
       ),
     )
+  if (desktop && !tour && available('findOffice'))
+    rows.push(
+      `<button data-command="findOffice">${icon('building-2')}<span>Find project office</span>${key(mac ? '⌘⇧P' : 'Ctrl+Shift+P')}</button>`,
+    )
   if (desktop)
     rows.push(
       `<button data-command="companion">${icon('panels-top-left')}<span>Companion view</span>${key(mac ? '⌘⇧M' : 'Ctrl + Shift + M')}</button>`,
@@ -132,6 +139,8 @@ export function shortcutGuide({ mac, desktop, keys, available, tour, conversatio
 const synonyms = {
   invite: 'start chat agent worker same folder',
   conversations: 'switch chat agent list recent resume history',
+  findOffice: 'switch search project folder desk person task offices campus',
+  focusDecision: 'approval permission question answer review decision chat conversation',
   prevCaption: 'back previous standup speaker story',
   nextCaption: 'forward advance standup speaker story',
   pauseTour: 'pause play resume standup replay story',

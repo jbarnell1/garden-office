@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { projectServer, retainedVisits } from './visits.mjs'
-import { projectShelf, identifyFolder, folderAddress } from './projects.mjs'
+import { projectShelf, identifyFolder, folderAddress, sameFolder } from './projects.mjs'
 import { readOfficeCounts } from './campus.mjs'
 import { claudeCampus } from './claude.mjs'
 import { startupChoices } from './startup.mjs'
@@ -116,6 +116,16 @@ ipcMain.handle(
 )
 ipcMain.handle('garden:campus', (event) => (trusted(event) ? projects.campus() : []))
 const liveStudio = (event, page) => !quitting && trusted(event) && !!page && active.studio === page
+ipcMain.handle('garden:find-office', async (event, page, query) => {
+  const valid = () => liveStudio(event, page) && !choosing && active.folder
+  if (!valid()) return []
+  const source = active
+  const hits = await projects.search(query, (folder, matches) => {
+    const visit = sameFolder(source.folder, folder) ? source : visits.find(folder)
+    return visit && sameFolder(folder, visit.folder) && visit.matchesDesk(matches)
+  })
+  return valid() && source === active ? hits : []
+})
 ipcMain.handle('garden:codex-sign-in', (event, page) => (liveStudio(event, page) ? signInCodex() : false))
 function leaveStudio() {
   signing?.abort()
@@ -477,6 +487,7 @@ async function openProject(options, folder, startWatch = false, switching = fals
       setResting: server.setResting,
       loadedCheckouts: server.loadedCheckouts,
       activeConversations: server.activeConversations,
+      matchesDesk: server.matchesDesk,
       codexBinary: options.codex?.binary,
     }
     return activate(visit, glass, departure)
@@ -624,6 +635,16 @@ const menuTemplate = (tools) => [
     label: 'File',
     submenu: [
       { label: 'Open project…', accelerator: 'CmdOrCtrl+O', click: () => chooseProject() },
+      {
+        id: 'findOffice',
+        label: 'Find project office…',
+        accelerator: 'CmdOrCtrl+Shift+P',
+        click: () => {
+          if (!active?.studio || choosing || quitting || active.win.isDestroyed()) return
+          companion.setSmall(false)
+          active.win.webContents.send('garden:find-office')
+        },
+      },
       ...(app.isPackaged
         ? [
             {

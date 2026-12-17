@@ -72,6 +72,8 @@ The controlled walkthrough covers duplicate and new releases, missed or failed r
 
 **Milestone 7.2 is in trial.** An open personal desk keeps one eligible exchange in memory. A confirmed interruption or explicit provider limit can offer recovery of that earlier exchange. Partial text stays out. A per-character provider preference can preselect an installed option. The fictional [conversation demo](https://jbarnell1.github.io/garden-office/#conversation) lets you simulate the limit. The isolated booking experiment checks 441 pairs and a lost receipt with simulated providers. Live quota exhaustion and automatic recovery of external desktop sessions remain unverified.
 
+**Milestone 8 is in trial.** Desktop project search uses task and person labels from running and saved conversations. A standup can return to an interrupted desk, and the conversation search can find recovery and provider limits. Keyboard focus leaves the decision to the person. Worktrees distinguish occupants by assigned desk. See the [daily walkthrough and coverage checklist](docs/EVERYDAY.md). A full human workday and the Mac build remain open.
+
 ## What belongs where
 
 | Surface | Everyday action | Details on demand |
@@ -259,7 +261,7 @@ Use the planning board for assignments, desk notebooks for continuity, shelves f
 
 ## Pixel Agents coverage
 
-Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.
+Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.
 
 | Capability | Target milestone |
 | --- | --- |

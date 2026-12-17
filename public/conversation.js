@@ -346,7 +346,7 @@ export function conversationPanel({
     action.innerHTML = `<div class="cv-ask ${approval ? 'cv-approval' : 'cv-question'}">
       <div class="cv-eyeline">${icon(approval ? 'hand' : 'message-circle', 15)}${approval ? 'Permission request' : 'Question'}<span></span>
         <button type="button" class="cv-pause" title="Interrupt this turn">${icon('circle-pause', 15)} Interrupt</button></div>
-      <strong role="status"></strong>
+      <strong id="cv-request-title" role="status"></strong>
       ${prompt.detail ? '<pre tabindex="0"></pre>' : ''}
       <div class="cv-options"></div>
     </div>`
@@ -356,6 +356,9 @@ export function conversationPanel({
       action.querySelector('pre').textContent = approval ? permissionText(prompt.detail) : prompt.detail
     const buttons = action.querySelector('.cv-options')
     if (approval) {
+      const heading = action.querySelector('strong')
+      heading.tabIndex = -1
+      heading.setAttribute('aria-keyshortcuts', 'Control+Shift+Space Meta+Shift+Space')
       for (const decision of options) {
         const button = document.createElement('button')
         button.type = 'button'
@@ -381,6 +384,8 @@ export function conversationPanel({
     form.querySelector('[type=button]').onclick = () => submit({ decision: 'deny' })
     buttons.after(form)
     const field = form.querySelector('textarea')
+    field.setAttribute('aria-describedby', 'cv-request-title')
+    field.setAttribute('aria-keyshortcuts', 'Control+Shift+Space Meta+Shift+Space')
     field.value = record.question.text
     field.onkeydown = onEnter
     field.oninput = () => {
@@ -484,6 +489,24 @@ export function conversationPanel({
   function focusEntry(v) {
     if (v.action.hidden) v.field.focus({ preventScroll: true })
     else v.action.focus({ preventScroll: true })
+  }
+
+  // Navigation must never focus an approval button. A replacement request,
+  // pending submission or confirmation supersedes the previous keyboard target.
+  function requestTarget() {
+    const v = view
+    if (
+      !v?.prompt ||
+      v.session.state !== 'waiting' ||
+      root.hidden ||
+      v.action.hidden ||
+      v.confirm ||
+      v.record.pending ||
+      v.record.answered.has(v.prompt.key) ||
+      v.slot !== signature(v.prompt)
+    )
+      return
+    return v.action.querySelector('.cv-approval strong, .cv-question textarea:enabled')
   }
 
   function mount(session, record) {
@@ -678,11 +701,16 @@ export function conversationPanel({
     if (!view) return
     event.stopPropagation()
     if (event.isComposing || event.defaultPrevented) return
-    if (event.repeat && event.key === 'Enter' && event.target.closest('button')) {
+    if (event.repeat && ['Enter', ' '].includes(event.key) && event.target.closest('button')) {
       event.preventDefault()
       return
     }
     const command = conversationShortcut(event, view.field)
+    if (command === 'focusDecision') {
+      event.preventDefault()
+      requestTarget()?.focus()
+      return
+    }
     const navigateTo =
       command === 'invite' ? newConversation : command === 'conversations' && switchConversation
     if (
@@ -727,5 +755,5 @@ export function conversationPanel({
       stage(view.record, event.clipboardData.files)
     }
   })
-  return { show, hide, clear, prepareDraft }
+  return { show, hide, clear, prepareDraft, requestTarget }
 }

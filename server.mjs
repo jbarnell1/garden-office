@@ -460,6 +460,7 @@ export async function startServer({
       native && { resolveChat: (...args) => (visit?.signal.aborted ? undefined : reader.link(...args)) }),
     ...(native && {
       activeConversations: () => chats?.count() ?? 0,
+      matchesDesk: (matches) => chats?.matchesDesk(matches) ?? false,
       loadedCheckouts: () => loadedCheckouts,
       readGlass: async () => (await prefs.load()).glass !== false,
       saveGlass: (on) => prefs.save(on, 'glass'),

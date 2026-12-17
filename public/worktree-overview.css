@@ -138,6 +138,33 @@
   background: var(--white);
   overflow-wrap: anywhere;
 }
+.tree-more [data-tree-visit] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  text-align: left;
+  flex: 1 1 100%;
+  min-height: 42px;
+  padding-block: 8px;
+}
+.tree-more [data-tree-visit] svg {
+  flex: none;
+}
+.tree-more [data-tree-visit] span {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+#tree-overview [data-tree-visit] small {
+  font-size: 12px;
+  color: #52655a;
+  font-weight: 400;
+}
 .tree-more button:hover {
   background: var(--soft);
 }

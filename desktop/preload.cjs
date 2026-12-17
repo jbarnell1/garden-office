@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
     return ipcRenderer.invoke('garden:view', await active, ids)
   },
   projects: () => ipcRenderer.invoke('garden:projects'),
+  findOffice: async (query) => ipcRenderer.invoke('garden:find-office', await active, query),
   officeDesign: async (region, floors) => {
     return ipcRenderer.invoke('garden:design', await active, region, floors)
   },
@@ -73,6 +74,7 @@ ipcRenderer.on('garden:request', (_event, { id, personId }) => {
 })
 
 ipcRenderer.on('garden:campus-check', () => window.dispatchEvent(new Event('garden-campus-check')))
+ipcRenderer.on('garden:find-office', () => window.dispatchEvent(new Event('garden-find-office')))
 ipcRenderer.on('garden:claude-check', () => window.dispatchEvent(new Event('garden-claude-check')))
 ipcRenderer.on('garden:sound-stop', () => window.dispatchEvent(new Event('garden-sound-stop')))
 
