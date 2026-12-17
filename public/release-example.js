@@ -56,7 +56,7 @@ export function exampleWatch(now = Date.now()) {
   }
 }
 
-function comparison({ tag, baseline, trial }) {
+function measures({ tag, baseline, trial }) {
   const bookings = tag === '1.4'
   const labels = bookings ? ['9:59', '10:00'] : ['First', 'Repeat']
   const measure = (day) =>
@@ -65,15 +65,49 @@ function comparison({ tag, baseline, trial }) {
         ? 'Booked'
         : 'Blocked'
       : day.offers.length + (day.offers.length === 1 ? ' offer' : ' offers')
+  return labels.map((label, i) => [label, measure(baseline[i]), measure(trial[i])])
+}
+
+function comparison(observations) {
   return `<table data-sample-measures aria-label="Observed calendar results">
-    <thead><tr><th>${bookings ? 'Start' : 'Notice'}</th><th>Current</th><th>Trial</th></tr></thead>
-    <tbody>${labels
+    <thead><tr><th>${observations.tag === '1.4' ? 'Start' : 'Notice'}</th><th>Current</th><th>Trial</th></tr></thead>
+    <tbody>${measures(observations)
       .map(
-        (label, i) => `<tr><th scope="row">${label}</th>
-      <td>${measure(baseline[i])}</td><td>${measure(trial[i])}</td></tr>`,
+        ([label, before, after]) =>
+          `<tr><th scope="row">${label}</th><td>${before}</td><td>${after}</td></tr>`,
       )
       .join('')}</tbody>
   </table>`
+}
+
+// Use only the fixed sample's measurements. The saved calendars stay in
+// this page, just as the real checkout would stay at the original desk.
+export function sampleNote(observations) {
+  const rows = measures(observations).map(([label, before, after]) => `${label} · ${before} → ${after}`)
+  const check = observations.tag === '1.4' ? 'Check for overlap.' : 'Check for duplicate offers.'
+  return [
+    `Canopy ${observations.tag} · Current → Trial`,
+    ...rows,
+    `${check} Read both copies once. No new bookings or offers.`,
+  ].join('\n')
+}
+
+const clock = (minute) => Math.floor(minute / 60) + ':' + String(minute % 60).padStart(2, '0')
+
+function inspection({ tag, trial, baseline }) {
+  const day = trial[1]
+  const bookings = tag === '1.4'
+  const entries = bookings
+    ? day.bookings.map(({ guest, start, end }) => [guest, clock(start) + '–' + clock(end)])
+    : day.offers.map((guest, i) => [guest, i ? 'Repeat' : 'First notice'])
+  const cards = entries.map(([guest, label]) => `<span>${esc(guest)}<small>${esc(label)}</small></span>`)
+  const [nap, next] = day.bookings
+  const message = bookings
+    ? next && nap && next.start === nap.end && baseline[1].bookings.length === 1
+      ? 'Maya can take the seat the minute Marmalade leaves. The old rule blocked her.'
+      : 'The two calendars need a closer look.'
+    : `I counted ${day.offers.length} trial offers for one seat. The current calendar sent ${baseline[1].offers.length}.`
+  return `<div data-sample-copies>${cards.join('')}</div><p>${esc(message)}</p>`
 }
 
 // Each card replaces its controls. Changing findings discards the entire
@@ -86,7 +120,7 @@ export function showSampleProposal(preview, item, reveal) {
     for (const [id, caption, action] of actions) {
       const button = document.createElement('button')
       button.type = 'button'
-      button.className = id === 'defer' ? 'secondary' : 'primary'
+      button.className = controls.childElementCount ? 'secondary' : 'primary'
       button.setAttribute('data-sample-' + id, '')
       button.textContent = caption
       button.onclick = () => {
@@ -117,29 +151,57 @@ export function showSampleProposal(preview, item, reveal) {
 
   function run() {
     const observations = runSample(item.tag)
-    const review = () => verdict(observations, reviewSample(item.tag, observations))
-    card(`<strong>Builder · Two calendar copies</strong>${comparison(observations)}`, [
-      ['review', 'Review results', review],
-    ])
-  }
-
-  function verdict(observations, review, replaying = false) {
-    const result = review.accepted ? 'accepted' : 'declined'
-    const heading =
-      (replaying ? '3 of 3 · ' : '') + 'Reviewer · ' + (review.accepted ? 'Accepted' : 'Declined')
-    card(`<strong data-sample-verdict="${result}">${heading}</strong><p>${esc(review.evidence)}</p>`, [
-      ['replay', 'Replay story', () => story(observations, review)],
-    ])
-  }
-
-  // Replay uses the exact measurements and decision from this run.
-  function story(observations, review) {
-    const finish = () => verdict(observations, review, true)
-    const experiment = () =>
-      card(`<strong>2 of 3 · Builder</strong>${comparison(observations)}`, [
-        ['next', 'See the verdict', finish],
+    const review = (passed) => verdict(observations, reviewSample(item.tag, observations), passed)
+    const builder = () =>
+      card(`<strong>Iris · Codex</strong><small>Two calendar copies</small>${comparison(observations)}`, [
+        ['review', 'Review results', () => review(false)],
+        ['pass', 'Pass the desk', pass],
       ])
-    card(`<strong>1 of 3 · Iris</strong><p>${esc(item.why.observation)}</p>`, [
+    const pass = () =>
+      card(
+        `<strong>Iris · Codex → Claude Code</strong>
+        <small>Imagine Codex has reached its limit. Only this note travels with Iris.</small>
+        <p data-sample-note>${esc(sampleNote(observations))}</p>`,
+        [
+          ['confirm', 'Try handover', () => arrival(observations, () => review(true))],
+          ['back', 'Back', builder],
+        ],
+      )
+    builder()
+  }
+
+  function arrival(observations, next, replay = false) {
+    card(
+      `<strong data-sample-arrived>${replay ? '3 of 4 · ' : ''}Iris · Claude Code</strong>
+        <small>Same desk · Fresh thread</small>${inspection(observations)}`,
+      [[replay ? 'next' : 'review', replay ? 'See the verdict' : 'Review results', next]],
+    )
+  }
+
+  function verdict(observations, review, passed, replaying = false) {
+    const result = review.accepted ? 'accepted' : 'declined'
+    const count = passed ? 4 : 3
+    const heading =
+      (replaying ? `${count} of ${count} · ` : '') +
+      'Reviewer · ' +
+      (review.accepted ? 'Accepted' : 'Declined')
+    card(`<strong data-sample-verdict="${result}">${heading}</strong><p>${esc(review.evidence)}</p>`, [
+      ['replay', 'Replay story', () => story(observations, review, passed, count)],
+    ])
+  }
+
+  // No rerun or new decision. Replay only the path the visitor took.
+  function story(observations, review, passed, count) {
+    const finish = () => verdict(observations, review, passed, true)
+    const experiment = () =>
+      card(`<strong>2 of ${count} · Iris · Codex</strong>${comparison(observations)}`, [
+        [
+          'next',
+          passed ? 'See the handover' : 'See the verdict',
+          passed ? () => arrival(observations, finish, true) : finish,
+        ],
+      ])
+    card(`<strong>1 of ${count} · Iris</strong><p>${esc(item.why.observation)}</p>`, [
       ['next', 'See the experiment', experiment],
     ])
   }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { reviewSample, runSample } from '../public/canopy-experiment.js'
-import { exampleWatch } from '../public/release-example.js'
+import { exampleWatch, sampleNote } from '../public/release-example.js'
 
 test('each proposal has a fixed budget, independent copies and repeatable observations', () => {
   const { items } = exampleWatch()
@@ -81,4 +81,24 @@ test('missing, extra, wrong-version or unknown evidence never passes review', ()
   ])
     assert.equal(reviewSample('1.4', sample).accepted, false)
   assert.equal(reviewSample('other', { ...result, tag: 'other' }).accepted, false)
+})
+
+test('the sample checkpoint contains only the measured comparison and one read-only check', () => {
+  const result = runSample('1.4')
+  const before = structuredClone(result)
+  assert.equal(
+    sampleNote({ ...result, approval: 'private', history: 'old' }),
+    [
+      'Canopy 1.4 · Current → Trial',
+      '9:59 · Blocked → Blocked',
+      '10:00 · Blocked → Booked',
+      'Check for overlap. Read both copies once. No new bookings or offers.',
+    ].join('\n'),
+  )
+  assert.deepEqual(result, before)
+  const repeat = runSample('1.3')
+  assert.match(sampleNote(repeat), /Repeat · 1 offer → 2 offers/)
+  repeat.trial[1].offers.pop()
+  assert.match(sampleNote(repeat), /Repeat · 1 offer → 1 offer/)
+  assert.equal(reviewSample('1.3', repeat).accepted, true)
 })

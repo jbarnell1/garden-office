@@ -6,6 +6,8 @@ Iris has spent the morning checking a change to your booking rules. You want a s
 
 In the [fictional conversation](https://jbarnell1.github.io/garden-office/#conversation), answer the sample request and choose **Pass the desk → Try handover**. Watch the provider badge change. The checkpoint and the test result are scripted. This demo cannot contact a provider.
 
+For a second example, [visit Iris](https://jbarnell1.github.io/garden-office/#iris) and choose **How could we use it? → Preview a proposal → Run sample**. Choose **Pass the desk** to see what Iris would carry from Codex into Claude Code if a limit interrupted the day. **Back** leaves both calendar copies in place. **Try handover** shows how the next thread could inspect the copies. **Review results** checks the measurements independently. Both providers and the limit are fictional. No calendar actions run again during handover or replay.
+
 In an approved local project, start a [conversation](CONVERSATIONS.md) with a supported provider.
 
 1. Wait for a finished reply. Send or clear any draft and resolve staged attachments. A team member stays with the provider and budget you approved for the assignment.
