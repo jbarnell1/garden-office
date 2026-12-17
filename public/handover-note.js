@@ -1,3 +1,19 @@
+import { conversationLimits } from './contracts-conversation.js'
+
+// Start before the network request so the browser never adds round-trip time
+// to the review window. Sleep and wall-clock changes can affect either clock.
+export function reviewWindow(wall = Date.now, monotonic = () => performance.now()) {
+  const start = wall()
+  const tick = monotonic()
+  return (duration) => {
+    if (!Number.isSafeInteger(duration) || duration <= 0 || duration > conversationLimits.previewMs) return 0
+    const elapsed = wall() - start
+    const measured = monotonic() - tick
+    if (elapsed < 0 || measured < 0) return 0
+    return Math.max(0, duration - Math.max(elapsed, measured))
+  }
+}
+
 export const sections = [
   ['goal', 'Goal', 'What should change?'],
   ['evidence', 'Evidence', 'Revision, test and actual result'],

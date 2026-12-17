@@ -17,6 +17,10 @@ In an approved local project, start a [conversation](CONVERSATIONS.md) with a su
 
 **Back** lets you revise individual fields. Back and closing before sending clear the trust choice and ask the local service to discard this preview, even if it arrives late. Other previews remain separate. If the service cannot be reached, the preview still expires after two minutes. Reopen the sheet at the same completed reply to recover your edits. Select the provider and review again. Leaving the desk, starting a message or reloading clears the temporary edits. If the new provider fails to start while the sheet stays open and the original reply is still current, you can review again. If delivery is uncertain, check provider history before taking any further action.
 
+### Take more time to review
+
+A preview lasts up to two minutes. If it expires, the reviewed note stays visible and the trust checkbox clears. **Review again** checks the provider application and folder again without sending anything. Read the new preview and confirm trust before sending. **Back** lets you change the original fields.
+
 ### Find a handover after a disconnect
 
 Once you choose **Pass and send**, closing the sheet does not cancel the request. If the office loses the response, use **Check Conversations** or open **Conversations** yourself. Look for **Sending note from** while submission is pending and **Passed from** on the new thread. You can search for either phrase. Check that thread for the actual response. A successful submission alone does not mean the provider finished the work.

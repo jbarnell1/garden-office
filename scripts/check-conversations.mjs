@@ -118,6 +118,7 @@ async function exercise(touch) {
   try {
     let losePassResponse = false
     let delayPreview = false
+    let shortenReview = false
     const withdrawn = []
     const isAction = (req, name) =>
       req.url() === app.url + 'api/conversations' && req.postDataJSON().action === name
@@ -134,6 +135,13 @@ async function exercise(touch) {
         const body = req.postDataJSON()
         assert.deepEqual(Object.keys(body).sort(), ['action', 'confirm', 'id', 'turn'])
         withdrawn.push(body.confirm)
+      }
+      if (shortenReview && isAction(req, 'previewPass')) {
+        shortenReview = false
+        const response = await route.fetch()
+        const data = await response.json()
+        assert.ok(data.validForMs > 0 && data.validForMs <= 120000)
+        return route.fulfill({ response, json: { ...data, validForMs: 2000 } })
       }
       if (delayPreview && isAction(req, 'previewPass')) {
         delayPreview = false
@@ -488,7 +496,25 @@ async function exercise(touch) {
       assert.ok(await p.isDisabled('[data-pass-send]'))
       await click('[data-pass-trust]')
     }
+    shortenReview = true
+    const timedOut = withdrawal()
     await reviewNote()
+    await p.locator('[data-pass-send]').focus()
+    await wait('[data-pass-renew]:focus')
+    assert.ok(await p.isVisible('[data-pass-timeout]'))
+    assert.ok(await p.isHidden('[data-pass-trust]'))
+    assert.equal((await (await timedOut).json()).status, 'ok')
+    assert.equal(await p.isChecked('[data-pass-trust]'), false)
+    assert.ok(await p.isDisabled('[data-pass-send]'))
+    assert.equal(await p.inputValue('[data-pass-note]'), note)
+    assert.equal(hosts.at(-1), piper)
+    await shot('review-expired')
+    await p.keyboard.press('Enter')
+    await wait('[data-pass-trust]:enabled')
+    assert.equal(await p.isChecked('[data-pass-trust]'), false)
+    assert.ok(await p.isDisabled('[data-pass-send]'))
+    assert.equal(await p.inputValue('[data-pass-note]'), note)
+    await click('[data-pass-trust]')
     const backWithdrawal = withdrawal()
     await click('[data-pass-back]')
     assert.equal((await (await backWithdrawal).json()).status, 'ok')
@@ -519,7 +545,7 @@ async function exercise(touch) {
     const lateWithdrawal = withdrawal()
     releasePreview()
     assert.equal((await (await lateWithdrawal).json()).status, 'ok')
-    assert.equal(new Set(withdrawn).size, 3)
+    assert.equal(new Set(withdrawn).size, 4)
     assert.equal(await p.isDisabled('[data-pass-send]'), false)
     assert.equal(hosts.at(-1), piper)
     failNextOpen = true
@@ -625,7 +651,7 @@ async function exercise(touch) {
     assert.equal(await p.isVisible('[data-pass-warning]'), false)
     assert.equal(hosts.length, beforeLoss + 2)
     assert.deepEqual(hosts.at(-1).messages, ['No duplicate delivery.'])
-    assert.equal(withdrawn.length, 3)
+    assert.equal(withdrawn.length, 4)
 
     // Restart the whole service. Only the explicitly saved arrival should
     // retain its origin. Checking it never sends the handover note again.

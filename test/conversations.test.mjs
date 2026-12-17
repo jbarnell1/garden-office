@@ -30,6 +30,7 @@ async function fixture(t) {
   const adapters = {
     stamp: 'first',
     async find(provider) {
+      adapters.beforeFind?.()
       return { file: provider, stamp: adapters.stamp }
     },
     async open(provider, { emit, cwd, resumeId }) {
@@ -593,6 +594,33 @@ test('ordinary opening authority and pass authority cannot substitute for each o
   for (const text of [' ', 'x'.repeat(8001)]) await assert.rejects(prepare({ text }), RangeError)
   await assert.rejects(prepare({ seat: 5 }), RangeError)
   assert.equal(hosts.length, 1)
+})
+
+test('the service enforces preview expiry before and during a pass even with delayed browser timers', async (t) => {
+  for (const stage of ['review', 'lookup', 'opening']) {
+    await t.test(stage, async (t) => {
+      let now = Date.now()
+      t.mock.method(Date, 'now', () => now)
+      const f = await reviewPass(t)
+      const { validForMs, confirm } = await f.prepare()
+      assert.equal(validForMs, 120000)
+      if (stage === 'review') now += validForMs
+      if (stage === 'lookup')
+        f.adapters.beforeFind = () => {
+          now += validForMs
+        }
+      if (stage === 'opening')
+        f.adapters.beforeOpen = async () => {
+          now += validForMs
+        }
+      const result = await f.pass(confirm)
+      assert.equal(result.status, stage === 'opening' ? 'changed' : 'expired')
+      assert.equal((await f.pass(confirm)).status, 'expired')
+      assert.equal(f.hosts.length, stage === 'opening' ? 2 : 1)
+      assert.equal(f.hosts[1]?.messages.length ?? 0, 0)
+      assert.equal((await f.status(f.id)).turn, f.before.turn)
+    })
+  }
 })
 
 test('withdrawal consumes only the matching unused pass and cannot start a provider', async (t) => {

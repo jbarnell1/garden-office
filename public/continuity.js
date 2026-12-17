@@ -1,5 +1,5 @@
 import { conversationLimits, providers, validMessage, validProvider } from './contracts-conversation.js'
-import { checkpointText, sections } from './handover-note.js'
+import { checkpointText, reviewWindow, sections } from './handover-note.js'
 import { isOpaque } from './contracts-identity.js'
 import { sameReply } from './contracts-turn.js'
 import { hosts } from './core.js'
@@ -116,10 +116,12 @@ function markup(source, experiments) {
       <p>Connecting replaces the current session. Project settings and hooks may run. Sending can use your plan, run commands and change files under the new provider’s rules.</p>
       <small data-pass-claude hidden>Claude Code’s noninteractive mode skips its usual folder trust dialog.</small>
       <small data-pass-copilot hidden>GitHub Copilot CLI · ACP preview. Use a signed-in CLI.</small>
+      <small data-pass-timeout role="status" hidden>Review expired. Your note is unchanged. Review again to check the provider and folder.</small>
       <label class="chat-save"><input type="checkbox" autocomplete="off" data-pass-trust>I trust this folder and application for this handover.</label>
       <div class="between">
         <button type="button" class="secondary" data-pass-back>Back</button>
         <button type="button" class="primary" data-pass-send disabled>Pass and send</button>
+        <button type="button" class="primary" data-pass-renew hidden>Review again</button>
       </div>
     </section>
     <small data-pass-status role="status"></small>
@@ -151,6 +153,7 @@ export async function passDesk({
     back = field('back')
   const trust = field('trust'),
     send = field('send'),
+    renew = field('renew'),
     status = field('status')
   const visible = () => modal.open && root.isConnected
   let choices = [],
@@ -166,6 +169,7 @@ export async function passDesk({
   }
   function abandon() {
     const unused = receipt
+    clearTimeout(unused?.timer)
     receipt = undefined
     trust.checked = false
     withdraw(unused?.confirm)
@@ -208,7 +212,7 @@ export async function passDesk({
     : 'Write a short note. Long replies and exchanges with files are left out.'
   let original
   const matches = () =>
-    receipt &&
+    receipt?.confirm &&
     note.value === receipt.text &&
     provider.value === receipt.provider &&
     remember.checked === receipt.remember
@@ -227,8 +231,21 @@ export async function passDesk({
       field('plans').hidden = !!next.value
     }
     back.disabled = busy
-    trust.disabled = busy || !receipt
+    trust.disabled = busy || !receipt?.confirm
+    send.hidden = !!receipt && !receipt.confirm
+    renew.hidden = field('timeout').hidden = !send.hidden
+    trust.closest('label').hidden = send.hidden
     send.disabled = busy || !trust.checked || !matches()
+  }
+  function expire(reviewed) {
+    if (!visible() || !reviewed?.confirm || reviewed !== receipt) return
+    const refocus = [trust, send].includes(document.activeElement)
+    clearTimeout(reviewed.timer)
+    withdraw(reviewed.confirm)
+    reviewed.confirm = undefined
+    trust.checked = false
+    sync()
+    if (refocus) renew.focus()
   }
   function fresh() {
     if (!visible()) return false
@@ -292,6 +309,7 @@ export async function passDesk({
     sync()
     report('Checking the provider and folder…')
     let unused
+    const remaining = reviewWindow()
     try {
       const result = await call({ action: 'previewPass', id, turn, ...proposed })
       if (result.status === 'preview' && isOpaque(result.confirm)) unused = result.confirm
@@ -304,10 +322,15 @@ export async function passDesk({
         remember.checked !== proposed.remember
       )
         throw Error('The note or provider changed. Review it again.')
+      const { validForMs } = result
+      const left = () => remaining(validForMs)
+      if (!left()) throw Error('Review expired. Your edits are unchanged. Review the handover again.')
       original = note.value
       note.value = proposed.text
       guide.hidden = true
-      receipt = { ...proposed, confirm: unused }
+      const reviewed = { ...proposed, confirm: unused, left }
+      receipt = reviewed
+      reviewed.timer = setTimeout(() => expire(reviewed), Math.ceil(left()))
       unused = undefined
       field('folder').textContent = result.folder
       field('binary').textContent = result.binary
@@ -342,9 +365,16 @@ export async function passDesk({
   back.onclick = () => {
     if (!busy && receipt && fresh()) edit()
   }
+  renew.onclick = () => {
+    if (busy || !receipt || receipt.confirm || !fresh()) return
+    edit()
+    preview.click()
+  }
   send.onclick = async () => {
     if (busy || send.disabled || !trust.checked || !matches() || !fresh()) return
+    if (!receipt.left()) return expire(receipt)
     const { confirm } = receipt
+    clearTimeout(receipt.timer)
     checkpoint.clear()
     // Consume consent before awaiting the request. Even an ambiguous outcome
     // must never leave a reusable send button in an old dialog.

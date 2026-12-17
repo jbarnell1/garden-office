@@ -11,6 +11,7 @@ export const conversationLimits = Object.freeze({
   model: 80,
   message: 16000,
   handover: 8000,
+  previewMs: 120000,
   files: 4,
   imageBytes: 3 * 1024 * 1024,
   textBytes: 128 * 1024,
