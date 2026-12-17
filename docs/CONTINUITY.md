@@ -23,6 +23,12 @@ Once you choose **Pass and send**, closing the sheet does not cancel the request
 
 If the receiving desk closes during submission, **Handover unconfirmed** shows the time, seat and both providers. Check the destination provider’s history before continuing. Another worker at the same seat cannot tell you whether the note arrived. **Dismiss** hides the notice in this page only. The running service keeps at most eight notices in memory. Reloading can show them again. Restarting the service clears them.
 
+### Recognize a saved handover
+
+Choose **Keep a local link in Recent** when passing the desk. After restarting, open **Conversations** and search for **Passed from**. If Iris went from Codex to Claude Code to Copilot, the Copilot shortcut says **Passed from Claude Code**. The label describes the most recent transfer. It cannot confirm delivery. Check the saved task, time, working folder and destination provider on the trust screen. Resuming reopens the receiving provider’s original thread without resending the note.
+
+The office keeps no list of earlier providers on that card. Older shortcuts without an origin still work. Forgetting an earlier shortcut leaves the later card’s label intact. Forget the receiving shortcut to remove that record.
+
 ### Include an experiment from Iris
 
 When topic suggestions are enabled, **Add a checkpoint** offers **Plan a test with Iris** if you have an undecided finding and an empty next step. Select a release and choose **Fill next step**. The office checks the saved finding again and inserts a dated public citation and the same experiment brief you can open from Iris’s desk. Clear the next step to pick another release. The draft stays editable. If it would exceed the combined limit, your edits stay intact.

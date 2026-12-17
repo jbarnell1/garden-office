@@ -86,7 +86,8 @@ async function exercise(touch) {
       }
     },
   }
-  const app = await startServer({ projectPath: path, conversationAdapters })
+  const launch = () => startServer({ projectPath: path, conversationAdapters })
+  let app = await launch()
   const p = await browser.newPage({
     viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 800 },
     hasTouch: touch,
@@ -584,6 +585,32 @@ async function exercise(touch) {
     assert.equal(await p.isVisible('[data-pass-warning]'), false)
     assert.equal(hosts.length, beforeLoss + 2)
     assert.deepEqual(hosts.at(-1).messages, ['No duplicate delivery.'])
+
+    // Restart the whole service. Only the explicitly saved arrival should
+    // retain its origin. Checking it never sends the handover note again.
+    const savedId = hosts[beforeLoss - 1].id
+    await p.goto('about:blank')
+    await app.close()
+    app = await launch()
+    await p.goto(app.url)
+    await click('[data-act=conversations]')
+    await wait('#chat-list [data-row]:has-text("Passed from Claude Code")')
+    assert.equal(await p.isVisible('[data-pass-warning]'), false)
+    await p.fill('#chat-list input', 'Passed from Claude Code')
+    assert.equal(await p.locator('#chat-list [data-row]').count(), 1)
+    await p.press('#chat-list input', 'Enter')
+    await click('[data-preview]')
+    await wait('[data-resume-origin]:has-text("Passed from Claude Code")')
+    assert.ok(await p.isDisabled('[data-open]'))
+    assert.equal(hosts.length, beforeLoss + 2)
+    await shot('resume-arrival')
+    await click('[data-trust]')
+    await click('[data-open]')
+    await wait('.cv-previous:has-text("Claude Code")')
+    assert.equal(hosts.at(-1).provider, 'codex')
+    assert.equal(hosts.at(-1).id, savedId)
+    assert.deepEqual(hosts.at(-1).messages, [])
+    assert.equal(await p.inputValue(entry), '')
     assert.deepEqual(issues, [])
     console.log(
       label,

@@ -167,6 +167,8 @@ test('a stale, missing or already open card never falls back to a namesake or fr
       { open: 'other' },
       { missing: true },
       { provider: 'claude' },
+      { previousProvider: 'claude' },
+      { previousCharacter: other.id },
       { tree: other.id },
       { at: card.at + 1 },
     ].map((edit) => ({ recent: [other, { ...card, ...edit }] })),
@@ -302,4 +304,13 @@ test('a late open cannot redirect a replacement dialog or deliver a draft after 
     assert.deepEqual(ui.opened, [])
     assert.equal(ui.modal.open, true)
   }
+})
+
+test('a changed origin in a resume preview cannot reach the trust step', async () => {
+  const ui = fixture({ preview: () => ({ ...preview, previousProvider: 'claude' }) })
+  await ui.launch()
+  await ui.submit()
+  assert.doesNotMatch(ui.markup, /data-trust/)
+  assert.equal(ui.requests.length, 2)
+  assert.deepEqual(ui.opened, [])
 })

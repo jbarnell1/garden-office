@@ -113,6 +113,8 @@ function currentCard(catalog, card) {
     row.missing ||
     row.open ||
     row.provider !== card.provider ||
+    row.previousProvider !== card.previousProvider ||
+    row.previousCharacter !== card.previousCharacter ||
     row.tree !== card.tree ||
     row.at !== card.at
   )
@@ -294,6 +296,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
           if (
             preview.status !== 'preview' ||
             preview.provider !== data.provider ||
+            preview.previousProvider !== card?.previousProvider ||
             !isOpaque(preview.confirm)
           )
             throw Error('Could not verify the selected provider. Review the connection again.')
@@ -321,6 +324,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       `<section class="chat-setup chat-review">
     <b>${esc(data.name)} · Desk ${data.seat} · ${esc(data.model || 'Provider default')}</b>
     ${card ? `<small>Saved thread · ${esc(card.name)}${card.topic ? ' · ' + esc(card.topic) : ''} · ${esc(new Date(card.at).toLocaleString())}</small>` : ''}
+    ${card?.previousProvider ? `<small data-resume-origin>${esc(passLabel(card))} · Only the saved ${esc(provider)} thread will open.</small>` : ''}
     ${draft ? '<small>Your draft will open for review. Only Send shares it with the provider.</small>' : ''}
     <div><small>Working folder</small><code>${esc(preview.folder)}</code></div><div><small>Application</small><code>${esc(preview.binary)}</code></div>
     <p>This starts ${provider} under your account. Project settings and hooks may run. Messages and attachments can use your plan, run commands and change files under your provider’s rules.</p>

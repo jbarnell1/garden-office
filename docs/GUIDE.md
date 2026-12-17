@@ -82,6 +82,8 @@ If you close the sheet after **Pass and send**, the request continues. Open **Co
 
 If Iris has an undecided release with topic suggestions enabled, open **Add a checkpoint** with **Next step** empty. Under **Plan a test with Iris**, pick the release and choose **Fill next step**. The editable draft requests one planning reply. Add your own measured baseline under **Evidence**. Review the full text and the receiving provider’s permissions before sending.
 
+With **Keep a local link in Recent** checked during handover, you can search for **Passed from Claude Code**, for example, after restarting. On the trust screen check the receiving provider and folder. Resuming opens that saved thread without sending the checkpoint again. Older shortcuts may have no origin label.
+
 The same person can change providers more than once. If you save a different name, role or outfit on an intermediate desk, the next handover uses that look. Earlier conversations keep their own settings. Forgetting a Recent shortcut leaves the character settings in place.
 
 If you have a [local handover trial result](CONTINUITY.md#read-one-trial-result-at-iriss-desk), choose **Resident desk · Iris → Handover rehearsal**. Open `outcome.json` for the overall result and any recorded reason the trial stopped. Open a `result-N.json` to step through individual cases. This works with the release watch off.

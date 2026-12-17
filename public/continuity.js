@@ -75,7 +75,8 @@ export function handoverNote(session) {
     input.text.includes('📎') ||
     reply?.type !== 'text' ||
     !validNote(reply.text) ||
-    (session.previousProvider && !messages.slice(0, index).some((m) => m.type === 'user'))
+    ((session.previousProvider || session.previousCharacter) &&
+      !messages.slice(0, index).some((m) => m.type === 'user'))
   )
     return ''
   const text = `Latest request\n${input.text}\n\nReply from ${hosts[session.provider]}\n${reply.text}`

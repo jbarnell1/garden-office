@@ -88,6 +88,7 @@ test('never silently truncate, reshare files or substitute a prior turn for an u
   ])
     assert.equal(handoverNote({ ...source, messages }), '')
   assert.equal(handoverNote({ ...source, previousProvider: 'claude' }), '')
+  assert.equal(handoverNote({ ...source, previousCharacter: 'legacy' }), '')
 })
 
 test('a pending pass never advertises a completed submission or enables another pass', () => {

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, realpath, mkdir, rm, rename, readFile } from 'node:fs/promises'
+import { mkdtemp, realpath, mkdir, rm, rename, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { digest } from '../observer/events.mjs'
@@ -560,6 +560,7 @@ test('a pass moves the person and task, never native authority, even when resume
   const [card] = recent
   assert.equal(card.id, next.character)
   assert.equal(card.previousCharacter, before.character)
+  assert.equal(card.previousProvider, 'codex')
   const plan = await request('preview', {
     provider: card.provider,
     remember: true,
@@ -572,8 +573,16 @@ test('a pass moves the person and task, never native authority, even when resume
   const view = await status(restored.id)
   assert.equal(view.character, next.character)
   assert.equal(view.previousCharacter, before.character)
-  assert.equal(view.previousProvider, undefined)
+  assert.equal(plan.previousProvider, 'codex')
+  assert.equal(view.previousProvider, 'codex')
   assert.deepEqual(hosts[2].messages, [])
+  await request('send', { id: restored.id, text: 'New independent question', turn: view.turn })
+  hosts[2].emit({ type: 'done' })
+  await restart()
+  const again = await request('catalog')
+  assert.equal(again.recent.length, 1)
+  assert.equal(again.recent[0].previousProvider, 'codex')
+  assert.equal(again.recent[0].id, next.character)
 })
 
 test('ordinary opening authority and pass authority cannot substitute for each other', async (t) => {
@@ -770,6 +779,7 @@ test('two handovers keep one appearance reference, even after a restart and forg
       const arrived = await status(transfer.id)
       const expected = edited ? middle.character : before.character
       assert.equal(arrived.previousCharacter, expected)
+      assert.equal(arrived.previousProvider, 'claude')
       assert.notEqual(arrived.character, expected)
       assert.equal(arrived.provider, 'copilot')
       assert.equal(arrived.tree, before.tree)
@@ -787,6 +797,7 @@ test('two handovers keep one appearance reference, even after a restart and forg
       assert.equal(recent.length, 1)
       const [card] = recent
       assert.equal(card.previousCharacter, expected)
+      assert.equal(card.previousProvider, 'claude')
       assert.equal(card.id, arrived.character)
       assert.equal(await canDiscuss(middle.character), false)
       assert.equal(await canDiscuss(card.id), true)
@@ -802,6 +813,7 @@ test('two handovers keep one appearance reference, even after a restart and forg
       const restored = await request('open', { confirm: plan.confirm, trusted: true })
       const view = await status(restored.id)
       assert.equal(view.previousCharacter, expected)
+      assert.equal(view.previousProvider, 'claude')
       assert.equal(view.character, arrived.character)
       assert.equal(hosts[3].id, hosts[2].id)
       assert.deepEqual(hosts[3].messages, [])
@@ -820,4 +832,53 @@ test('closed handover notices keep only eight attempts and never duplicate a clo
     transfer.notices().passWarnings.map((r) => r.id),
     ['11', '10', '9', '8', '7', '6', '5', '4'],
   )
+})
+
+test('a saved origin is optional display history and cannot replace the verified receiving thread', async (t) => {
+  const f = await reviewPass(t)
+  const { id } = await f.pass()
+  const arrived = await f.status(id)
+  f.hosts[1].emit({ type: 'text', text: 'Do not store this answer' })
+  f.hosts[1].emit({ type: 'done' })
+  await f.restart()
+  const raw = await readFile(f.history, 'utf8')
+  assert.doesNotMatch(raw, /Private reply|Public checkpoint|Do not store|Do not forward|confirm|trusted/)
+  assert.ok(!raw.includes(f.hosts[0].id))
+  const [saved] = JSON.parse(raw)
+  assert.equal(saved.previousProvider, 'codex')
+  assert.equal(saved.hostId, f.hosts[1].id)
+  const store = (patch) => writeFile(f.history, JSON.stringify([{ ...saved, ...patch }]))
+  const options = { tree: f.tree, provider: 'claude', seat: 3, resume: arrived.character }
+  await assert.rejects(f.preview({ ...options, previousProvider: 'codex' }), RangeError)
+  assert.equal((await f.preview({ ...options, tree: null })).status, 'changed')
+  assert.equal((await f.preview({ ...options, provider: 'codex' })).status, 'changed')
+  const stale = await f.preview(options)
+  await store({ previousProvider: 'copilot' })
+  assert.equal((await f.request('open', { confirm: stale.confirm, trusted: true })).status, 'changed')
+  assert.equal(f.hosts.length, 2)
+  for (const patch of [
+    { previousProvider: 'other' },
+    { previousProvider: 'claude' },
+    { previousProvider: null },
+    { previousProvider: ['codex'] },
+    { previousCharacter: undefined },
+    { previousCharacter: 'bad' },
+  ]) {
+    await store(patch)
+    const catalog = await f.request('catalog')
+    assert.equal(catalog.historyUnavailable, true)
+    assert.deepEqual(catalog.recent, [])
+    await assert.rejects(f.preview(options), RangeError)
+  }
+  await writeFile(f.history, raw.slice(0, -1))
+  assert.equal((await f.request('catalog')).historyUnavailable, true)
+  await store({ previousProvider: undefined })
+  const [legacy] = (await f.request('catalog')).recent
+  assert.equal(legacy.previousProvider, undefined)
+  assert.equal(legacy.previousCharacter, f.before.character)
+  const reopened = await f.start(options)
+  assert.equal(reopened.status, 'ok')
+  assert.equal((await f.status(reopened.id)).previousProvider, undefined)
+  assert.equal(f.hosts[2].id, f.hosts[1].id)
+  assert.deepEqual(f.hosts[2].messages, [])
 })
