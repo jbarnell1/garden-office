@@ -1,3 +1,4 @@
+import { residentPresence } from './contracts-presence.js'
 import { request } from './api.js'
 import { residentDesk, releaseStates } from './resident-desk.js'
 import { releaseInfo, releaseSources } from './release-info.js'
@@ -88,6 +89,7 @@ export function releaseOffice({ available, modal, sheet, refresh, visit, discuss
       const state = releaseStates[watch.state]
       return {
         id: watch.id,
+        presence: residentPresence(watch.id),
         name: 'Iris',
         role: 'Release watcher',
         sprite: 2,

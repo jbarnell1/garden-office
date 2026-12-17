@@ -1,0 +1,70 @@
+# How Garden Office works
+
+Garden Office is one local application. Its browser and desktop editions share a renderer and a Node server. The desktop shell selects projects, manages visits and handles native dialogs. Providers execute work. The office coordinates conversations and renders evidence from those providers. [What crosses the office door](DATA-FLOW.md) describes the privacy boundary.
+
+```mermaid
+flowchart TD
+  Screen["Office, conversations and review"] -->|private loopback API| Server["Project server"]
+  Shell["Desktop shell"] -->|open or suspend a visit| Server
+  Server --> Conversations["Conversation lifecycle"]
+  Server --> Teams["Team assignments and budgets"]
+  Teams --> Conversations
+  Conversations --> Review["Revision and delivery checks"]
+  Conversations --> CLI["Claude Code, Codex or Copilot adapter"]
+  Server --> Watch["Resident scheduler"]
+  Watch --> Store["Checked local record"]
+  Watch --> Reader["Approved release source"]
+  Server --> Signals["Observed signals and worktrees"]
+  Demo["Static Pages demo"] -->|fictional responses only| Sample["Shared browser presentation"]
+```
+
+## Trace a request
+
+1. **Open a conversation.** [Desk choice](../public/desk-choice.js) previews a specific provider and folder. The [local server](../server.mjs) checks the private route, method and origin. [Conversations](../lib/conversations.mjs) checks the physical folder and executable again after trust confirmation. The [Claude Code](../lib/conversation-claude.mjs), [Codex](../lib/conversation-codex.mjs) and [Copilot](../lib/conversation-copilot.mjs) adapters own their separate wire protocols. [Native executable checks](../lib/native-cli.mjs) serve both browser and desktop entry points.
+2. **Receive work.** The [state reducer](../lib/conversation-state.mjs) maintains bounded history and translates provider requests into office decisions. The approval key is specific to the live request. A public marker can help locate it in standup. That marker cannot approve anything. A suspended visit invalidates earlier controls. Only current server state can authorize a response.
+3. **Delegate.** [Team plan](../lib/team.mjs) verifies the roster and limits. [Assignment](../lib/team-run.mjs) reserves capacity with [the budget](../lib/team-budget.mjs) before dispatch and validates [routing instructions](../lib/team-messages.mjs) against the approved recipients. A reply can contain a request for another worker. It cannot grant a tool permission. Office turns and elapsed time are measurable. Provider-internal calls and charges are separate. [Team details](TEAMS.md)
+4. **Review.** [Review verification](../lib/conversation-review.mjs) binds an inspection to the live handle, project, checkout, host, session and turn, snapshots the reviewed request and rechecks the binding around asynchronous reads. [Delivery](../lib/delivery.mjs) checks the actual revision. The conversation manager owns submission. A text claim about a commit is insufficient evidence of what changed.
+5. **Watch.** [Release watch](../lib/release-watch.mjs) checks project identity and visit state. [Resident scheduling](../lib/resident.mjs) debits an attempt in a [storage transaction](../lib/resident-store.mjs) before calling the [bounded reader](../lib/release-reader.mjs). The pending token identifies one run. A failed read and an unchanged release are different outcomes. Sending a finding to a provider requires a separate user action.
+6. **Present.** [Studio](../public/studio.js) composes the [camera](../public/camera-controller.js), [landscape](../public/landscape-controller.js) and [standup](../public/standup-controller.js) controllers. The scene can animate a handoff after the work has finished. Camera motion and timers cannot authorize a message, consume a turn or complete work.
+
+## Identity and events
+
+| Question | Key and lifetime |
+| --- | --- |
+| Whose appearance? | A saved character key scoped to provider thread and physical folder, or a resident persona. A name, outfit or assigned bay is presentation. Cross-provider persona migration is outside this mapping. |
+| Who is visible? | A [presence](../public/contracts-presence.js) distinguishes observed activity, a live conversation visit and a resident assignment. A resident can use a chair without joining a Git checkout or triggering a turn-complete chime. |
+| Which conversation? | The office visit ID addresses an open desk. The opaque session ID joins provider signals. A provider thread can resume through a new visit. |
+| Which work? | A reviewed assignment scopes its workers and limits. A run or dispatch has a distinct reservation. A turn and pending decision can rotate without changing the character. |
+| Which result? | A reply refers to its exact turn. An edit or delivery also depends on its checkout, revision and reviewed content. |
+
+Keep one-way projections small. The desk signal contains activity kind, timing, provider and applicable checkout, model or request category. It omits raw messages, credentials and native approvals. The [turn contract](../public/contracts-turn.js) rejects stale standup links. [Conversation](../public/contracts-conversation.js) and [team](../public/contracts-team.js) rules are shared. Server checks still apply to direct requests.
+
+## Recovery choices
+
+- Provider history stays with the provider. Optional [Recent links](../lib/conversation-history.mjs) contain identifiers and labels for deliberate reopening. Office drafts, staged attachments and active team execution are memory-only. Reloading a browser can reconnect to a live server. A server restart cannot silently renew grants or rerun a team.
+- Keep existing project-specific files for now. A release watch has one small bounded record and one atomic transition per write. A queue serializes same-process transactions. A checked preimage and private directory lock guard replacement across processes. A malformed record, stale checkout or contended lock must fail without starting new work. A crash after reservation consumes the attempt. No automatic replay of a possibly completed operation.
+- SQLite becomes attractive for transactions spanning several records, indexed searches across large histories or sustained concurrent writes. Those needs do not justify shipping a database and migrating existing state for a single bounded watch. Revisit before durable distributed execution. Keep schema validation, versioning, migration tests and retention at the store boundary.
+
+## Quality gates
+
+Run from the repository root with Node 22 for parity with CI. Runtime and ordinary tests still require no additional installation. Only the architecture checks install the pinned development compiler.
+
+```sh
+node --test
+npm ci --prefix scripts/quality --ignore-scripts
+npm run check:quality
+npm run check:providers
+npm run eval:team
+```
+
+| Check | What failure means |
+| --- | --- |
+| Strict checked JavaScript | New shared contracts must type-check without DOM or Node ambient types. This is incremental coverage. UI and provider modules still rely on runtime tests. |
+| [Import graph](../scripts/quality/boundaries.mjs) | The compiler parses runtime imports, re-exports, literal dynamic imports and CommonJS calls. Reject cycles, computed paths, missing modules, browser imports of native code and service imports of the desktop shell or UI panels. The existing pure shared files are listed explicitly. Bundled Three.js is a leaf. |
+| [CPU budgets](../scripts/quality/performance.mjs) | Median of 30 warmed samples must stay under 100 ms for a 3,000-signal office rebuild with 50 people, 16 ms to search 50 desks and 50 ms for 2,000 transcript entries. These are regression ceilings. Use [the native frame test](../scripts/check-frames.mjs) for rendering. |
+| Provider compatibility | The three scripted adapter suites exercise provider-specific wire behavior without credentials. Recheck real releases separately with approved accounts and limits. |
+| [Outcome evaluation](../scripts/quality/outcome.mjs) | The real coordinator routes scripted replies in isolated folders. A test-owned rule selector is checked across 441 booking pairs. Accept the correct run. Detect a false success claim, missing review, duplicate task or change in the wrong folder. Diagnostics include turn counts. Never execute provider-written code to score a claim. |
+
+The evaluation validates the grader and the office workflow. It does not measure live model quality, real token cost or superiority over a solo agent. Compare identical tasks and independent outcomes before drawing that conclusion. See [live team trials](TEAMS.md#live-trials), [delivery evidence](DELIVERY.md#live-local-delivery) and the [product plan](../PLAN.md).
+
+For releases, run the affected browser walkthroughs with synthetic fixtures, check the packaged desktop application and compare the published demo to the tested build. Keep device, account and duration limitations explicit.

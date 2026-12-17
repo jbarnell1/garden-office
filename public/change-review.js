@@ -251,7 +251,7 @@ export function reviewDraft() {
       current && presetScope && presetScope !== current.status && body.includes('HEAD ' + presetHead)
     const issue =
       text.length > messageLimit
-        ? 'Shorten the message to 16,000 characters.'
+        ? 'Shorten the message to ' + messageLimit.toLocaleString('en-US') + ' characters.'
         : permissionText(text) !== text
           ? 'Remove invisible controls before sending.'
           : current && oldPatch
@@ -549,7 +549,7 @@ export async function reviewDesk({
     confirm.checked = state.accepted
     confirm.disabled = busy
     for (const button of presets) button.disabled = busy || !state.canSuggest
-    get('.cr-insert small').textContent = text.length.toLocaleString() + ' / 16,000'
+    get('.cr-insert small').textContent = text.length.toLocaleString() + ' / ' + messageLimit.toLocaleString()
     get('[data-limit]').textContent = state.issue
   }
   function stage(next) {

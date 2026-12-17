@@ -1,3 +1,4 @@
+import { presenceFor } from './contracts-presence.js'
 import { faceOf, dressedLook, faces } from './wardrobe.js'
 import { hosts, names, observe } from './core.js'
 import { isActive } from './architect.js'
@@ -27,15 +28,7 @@ export function conversationName(row, cast) {
 }
 
 function conversationCharacter(p, row, cast) {
-  if (
-    !row ||
-    row.state === 'closed' ||
-    row.session !== p.id ||
-    row.provider !== p.host ||
-    !Object.hasOwn(hosts, row.provider) ||
-    (row.tree === null ? p.linked : !p.linked || row.tree !== p.worktree)
-  )
-    return false
+  if (p.presence.kind !== 'conversation') return false
   // Opening a conversation cannot consume a normal host slot, inherit
   // someone's seat preferences or save an outfit under a provisional id.
   p.name = conversationName(row, cast)
@@ -89,8 +82,9 @@ export function roster(events, prefs, now = Date.now(), previous = [], conversat
   const rows = observe(events, now)
   const byId = new Map()
   for (const p of rows) {
-    if (!p.parent && conversationFor && conversationCharacter(p, conversationFor(p.id), prefs.studio?.cast))
-      continue
+    const row = !p.parent && conversationFor ? conversationFor(p.id) : undefined
+    p.presence = presenceFor(p, row)
+    if (conversationCharacter(p, row, prefs.studio?.cast)) continue
     byId.set(p.id, p)
   }
   const { reserved, preferred } = continuing(previous, byId, now)

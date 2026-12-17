@@ -1,3 +1,4 @@
+import { projectWorker } from './contracts-presence.js'
 import { validPortrait } from './studio-ui.js'
 import { profileFacts, timeText } from './profile.js'
 import { familyMembers, isHelper } from './helpers.js'
@@ -87,7 +88,7 @@ export function peekFacts(input, now = Date.now()) {
   )
     facts.stage = join(stage.label, timeText(stage.at, now))
 
-  const peers = Array.from(office.occupied.values()).filter((q) => !q.resident && isActive(q, now))
+  const peers = Array.from(office.occupied.values()).filter((q) => projectWorker(q) && isActive(q, now))
   const shared = peers.filter((q) => q.worktree === p.worktree).length
   const children = peers.filter((q) => isHelper(p, q))
   const helpers = children.length

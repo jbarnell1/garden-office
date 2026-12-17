@@ -114,6 +114,7 @@ The local viewer listens on `127.0.0.1` at a private address. It reads up to 600
 
 | Guide | What it covers |
 | --- | --- |
+| [Architecture and quality checks](docs/ARCHITECTURE.md) | How the office coordinates agents, validates outcomes and recovers local state |
 | [Office tour](docs/GUIDE.md) | Controls, lighting, standups and team planning on this branch |
 | [Product plan](PLAN.md) | In-office conversations, delegated teams, always-on agents and acceptance tests |
 | [Design notebook](PLAN-AHEAD.md) | Earlier experiments with standups, character details and host integrations |

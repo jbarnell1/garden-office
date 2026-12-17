@@ -1,12 +1,10 @@
+import { conversationLimits, validMessage } from './contracts-conversation.js'
+
 // This store lives only as long as the panel. Never retain the session, feed,
 // host prompt details or original File objects here.
-export const messageLimit = 16000
-export const maxFiles = 4
-export const messageOk = (value) =>
-  typeof value === 'string' &&
-  !!value.trim() &&
-  value.length <= messageLimit &&
-  !/[\u0000\p{Cs}]/u.test(value)
+export const messageLimit = conversationLimits.message
+export const maxFiles = conversationLimits.files
+export const messageOk = (value) => validMessage(value)
 export const failure = (error, fallback) =>
   typeof error?.message === 'string' && error.message ? error.message : fallback
 
@@ -27,8 +25,10 @@ export function fileProblem(file) {
     /^image\/(png|jpeg|gif|webp)$/i.test(file.type) ||
     (!file.type && /\.(png|jpe?g|gif|webp)$/i.test(file.name))
   if (!image && /^image\//i.test(file.type)) return 'Choose a PNG, JPEG, WebP or GIF image.'
-  if (image && file.size > 3 * 1024 * 1024) return 'Choose an image up to 3 MiB.'
-  if (!image && file.size > 128 * 1024) return 'Choose a text or code file up to 128 KiB.'
+  if (image && file.size > conversationLimits.imageBytes)
+    return 'Choose an image up to ' + conversationLimits.imageBytes / 1024 ** 2 + ' MiB.'
+  if (!image && file.size > conversationLimits.textBytes)
+    return 'Choose a text or code file up to ' + conversationLimits.textBytes / 1024 + ' KiB.'
 }
 
 export function conversationDrafts({ attach, detach, refresh }) {
@@ -113,7 +113,7 @@ export function conversationDrafts({ attach, detach, refresh }) {
     const batch = Array.from(files)
     if (!batch.length) return
     if (batch.length + record.files.length > maxFiles)
-      return issue(record, 'Attach up to four files per message.')
+      return issue(record, 'Attach up to ' + maxFiles + ' files per message.')
     const problem = batch.map(fileProblem).find(Boolean)
     if (problem) return issue(record, problem)
     record.error = ''

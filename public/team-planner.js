@@ -1,4 +1,6 @@
 import { chooseSeat, nextName, providerChoices, providerName } from './desk-choice.js'
+import { conversationLimits, validProvider } from './contracts-conversation.js'
+import { briefProblem, minimumTurns, teamLimits, teamProblem, validTeamSize } from './contracts-team.js'
 import { esc, icon } from './studio-ui.js'
 import { folderChoices, folderPanel } from './team-folders.js'
 
@@ -21,9 +23,8 @@ const assignment = (role, index, count) => {
   const position = rank(index, count)
   return role.startsWith(position) ? role : position + ' · ' + role
 }
-const unsafe = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\p{Bidi_Control}\p{Cs}]/u
 const number = (n, word) => n + ' ' + word + (n === 1 ? '' : word === 'launch' ? 'es' : 's')
-export const minimumTurns = (n) => (n === 1 ? 1 : n + 1)
+export { minimumTurns }
 
 function projectFolders(ctx) {
   return ctx.trees.length
@@ -33,15 +34,15 @@ function projectFolders(ctx) {
 
 export function suggestTeam({ goal, size }, project, ctx, catalog) {
   const provider =
-    catalog.installed.find((p) => p === 'claude' || p === 'codex') ??
-    catalog.installed.find((p) => p === 'copilot')
+    catalog.installed.find((id) => validProvider(id) && id !== 'copilot') ??
+    catalog.installed.find(validProvider)
   if (!provider) throw Error('Connect Claude Code, Codex or Copilot on this computer first.')
   if (!projectFolders(ctx).some((t) => t.id === null))
     throw Error('Reconnect the current folder before planning a team.')
   const live = catalog.rows.filter((r) => r.state !== 'closed')
   const occupied = new Map(ctx.occupied)
   const seats = []
-  while (seats.length < Math.min(12, 24 - live.length)) {
+  while (seats.length < Math.min(teamLimits.members, conversationLimits.active - live.length)) {
     const seat = chooseSeat(occupied, live)
     if (!seat) break
     seats.push(seat)
@@ -52,7 +53,7 @@ export function suggestTeam({ goal, size }, project, ctx, catalog) {
   const suggested = project?.suggested || project?.count || 1
   const automatic = Math.max(suggested, goalRoles.length > 1 ? goalRoles.length + 1 : 1)
   const count = size === 'auto' ? Math.min(automatic, available) : size
-  if (!Number.isInteger(count) || count < 1 || count > available)
+  if (!validTeamSize(count) || count > available)
     throw Error('Choose a smaller team or end a conversation to make room.')
   const titles = [...new Set([...goalRoles, ...(project?.roles ?? []).map((r) => r.title)])].filter(
     (t) => t && !/^(?:Project lead|Reviewer|Reserve \d+)$/.test(t),
@@ -89,35 +90,38 @@ export function suggestTeam({ goal, size }, project, ctx, catalog) {
   return { members, explanation, minutes: 30, turns: 2 * count + 2 }
 }
 
-export function planProblem({ members, goal, context = '', minutes, turns }, ctx, catalog) {
-  if (!goal.trim() || goal.length > 3000 || context.length > 3000)
-    return 'Enter a goal and keep each part of the brief within 3,000 characters.'
-  if (unsafe.test(goal) || unsafe.test(context)) return 'Remove hidden control characters from the brief.'
-  if (!members.length || members.length > 12) return 'Choose 1 to 12 people.'
-  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 480) return 'Choose 1 to 480 minutes.'
-  if (!Number.isInteger(turns) || turns < minimumTurns(members.length) || turns > 100)
-    return 'Choose ' + minimumTurns(members.length) + ' to 100 turns across the team.'
-  const names = new Set(),
-    seats = new Set()
+const briefMessages = {
+  brief:
+    'Enter a goal and keep each part of the brief within ' +
+    teamLimits.brief.toLocaleString('en-US') +
+    ' characters.',
+  controls: 'Remove hidden control characters from the brief.',
+}
+const seatProblem = 'A desk filled up. Return to the brief and suggest a new team.'
+const providerProblem = 'Select an installed provider.'
+
+export function planProblem(data, ctx, catalog) {
+  const { members } = data
+  const issue = teamProblem(data)
+  if (issue) {
+    if (issue === 'turns')
+      return 'Choose ' + minimumTurns(members.length) + ' to ' + teamLimits.turns + ' turns across the team.'
+    return {
+      ...briefMessages,
+      size: 'Choose 1 to ' + teamLimits.members + ' people.',
+      minutes: 'Choose 1 to ' + teamLimits.minutes + ' minutes.',
+      name: 'Use a letter or number first in each name. Spaces, periods, hyphens and underscores are allowed.',
+      duplicate: 'Use a different name for each person.',
+      role: 'Give each person a single-line role of up to ' + teamLimits.role + ' characters.',
+      provider: providerProblem,
+      seat: seatProblem,
+    }[issue]
+  }
   const folders = projectFolders(ctx)
   for (const m of members) {
-    if (
-      !m.name ||
-      m.name.length > 32 ||
-      m.name.trim() !== m.name ||
-      !/^([\p{L}\p{N}])[\p{L}\p{N} ._-]*$/u.test(m.name)
-    )
-      return 'Use a letter or number first in each name. Spaces, periods, hyphens and underscores are allowed.'
-    if (names.has(m.name.toLowerCase())) return 'Use a different name for each person.'
-    if (!m.role.trim() || m.role.length > 100 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(m.role))
-      return 'Give each person a single-line role of up to 100 characters.'
-    if (!providerChoices(catalog.installed).includes(m.provider) || !catalog.installed.includes(m.provider))
-      return 'Select an installed provider.'
+    if (!catalog.installed.includes(m.provider)) return providerProblem
     if (!folders.some((t) => t.id === m.tree)) return 'A folder is unavailable. Review the team again.'
-    if (seats.has(m.seat) || chooseSeat(ctx.occupied, catalog.rows, m.seat) !== m.seat)
-      return 'A desk filled up. Return to the brief and suggest a new team.'
-    names.add(m.name.toLowerCase())
-    seats.add(m.seat)
+    if (chooseSeat(ctx.occupied, catalog.rows, m.seat) !== m.seat) return seatProblem
   }
 }
 
@@ -175,13 +179,13 @@ export function reviewTeam(data, locations, warnings = []) {
 const briefForm = () => `<form autocomplete="off" class="tp-goal">
     <div class="tp-heading">${icon('sprout', 21)} <span>Start with a shared goal</span></div>
     <label>What should the team accomplish?
-      <textarea name="goal" rows="4" maxlength="3000" required spellcheck="false" placeholder="Find why bookings overlap, fix the issue and add a regression test."></textarea>
+      <textarea name="goal" rows="4" maxlength="${teamLimits.brief}" required spellcheck="false" placeholder="Find why bookings overlap, fix the issue and add a regression test."></textarea>
     </label>
     <details><summary>Shared context · optional</summary>
-      <label>Constraints, references or handoff notes<textarea name="context" maxlength="3000" rows="3" spellcheck="false"></textarea></label>
+      <label>Constraints, references or handoff notes<textarea name="context" maxlength="${teamLimits.brief}" rows="3" spellcheck="false"></textarea></label>
     </details>
     <label>Team size<select name="size"><option value="auto">Recommend a size</option>
-      ${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i ? i + 1 + ' people' : '1 person'}</option>`).join('')}
+      ${Array.from({ length: teamLimits.members }, (_, i) => `<option value="${i + 1}">${i ? i + 1 + ' people' : '1 person'}</option>`).join('')}
     </select></label>
     <small>Suggestions use the goal and local project activity. Choose workers and limits next. Nothing starts until you approve.</small>
     <small role="status"></small>
@@ -201,14 +205,14 @@ function rosterForm(draft, ctx, catalog) {
         ({ name, role, seat, provider, tree }, i) => `<details class="tp-person">
       <summary><span class="tp-seat">${seat}</span><span><strong>${esc(name)}</strong><small></small></span>${folders.length > 1 ? '<span class="tp-tree"></span>' : ''}${icon('chevron-down')}</summary>
       <fieldset><legend>${rank(i, n)} · Desk ${seat}</legend>
-        <label>Name<input name="nickname" value="${esc(name)}" maxlength="32" required></label>
+        <label>Name<input name="nickname" value="${esc(name)}" maxlength="${conversationLimits.name}" required></label>
         <label>Provider<select name="provider">${providerChoices(catalog.installed)
           .map(
             (p) =>
               `<option value="${p}" ${p === provider ? 'selected' : ''} ${catalog.installed.includes(p) ? '' : 'disabled'}>${providerName(p)}</option>`,
           )
           .join('')}</select></label>
-        <label>Role<textarea name="role" rows="2" maxlength="100" required>${esc(role)}</textarea></label>
+        <label>Role<textarea name="role" rows="2" maxlength="${teamLimits.role}" required>${esc(role)}</textarea></label>
         <label>Folder<select name="tree">${folders
           .map(
             (t) =>
@@ -219,8 +223,8 @@ function rosterForm(draft, ctx, catalog) {
       )
       .join('')}
     <div class="tp-budget">
-      <label>Minutes<input name="minutes" type="number" step="1" min="1" max="480" value="${minutes}" required></label>
-      <label>Total turns<input name="turns" type="number" step="1" min="${minimumTurns(n)}" max="100" value="${turns}" required></label>
+      <label>Minutes<input name="minutes" type="number" step="1" min="1" max="${teamLimits.minutes}" value="${minutes}" required></label>
+      <label>Total turns<input name="turns" type="number" step="1" min="${minimumTurns(n)}" max="${teamLimits.turns}" value="${turns}" required></label>
     </div>
     <small>${n > 1 ? `At least ${minimumTurns(n)} turns for the lead, helpers and final summary. ` : ''}The clock keeps running while paused. These limits do not cap spending.</small>
     <small role="status"></small><div class="tp-controls"><button type="button" class="secondary" data-back>Back</button>
@@ -251,10 +255,9 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch }) {
       context: context.value.trim(),
       size: size.value === 'auto' ? 'auto' : Number(size.value),
     }
-    if (!request.goal || unsafe.test(request.goal + request.context)) {
-      note.textContent = request.goal
-        ? 'Remove hidden control characters from the brief.'
-        : 'Enter a shared goal.'
+    const issue = briefProblem(request.goal, request.context)
+    if (issue) {
+      note.textContent = request.goal ? briefMessages[issue] : 'Enter a shared goal.'
       goal.focus()
       return
     }

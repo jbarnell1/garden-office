@@ -1,7 +1,7 @@
 import { mkdir, lstat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, posix, win32 } from 'node:path'
-import { nativeCli } from './reader.mjs'
+import { nativeCli } from '../lib/native-cli.mjs'
 
 // Finder doesn't read a developer's shell profile. Use known installation
 // directories only, with no shell startup, PATH scan or command invocation.

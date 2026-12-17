@@ -1,0 +1,11 @@
+{
+  "name": "garden-office-quality",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --project tsconfig.json && node --test boundaries.spec.mjs && node boundaries.mjs && node performance.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

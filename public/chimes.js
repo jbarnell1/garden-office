@@ -1,3 +1,5 @@
+import { projectWorker } from './contracts-presence.js'
+
 export function quietHours({ quietStart, quietEnd }, date = new Date()) {
   const time = String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0')
   return Boolean(
@@ -15,7 +17,7 @@ export function chimeFor(before, after, options, date = new Date()) {
   const prior = new Map(before.map((p) => [p.id, p]))
   let stopped = false
   for (const p of after) {
-    if (p.resident) continue
+    if (!projectWorker(p)) continue
     const previous = prior.get(p.id)
     if (!previous || previous.type === p.type || p.at < previous.at || date.getTime() - p.at > 15000) continue
     if (requests && p.type === 'waiting') return 'request'

@@ -2,12 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { readFile, readdir, mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay, setImmediate as tick } from 'node:timers/promises'
 import { digest } from '../observer/events.mjs'
 import { conversations } from '../lib/conversations.mjs'
+import { bookingOutcome } from '../scripts/quality/outcome.mjs'
 import { teams } from '../lib/team.mjs'
 
 const roster = [
@@ -721,4 +722,66 @@ test('a writer checkout that changes after preview or before delegation cannot r
   assert.equal(f.hosts.size, 1)
   assert.equal((await f.status()).evidence.incomplete, true)
   await f.stopped()
+})
+
+test('outcome evaluation distinguishes returned prose from correct, reviewed work in the intended folder', async (t) => {
+  // Use fixed, test-owned implementations. A file selects a known rule.
+  // The production coordinator routes every message, including the review.
+  for (const scenario of ['correct', 'false claim', 'missing review', 'duplicate work', 'wrong checkout']) {
+    await t.test(scenario, async (t) => {
+      const f = await fixture(t, { size: 4, turns: 9, providers: ['claude', 'codex', 'copilot', 'claude'] })
+      await f.launch()
+      const assignments = []
+      const lead = await f.task(0)
+      lead.reply('I will delegate.', [
+        { to: 1, text: 'Implement booking rules' },
+        {
+          to: 2,
+          text: scenario === 'duplicate work' ? 'Implement booking rules' : 'Check adjacent examples',
+        },
+      ])
+      const [writer, helper] = await Promise.all([f.task(1), f.task(2)])
+      assignments.push(writer.inbox[0].text, helper.inbox[0].text)
+      const folder = f.sources[scenario === 'wrong checkout' ? 2 : 1].path
+      await writeFile(join(folder, 'rule.txt'), scenario === 'false claim' ? 'inclusive' : 'strict')
+      writer.reply('All 441 pairs pass.')
+      helper.reply('Checked the boundary.')
+      let final = await f.task(0, 2)
+      assert.equal(final.inbox.length, 2)
+      if (scenario !== 'missing review') {
+        final.reply('Please review.', [{ to: 3, text: 'Review the implementation independently' }])
+        const reviewer = await f.task(3)
+        reviewer.reply('Looks correct.')
+        final = await f.task(0, 3)
+      }
+      final.reply('The assignment is complete.')
+      const team = await until(async () => {
+        const state = await f.status()
+        return state.evidence.leadReplied && state
+      }, 'lead response')
+      const touched = []
+      for (const [index, source] of f.sources.entries())
+        if ((await readdir(source.path)).length) touched.push(index)
+      const rule = await readFile(join(folder, 'rule.txt'), 'utf8')
+      const observed = (a, b) =>
+        rule === 'strict' ? a.start < b.end && b.start < a.end : a.start <= b.end && b.start <= a.end
+      const outcome = bookingOutcome({
+        team,
+        assignments,
+        touched,
+        observed,
+        expectedFolder: 1,
+        expectedTurns: 6,
+      })
+      t.diagnostic(JSON.stringify(outcome))
+      assert.equal(outcome.pairs, 441)
+      assert.equal(outcome.turns, scenario === 'missing review' ? 4 : 6)
+      assert.equal(outcome.failures > 0, scenario === 'false claim')
+      assert.equal(outcome.reviewed, scenario !== 'missing review')
+      assert.equal(outcome.duplicates, scenario === 'duplicate work' ? 1 : 0)
+      assert.equal(outcome.scope, scenario !== 'wrong checkout')
+      assert.equal(outcome.passed, scenario === 'correct')
+      await f.stopped()
+    })
+  }
 })

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { setImmediate } from 'node:timers/promises'
 import { digest, isOpaque } from '../observer/events.mjs'
 import { resident } from '../lib/resident.mjs'
+import { residentStore } from '../lib/resident-store.mjs'
 import { releaseWatch } from '../lib/release-watch.mjs'
 
 const config = { source: 'claude', interval: 1, budget: 8, quiet: true, keep: 5 }
@@ -496,4 +497,108 @@ test('malformed or redirected settings never authorize a check or overwrite an u
   assert.equal((await desk.tick()).status, 'unavailable')
   await assert.rejects(access(join(elsewhere, f.project)), { code: 'ENOENT' })
   assert.equal(f.reads.length, 0)
+})
+
+test('restart preserves corrupted or foreign evidence without restoring authority', async (t) => {
+  const { desk, file, reads, open } = await fixture(t)
+  const { watch } = await start(desk)
+  const original = await readFile(file, 'utf8')
+  const data = JSON.parse(original)
+  for (const damaged of [
+    original.slice(0, -1),
+    '',
+    'null',
+    JSON.stringify({ ...data, project: digest('different') }),
+    JSON.stringify({ ...data, used: -1 }),
+    JSON.stringify({ ...data, watch: { ...data.watch, items: [{ ...release(1), unread: true }] } }),
+    JSON.stringify({ ...data, watch: { ...data.watch, pending: digest('pending') } }),
+    JSON.stringify({ ...data, watch: { ...data.watch, extra: 'unknown' } }),
+  ]) {
+    await writeFile(file, damaged)
+    const reopened = await open()
+    assert.deepEqual(await reopened.tick(), { status: 'unavailable', watch: null })
+    assert.equal((await start(reopened)).status, 'unavailable')
+    await reopened.close()
+    assert.equal(await readFile(file, 'utf8'), damaged)
+  }
+  assert.equal(reads.length, 0)
+  await writeFile(file, original)
+  assert.deepEqual(await status(await open()), watch)
+})
+
+test('a competing store lock prevents the debit and never launches a read until a fresh retry', async (t) => {
+  const { desk, file, reads, open } = await fixture(t)
+  const { watch } = await start(desk)
+  const lock = join(file, '..', '.garden-office.lock')
+  const original = await readFile(file, 'utf8')
+  await writeFile(lock, 'other writer', { flag: 'wx' })
+  const other = await open()
+  for (const request of [desk.tick(), act(other, watch, 'run')]) {
+    assert.deepEqual(await request, { status: 'busy', watch: null })
+  }
+  assert.equal(reads.length, 0)
+  assert.equal(await readFile(lock, 'utf8'), 'other writer')
+  assert.equal(await readFile(file, 'utf8'), original)
+  await rm(lock)
+  await Promise.all([desk.tick(), other.tick()])
+  assert.equal((await settle(other)).used, 1)
+  assert.equal(reads.length, 1)
+})
+
+test('a failed transaction never overwrites newer bytes and cannot keep a writer after return', async (t) => {
+  const { desk, project, file, reads } = await fixture(t)
+  const { watch } = await start(desk)
+  const store = residentStore(project)
+  let latest
+  await assert.rejects(
+    store.transaction(async (data, save) => {
+      const remote = structuredClone(data)
+      remote.watch.paused = true
+      remote.watch.version = digest('newer')
+      latest = JSON.stringify(remote)
+      await writeFile(file, latest)
+      await save(data)
+    }),
+    /Settings changed/,
+  )
+  assert.equal(await readFile(file, 'utf8'), latest)
+  assert.equal((await act(desk, watch, 'run')).status, 'changed')
+  const detached = await store.transaction(async (data, save) => () => save(data))
+  await assert.rejects(detached(), RangeError)
+  await assert.rejects(
+    store.transaction((data, save) => save({ ...data, project: digest('wrong') })),
+    RangeError,
+  )
+  assert.equal((await desk.tick()).watch.state, 'paused')
+  assert.equal(reads.length, 0)
+  assert.equal(await readFile(file, 'utf8'), latest)
+})
+
+test('a write failure after dispatch preserves the reservation across restart without replaying the read', async (t) => {
+  const f = await fixture(t)
+  const { desk, reads, file } = f
+  let finish
+  f.result = () =>
+    new Promise((resolve) => {
+      finish = resolve
+    })
+  await start(desk)
+  await desk.tick()
+  const lock = join(file, '..', '.garden-office.lock')
+  await writeFile(lock, 'held', { flag: 'wx' })
+  finish(release(1))
+  // Drain the completion queued by the read while writes remain blocked.
+  await setImmediate()
+  const after = await status(desk)
+  assert.equal(after.used, 1)
+  assert.equal(after.state, 'checking')
+  assert.deepEqual(after.items, [])
+  await desk.close()
+  await rm(lock)
+  const next = await f.open()
+  const restored = (await next.tick()).watch
+  assert.deepEqual(restored, after)
+  f.at += 6 * 60000
+  assert.equal((await next.tick()).watch.failed, true)
+  assert.equal(reads.length, 1)
 })

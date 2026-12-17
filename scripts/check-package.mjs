@@ -16,7 +16,7 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
-import { nativeCli } from '../desktop/reader.mjs'
+import { nativeCli } from '../lib/native-cli.mjs'
 import { inspectPackage } from './desktop-integrity.mjs'
 import { manifest, verifyDesktop } from './desktop-payload.mjs'
 import { isolatedProfile } from './desktop-profile.mjs'

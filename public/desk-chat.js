@@ -1,3 +1,4 @@
+import { applyPresence } from './contracts-presence.js'
 import { mountBranch } from './branch-request.js'
 import { mountDelivery } from './delivery.js'
 import { reviewDesk } from './change-review.js'
@@ -5,6 +6,7 @@ import { teamPlanner } from './team-planner.js'
 import { conversationName } from './roster.js'
 import { request } from './api.js'
 import { conversationPanel } from './conversation.js'
+import { messageLimit, messageOk } from './conversation-drafts.js'
 import {
   conversationChooser,
   providerName,
@@ -51,42 +53,7 @@ export async function conversationRequest(
   return result
 }
 
-export function applyPresence(history, rows, trees) {
-  const events = [...history]
-  for (const r of rows) {
-    const tree = trees.find((t) => !t.missing && (r.tree === null ? t.current : t.id === r.tree))
-    if (!tree && (r.tree !== null || trees.length)) continue
-    const prior = history.findLast((e) => !e.agent && e.session === r.session)
-    if (r.state === 'closed' && !prior) continue
-    const type = {
-      starting: 'start',
-      working: 'working',
-      error: 'error',
-      idle: 'idle',
-      waiting: 'waiting',
-      closed: 'end',
-    }[r.state]
-    if (!type) continue
-    if (prior && r.state === 'working' && prior.at > r.at && !['waiting', 'end', 'idle'].includes(prior.type))
-      continue
-    events.push({
-      id: r.id,
-      session: r.session,
-      at: Math.max(r.at, prior?.at ?? 0),
-      host: r.provider,
-      type,
-      ...(r.model && { model: r.model }),
-      ...(r.attention && { request: r.attention === 'approval' ? 'permission' : 'question' }),
-      ...(tree && {
-        worktree: tree.id,
-        worktreeLabel: tree.label,
-        linked: !tree.current,
-        ...(tree.ticket && { ticket: tree.ticket }),
-      }),
-    })
-  }
-  return events.sort((a, b) => a.at - b.at)
-}
+export { applyPresence } from './contracts-presence.js'
 function base64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -231,7 +198,7 @@ export function deskChat({
           ? `<label>Recipient<select>${targets.map((r, i) => `<option value="${i}">${esc(ctx().name(r))}${r.topic ? ' · ' + esc(r.topic) : ''} · Desk ${r.seat} · ${providerName(r.provider)} · ${esc(ctx().folderLabel(r.tree))}</option>`).join('')}</select></label>`
           : ''
       }
-      <label>Review message<textarea maxlength="16000" rows="7"></textarea></label>
+      <label>Review message<textarea maxlength="${messageLimit}" rows="7"></textarea></label>
       <small>Review for private details. A new conversation opens with an unsent draft.</small>
       <small role="status"></small>
       ${targets.length ? '<button class="primary" data-forward>Send to desk</button>' : ''}
@@ -245,8 +212,8 @@ export function deskChat({
       note = form.querySelector('[role=status]')
     line.value = contents
     function valid() {
-      if (line.value.trim() && line.value.length <= 16000) return true
-      note.textContent = 'Use 1 to 16,000 characters.'
+      if (messageOk(line.value)) return true
+      note.textContent = 'Use 1 to ' + messageLimit.toLocaleString('en-US') + ' characters.'
       return false
     }
     fresh.onclick = () => {
@@ -346,6 +313,34 @@ export function deskChat({
     controller?.abort()
     if (enabled && !resting) timer = setTimeout(() => watch(true), 0)
   }
+  function acceptStatus(response, id) {
+    const old = rows
+    revision = response.revision
+    rows = response.rows
+    // A desk can end in another tab during a visit to the example.
+    for (const id of away) {
+      const row = lookup(id)
+      if (!row || row.state === 'closed') panel.clear(id)
+    }
+    away.clear()
+    for (const r of old) {
+      const now = lookup(r.id)
+      if (!now || now.state === 'closed') panel.clear(r.id)
+      if (r.state !== 'closed' && now?.state === 'closed' && now.reason) ended = r.name + ' · ' + now.reason
+    }
+    if (id && id === selected) {
+      detail = response.view
+      if (detail) display(detail)
+      else hide()
+    }
+    const needsUpdate = paused || JSON.stringify(old) !== JSON.stringify(rows)
+    paused = false
+    activityTick?.(rows)
+    if (needsUpdate) {
+      chooser.update(rows)
+      changed()
+    }
+  }
   async function watch(immediate) {
     if (!enabled || resting) return
     const job = new AbortController()
@@ -358,32 +353,7 @@ export function deskChat({
         job.signal,
       )
       if (job.signal.aborted || !enabled) return
-      const old = rows
-      revision = response.revision
-      rows = response.rows
-      // A desk can end in another tab during a visit to the example.
-      for (const id of away) {
-        const row = lookup(id)
-        if (!row || row.state === 'closed') panel.clear(id)
-      }
-      away.clear()
-      for (const r of old) {
-        const now = lookup(r.id)
-        if (!now || now.state === 'closed') panel.clear(r.id)
-        if (r.state !== 'closed' && now?.state === 'closed' && now.reason) ended = r.name + ' · ' + now.reason
-      }
-      if (id && id === selected) {
-        detail = response.view
-        if (detail) display(detail)
-        else hide()
-      }
-      const needsUpdate = paused || JSON.stringify(old) !== JSON.stringify(rows)
-      paused = false
-      activityTick?.(rows)
-      if (needsUpdate) {
-        chooser.update(rows)
-        changed()
-      }
+      acceptStatus(response, id)
       if (!rows.some((r) => r.state !== 'closed')) delay = 3200
     } catch {
       if (job.signal.aborted) return
@@ -436,11 +406,21 @@ export function deskChat({
     waiting: () => (!paused && enabled ? waitingConversations(rows) : []),
     replies: () => (!paused && enabled ? rows.filter((row) => sameReply(row, row)) : []),
     async visitMoment(row, stillHere) {
-      const latest = (await call({ action: 'status' })).rows
+      const before = revision
+      const response = await call({ action: 'status' })
+      if (!stillHere() || !enabled || resting || paused) return false
+      // Reopening standup immediately must see any replacement we just
+      // verified. Retire the pending poll so it cannot restore stale rows.
+      if (!selected && before === revision && response.revision !== revision) {
+        refresh()
+        acceptStatus(response)
+      }
+      const latest = response.rows
       const decision = row.state === 'waiting'
       const matches = decision ? sameDecision : sameReply
       if (
         !stillHere() ||
+        !matches(row, lookup(row.id)) ||
         !matches(
           row,
           latest.find((r) => r.id === row.id),
@@ -485,7 +465,7 @@ export function deskChat({
     mark(people) {
       for (const p of people) {
         const row = person(p.id)
-        if (!row) continue
+        if (!row || p.presence?.kind !== 'conversation' || p.presence.visit !== row.id) continue
         if (!p.worker?.startsWith('chat:')) p.name = row.name
         p.invited = true
         p.invitedDesk = row.seat

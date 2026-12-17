@@ -1,45 +1,20 @@
+import { decisionLabel, sameDecision } from './contracts-turn.js'
 import { hosts, names } from './core.js'
 import { esc, icon } from './studio-ui.js'
+import {
+  conversationLimits,
+  conversationProblem,
+  modelInputLength,
+  providers,
+  validSeat,
+} from './contracts-conversation.js'
 
 export const providerName = (id) => (Object.hasOwn(hosts, id) ? hosts[id] : 'Agent')
 const copilotPreview = 'GitHub Copilot CLI · ACP preview'
 export const providerChoices = (installed) =>
-  installed.includes('copilot') ? ['claude', 'codex', 'copilot'] : ['claude', 'codex']
+  providers.filter((id) => id !== 'copilot' || installed.includes(id))
 
-export function decisionLabel(row) {
-  if (row.missing || row.state !== 'waiting') return
-  if (row.attention === 'approval') return 'Permission request'
-  if (row.attention === 'question') return 'Question'
-}
-
-// A public rotation marker distinguishes even two same-millisecond
-// requests in one turn. It cannot answer the provider's native request.
-export function sameDecision(row, current) {
-  return (
-    !!decisionLabel(row) &&
-    !!current &&
-    row.id === current.id &&
-    row.session === current.session &&
-    row.turn === current.turn &&
-    row.at === current.at &&
-    !!row.attentionId &&
-    row.attentionId === current.attentionId &&
-    decisionLabel(row) === decisionLabel(current)
-  )
-}
-
-export function sameReply(row, current) {
-  return (
-    !!row?.turn &&
-    !!row.session &&
-    row.id === current?.id &&
-    current?.hasReply === true &&
-    !current.missing &&
-    current.state === 'idle' &&
-    row.session === current.session &&
-    row.turn === current.turn
-  )
-}
+export { decisionLabel, sameDecision, sameReply } from './contracts-turn.js'
 
 // Only the provider's live, actionable requests belong here. Use desk IDs,
 // never names or the appearance of an observed worker.
@@ -51,8 +26,8 @@ export function waitingConversations(rows, current) {
 
 export function chooseSeat(occupied, rows, preferred) {
   const free = (n) => !occupied.has(n) && !rows.some((row) => row.state !== 'closed' && row.seat === n)
-  if (Number.isInteger(preferred) && preferred >= 1 && preferred <= 50 && free(preferred)) return preferred
-  for (let n = 1; n <= 50; n++) if (free(n)) return n
+  if (validSeat(preferred) && free(preferred)) return preferred
+  for (let n = 1; n <= conversationLimits.seats; n++) if (free(n)) return n
 }
 
 export function nextName(occupied, seat) {
@@ -78,7 +53,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       const catalog = await call({ action: 'catalog' })
       if (!active()) return
       const seat = chooseSeat(ctx.occupied, catalog.rows, requested ?? card?.seat)
-      if (!seat || catalog.rows.length >= 24) {
+      if (!seat || catalog.rows.length >= conversationLimits.active) {
         holder.textContent = 'All places are in use. End a conversation before starting another.'
         return
       }
@@ -107,10 +82,10 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       <div class="chat-hosts" role="group" aria-label="Provider">${choices.map((id) => `<label data-provider="${id}"><input type="radio" name="provider" value="${id}" ${id === provider ? 'checked' : ''} ${card && card.provider !== id ? 'disabled' : ''}>${id === 'copilot' ? copilotPreview : providerName(id)}</label>`).join('')}</div>
       <label>Folder<select name="tree" ${card ? 'disabled' : ''}>${opts.map((t) => `<option value="${esc(t.id ?? '')}" ${t.id === tree ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></label>
       ${card && ctx.name(card) !== card.name ? `<small>Saved character · ${esc(ctx.name(card))}. Restore the default look to use this desk name.</small>` : ''}
-      <label>Desk name<input name="nickname" value="${esc(initialName)}" maxlength="32" required spellcheck="false"></label>
-      <label>Model<input name="model" placeholder="Provider default" value="${esc(formData?.model ?? card?.model ?? '')}" maxlength="80" spellcheck="false"></label>
+      <label>Desk name<input name="nickname" value="${esc(initialName)}" maxlength="${conversationLimits.name}" required spellcheck="false"></label>
+      <label>Model<input name="model" placeholder="Provider default" value="${esc(formData?.model ?? card?.model ?? '')}" maxlength="${modelInputLength}" spellcheck="false"></label>
       <details${card?.topic || formData?.topic ? ' open' : ''}><summary>Task label · optional</summary>
-      <label>Find this task later<input name="topic" placeholder="e.g. Calendar overlap" value="${esc(formData?.topic ?? card?.topic ?? '')}" maxlength="72"></label>
+      <label>Find this task later<input name="topic" placeholder="e.g. Calendar overlap" value="${esc(formData?.topic ?? card?.topic ?? '')}" maxlength="${conversationLimits.topic}"></label>
       <small>Only for your office. Use a label without sensitive details.</small></details>
       <label class="chat-save"><input type="checkbox" name="remember" ${(formData?.remember ?? !!card) ? 'checked' : ''}>Keep a local link in Recent</label>
       <small>${card ? 'Resume this thread with its provider history. Close it elsewhere first.' : 'A fresh thread in this folder. Other conversations keep running.'} A saved link includes the thread ID, name, label, model and checkout identity. The provider keeps its own history.</small>
@@ -165,6 +140,18 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
           model: controls.model.value.trim(),
           remember: controls.remember.checked,
           ...(card && { resume: card.id }),
+        }
+        const issue = conversationProblem(data)
+        if (issue) {
+          const field = controls[issue === 'name' ? 'nickname' : issue]
+          if (issue === 'topic') form.querySelector('details').open = true
+          note.textContent = {
+            name: 'Start with a letter or number. Spaces, periods, hyphens and underscores are allowed.',
+            topic: 'Use a task label without hidden control characters.',
+            model: 'Enter a supported model ID or leave it blank for the provider default.',
+          }[issue] ?? 'Review the provider and desk before connecting.'
+          field?.focus?.()
+          return
         }
         submit.disabled = true
         note.textContent = 'Verifying the selected folder…'

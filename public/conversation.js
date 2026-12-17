@@ -387,7 +387,7 @@ export function conversationPanel({
       for (const choice of buttons.children)
         choice.setAttribute('aria-pressed', String(choice.textContent === field.value))
       form.querySelector('small').textContent =
-        field.value.length > messageLimit ? 'Limit 16,000 characters' : ''
+        field.value.length > messageLimit ? 'Limit ' + messageLimit.toLocaleString('en-US') + ' characters' : ''
       form.querySelector('[type=submit]').disabled = !!record.pending || !messageOk(field.value)
     }
     form.onsubmit = (event) => {

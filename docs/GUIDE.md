@@ -2,6 +2,8 @@
 
 [Back to Garden Office](../README.md) · [Interactive demo](https://jbarnell1.github.io/garden-office/)
 
+See [How Garden Office works](ARCHITECTURE.md) for the relationship between a character, a conversation, a provider turn and a resident assignment. It includes the recovery rules and offline evaluation commands.
+
 ## Take a tour
 
 In the [interactive demo](https://jbarnell1.github.io/garden-office/), select **Canopy · Demo** or **Demos** beside the logo. Try [First visit](https://jbarnell1.github.io/garden-office/#firstday) for four hands-on steps. Use the amber cue to visit Finn. Open **Changes → GitHub → Try example** to compare a pull request and a pending approval. **Skip** leaves you at the current desk.

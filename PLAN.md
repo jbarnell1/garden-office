@@ -4,7 +4,7 @@
 
 This is the source of truth for product direction and build order. The [user guide](docs/GUIDE.md) describes shipping behavior. The [design notebook](PLAN-AHEAD.md) preserves earlier ideas. When priorities conflict, follow this plan.
 
-**Build sequence** [Conversation](#1-talk-to-one-agent) → [Continuity](#2-keep-your-people-and-conversations) → [Delegation](#3-let-a-lead-run-a-team) → [Delivery](#4-finish-work-inside-the-conversation) → [Office](#5-complete-the-office-experience) → [Always-on agents](#6-always-on-agents)
+**Build sequence** [Conversation](#1-talk-to-one-agent) → [Continuity](#2-keep-your-people-and-conversations) → [Delegation](#3-let-a-lead-run-a-team) → [Delivery](#4-finish-work-inside-the-conversation) → [Office](#5-complete-the-office-experience) → [Engineering foundation](#55-engineering-foundation) → [Always-on agents](#6-always-on-agents)
 
 ## The experience
 
@@ -41,6 +41,8 @@ Both first attempts checked the screen before the new reply had arrived. The cor
 
 **Milestone 5 is in progress.** Try a fictional conversation in the empty office or Example. Layout offers three room templates and a private picture frame for a local visit. Keyboard navigation supports starting a conversation and opening the searchable list. **Review reply** goes from standup to the exact reviewed exchange. A deliberate copy includes the revision and comparison, with no automatic forwarding. Standup offers **Read reply** for the latest completed response and rechecks the turn before opening it. The conversation list and manual standup now highlight a waiting decision and check its identity before opening the desk. A withdrawn request cannot redirect a visitor to its replacement. In the public demo, type **review** after the example decision to try a scripted Copilot review. The existing daily standup now has opt-in weekday scheduling and a 30-minute window to avoid interrupting a busy desk. The original exact-minute behavior remains the default. No provider runs are scheduled. A simulated test ran 315 turns across three desks with 56 project switches. It checked that transcript limits and desk identities held. A separate test delayed an interruption across a switch so a partial reply could never be offered in standup. [Pocket view](docs/GUIDE.md#pocket-view) now pairs one phone explicitly and shares only activity counts. Two isolated Edge contexts established a real direct connection, verified consent, followed simulated desk transitions and disconnected on stop and Example. Physical phone testing and a full-day live stability run remain open.
 
+**Milestone 5.5 implementation.** [Architecture and quality checks](docs/ARCHITECTURE.md) map the foundation to its tests. The server and renderer share checked contracts. Presence, turn matching, native discovery, review verification, resident storage, camera, landscape and standup responsibilities have dedicated modules. The five scripted outcome trials use the real coordinator and simulated providers. One passes the grader and four identify distinct planted failures. Live account evidence and real device coverage remain separate.
+
 **Milestone 6 has a local pilot.** [Iris](docs/GUIDE.md#catch-up-with-iris) can watch one tool’s latest public GitHub release with an explicit daily budget and retention limit. Three live public reads confirmed tag and date compatibility. Simulations covered missed checks, budget limits, failures, restarts, pause, revision, stale data and retirement. A browser walkthrough tested the standup, source, draft and reply with a simulated provider. The [fictional demo](https://jbarnell1.github.io/garden-office/#iris) illustrates how a recommendation might feel. Local follow-ups go to a separately approved conversation. Research synthesis, continuous conversations with a resident, remote execution and full-day evaluation remain open.
 
 ## What belongs where
@@ -59,7 +61,7 @@ The office stays calm. Use the character, a small cue and a focused side window 
 
 ## Build order
 
-The current milestone is **5**. Verify the return journey on desktop and phone, including pairing and longevity. Keep testing delivery against real provider versions as they change. Keep each milestone playable in the office. A screenshot alone cannot pass a workflow test.
+The current milestone is **6**. Continue Milestone 5’s physical phone and full-day checks alongside resident work. Keep testing delivery against real provider versions as they change. Keep each milestone playable in the office. A screenshot alone cannot pass a workflow test.
 
 ### 1. Talk to one agent
 
@@ -106,6 +108,24 @@ The current milestone is **5**. Verify the return journey on desktop and phone, 
 
 **Pass when** a new person can learn the office with no credentials, start a real project deliberately, work through a full day, and return the next morning to the right people and decisions. Verify desktop, narrow screen, keyboard, reduced motion and long-running stability.
 
+### 5.5. Engineering foundation
+
+Keep the office playable through each change. Retain one local application with a static, fictional demo. Providers own execution, permission checks and native history.
+
+| Priority | Deliverable | Acceptance evidence |
+| --- | --- | --- |
+| P0 | Document the architecture and ownership of decisions. | Trace a conversation, a team, a resident and recovery through the actual modules. |
+| P0 | Share contracts and limits across clients and server. | The same valid and invalid fixtures exercise both sides. The server still checks untrusted requests independently. |
+| P0 | Separate identity, conversation, run and visible presence. | Changing a name, desk or floor cannot reroute a message. A resident occupies space without claiming a checkout, budget or permission. |
+| P0 | Extract focused controllers from the studio. | Office presentation follows events without blocking real work. Test stale updates, reduced motion and navigation. |
+| P0 | Separate conversation lifecycle from review and delivery. | Recheck project, turn and revision before dispatch. Test stale patches and interrupted operations. |
+| P1 | Define typed event contracts and enforce module boundaries. | Check selected modules statically and reject forbidden dependency directions in CI. |
+| P1 | Isolate persistence and test recovery. | Restart, corrupted state, concurrent writers and changed folders cannot restore invalid authority or repeat work. Evaluate SQLite against the current local files. |
+| P1 | Set provider compatibility and performance budgets. | Replay provider fixtures, exercise limits and measure representative workloads. Keep live evidence distinct. |
+| P1 | Build repeatable agent evaluations. | Score outcomes against independent evidence, including failure, incomplete review, duplicate work and resource use. |
+
+**Pass when** each row has reproducible evidence, provider and desktop workflows still work with isolated fixtures, and the built demo passes keyboard, phone and reduced-motion walkthroughs. Record remaining real-world verification separately.
+
 ### 6. Always-on agents
 
 **Target experience.** Give an agent a continuing assignment and a familiar desk that survives individual sessions, scheduled runs and restarts. You can start a conversation with that person between runs or while they are working. No standing assignment is created by adding a character.
@@ -116,6 +136,8 @@ For example, Iris watches Anthropic's research and release announcements. Click 
 - **Show the real state.** Distinguish checking, waiting for the next run, paused, blocked, offline and overdue. Show the last successful check separately from the most recent attempt. “Nothing changed” and “I could not check” must look different.
 - **Keep a short activity record.** Store approved findings with dates, sources, coverage and follow-ups. Collapse duplicate announcements. Use a small desk cue for a meaningful change and offer one item at a time in standup. Open the full record on request. Keep source material separate from instructions.
 - **Separate identity from execution.** Design the earlier milestones so one person can have many conversations and runs. A local worker depends on its machine being awake. For coverage while the laptop is closed, support an explicitly connected, trusted remote worker with a health signal. Prevent duplicate runs after reconnect. A conversation can never silently expand the standing assignment.
+
+**Local implementation order.** Keep existing watches on tag and date only. Offer an explicit choice to match a few known subjects in public release notes locally. Retain only bounded topic identifiers, never the note text. Use those signals to suggest a check for the selected project. Label suggestions clearly and keep the source visible. Let the user select a live, remembered or new provider conversation for a reviewed question, or move the finding into an editable team proposal. Opening either draft grants no authority to send, delegate or change a file. A connected remote worker requires its own trust, revocation and recovery design before deployment.
 
 **Pass when** Iris checks a controlled set of announcements twice, reports one new item once, answers a follow-up with a source and remembers the finding after restart. Simulate a missed run, a failed source and a budget limit. The desk shows each accurately, pause stops future checks, and no code change or external post occurs without separate authority.
 
