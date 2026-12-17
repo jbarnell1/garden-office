@@ -1,3 +1,4 @@
+import { findingPanel } from './finding-panel.js'
 import { discussionSheet } from './resident-discussion.js'
 import { residentPresence } from './contracts-presence.js'
 import { request } from './api.js'
@@ -13,6 +14,7 @@ export function releaseOffice({
   visit,
   discuss,
   conversations,
+  signals = () => new Set(),
   plan,
   transport = request,
 }) {
@@ -30,7 +32,7 @@ export function releaseOffice({
   }
   const announcement = () => (watch?.config.quietDesk ? undefined : watch?.items.find((i) => i.unread))
   let pending = 0
-  async function prepare(item, proposal, origin) {
+  async function prepare(item, action, origin, previous) {
     const job = ++pending
     const here = () =>
       pending === job &&
@@ -47,7 +49,9 @@ export function releaseOffice({
       // An unavailable project cannot vouch for this finding.
     }
     if (!here()) return
-    const draft = releaseDraft(watch, item) && releaseDraft(latest, item)
+    const compare = action === 'fit' || previous
+    const draft =
+      releaseDraft(watch, item) && releaseDraft(latest, item, compare ? signals(item.source) : undefined)
     if (!draft) {
       refresh()
       return sheet(
@@ -55,7 +59,15 @@ export function releaseOffice({
         '<p>Could not verify this finding. Visit Iris for the latest release.</p>',
       )
     }
-    if (proposal) return plan(draft.proposal)
+    if (action === 'fit' || (previous && JSON.stringify(previous) !== JSON.stringify(draft.study))) {
+      return findingPanel({
+        modal,
+        sheet,
+        study: draft.study,
+        next: (choice, root) => prepare(item, choice, root, draft.study),
+      })
+    }
+    if (action === 'plan') return plan(draft.proposal)
     discuss(draft.text, draft.topic, latest.discussion)
   }
   function updated(next) {
@@ -72,8 +84,9 @@ export function releaseOffice({
     visit() {
       if (watch && available()) visit(watch.id)
     },
-    ask: (item) => prepare(item, false, modal.querySelector('#resident-desk')),
-    plan: (item) => prepare(item, true, modal.querySelector('#resident-desk')),
+    ask: (item) => prepare(item, 'ask', modal.querySelector('#resident-desk')),
+    plan: (item) => prepare(item, 'plan', modal.querySelector('#resident-desk')),
+    fit: (item) => prepare(item, 'fit', modal.querySelector('#resident-desk')),
   })
   return {
     // An activity request started before a local change must not roll back
@@ -101,13 +114,18 @@ export function releaseOffice({
     brief(id, panel) {
       if (available() && id === watch?.id) {
         const snapshot = watch
-        const handoff = (item, proposal) =>
+        const handoff = (item, action) =>
           prepare(
             { ...item, watchId: snapshot.id, watchVersion: snapshot.version },
-            proposal,
+            action,
             panel.querySelector('[data-brief]'),
           )
-        return { watch, ask: (item) => handoff(item, false), plan: (item) => handoff(item, true) }
+        return {
+          watch,
+          ask: (item) => handoff(item, 'ask'),
+          plan: (item) => handoff(item, 'plan'),
+          fit: (item) => handoff(item, 'fit'),
+        }
       }
     },
     person() {

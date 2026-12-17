@@ -33,6 +33,7 @@ import {
 } from './shortcuts.js'
 import { createCompanion } from './companion.js'
 import { releaseBrief } from './release-brief.js'
+import { projectSignals } from './release-fit.js'
 import { releaseOffice } from './release-office.js'
 import { pocketDesk } from './pocket-desk.js'
 import { pocketCounts } from './pocket-link.js'
@@ -554,6 +555,7 @@ const iris = releaseOffice({
   },
   discuss: (...args) => chats.discussRelease(...args),
   conversations: () => chats.discussion,
+  signals: source => projectSignals(source, historyLog, worktrees),
   plan: (brief) => chats.team.draft(brief),
 })
 const pocket = pocketDesk({

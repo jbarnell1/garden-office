@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os'
 import { parseArgs } from 'node:util'
 import { randomUUID } from 'node:crypto'
 import { chromium } from 'playwright'
+import { projectKey } from '../observer/project.mjs'
+import { recordHook } from '../observer/record.mjs'
 import { startServer } from '../server.mjs'
 
 const { values } = parseArgs({ options: { channel: { type: 'string' }, shots: { type: 'string' } } })
@@ -86,6 +88,15 @@ try {
   await click('[data-resident-follow]')
   await wait('[data-resident-follow]:text-is("Remove follow-up")')
   await shot('release')
+  await click('[data-resident-fit]')
+  await wait('[data-fit-evidence]:has-text("couldn’t match")')
+  await click('[data-fit-question]')
+  await wait('#chat-forward textarea')
+  assert.match(await page.inputValue('#chat-forward textarea'), /Count turns/)
+  assert.equal(sends.length, 0)
+  await close()
+  await click('#more')
+  await click('#sheet [data-act=resident]')
   await click('[data-resident-visit]')
   await wait('#profile [data-act=resident]')
   await click('[data-brief-question]')
@@ -125,6 +136,17 @@ try {
   phase = 'restart'
   await page.goto('about:blank')
   await app.close()
+  await recordHook(
+    await projectKey(projectPath),
+    'codex',
+    {
+      cwd: projectPath,
+      session_id: 'private-example',
+      agent_id: 'helper',
+      hook_event_name: 'SubagentStop',
+    },
+    Date.now() - 60000,
+  )
   app = await launch()
   await page.goto(app.url)
   await wait('#people .person:has-text("Iris")')
@@ -137,13 +159,24 @@ try {
   await click('[data-period=new]')
   await wait('[data-brief-answer]:has-text("Codex v1.0.2")')
   await wait('[data-brief-hint]:has-text("handoff")')
-  await click('[data-brief-plan]')
+  await click('[data-brief-fit]')
+  await wait('[data-fit-evidence]:has-text("helper activity")')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await shot('fit-phone')
+  await click('[data-fit-sources] summary')
+  assert.equal(await page.locator('[data-fit-sources] textarea').count(), 2)
+  await click('[data-fit-plan]')
+  await page.setViewportSize({ width: 1280, height: 800 })
   await wait('#sheet [name=goal]')
   assert.match(await page.inputValue('#sheet [name=goal]'), /Codex v1\.0\.2.*handoff/)
   assert.match(
     await page.inputValue('#sheet [name=context]'),
     /github.com\/openai\/codex\/releases\/tag\/v1\.0\.2/,
   )
+  const comparison = await page.inputValue('#sheet [name=context]')
+  assert.match(comparison, /Keep the current relay/)
+  assert.match(comparison, /v1\.0\.1/)
+  assert.doesNotMatch(comparison, /helper activity|private-example/)
   await page.fill('#sheet [name=goal]', 'Edited, still a draft')
   await shot('proposal')
   assert.deepEqual(sessions, [])

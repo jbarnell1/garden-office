@@ -1,6 +1,8 @@
 import { esc } from './studio-ui.js'
 import { releaseInfo, releaseSources } from './release-info.js'
 import { findingHint } from './contracts-finding.js'
+import { retainedSince, findingPeriods } from './release-draft.js'
+export { retainedSince }
 
 export function showFindingHint(element, item) {
   const hint = item && findingHint(item)
@@ -9,15 +11,15 @@ export function showFindingHint(element, item) {
     if (element.firstChild) element.replaceChildren()
     return
   }
-  const title = 'Unverified suggestion · ' + hint.label
+  const multiple = item.topics.length > 1
+  const title = multiple
+    ? item.topics.map((id) => findingHint({ topics: [id] }).label).join(' · ')
+    : 'Unverified suggestion · ' + hint.label
   if (element.firstChild?.textContent === title) return
   const heading = document.createElement('strong')
   heading.textContent = title
-  element.replaceChildren(heading, hint.question)
+  element.replaceChildren(heading, multiple ? 'Possible topics in the release notes.' : hint.question)
 }
-
-import { retainedSince, findingPeriods } from './release-draft.js'
-export { retainedSince }
 
 const date = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
@@ -28,7 +30,7 @@ function exampleProposal(item) {
     <small>Test with sample bookings. Keep the current rules if the check fails.</small>`
 }
 
-export function releaseBrief(panel, { watch, ask, plan, example = false }) {
+export function releaseBrief(panel, { watch, ask, plan, fit, example = false }) {
   const root = panel.querySelector('[data-brief]')
   if (!root || !watch) return
   const source = example ? 'Canopy' : releaseSources[watch.config.source]
@@ -44,12 +46,30 @@ export function releaseBrief(panel, { watch, ask, plan, example = false }) {
   const propose = root.querySelector('[data-brief-plan]')
   const preview = root.querySelector('[data-brief-proposal]')
   const hint = root.querySelector('[data-brief-hint]')
+  const why = root.querySelector('[data-brief-why]')
   const evidence = root.querySelector('[data-brief-source]')
   const findings = example ? watch.items : watch.items.filter((row) => releaseInfo(watch.config.source, row))
   if (findings.some((row) => row.follow === true)) scopes.follow = 'Follow-ups'
   // Keep the reply and its choices together below the pinned office on phones.
   const reveal = () => root.querySelector('[data-brief-turn]')?.scrollIntoView({ block: 'nearest' })
   let item
+  if (why) {
+    why.ontoggle = () => {
+      if (why.open) why.scrollIntoView({ block: 'nearest' })
+    }
+  }
+  const fitButton = !example && typeof fit === 'function' ? document.createElement('button') : null
+  if (fitButton) {
+    fitButton.type = 'button'
+    fitButton.className = 'secondary'
+    fitButton.dataset.briefFit = ''
+    fitButton.setAttribute('aria-haspopup', 'dialog')
+    fitButton.textContent = 'Why this project?'
+    fitButton.onclick = () => {
+      if (fitButton.isConnected && watch.config.topics === true && item && findingHint(item))
+        fit({ ...item, source: watch.config.source })
+    }
+  }
   function answer() {
     const items = retainedSince(findings, period)
     item = items[index]
@@ -66,6 +86,21 @@ export function releaseBrief(panel, { watch, ask, plan, example = false }) {
     if (more) more.hidden = true
     propose.hidden = !item || example || !plan
     showFindingHint(hint, watch.config?.topics === true && item)
+    if (fitButton) {
+      if (!hint.hidden) hint.after(fitButton)
+      else fitButton.remove()
+    }
+    if (why) {
+      const context = item?.why
+      why.hidden = !context
+      why.open = false
+      why.innerHTML = context
+        ? `<summary>Why this project?</summary>
+          <p>${esc(context.observation)}</p>
+          <p>${esc(context.experiment)}</p>
+          <p>${esc(context.keep)}</p>`
+        : ''
+    }
     draftQuestion.hidden = !item
     draftQuestion.textContent = example ? 'How could we use it?' : 'Draft a question'
     const count = items.length > 1 ? index + 1 + ' of ' + items.length + ' · ' : ''
@@ -116,6 +151,7 @@ export function releaseBrief(panel, { watch, ask, plan, example = false }) {
   draftQuestion.onclick = () => {
     if (!item) return
     if (!example) return ask({ ...item, source: watch.config.source })
+    if (why) why.hidden = true
     reply.textContent = item.idea
     draftQuestion.hidden = true
     if (more && item.followUp) {
@@ -164,8 +200,9 @@ export function briefMarkup(example) {
       ${example ? '<div data-brief-turn>' : ''}
       <p aria-live="polite" data-brief-answer></p>
       <p data-brief-hint hidden></p>
+      ${example ? '<details data-brief-why name="canopy-release"></details>' : ''}
       <section data-brief-proposal hidden tabindex="-1" aria-label="Sample proposal"></section>
-      <details data-brief-source></details>
+      <details data-brief-source${example ? ' name="canopy-release"' : ''}></details>
       <small>${example ? 'Fictional releases and scripted replies. Nothing is sent or saved.' : 'Saved sightings only. A check can miss releases between visits.'}</small>
       <div class="iris-drafts">
         <button class="${example ? 'primary' : 'secondary'}" data-brief-ask></button>

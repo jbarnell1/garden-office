@@ -82,6 +82,7 @@ function markup() {
         </div>
         <small data-resident-published></small>
         <p data-resident-hint hidden></p>
+        ${button('fit', 'Why this project?', 'rd-flag')}
         <div class="rd-row">
           ${button('ask', 'Draft a question', 'primary')}
           ${button('plan', 'Draft a proposal')}
@@ -163,7 +164,7 @@ function configFrom(form) {
   }
 }
 
-export function residentDesk({ modal, sheet, request, updated, visit, ask, plan }) {
+export function residentDesk({ modal, sheet, request, updated, visit, ask, plan, fit }) {
   let refreshView
   function open(initial) {
     sheet('Iris · Release watch', markup())
@@ -228,6 +229,7 @@ export function residentDesk({ modal, sheet, request, updated, visit, ask, plan 
       set(field('follow'), item?.follow ? 'Remove follow-up' : 'Follow up')
       root.querySelector('#rd-retention').hidden = !item?.follow
       field('plan').hidden = !plan
+      field('fit').hidden = !fit || !item?.topics?.length
       const url = field('url')
       if (url.value !== (item?.url || '')) url.value = item?.url || ''
       if (!item) {
@@ -424,8 +426,8 @@ export function residentDesk({ modal, sheet, request, updated, visit, ask, plan 
       if (button === field('confirm') && retiring) return act('retire')
       const item = entries[index]
       if (!item) return
-      if (button === field('ask') || button === field('plan')) {
-        const draft = button === field('ask') ? ask : plan
+      if (button === field('ask') || button === field('plan') || button === field('fit')) {
+        const draft = button === field('fit') ? fit : button === field('ask') ? ask : plan
         return draft?.({ ...item, watchId: watch.id, watchVersion: watch.version })
       }
       if (button === field('copy')) return copy(item)

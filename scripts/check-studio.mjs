@@ -711,6 +711,8 @@ async function check(browser, url, touch) {
     await page.goto(url + '#iris')
     await wait('[data-brief-answer]:has-text("Canopy 1.4")')
     await fit('[data-brief]')
+    await press('[data-brief-why] summary')
+    await wait('[data-brief-why] p:has-text("window seat")')
     await press('[data-brief-ask]')
     await wait('[data-brief-answer]:has-text("9:59")')
     await wait('[data-brief-source] p')

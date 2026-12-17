@@ -193,3 +193,33 @@
     padding: 7px;
   }
 }
+
+#sheet:has(#resident-fit) {
+  width: min(460px, 94vw);
+  max-height: 92dvh;
+}
+#resident-fit {
+  line-height: 1.45;
+  font-size: 14px;
+}
+#resident-fit [data-fit-idea] {
+  display: grid;
+  gap: 9px;
+  background: linear-gradient(125deg, var(--tint, #e9f3ed), #fbf2dd);
+  border-radius: 16px 16px 16px 4px;
+  padding: 14px;
+}
+#resident-fit summary {
+  color: var(--green);
+  font-weight: 600;
+  cursor: pointer;
+}
+#resident-fit details[open] {
+  display: grid;
+  gap: 10px;
+}
+#contents #resident-fit textarea {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  padding: 6px 9px;
+}

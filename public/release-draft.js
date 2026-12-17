@@ -1,3 +1,4 @@
+import { releaseFit } from './release-fit.js'
 import { findingHint } from './contracts-finding.js'
 import { releaseInfo, releaseSources } from './release-info.js'
 
@@ -32,12 +33,12 @@ export function catchUpDraft(watch, period, now = Date.now()) {
   const sources = recent.map((item) => citation(watch.config.source, item))
   if (sources.some((s) => !s)) return
   const coverage = `${label} · ${recent.length} of ${items.length} saved`
-  const text = `Which of these releases matters most for this project? Lead with one verified change and a practical check we could run. If none applies, say so. ${limits}\n\n${coverage}. These are local sightings, not a complete release history.\n\n${sources.join('\n\n')}`
+  const text = `Which of these releases matters most for this project? Lead with one verified change and a practical check we could run. If none applies, say so. ${limits}\n\n${coverage}. These saved sightings may miss releases between checks.\n\n${sources.join('\n\n')}`
   return { coverage, text }
 }
 
 // Build from a freshly verified record, never from display text or notes.
-export function releaseDraft(watch, selected) {
+export function releaseDraft(watch, selected, signals) {
   if (
     !watch ||
     selected.watchId !== watch.id ||
@@ -49,15 +50,21 @@ export function releaseDraft(watch, selected) {
   const source = releaseSources[watch.config.source]
   const release = releaseInfo(watch.config.source, item)
   if (!release) return
-  const hint = watch.config.topics && findingHint(item)
+  const study = signals && releaseFit(watch, item.tag, signals)
+  if (signals && !study) return
+  const hint = study ?? (watch.config.topics && findingHint(item))
   const subject = source + ' ' + release.tag
   const question = hint?.question ?? 'Could this simplify anything in this project?'
-  const reference = citation(watch.config.source, item)
+  const reference = (study?.sources ?? [item]).map((r) => citation(watch.config.source, r)).join('\n\n')
+  const comparison = study
+    ? `First check whether the release supports the idea. If it does, assess this proposed check without running it. ${study.test} ${study.stop}`
+    : 'Compare the release with one current project workflow. Identify a way to verify the idea and one reason to keep the current approach.'
   const goal = `Review ${subject} for this project. ${question}`
-  const context = `Compare the release with one current project workflow. Identify a way to verify the idea and one reason to keep the current approach. ${limits}\n\n${reference}`
+  const context = `${comparison} ${limits}\n\n${reference}`
   return {
+    ...(study && { study }),
     topic: 'Iris · ' + source,
-    text: `${question} ${limits}\n\n${reference}`,
+    text: `${question} ${study ? comparison + ' ' : ''}${limits}\n\n${reference}`,
     proposal: { goal, context },
   }
 }

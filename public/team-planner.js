@@ -782,7 +782,11 @@ export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit 
   const open = () => show()
   open.draft = async (input) => {
     const { goal, context = '' } = input ?? {}
-    if (briefProblem(goal, context) || (modal.open && !modal.querySelector('#resident-desk'))) return false
+    if (
+      briefProblem(goal, context) ||
+      (modal.open && !modal.querySelector('#resident-desk') && !modal.querySelector('#resident-fit'))
+    )
+      return false
     return show({ goal, context })
   }
   return open
