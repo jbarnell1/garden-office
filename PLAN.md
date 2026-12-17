@@ -4,7 +4,7 @@
 
 This is the source of truth for product direction and build order. The [user guide](docs/GUIDE.md) describes shipping behavior. The [design notebook](PLAN-AHEAD.md) preserves earlier ideas. When priorities conflict, follow this plan.
 
-**Build sequence** [Conversation](#1-talk-to-one-agent) → [Continuity](#2-keep-your-people-and-conversations) → [Delegation](#3-let-a-lead-run-a-team) → [Delivery](#4-finish-work-inside-the-conversation) → [Office](#5-complete-the-office-experience) → [Engineering foundation](#55-engineering-foundation) → [Always-on agents](#6-always-on-agents) → [Experiments](#7-the-office-that-maintains-itself)
+**Build sequence** [Conversation](#1-talk-to-one-agent) → [Continuity](#2-keep-your-people-and-conversations) → [Delegation](#3-let-a-lead-run-a-team) → [Delivery](#4-finish-work-inside-the-conversation) → [Office](#5-complete-the-office-experience) → [Engineering foundation](#55-engineering-foundation) → [Always-on agents](#6-always-on-agents) → [Experiments](#7-the-office-that-maintains-itself) → [Desk handoff](#71-keep-a-person-at-their-desk-across-providers) → [Continuity](#72-seamless-continuity) → [Everyday workspace](#8-the-everyday-workspace) → [Residents](#9-a-living-organization) → [Connections](#10-the-connected-office) → [Interactive office](#11-the-office-as-an-interface)
 
 ## The experience
 
@@ -69,6 +69,8 @@ The controlled walkthrough covers duplicate and new releases, missed or failed r
 **Provider continuity is in trial.** Repeated passes inherit the latest saved look across supported providers, including after resuming a saved desk. [Pass the desk](docs/CONTINUITY.md) transfers a reviewed note at a completed turn. Optional checkpoint fields preserve the author’s evidence and next step. An undecided Iris finding can supply a one-reply experiment plan with a dated public reference. Simulated providers exercised this flow after reconnecting. Edits can survive a closed sheet, confirmed startup failure or expiry during setup before dispatch within the same visit. Back and close release unused handover previews, including late responses. A timed-out review keeps the note available for a fresh check and clears consent. The author can explicitly copy just the reviewed text before sending or after timeout. After a completed reply with 15% or less context remaining, the desk can invite a voluntary handoff without estimating weekly usage. Two isolated Claude Code rounds continued a prepared Codex checkpoint. The first twelve proposed traces passed independent offline checks against the dispatcher with simulated desk providers. The fictional Canopy demo lets Iris pass her measured results to a fresh simulated provider at the same desk before independent review. Iris can show one local trial report case by case, with any inconsistencies first. She can also explain a final outcome, including incomplete trials. Conversations identifies a pending receiving desk and warns when it closes during submission. Explicitly saved arrivals keep the previous provider label through restart and verified resume. A subsequent live round ended unconfirmed without a recorded cause. New trials save a bounded reason when interrupted. The standalone trial is bounded and has no project write authority. Live account exhaustion and automatic migration of arbitrary conversations remain unverified.
 
 **Milestone 7 is in progress.** The [playable rehearsal](https://jbarnell1.github.io/garden-office/#iris) runs two Canopy experiments and independently checks their results. One passes and the other exposes a duplicate booking offer. Local projects support reversible decisions and a planning brief. The next step is to connect a reviewed plan to a specific isolated team assignment and verify the resulting revision and measurements before offering a private replay. Publishing remains separate.
+
+**Milestone 7.2 is in trial.** An open personal desk keeps one eligible exchange in memory. A confirmed interruption or explicit provider limit can offer recovery of that earlier exchange. Partial text stays out. A per-character provider preference can preselect an installed option. The fictional [conversation demo](https://jbarnell1.github.io/garden-office/#conversation) lets you simulate the limit. The isolated booking experiment checks 441 pairs and a lost receipt with simulated providers. Live quota exhaustion and automatic recovery of external desktop sessions remain unverified.
 
 ## What belongs where
 
@@ -216,6 +218,44 @@ For a bounded unattended rehearsal, let an explicitly selected second provider c
 **Reading a rehearsal.** Let the user bring one local trial result to Iris’s desk without starting a watch. Show a single case at a time, explain the outcome and flag measurements that disagree with the handover rules. Also accept a final trial summary. Describe where progress stopped with fixed reason codes and aggregate counts, without leaking raw errors, inferring quota loss or offering a replay. Treat imported reports as unverified. No file paths, activity feeds, saved imports, real provider commands or runnable controls belong in this view. The public example uses only fictional material.
 
 **Pass when** the office changes providers once at a verified boundary, rejects stale and duplicate requests, and a real second provider continues an isolated sample using a measured baseline. A stopped or expired relay cannot dispatch another turn.
+
+### 7.2 Seamless continuity
+
+Keep Iris at her desk when the provider changes. Maintain a bounded local checkpoint from the last completed exchange. Show what is known, what remains unverified and the next step. Let the author inspect and edit the exact outgoing text. Preserve prior history with its original provider and distinguish previous conversations from the current one. Keep unsaved text in memory by default. Require explicit consent for persistent content.
+
+- Prefer a fallback provider per character when available. A preference never authorizes a send. Recheck folder, installed provider, original reply and permissions at each change.
+- Show an account or rate limit only on an explicit provider signal. Keep context pressure, billing, authentication and generic failures distinct. Surface reset times only when known.
+- Let the person recover the last safe checkpoint after interruption. A stopped, failed or uncertain turn never counts as a completed reply. Show uncertainty about partial changes, require inspection and avoid automatic replays.
+- Prove the workflow on a bounded engineering assignment with simulated provider loss, an independently measured result and a negative control for duplicate delivery. Keep the public story fictional. Record actual provider evidence separately.
+
+**Pass when** a person can recover verified progress, deliberately switch to an available provider with fresh consent, keep their desk and identify what changed after a restart. Uncertain delivery never leads to an automatic retry.
+
+### 8. The everyday workspace
+
+- Switch between projects without losing running work. Find a person or conversation across projects by project, person or task. Show where history lives and respect opt-in storage.
+- Navigate starting, switching, reviewing and answering from the keyboard. Keep destructive actions and approvals deliberate. Support narrow screens, reduced motion and visible focus.
+- Inspect who occupies each checkout, available models, context and provider limits on demand. Show one actionable update at a time in the morning standup. Make waiting work discoverable from another project with optional notifications.
+- Maintain a dated Pixel Agents checklist with evidence and outstanding gaps. Use Garden Office to develop Garden Office and record every forced exit, the task and the missing operation.
+
+**Pass when** a two-project day can be completed from the office, including finding a saved thread, resolving an approval, handling a worktree overlap and returning after restart. Separate simulated checks from an actual day of use.
+
+### 9. A living organization
+
+Give residents durable, optional duties such as research, dependency maintenance, build triage, review and coordination. Each duty has an owner, schedule, scope, budget, stop control and evidence. Use native delegation where available. Ask a resident what changed and inspect the source before acting.
+
+**Pass when** a scheduled finding leads to one scoped, approved assignment and independent review. Revocation stops future work.
+
+### 10. The connected office
+
+Prepare adapters for Entra ID, Teams, Slack, GitHub Enterprise, Argo, internal CLI tools and Firebolt-hosted workers. Keep sign-in and execution permissions with approved services. Share an opt-in, redacted view of project progress. Validate corporate policy and connectivity in the target environment before enabling any connector.
+
+**Pass when** a verified message reaches the intended project once, the authorized worker returns evidence and revocation blocks further access.
+
+### 11. The office as an interface
+
+Use the planning board for assignments, desk notebooks for continuity, shelves for project knowledge, mail for requests and meeting rooms for collaboration. Provide keyboard alternatives and quiet, expressive motion. Protect the radio, cat and ambient life from becoming compulsory controls.
+
+**Pass when** these objects open the same verified workflows as their accessible alternatives without increasing the always-visible interface.
 
 ## Pixel Agents coverage
 

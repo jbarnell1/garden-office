@@ -13,6 +13,7 @@ import { workflowMemory } from './lib/workflow.mjs'
 import { checkIn } from './lib/checkin.mjs'
 import { chatKey } from './public/codex-link.js'
 import { preferences, chatLabel } from './lib/preferences.mjs'
+import { passPreference } from './lib/pass-preference.mjs'
 import { leavingWorktrees } from './lib/worktree-requests.mjs'
 import { worktrees } from './lib/worktrees.mjs'
 import { projectOptions } from './lib/launch.mjs'
@@ -357,9 +358,14 @@ export async function startServer({
         await prefs.save(await jsonBody(req, 1024), 'display')
         return json({ saved: true })
       }
+      if (file === 'api/pass-preference') {
+        if (!chats || !allows('pass-preference') || query !== undefined) return send(403, 'Denied')
+        const result = await passPreference(await jsonBody(req, 256), chats, prefs, epoch)
+        return result ? json(result) : send(409, 'Check the latest conversation.')
+      }
       if (file === 'api/preferences' || file === 'api/studio') {
         if (req.method === 'GET') {
-          const { chatLabels, ...settings } = await prefs.load()
+          const { chatLabels, fallbacks, ...settings } = await prefs.load()
           return json(settings)
         }
         if (!allows('preferences')) return send(403, 'Denied')

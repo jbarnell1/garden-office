@@ -173,6 +173,12 @@ async function fixture(mode, threadId) {
           })
         }
         completed(mode === 'external' ? 'interrupted' : 'completed')
+      } else if (mode?.errors) {
+        const error = { message: 'PRIVATE usageLimitExceeded', codexErrorInfo: 'usageLimitExceeded' }
+        notify('turn/completed', { turn: { id: 'previous', status: 'failed', error } })
+        notify('error', { error, willRetry: true })
+        const actual = { ...error, codexErrorInfo: mode.errors.shift() }
+        notify('turn/completed', { turn: { id: 'turn', status: 'failed', error: actual } })
       } else if (mode === 'failed') completed('failed')
       else if (mode === 'malformed') process.stdout.write('{malformed\n')
       else if (mode === 'interrupt') {
@@ -324,6 +330,29 @@ test('Codex team routing separates the final answer from progress and rejects ex
     }
     await h.close()
   }
+})
+
+test('Codex only recognizes typed limit errors on the current failed turn', async (t) => {
+  const s = await setup(t)
+  if (!s) return
+  const errors = [
+    'usageLimitExceeded',
+    'rateLimitExceeded',
+    'contextWindowExceeded',
+    'unauthorized',
+    'projectSpendLimitExceeded',
+    { httpConnectionFailed: { httpStatusCode: 429 } },
+    null,
+  ]
+  const h = await openCodex(s.opts, s.launch({ errors }))
+  for (const [i, code] of errors.entries()) {
+    await h.send('Check ' + i)
+    const failure = await s.wait('error', i + 1)
+    const kind = ['usage', 'rate'][i]
+    assert.deepEqual(failure.providerLimit, kind ? { kind } : undefined, String(code))
+  }
+  assert.ok(!JSON.stringify(s.events).includes('PRIVATE'))
+  await h.close()
 })
 
 test('Codex scopes approvals and interrupts only a verified turn', async (t) => {

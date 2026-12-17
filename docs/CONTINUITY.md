@@ -17,6 +17,22 @@ In an approved local project, start a [conversation](CONVERSATIONS.md) with a su
 
 **Back** lets you revise individual fields. Back and closing before sending clear the trust choice and ask the local service to discard this preview, even if it arrives late. Other previews remain separate. If the service cannot be reached, the preview still expires after two minutes. Reopen the sheet at the same completed reply to recover your edits. Select the provider and review again. Leaving the desk, starting a message or reloading clears the temporary edits. If the new provider fails to start while the sheet stays open and the original reply is still current, you can review again. If delivery is uncertain, check provider history before taking any further action.
 
+### Prefer a provider for this person
+
+Choose **Next provider** and select **Prefer** under the list to save that choice immediately in this project's local settings. Closing the sheet keeps the preference. **Forget preference** removes it. Selecting another provider for one handover leaves the saved choice alone unless you choose **Prefer** again.
+
+The office preselects the preferred provider only when it is installed and different from the current one. Otherwise, choose another provider yourself. Each handover still requires its own review and trust confirmation. If preferences are unavailable, you can continue manually.
+
+The preference follows the character’s inherited look across reviewed passes. Saving a distinct look on a later conversation gives it a separate preference. The project keeps up to 48 choices as opaque character references and provider names. No notes, account details or permissions are stored with them.
+
+### Recover from a stopped turn
+
+A live personal conversation keeps one bounded checkpoint from its last completed exchange in the local service. When the next turn stops after an acknowledged interruption or an explicit provider limit, **Recover checkpoint** lets you review the earlier exchange. You can also keep using the original desk. Inspect any partial work before choosing. The failed turn earns no completion credit and its text stays out of the suggested note.
+
+A new completed exchange replaces the checkpoint. A file attachment, an oversized reply or the first reply to an incoming handover can leave no safe suggestion. Closing the session or restarting the service clears this memory. A saved Recent link reopens a native thread and retains its origin label. It does not store these messages. Use **Copy note** before closing if you need a separate copy.
+
+The office recognizes supported structured failures from [Codex](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/typescript/v2/CodexErrorInfo.ts) and [Claude Code](https://code.claude.com/docs/en/agent-sdk/typescript#sdkratelimitevent). A reset time appears only when supplied and valid. Copilot can receive a reviewed handoff. Generic errors, message text, context readings and Copilot stop reasons do not establish quota exhaustion.
+
 ### Keep a note for later
 
 Choose **Copy note** while reviewing if you want to keep a checkpoint before a provider limit or a reload. Only the text in **Handover note** is copied. Remove private details first, since your system clipboard may sync across devices. If copying is blocked, the office selects the text so you can copy manually. You can close the sheet without sending anything.

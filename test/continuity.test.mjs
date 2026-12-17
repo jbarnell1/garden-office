@@ -99,3 +99,32 @@ test('a pending pass never advertises a completed submission or enables another 
   assert.equal(passLabel({ ...desk, previousProvider: 'constructor' }), '')
   assert.equal(passLabel(source), '')
 })
+
+test('recovery requires the exact failed turn and uses only the completed note', () => {
+  const failed = {
+    ...source,
+    hasReply: false,
+    state: 'error',
+    checkpoint: 'a'.repeat(24),
+    checkpointNote: 'Measured result',
+    providerLimit: { kind: 'usage' },
+    messages: [request, { type: 'text', text: 'Partial' }],
+  }
+  assert.ok(canPass(failed, empty))
+  assert.match(handoverNote(failed), /Measured result/)
+  assert.doesNotMatch(handoverNote(failed), /Partial/)
+  for (const change of [
+    { id: 'other' },
+    { session: 'new' },
+    { character: 'other' },
+    { turn: 'new' },
+    { checkpoint: 'b'.repeat(24) },
+    { providerLimit: undefined },
+    { state: 'idle' },
+    { hasReply: true },
+    { missing: true },
+  ])
+    assert.equal(sameDeskReply(failed, { ...failed, ...change }), false)
+  assert.equal(canPass({ ...failed, checkpoint: undefined }, empty), false)
+  assert.equal(canPass(failed, { ...empty, text: 'Unsent' }), false)
+})

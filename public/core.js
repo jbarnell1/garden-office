@@ -1,3 +1,5 @@
+import { hosts } from './contracts-conversation.js'
+
 export const rooms = [
   'Reception',
   'GitHub workshop',
@@ -58,7 +60,7 @@ export const activity = {
   stale: 'Last seen',
   seat: 'Proposed seat',
 }
-export const hosts = { claude: 'Claude Code', codex: 'Codex', copilot: 'Copilot' }
+export { hosts }
 const sample = [
   [
     'Intake lead',

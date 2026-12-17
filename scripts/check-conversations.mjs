@@ -53,6 +53,11 @@ async function exercise(touch) {
             })
             throw Error('fixture lost provider acknowledgement')
           }
+          if (text === 'Unfinished attempt') {
+            emit({ type: 'text', text: 'Unverified partial result' })
+            emit({ type: 'error', text: 'Fixture stopped', providerLimit: { kind: 'usage' } })
+            return
+          }
           if (text.startsWith('Hold')) return
           if (text.startsWith('Check')) {
             emit({ type: 'tool', text: 'Checking a sample…' })
@@ -487,6 +492,30 @@ async function exercise(touch) {
     await wait('[data-pass-context]:has-text("weekly plan usage is separate")')
     assert.equal(piper.closed, undefined)
     assert.equal(hosts.at(-1), piper)
+    await p.selectOption('[data-pass-provider]', 'claude')
+    await click('[data-pass-prefer]')
+    await wait('[data-pass-forget]:enabled')
+    await p.keyboard.press('Escape')
+    await send('Measure booking overlap')
+    await wait(pass + ':text-is("Pass the desk")')
+    await send('Unfinished attempt')
+    await wait('.cv-usage:has-text("Usage limit reported")')
+    await wait(pass + ':text-is("Recover checkpoint")')
+    await shot('recover')
+    await click(pass)
+    await wait('[data-pass-recovery]')
+    await wait('[data-pass-provider]:enabled')
+    assert.equal(await p.inputValue('[data-pass-provider]'), 'claude')
+    const recovered = await p.inputValue('[data-pass-note]')
+    assert.match(recovered, /Measure booking overlap/)
+    assert.match(recovered, /A sample reply/)
+    assert.doesNotMatch(recovered, /Unverified partial result|Unfinished attempt/)
+    assert.ok(await p.isDisabled('[data-pass-send]'))
+    assert.equal(hosts.at(-1), piper)
+    await shot('checkpoint-choice')
+    await click('[data-pass-forget]')
+    await p.locator('[data-pass-forget]').waitFor({ state: 'hidden' })
+    assert.equal(await p.inputValue('[data-pass-provider]'), '')
     await p.selectOption('[data-pass-provider]', 'claude')
     const base = 'Verify the booking boundary.'
     const evidence = 'The empty booking test passed.'

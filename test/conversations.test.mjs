@@ -964,3 +964,55 @@ test('a saved origin is optional display history and cannot replace the verified
   assert.equal(f.hosts[2].id, f.hosts[1].id)
   assert.deepEqual(f.hosts[2].messages, [])
 })
+
+test('only a confirmed interruption or typed limit may recover the prior completed exchange', async (t) => {
+  for (const reason of ['interrupt', 'limit', 'generic']) {
+    await t.test(reason, async (t) => {
+      const f = await reviewPass(t)
+      const host = f.hosts[0]
+      await f.send(f.id, 'Later unverified attempt')
+      host.emit({ type: 'text', text: 'Partial progress' })
+      if (reason === 'interrupt') {
+        await f.request('interrupt', { id: f.id, turn: (await f.status(f.id)).turn })
+      } else {
+        host.emit({
+          type: 'error',
+          text: 'Usage limit reported',
+          providerLimit: reason === 'limit' ? { kind: 'usage' } : undefined,
+        })
+      }
+      const row = await f.status(f.id)
+      assert.equal(row.hasReply, undefined)
+      assert.equal((await f.prepare({ turn: row.turn })).status, 'changed')
+      assert.equal((await f.prepare({ turn: row.turn, recover: row.turn })).status, 'changed')
+      assert.equal((await f.pass()).status, 'changed')
+      if (reason === 'generic') {
+        assert.equal(row.checkpoint, undefined)
+        assert.equal(row.checkpointNote, undefined)
+        return
+      }
+      assert.equal(row.checkpoint, f.before.turn)
+      assert.match(row.checkpointNote, /Private reply/)
+      assert.doesNotMatch(row.checkpointNote, /Later unverified|Partial progress/)
+      assert.ok(!(await f.request('catalog')).rows.some((r) => r.checkpointNote))
+      const grant = await f.prepare({ turn: row.turn, recover: row.checkpoint })
+      assert.equal(grant.status, 'preview')
+      await f.send(f.id, 'Replaced the active turn')
+      assert.equal((await f.pass(grant.confirm)).status, 'changed')
+      assert.equal(f.hosts.length, 1)
+    })
+  }
+})
+
+test('a completed attachment exchange erases the older checkpoint instead of resurrecting it', async (t) => {
+  const f = await reviewPass(t)
+  await f.send(f.id, '📎 sensitive.md')
+  f.hosts[0].emit({ type: 'text', text: 'Sensitive reply' })
+  f.hosts[0].emit({ type: 'done' })
+  await f.send(f.id)
+  f.hosts[0].emit({ type: 'error', providerLimit: { kind: 'rate' } })
+  const row = await f.status(f.id)
+  assert.equal(row.checkpoint, undefined)
+  assert.equal(row.checkpointNote, undefined)
+  assert.equal((await f.prepare({ turn: row.turn, recover: f.before.turn })).status, 'changed')
+})

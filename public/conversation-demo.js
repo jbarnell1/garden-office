@@ -61,6 +61,11 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
   let timer,
     ended = false,
     applied = false
+  function clearLimit() {
+    delete session.providerLimit
+    delete session.checkpoint
+    delete session.checkpointNote
+  }
   function paint() {
     if (!ended)
       show({
@@ -119,6 +124,7 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
   }
   function start() {
     if (ended) return
+    clearLimit()
     applied = false
     session.id = 'window-seat'
     session.session = 'sample-claude'
@@ -176,8 +182,15 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
   }
   function send(id, text, files, token) {
     if (session.previousProvider) return
-    if (ended || id !== session.id || session.state !== 'idle' || files.length || token !== session.turn)
+    if (
+      ended ||
+      id !== session.id ||
+      !['idle', 'error'].includes(session.state) ||
+      files.length ||
+      token !== session.turn
+    )
       return
+    clearLimit()
     if (/^(?:start over|reset|replay)[.!]?$/i.test(text.trim())) return start()
     session.messages = session.messages.slice(-6)
     session.messages.push(turn('user', text))
@@ -212,22 +225,31 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
   // A fixed checkpoint carries the sample decision, never anything typed
   // into the practice chat. The new visit begins with an empty history.
   function checkpoint(id, token) {
-    if (
-      ended ||
-      session.id !== id ||
-      session.turn !== token ||
-      session.previousProvider ||
-      session.state !== 'idle' ||
-      session.messages.at(-1)?.type !== 'text'
-    )
-      return
+    if (ended || session.id !== id || session.turn !== token || session.previousProvider) return
+    if (session.state === 'error') return session.checkpointNote
+    if (session.state !== 'idle' || session.messages.at(-1)?.type !== 'text') return
     return applied
       ? 'I changed the window seat overlap rule. Check every pair of sample bookings without editing anything.'
       : 'I left the window seat calendar unchanged. Compare the proposed overlap rule with the original. No edits.'
   }
+  function simulateLimit(id, token) {
+    const note = checkpoint(id, token)
+    if (!note || session.state !== 'idle') return
+    session.checkpoint = token.toString(16).padStart(24, '0')
+    session.checkpointNote = note
+    session.providerLimit = { kind: 'usage' }
+    session.turn++
+    session.state = 'error'
+    session.messages.push(
+      turn('user', 'Check all 441 pairs of bookings.'),
+      turn('error', 'Simulated usage limit. The check stopped. Review the last completed step to continue.'),
+    )
+    paint()
+  }
   function transfer(id, token) {
     const note = checkpoint(id, token)
     if (!note) return
+    clearLimit()
     session.id = 'window-seat-codex'
     session.session = 'sample-codex'
     session.previousProvider = session.provider
@@ -252,7 +274,7 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
     session.messages = []
     session.prompts = []
   }
-  return { start, respond, interrupt, send, clear, review, checkpoint, transfer }
+  return { start, respond, interrupt, send, clear, review, checkpoint, simulateLimit, transfer }
 }
 
 // Keep the live panel and its listeners intact. A scripted visit never
@@ -286,15 +308,22 @@ export function demoConversation({ root, profile, name, dismiss, motion, sheet, 
       'Pass the desk',
       `<section id="demo-pass" class="chat-setup">
       <strong>${esc(name)} · Claude Code → Codex</strong>
-      <small>Same desk, fresh conversation. Only this fictional checkpoint carries over.</small>
+      <small>${source.checkpoint ? 'The sample provider hit a limit. Only the last completed step carries over.' : 'Same desk, fresh conversation. Only this fictional checkpoint carries over.'}</small>
       <p data-demo-checkpoint>${esc(note)}</p>
       <small>This rehearsal runs in your browser. Nothing is sent or saved.</small>
+      ${source.checkpoint ? '' : '<button type="button" class="secondary" data-demo-limit>Simulate a limit</button>'}
       <div class="between"><button type="button" class="secondary" data-demo-back>Back</button>
       <button type="button" class="primary" data-demo-pass>Try handover</button></div>
     </section>`,
     )
     const card = modal.querySelector('#demo-pass')
     card.querySelector('[data-demo-back]').onclick = () => modal.close()
+    card.querySelector('[data-demo-limit]')?.addEventListener('click', () => {
+      if (!card.isConnected || !modal.open || !current()) return
+      modal.close()
+      sample.simulateLimit(source.id, source.turn)
+      stage.querySelector('[data-chat=pass]')?.focus()
+    })
     card.querySelector('[data-demo-pass]').onclick = () => {
       if (!card.isConnected || !modal.open || !current()) return
       modal.close()

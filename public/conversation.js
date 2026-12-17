@@ -3,7 +3,7 @@ import { hosts } from './core.js'
 import { esc, icon } from './studio-ui.js'
 import { streamLog } from './conversation-text.js'
 import { conversationShortcut } from './shortcuts.js'
-import { canPass, contextReading, passLabel, sameDeskReply } from './continuity.js'
+import { canPass, contextReading, passLabel, providerReading, sameDeskReply } from './continuity.js'
 
 import {
   conversationDrafts,
@@ -186,11 +186,18 @@ export function conversationPanel({
 
   function compose(v) {
     const { record, entry, field, help, usage, submit, interruptButton, add, files, session } = v
-    const reading = contextReading(session.usage)
+    const reading = providerReading(session) ?? contextReading(session.usage)
     v.pass.hidden = !pass || !canPass(session, record)
     if (v.pass.hidden) v.checkpoint.clear()
     else v.checkpoint.reconcile(session)
-    set(v.pass, !v.pass.hidden && reading?.low ? 'Pass the desk · Context nearly full' : 'Pass the desk')
+    set(
+      v.pass,
+      session.checkpoint
+        ? 'Recover checkpoint'
+        : !v.pass.hidden && reading?.low
+          ? 'Pass the desk · Context nearly full'
+          : 'Pass the desk',
+    )
     const busy = record.files.some((file) => file.busy)
     const over = record.text.length > messageLimit
     const working = activeTurn(session)

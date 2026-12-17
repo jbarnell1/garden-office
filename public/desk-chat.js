@@ -358,6 +358,7 @@ export function deskChat({
     handoff,
     pass(source, current, reserve, checkpoint) {
       return passDesk({
+        request,
         experiments: experiments?.(),
         check: () => {
           if (enabled && !resting && ctx().available) chooser.list()

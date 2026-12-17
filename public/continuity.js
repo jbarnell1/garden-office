@@ -1,9 +1,11 @@
 import { conversationLimits, providers, validMessage, validProvider } from './contracts-conversation.js'
 import { checkpointText, reviewWindow, sections } from './handover-note.js'
 import { isOpaque } from './contracts-identity.js'
+import { completedExchange } from './contracts-checkpoint.js'
 import { sameReply } from './contracts-turn.js'
 import { hosts } from './core.js'
 import { esc } from './studio-ui.js'
+import { passChoice } from './pass-preference.js'
 
 const limit = conversationLimits.handover
 const validNote = (text) => validMessage(text, limit)
@@ -34,9 +36,43 @@ export function passLabel(row) {
   return (row.passPending ? 'Sending note from ' : 'Passed from ') + hosts[row.previousProvider]
 }
 
+export function providerReading(session) {
+  const evidence = session?.providerLimit
+  if (session?.state !== 'error' || !['usage', 'rate'].includes(evidence?.kind)) return
+  const label = evidence.kind === 'usage' ? 'Usage limit reported' : 'Rate limit reported'
+  const at = evidence.resetAt
+  const reset =
+    Number.isSafeInteger(at) && at > Date.now() && at < 8640000000000000
+      ? ' · Resets ' + new Date(at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
+      : ''
+  return {
+    label: label + reset,
+    description: 'Reported by the provider for this turn. Check your account for availability.',
+  }
+}
+
+function sameCheckpoint(source, current) {
+  return (
+    !!current &&
+    !current.missing &&
+    isOpaque(source?.checkpoint) &&
+    source.checkpoint === current.checkpoint &&
+    source.state === current.state &&
+    !source.hasReply &&
+    !current.hasReply &&
+    (source.state === 'idle' || (!!providerReading(source) && !!providerReading(current))) &&
+    !!source.id &&
+    source.id === current.id &&
+    !!source.session &&
+    source.session === current.session &&
+    !!source.turn &&
+    source.turn === current.turn
+  )
+}
+
 export function sameDeskReply(source, current) {
   return (
-    sameReply(source, current) &&
+    (source?.checkpoint ? sameCheckpoint(source, current) : sameReply(source, current)) &&
     !current.team &&
     !current.passPending &&
     source.provider === current.provider &&
@@ -61,25 +97,13 @@ export function canPass(session, draft) {
   )
 }
 
-// Do not search back for a more convenient turn if the latest is unsafe.
-// An attachment's answer may quote the file, so omit that entire exchange.
 export function handoverNote(session) {
   if (!sameDeskReply(session, session) || !validProvider(session.provider)) return ''
-  const messages = session.messages ?? []
-  const index = messages.findLastIndex((m) => m.type === 'user')
-  const input = messages[index]
-  const reply = messages.at(-1)
-  if (
-    !input ||
-    !validNote(input.text) ||
-    input.text.includes('📎') ||
-    reply?.type !== 'text' ||
-    !validNote(reply.text) ||
-    ((session.previousProvider || session.previousCharacter) &&
-      !messages.slice(0, index).some((m) => m.type === 'user'))
-  )
-    return ''
-  const text = `Latest request\n${input.text}\n\nReply from ${hosts[session.provider]}\n${reply.text}`
+  if (!session.checkpoint) return completedExchange(session)
+  if (!validNote(session.checkpointNote)) return ''
+  const text =
+    'Reference only. The next turn stopped. Inspect current work before acting. Do not repeat prior actions.\n\n' +
+    session.checkpointNote
   return validNote(text) ? text : ''
 }
 
@@ -88,8 +112,14 @@ function markup(source, experiments) {
   return `<section id="desk-pass" class="chat-setup">
     <strong>${esc(source.name)} · Desk ${esc(source.seat)} · ${esc(hosts[source.provider])}</strong>
     ${reading?.low ? `<small data-pass-context>${esc(reading.label)} in this conversation. Your weekly plan usage is separate. You can also stay with this provider.</small>` : ''}
+    ${source.checkpoint ? '<small data-pass-recovery>From the last completed exchange. The later turn stopped and may have changed files. Check the work before continuing.</small>' : ''}
     <small>Start a fresh conversation in the same folder. Only this note carries over. Attachments, approvals and chat history stay behind.</small>
-    <label>Next provider<select data-pass-provider disabled></select></label>
+    <label>Next provider<select data-pass-provider autocomplete="off" disabled></select></label>
+    <div data-pass-fallback hidden>
+      <small data-pass-preference role="status"></small>
+      <button type="button" data-pass-forget>Forget preference</button>
+      <button type="button" data-pass-prefer></button>
+    </div>
     <label>Handover note<textarea data-pass-note rows="6" placeholder="Goal, constraints and next step" autocomplete="off" spellcheck="false" maxlength="${limit}" aria-describedby="pass-help"></textarea></label>
     <details data-pass-guide>
       <summary>Add a checkpoint</summary>
@@ -122,7 +152,7 @@ function markup(source, experiments) {
       <small data-pass-claude hidden>Claude Code’s noninteractive mode skips its usual folder trust dialog.</small>
       <small data-pass-copilot hidden>GitHub Copilot CLI · ACP preview. Use a signed-in CLI.</small>
       <small data-pass-timeout role="status" hidden>Review expired. Your note is unchanged. Review again to check the provider and folder.</small>
-      <label class="chat-save"><input type="checkbox" autocomplete="off" data-pass-trust>I trust this folder and application for this handover.</label>
+      <label class="chat-save"><input type="checkbox" autocomplete="off" data-pass-trust>${source.checkpoint ? 'I checked for partial work and trust this folder and application.' : 'I trust this folder and application for this handover.'}</label>
       <div class="between">
         <button type="button" class="secondary" data-pass-back>Back</button>
         <button type="button" class="primary" data-pass-send disabled>Pass and send</button>
@@ -136,6 +166,7 @@ function markup(source, experiments) {
 
 export async function passDesk({
   source,
+  request,
   checkpoint,
   experiments = [],
   check,
@@ -147,7 +178,7 @@ export async function passDesk({
 }) {
   if (!current() || modal.open) return
   const { id, turn } = source
-  sheet('Pass the desk', markup(source, experiments))
+  sheet(source.checkpoint ? 'Recover checkpoint' : 'Pass the desk', markup(source, experiments))
   const root = modal.querySelector('#desk-pass')
   const field = (key) => root.querySelector('[data-pass-' + key + ']')
   const provider = field('provider'),
@@ -202,6 +233,7 @@ export async function passDesk({
     status.textContent = message
     if (message) status.scrollIntoView({ block: 'nearest' })
   }
+  const fallback = passChoice({ source, field, fresh, refresh: sync, request })
   const guide = field('guide')
   const inputs = [['note', note], ...sections.map(([key]) => [key, field(key)])]
   const values = () => Object.fromEntries(inputs.map(([key, el]) => [key, el.value]))
@@ -224,14 +256,15 @@ export async function passDesk({
     provider.value === receipt.provider &&
     remember.checked === receipt.remember
   function sync() {
-    provider.disabled = remember.disabled = busy || !!receipt || !choices.length
+    fallback.sync(busy || !!receipt)
+    provider.disabled = remember.disabled = busy || !!receipt || fallback.saving || !choices.length
     for (const [, el] of inputs) el.readOnly = busy || !!receipt
     if (!review.hidden) preview.disabled = true
     else {
       const text = checkpointText(values())
       help.textContent =
         (text.length > limit ? 'Shorten the combined note.' : hint) + ' ' + text.length + ' / ' + limit
-      preview.disabled = busy || !validNote(text) || !choices.includes(provider.value)
+      preview.disabled = busy || fallback.saving || !validNote(text) || !choices.includes(provider.value)
     }
     if (insert) {
       insert.disabled = field('finding').disabled = busy || !!receipt || !!next.value
@@ -340,7 +373,13 @@ export async function passDesk({
     let unused
     const remaining = reviewWindow()
     try {
-      const result = await call({ action: 'previewPass', id, turn, ...proposed })
+      const result = await call({
+        action: 'previewPass',
+        id,
+        turn,
+        ...(source.checkpoint && { recover: source.checkpoint }),
+        ...proposed,
+      })
       if (result.status === 'preview' && isOpaque(result.confirm)) unused = result.confirm
       if (!fresh()) return
       if (!unused || result.provider !== proposed.provider || !result.folder || !result.binary)
@@ -449,9 +488,13 @@ export async function passDesk({
     if (!fresh()) return
     const row = catalog.rows.find((r) => r.id === source.id)
     if (!sameDeskReply(source, row)) throw Error('The conversation changed. Check the latest reply.')
-    choices = providers.filter((id) => id !== source.provider && catalog.installed.includes(id))
-    if (saved) provider.add(new Option('Choose a provider', ''))
+    const available = providers.filter((id) => id !== source.provider && catalog.installed.includes(id))
+    const preferred = await fallback.load(available)
+    if (!fresh()) return
+    choices = available
+    provider.add(new Option('Choose a provider', ''))
     for (const id of choices) provider.add(new Option(hosts[id], id))
+    provider.value = preferred
     report(choices.length ? '' : 'No other supported provider is installed.')
     sync()
   } catch (error) {

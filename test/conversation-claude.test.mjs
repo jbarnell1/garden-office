@@ -368,6 +368,44 @@ test('unknown, oversized and malformed permission inputs fail closed, with no ap
   await handle.close()
 })
 
+test('Claude reports a limit only on a matching top-level failed turn, without account details', async (t) => {
+  const { handle, hostId, push, events, event } = await fixture(t)
+  const rejected = {
+    type: 'rate_limit_event',
+    session_id: hostId,
+    rate_limit_info: { status: 'rejected', resetsAt: 1800000000, extra: 'PRIVATE' },
+  }
+  const assistant = { type: 'assistant', error: 'rate_limit', session_id: hostId }
+  const failure = { type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['PRIVATE'] }
+  const attempt = async (...frames) => {
+    const index = events.filter((e) => e.type === 'error').length
+    await handle.send('Check')
+    push(...frames, failure)
+    return (await event('error', index)).providerLimit
+  }
+  assert.deepEqual(await attempt(rejected, assistant), { kind: 'rate', resetAt: 1800000000000 })
+  assert.equal(await attempt(), undefined)
+  assert.deepEqual(await attempt(assistant), { kind: 'rate' })
+  assert.deepEqual(
+    await attempt({
+      ...rejected,
+      rate_limit_info: { status: 'rejected', errorCode: 'credits_required', resetsAt: 1800000000000 },
+    }),
+    { kind: 'usage' },
+  )
+  assert.equal(await attempt({ ...rejected, session_id: null }), undefined)
+  assert.equal(await attempt({ ...rejected, parent_tool_use_id: 'helper' }), undefined)
+  assert.equal(await attempt({ ...rejected, rate_limit_info: { status: 'allowed_warning' } }), undefined)
+  assert.equal(await attempt(rejected, { ...assistant, error: 'authentication_failed' }), undefined)
+  assert.equal(await attempt(rejected, { ...assistant, error: 'billing_error' }), undefined)
+  await handle.send('Successful retry')
+  push(rejected, { ...complete, result: 'Done' })
+  assert.equal((await event('done')).providerLimit, undefined)
+  assert.equal(await attempt(), undefined)
+  assert.ok(!JSON.stringify(events).includes('PRIVATE'))
+  await handle.close()
+})
+
 test('model errors are recoverable but foreign session identity, abort and deferred resumes shut down safely', async (t) => {
   const { handle, events, push, written, event } = await fixture(t)
   await handle.send('turn')

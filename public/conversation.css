@@ -172,6 +172,22 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   min-width: 0;
   gap: 12px;
 }
+#desk-pass [data-pass-fallback]:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  margin-block: -6px;
+}
+#desk-pass [data-pass-fallback] :is(button, small) {
+  color: var(--cv-accent, #285e50);
+  font-size: 13px;
+}
+#desk-pass [data-pass-fallback] button {
+  min-height: 36px;
+  text-align: start;
+  padding: 4px 0;
+}
 #desk-pass [data-pass-guide] summary {
   cursor: pointer;
   user-select: none;
