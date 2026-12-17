@@ -103,7 +103,7 @@ Outside the Garden state folder, the browser can keep display preferences, examp
 
 The separate developer trial writes a public test brief, claims, sanitized event sequences and measured outcomes to a new user-selected directory. It sends the fixed public task and recent measured examples to Claude Code. Local state is retained until you remove it. See [trial limits and stop instructions](CONTINUITY.md#a-bounded-unattended-trial).
 
-The **Handover rehearsal** view accepts one explicitly selected local result file of up to 16 KiB. The browser reads up to eight cases of four to ten known steps, numeric observations and a pass flag per case. Only built-in labels and validated values are displayed. There is no upload, execution, persistent file handle or saved report in the office. Clearing or closing the view leaves the original file untouched.
+The **Handover rehearsal** view accepts one explicitly selected local result file of up to 16 KiB. A round contains up to eight cases of four to ten known steps, numeric observations and a pass flag per case. A final outcome contains a timestamp, state, attempt count, passed count and optionally a fixed reason code. The trial never copies an exception message or raw provider reply into the outcome. Only built-in labels and validated values are displayed. There is no upload, execution, persistent file handle or saved report in the office. Clearing or closing the view leaves the original file untouched.
 
 ## Work tool visibility
 

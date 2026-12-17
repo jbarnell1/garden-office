@@ -89,12 +89,13 @@ try {
     sends: 0,
     successes: 0,
   }
-  const chooseReport = async (rows) =>
+  const chooseFile = async (name, data) =>
     page.setInputFiles('#iris-trial input', {
-      name: 'result-0.json',
+      name,
       mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify({ at: Date.now(), prior: 4, rows })),
+      buffer: Buffer.from(JSON.stringify({ at: Date.now(), ...data })),
     })
+  const chooseReport = (rows) => chooseFile('result-0.json', { prior: 4, rows })
   await click('#iris-trial summary')
   await chooseReport([{ ...blocked, trace: ['pass', 'replay', 'race', '<script>'] }])
   await wait('[data-trial-note]:has-text("Choose one")')
@@ -118,8 +119,20 @@ try {
   assert.ok(await page.locator('#iris-trial').evaluate((node) => node.scrollWidth <= node.clientWidth + 1))
   await click('[data-trial-clear]')
   assert.equal(await page.isVisible('[data-trial-story]'), false)
+  const interrupted = { state: 'unconfirmed', calls: 3, verified: 16 }
+  await chooseFile('outcome.json', interrupted)
+  await wait('[data-trial-rule]:has-text("no reason")')
+  await wait('[data-trial-page]:has-text("Attempts 3")')
+  assert.equal(await page.isVisible('[data-trial-detail]'), false)
+  assert.equal(await page.isVisible('[data-trial-next]'), false)
+  await chooseFile('outcome.json', { ...interrupted, reason: 'format' })
+  await wait('[data-trial-rule]:has-text("allowed test format")')
+  await wait('[data-trial-finding]:has-text("Never retry")')
+  await shot('outcome-phone')
+  await page.locator('[data-trial-clear]').press('Enter')
+  assert.ok(await page.locator('[data-trial-open]').evaluate((el) => document.activeElement === el))
   await chooseReport(sampleRows)
-  await wait('[data-trial-story]')
+  await wait('[data-trial-detail]')
   await click('#iris-trial summary')
   await page.waitForFunction(() => !document.querySelector('[data-trial-title]').textContent)
   await page.setViewportSize({ width: 1280, height: 800 })

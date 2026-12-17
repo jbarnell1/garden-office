@@ -80,7 +80,7 @@ After a completed reply, choose **Pass the desk**. If the provider reports 15% o
 
 The same person can change providers more than once. If you save a different name, role or outfit on an intermediate desk, the next handover uses that look. Earlier conversations keep their own settings. Forgetting a Recent shortcut leaves the character settings in place.
 
-If you have a [local handover trial result](CONTINUITY.md#read-one-trial-result-at-iriss-desk), choose **Resident desk · Iris → Handover rehearsal**. Open one result file and step through the reported cases. This works with the release watch off.
+If you have a [local handover trial result](CONTINUITY.md#read-one-trial-result-at-iriss-desk), choose **Resident desk · Iris → Handover rehearsal**. Open `outcome.json` for the overall result and any recorded reason the trial stopped. Open a `result-N.json` to step through individual cases. This works with the release watch off.
 
 ## Check a work setup
 

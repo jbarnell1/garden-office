@@ -55,15 +55,77 @@ function fields(item, keys) {
 const count = (n, max) => Number.isSafeInteger(n) && n >= 0 && n <= max
 const metrics = ['opens', 'sends', 'successes']
 
+// Old trial reports did not record a reason. Never infer one from the
+// attempt count, including whether a request was billed or a limit was hit.
+const states = {
+  complete: 'The planned rounds finished.',
+  'no new cases': 'The last round added no new cases.',
+  review: 'A measured case needs review.',
+  stopped: 'The trial stopped early.',
+  unconfirmed: 'The trial couldn’t confirm the next checkpoint.',
+}
+const interruptions = {
+  cancelled: 'The runner received a stop request.',
+  deadline: 'The approved time window ended.',
+  timeout: 'The turn ran out of time.',
+  clock: 'The clock moved backwards.',
+}
+const issues = {
+  ...interruptions,
+  startup: 'The runner couldn’t prepare the next turn.',
+  response: 'No usable provider reply was confirmed.',
+  format: 'The reply didn’t match the allowed test format.',
+  evaluation: 'The local checks didn’t finish successfully.',
+  record: 'The runner couldn’t save the next checkpoint.',
+}
+
+function trialSummary(data) {
+  const { at, state, reason, calls, verified } = data
+  const keys = ['at', 'state', 'calls', 'verified']
+  if (reason !== undefined) {
+    const allowed = state === 'stopped' ? interruptions : state === 'unconfirmed' ? issues : {}
+    if (typeof reason !== 'string' || !Object.hasOwn(allowed, reason)) throw RangeError()
+    keys.push('reason')
+  }
+  if (
+    !fields(data, keys) ||
+    typeof state !== 'string' ||
+    !Object.hasOwn(states, state) ||
+    !count(calls, 8) ||
+    !count(verified, 4 + 8 * calls) ||
+    (calls && verified < 4) ||
+    (!calls && !['unconfirmed', 'stopped'].includes(state)) ||
+    (state === 'complete' && verified < 4 + calls)
+  )
+    throw RangeError()
+  const review = state === 'review' || state === 'unconfirmed' || state === 'stopped'
+  return {
+    at,
+    summary: {
+      title: states[state],
+      rule: reason
+        ? issues[reason]
+        : state === 'unconfirmed'
+          ? 'This report gives no reason.'
+          : 'Open a result file to inspect individual cases.',
+      finding: review
+        ? 'Check the last saved result. Never retry a request with unknown delivery.'
+        : 'These counts include the local baseline.',
+      totals: `Attempts ${calls} · Cases reported as passed ${verified}`,
+      review,
+    },
+  }
+}
+
 // A local file supplies data only. Independently compare the reported totals
 // to the policy. This view has no route to a provider or the local server.
 export function readTrial(text) {
   if (typeof text !== 'string' || text.length > maxSize) throw RangeError()
   const data = JSON.parse(text)
+  if (!count(data?.at, 8640000000000000) || data.at === 0) throw RangeError()
+  if (Object.hasOwn(data, 'state')) return trialSummary(data)
   if (
     !fields(data, ['at', 'prior', 'rows']) ||
-    !count(data.at, 8640000000000000) ||
-    data.at === 0 ||
     !count(data.prior, 60) ||
     data.prior < 4 ||
     !Array.isArray(data.rows) ||
@@ -103,7 +165,7 @@ export function readTrial(text) {
 
 export const trialMarkup = `<details id="iris-trial">
   <summary>Handover rehearsal</summary>
-  <small>Open a local result file from the Iris trial. Nothing is uploaded or run.</small>
+  <small>Open a trial outcome or a single result file. Nothing is uploaded or run.</small>
   <input type="file" accept=".json,application/json" hidden>
   <button type="button" class="secondary" data-trial-open>Open result file</button>
   <small role="status" data-trial-note></small>
@@ -143,17 +205,18 @@ export function trialStory(modal, available) {
     root.querySelector('ol').replaceChildren()
     for (const key of ['note', 'page', 'title', 'rule', 'finding', 'counts']) el(key).textContent = ''
   }
-  function show() {
-    const item = cases[index]
+  function show(item = cases[index]) {
     el('story').hidden = false
-    el('page').textContent =
-      'Case ' + (index + 1) + ' of ' + cases.length + (item.review ? ' · Review needed' : '')
+    el('page').textContent = item.steps
+      ? 'Case ' + (index + 1) + ' of ' + cases.length + (item.review ? ' · Review needed' : '')
+      : item.totals
+    el('detail').hidden = !item.steps
     for (const key of ['title', 'rule', 'finding']) el(key).textContent = item[key]
     el('story').classList.toggle('trial-review', item.review)
     el('counts').textContent = item.totals
     el('detail').open = false
     root.querySelector('ol').replaceChildren(
-      ...item.steps.map((step) => {
+      ...(item.steps ?? []).map((step) => {
         const node = document.createElement('li')
         node.textContent = step
         return node
@@ -177,13 +240,15 @@ export function trialStory(modal, available) {
       const raw = await file.text()
       if (!current()) return
       const result = readTrial(raw)
+      const stamp = 'Unverified report · ' + new Date(result.at).toLocaleDateString()
+      if (result.summary) {
+        el('note').textContent = stamp
+        show(result.summary)
+        return
+      }
       cases = result.cases
       const count = cases.filter((item) => item.review).length
-      el('note').textContent =
-        'Unverified report · ' +
-        new Date(result.at).toLocaleDateString() +
-        ' · ' +
-        (cases.length ? count + ' to review' : 'No new cases')
+      el('note').textContent = stamp + ' · ' + (cases.length ? count + ' to review' : 'No new cases')
       if (!cases.length) return
       index = Math.max(
         0,
@@ -191,7 +256,7 @@ export function trialStory(modal, available) {
       )
       show()
     } catch {
-      if (current()) el('note').textContent = 'Choose one result-N.json from an Iris handover trial.'
+      if (current()) el('note').textContent = 'Choose one outcome.json or result-N.json from an Iris trial.'
     }
   }
   el('next').onclick = () => {

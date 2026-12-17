@@ -73,3 +73,34 @@ test('the reader rejects paths, claims, unexpected text, invalid counters and ov
     assert.ok(cases[0].title && cases[0].steps.every((s) => typeof s === 'string' && s))
   }
 })
+
+test('trial outcomes accept old reports without guessing a reason and label verified counts as reported', () => {
+  const base = { at: sample.at, state: 'unconfirmed', calls: 3, verified: 16 }
+  const read = (patch) => readTrial(JSON.stringify({ ...base, ...patch })).summary
+  assert.match(read({}).rule, /no reason/)
+  assert.match(read({}).totals, /reported as passed 16/)
+  assert.match(read({ reason: 'timeout' }).rule, /ran out of time/)
+  assert.match(read({ reason: 'response' }).finding, /Never retry/)
+  for (const state of ['complete', 'review', 'no new cases', 'stopped', 'unconfirmed']) {
+    const summary = read({ state })
+    assert.equal(typeof summary.title, 'string')
+    assert.equal(summary.review, !['complete', 'no new cases'].includes(state))
+  }
+  for (const patch of [
+    { state: 'complete', reason: 'record' },
+    { state: 'stopped', reason: 'format' },
+    { state: 'complete', calls: 0, verified: 4 },
+    { state: 'complete', calls: 3, verified: 5 },
+    { calls: 9 },
+    { calls: 1, verified: 13 },
+    { calls: 1, verified: -1 },
+    { verified: 4.5 },
+    { reason: 'constructor' },
+    { reason: ['format'] },
+    { state: '__proto__' },
+    { message: 'private' },
+    { reason: '<script>' },
+    { rows: [blocked] },
+  ])
+    assert.throws(() => read(patch))
+})

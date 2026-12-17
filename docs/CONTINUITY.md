@@ -31,7 +31,9 @@ The preview lasts two minutes. A changed turn, checkout, application or project 
 
 ## Read one trial result at Iris’s desk
 
-In a local project, open **Motion and display → Resident desk · Iris → Handover rehearsal**. Choose **Open result file** and select one `result-N.json` produced by the developer trial. You can do this with the release watch off.
+In a local project, open **Motion and display → Resident desk · Iris → Handover rehearsal**. Choose **Open result file** and select either `outcome.json` for the whole trial or one `result-N.json` for a single round. You can do this with the release watch off.
+
+The outcome shows how many calls the runner attempted and how many cases it reports as passed, including the local baseline. An incomplete trial may indicate a stop request, clock change, deadline, timeout, preparation failure, missing reply, invalid format, failed evaluation or recording problem. Older reports may have no explanation. These labels cannot establish whether the provider received or billed a request, or whether you exhausted a plan. Review the last saved result before deciding what to do.
 
 Iris starts with the first case that needs review. **Inspect steps and totals** shows the simulated actions, startup attempts, sends and confirmations. For instance, adding a file after reviewing the note should prevent delivery. A missing acknowledgement can leave one send and zero confirmations. Never repeat a real send on the strength of that count.
 
@@ -49,7 +51,7 @@ node scripts/iris-relay.mjs --out "/private/new-iris-trial" --claude "/absolute/
 
 - The runner stays in the foreground and requires an awake computer. Stop it with Ctrl+C or create an empty file named `STOP` in the assignment directory. An already submitted request may still use capacity. There is no automatic installation or restart.
 - Each of at most eight rounds reserves a `claim-N.json` before sending. It has a two-minute limit and one text-only inference turn. The pinned native binary is rechecked each round. The runner uses safe and restricted modes, disables tools, MCP and session persistence and accepts only recognized event sequences. Managed policies and hooks can still apply. Provider-side retries are outside the office's control.
-- Check `baseline.json`, `result-N.json` and `outcome.json`. A claim without a result is unconfirmed. Never replay it blindly. The directory is single-use. No provider settings, project code or desktop history are included in the checkpoint.
+- Check `baseline.json`, `result-N.json` and `outcome.json`. A claim without a result is unconfirmed. Never replay it blindly. An interrupted trial saves a short reason code when possible. If recording the outcome itself fails, inspect the files already present. The directory is single-use. No provider settings, project code or desktop history are included in the checkpoint.
 - Local tests run with `node --test test/iris-relay.test.mjs test/pass-scenarios.test.mjs test/claude-continuation.test.mjs`. They make no live provider calls.
 
 The runner has no permission to edit an application, approve its own changes, create a pull request or publish. A maintainer can review useful cases and add them to the regression suite separately.
