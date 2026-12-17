@@ -5,15 +5,19 @@ import { randomUUID } from 'node:crypto'
 import { app, dialog, Menu, shell } from 'electron'
 import { join } from 'node:path'
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { realpath } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stableNode } from '../observer/node-path.mjs'
 import { projectKey } from '../observer/project.mjs'
 import { recordHook } from '../observer/index.mjs'
 
-const home = process.env.GARDEN_CHECK_HOME
+// Electron expands Windows short paths. Keep private storage canonical, too.
+const home = await realpath(process.env.GARDEN_CHECK_HOME)
 const profile = join(home, 'profile')
 const pictures = process.env.GARDEN_DESKTOP_PICTURES
 const studio = join(home, 'Juniper Studio')
+const sibling = join(home, 'Meadow')
+mkdirSync(sibling)
 const packaged = app.isPackaged
 mkdirSync(profile, { recursive: true })
 if (pictures) mkdirSync(pictures, { recursive: true })
@@ -68,6 +72,8 @@ dialog.showOpenDialog = async (_, options) => {
   if (welcome && options.properties.includes('openFile'))
     return { filePaths: [process.env.GARDEN_CHECK_NODE] }
   assert.deepEqual(options.properties, ['openDirectory'])
+  if (options.buttonLabel === 'Use for this visit') return { canceled: true }
+  if (options.buttonLabel === 'Remember folder') return { filePaths: [sibling] }
   if (welcome) {
     welcome = false
     return { filePaths: [studio] }
@@ -166,6 +172,7 @@ async function companionCheck(win) {
   await capture('companion')
   if (process.platform !== 'linux') {
     menuItem('pin').click()
+    for (let i = 0; i < 20 && !win.isAlwaysOnTop(); i++) await delay(50)
     assert.equal(win.isAlwaysOnTop(), true)
   }
   menuItem('visitWaiting').click()
@@ -245,12 +252,48 @@ const ask = (key) => ({
   detail: 'Review an example edit',
   options: ['allow', 'deny'],
 })
-async function openDesk(page, draft = false) {
+async function checkWorkspace(page) {
+  const { run, until } = pageCheck(page)
+  assert.equal(await run("gardenDesktop.chooseWorkspace('/path').then(r=>r.status)"), 'invalid')
+  assert.equal(await run('gardenDesktop.chooseWorkspace().then(r=>r.status)'), 'cancelled')
+  await openPicker(page)
+  await run("document.querySelector('[data-manage]').click()")
+  await run("document.querySelector('[data-persist]').click()")
+  assert.equal(await run("document.querySelector('[data-persist]').checked"), true)
+  await run("document.querySelector('[data-pick]').click()")
+  await until("document.querySelector('[data-folders] [data-unlink]')")
+  await run("document.querySelector('[data-manage]').click()")
+  const choice = await run("document.querySelector('.chat-launch select[name=tree]').value")
+  assert.match(choice, /^[0-9a-f]{24}$/)
+  assert.equal(
+    await run("document.querySelector('[data-folders] .workspace-row small').textContent"),
+    sibling + ' · Saved',
+  )
+  assert.equal(await run('gardenDesktop.projects().then(rows=>rows.length)'), 1)
+  await run("document.querySelector('[data-unlink]').click()")
+  assert.ok(await run("document.querySelector('[data-unlink]').dataset.confirm"))
+  await run("document.querySelector('[data-unlink]').click()")
+  await until("document.querySelector('.chat-launch select[name=tree]')?.value === ''")
+  assert.equal(
+    await run('gardenDesktop.disconnectWorkspace(' + JSON.stringify(choice) + ').then(r=>r.status)'),
+    'changed',
+  )
+  assert.equal(hosts.length, 0)
+  await run("document.querySelector('dialog[open]').requestClose()")
+  await until("!document.querySelector('dialog[open]')")
+  console.log('Verified workspace cancellation, link, office isolation and confirmed unlink.')
+}
+
+async function openPicker(page) {
   const { run, until } = pageCheck(page)
   await run(
     "document.dispatchEvent(new KeyboardEvent('keydown',{key:'O',ctrlKey:true,shiftKey:true,bubbles:true}))",
   )
   await until("document.querySelector('dialog[open] [data-preview]:enabled')")
+}
+async function openDesk(page, draft = false) {
+  const { run, until } = pageCheck(page)
+  await openPicker(page)
   if (draft) {
     await run(`{
       const field = document.querySelector('.chat-launch [name=topic]')
@@ -297,6 +340,7 @@ async function checkResting(page) {
   assert.deepEqual(await run("gardenDesktop.findOffice('Calendar')"), [])
   assert.equal(await run('gardenDesktop.attention([],false)'), false)
   assert.equal(await run('gardenDesktop.setListening(true)'), false)
+  assert.equal(await run('gardenDesktop.chooseWorkspace().then(r=>r.status)'), 'unavailable')
   assert.equal(
     await run(
       `fetch('api/conversations',{method:'POST',headers:{'Content-Type':'application/json','X-Garden':'conversations'},body:JSON.stringify({action:'catalog'})}).then(r=>r.status)`,
@@ -389,6 +433,7 @@ async function verify(win, index) {
   assert.equal(projects[0].name, index === 1 ? 'Juniper Studio' : 'Orchard')
   assert.equal(await run("fetch('api/codex').then(r=>r.status)"), 404)
   if (index === 1) {
+    await checkWorkspace(page)
     await companionCheck(win)
     // Preview only. Never write host settings or install a hook.
     const preview = await run(

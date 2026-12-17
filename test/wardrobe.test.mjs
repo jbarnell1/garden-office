@@ -41,7 +41,7 @@ test('changing sweaters preserves skin, geometry and the original vertex shading
   }
 })
 
-test('outfits follow a worker across desks and collisions, and never occupy another face', () => {
+test('outfits follow a worker across desks without changing a shared face', () => {
   const now = Date.now()
   const pref = (knit) => ({ name: 'Ash', role: 'Review', sprite: 0, knit })
   const prefs = filterPrefs({
@@ -56,7 +56,7 @@ test('outfits follow a worker across desks and collisions, and never occupy anot
   const create = (pins, previous) => dress(buildOffice('test', { pins }, rows, now + 3), previous)
   const first = create({ 1: 'a', 2: 'b' })
   const looks = first.floors[0].plan.looks
-  assert.notEqual(faceOf(looks[0]), faceOf(looks[1]))
+  assert.deepEqual(looks.map(faceOf), [0, 0])
   assert.deepEqual(
     looks.map((l) => outfit(l).name),
     ['Sage', 'Bluebell'],

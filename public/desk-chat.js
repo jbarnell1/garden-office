@@ -1,3 +1,4 @@
+import { editOptions } from './desk-options.js'
 import { sameRecovery } from './contracts-turn.js'
 import { applyPresence } from './contracts-presence.js'
 import { briefProblem, dependencyLabel, teamLimits } from './contracts-team.js'
@@ -28,6 +29,7 @@ const errors = {
   changed: 'This conversation or folder changed. Review the current desk before trying again.',
   draftSize: 'Save a shorter note here. The local copy holds about 4 KB of text.',
   busy: 'This worker or desk is already busy. Check its current status.',
+  externalBusy: 'Claude Code may still have this chat open. Close it there, then try again once its status is available.',
   resumeFailed:
     'Could not reopen this thread. Check its provider history, account and folder access. No new chat was started.',
   missing: 'This provider is unavailable. Verify the installation and review the folder again.',
@@ -169,9 +171,9 @@ export function deskChat({
     const office = ctx()
     panel.show({
       ...data,
-      git: office.git,
+      git: office.git && !data.workspace,
       name: office.name(data),
-      folderLabel: office.folderLabel(data.tree),
+      folderLabel: data.workspace ?? office.folderLabel(data.tree),
     })
     if (focusRequest === data.id) {
       focusRequest = undefined
@@ -202,7 +204,7 @@ export function deskChat({
     const subtitle = [
       providerName(row.provider),
       row.model,
-      office.folderLabel(row.tree),
+      row.workspace ?? office.folderLabel(row.tree),
       row.state
         ? 'Desk ' + row.seat + ' · ' + (dependencyLabel(row) ?? row.state)
         : new Date(row.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
@@ -307,7 +309,7 @@ export function deskChat({
   function review(id, snapshot) {
     const row = requireRow(id)
     const office = ctx()
-    if (!office.git) return
+    if (!office.git || row.workspace) return
     const binding = (action) => {
       let turn
       return {
@@ -352,6 +354,7 @@ export function deskChat({
     send,
     profile,
     team,
+    configure: (session) => editOptions({ session, sheet, modal, perform }),
     newConversation: (id) => chooser.launch({ from: lookup(id) }),
     switchConversation: (id) => chooser.list(lookup(id)),
     interrupt: (id, turn) => perform({ action: 'interrupt', id, turn }),
@@ -372,12 +375,12 @@ export function deskChat({
       refresh()
     },
     handoff,
-    planReply(id, text) {
+    planReply(id, text, goal) {
       const row = lookup(id)
       if (modal.open || !row || row.state === 'closed') return
       // Longer replies need a human-selected excerpt. Never truncate evidence.
       if (briefProblem('Plan', text)) return handoff(id, text)
-      return team.fromIntake(text)
+      return team.fromIntake(text, goal, row.provider)
     },
     pass(source, current, reserve, checkpoint) {
       return passDesk({
@@ -603,7 +606,10 @@ export function deskChat({
     discussRelease: (text, topic, discussion) => handoff(null, text, topic, discussion),
     launch: chooser.launch,
     list: chooser.list,
-    merge: (history, trees) => applyPresence(history, rows, trees),
+    merge: (history, trees) => applyPresence(history, rows, [
+      ...trees,
+      ...rows.filter((r) => r.workspace).map((r) => ({ id: r.tree, label: r.workspace })),
+    ]),
     mark(people) {
       for (const p of people) {
         const row = person(p.id)

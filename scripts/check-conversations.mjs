@@ -316,13 +316,15 @@ async function exercise(touch) {
     await wait('.cv-feed:has-text("After reconnect")')
     assert.equal(await p.inputValue(entry), 'A private draft')
     assert.equal(hosts[0].messages.length, 2)
-    const planReply = '.cv-feed button:text-is("Plan")'
+    const planReply = '.cv-feed button:text-is("Review plan")'
     if (touch) {
       await click(planReply)
-      await wait('.tp-goal')
-      assert.equal(await p.inputValue('.tp-goal [name=goal]'), '')
-      assert.match(await p.inputValue('.tp-goal [name=context]'), /coast is clear/)
-      await click('.tp-goal [data-back-draft]')
+      await wait('.tp-review')
+      assert.match(await p.textContent('.tp-review'), /Check this file/)
+      assert.match(await p.textContent('.tp-review'), /coast is clear/)
+      assert.equal(await p.locator('.tp-review [data-trust]').count(), 0)
+      await shot('quick-review')
+      await click('.tp-review [data-cancel-review]')
       assert.equal(await p.inputValue(entry), 'A private draft')
       assert.equal(hosts[0].messages.length, 2)
     } else assert.equal(await p.locator(planReply).count(), 0)

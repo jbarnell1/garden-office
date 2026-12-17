@@ -37,7 +37,7 @@
 }
 .chat-setup .chat-hosts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 #contents .chat-hosts label {
@@ -45,8 +45,8 @@
   align-items: center;
   gap: 7px;
   cursor: pointer;
-  min-height: 46px;
-  padding: 8px 12px;
+  min-height: 42px;
+  padding: 7px;
   border-radius: 14px;
   background: #f4f2eb;
   border: 1px solid transparent;
@@ -61,8 +61,14 @@
   color: #784630;
   border-color: #d39976;
 }
-#contents .chat-hosts [data-provider='copilot'] {
-  grid-column: 1 / -1;
+#contents .chat-hosts:has(label:last-child:nth-child(2)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#contents .chat-hosts label {
+  justify-content: center;
+  font-size: 13px;
+  text-align: center;
+  overflow-wrap: normal;
 }
 #contents .chat-hosts [data-provider='copilot']:has(input:checked) {
   background: #eeeaf9;
@@ -311,5 +317,85 @@
   }
   #resident-fit button {
     font-size: 13px;
+  }
+}
+
+.chat-setup :is([data-fresh], [data-return], [data-chat-options], [data-link-settings], .return-list) {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+.chat-setup [data-folders]:empty,
+.chat-setup [data-mode-hint]:empty,
+.chat-setup [hidden] {
+  display: none !important;
+}
+.chat-setup .chat-option-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.chat-setup [data-folders] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.chat-setup :is([data-folders], [data-return]) button {
+  font-size: 14px;
+}
+.chat-setup .return-list {
+  max-height: min(40vh, 340px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+}
+.chat-setup .return-list button {
+  display: grid;
+  justify-content: stretch;
+  text-align: left;
+  gap: 3px;
+  padding: 11px 14px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.chat-setup .return-list button:is(:hover, :focus-visible) {
+  background: #e8f1e8;
+}
+#conversation .cv-who button.cv-model {
+  display: block;
+  padding: 3px 0;
+  color: var(--cv-muted);
+  font: inherit;
+  min-width: 0;
+  min-height: 0;
+}
+#conversation .cv-who button.cv-model:enabled:hover {
+  color: var(--cv-accent);
+  text-decoration: underline;
+}
+
+
+.chat-setup .workspace-row {
+  display: grid;
+  gap: 5px;
+  background: #f4f3eb;
+  padding: 12px;
+  border-radius: 14px;
+}
+.chat-setup .workspace-row button {
+  justify-self: start;
+  text-decoration: underline;
+  color: var(--green);
+}
+
+@media (max-width: 520px), (max-height: 820px) {
+  #contents .chat-setup .chat-launch,
+  #contents .chat-setup [data-fresh],
+  #contents .chat-setup [data-chat-options] {
+    gap: 7px;
+  }
+  #contents .chat-setup .chat-launch :is(select, input:not([type])) {
+    padding-block: 8px;
   }
 }

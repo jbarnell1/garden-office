@@ -99,7 +99,7 @@ export function campusView({
   if (!project.hosted && project.explicit && desktop?.checkOffices) {
     window.addEventListener('garden-campus-check', () => {
       if (view) return view.check?.(true)
-      if (canCheck()) open(true)
+      if (canCheck()) open('check')
     })
   }
 
@@ -117,7 +117,11 @@ export function campusView({
           : await desktop.campus()
       // A new dialog might have opened while the shelf was loading. Never
       // replace another editor, or reopen a sheet the user just closed.
-      if (!rows?.length || !canShow()) return
+      if (!canShow()) return
+      if (!rows?.length) {
+        if (shortcut === 'visit') sheet('Project campus', '<p>Open a project folder to place it on campus.</p>')
+        return
+      }
       const title = claude ? 'Claude campus' : 'Project campus'
       // The shared island has no project key and never participates in a survey.
       const sites =
@@ -341,7 +345,7 @@ export function campusView({
       if (!current()) return
       root.querySelector('.campus-close').focus({ preventScroll: true })
       refresh()
-      if (shortcut) state.check?.(true)
+      if (shortcut === 'check') state.check?.(true)
     } catch (error) {
       const showError = canShow() || (modal.open && modal.querySelector('#campus'))
       stop()
@@ -371,5 +375,6 @@ export function campusView({
     view.spots = spots
     return true
   }
-  return { open, remember, draw }
+  // Navigation only. The explicit check shortcut separately requests a survey.
+  return { open, remember, draw, visit: () => open('visit') }
 }

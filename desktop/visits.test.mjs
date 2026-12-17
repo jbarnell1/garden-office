@@ -172,6 +172,9 @@ test('resting rotates a private document generation and sends only a boolean to 
   const unsubscribe = api.onResting((...args) => states.push(args))
   ipcRenderer.emit('garden:ready', {}, 5)
   await api.setListening(true)
+  assert.equal((await api.chooseWorkspace('/project')).status, 'invalid')
+  assert.equal((await api.disconnectWorkspace('/project')).status, 'invalid')
+  await api.chooseWorkspace()
   ipcRenderer.emit('garden:resting', { sender: 'private' }, true, 99)
   ipcRenderer.emit('garden:cadence', {}, 'normal')
   assert.equal(document.documentElement.dataset.cadence, 'pause')
@@ -179,12 +182,17 @@ test('resting rotates a private document generation and sends only a boolean to 
   ipcRenderer.emit('garden:resting', {}, false, 'invalid')
   ipcRenderer.emit('garden:resting', {}, false, 7)
   await api.setListening(true)
+  await api.chooseWorkspace(true)
+  await api.disconnectWorkspace('b'.repeat(24))
   unsubscribe()
   ipcRenderer.emit('garden:resting', {}, true)
   assert.deepEqual(states, [[true], [false]])
   assert.deepEqual(calls, [
     ['garden:listening', 5, true],
+    ['garden:choose-workspace', 5, false],
     ['garden:listening', undefined, false],
     ['garden:listening', 7, true],
+    ['garden:choose-workspace', 7, true],
+    ['garden:disconnect-workspace', 7, 'b'.repeat(24)],
   ])
 })

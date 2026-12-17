@@ -244,6 +244,6 @@ export function folderChoices({ form, ctx, active, catalog, hosts, members, upda
     }
   }
   check.onclick = scan
-  scan()
-  return { warnings, selection, clear }
+  const ready = scan()
+  return { warnings, selection, clear, ready }
 }

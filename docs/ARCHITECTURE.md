@@ -39,6 +39,12 @@ flowchart TD
 
 Keep one-way projections small. The desk signal contains activity kind, timing, provider and applicable checkout, model or request category. It omits raw messages, credentials and native approvals. The [turn contract](../public/contracts-turn.js) rejects stale standup links. [Conversation](../public/contracts-conversation.js) and [team](../public/contracts-team.js) rules are shared. Server checks still apply to direct requests.
 
+## Workspace and resume boundaries
+
+[Workspace links](../lib/workspace-folders.mjs) use an OS-selected directory, a project-specific key and physical checkout identity. A connected folder supplies a personal working directory and advisory [history](../lib/workflow-history.mjs). Git delivery and automatic team placement still require their original checkout grants. A [Claude candidate](../lib/claude-history.mjs) stays private to the server. [Resume checks](../lib/claude-resume.mjs) bind a selection to its folder, provider thread and current file version, and hold a process-wide writer claim until closure. A process outside the office can race the status check. Explicit user confirmation remains necessary.
+
+Changing personal chat options reconnects the same thread between turns. A generation marker discards late events from the previous handle. The provider must acknowledge a requested restriction. [Rich replies](../public/reply-markup.js) use a locally bundled Marked lexer and an allowlist of text and formatting elements. A bounded diagram parser draws supported relationships locally. Source text remains available.
+
 ## Provider changes
 
 [Pass the desk](CONTINUITY.md) shares the normal executable preview, physical folder checks, native adapters and send path. [The transfer](../lib/conversation-pass.mjs) binds the note to a completed turn and a two-minute, single-use grant. The new host initializes offstage. A failed handshake leaves the old conversation available. Concurrent proposals cannot replace an in-progress pass. Project changes, suspension and cancellation invalidate pending transfers. Once the new host confirms its identity, the visible desk changes and the original grant is consumed. Delivery can still be uncertain. Never fall back to another send on timeout.

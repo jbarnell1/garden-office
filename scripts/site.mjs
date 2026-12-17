@@ -69,6 +69,7 @@ export const request=await createDemo(async size=>{
     'docs/DMSANS-LICENSE.txt',
     'docs/FRAUNCES-LICENSE.txt',
     'docs/LUCIDE-LICENSE.txt',
+    'docs/MARKED-LICENSE.txt',
   ])
     write(file.split('/').at(-1), await readFile(new URL('../' + file, import.meta.url)))
   return files

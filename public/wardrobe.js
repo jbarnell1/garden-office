@@ -1,5 +1,4 @@
-// Keep a distinct avatar index per floor. The extra rows are colourways
-// of those same six rigs, used by photos and the building windows too.
+// A look selects a face and a colourway, shared by the desk, portrait and windows.
 export const faces = 6
 export const swatches = [
   { name: 'Original' },
@@ -20,3 +19,18 @@ export const dressedLook = (face, knit) =>
       0,
       swatches.findIndex((s) => s.name === knit),
     )
+
+// Defaults for named characters. This is a paint choice only. Never use
+// display names to match workers, saved preferences or provider sessions.
+const defaults = new Map(Object.entries({
+  maya: 0, theo: 1, iris: 2, ben: 3, aya: 4, finn: 5,
+  ada: dressedLook(0, 'Marigold'), ellis: dressedLook(1, 'Marigold'), nell: dressedLook(4, 'Sage'),
+  ivy: dressedLook(0, 'Sage'), elias: 3, june: 4, piper: 4, fern: 5,
+  rory: 2, wren: 0, pip: 1, jules: 2, sol: 3, linden: 4,
+  joy: 0, eden: 4, kit: 5, noa: 2, ren: 1, cleo: 4, jude: 3,
+  jasper: 5, hazel: 2, skye: 0, briar: 4,
+}))
+
+export function namedLook(name) {
+  if (typeof name === 'string') return defaults.get(name.trim().toLowerCase().replace(/ \d+$/, ''))
+}

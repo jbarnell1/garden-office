@@ -51,7 +51,24 @@ async function agent(mode, sessionId) {
         update('agent_thought_chunk', 'Do not display')
         message('Reply')
       }
-      reply({ sessionId: mode === 'wrong' ? 'invalid' : sessionId, ...model('model-a') })
+      if (mode === 'legacy') {
+        reply({
+          sessionId,
+          models: { currentModelId: 'old', availableModels: [{ modelId: 'old' }, { modelId: 'second' }] },
+        })
+        continue
+      }
+      const initial = model('model-a')
+      if (mode === 'menu') {
+        initial.configOptions[0].options = [
+          { value: 'model-a' },
+          {
+            name: 'PRIVATE',
+            options: [{ value: 'model-b' }, { value: 'broken model' }, { value: 'model-a' }],
+          },
+        ]
+      }
+      reply({ sessionId: mode === 'wrong' ? 'invalid' : sessionId, ...initial })
     } else if (method === 'session/set_config_option') {
       assert.deepEqual(params, { sessionId, configId: 'engine', value: 'model-b' })
       reply(model('model-b'))
@@ -145,6 +162,32 @@ async function fixture(t, mode) {
   }
   return { events, open, wait }
 }
+
+test('Copilot reads grouped config selections and legacy model IDs without descriptions', async (t) => {
+  const current = await fixture(t, 'menu')
+  await current.open({ model: 'model-b' })
+  assert.deepEqual(await current.wait('ready'), {
+    type: 'ready',
+    hostId: uuid,
+    model: 'model-b',
+    models: ['model-a', 'model-b'],
+  })
+  const legacy = await fixture(t, 'legacy')
+  await legacy.open()
+  assert.deepEqual(await legacy.wait('ready'), {
+    type: 'ready',
+    hostId: uuid,
+    model: 'old',
+    models: ['old', 'second'],
+  })
+})
+
+test('Copilot rejects mode overrides instead of silently ignoring them', async (t) => {
+  const f = await fixture(t, 'deny')
+  await assert.rejects(f.open({ mode: 'plan' }), /Invalid/)
+  await assert.rejects(f.open({ mode: 'allow-all' }), /Invalid/)
+  assert.deepEqual(f.events, [])
+})
 
 for (const mode of ['image', 'deny', 'incomplete', 'foreign', 'cancel', 'truncated']) {
   test('Copilot ACP handles ' + mode + ' without permanent tool grants or private output', async (t) => {

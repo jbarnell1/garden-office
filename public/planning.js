@@ -1,4 +1,5 @@
 import { request } from './api.js'
+import { historyNote } from './contracts-history.js'
 import { zoneNames } from './architect.js'
 
 // Choose the smallest footprint that keeps the minimum number of floors.
@@ -133,18 +134,21 @@ export function showPlan(root, rec, local) {
   for (const step of rec.coordination) append(steps, 'li', step)
   if (!rec.summary) return
   const { commits, days } = rec.summary
-  append(
-    root,
-    'small',
-    (local ? 'Git' : 'Example') +
-      ' · ' +
-      commits +
-      ' commits across ' +
-      days +
-      (days === 1 ? ' day' : ' days') +
-      ' · Auto suggests ' +
-      rec.suggested,
-  )
+  const context = historyNote(rec.summary)
+  if (local && context && !rec.reason?.includes(context)) append(root, 'small', context)
+  if (rec.summary.status !== 'unavailable')
+    append(
+      root,
+      'small',
+      (local ? 'Git' : 'Example') +
+        ' · ' +
+        commits +
+        ' commits across ' +
+        days +
+        (days === 1 ? ' day' : ' days') +
+        ' · Auto suggests ' +
+        rec.suggested,
+    )
   const w = rec.workflow
   if (local && w) {
     const line = w.days

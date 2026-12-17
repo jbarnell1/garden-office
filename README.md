@@ -37,6 +37,8 @@ Pick an empty desk, choose Claude Code, Codex or the [GitHub Copilot CLI preview
 
 **Find your work.** In the desktop app, press **Ctrl/⌘+Shift+P** and search for a project, person or task. Use **W** to see who shares a checkout. From conversation history, press **Ctrl/⌘+Shift+Space** to focus a waiting question or permission request.
 
+**Returning to existing work?** In Local sessions, use **+ → Claude Code → Resume a conversation**. The desktop [workspace picker](docs/WORKSPACES.md) keeps related repositories in one office. Change the model and permissions from the [chat header](docs/CONVERSATIONS.md), or review a proposed assignment directly from Maya’s reply.
+
 Using a managed laptop? [Check work tools](docs/WORK-TOOLS.md) from **New conversation** to see which commands the office can find without running them. Your provider’s permissions and company access controls still apply.
 
 Select the branch icon to [review a change at the desk](docs/DELIVERY.md). Ask for a correction or tests, then review the result before requesting a commit, push or draft pull request. [See how two live agents fixed and retested a booking rule](docs/DELIVERY.md#live-local-delivery). In the [scripted demo](https://jbarnell1.github.io/garden-office/#conversation), allow or decline Ada’s edit, type **review**, then choose **Try every pair** and reply. June’s fictional Copilot review checks 441 booking pairs locally.

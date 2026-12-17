@@ -1,4 +1,5 @@
 import { workShape } from './work-shape.js'
+import { historyNote } from './contracts-history.js'
 import { esc, icon, validPortrait } from './studio-ui.js'
 import { teamLimits } from './contracts-team.js'
 
@@ -15,6 +16,8 @@ function evidence(project) {
   if (!project) return 'History unavailable. Start with one owner and add help as needed.'
   const { summary, workflow, suggested } = project
   const lines = [`Room for ${suggested} ${suggested === 1 ? 'desk' : 'desks'} in the suggested layout.`]
+  const context = historyNote(summary)
+  if (context) lines.push(context)
   const primary = summary.areas?.[0]
   if (primary)
     lines.push(
@@ -26,7 +29,7 @@ function evidence(project) {
     )
   if (workflow?.days)
     lines.push(`Activity across ${workflow.days} days peaked at ${workflow.peak} people working at once.`)
-  if (!primary && !workflow?.days) lines.push('There’s little local history to go on yet.')
+  if (!primary && !workflow?.days && !context) lines.push('There’s little local history to go on yet.')
   return lines.map(esc).join(' ')
 }
 
@@ -52,7 +55,7 @@ export function baseOffice({ sheet, plan, team, available, portraits }, back) {
     <div class="bo-samples">${examples.map(([name], i) => `<button type="button" aria-pressed="${!i}">${name}</button>`).join('')}</div>
     ${available ? `<label>Goal<textarea rows="3" maxlength="${teamLimits.brief}"></textarea></label>` : '<p data-example></p>'}
     <div class="bo-plan" role="status" aria-atomic="true"></div>
-    ${available ? '<button class="primary" data-draft>Open editable brief</button>' : ''}
+    ${available ? '<button class="primary" data-draft>Review plan</button>' : ''}
     <details><summary>Behind this office</summary>
     <small>One owner handles intake, design, implementation and docs. Bring in an independent reviewer for a second opinion.</small>
     <small data-history>Checking the project…</small></details>

@@ -12,13 +12,31 @@ Maya is fixing a double booking at Marmalade’s window seat. Try declining the 
 node server.mjs --project "/path/to/your/project"
 ```
 
-1. In **Local sessions**, click an empty desk or choose **New conversation**. No observer hooks are required.
-2. Choose [Claude Code](CLAUDE-SESSION.md), [Codex](CODEX-SESSION.md) or [GitHub Copilot CLI](#github-copilot-cli-preview). Check the folder, give the person a name and optionally enter a supported model ID. Leave the model blank for the provider default. The provider can reject an unavailable model.
+1. In **Local sessions**, select **+**, click an empty desk or choose **New conversation**. No observer hooks are required.
+2. Choose [Claude Code](CLAUDE-SESSION.md), [Codex](CODEX-SESSION.md) or [GitHub Copilot CLI](#github-copilot-cli-preview). Check the folder, give the person a name and choose a model or enter a supported ID under **Other model**. **Default** follows provider settings. The provider can reject an unavailable model.
 3. For easier recall, give the conversation an optional task label. **Keep a local link in Recent** saves a shortcut after work starts. Keep personal or sensitive details out of names and labels.
 4. Choose **Review and connect**. Check the absolute path and native program before trusting them. The CLI runs as you. Project configuration and hooks may run. Your account, tool policies and provider history apply. A request may incur usage and change files.
 5. Send a message. Use **Shift+Enter** for a new line. Expand tool activity for details, select the worker’s name for their profile or use the back arrow to leave them working. **Escape** backs out of a confirmation or conversation.
 
 The [Codex desktop sign-in flow](CODEX-SESSION.md#connect-an-account) opens the provider’s browser login. Configure Claude Code separately with an approved account. Keep secrets out of the conversation and model fields.
+
+## Bring in Claude Code sessions
+
+Choose **+ → Claude Code**, select the original working folder and choose **Resume a conversation**. The desktop app can [link folders from other repositories](WORKSPACES.md). Search by title or date. Only the newest 32 verified top-level candidates are shown. Claude sessions without a custom title show a date. A short desk name and a task label, such as “API review”, make a worker easier to find later.
+
+- **Save to Recent** keeps a private link. This works even if the original conversation is still active. It never sends a message.
+- **Save and review connection** prepares a resume. Close the original session in Claude Code first. If the office cannot confirm its status, keep the link, then try again from **Recent**.
+- Check the exact folder and application. Confirm that you closed the chat elsewhere, then select **Resume**. The provider restores its own context. Claude Code’s earlier transcript stays with Claude Code.
+
+The list is a bounded local view of sessions eligible for the provider’s [resume command](https://code.claude.com/docs/en/how-claude-code-works). It can omit older sessions, unsupported log formats, subagents and sessions from a different physical folder. Codex and Copilot show open desks and Garden Office links for the chosen folder.
+
+## Change settings and read replies
+
+The startup menu offers suggested models. In a personal chat, select the model beneath the worker's name for the choices reported by the provider when available. After a reply or a verified resume, finish the turn and clear staged files. **Apply and reconnect** closes the current connection, verifies the folder and reopens the same provider thread. No message is replayed. If the connection fails, check provider history before continuing.
+
+Claude Code offers **Plan first** and Codex offers a **Read-only sandbox** alongside the provider default. The office requires confirmation from the adapter for these restrictions. Copilot keeps its configured permissions. Team assignments keep their own reviewed scope. This menu never enables permission bypass.
+
+Agent replies support Markdown headings, lists, tables, inline code, fenced code and a limited set of Mermaid flowcharts, class and sequence diagrams and PlantUML class and sequence diagrams. Use **View source** or copy the code. Unsupported syntax stays as text. HTML, images and links in replies cannot run scripts or load external content.
 
 ## GitHub Copilot CLI preview
 

@@ -1,3 +1,5 @@
+import { briefFingerprint } from './team-preview.js'
+import { intakeGoal } from './intake-prompt.js'
 import { chooseSeat, nextName, providerChoices, providerName } from './desk-choice.js'
 import { conversationLimits, validProvider } from './contracts-conversation.js'
 import {
@@ -148,7 +150,7 @@ function briefSummary(data) {
     ${data.context ? `<b>Shared context</b><p>${esc(data.context)}</p>` : ''}</div>`
 }
 
-export function reviewTeam(data, locations, warnings = []) {
+export function reviewTeam(data, locations, warnings = [], quick = false) {
   const { members, turns, minutes } = data
   if (
     !Array.isArray(locations) ||
@@ -169,6 +171,27 @@ export function reviewTeam(data, locations, warnings = []) {
     .filter((names) => names.length > 1)
     .map((names) => esc(new Intl.ListFormat('en').format(names)) + ' share a folder.')
   const count = members.length
+  if (quick) {
+    const people = [...groups.values()]
+      .map(
+        ({ folder, binary, rows }) =>
+          `<div class="tp-location"><strong>${esc(providerName(rows[0].provider))}</strong>
+       ${rows.map((m) => `<div><b>${esc(m.name)}</b> · ${esc(m.role)}${m.autoTree ? `<small> · ${esc(m.autoBranch)} · ${esc(m.autoHead.slice(0, 12))}</small>` : ''}</div>`).join('')}
+       <code>${esc(folder)}</code><code>${esc(binary)}</code></div>`,
+      )
+      .join('')
+    return `<h2 tabindex="-1">${count === 1 ? 'One owner' : 'A team of ' + count}</h2>
+      <p class="tp-request">${esc(data.goal)}</p>
+      ${data.context ? '<details><summary>Shared context · ' + data.context.length + ' characters</summary><p class="tp-request">' + esc(data.context) + '</p></details>' : ''}
+      ${people}
+      ${shared.length ? '<small class="tp-caution">' + shared.join(' ') + '</small>' : ''}
+      ${warnings.length ? '<small class="tp-caution">' + esc(warnings.join(' · ')) + '</small>' : ''}
+      <small>${count > 1 ? 'The lead can start teammates and share the goal, context and results across providers.' : 'The lead will receive the goal and any shared context.'} Attachments stay in the original chat. Up to ${number(turns, 'automatic turn')} in ${number(minutes, 'minute')}. You can pause or stop.</small>
+      <small>Starting confirms you trust these folders and apps. Provider permissions and hooks apply. Work can edit files, run commands and use your plan.${members.some((m) => m.provider === 'claude') ? ' Claude skips its folder trust dialog.' : ''}</small>
+      <small role="status"></small>
+      <div class="tp-controls"><button type="button" class="secondary" data-back>Edit plan</button>
+      <button type="button" class="primary" data-start>Approve and start</button></div>`
+  }
   return `<h2 tabindex="-1">Review before starting</h2>
     ${briefSummary(data)}
     <div class="tp-limits"><strong>Automatic work · ${number(turns, 'turn')} total · ${number(minutes, 'minute')}</strong>
@@ -212,7 +235,7 @@ const briefForm = (source) => `<form autocomplete="off" class="tp-goal">
       <small>Overrides the suggested size for this trial. Uses a timed assignment with no helpers. For ordinary work leave this off. No repeat runs are scheduled.</small>
     </details>
     <small role="status"></small>
-    <button class="primary" type="submit">Suggest team ${icon('arrow-right')}</button>
+    <button class="primary" type="submit">Review suggestion ${icon('arrow-right')}</button>
   </form>`
 
 function rosterForm(draft, ctx, catalog) {
@@ -281,6 +304,7 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
     form.setAttribute('aria-busy', String(busy))
   }
   let current
+  let quick = !!route?.suggest
   brief.onsubmit = async (e) => {
     e.preventDefault()
     if (!active() || brief.hidden || brief.getAttribute('aria-busy') === 'true') return
@@ -298,11 +322,13 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
       goal.focus()
       return
     }
+    if (!suggestion && !baseline && request.size === 'auto' && workShape(request.goal).count > 1) quick = true
     lock(brief, true)
     note.textContent = 'Checking available desks and project activity…'
     try {
       if (
         !baseline &&
+        !quick &&
         (request.size === 1 || (request.size === 'auto' && workShape(request.goal).count === 1))
       ) {
         return solo(request)
@@ -313,7 +339,14 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
         profiles?.().catch(() => []),
       ])
       if (!active()) return
-      const draft = suggestTeam(request, project, ctx(), hosts, people)
+      const installed = hosts.installed
+      const preferred = quick && route?.provider
+      const choices =
+        preferred && installed.includes(preferred)
+          ? { ...hosts, installed: [preferred, ...installed.filter((p) => p !== preferred)] }
+          : hosts
+      const draft = suggestTeam(request, project, ctx(), choices, people)
+      if (preferred && installed.includes(preferred)) draft.members[0].provider = preferred
       if (baseline)
         draft.explanation = 'One lead for comparison. Rate the outcome in HQ before dismissing the team.'
       current?.remove()
@@ -370,6 +403,7 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
         },
       })
       form.querySelector('[data-back]').onclick = () => {
+        quick = false
         folders.clear()
         note.textContent = 'Suggesting again replaces your roster edits.'
         change(brief)
@@ -385,27 +419,41 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
           turns: form.elements.turns.valueAsNumber,
           members: folders.selection(),
         }
-        if (!data.members) return
+        if (!data.members) {
+          form.classList.remove('tp-checking')
+          return
+        }
         const problem = planProblem(data, ctx(), hosts)
         if (problem) {
+          form.classList.remove('tp-checking')
           message.textContent = problem
           return
         }
         message.textContent = 'Checking folders and applications…'
         lock(form, true)
         try {
-          const preview = await call({ action: 'preview', ...data })
+          const { goal, context, ...scope } = data
+          const previewData = quick ? { ...scope, briefHash: await briefFingerprint(goal, context) } : data
+          if (!active() || !form.isConnected) return
+          const preview = await call({ action: 'preview', ...previewData })
           if (!active() || !form.isConnected) return
           if (!preview.confirm) throw Error('The plan could not be verified.')
           message.textContent = ''
           const warnings = folders.warnings()
           folders.clear()
-          approve(form, data, preview, warnings)
+          approve(form, data, preview, warnings, quick)
         } catch (err) {
           message.textContent = err.message
         } finally {
+          form.classList.remove('tp-checking')
           lock(form, false)
         }
+      }
+      if (quick) {
+        form.classList.add('tp-checking')
+        form.querySelector('[role=status]').textContent = 'Checking folders and applications…'
+        await folders.ready
+        if (active() && form.isConnected && !form.hidden) form.requestSubmit()
       }
     } catch (err) {
       note.textContent = err.message
@@ -413,14 +461,14 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
       lock(brief, false)
     }
   }
-  // Maya already received this goal from the user. Only skip the duplicate
-  // goal step when sizing leads to an editable roster, never a solo launch.
-  if (route?.suggest && workShape(suggestion.goal).count > 1) brief.requestSubmit()
+  // Only a human-authored goal can skip the brief. A provider reply
+  // remains separate reference material through preview and dispatch.
+  if (quick) brief.requestSubmit()
 
-  function approve(form, data, preview, warnings) {
+  function approve(form, data, preview, warnings, direct) {
     const page = document.createElement('section')
     page.className = 'tp-review'
-    page.innerHTML = reviewTeam(data, preview.locations, warnings)
+    page.innerHTML = reviewTeam(data, preview.locations, warnings, direct)
     root.append(page)
     const trust = page.querySelector('[data-trust]')
     const start = page.querySelector('[data-start]')
@@ -428,18 +476,41 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
     const note = page.querySelector('[role=status]')
     change(page)
     back.onclick = () => {
+      quick = false
       page.remove()
       change(form)
     }
-    trust.onchange = () => {
-      start.disabled = !trust.checked
+    if (direct && route?.back) {
+      const cancel = document.createElement('button')
+      cancel.type = 'button'
+      cancel.dataset.cancelReview = ''
+      cancel.textContent = route.label
+      cancel.onclick = () =>
+        active() && !start.disabled && route.back({ goal: data.goal, context: data.context })
+      page.append(cancel)
     }
+    if (trust)
+      trust.onchange = () => {
+        start.disabled = !trust.checked
+      }
     start.onclick = async () => {
-      if (!active() || !page.isConnected || !trust.checked || start.disabled || trust.disabled) return
-      start.disabled = trust.disabled = back.disabled = true
+      if (
+        !active() ||
+        !page.isConnected ||
+        start.disabled ||
+        (!direct && (!trust?.checked || trust.disabled))
+      )
+        return
+      start.disabled = back.disabled = true
+      if (trust) trust.disabled = true
       note.textContent = 'Starting the lead…'
       try {
-        const result = await call({ action: 'start', confirm: preview.confirm, trusted: true })
+        const result = await call({
+          action: 'start',
+          confirm: preview.confirm,
+          trusted: true,
+          ...(direct && { goal: data.goal, context: data.context }),
+        })
         if (active()) watch(result.team)
       } catch (error) {
         note.textContent = error.message + ' Reopen the team view to check its status before trying again.'
@@ -937,11 +1008,13 @@ export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit,
       return false
     return show({ goal: '', context: text, source: 'a conversation' }, { back, label: 'Back to reply' })
   }
-  open.fromIntake = (text) => {
+  open.fromIntake = (text, prompt, provider) => {
     if (modal.open || !text || briefProblem('Plan', text)) return false
+    const original = intakeGoal(prompt)
+    const goal = briefProblem(original, text) ? '' : original
     return show(
-      { goal: '', context: text, source: 'an intake conversation' },
-      { back: () => modal.close(), label: 'Back to conversation' },
+      { goal, context: text, source: 'an intake conversation' },
+      { back: () => modal.close(), label: 'Back to conversation', suggest: !!goal, provider },
     )
   }
   open.atReception = (panel, draft, back) => {
@@ -966,7 +1039,7 @@ export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit,
         !modal.querySelector('#resident-fit'))
     )
       return false
-    return show({ goal, context, source })
+    return show({ goal, context, source }, { suggest: source === 'the planning board' })
   }
   return open
 }

@@ -36,6 +36,14 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
     return ipcRenderer.invoke('garden:attention', await active, rows, muted)
   },
   chooseProject: () => ipcRenderer.invoke('garden:choose'),
+  chooseWorkspace: async (remember = false) => {
+    if (typeof remember !== 'boolean') return { status: 'invalid' }
+    return ipcRenderer.invoke('garden:choose-workspace', await active, remember)
+  },
+  disconnectWorkspace: async (id) => {
+    if (typeof id !== 'string' || !/^[a-f0-9]{24}$/.test(id)) return { status: 'invalid' }
+    return ipcRenderer.invoke('garden:disconnect-workspace', await active, id)
+  },
   signInCodex: async () => ipcRenderer.invoke('garden:codex-sign-in', await active),
   officeView: async (ids) => {
     return ipcRenderer.invoke('garden:view', await active, ids)

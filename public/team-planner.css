@@ -293,3 +293,20 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+#team-planner .tp-request {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 24vh;
+  overflow-y: auto;
+}
+#team-planner [data-cancel-review] {
+  color: var(--green);
+  text-decoration: underline;
+  font-size: 14px;
+  padding: 6px;
+}
+
+#team-planner .tp-roster.tp-checking > :not([role='status']) {
+  display: none;
+}

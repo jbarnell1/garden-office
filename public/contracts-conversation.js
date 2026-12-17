@@ -67,7 +67,7 @@ export function validClaudeModel(model) {
   return (
     typeof model === 'string' &&
     model.length <= 64 &&
-    /^(?:opus|sonnet|haiku|claude-(?:opus|sonnet|haiku|fable)(?:-\d+)*(?:\[1m\])?)$/.test(model)
+    /^(?:opus|sonnet|haiku|fable|claude-(?:opus|sonnet|haiku|fable)(?:-\d+)*(?:\[1m\])?)$/.test(model)
   )
 }
 

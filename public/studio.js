@@ -12,6 +12,7 @@ import { portraitEditor } from './portrait-editor.js'
 import { dressedLook, faceOf, outfit } from './wardrobe.js'
 import { bindProjects, readerShortcut } from './projects.js'
 import { campusView } from './campus-view.js'
+import { viewPicker } from './view-picker.js'
 import { firstDay } from './first-day.js'
 import { furnishingEditor } from './decor-editor.js'
 import { behindTheBuild, chapterFor, chapterShelf } from './inside.js'
@@ -205,7 +206,7 @@ const directory = createDirectory({
   change: () => invalidate(),
   visit: (id) => visitDesk(id, true),
 })
-let windowLight, beforeFind, visitOrigin, campus, hq, practice, decorEditor
+let windowLight, beforeFind, visitOrigin, campus, hq, practice, decorEditor, views
 let quiet = false
 const companion = createCompanion({
   native: window.gardenDesktop,
@@ -416,9 +417,7 @@ function showContext() {
   $('#people').hidden = !!selected || overview || !!playback.current
   $('#labels').hidden = overview
   $('#windows').hidden = $('#directory').hidden = !overview
-  $('#building').setAttribute('aria-pressed', String(overview))
-  const shortcut = window.gardenDesktop?.platform === 'darwin' ? '⌘K' : 'Ctrl+K / ⌘K'
-  $('#building').title = (overview ? 'Back to floor' : 'Whole building') + ' · Find a desk (' + shortcut + ')'
+  views.refresh(office.floors, level, overview)
   if (selected || overview) for (const node of $$('#stories,#observations,#gather')) node.hidden = true
   if (selected) {
     const { p, index, seat } = selected
@@ -457,7 +456,6 @@ function showContext() {
     label('#returnStatus', '')
   }
   for (const arrow of $$('.floorControls [data-act]')) arrow.hidden = overview
-  $('#visitHQ').hidden = !overview
   if (!overview) return
   $('#player').hidden = $('button[data-act=director]').hidden = true
   label('#floor', floorCount() + (floorCount() === 1 ? ' floor' : ' floors'))
@@ -870,6 +868,7 @@ function updatePanel() {
   $('#levels').title = waiting ? 'Choose floor · A session needs you' : 'Choose floor'
   $('#example').classList.toggle('on', !local)
   $('#local').classList.toggle('on', local)
+  $('#add-chat').hidden = !driveAvailable() || !!standup || !!liveReplay
   $('#player').hidden = feed
   $('button[data-act=director]').hidden = feed
   $('#stories').hidden = local || !!standup || !!liveReplay
@@ -2007,7 +2006,7 @@ function editWorker() {
   <label>Name<input type="text" name="nickname" maxlength="${chat ? 32 : 20}" value="${esc(p.name)}" required></label>
   <label>Role<input type="text" name="role" maxlength="34" placeholder="${esc(p.role)}" value="${esc(current?.role || '')}"></label>
   ${outfitPicker(p, engine.castPortraits)}
-  <small>If someone on this floor already uses that face, your character keeps the sweater and takes another look.</small>
+  <small>This look stays with your character even if someone else on the floor shares it.</small>
   <div class="wardrobe-actions"><button type="reset" class="secondary">${p.inheritedLook ? 'Cancel' : restore}</button><button type="submit" class="primary">Save character</button></div></form>`,
   )
   const form = $('#worker')
@@ -2677,6 +2676,7 @@ function bind() {
     }
     if (button.id === 'light') landscape.open()
     if (button.id === 'listen') sound.toggle()
+    if (button.id === 'add-chat' && driveAvailable()) return chats.launch()
     if (button.id === 'more') more()
     if (button.id === 'local' || button.id === 'example') source(button.id === 'local')
     if (data.person) inspect(+data.person)
@@ -3003,7 +3003,13 @@ async function start() {
     visitor: guest.visitor, followVisitor: guest.followVisitor,
     campus: project.hosted || window.gardenDesktop?.campus ? () => campus.open() : undefined,
   })
-  bindProjects({ project, sheet, title: $('#projectTitle'), beforeSwitch, showCampus: campus.open, showHQ: visitHeadquarters })
+  views = viewPicker({
+    toggleBuilding, changeFloor, headquarters: visitHeadquarters,
+    campus: project.hosted || (project.explicit && !project.simulation && window.gardenDesktop?.campus)
+      ? campus.visit
+      : undefined,
+  })
+  bindProjects({ project, sheet, catalog: () => conversationRequest({ action: 'catalog' }), title: $('#projectTitle'), beforeSwitch, showCampus: campus.open, showHQ: visitHeadquarters })
   source(project.explicit)
   landscape.update()
   bind()

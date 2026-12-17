@@ -112,6 +112,8 @@ async function run(width) {
     await goal.fill('Check for another retry and request independent review.')
     await fit('goal')
     await click('brief')
+    await page.waitForSelector('.tp-review')
+    await page.click('.tp-review [data-back]')
     await page.waitForSelector('.tp-roster')
     await page.click('.tp-roster [data-back]')
     assert.match(await page.inputValue('.tp-goal [name=context]'), /External evidence/)

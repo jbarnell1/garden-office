@@ -80,6 +80,10 @@ The controlled walkthrough covers duplicate and new releases, missed or failed r
 
 **Reception to delegation.** The desktop project finder is accessible at Reception. A local intake reply can become editable reference material in one action. A user-written goal that warrants a team goes straight to roster review beside Maya. The same panel shows the confirmed assignment and its returns. Project access, folder review and provider authorization stay local.
 
+**One request, one review.** A planning action can carry the user's own goal and the matching reply into a verified proposal. Keep the reply as supporting material, disclose who receives it, show the actual folders, providers, costs and limits, and wait for a deliberate start. Offer roster edits as an option. Count recent work across explicitly linked repositories for local recommendations, without expanding team launch authority.
+
+**One office, several folders.** A person can keep a named conversation in one verified folder. The desktop picker can link additional folders for personal chats. Each connection stays scoped to its chosen folder. No new team, Git, observation or provider grants follow from a link. Offer Claude Code history on demand, keep only explicitly selected links and require a fresh check and confirmation before resuming. Honor provider defaults unless the user selects an available model or permission mode for that chat. Render agent replies locally as untrusted data.
+
 **Open session continuity work.** An observed terminal session remains read-only. Before offering a handoff, verify a provider-supported resume target in the selected checkout, establish that the original writer has released it and ask the user to confirm. Test restarts, simultaneous use, stale identities and revoked project access. For watch-only helper seating, require a provider-reported parent relationship or a hook. A shared directory alone cannot establish delegation.
 
 ## Five priorities for the working day

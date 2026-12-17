@@ -123,7 +123,10 @@ async function fixture(t, options = {}, handshake = {}) {
     return
   }
   push(success(init.request_id, handshake))
-  if (handshake.current_permission_mode === 'bypassPermissions') {
+  if (
+    handshake.current_permission_mode === 'bypassPermissions' ||
+    (options.mode && handshake.current_permission_mode !== options.mode)
+  ) {
     await assert.rejects(opened, /permission mode/)
     assert.deepEqual(events, [])
     return
@@ -136,7 +139,9 @@ async function fixture(t, options = {}, handshake = {}) {
   const { args } = identity
   assert.equal(identity.cwd, cwd)
   assert.equal(events[0].type, 'ready')
-  assert.ok(!args.some((arg) => /bypass|skip-permissions|--exec|--permission-mode|--settings/.test(arg)))
+  assert.ok(!args.some((arg) => /bypass|skip-permissions|--exec|--settings/.test(arg)))
+  assert.equal(args.includes('--permission-mode'), !!options.mode)
+  if (options.mode) assert.equal(args[args.indexOf('--permission-mode') + 1], options.mode)
   for (const [flag, value] of [
     ['--output-format', 'stream-json'],
     ['--input-format', 'stream-json'],
@@ -159,6 +164,44 @@ async function fixture(t, options = {}, handshake = {}) {
     written: (n) => until(() => input[n]),
   }
 }
+
+test('Claude picks the fable alias and reports only the native selectable IDs', async (t) => {
+  const f = await fixture(
+    t,
+    { model: 'fable' },
+    {
+      models: [
+        { value: 'default' },
+        { value: 'opus' },
+        { value: 'fable', displayName: 'PRIVATE' },
+        { value: 'sonnet' },
+        { value: 'haiku' },
+        { value: '--skip' },
+        null,
+        { value: 'opus' },
+      ],
+    },
+  )
+  assert.equal(f.args[f.args.indexOf('--model') + 1], 'fable')
+  assert.deepEqual(f.events, [
+    { type: 'ready', hostId: f.hostId, model: 'fable', models: ['opus', 'fable', 'sonnet', 'haiku'] },
+  ])
+  await f.handle.close()
+})
+
+test('Claude requires a confirmed native plan mode and stops if the mode changes', async (t) => {
+  await fixture(t, { mode: 'plan' }, { current_permission_mode: 'acceptEdits' })
+  await fixture(t, { mode: 'plan' })
+  const plan = await fixture(t, { mode: 'plan' }, { current_permission_mode: 'plan' })
+  await plan.handle.send('Please plan.')
+  plan.push(permission('mode', 'ExitPlanMode', {}))
+  assert.equal((await plan.written(2)).response.response.behavior, 'deny')
+  await plan.handle.close()
+  const f = await fixture(t, { mode: 'plan', resumeId }, { current_permission_mode: 'plan' })
+  f.push({ type: 'system', subtype: 'init', session_id: resumeId, cwd: f.cwd, permissionMode: 'manual' })
+  assert.match((await f.event('exit')).text, /permission mode/)
+  assert.equal(f.input.length, 1)
+})
 
 test('Claude team handoffs use the final result while progress remains visible at the desk', async (t) => {
   const { handle, push, event, events } = await fixture(t, { team: true })

@@ -1,6 +1,6 @@
 import { conversationLook, isOpaque } from './contracts-identity.js'
 import { presenceFor } from './contracts-presence.js'
-import { faceOf, dressedLook, faces } from './wardrobe.js'
+import { faceOf, dressedLook, faces, namedLook, outfit } from './wardrobe.js'
 import { hosts, names, observe } from './core.js'
 import { isActive } from './architect.js'
 
@@ -34,14 +34,20 @@ export function conversationName(row, cast) {
   return (key && cast?.[key]?.name) || row?.name
 }
 
+function defaultAppearance(p) {
+  const look = namedLook(p.name)
+  if (look === undefined) return
+  p.sprite = faceOf(look)
+  if (look >= faces) p.knit = outfit(look).name
+}
+
 function conversationCharacter(p, row, cast) {
   if (p.presence.kind !== 'conversation') return false
   // Opening a conversation cannot consume a normal host slot, inherit
   // someone's seat preferences or save an outfit under a provisional id.
   p.name = conversationName(row, cast)
   const worker = conversationWorker(row)
-  if (!worker) return true
-  p.worker = worker
+  if (worker) p.worker = worker
   const look = lookKey(row, cast)
   const character = look && cast?.[look]
   if (character) {
@@ -49,7 +55,7 @@ function conversationCharacter(p, row, cast) {
     p.role = character.role || p.role
     p.sprite = character.sprite
     if (character.knit) p.knit = character.knit
-  }
+  } else defaultAppearance(p)
   return true
 }
 
@@ -154,49 +160,20 @@ function personalize(p, prefs) {
         : name + ' ' + (Math.floor(n / names.length) + 1))
   if (character?.knit) p.knit = character.knit
   p.sprite = character?.sprite ?? (offset + (p.seat ? n : index - 1 + look)) % faces
+  if (!character) defaultAppearance(p)
   p.role = character?.role || p.role
 }
 
-// One rig of each look per floor. Reserve saved conversation faces first.
-// If two picks conflict, a stable key order keeps both characters consistent
-// across restarts even if they reconnect in the opposite order.
+// A look is not a seat reservation. Workers keep the same face and knit
+// when they move or meet somebody with the same face on the same floor.
 export function dress(office, previous) {
   for (const [level, { plan, people, base }] of office.floors.entries()) {
     const prior = previous?.floors[level]
-    const used = new Set()
-    const looks = Array(people.length).fill(null)
-    function use(i, look) {
-      if (look === undefined || used.has(faceOf(look)) || looks[i] !== null) return
-      used.add(faceOf(look))
-      looks[i] = people[i] ? dressedLook(look, people[i].knit) : look
-    }
-    function firstFree(i, start) {
-      for (let j = 0; j < faces && looks[i] === null; j++) use(i, (start + j) % faces)
-    }
-    const appearance = (i) => people[i]?.inheritedLook ?? people[i]?.worker
-    const customized = people
-      .map((_, i) => i)
-      .filter((i) => people[i]?.worker?.startsWith('chat:') && office.settings.cast?.[appearance(i)])
-      .sort(
-        (a, b) =>
-          appearance(a).localeCompare(appearance(b), 'en') ||
-          people[a].worker.localeCompare(people[b].worker, 'en'),
-      )
-    for (const i of customized) use(i, people[i].sprite)
-    for (const i of customized) firstFree(i, people[i].sprite)
-    people.forEach((p, i) => {
-      if (!p) return
-      const old = prior?.people.findIndex((q) => q?.id === p.id && q.sprite === p.sprite)
-      if (old >= 0) use(i, prior.plan.looks?.[old])
+    plan.looks = people.map((p, i) => {
+      if (!p) return prior?.plan.looks?.[i] ?? (base + i) % faces
+      const look = p.sprite ?? namedLook(p.name) ?? (base + i) % faces
+      return p.knit ? dressedLook(look, p.knit) : look
     })
-    people.forEach((p, i) => {
-      if (p) use(i, p.sprite)
-    })
-    people.forEach((p, i) => {
-      if (!p) use(i, prior?.plan.looks?.[i])
-    })
-    people.forEach((_, i) => firstFree(i, base + i))
-    plan.looks = looks
     people.forEach((p, i) => {
       if (
         p &&

@@ -1,3 +1,4 @@
+import { workspaceEditor } from './workspace-links.js'
 import { esc, icon } from './studio-ui.js'
 import { chapterFor } from './inside.js'
 
@@ -179,7 +180,7 @@ function officeSearch(root, desktop) {
   }
 }
 
-export function bindProjects({ project, sheet, title, beforeSwitch, showCampus, showHQ }) {
+export function bindProjects({ project, sheet, title, beforeSwitch, showCampus, showHQ, catalog }) {
   const desktop = window.gardenDesktop
   const hosted = project.hosted
   const searchable = !hosted && !project.simulation && desktop?.findOffice
@@ -212,6 +213,7 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus, 
     ${searchable ? '<input hidden data-find-office type="search" aria-label="Find a project, desk name or task label" placeholder="Project, person or task" maxlength="160" autocomplete="off" spellcheck="false">' : ''}
     ${hosted ? '' : `<button hidden class="campus-link" data-campus>${icon('building-2')} <span>Explore campus</span>${icon('arrow-up-right')}</button>`}
     ${!hosted && !project.simulation && showCampus && desktop?.claudeCampus ? `<button class="campus-link" data-claude-campus>${icon('eye')} <span>Claude across folders…</span>${icon('arrow-up-right')}</button>` : ''}
+    ${!hosted && !project.simulation && desktop?.chooseWorkspace && catalog ? `<button class="campus-link" data-workspaces>${icon('folder-open')} <span>Workspace folders</span>${icon('chevron-right')}</button>` : ''}
     <div class="officeRows"></div>
     ${
       hosted
@@ -253,6 +255,7 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus, 
     root.onclick = async (event) => {
       const button = event.target.closest('button')
       if (!button || busy) return
+      if (button.hasAttribute('data-workspaces')) return workspaceEditor(sheet, catalog, project.name, () => trigger.click())
       if (button.hasAttribute('data-campus')) return showCampus()
       const { office, forget } = button.dataset
       if (hosted) {

@@ -1,7 +1,8 @@
 import { icon } from './studio-ui.js'
+import { prose } from './reply-markup.js'
+import { drawing } from './reply-drawing.js'
 
-// Render only literal text and code. No Markdown HTML, image requests or
-// external link navigation. A partial fence is common in a streaming turn.
+// Preserve exact fenced code for copying, including an unfinished stream.
 export function textParts(text) {
   const parts = []
   let from = 0
@@ -74,29 +75,30 @@ function copy(text, report) {
   })
 }
 
-function body(text, report) {
+function body(text, report, streaming) {
   const fragment = document.createDocumentFragment()
-  let inlineBudget = 96
-  for (const part of textParts(text)) {
-    if (part.code) {
-      const block = element('div', 'cv-code')
-      const bar = element('div', 'cv-code-bar')
-      bar.append(element('span', '', part.language || 'Code'), copy(part.text, report))
-      const code = element('pre', '', part.text)
-      code.tabIndex = 0
-      block.append(bar, code)
-      fragment.append(block)
-    } else if (part.text) {
-      const paragraph = element('p')
-      const spans = part.text.split(/\x60([^\x60\n]+)\x60/g, inlineBudget * 2 + 2)
-      if (spans.length > inlineBudget * 2 + 1) paragraph.textContent = part.text
-      else {
-        inlineBudget -= (spans.length - 1) / 2
-        spans.forEach((span, i) => paragraph.append(i % 2 ? element('code', '', span) : span))
-      }
-      fragment.append(paragraph)
-    }
+  const budget = { remaining: 640 }
+  let previews = streaming ? 0 : 3
+  function codeBlock(value, language) {
+    const block = element('div', 'cv-code')
+    const bar = element('div', 'cv-code-bar')
+    bar.append(element('span', '', language || 'Code'), copy(value, report))
+    const code = element('pre', '', value)
+    code.tabIndex = 0
+    const preview = previews && drawing(language, value)
+    if (preview) {
+      previews--
+      const source = element('details', 'cv-source')
+      source.append(element('summary', '', 'View source'), code)
+      block.append(bar, preview, source)
+    } else block.append(bar, code)
+    return block
   }
+  const parts = textParts(text)
+  if (parts.length === 1 && !parts[0].code && /^ {0,3}(?:\x60{3}|~{3})/m.test(text))
+    return element('p', '', text)
+  for (const part of parts)
+    fragment.append(part.code ? codeBlock(part.text, part.language) : prose(part.text, budget, codeBlock))
   return fragment
 }
 
@@ -129,11 +131,11 @@ function bubble(row, report, forward, plan) {
     article.textContent = row.text
   } else if (row.type === 'text') {
     article.setAttribute('aria-label', 'Agent')
-    article.append(body(row.text, report))
+    article.append(body(row.text, report, row.streaming))
     const controls = element('div', 'cv-reply-tools')
     controls.append(copy(row.text, report))
     if (forward) controls.append(action('Forward', 'arrow-up-right', () => forward(row.text)))
-    if (plan) controls.append(action('Plan', 'sprout', () => plan(row.text)))
+    if (plan && !row.streaming) controls.append(action('Review plan', 'sprout', () => plan(row.text, row.goal)))
     article.append(controls)
   } else article.textContent = row.text
   return article
@@ -165,7 +167,10 @@ export function streamLog(scroll, feed, jump, report, forward, plan) {
     const rows = messageRows(messages)
     const tail = rows.length - 1
     let changed = rows.length !== previous.length
+    let goal
     for (const [i, row] of rows.entries()) {
+      if (row.type === 'user') goal = row.text
+      if (plan && row.type === 'text') row.goal = goal
       row.streaming = working && i === tail && row.type === 'text'
       const prior = previous[i]
       const old = feed.children[i]
@@ -173,6 +178,9 @@ export function streamLog(scroll, feed, jump, report, forward, plan) {
       if (
         prior?.type === row.type &&
         prior.text === row.text &&
+        prior.goal === row.goal &&
+        !(plan && row.type === 'text' && row.streaming !== prior.streaming) &&
+        !(prior.streaming && !row.streaming && /(?:mermaid|mmd|uml)/i.test(row.text)) &&
         (!row.tools || (group && row.tools.length === prior.tools.length))
       ) {
         if (prior.streaming !== row.streaming) {

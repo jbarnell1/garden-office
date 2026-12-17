@@ -77,7 +77,7 @@ async function fixture(mode, threadId) {
       stage = 'initialized'
     } else if (stage === 'initialized') {
       assert.equal(method, 'initialized')
-      stage = mode === 'resume' || mode === 'elsewhere' || mode === 'busy' ? 'read' : 'create'
+      stage = ['resume', 'restrictResume', 'elsewhere', 'busy'].includes(mode) ? 'read' : 'create'
     } else if (stage === 'read') {
       assert.equal(method, 'thread/read')
       assert.deepEqual(params, { threadId, includeTurns: false })
@@ -86,17 +86,35 @@ async function fixture(mode, threadId) {
       reply({ thread })
       stage = 'resume'
     } else if (stage === 'resume' || stage === 'create') {
+      const restrict = ['restrictResume', 'restrict', 'ignoredRestriction'].includes(mode)
+      const policy = restrict ? { sandbox: 'read-only' } : {}
       if (stage === 'resume') {
         assert.equal(method, 'thread/resume')
-        assert.deepEqual(params, { threadId, excludeTurns: true, model: 'custom' })
+        assert.deepEqual(params, { threadId, excludeTurns: true, model: 'custom', ...policy })
       } else {
         assert.equal(method, 'thread/start')
-        assert.deepEqual(params, { cwd: process.cwd() })
+        assert.deepEqual(params, { cwd: process.cwd(), ...policy })
       }
-      reply({ thread, cwd: process.cwd(), model: 'custom' })
+      const sandbox = { type: mode === 'ignoredRestriction' ? 'workspaceWrite' : 'readOnly' }
+      reply({ thread, cwd: process.cwd(), model: 'custom', sandbox })
       stage = 'turn'
+    } else if (method === 'model/list') {
+      assert.deepEqual(params, { limit: 64, includeHidden: false })
+      if (mode === 'silentMenu') continue
+      if (mode !== 'menu') out({ id, error: { code: -32601, message: 'Unsupported' } })
+      else
+        reply({
+          data: [
+            { id: 'opaque', model: 'gpt-test', displayName: 'PRIVATE' },
+            { id: 'legacy' },
+            { model: 'hidden', hidden: true },
+            { model: 'gpt-test' },
+            null,
+            { model: '--not-a-model' },
+          ],
+        })
     } else if (method === 'thread/turns/list') {
-      assert.equal(mode, 'resume')
+      assert.ok(['resume', 'restrictResume'].includes(mode))
       assert.deepEqual(params, { threadId, itemsView: 'summary', sortDirection: 'desc', limit: 3 })
       reply({
         data: [
@@ -188,14 +206,18 @@ async function fixture(mode, threadId) {
           params: { ...scope, threadId: 'foreign', itemId: 'a' },
         })
         stage = 'foreign'
-      } else if (mode === 'stale') {
+      } else if (mode === 'restrict' || mode === 'stale') {
         out({
           id: 2,
           method: 'item/commandExecution/requestApproval',
           params: { ...scope, command: 'npm test', cwd: process.cwd(), itemId: 'b' },
         })
-        notify('serverRequest/resolved', { requestId: 2 })
+        if (mode === 'restrict') stage = 'refuse'
+        else notify('serverRequest/resolved', { requestId: 2 })
       }
+    } else if (stage === 'refuse') {
+      assert.deepEqual(frame, { id: 2, result: { decision: 'decline' } })
+      completed('completed')
     } else if (stage === 'answer') {
       assert.deepEqual(frame, { id: 1, result: { decision: 'accept' } })
       notify('item/completed', { item: { type: 'agentMessage', id: 'c', text: 'Done' } })
@@ -291,6 +313,44 @@ test('Codex sends exact images and text, streams scoped replies, prompts once an
   await h.close()
   await h.close()
   assert.equal(s.events.filter((e) => e.type === 'exit').length, 1)
+})
+
+test('Codex reports a filtered model menu asynchronously and never waits for a missing reply', async (t) => {
+  const s = await setup(t)
+  if (!s) return
+  const chat = await openCodex(s.opts, s.launch('menu'))
+  assert.deepEqual(await s.wait('ready', 2), {
+    type: 'ready',
+    hostId: threadId,
+    models: ['gpt-test', 'legacy'],
+  })
+  await chat.close()
+  const silent = await openCodex(s.opts, s.launch('silentMenu'))
+  await silent.close()
+  assert.equal(s.events.filter((e) => e.models).length, 1)
+})
+
+test('Codex verifies read-only sandbox selection on new threads and resumption', async (t) => {
+  const s = await setup(t)
+  if (!s) return
+  const opts = { ...s.opts, mode: 'read-only' }
+  await assert.rejects(openCodex({ ...s.opts, mode: 'workspace-write' }, s.launch()), /Invalid/)
+  await assert.rejects(openCodex(opts, s.launch('ignoredRestriction')), /read-only/)
+  assert.deepEqual(s.events, [])
+  const chat = await openCodex(opts, s.launch('restrict'))
+  await chat.send('Only inspect')
+  await s.wait('done')
+  assert.equal(
+    s.events.some((e) => e.type === 'approval'),
+    false,
+  )
+  await chat.close()
+  const resumed = await openCodex(
+    { ...opts, resumeId: threadId, model: 'custom' },
+    s.launch('restrictResume'),
+  )
+  await resumed.close()
+  assert.equal(s.events.filter((e) => e.type === 'ready').length, 2)
 })
 
 test('Codex resumes only an exact inactive thread with bounded display summaries', async (t) => {

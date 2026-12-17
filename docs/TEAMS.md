@@ -6,6 +6,12 @@
 
 Open **Conversations → Team planner**, or press **P** and select **Team planner** from the planning board. For a first task try “Find why two adjacent bookings conflict. Reproduce the bug, suggest a fix and request an independent review of the boundary cases.”
 
+From Maya’s desk choose **Review a team plan**, or use **Review plan** on an intake reply. The office uses your request for sizing and keeps the reply as shared context. Open **Shared context** to check the text. Attachments stay in the original chat. If the request is unavailable or the reply is too long, select a shorter excerpt and supply the goal. No one starts until **Approve and start**. A quick approval starts a bounded assignment even for one owner. Use **Edit plan** for staff, limits and folder changes.
+
+The planning board can use [Git activity across workspace folders](WORKSPACES.md) to identify areas of work. A new repo alone never adds a worker. Maya can offer a matching available conversation by desk name, label or linked folder when you discuss a task. A new team starts fresh provider conversations. Saved personal chats stay separate.
+
+For a custom plan in **Team planner** follow these steps.
+
 1. Write the shared goal and optional constraints. Choose **Recommend a size** or choose 1–12 people. One person opens a regular conversation with an unsent draft and no office timer. Use **Back to draft** to change the goal. Ask for independent review to add a second person. For parallel work, name distinct actions, for example “In parallel, audit keyboard navigation, inspect the API and review onboarding docs.” [How the suggestion works](RESIDENTS.md).
 2. Expand each desk to check its name, role, provider and folder. The first worker leads. For teams of at least two the last worker reviews. Give parallel writers separate connected worktrees. Everyone in the same folder sees the same files.
 3. For a team, adjust **Advanced · Automatic delegation** if needed. Allow time for the lead to collect replies and request revisions. Review every folder and application before trusting them. **Start lead** authorizes the displayed assignment, including automatic handoffs between the listed providers.

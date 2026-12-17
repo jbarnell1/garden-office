@@ -4,6 +4,14 @@
 
 See [How Garden Office works](ARCHITECTURE.md) for the relationship between a character, a conversation, a provider turn and a resident assignment. It includes the recovery rules and offline evaluation commands.
 
+## Bring your existing work into the studio
+
+In **Local sessions**, use **+** to choose a provider and folder. **Resume a conversation** lists existing desks and saved links. For Claude Code it also checks recent local sessions in that folder. Keep a link in **Recent** to bring a worker back without leaving a provider process running. Click the model below the worker’s name to change settings between turns. [Conversation guide](CONVERSATIONS.md)
+
+On desktop, open the project name → **Workspace folders**. Link each repository you want included in local suggestions. A parent folder can hold the office without being a Git repository. [Workspace guide](WORKSPACES.md)
+
+To plan from a conversation with Maya, choose **Review plan** on her reply. Read who will do what and where, then choose **Approve and start** or **Edit plan**. [Team guide](TEAMS.md)
+
 ## Take a tour
 
 In the [interactive demo](https://jbarnell1.github.io/garden-office/), select **Canopy · Demo** or **Demos** beside the logo. Try [First visit](https://jbarnell1.github.io/garden-office/#firstday) for four hands-on steps. Use the amber cue to visit Finn. Open **Changes → GitHub → Try example** to compare a pull request and a pending approval. **Skip** leaves you at the current desk.
@@ -35,7 +43,7 @@ For a guided workflow across both hosts, run `npm run demo` and open the separat
 5. Open the clock for **Light & landscape**. Choose **Cascadia**, **SoCal** or **New England**. Try **Partly cloudy** around noon and watch the light cross the desks. Tilt down by dragging downward to explore the shoreline, or up to look across the bay. Switch **Hillside** to **Studio** for a cutaway with the view confined to the windows.
 6. Try **Take the lift**. Ada visits Aya upstairs and rides back to her own desk. While she walks to the glass lift, the viewer prepares the next floor. Both rooms slide past the same cab as the camera follows it. Use the floor directory to explore the planning loft or start **Standup** to visit each occupied desk.
 
-7. Select **Building** or zoom out again at 75%. Each window represents one desk. Select a window or use the floor directory to glide inside. Try Ivy upstairs, then follow the example handoff to Iris. With ambient motion disabled the jump is immediate.
+7. Select **All floors** or zoom out again at 75%. The arrow beside **All floors** lists floors, headquarters and the project campus where available. Each window represents one desk. Select a window or use the floor directory to glide inside. Try Ivy upstairs, then follow the example handoff to Iris. With ambient motion disabled the jump is immediate.
 
 ### Try the furniture
 
@@ -264,7 +272,7 @@ Hover a character or name, focus a worker with the keyboard or tap a name to pre
 
 For Claude Code, review **PostModelSwitch** in the [hook preview](CONNECT.md) to refresh the badge after a supported model change. For Copilot CLI or a compatible desktop VS Code client, choose **Connect a host → Copilot** and confirm a fresh signal in the selected checkout.
 
-In **Building**, hover a window, focus a directory entry or tap a name. The selected desk turns green and related windows light up. An amber request keeps its color. The preview links to up to two people, with parent and helper links first. **Same worktree** means two sessions share a checkout. It does not establish that they exchanged messages.
+In **All floors**, hover a window, focus a directory entry or tap a name. The selected desk turns green and related windows light up. An amber request keeps its color. The preview links to up to two people, with parent and helper links first. **Same worktree** means two sessions share a checkout. It does not establish that they exchanged messages.
 
 ![Ivy’s preview links to Finn upstairs without hiding his open request](screenshots/linked-desks.webp)
 
@@ -276,11 +284,11 @@ In the [guided demo](https://jbarnell1.github.io/garden-office/#tour), choose **
 
 In a local office, look for a helper portrait just below the lead’s activity. Expand the list to see each seated helper’s task, floor and desk. Requests come first. Hover or focus a name for a shortcut. The last three helpers with a recorded end can open their own retained signals, even if their work happened between refreshes. An end signal says the session stopped. It does not establish that a task succeeded.
 
-Only host signals with an explicit parent can make this connection. If your host reports separate conversations with no parent, use **Building → Worktrees** to find people in the same checkout. Approvals and messages stay in the host.
+Only host signals with an explicit parent can make this connection. If your host reports separate conversations with no parent, use **All floors → Worktrees** to find people in the same checkout. Approvals and messages stay in the host.
 
 ### Find a desk
 
-In **Building**, switch **Floors** to **Worktrees** when you have linked checkouts. Select a worktree to light its windows across floors. Select it again to clear. The directory changes order while everyone keeps their desk. An amber request stays visible even outside the selected group.
+In **All floors**, switch **Floors** to **Worktrees** when you have linked checkouts. Select a worktree to light its windows across floors. Select it again to clear. The directory changes order while everyone keeps their desk. An amber request stays visible even outside the selected group.
 
 Press **Ctrl+K** (**⌘K** on Mac) from a floor or profile to search the whole building. Even a small office can use the shortcut. The search box appears automatically with linked checkouts or more than six workers.
 

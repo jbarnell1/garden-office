@@ -1,3 +1,4 @@
+import { modeLabel } from './desk-options.js'
 import { checkpointDraft } from './handover-note.js'
 import { intakeTopic } from './contracts-conversation.js'
 import { dependencyLabel } from './contracts-team.js'
@@ -71,14 +72,14 @@ function signature(prompt) {
   ])
 }
 
-function layout(uploads, newConversation, switchConversation, profile) {
+function layout(uploads, newConversation, switchConversation, profile, configure) {
   const worker = profile
     ? `<button type="button" data-chat="profile" title="View worker details"><strong></strong>${icon('chevron-right', 12)}</button>`
     : '<strong></strong>'
   return `<div class="cv-head">
     ${control('back', 'Back to office', 'chevron-left')}
     <div class="cv-who"><div>${worker}<span class="cv-state" role="status"></span></div>
-      <small><span class="cv-provider"></span><span class="cv-model"></span></small>
+      <small><span class="cv-provider"></span>${configure ? '<button type="button" class="cv-model" data-chat="options" aria-label="Model and permissions" aria-haspopup="dialog"></button>' : '<span class="cv-model"></span>'}</small>
       <small class="cv-previous" hidden></small></div>
     ${newConversation ? `<button type="button" data-chat="new" title="New conversation in this folder" aria-label="New conversation" aria-keyshortcuts="Control+Shift+O Meta+Shift+O" aria-haspopup="dialog">${icon('plus', 17)}</button>` : ''}
     <button type="button" data-chat="end" title="End session" aria-label="End session">End</button>
@@ -156,6 +157,7 @@ export function conversationPanel({
   planReply,
   pass,
   newConversation,
+  configure,
   switchConversation,
   team,
   departure,
@@ -531,7 +533,7 @@ export function conversationPanel({
   function mount(session, record) {
     const v = { session, record, checkpoint: checkpointDraft() }
     view = v
-    root.innerHTML = layout(canAttach, newConversation, switchConversation, profile)
+    root.innerHTML = layout(canAttach, newConversation, switchConversation, profile, configure)
     root.hidden = false
     const get = (selector) => root.querySelector(selector)
     const button = (key) => get('[data-chat="' + key + '"]')
@@ -569,11 +571,12 @@ export function conversationPanel({
       (text) => issue(record, text),
       handoff ? (text) => run(record, 'forward', () => handoff(record.id, text)) : null,
       planReply && session.topic === intakeTopic
-        ? (text) => run(record, 'forward', () => planReply(record.id, text))
+        ? (text, goal) => run(record, 'forward', () => planReply(record.id, text, goal))
         : null,
     )
     button('back').onclick = () => closePanel(v)
     v.skip.onclick = () => focusEntry(v)
+    if (configure) button('options').onclick = () => navigate(v, () => configure(v.session))
     if (newConversation) button('new').onclick = () => navigate(v, newConversation)
     v.review = button('review')
     if (review) v.review.onclick = () => navigate(v, review)
@@ -694,8 +697,12 @@ export function conversationPanel({
     const previous = passLabel(session)
     view.previous.hidden = !previous
     set(view.previous, previous)
-    set(view.model, session.model || '')
-    view.model.title = session.model || ''
+    const options = configure && !session.team
+    const mode = session.mode ? ' · ' + modeLabel(session.provider, session.mode) : ''
+    const labelModel = (session.model || (options ? 'Model & permissions' : '')) + mode
+    set(view.model, labelModel + (options ? ' ▾' : ''))
+    view.model.disabled = !options
+    view.model.title = options ? 'Model and permissions · ' + labelModel : labelModel
     const label = [session.topic, session.folderLabel].filter(Boolean).join(' · ')
     set(view.folder, label)
     view.folder.title = label

@@ -17,6 +17,7 @@ for (const file of [
   'docs/FRAUNCES-LICENSE.txt',
   'docs/LUCIDE-LICENSE.txt',
   'docs/THREE-LICENSE.txt',
+  'docs/MARKED-LICENSE.txt',
 ])
   await access(join(app, file))
 const { startServer } = await import(pathToFileURL(join(app, 'server.mjs')))
@@ -34,6 +35,7 @@ try {
     'index.html',
     'studio.js',
     'three.js',
+    'marked.js',
     'assets/dm.woff2',
     'assets/office-studio.webp',
     'mark.svg',

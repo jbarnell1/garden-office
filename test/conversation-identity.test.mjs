@@ -200,14 +200,14 @@ test('opening placeholders, recycled seats, child sessions and changed checkout 
     const [p] = roster([event], prefs, now, [], () => saved)
     assert.notEqual(p.name, style.name)
     assert.notEqual(p.role, style.role)
-    assert.equal(p.knit, undefined)
+    assert.equal(p.knit, roster([event], {}, now)[0].knit)
   }
   const [p] = roster([base], prefs, now, [], () => ({ ...saved, character: digest('replacement checkout') }))
   assert.equal(p.name, saved.name)
   assert.equal(p.knit, undefined)
 })
 
-test('custom faces outrank generic faces and resolve same-floor conflicts consistently across arrival order', () => {
+test('saved workers keep a shared face and independent sweaters in any arrival order', () => {
   const a = row('saved1', { character: 'a'.repeat(24) })
   const b = row('saved2', { character: 'b'.repeat(24) })
   const c = row('saved3', { character: 'c'.repeat(24) })
@@ -235,9 +235,9 @@ test('custom faces outrank generic faces and resolve same-floor conflicts consis
     const look = (r) => looks[people.findIndex((p) => p.id === r.session)]
     assert.equal(look(a), dressedLook(4, 'Sage'))
     assert.equal(look(c), dressedLook(5, 'Rosehip'))
-    assert.equal(look(b), dressedLook(0, 'Mulberry'))
+    assert.equal(look(b), dressedLook(4, 'Mulberry'))
     assert.equal(outfit(look(guest)).name, 'Marigold')
-    assert.equal(new Set(looks.map(faceOf)).size, 4)
+    assert.equal(look(guest), dressedLook(4, 'Marigold'))
   }
   assert.equal(floor([b], first).floors[0].plan.looks[1], dressedLook(4, 'Mulberry'))
 })
@@ -311,7 +311,7 @@ test('handover styling is inherited without making the previous thread a routing
   assert.equal(conversationName(previous, cast), style.name)
 })
 
-test('an inherited face wins the same floor reservation without becoming the thread key', () => {
+test('an inherited face can coexist with its neighbour without becoming the thread key', () => {
   const original = row('source', { character: 'a'.repeat(24) })
   const rival = row('neighbor', { character: 'b'.repeat(24) })
   const next = row('successor', {
@@ -338,6 +338,6 @@ test('an inherited face wins the same floor reservation without becoming the thr
     const index = workers.findIndex((p) => p?.id === next.session)
     assert.equal(workers[index].worker, conversationWorker(next))
     assert.equal(looks[index], dressedLook(4, 'Sage'))
-    assert.notEqual(faceOf(looks[workers.findIndex((p) => p?.id === rival.session)]), 4)
+    assert.equal(looks[workers.findIndex((p) => p?.id === rival.session)], dressedLook(4, 'Mulberry'))
   }
 })

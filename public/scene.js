@@ -22,7 +22,7 @@ import { readingNook, maquette, draftingTable } from './nook.js'
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
 import { portraitStudio } from './portrait-studio.js'
-import { faceOf } from './wardrobe.js'
+import { castRigs } from './cast-rigs.js'
 import { createPerson } from './characters.js'
 import { atelierSurfaces, buildAtelier } from './atelier.js'
 import { cornerPots } from './architecture.js'
@@ -315,14 +315,8 @@ export function createStudio(canvas) {
     nook,
     canopy
   const cab = glassLift()
-  const guests = new Map()
-  function visitor(look) {
-    const face = faceOf(look)
-    if (!guests.has(face)) guests.set(face, createPerson(face))
-    const actor = guests.get(face)
-    actor.wear(look)
-    return actor
-  }
+  const roomCast = castRigs(createPerson, cast)
+  const landingCast = castRigs(createPerson)
   const liveDesk = liveMotion()
   const floorRoot = new T.Group()
   const card = deliveryCard()
@@ -566,6 +560,7 @@ export function createStudio(canvas) {
       root.add(seat)
     })
     const seated = []
+    const nearby = landingCast(next.looks.filter((_, i) => i !== destination.away && destination.people[i]))
     next.seats.forEach(([x, z], i) => {
       const model = (next.floor * 2 + i) % 4
       const desk = workstations[model].clone(),
@@ -575,15 +570,13 @@ export function createStudio(canvas) {
       chair.position.set(x, 0, z - (empty ? 0.68 : 0))
       root.add(desk, chair)
       if (empty || !destination.people[i]) return
-      const look = next.looks[i]
-      const actor = visitor(look)
+      const actor = nearby[seated.length]
       actor.root.position.set(x, 0, z)
       actor.root.visible = true
       actor.root.rotation.y = 0
       root.add(actor.root)
       seated.push(actor)
     })
-    if (next.guest !== undefined && !guests.has(faceOf(next.guest))) visitor(next.guest)
     landing = { destination, root, next, entry, seated }
     layers.prepare()
     // Request shader compilation before the first frame of the ride.
@@ -608,12 +601,7 @@ export function createStudio(canvas) {
     ) {
       for (const obj of [...actors.map((a) => a.root), ...chairs, ...desks]) floorRoot.remove(obj)
       const start = plan.floor * 2
-      actors = plan.looks.map((look) => {
-        const actor = cast[faceOf(look)]
-        actor.wear(look)
-        return actor
-      })
-      if (plan.guest !== undefined) actors.push(visitor(plan.guest))
+      actors = roomCast(plan.guest === undefined ? plan.looks : [...plan.looks, plan.guest])
       chairs = plan.seats.map((_, i) => seating[(start + i) % 4].clone())
       desks = plan.seats.map((_, i) => workstations[(start + i) % 4].clone())
       footShade.forEach((s) => (s.visible = false))

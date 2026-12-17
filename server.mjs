@@ -1,9 +1,11 @@
+import { workspaceFolders } from './lib/workspace-folders.mjs'
 import { createServer } from 'node:http'
 import { readFile, realpath, stat, lstat } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { basename, extname, resolve, join } from 'node:path'
-import { analyzeRepo, recommend, sampleSummary } from './lib/staffing.mjs'
+import { recommend, sampleSummary } from './lib/staffing.mjs'
+import { workflowHistory } from './lib/workflow-history.mjs'
 import { hookConfig, readEvents, clearEvents } from './observer/index.mjs'
 import { clearUpdates, publishUpdate, readUpdates } from './observer/status.mjs'
 import { digest, isOpaque } from './observer/events.mjs'
@@ -95,11 +97,13 @@ export async function startServer({
   const review = checkIn(local.id)
   const connections = worktrees(root, local.id, !!rehearsal)
   const drive = explicit && !rehearsal ? createDrive(connections) : undefined
+  const workspaces = native && drive ? workspaceFolders({ root, project: local.id }) : undefined
   const chats =
     drive &&
     conversations(connections, local.id, {
       binary: codex?.binary,
       occupied: drive.occupied,
+      workspaces,
       ...conversationAdapters,
     })
   const team = chats && teams(chats, undefined, { root, project: local.id })
@@ -143,7 +147,8 @@ export async function startServer({
     duty.request({ action: 'tick' }, signal).catch(() => {}).finally(() => { ticking = false })
   }
   let iris
-  let summary, loadedCheckouts
+  const history = workflowHistory(root, workspaces)
+  let loadedCheckouts
   const server = createServer(async (req, res) => {
     // During a project switch the old listener can close just before Node
     // dispatches a request from an already accepted connection.
@@ -462,8 +467,7 @@ export async function startServer({
       }
       if (file === 'api/plan') {
         const sample = params.get('sample') === '1'
-        if (!sample && !rehearsal && (!summary || params.has('refresh'))) summary = analyzeRepo(root)
-        const data = sample || rehearsal ? sampleSummary : await summary
+        const data = sample || rehearsal ? sampleSummary : await history(params.has('refresh'))
         const size = params.get('size') || 'auto'
         return json({
           ...recommend(
@@ -497,6 +501,13 @@ export async function startServer({
     ...(reader &&
       native && { resolveChat: (...args) => (visit?.signal.aborted ? undefined : reader.link(...args)) }),
     ...(native && {
+      ...(workspaces && {
+        workspaces: {
+          connect: workspaces.connect,
+          disconnect: (id, current = () => true) =>
+            chats.count(id) ? Promise.resolve({ status: 'busy' }) : workspaces.disconnect(id, () => current() && !chats.count(id)),
+        },
+      }),
       activeConversations: () => chats?.count() ?? 0,
       matchesDesk: (matches) => chats?.matchesDesk(matches) ?? false,
       campusDesks: () => chats?.campusDesks() ?? [],

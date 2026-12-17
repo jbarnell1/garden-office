@@ -1,3 +1,4 @@
+import { briefFingerprint } from '../public/team-preview.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -179,6 +180,7 @@ async function fixture(t, { size = 6, turns = 12, providers = [] } = {}) {
     team,
     hosts,
     adapters,
+    plan,
     members,
     sources,
     preview,
@@ -836,4 +838,23 @@ test('outcome evaluation distinguishes returned prose from correct, reviewed wor
       await f.stopped()
     })
   }
+})
+
+test('one-step review binds a private brief to verified members without premature sends', async (t) => {
+  const { team, plan, task, hosts } = await fixture(t, { size: 2 })
+  const { goal, context, ...scope } = plan
+  const briefHash = await briefFingerprint(goal, context)
+  const preview = () => team.request({ action: 'preview', ...scope, briefHash })
+  await assert.rejects(team.request({ action: 'preview', ...plan, briefHash }), RangeError)
+  const stale = (await preview()).confirm
+  const approve = (confirm, value) =>
+    team.request({ action: 'start', confirm, trusted: true, goal, context: value })
+  assert.equal((await approve(stale, 'Something else')).status, 'changed')
+  assert.equal((await approve(stale, context)).status, 'expired')
+  const review = await preview()
+  assert.equal(review.locations.length, 2)
+  assert.equal(hosts.size, 0)
+  assert.equal((await approve(review.confirm, context)).status, 'ok')
+  assert.equal((await task(0)).goal, goal)
+  assert.equal((await approve(review.confirm, context)).status, 'busy')
 })

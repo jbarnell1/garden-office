@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="delivery.css" />
     <link rel="stylesheet" href="branch-request.css" />
     <link rel="stylesheet" href="conversation.css" />
+    <link rel="stylesheet" href="reply.css" />
     <link rel="stylesheet" href="portrait-studio.css" />
     <link rel="stylesheet" href="journal.css" />
     <link rel="stylesheet" href="connections.css" />
@@ -52,16 +53,22 @@
       <section class="location" aria-label="3D studio">
         <div class="top">
           <div class="views">
-            <button
-              id="building"
-              data-act="building"
-              aria-label="Whole building"
-              aria-keyshortcuts="Control+k Meta+k"
-              aria-pressed="false"
-              class="pill"
-            >
-              <span data-i="layers"></span><span>Building</span></button
-            ><button class="pill" id="visitHQ" data-command="hq" hidden>HQ</button><button id="edit" class="pill"><span>Layout</span><span data-i="chevron-down"></span></button>
+            <div class="view-picker">
+              <div class="pill">
+                <button id="building" data-act="building" aria-keyshortcuts="Control+k Meta+k" aria-pressed="false">
+                  <span data-i="layers"></span><span>All floors</span>
+                </button>
+                <button id="view-picker" aria-label="Choose a view" title="Choose a view" aria-controls="view-list"
+                  aria-expanded="false" data-i="chevron-down"></button>
+              </div>
+              <nav id="view-list" aria-label="Office views" hidden>
+                <div id="view-floors"></div>
+                <button data-destination="building"><span data-i="building-2"></span>Whole building</button>
+                <button data-destination="hq" id="visitHQ"><span data-i="sprout"></span>Headquarters</button>
+                <button data-destination="campus" hidden><span data-i="map"></span>Project campus</button>
+              </nav>
+            </div>
+            <button id="edit" class="pill"><span>Layout</span><span data-i="chevron-down"></span></button>
           </div>
           <button id="light" class="pill" aria-label="Light, landscape and weather">
             <span id="place"></span><i class="placeDivider"></i><span id="sun"></span><b id="clock"></b><i></i
@@ -111,6 +118,7 @@
             <h1 id="studioName">Garden studio</h1>
           </div>
           <div class="floorControls">
+            <button id="add-chat" hidden title="Add or resume a conversation" aria-label="Add or resume a conversation" aria-haspopup="dialog" data-i="plus"></button>
             <button
               data-act="prevFloor"
               title="Previous floor"

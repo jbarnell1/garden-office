@@ -56,8 +56,8 @@ export function morningExample({ page, people, open, portraits, present }) {
     const roles = [
       [1, 'Theo', 'Reproduce the retry failure', 'Reproduced all three failures'],
       [4, 'June', 'Check Reporting in parallel', 'Checking the reporting contract'],
-      ...(reuse ? [] : [[0, 'Iris', 'Recheck the package', 'Confirmed the field name changed']]),
-      [2, 'Elias', 'Review once both services are checked', 'Waiting for June’s result'],
+      ...(reuse ? [] : [[2, 'Iris', 'Recheck the package', 'Confirmed the field name changed']]),
+      [3, 'Elias', 'Review once both services are checked', 'Waiting for June’s result'],
     ]
     return `<div class="hq-roster">${roles.map(([i, name, role, status]) => `<div><img src="${portraits[i]}" alt=""><span><b>${name}</b><small>${running ? status : role}</small></span></div>`).join('')}</div>`
   }

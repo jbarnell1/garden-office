@@ -1,3 +1,5 @@
+import { bindReturn } from './desk-resume.js'
+import { modeLabel, renderOptions } from './desk-options.js'
 import { passLabel, providerReading } from './continuity.js'
 import { chatMatches } from './contracts-search.js'
 import { isOpaque } from './contracts-identity.js'
@@ -5,13 +7,7 @@ import { decisionLabel, sameDecision, sameRecovery } from './contracts-turn.js'
 import { hosts, names } from './core.js'
 import { esc, icon } from './studio-ui.js'
 import { toolLimits, validTools } from './contracts-tools.js'
-import {
-  conversationLimits,
-  conversationProblem,
-  modelInputLength,
-  providers,
-  validSeat,
-} from './contracts-conversation.js'
+import { conversationLimits, conversationProblem, providers, validSeat } from './contracts-conversation.js'
 
 export const providerName = (id) => (Object.hasOwn(hosts, id) ? hosts[id] : 'Agent')
 const copilotPreview = 'GitHub Copilot CLI · ACP preview'
@@ -189,6 +185,14 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       const opts = ctx.trees.length
         ? ctx.trees.filter((t) => !t.missing).map((t) => ({ id: t.current ? null : t.id, label: t.label }))
         : [{ id: null, label: ctx.folder }]
+      for (const link of catalog.workspaces ?? []) {
+        if (!link.missing) {
+          const duplicate =
+            opts.some((t) => t.label === link.label) ||
+            catalog.workspaces.some((t) => t.id !== link.id && t.label === link.label)
+          opts.push({ id: link.id, label: duplicate ? link.label + ' · ' + link.path : link.label })
+        }
+      }
       const tree = card ? card.tree : formData ? formData.tree : (from?.tree ?? null)
       if (!opts.some((t) => t.id === tree)) {
         holder.textContent = 'The original checkout is unavailable. Reconnect it before continuing.'
@@ -209,21 +213,23 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       <div class="chat-location">` +
         icon('layers') +
         ` Desk ${seat} · ${newFloor ? 'New floor · ' : ''}Floor ${Math.ceil(seat / ctx.capacity)}</div>
-      <div class="chat-hosts" role="group" aria-label="Provider">${choices.map((id) => `<label data-provider="${id}"><input type="radio" name="provider" value="${id}" ${id === provider ? 'checked' : ''} ${card && card.provider !== id ? 'disabled' : ''}>${id === 'copilot' ? copilotPreview : providerName(id)}</label>`).join('')}</div>
+      <div class="chat-hosts" role="group" aria-label="Provider">${choices.map((id) => `<label data-provider="${id}"><input type="radio" name="provider" value="${id}" ${id === provider ? 'checked' : ''} ${card && card.provider !== id ? 'disabled' : ''}>${providerName(id)}</label>`).join('')}</div>
       <label>Folder<select name="tree" ${card ? 'disabled' : ''}>${opts.map((t) => `<option value="${esc(t.id ?? '')}" ${t.id === tree ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></label>
+      ${!card && !draft && !backToDraft ? '<div data-folders></div><button type="button" class="secondary" data-browse>Resume a conversation</button><div data-return hidden></div>' : ''}
+      <div data-fresh>
       ${card && ctx.name(card) !== card.name ? `<small>Saved character · ${esc(ctx.name(card))}. Restore the default look to use this desk name.</small>` : ''}
       <label>Desk name<input name="nickname" value="${esc(initialName)}" maxlength="${conversationLimits.name}" required spellcheck="false"></label>
-      <label>Model<input name="model" placeholder="Provider default" value="${esc(formData?.model ?? card?.model ?? '')}" maxlength="${modelInputLength}" spellcheck="false"></label>
+      <div data-chat-options></div>
       <details${card?.topic || formData?.topic || suggestedTopic ? ' open' : ''}><summary>Task label · optional</summary>
       <label>Find this task later<input name="topic" placeholder="e.g. Calendar overlap" value="${esc(formData?.topic ?? card?.topic ?? suggestedTopic ?? '')}" maxlength="${conversationLimits.topic}"></label>
       <small>Only for your office. Use a label without sensitive details.</small></details>
       <label class="chat-save"><input type="checkbox" name="remember" ${(formData?.remember ?? !!card) ? 'checked' : ''}>Keep a local link in Recent</label>
-      <small>${card ? 'Resume this thread with its provider history. Close it elsewhere first.' : 'A fresh thread in this folder. Other conversations keep running.'} A saved link includes the thread ID, name, label, model and checkout identity. The provider keeps its own history.</small>
+      <small>${card ? 'Close the original conversation before resuming. ' : ''}Recent keeps a private link and desk settings. Your provider keeps the history.</small>
       <small role="status"></small><button class="primary" data-preview>Review and connect</button>
       ${globalThis.gardenDesktop?.signInCodex ? '<button type="button" data-signin>Sign in with ChatGPT</button>' : ''}
       ${draft ? '<small>Your draft stays in this window until you send it from the conversation.</small>' : ''}
       ${!card && !from && !draft && background ? '<button type="button" data-background>Use a Claude background session</button>' : ''}
-      </form>${toolsPanel}`
+      </div></form>${toolsPanel}`
       bindTools(holder, call, active, signal)
       const form = holder.querySelector('form')
       const controls = form.elements
@@ -232,6 +238,36 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       const signin = form.querySelector('[data-signin]')
       const back = form.querySelector('[data-background]')
       if (back) back.onclick = () => background(seat)
+      renderOptions(form, provider, formData?.model ?? card?.model, formData?.mode ?? card?.mode)
+      const reset =
+        form.querySelector('[data-browse]') &&
+        bindReturn({
+          form,
+          catalog,
+          call,
+          active,
+          signal,
+          seat,
+          resume: (row) => launch({ card: row }),
+          visit: (id) => {
+            modal.close()
+            visit(id)
+          },
+          folder: (tree) =>
+            launch({
+              seat,
+              from,
+              formData: {
+                provider: controls.provider.value,
+                tree,
+                name: controls.nickname.value,
+                topic: controls.topic.value,
+                model: controls.model.value,
+                mode: controls.mode.value,
+                remember: controls.remember.checked,
+              },
+            }),
+        })
       function paint() {
         const id = controls.provider.value
         submit.disabled = !catalog.installed.includes(id)
@@ -246,8 +282,10 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
           : ''
       }
       form.onchange = (e) => {
+        if (e.target.name === 'tree') reset?.()
         if (e.target.name === 'provider') {
-          controls.model.value = ''
+          renderOptions(form, controls.provider.value)
+          reset?.()
           paint()
         }
       }
@@ -262,7 +300,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       paint()
       form.onsubmit = async (e) => {
         e.preventDefault()
-        if (!active() || submit.disabled) return
+        if (!active() || submit.disabled || form.querySelector('[data-fresh]').hidden) return
         const data = {
           seat,
           provider: controls.provider.value,
@@ -270,6 +308,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
           name: controls.nickname.value.trim(),
           topic: controls.topic.value.trim(),
           model: controls.model.value.trim(),
+          mode: controls.mode.value,
           remember: controls.remember.checked,
           ...(card && { resume: card.id }),
         }
@@ -329,6 +368,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       data.resume ? 'Resume with ' + esc(provider) : 'Connect to ' + provider,
       `<section class="chat-setup chat-review">
     <b>${esc(data.name)} · Desk ${data.seat} · ${esc(data.model || 'Provider default')}</b>
+    <small>${esc(modeLabel(data.provider, data.mode))}</small>
     ${card ? `<small>Saved thread · ${esc(card.name)}${card.topic ? ' · ' + esc(card.topic) : ''} · ${esc(new Date(card.at).toLocaleString())}</small>` : ''}
     ${card?.previousProvider ? `<small data-resume-origin>${esc(passLabel(card))} · Only the saved ${esc(provider)} thread will open.</small>` : ''}
     ${card?.savedDraft ? '<small>Saved draft · Restore it after connecting. Close this thread elsewhere first.</small>' : ''}
@@ -337,7 +377,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     <p>This starts ${provider} under your account. Project settings and hooks may run. Messages and attachments can use your plan, run commands and change files under your provider’s rules.</p>
     ${data.provider === 'claude' ? '<small>Claude Code’s noninteractive mode skips its usual folder trust dialog. Check the path before connecting.</small>' : ''}
     ${data.provider === 'copilot' ? `<small>${copilotPreview}. Use an already signed-in CLI. Resuming a thread and sending images depend on your installed version.</small>` : ''}
-    <label class="chat-save"><input type="checkbox" data-trust>I trust this folder and application.</label>
+    <label class="chat-save"><input type="checkbox" data-trust>I trust this folder and application.${preview.imported ? ' I closed this conversation everywhere else.' : ''}</label>
     <small role="status"></small>
     <div class="between"><button class="secondary" data-back>Back</button><button class="primary" data-open disabled>${data.resume ? 'Resume' : 'Open conversation'}</button></div></section>`,
     )
@@ -358,7 +398,15 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       button.disabled = trust.disabled = prev.disabled = true
       note.textContent = 'Opening a private connection…'
       try {
-        const result = await call({ action: 'open', confirm: preview.confirm, trusted: true }, signal)
+        const result = await call(
+          {
+            action: 'open',
+            confirm: preview.confirm,
+            trusted: true,
+            ...(preview.imported && { released: true }),
+          },
+          signal,
+        )
         if (!active()) return
         if (result.status !== 'ok' || !isOpaque(result.id))
           throw Error('Check Conversations before trying again.')
@@ -468,7 +516,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         next.hidden = true
         results.replaceChildren()
         for (const [i, r] of items.entries()) {
-          const path = r.missing ? 'Folder unavailable' : ctx.folderLabel(r.tree)
+          const path = r.missing ? 'Folder unavailable' : (r.workspace ?? ctx.folderLabel(r.tree))
           const decision = decisionLabel(r)
           const sub = [
             decision,

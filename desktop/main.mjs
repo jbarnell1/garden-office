@@ -26,6 +26,8 @@ import { companionController } from './companion.mjs'
 import { sprout } from './sprout.mjs'
 import { chooseNode, finderEnvironment, loginItem, windowsEnvironment } from './finder.mjs'
 import { projectOptions } from '../lib/launch.mjs'
+import { isOpaque } from '../public/contracts-identity.js'
+import { localPath } from '../observer/hook-file.mjs'
 import {
   confirmLeaving,
   confirmForget,
@@ -116,6 +118,39 @@ ipcMain.handle(
 )
 ipcMain.handle('garden:campus', (event) => (trusted(event) ? projects.campus() : []))
 const liveStudio = (event, page) => !quitting && trusted(event) && !!page && active.studio === page
+ipcMain.handle('garden:choose-workspace', async (event, page, remember) => {
+  if (typeof remember !== 'boolean') return { status: 'invalid' }
+  const source = active
+  const current = () => source === active && liveStudio(event, page) && !!source.folder
+  if (choosing || returning || !current() || !source.workspaces) return { status: 'unavailable' }
+  choosing = true
+  try {
+    const result = await dialog.showOpenDialog(source.win, {
+      title: remember ? 'Remember a conversation folder in this office' : 'Choose a folder for this visit',
+      buttonLabel: remember ? 'Remember folder' : 'Use for this visit',
+      properties: ['openDirectory'],
+    })
+    if (!current()) return { status: 'changed' }
+    if (result.canceled || result.filePaths?.length !== 1) return { status: 'cancelled' }
+    const folder = await identifyFolder(localPath(result.filePaths[0]))
+    return await source.workspaces.connect(folder.root, remember, current)
+  } catch {
+    return { status: 'unavailable' }
+  } finally {
+    choosing = false
+  }
+})
+ipcMain.handle('garden:disconnect-workspace', async (event, page, id) => {
+  if (!isOpaque(id)) return { status: 'invalid' }
+  const source = active
+  const current = () => source === active && liveStudio(event, page) && !!source.folder
+  if (choosing || returning || !current() || !source.workspaces) return { status: 'unavailable' }
+  try {
+    return await source.workspaces.disconnect(id, current)
+  } catch {
+    return { status: 'unavailable' }
+  }
+})
 ipcMain.handle('garden:find-office', async (event, page, query) => {
   const valid = () => liveStudio(event, page) && !choosing && active.folder
   if (!valid()) return []
@@ -484,6 +519,7 @@ async function openProject(options, folder, startWatch = false, switching = fals
       startWatch,
       folder,
       allows,
+      workspaces: server.workspaces,
       resolveChat: server.resolveChat,
       saveGlass: server.saveGlass,
       readGlass: server.readGlass,
