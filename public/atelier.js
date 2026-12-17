@@ -47,13 +47,25 @@ export function atelierSurfaces() {
 }
 
 export function buildAtelier(
-  { width = 10, depth = 7.6, glass: study = true, floor = 0 } = {},
+  { width = 10, depth = 7.6, glass: study = true, floor = 0, headquarters = false } = {},
   region = 'cascadia',
   surfaces,
 ) {
-  const finishSet = finish(region)
-  const coastal = region === 'atlantic'
-  const patio = region === 'socal'
+  // HQ keeps the local landscape, with a consistent conservatory palette.
+  const accent = [0x437665, 0x528892, 0xa75d52, 0x34596b][floor]
+  const finishSet = headquarters
+    ? {
+        ...finish('cascadia'),
+        post: 0xf6dfb8,
+        trim: accent,
+        rail: accent,
+        wall: 0xffebd0,
+        highlight: 0xfff6dc,
+        gallery: [0xfff0d9, 0xebbe8c],
+      }
+    : finish(region)
+  const coastal = !headquarters && region === 'atlantic'
+  const patio = !headquarters && region === 'socal'
   const cedar = !coastal && !patio
   const root = new THREE.Group()
   const loft = floor === 1
@@ -127,7 +139,7 @@ export function buildAtelier(
   }
 
   const { X, Z, galleryEnd, gallery, half, back, left } = buildEnvelope(
-    { width, depth, study, loft },
+    { width, depth, study, loft, headquarters, floor },
     { finishSet, cedar, coastal, patio, oak, blonde, bronze, brass, cream },
     { block, place, turned, stone, ash, clay, metal, glass },
   )
@@ -141,6 +153,24 @@ export function buildAtelier(
       new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.sub(start).normalize()),
     )
     place(tube, mat, color, center.x, center.y, center.z)
+  }
+
+  if (headquarters) {
+    // Terrazzo compass laid flush around the collection, in a different
+    // enamel on each landing. Raised metal points catch the afternoon sun.
+    const ring = (radius, band, y, tint) =>
+      place(new THREE.RingGeometry(radius - band, radius, 96).rotateX(-Math.PI / 2), clay, tint, 0, y, 0.79)
+    ring(1.06, 0.36, 0.006, 0xf9e5c5)
+    for (const r of [0.79, 1.03]) ring(r, 0.016, 0.008, accent)
+    for (let i = 0; i < 40; i++) {
+      const a = (i * Math.PI) / 20
+      const mark = new THREE.PlaneGeometry(0.074, 0.074)
+        .rotateZ(Math.PI / 4)
+        .scale(0.8, i % 5 ? 0.85 : 1.74, 1)
+        .rotateX(-Math.PI / 2)
+        .rotateY(a)
+      place(mark, metal, i % 5 ? brass : accent, 0.903 * Math.sin(a), 0.009, 0.79 + 0.903 * Math.cos(a))
+    }
   }
 
   // Two shallow catenaries of brass-capped bulbs over the open windows.

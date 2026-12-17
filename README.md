@@ -17,7 +17,9 @@
 
 <sub>The 3D office runs in your browser. All screenshots and the live demo use the fictional Canopy team.</sub>
 
-[Spend a morning at Headquarters](https://jbarnell1.github.io/garden-office/#hq). Ask Maya about an overnight regression, follow the evidence and decide who should investigate. Press **Q** in a local office for a project briefing and [specialist feedback](docs/HEADQUARTERS.md).
+[![Maya at the reception desk in the four-floor glass conservatory](docs/screenshots/headquarters.webp)](https://jbarnell1.github.io/garden-office/#hq)
+
+[Spend a morning at Headquarters](https://jbarnell1.github.io/garden-office/#hq). Choose **Talk to Maya** at reception, then take the glass lift to Planning, People or the Observatory. Find the building in **Explore the demos** or on the [campus](https://jbarnell1.github.io/garden-office/#campus). Press **Q** in a local office for a project briefing and [specialist feedback](docs/HEADQUARTERS.md).
 
 </div>
 
@@ -27,13 +29,13 @@ Try **Practice chat** in an empty office or open **Example** to rehearse with fi
 
 Pick an empty desk, choose Claude Code, Codex or the [GitHub Copilot CLI preview](docs/CONVERSATIONS.md#github-copilot-cli-preview) and start a conversation. Use **Ctrl/⌘+Shift+Y** to search conversations. While one worker fixes a bug, open a second conversation in the same folder to ask for a review. Switch between their desks, answer a permission request, or forward one reply after checking what you want to share.
 
-**[Pass the desk](docs/CONTINUITY.md)** to continue with another provider in the same checkout. Review the note, confirm the application and keep the same person at the desk. In the [interactive example](https://jbarnell1.github.io/garden-office/#conversation), answer Maya’s request and choose **Pass the desk → Simulate a limit → Recover checkpoint → Try handover**. The next provider checks all 441 booking pairs.
+**[Pass the desk](docs/CONTINUITY.md)** to continue with another provider in the same checkout. Review the note, confirm the application and keep the same person at the desk. In the [interactive example](https://jbarnell1.github.io/garden-office/#conversation), answer Ada’s request and choose **Pass the desk → Simulate a limit → Recover checkpoint → Try handover**. The next provider checks all 441 booking pairs.
 
 **Find your work.** In the desktop app, press **Ctrl/⌘+Shift+P** and search for a project, person or task. Use **W** to see who shares a checkout. From conversation history, press **Ctrl/⌘+Shift+Space** to focus a waiting question or permission request.
 
 Using a managed laptop? [Check work tools](docs/WORK-TOOLS.md) from **New conversation** to see which commands the office can find without running them. Your provider’s permissions and company access controls still apply.
 
-Select the branch icon to [review a change at the desk](docs/DELIVERY.md). Ask for a correction or tests, then review the result before requesting a commit, push or draft pull request. [See how two live agents fixed and retested a booking rule](docs/DELIVERY.md#live-local-delivery). In the [scripted demo](https://jbarnell1.github.io/garden-office/#conversation), allow or decline Maya’s edit, type **review**, then choose **Try every pair** and reply. June’s fictional Copilot review checks 441 booking pairs locally.
+Select the branch icon to [review a change at the desk](docs/DELIVERY.md). Ask for a correction or tests, then review the result before requesting a commit, push or draft pull request. [See how two live agents fixed and retested a booking rule](docs/DELIVERY.md#live-local-delivery). In the [scripted demo](https://jbarnell1.github.io/garden-office/#conversation), allow or decline Ada’s edit, type **review**, then choose **Try every pair** and reply. June’s fictional Copilot review checks 441 booking pairs locally.
 
 **[Desk conversations](docs/CONVERSATIONS.md) are experimental.** They use the native tools on your computer, with their existing accounts and policies. Keep the launch address private. The [public demo](https://jbarnell1.github.io/garden-office/#conversation) is fictional and needs no account.
 
@@ -73,7 +75,7 @@ Prefer to watch existing sessions? Optional hooks show activity from Claude Code
 
 **[Go behind the build](https://jbarnell1.github.io/garden-office/#inside)** to follow a real change through three fictional desks. Choose **Try it yourself** to compare overlapping worktrees. Open the story menu to see [how portraits stay private](https://jbarnell1.github.io/garden-office/#inside=portrait). You can also [rehearse a reviewed change offline](docs/REHEARSAL.md).
 
-[Follow Marmalade](https://jbarnell1.github.io/garden-office/#marmalade) from the sofa to her water bowl and up to the window perch. Tap the terracotta bowl for a snack, or choose **Reading break** to see her with Maya. Tap the leaf beside the zoom controls or press **Z** to fill the window with the garden. An amber button still lets you know if someone needs you. Press **Esc** to bring the controls back.
+[Follow Marmalade](https://jbarnell1.github.io/garden-office/#marmalade) from the sofa to her water bowl and up to the window perch. Tap the terracotta bowl for a snack, or choose **Reading break** to see her with Ada. Tap the leaf beside the zoom controls or press **Z** to fill the window with the garden. An amber button still lets you know if someone needs you. Press **Esc** to bring the controls back.
 
 | [Rain garden](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt) | [Sun terrace](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.2.isgpr) | [Snow day](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr) |
 | --- | --- | --- |

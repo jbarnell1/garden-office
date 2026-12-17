@@ -3,10 +3,10 @@ export function headquarters({ box, part, trough, lamp }) {
     blush = 0xf3c9b8,
     trim = 0xfffaf0,
     glow = 0xffdc98,
-    glass = 0xc4e6df
+    glass = 0x80bfbc
   const sage = 0x8fb59a,
     leafy = 0x6f9f78,
-    teal = 0x5f9a98,
+    teal = 0x34786d,
     gold = 0xd9ac62,
     wood = 0xb98a66,
     stone = 0xe6d8c6
@@ -76,7 +76,8 @@ export function headquarters({ box, part, trough, lamp }) {
     lamp(s * 1.35, 2.1, 3.2, 0.16, 0.3, 0.16)
     box(gold, s * 1.35, 2.3, 3.18, 0.24, 0.06, 0.24)
     bush(s * 1.55, 0.65, 3.3, 0.3, s + 2)
-    arched(s * 1.5, 3.45, 3.02, 0.6, 0.65)
+    arched(s * 1.5, 3.45, 3.02, 0.6, 0.65, 0, teal)
+    for (const z of [-1.8, 0, 1.8]) arched(s * 2.3, 3.3, z, 1.06, 0.95, (s * P) / 2, teal)
   }
   part('pane', glow, 0, 4.05, 3.07, 1.1, 1.1, 0.08)
   part('rim', gold, 0, 4.05, 3.13, 1.2, 1.2, 0.12)
@@ -147,22 +148,36 @@ export function headquarters({ box, part, trough, lamp }) {
   part('stem', wood, 5.1, 4.5, 1.1, 0.14, 1, 0.14)
   part('leaf', 0xf5bcc4, 5.1, 5.2, 1.1, 0.55, 0.5, 0.55)
   part('leaf', 0xfbd6d6, 4.85, 5.45, 1.2, 0.36, 0.32, 0.36)
+  // The circular reading room sits between the planning loft and the
+  // copper observatory. The flowered lintels match the interior arcade.
+  box(cream, 0, 6.16, 0, 4.48, 2.06, 5.6)
+  for (const side of [-1, 1]) {
+    for (const z of [-1.84, 0, 1.84]) arched(2.24 * side, 5.36, z, 1.04, 1.03, (P * side) / 2, teal)
+    box(wood, side * 2.19, 6.15, 2.83, 0.13, 2.05, 0.12)
+  }
+  for (const x of [-1.37, 0, 1.37]) {
+    arched(x, 5.38, 2.82, 1.02, 0.98, 0, teal)
+    trough(x, 5.28, 3.04, 1.12)
+  }
+  box(teal, 0, 7.17, 0, 4.84, 0.18, 6.12)
+  box(gold, 0, 7.29, 0, 4.93, 0.055, 6.22)
+  box(trim, 0, 7.38, 0, 5.03, 0.145, 6.27)
   // Observatory terrace
-  trough(0, 5.15, 2.8, 3.6)
+  trough(0, 7.45, 2.8, 3.6)
   for (const s of [-1, 1]) {
-    bush(s * 1.9, 5.4, 1.7, 0.34, s + 2)
-    bush(s * 1.95, 5.38, -2.3, 0.32, s + 3)
+    bush(s * 1.9, 7.7, 1.7, 0.34, s + 2)
+    bush(s * 1.95, 7.68, -2.3, 0.32, s + 3)
   }
   for (let i = 0; i < 4; i++) {
-    box(cream, 0, 5.7, -0.4, 3.1, 1.1, 1.284, 0, (i * P) / 4)
-    box(gold, 0, 6.28, -0.4, 3.3, 0.12, 1.367, 0, (i * P) / 4)
+    box(cream, 0, 8, -0.4, 3.1, 1.1, 1.284, 0, (i * P) / 4)
+    box(gold, 0, 8.58, -0.4, 3.3, 0.12, 1.367, 0, (i * P) / 4)
   }
-  for (const t of [-P / 4, 0, P / 4]) arched(Math.sin(t) * 1.53, 5.3, -0.4 + Math.cos(t) * 1.53, 0.6, 0.45, t)
-  part('crown', teal, 0, 6.32, -0.4, 1.52, 1.55, 1.52)
-  for (let i = 0; i < 4; i++) part('rim', trim, 0, 6.32, -0.4, 3.08, 3.14, 0.07, 0, (i * P) / 4 + P / 8)
-  box(0x38566b, 0, 7.1, 0.72, 0.5, 0.95, 0.12, -0.8)
-  part('stem', trim, 0, 7.35, 1, 0.3, 1.3, 0.3, 0.9)
-  part('rim', gold, 0, 7.76, 1.52, 0.34, 0.34, 0.1, -0.67)
-  part('stem', gold, 0, 8.15, -0.4, 0.09, 0.7, 0.09)
-  part('crown', gold, 0, 8.55, -0.4, 0.15, 0.15, 0.15)
+  for (const t of [-P / 4, 0, P / 4]) arched(Math.sin(t) * 1.53, 7.6, -0.4 + Math.cos(t) * 1.53, 0.6, 0.45, t)
+  part('crown', teal, 0, 8.62, -0.4, 1.52, 1.55, 1.52)
+  for (let i = 0; i < 4; i++) part('rim', trim, 0, 8.62, -0.4, 3.08, 3.14, 0.07, 0, (i * P) / 4 + P / 8)
+  box(0x38566b, 0, 9.4, 0.72, 0.5, 0.95, 0.12, -0.8)
+  part('stem', trim, 0, 9.65, 1, 0.3, 1.3, 0.3, 0.9)
+  part('rim', gold, 0, 10.06, 1.52, 0.34, 0.34, 0.1, -0.67)
+  part('stem', gold, 0, 10.45, -0.4, 0.09, 0.7, 0.09)
+  part('crown', gold, 0, 10.85, -0.4, 0.15, 0.15, 0.15)
 }

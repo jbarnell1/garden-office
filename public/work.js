@@ -8,13 +8,13 @@ import { isHelper } from './helpers.js'
 import { exampleLooks } from './example-cast.js'
 
 const cast = [
-  'Maya',
+  'Ada',
   'Theo',
   'Iris',
   'Ben',
   'Aya',
   'Finn',
-  ...names.filter((v) => !['Maya', 'Theo', 'Iris', 'Ben', 'Aya', 'Finn'].includes(v)),
+  ...names.filter((v) => !['Maya', 'Ada', 'Theo', 'Iris', 'Ben', 'Aya', 'Finn'].includes(v)),
 ]
 export function buildOffice(key, settings = {}, sessions = null, now = Date.now()) {
   const example = sessions === null

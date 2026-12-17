@@ -245,6 +245,36 @@ export function buildEnvelope(plan, palette, kit) {
       for (let i = 0; i <= panes; i++) {
         const u = lo + (length * i) / panes
         if (i % 2) {
+          if (plan.headquarters) {
+            const h = 0.77
+            part('arch', trim, u, 2.56, 0.198, bay, h, 0.107)
+            part('arch', brass, u, 2.55, 0.256, bay - 0.07, h - 0.04, 0.026)
+            for (const k of [-1, 1]) {
+              box(metal, brass, u + k * bay * 0.25, 2.508, 0.134, 0.032, 0.74, 0.036)
+              box(ash, trim, u + k * bay * 0.25, 1.16, 0.124, 0.032, 1.97, 0.038)
+            }
+            box(metal, trim, u, 2.14, 0.161, bay, 0.061, 0.068)
+            part('rim', brass, u, 2.51, 0.184, 0.47, 0.47, 0.057)
+            part('pane', trim, u, 2.51, 0.187, 0.29, 0.29, 0.034)
+            part('pane', brass, u, 2.51, 0.214, 0.135, 0.135, 0.043)
+            for (let k = 0; k < 5; k++) {
+              const a = k * Math.PI * 0.4
+              part(
+                'leaf',
+                highlight,
+                u + Math.sin(a) * 0.107,
+                2.51 + Math.cos(a) * 0.107,
+                0.214,
+                0.042,
+                0.053,
+                0.012,
+                0,
+                0,
+                -a,
+              )
+            }
+            continue
+          }
           if (cedar) brackets(part, u, 2.943, 0.162, bay, post)
           if (coastal) {
             for (const side of [-1, 1])
@@ -259,7 +289,12 @@ export function buildEnvelope(plan, palette, kit) {
         const depth = patio ? 0.251 : 0.216
         box(casing, post, u, 1.49, 0.115, size, 2.98, depth)
         box(metal, cedar ? rail : trim, u, 0.063, 0.115, size + 0.008, 0.126, depth + 0.009)
-        if (patio) {
+        if (plan.headquarters) {
+          for (const y of [0.25, 2.15, 2.91]) {
+            box(ash, trim, u, y, 0.133, size + 0.055, 0.115, 0.283)
+            box(metal, brass, u, y + 0.048, 0.136, size + 0.065, 0.021, 0.299)
+          }
+        } else if (patio) {
           box(stone, highlight, u, 2.079, 0.118, size + 0.059, 0.098, 0.302)
           box(clay, trim, u, 0.237, 0.116, size + 0.024, 0.183, 0.274)
           for (const h of [0.151, 0.328]) box(clay, 0xe5b161, u, h, 0.116, size + 0.028, 0.023, 0.279)
@@ -270,7 +305,34 @@ export function buildEnvelope(plan, palette, kit) {
       }
     }
 
-    if (cedar) {
+    if (plan.headquarters) {
+      // A planted parapet wraps the conservatory, with a higher stargazing
+      // lantern above the observatory windows.
+      const peak = plan.floor === 3 ? 1.14 : 0.56
+      const count = Math.ceil(beam / 2.35)
+      for (let j = 0; j < count; j++) {
+        const u = extension + (beam * (j + 0.5)) / count
+        const w = beam / count
+        part('arch', trim, u, 3.24 + peak / 2, 0.052, w, peak, 0.082)
+        for (const side of [-1, 1]) {
+          const x = u + (side * w) / 2
+          part('crown', brass, x, 3.31, 0.052, 0.061, 0.107, 0.061)
+          for (let i = 0; i < 10; i++) {
+            const v = x - (side * w * (i + 0.5)) / 20
+            const y = 3.315 + Math.sin(i * 9 + j) * 0.035
+            part('leaf', i % 3 ? 0x789b60 : 0x9fb777, v, y, 0.17, 0.114, 0.071, 0.113, 0, i * 3, 0.4)
+            if ((i + j) % 3 === 0)
+              part('crown', i % 2 ? 0xf8ad89 : 0xffdb9b, v, y + 0.069, 0.205, 0.06, 0.054, 0.059)
+          }
+        }
+        const nodes = plan.floor === 3 ? 7 : 3
+        for (let i = 1; i <= nodes; i++) {
+          const a = (Math.PI * i) / (nodes + 1)
+          const h = Math.sin(a) * peak
+          box(metal, brass, u + (Math.cos(a) * w) / 2, 3.24 + h / 2, 0.052, 0.022, h, 0.032)
+        }
+      }
+    } else if (cedar) {
       // Sun screens at the two exposed corners. Leave central glazing clear.
       const fins = back ? 7 : 8
       const pitch = 0.155

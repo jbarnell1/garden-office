@@ -3,20 +3,20 @@ import { peoplePractice } from './people-practice.js'
 import { morningExample } from './maya-example.js'
 import { localIntake } from './maya-local.js'
 
-let print
 export function headquartersDesk(options) {
-  const { sheet, modal, example, portraits, picture, project, board } = options
+  const { sheet, modal, example, portraits, project, board } = options
   function open(resume) {
     sheet(
       'Headquarters',
       `<section id="headquarters">
    <div class="hq-garden">
-    <div class="hq-island" aria-hidden="true"></div>
+    <div class="hq-island"></div>
+    <button class="hq-pin hq-explore" data-interior>Explore Headquarters</button>
     <button data-hq-people class="hq-pin">${icon('sprout', 15)} People &amp; practice</button>
    </div>
    <div class="hq-right">
     <div class="hq-host">
-     ${validPortrait(portraits[3]) ? `<img src="${portraits[3]}" alt="">` : ''}
+     ${validPortrait(portraits[0]) ? `<img src="${portraits[0]}" alt="">` : ''}
      <div><b>Maya</b><small>Chief of staff · ${example ? 'Fictional morning' : esc(project)}</small></div>
     </div>
     <div class="hq-story" tabindex="-1"></div>
@@ -25,6 +25,7 @@ export function headquartersDesk(options) {
   </section>`,
     )
     const root = modal.querySelector('#headquarters')
+    root.querySelector('[data-interior]').onclick = options.explore
     const story = root.querySelector('.hq-story')
     const active = () => root.isConnected && modal.open && (example || options.available())
     const page = (html, actions = {}, initial = false) => {
@@ -40,12 +41,7 @@ export function headquartersDesk(options) {
       modal.scrollTop = 0
       if (!initial) story.focus({ preventScroll: true })
     }
-    print ??= picture().catch(() => {
-      print = undefined
-    })
-    print.then((canvas) => {
-      if (canvas && active()) root.querySelector('.hq-island').append(canvas)
-    })
+    options.reception(root.querySelector('.hq-island'))
     const people = () => peoplePractice({ sheet, back: open, example, portraits })
     root.querySelector('[data-hq-people]').onclick = people
     root.querySelector('[data-hq-board]').onclick = board

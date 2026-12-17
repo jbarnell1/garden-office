@@ -367,6 +367,7 @@ async function exercise(browser, touch) {
     await page.keyboard.press('Escape')
     await find('#team-planner').waitFor({ state: 'hidden' })
     await page.keyboard.press('q')
+    await click('#hq-visit [data-purpose]')
     await click('#headquarters [data-hq-people]')
     await wait('[data-practice-member="0"]')
     assert.equal(await find('[data-practice-member]').count(), 3)

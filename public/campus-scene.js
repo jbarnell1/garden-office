@@ -1,6 +1,7 @@
 import * as T from './three.js'
 import { facadeKit, finish } from './architecture.js'
 import { roofline } from './roof.js'
+import { headquarters } from './headquarters-model.js'
 import { campusPlan } from './campus.js'
 
 const tau = Math.PI * 2
@@ -227,7 +228,7 @@ export function inlet() {
   const material = new T.ShaderMaterial({
     uniforms: {
       clock: { value: 0 },
-      tide: { value: Array.from({ length: 6 }, () => new T.Vector2(-400, -400)) },
+      tide: { value: Array.from({ length: 7 }, () => new T.Vector2(-400, -400)) },
     },
     vertexShader: `varying vec3 p;
    void main() {
@@ -236,11 +237,11 @@ export function inlet() {
    }`,
     fragmentShader: `varying vec3 p;
    uniform float clock;
-   uniform vec2 tide[6];
+   uniform vec2 tide[7];
    void main(){
      vec2 q=p.xz;
      float d=150.;
-     for(int i=0;i<6;i++)d=min(d,length((q-tide[i])*vec2(.89,1.07)));
+     for(int i=0;i<7;i++)d=min(d,length((q-tide[i])*vec2(.89,1.07)));
      float t=clock*.65;
      float r=sin(q.x*.92+sin(q.y*.67+t))*sin(q.y*1.35+sin(q.x*.43+t))+sin(q.y*4.2-t+sin(q.x*1.32+t)+sin(q.y*.7));
      float s=sin(q.y*6.2+sin(q.x*.95)*2.3+t);
@@ -296,7 +297,13 @@ export function createCampus(renderer, resize, offices) {
   scene.add(water, new T.HemisphereLight(0xfff8f1, 0xe3b5a8, 1.93), sun)
   const islands = offices.map((office, i) => {
     const group = new T.Group()
-    house(group, office, i)
+    if (office.headquarters) {
+      const kit = facadeKit('atlantic', 'Spring')
+      headquarters(kit)
+      garden(kit, 'atlantic', 2, false)
+      kit.finish(group)
+      headland(group, 'atlantic', 2, false)
+    } else house(group, office, i)
     scene.add(group)
     return group
   })
@@ -317,7 +324,7 @@ export function createCampus(renderer, resize, offices) {
     w = width
     h = height
     const n = offices.length
-    plan = campusPlan(n, w / h)
+    plan = campusPlan(n, w / h, offices.at(-1).headquarters)
     const { sites, links, cols } = plan
     clear(bridges)
     const kit = facadeKit('cascadia')

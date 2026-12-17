@@ -6,6 +6,12 @@ import { chapterFor } from './inside.js'
 const tours = [
   { key: '', name: 'Explore freely', detail: 'Arrange desks, visit a floor or change the weather.', art: 0 },
   {
+    key: '#hq',
+    name: 'Headquarters',
+    detail: 'Meet Maya at reception and ride up to the observatory.',
+    art: 7,
+  },
+  {
     key: '#firstday',
     name: 'First visit',
     detail: 'Find a waiting desk and check a PR in four steps.',
@@ -42,7 +48,7 @@ const tours = [
     art: 4,
   },
 ]
-const photos = ['studio', 'dawn', 'coast', 'visit', 'inside', 'conversation', 'iris']
+const photos = ['studio', 'dawn', 'coast', 'visit', 'inside', 'conversation', 'iris', 'headquarters']
 export function demoOffices(hash) {
   if (chapterFor(hash)) hash = '#inside'
   const selected = tours.find((t) => t.key === hash) ?? tours[0]
@@ -173,7 +179,7 @@ function officeSearch(root, desktop) {
   }
 }
 
-export function bindProjects({ project, sheet, title, beforeSwitch, showCampus }) {
+export function bindProjects({ project, sheet, title, beforeSwitch, showCampus, showHQ }) {
   const desktop = window.gardenDesktop
   const hosted = project.hosted
   const searchable = !hosted && !project.simulation && desktop?.findOffice
@@ -211,7 +217,7 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus }
       hosted
         ? `<button class="officeCard campusCard" data-campus hidden>
       <img width="114" height="84" alt="" src="assets/office-campus.webp">
-      <span><b>Project campus</b><small>Hop between three islands and their regional studios.</small></span>
+      <span><b>Project campus</b><small>Visit HQ and three regional studios.</small></span>
       ${icon('arrow-up-right', 16)}
     </button>`
         : ''
@@ -226,7 +232,7 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus }
     const resetSearch = searchable && officeSearch(root, desktop)
     let busy = false
     async function refresh() {
-      const items = hosted ? demoOffices(location.hash) : await desktop.projects()
+      const items = hosted ? demoOffices(location.hash === '#hq' ? '' : location.hash) : await desktop.projects()
       root.querySelector('[data-campus]').hidden =
         !showCampus || (!hosted && (!desktop.campus || !items.length))
       status.textContent = hosted
@@ -250,6 +256,7 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus }
       if (button.hasAttribute('data-campus')) return showCampus()
       const { office, forget } = button.dataset
       if (hosted) {
+        if (office === '#hq' && showHQ) return showHQ()
         if (tours.some((t) => t.key === office)) location.hash = office
         return
       }

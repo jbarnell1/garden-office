@@ -47,7 +47,18 @@ function markup(rows, hosted, claude, title) {
 
 // A single 3D renderer serves the room, building and campus. The map keeps
 // focus within the existing sheet. Moving the canvas preserves its context.
-export function campusView({ project, desktop, sheet, canvas, engine, beforeSwitch, live, motion, refresh }) {
+export function campusView({
+  project,
+  desktop,
+  sheet,
+  canvas,
+  engine,
+  beforeSwitch,
+  live,
+  motion,
+  refresh,
+  headquarters,
+}) {
   const modal = document.getElementById('sheet')
   let view,
     readKey,
@@ -79,7 +90,9 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
       history.replaceState(null, '', location.pathname + location.search)
     refresh()
   }
-  modal.addEventListener('close', () => stop())
+  modal.addEventListener('close', () => {
+    if (!modal.open) stop()
+  })
 
   function canCheck() {
     const active = document.activeElement
@@ -109,10 +122,24 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
       // replace another editor, or reopen a sheet the user just closed.
       if (!rows?.length || !canShow()) return
       const title = claude ? 'Claude campus' : 'Project campus'
-      sheet(title, markup(rows, hosted, claude, title))
+      // The shared island has no project key and never participates in a survey.
+      const sites =
+        claude || !headquarters
+          ? rows
+          : [
+              ...rows,
+              {
+                name: 'Headquarters',
+                headquarters: true,
+                floors: 4,
+                region: 'atlantic',
+                description: 'Meet Maya and explore four floors.',
+              },
+            ]
+      sheet(title, markup(sites, hosted, claude, title))
       const root = document.querySelector('#campus')
       const plot = root.querySelector('#campus-plot')
-      const model = engine.createCampus(rows)
+      const model = engine.createCampus(sites)
       const anchor = document.createComment('office canvas')
       canvas.before(anchor)
       const tab = canvas.tabIndex
@@ -135,19 +162,23 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
       function describe(index) {
         selection++
         chosen = index
-        const row = rows[index]
+        const row = sites[index]
         for (const [i, pin] of pins.entries()) pin.classList.toggle('selected', i === index)
-        const reason = intakeReason(reading?.counts.get(row.key))
+        const reason = row.headquarters
+          ? 'Four floors · Meet Maya'
+          : intakeReason(reading?.counts.get(row.key))
         target.innerHTML = `<strong dir="auto">${esc(officeLabel(row))}</strong><span>${esc(reason ?? describeOffice(row))}</span>`
         if (hosted && !reading) status.textContent = row.description
         go.innerHTML =
-          (claude
-            ? 'Review folder'
-            : row.active
-              ? 'Back to office'
-              : row.duplicate
-                ? 'Check location'
-                : 'Visit office') + icon('arrow-up-right')
+          (row.headquarters
+            ? 'Enter HQ'
+            : claude
+              ? 'Review folder'
+              : row.active
+                ? 'Back to office'
+                : row.duplicate
+                  ? 'Check location'
+                  : 'Visit office') + icon('arrow-up-right')
       }
       function counts() {
         const now = Date.now()
@@ -179,6 +210,11 @@ export function campusView({ project, desktop, sheet, canvas, engine, beforeSwit
       }
       async function visit(i) {
         if (busy || !current()) return
+        if (sites[i].headquarters) {
+          stop()
+          headquarters()
+          return
+        }
         const row = rows[i]
         if (row.active) {
           modal.close()

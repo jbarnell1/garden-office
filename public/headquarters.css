@@ -207,3 +207,241 @@
     font-size: 16px;
   }
 }
+
+.hq-garden .hq-explore {
+  top: 12px;
+  bottom: auto;
+}
+.hq-garden .hq-island {
+  padding: 0;
+}
+.hq-garden .hq-island canvas {
+  object-fit: fill;
+}
+@media (max-width: 700px) {
+  .hq-garden .hq-explore {
+    left: 8px;
+    right: auto;
+    top: 8px;
+    font-size: 11px;
+  }
+}
+#sheet:has(#hq-visit) {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  overflow: hidden;
+  border-radius: 0;
+  background: #fbf8ed;
+}
+#sheet:has(#hq-visit) .modalHead {
+  display: none;
+}
+#hq-visit,
+.hq-room,
+.hq-depart {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.hq-depart {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.hq-mast,
+.hq-directory,
+.hq-lens,
+#hq-visit [data-host] {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hq-mast {
+  top: 20px;
+  left: 22px;
+  right: 22px;
+  pointer-events: none;
+}
+.hq-mast button {
+  pointer-events: auto;
+}
+.hq-mast b {
+  font: 500 24px Fraunces;
+  margin-right: auto;
+  color: #244936;
+  text-shadow:
+    0 0 5px white,
+    0 0 16px #fff;
+}
+.hq-lens {
+  top: 50%;
+  right: 20px;
+  transform: translateY(-50%);
+  flex-direction: column;
+  padding: 6px;
+  height: auto;
+}
+#hq-visit .hq-lens button,
+.hq-directory nav button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--green);
+  border-radius: 50%;
+}
+.hq-directory {
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fffef9f5;
+  box-shadow: 0 6px 32px #3c362c24;
+  padding: 12px 15px;
+  gap: 20px;
+  border-radius: 25px;
+  white-space: nowrap;
+}
+.hq-directory nav {
+  display: flex;
+  padding: 4px;
+  border-radius: 28px;
+  background: #eeefe6;
+}
+.hq-directory nav button {
+  font-weight: 600;
+  font-size: 14px;
+  width: auto;
+  border-radius: 22px;
+  padding: 0 12px;
+}
+.hq-directory nav button:hover,
+.hq-lens button:hover {
+  background: var(--soft);
+}
+.hq-directory nav button[aria-current='location'] {
+  background: var(--green);
+  color: white;
+}
+.hq-directory h2 {
+  text-transform: none;
+  letter-spacing: normal;
+  font: 500 22px Fraunces;
+  margin: 0;
+}
+.hq-directory small {
+  font-size: 13px;
+  color: var(--quiet);
+}
+#hq-visit [data-host] {
+  transform: translate(-50%, -100%);
+  font: 600 14px DM;
+  background: #fffdf5f5;
+  color: var(--green);
+  box-shadow: var(--shade);
+  border-radius: 20px;
+  padding: 7px 13px;
+  gap: 6px;
+}
+#hq-visit [data-host] i {
+  background: #a2caa0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+#hq-visit [data-host]:hover {
+  background: var(--green);
+  color: white;
+}
+@media (max-width: 880px) {
+  .hq-directory nav button {
+    font-size: clamp(10px, 3.2vw, 13px);
+    padding: 0 5px;
+    flex: 1;
+  }
+  .hq-mast {
+    top: 14px;
+    left: 10px;
+    right: 10px;
+    gap: 6px;
+  }
+  .hq-mast b {
+    font-size: 19px;
+    margin: auto;
+  }
+  .hq-mast .pill {
+    font-size: 12px;
+    padding-inline: 9px;
+  }
+  .hq-room {
+    bottom: 95px;
+  }
+  .hq-directory {
+    bottom: 10px;
+    width: min(96%, 415px);
+    gap: 10px;
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .hq-directory nav {
+    grid-row: 1;
+    grid-column: 1/-1;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .hq-directory h2 {
+    font-size: 17px;
+  }
+  .hq-directory small {
+    font-size: 11px;
+  }
+  .hq-directory .primary {
+    font-size: 12px;
+    padding: 8px;
+  }
+  #hq-visit .hq-lens {
+    top: auto;
+    bottom: 154px;
+    right: 10px;
+    transform: none;
+    flex-direction: row;
+    gap: 2px;
+    padding: 1px;
+  }
+}
+@media (max-height: 520px) {
+  .hq-mast {
+    top: 6px;
+  }
+  .hq-directory nav button {
+    font-size: 12px;
+  }
+  .hq-directory .hq-dept {
+    display: none;
+  }
+  .hq-room {
+    bottom: 0;
+  }
+  .hq-directory {
+    bottom: 5px;
+    padding: 5px 9px;
+    display: flex;
+    width: auto;
+    gap: 8px;
+  }
+  .hq-directory small {
+    display: none;
+  }
+  .hq-directory h2 {
+    font-size: 16px;
+  }
+  #hq-visit .hq-lens {
+    display: none;
+  }
+}

@@ -33,8 +33,8 @@ export function practiceExample() {
     },
     {
       ...empty(),
-      id: 'maya',
-      name: 'Maya',
+      id: 'lena',
+      name: 'Lena',
       role: 'Technical writer',
       provider: 'copilot',
       preference: 'on-call',
@@ -107,7 +107,7 @@ export function retrospective(comparison) {
 }
 
 function portrait(person, portraits) {
-  const src = person.name && portraits?.[{ ivy: 0, theo: 1, maya: 3 }[person.id]]
+  const src = person.name && portraits?.[{ ivy: 0, theo: 1, lena: 3 }[person.id]]
   return validPortrait(src) ? `<img alt="" src="${src}">` : icon('sprout', 22)
 }
 

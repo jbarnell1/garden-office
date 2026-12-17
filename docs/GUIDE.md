@@ -33,7 +33,7 @@ For a guided workflow across both hosts, run `npm run demo` and open the separat
 3. Play **Desk visit**, **Coffee break** or **Reading break**. Pause, scrub the timeline, skip to the next part or compare motions at half speed.
 4. In **Layout**, choose a team size or use **Suggest team**. Assign each desk to reception, review, the studio, planning, GitHub or Teams. Resize the building, shift the front bay or change the planter and glass study. Applying a layout recalculates routes across the building. Open **Room templates** to preview Cove (2 desks per floor), Loft (4) or Atrium (6). **Copy code** shares just the floor shape and furnishings, including custom drafts. Use **Paste code** and **Preview** to try another room. Undo the preview or choose **Apply layout**. Your people, names, projects and scenery stay local.
 5. Open the clock for **Light & landscape**. Choose **Cascadia**, **SoCal** or **New England**. Try **Partly cloudy** around noon and watch the light cross the desks. Tilt down by dragging downward to explore the shoreline, or up to look across the bay. Switch **Hillside** to **Studio** for a cutaway with the view confined to the windows.
-6. Try **Take the lift**. Maya visits Aya upstairs and rides back to her own desk. While she walks to the glass lift, the viewer prepares the next floor. Both rooms slide past the same cab as the camera follows it. Use the floor directory to explore the planning loft or start **Standup** to visit each occupied desk.
+6. Try **Take the lift**. Ada visits Aya upstairs and rides back to her own desk. While she walks to the glass lift, the viewer prepares the next floor. Both rooms slide past the same cab as the camera follows it. Use the floor directory to explore the planning loft or start **Standup** to visit each occupied desk.
 
 7. Select **Building** or zoom out again at 75%. Each window represents one desk. Select a window or use the floor directory to glide inside. Try Ivy upstairs, then follow the example handoff to Iris. With ambient motion disabled the jump is immediate.
 
@@ -49,7 +49,7 @@ Pause the pointer on a piece to discover what it does, or tap it directly. Dragg
 - Select the round table to start a standup. In [Morning return](https://jbarnell1.github.io/garden-office/#morning), a blue envelope on the table invites you to catch up. It clears when the standup ends. Hover over the table to see how many updates are waiting.
 - In the animated example, the coffee counter plays a coffee break.
 
-For a quieter moment, choose **Reading break** with **Follow the scene** on. The camera settles beside Maya as she opens her book. Look for Marmalade’s ears to twitch as the tabby stirs on the window seat. The camera returns to your original angle as Maya leaves. Once the cat settles, tap her and watch her lean into your hand. Turn off ambient motion to let Marmalade sleep through the visit.
+For a quieter moment, choose **Reading break** with **Follow the scene** on. The camera settles beside Ada as she opens her book. Look for Marmalade’s ears to twitch as the tabby stirs on the window seat. The camera returns to your original angle as Ada leaves. Once the cat settles, tap her and watch her lean into your hand. Turn off ambient motion to let Marmalade sleep through the visit.
 
 Tap an empty sofa cushion or press **C** for a closer view of the bowls. Press **C** again or **Esc** to return to the room. With keyboard shortcuts and motion enabled, press **Enter** in this view to invite Marmalade for water.
 
@@ -58,7 +58,7 @@ Tap an empty sofa cushion or press **C** for a closer view of the bowls. Press *
 In a connected office she wanders on her own every few minutes. Tapping a bowl invites her over without moving your camera. She naps longer here, and her routine uses no session data. Turning off ambient motion keeps her on the sofa. You can still scrub the example.
 
 <p align="center">
-  <img src="screenshots/reading.webp" width="49%" alt="Maya reads by the window as Marmalade stirs">
+  <img src="screenshots/reading.webp" width="49%" alt="Ada reads by the window as Marmalade stirs">
   <a href="https://jbarnell1.github.io/garden-office/#marmalade"><img src="screenshots/marmalade.webp" width="49%" alt="Marmalade curled up on the cat tree overlooking Cascadia"></a>
 </p>
 
@@ -236,7 +236,7 @@ The passing cloud, indoor shadows and window light share the same timing. The re
 
 In a Git project, select the **branch icon** in a conversation to [review work at the desk](DELIVERY.md). Switch between staged and unstaged changes. Ask for a revision or a test, then inspect the result. Each commit, push or draft PR request needs a separate review.
 
-[Try a scripted desk conversation](https://jbarnell1.github.io/garden-office/#conversation) with Maya. Decline or allow the proposed calendar fix, ask “show the diff” and try “start over”.
+[Try a scripted desk conversation](https://jbarnell1.github.io/garden-office/#conversation) with Ada. Decline or allow the proposed calendar fix, ask “show the diff” and try “start over”.
 
 For your own work open a project, choose **New conversation**, review Claude Code, Codex or the GitHub Copilot CLI preview and confirm the folder. The **+** beside the worker’s name opens another independent conversation in that folder. You can switch agents without stopping the first turn. Open **Conversations** for a pending decision under **Waiting for you**, or search by person, task, folder or provider. The [conversation guide](CONVERSATIONS.md) covers attachments, permission requests, private links, interruption, forwarding and limits.
 
@@ -396,7 +396,7 @@ Use **Conversations → Team planner** or press **P** in a trusted local project
 
 ## Headquarters
 
-Press **Q** or **P → Headquarters · Maya**. [Meet Maya](HEADQUARTERS.md) to discuss a task, review one decision or give feedback on a returned contribution. [Rehearse a fictional morning](https://jbarnell1.github.io/garden-office/#hq) without a provider account.
+Choose **Headquarters** in **Explore the demos** or select its island on **Project campus**. From a room use **Q**, **Building → HQ** or **P → Headquarters · Maya**. Visit Reception, Planning, People and the Observatory with the lift or **Page Up** and **Page Down**. Choose **Talk to Maya** at reception. [Meet Maya](HEADQUARTERS.md) to discuss a task, review one decision or give feedback on a returned contribution. [Rehearse a fictional morning](https://jbarnell1.github.io/garden-office/#hq) without a provider account.
 
 ## Who should take this?
 

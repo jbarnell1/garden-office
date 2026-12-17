@@ -2,7 +2,18 @@
 
 [Meet Maya in the example](https://jbarnell1.github.io/garden-office/#hq) · [Visit the campus](https://jbarnell1.github.io/garden-office/#campus)
 
-Press **Q** in the office, or open the planning board with **P** and choose **Headquarters · Maya**. The miniature shows a conservatory, library, observatory and garden terrace. **People & practice** opens the personnel office. **Planning board** goes back to the project's normal controls.
+Press **Q**, choose **Building → HQ**, or open the planning board with **P** and choose **Headquarters · Maya**. The public demo also has a **Headquarters** card in **Explore the demos** and a fourth island on the project campus. On desktop the island sits alongside your project shortcuts. It never counts as a project or as a waiting desk.
+
+Drag to orbit, pinch or scroll to zoom, and use the lift buttons or **Page Up** and **Page Down** to change floors. Click a host to follow them, then click again to open their desk. You can also choose the action beside the floor name or click the centerpiece. Choose **Office** or press **Esc** in the building to return to your project.
+
+| Floor | Host | Visit |
+| --- | --- | --- |
+| Reception | Maya | Discuss a task or follow the fictional morning over coffee. |
+| Planning loft | Ellis | Open the current project's planning board. |
+| People & practice | Nell | Review contributions and specialist preferences. |
+| Observatory | Iris | Visit release watch. The public example opens the scripted Iris demo. |
+
+Hosts illustrate these destinations. Visiting them never launches a provider. Ada takes the front desk at Canopy in the fictional example. Existing local conversations retain their identities.
 
 ## Try a morning
 

@@ -1,3 +1,4 @@
+import { centerpiece } from './hq-collection.js'
 import { createStereo, updateStereo, stereoView } from './stereo.js'
 import { recordSpots } from './stereo-picking.js'
 import { roomPicker } from './room-picking.js'
@@ -422,6 +423,7 @@ export function createStudio(canvas) {
   function roomFor(plan, region) {
     const key = JSON.stringify([
       plan.floor,
+      plan.headquarters,
       plan.width,
       plan.depth,
       plan.garden,
@@ -442,7 +444,26 @@ export function createStudio(canvas) {
     if (plan.zones) furnishZones(roomGroup, plan)
     const ambience = createAmbience(roomGroup, plan, inside)
     const canopy = inside.getObjectByName('Citrus canopy')
-    if (plan.floor && plan.garden) roomGroup.add(draftingTable(plan.bed))
+    if (plan.headquarters) {
+      const model = centerpiece(T, plan.floor)
+      const rotor = model.getObjectByName('rotor')
+      rotor?.removeFromParent()
+      const exhibit = stamp(model)
+      if (rotor) {
+        const pivot = new T.Group()
+        pivot.name = 'display axis'
+        pivot.rotation.order = 'ZXY'
+        pivot.position.copy(rotor.position)
+        pivot.rotation.copy(rotor.rotation)
+        rotor.position.set(0, 0, 0)
+        rotor.rotation.set(0, 0, 0)
+        pivot.add(stamp(rotor))
+        exhibit.add(pivot)
+      }
+      exhibit.position.set(plan.bed[0], 0, plan.bed[1])
+      exhibit.name = 'collection'
+      roomGroup.add(exhibit)
+    } else if (plan.floor && plan.garden) roomGroup.add(draftingTable(plan.bed))
     const partition = plan.glass ? study(roomGroup, plan) : null
     const table = new T.Group()
     addTable(table, plan)
@@ -465,7 +486,7 @@ export function createStudio(canvas) {
     shade(roomGroup, ...plan.table, 1.45, 1.55, 0.47)
     for (const [x, z] of cornerPots(plan.width, plan.depth)) shade(roomGroup, x, z, 1.2, 1.26, 0.53)
     catchCloud(roomGroup)
-    const dressing = roomDecor(plan, roomGroup, nook)
+    const dressing = plan.headquarters ? { apply() {}, lighting() {} } : roomDecor(plan, roomGroup, nook)
     const built = shell(
       { room: roomGroup, table, stereo, invite, canopy, partition, nook, ambience, dressing },
       plan,
@@ -518,7 +539,7 @@ export function createStudio(canvas) {
     renderer.compileAsync(root, camera, scene)
   }
 
-  let grounds, groundPlan
+  let grounds, groundPlan, projectPlan
   function rebuild(options, climate, region, footprint) {
     landing = null
     groundPlan = footprint ?? options
@@ -563,6 +584,7 @@ export function createStudio(canvas) {
     })
     pickObject = roomPicker({
       plan,
+      exhibit: plan.headquarters && room.getObjectByName('collection'),
       table: entry.table,
       bar,
       nook,
@@ -764,6 +786,10 @@ export function createStudio(canvas) {
     player,
     invited = false,
   }) {
+    if (plan.headquarters && plan.floor >= 2) {
+      const axis = room.getObjectByName('display axis')
+      axis.rotation.y = ambientTime * (plan.floor === 3 ? 0.12 : 0.032)
+    }
     invite.visible = invited
     hillside = setting === 'hillside'
     occupants = occupied
@@ -773,7 +799,7 @@ export function createStudio(canvas) {
     if (observed)
       frame.actors = observed.map((state, i) => seated(plan.seats[i], state, now, i, i === speaker, quiet))
     else backgroundDesks(frame, bystanders, bystanders ? ambientTime : t, quiet)
-    let dock = 0
+    let dock = plan.headquarters ? 1 : 0
     if (live && observed && !quiet)
       dock = liveDesk.animate(plan, level, occupied, frame.actors, now, connections)
     else liveDesk.reset()
@@ -1054,14 +1080,32 @@ export function createStudio(canvas) {
       arrival = true
     },
     createCampus: (offices) => createCampus(renderer, resize, offices),
-    headquarters: async () => (await import('./headquarters-scene.js')).hqPrint(renderer),
     renderBuilding(options) {
       if (!resize()) return
       setTime(options.minutes, options.air)
       return building.render({ ...options, exterior, dusk, season, region: structure.region })
     },
+    // A visit borrows the same rigs, lights, lens and renderer. Preserve the
+    // running story (including its chosen participants) for the return trip.
+    borrowRoom() {
+      projectPlan = plan
+      const home = { ...plan, stations: plan.seats }
+      const story = sequenceData,
+        ground = groundPlan,
+        index = follow
+      const restoreView = this.saveView()
+      return () => {
+        rebuild(home, season, structure.region, ground)
+        projectPlan = undefined
+        sequenceData = story
+        follow = index
+        restoreView()
+      }
+    },
     get portraits() {
-      return actors.map((_, i) => portraits[i === plan.seats.length ? plan.guest : plan.looks[i]])
+      const source = projectPlan ?? plan
+      const looks = source.guest === undefined ? source.looks : [...source.looks, source.guest]
+      return looks.map((look) => portraits[look])
     },
     rebuild,
     prepareLift,

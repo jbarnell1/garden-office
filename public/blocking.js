@@ -15,6 +15,7 @@ export const bearing = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1])
 export const turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t
 
 export function floorPlan({
+  headquarters = false,
   width = 10,
   depth = 7.6,
   deskShift = 0,
@@ -72,6 +73,7 @@ export function floorPlan({
   box('low garden', 0.24, d - 0.29, 1.92, 0.56)
   return {
     width,
+    headquarters,
     zones,
     guest,
     castStart,

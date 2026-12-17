@@ -20,6 +20,8 @@ import { createDirectory, findDeskShortcut } from './directory.js'
 import { planningBoard } from './planning-board.js'
 import { deskControls } from './drive.js'
 import { conversationRequest, deskChat } from './desk-chat.js'
+import { peoplePractice } from './people-practice.js'
+import { headquartersVisit } from './hq-visit.js'
 import { headquartersDesk } from './headquarters.js'
 import { claudeWatch, withClaude } from './claude.js'
 import { quietRequest, updateQuietBar } from './quiet.js'
@@ -202,7 +204,7 @@ const directory = createDirectory({
   change: () => invalidate(),
   visit: (id) => visitDesk(id, true),
 })
-let windowLight, beforeFind, visitOrigin, campus, practice, decorEditor
+let windowLight, beforeFind, visitOrigin, campus, hq, practice, decorEditor
 let quiet = false
 const companion = createCompanion({
   native: window.gardenDesktop,
@@ -454,6 +456,7 @@ function showContext() {
     label('#returnStatus', '')
   }
   for (const arrow of $$('.floorControls [data-act]')) arrow.hidden = overview
+  $('#visitHQ').hidden = !overview
   if (!overview) return
   $('#player').hidden = $('button[data-act=director]').hidden = true
   label('#floor', floorCount() + (floorCount() === 1 ? ' floor' : ' floors'))
@@ -773,9 +776,15 @@ function rebuild(reset = false) {
   const plan = floor().plan
   const key = JSON.stringify({ ...plan, name: undefined })
   if (roomKey !== key) {
+    const resumeVisit = hq?.suspend()
     engine.rebuild(plan, landscape.air.ground, landscape.air.region, footprint(plan))
     roomKey = key
     reset = true
+    if (resumeVisit) {
+      changeStory(Object.keys(floorScenes())[0], false)
+      resumeVisit()
+      return
+    }
   }
   if (reset) changeStory(Object.keys(floorScenes())[0], !local && !playback.current && options.motion)
   else {
@@ -1526,6 +1535,10 @@ function draw(dt, dirty, reserve) {
   if (campus.draw(dt, dirty)) return frameRate({ focused, reserve, campus: true, animated: options.motion })
   const furnishing = decorEditor.active
   const player = sound.scene(performance.now() / 1000, options.motion)
+  if (hq.active) {
+    const rate = hq.draw(dt, player)
+    if (rate !== undefined) return rate
+  }
   const detail = furnishing || player.focused
   if (!modal.open) playback.tick(dt)
   const standup = playback.current
@@ -1679,6 +1692,7 @@ function draw(dt, dirty, reserve) {
 }
 
 function sheet(title, body) {
+  hq?.stop()
   decorEditor?.close()
   label('#heading', title)
   $('#contents').innerHTML = body
@@ -2449,7 +2463,7 @@ function commandAvailable(action) {
       return options.motion && (!standup.inside || standup.index + 1 < standup.rows.length)
     return captionTarget(standup, action) !== undefined
   }
-  if (action === 'hq') return !overview && !quiet && !disconnected
+  if (action === 'hq') return !flight && !quiet && !disconnected
   if (liveReplay || flight) return false
   if (action === 'board') return !overview && !quiet && !disconnected
   if (action === 'windowSeat') return !overview && !selectedId
@@ -2459,6 +2473,12 @@ function commandAvailable(action) {
   if (action === 'gather') return !disconnected && !$('#gather').disabled
   if (action === 'prevFloor' || action === 'nextFloor') return !overview && floorCount() > 1
   return ['building', 'find', 'reset'].includes(action)
+}
+function visitHeadquarters() {
+  if (playback.current || liveReplay) resume()
+  if (overview) toggleBuilding()
+  quietView(false, false)
+  hq.open()
 }
 function runCommand(action, preview = false) {
   if (!commandAvailable(action)) return
@@ -2488,15 +2508,7 @@ function runCommand(action, preview = false) {
   if (action === 'pauseTour') return handleAction(action)
   if (action === 'nextDesk' || action === 'prevDesk') return visitRequest(cycleTarget(action))
   if (action === 'gather') quietView(false, false)
-  if (action === 'hq') {
-    if (liveReplay) resume()
-    return headquartersDesk({
-      sheet, modal, chats, example: !driveAvailable(), available: driveAvailable,
-      project: project.name, git: !!project.git, portraits: engine.castPortraits,
-      picture: engine.headquarters, request: conversationRequest,
-      board: () => runCommand('board'),
-    })
-  }
+  if (action === 'hq') return visitHeadquarters()
   if (action === 'attention') return visitRequest(waitingDesk(story.needs, selectedId))
   if (action === 'board')
     return planningBoard({
@@ -2764,6 +2776,7 @@ function bind() {
     modal,
     inviteCat: () => useObject('water'),
     select(hit, touch) {
+      if (hq.active) return hq.select(hit)
       const action = roomAction(hit)
       if (action === 'invite') return inviteAt(hit.index)
       if (action) return useObject(action)
@@ -2898,7 +2911,7 @@ async function start() {
     canvas,
     engine,
     options,
-    editing: () => decorEditor.active,
+    editing: () => decorEditor.active || hq?.active,
     overview: () => overview,
     showBuilding: toggleBuilding,
     invalidate: () => invalidate(),
@@ -2927,6 +2940,7 @@ async function start() {
     canvas,
     engine,
     beforeSwitch,
+    headquarters: visitHeadquarters,
     refresh: () => invalidate(),
     motion: () => options.motion,
     live: () =>
@@ -2940,7 +2954,34 @@ async function start() {
         ).length,
       },
   })
-  bindProjects({ project, sheet, title: $('#projectTitle'), beforeSwitch, showCampus: campus.open })
+  function hqAction(department) {
+    const example = !driveAvailable()
+    const portraits = engine.castPortraits
+    function board() {
+      runCommand('board')
+    }
+    if (department === 0) return headquartersDesk({
+      sheet, modal, chats, example, available: driveAvailable, explore: () => hq.open(),
+      project: project.name, git: !!project.git, portraits,
+      reception: hq.reception, request: conversationRequest, board,
+    })
+    if (department === 1) return board()
+    if (department === 2) return peoplePractice({ sheet, example, portraits, back: () => hq.open(2) })
+    if (department === 3) {
+      if (!example) return iris.open()
+      if (project.hosted) {
+        if (location.hash === '#iris') location.reload()
+        else location.hash = '#iris'
+      } else sheet('Observatory', '<p>Look for Iris in a connected project to set up release watch.</p>')
+      return
+    }
+    runCommand(department)
+  }
+  hq = headquartersVisit({
+    canvas, modal, sheet, engine, options, landscape, use: hqAction, refresh: () => invalidate(),
+    campus: project.hosted ? () => campus.open() : undefined,
+  })
+  bindProjects({ project, sheet, title: $('#projectTitle'), beforeSwitch, showCampus: campus.open, showHQ: visitHeadquarters })
   source(project.explicit)
   landscape.update()
   bind()
@@ -2950,7 +2991,7 @@ async function start() {
   $('#loading').hidden = true
   if (project.hosted && location.hash === '#campus') campus.open()
   if (crewVisit) runCommand('board', true)
-  if (hqVisit) runCommand('hq')
+  if (hqVisit) visitHeadquarters()
   if (recordVisit) sound.open(recordVisit)
   if (catVisit) changeStory('marmalade')
   if (project.hosted && request.demoConversation) showSample(request.demoConversation)

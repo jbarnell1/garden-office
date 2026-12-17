@@ -122,8 +122,8 @@ export function officeReading(rows, result, now = Date.now()) {
 
 // Centre the short final row. Z runs toward the viewer, so the bridges and
 // the keyboard order form the same path on a tall or wide screen.
-export function campusPlan(n, aspect) {
-  if (!Number.isInteger(n) || n < 1 || n > 6 || !Number.isFinite(aspect) || aspect <= 0)
+export function campusPlan(n, aspect, withHQ = false) {
+  if (!Number.isInteger(n) || n < 1 || n > (withHQ ? 7 : 6) || !Number.isFinite(aspect) || aspect <= 0)
     throw RangeError('A campus holds one to six projects.')
   const cols = Math.min(
     n,

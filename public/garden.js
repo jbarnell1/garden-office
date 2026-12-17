@@ -162,7 +162,7 @@ export function growInside(plan) {
     plant(x, 0.4 * s, z, 0.26 * s)
   }
   for (const point of cornerPots(plan.width, plan.depth)) palm(...point)
-  if (plan.garden && !plan.floor) {
+  if (plan.garden && !plan.floor && !plan.headquarters) {
     const [x, z] = plan.bed
     geo(new T.CylinderGeometry(0.73, 0.7, 0.32, 54).translate(x, 0.16, z), 0xe3bc9a)
     geo(new T.CylinderGeometry(0.75, 0.75, 0.06, 54).translate(x, 0.328, z), 0xfce3c7)
