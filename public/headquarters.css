@@ -86,6 +86,24 @@
   background: none;
   color: var(--green);
 }
+#headquarters select {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  background: white;
+  border: 1px solid #d4decf;
+  font: inherit;
+  color: var(--ink);
+  padding: 10px;
+  margin-top: 5px;
+}
+#headquarters code {
+  display: block;
+  padding: 8px 0;
+  font-size: 13px;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
 #headquarters textarea {
   width: 100%;
   padding: 10px;
@@ -177,7 +195,7 @@
 }
 .visit-mast,
 .hq-lens,
-#hq-visit [data-host] {
+#hq-visit :is([data-host], [data-hq-guest]) {
   position: absolute;
   display: flex;
   align-items: center;
@@ -282,7 +300,7 @@
   font-size: 13px;
   color: var(--green);
 }
-#hq-visit [data-host] {
+#hq-visit :is([data-host], [data-hq-guest]) {
   transform: translate(-50%, -100%);
   font: 600 14px DM;
   background: #fffdf5f5;
@@ -298,7 +316,21 @@
   height: 7px;
   border-radius: 50%;
 }
-#hq-visit [data-host]:hover {
+#hq-visit [data-hq-guest] {
+  background: #fff5df;
+}
+#hq-visit [data-hq-guest] span {
+  max-width: clamp(52px, 12vw, 130px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#hq-visit [data-hq-guest] small {
+  font: 500 12px DM;
+  margin: 0;
+  color: inherit;
+}
+#hq-visit :is([data-host], [data-hq-guest]):hover {
   background: var(--green);
   color: white;
 }
@@ -331,6 +363,13 @@
   padding: 0 3px;
 }
 @media (max-width: 950px) {
+  #hq-visit [data-hq-guest] {
+    padding: 6px 9px;
+    font-size: 13px;
+  }
+  #hq-visit [data-hq-guest] small {
+    display: none;
+  }
   .visit-mast {
     top: 13px;
     left: 10px;
@@ -423,6 +462,10 @@
   .hq-panel:has(#headquarters) {
     padding: 10px 14px;
     max-height: 58dvh;
+  }
+  /* Keep the meeting chair still when the roster becomes a notebook. */
+  #hq-visit:has([data-hq-guest]:not([hidden])) .hq-panel:has(#headquarters) {
+    height: 58dvh;
   }
   .hq-panel:has(#headquarters) .hq-panel-head {
     margin-bottom: 4px;

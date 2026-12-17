@@ -14,6 +14,7 @@ import {
   messageOk,
   failure,
   hasUnclaimedFiles,
+  draftShelf,
 } from './conversation-drafts.js'
 
 export function departureNote(snapshot) {
@@ -101,6 +102,17 @@ function layout(uploads, newConversation, switchConversation, profile) {
     <div class="cv-problem" hidden><span role="alert"></span>${control('clear-error', 'Dismiss error', 'x')}</div>
     <div class="cv-action" role="group" tabindex="-1" hidden></div>
     <form class="cv-entry" autocomplete="off">
+      <div class="cv-draft" hidden>
+        <button type="button" data-chat="draft" aria-expanded="false"></button>
+        <div hidden>
+          <small></small>
+          <div class="cv-options">
+            <button type="button" data-chat="saveDraft"></button>
+            <button type="button" data-chat="readDraft">Restore text</button>
+            <button type="button" data-chat="clearDraft">Delete copy</button>
+          </div>
+        </div>
+      </div>
       <div class="cv-staged" hidden>
         <small>This session has other pending files.</small>
         <button type="button" data-chat="discard">Discard unsent files</button>
@@ -149,6 +161,7 @@ export function conversationPanel({
   departure,
   review,
   profile,
+  savedDraft,
 }) {
   let view
   const current = (record) => view?.record === record
@@ -190,6 +203,7 @@ export function conversationPanel({
   function compose(v) {
     const { record, entry, field, help, usage, submit, interruptButton, add, files, session } = v
     const reading = providerReading(session) ?? contextReading(session.usage)
+    v.shelf?.()
     v.pass.hidden = !pass || !canPass(session, record)
     if (v.pass.hidden) v.checkpoint.clear()
     else v.checkpoint.reconcile(session)
@@ -280,7 +294,9 @@ export function conversationPanel({
     const remove = confirm === 'discard'
     const title = end ? 'End session' : remove ? 'Discard unsent files' : 'Interrupt this turn'
     const note = end
-      ? 'Ends this session and clears its draft. Go back to the office to leave it running.'
+      ? v.session.draftKey
+        ? 'Ends this session and clears unsaved edits. The saved draft stays in Recent.'
+        : 'Ends this session and clears its draft. Go back to the office to leave it running.'
       : remove
         ? 'Removes all pending attachments for this session, including those in other tabs. Your draft text and original files stay intact.'
         : 'The session stays open. Changes already made may remain.'
@@ -596,6 +612,14 @@ export function conversationPanel({
       if (canDiscard(v)) confirmAction(v, 'discard')
     }
     v.field.value = record.text
+    if (savedDraft) {
+      v.shelf = draftShelf(v, button, (action, payload, apply) =>
+        run(record, action, async () => {
+          const result = await savedDraft({ action, id: record.id, ...payload })
+          if (view === v && !v.entry.hidden) apply(result)
+        }),
+      )
+    }
     fit(v.field)
     v.field.oninput = () => {
       record.text = v.field.value

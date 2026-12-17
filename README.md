@@ -19,9 +19,13 @@
 
 [![Maya at the reception desk in the four-floor glass conservatory](docs/screenshots/headquarters.webp)](https://jbarnell1.github.io/garden-office/#hq)
 
-[Spend a morning at Headquarters](https://jbarnell1.github.io/garden-office/#hq). Select Maya once at reception, then take the glass lift to Planning, People or the Observatory. Zoom out on the terrace to see all four storeys. [Go straight to the roof](https://jbarnell1.github.io/garden-office/#observatory) and tap the telescope to stargaze. Find the building in **Explore the demos** or on the [campus](https://jbarnell1.github.io/garden-office/#campus). Press **Q** in a local office for a project briefing and [specialist feedback](docs/HEADQUARTERS.md).
+[Spend a morning at Headquarters](https://jbarnell1.github.io/garden-office/#hq). Select Maya, choose **Who would you bring in? → Rehearse this plan** and visit Theo at the table. Take the glass lift to Planning, People or the Observatory. Zoom out on the terrace to see all four storeys. [Go straight to the roof](https://jbarnell1.github.io/garden-office/#observatory) and tap the telescope to stargaze. Find the building in **Explore the demos** or on the [campus](https://jbarnell1.github.io/garden-office/#campus). Press **Q** in a local office for a project briefing and [specialist feedback](docs/HEADQUARTERS.md).
 
 </div>
+
+## Returning to work
+
+At [Reception](docs/HEADQUARTERS.md), Maya can walk through waiting desks across visited offices. Save a [personal draft](docs/CONVERSATIONS.md) for tomorrow or check which [team members replied](docs/TEAMS.md) before a restart. Optional [project mail](docs/PROJECT-MAIL.md) brings selected references into an editable brief. The hosted office uses fictional data. Enterprise connectors need an approved local setup.
 
 ## What it is
 

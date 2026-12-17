@@ -1,4 +1,5 @@
 import { conversationLimits, validMessage } from './contracts-conversation.js'
+import { isOpaque } from './contracts-identity.js'
 
 // This store lives only as long as the panel. Never retain the session, feed,
 // host prompt details or original File objects here.
@@ -7,6 +8,68 @@ export const maxFiles = conversationLimits.files
 export const messageOk = (value) => validMessage(value)
 export const failure = (error, fallback) =>
   typeof error?.message === 'string' && error.message ? error.message : fallback
+
+// Separate, explicit local copy. Never preload saved text into the panel
+// or overwrite a live draft, a staged attachment or another tab's edit.
+export function draftShelf(v, button, invoke) {
+  const toggle = button('draft')
+  const shelf = toggle.parentElement
+  const options = toggle.nextElementSibling
+  const save = button('saveDraft')
+  const restore = button('readDraft')
+  const remove = button('clearDraft')
+  const { field, record } = v
+  let key, turn
+  const expand = (show) => {
+    options.hidden = !show
+    toggle.setAttribute('aria-expanded', String(show))
+  }
+  toggle.onclick = () => expand(options.hidden)
+  const empty = () => !record.text && !field.value && !record.files.length && !v.session.staged
+  for (const control of [save, restore, remove]) {
+    control.onclick = () => {
+      if (shelf.hidden || options.hidden || control.hidden || control.disabled || record.pending) return
+      const draftKey = key
+      const current = turn
+      const payload = { draftKey, turn: current }
+      if (control === save) payload.text = record.text
+      invoke(control.dataset.chat, payload, (result) => {
+        expand(false)
+        if (control !== restore) return
+        if (
+          !empty() ||
+          v.session.turn !== current ||
+          v.session.draftKey !== draftKey ||
+          !messageOk(result.text)
+        )
+          throw Error('The editor changed. Your current text is safe. Check the saved draft again.')
+        field.value = result.text
+        field.oninput()
+        field.focus({ preventScroll: true })
+      })
+    }
+  }
+  return () => {
+    const { session } = v
+    if (session.draftKey !== key || session.turn !== turn || v.entry.hidden) expand(false)
+    key = session.draftKey
+    turn = session.turn
+    const saved = isOpaque(key)
+    const offer = messageOk(record.text)
+    shelf.hidden = !!session.team || (!saved && (key !== null || !offer))
+    if (shelf.hidden) return expand(false)
+    toggle.disabled = save.disabled = remove.disabled = !!record.pending
+    toggle.textContent = saved ? 'Saved draft' : 'Save draft…'
+    save.hidden = !offer
+    save.textContent = saved ? 'Replace copy' : 'Save here'
+    restore.hidden = remove.hidden = !saved
+    restore.disabled = !!record.pending || !empty()
+    options.querySelector('small').textContent = saved
+      ? 'One local text copy. ' +
+        (empty() ? 'Review before sending.' : 'Empty the editor and remove files to restore.')
+      : 'Keep this text in Recent on this computer, unencrypted. No files or automatic updates.'
+  }
+}
 
 // Other windows and reloads can leave pending uploads without a corresponding
 // chip in this draft. Never remove those without a separate confirmation.

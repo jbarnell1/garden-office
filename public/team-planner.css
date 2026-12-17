@@ -30,6 +30,17 @@
 #team-planner details {
   margin: 0;
 }
+#team-planner .tp-recovery > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 2px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#team-planner .tp-recovery small {
+  display: block;
+}
 #team-planner h2:focus {
   outline: none;
 }

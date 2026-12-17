@@ -22,6 +22,7 @@ import { deskControls } from './drive.js'
 import { conversationRequest, deskChat } from './desk-chat.js'
 import { peoplePractice } from './people-practice.js'
 import { headquartersVisit } from './hq-visit.js'
+import { receptionGuest } from './reception-guest.js'
 import { headquartersDesk } from './headquarters.js'
 import { claudeWatch, withClaude } from './claude.js'
 import { quietRequest, updateQuietBar } from './quiet.js'
@@ -2961,6 +2962,14 @@ async function start() {
         ).length,
       },
   })
+  const guest = receptionGuest({
+    modal, chats, available: driveAvailable, refresh: () => hq?.refreshVisitor(),
+    appearance(session) {
+      const spot = locate(session)
+      if (spot?.p?.presence?.kind !== 'conversation') return
+      return { name: spot.p.name, look: floor(spot.level).plan.looks[spot.index] }
+    },
+  })
   function hqAction(department) {
     const example = !driveAvailable()
     const portraits = engine.castPortraits
@@ -2970,7 +2979,8 @@ async function start() {
     if (department === 0) return headquartersDesk({
       sheet, modal, chats, example, available: driveAvailable, panel: hq.panel,
       project: project.name, git: !!project.git, portraits,
-      request: conversationRequest, board,
+      request: conversationRequest, board, invite: guest.invite,
+      desktop: commandAvailable('findOffice') ? window.gardenDesktop : null, beforeSwitch,
       findOffice: commandAvailable('findOffice') ? () => runCommand('findOffice') : null,
     })
     if (department === 1) return board()
@@ -2990,6 +3000,7 @@ async function start() {
   }
   hq = headquartersVisit({
     canvas, modal, sheet, engine, options, landscape, use: hqAction, refresh: () => invalidate(),
+    visitor: guest.visitor, followVisitor: guest.followVisitor,
     campus: project.hosted || window.gardenDesktop?.campus ? () => campus.open() : undefined,
   })
   bindProjects({ project, sheet, title: $('#projectTitle'), beforeSwitch, showCampus: campus.open, showHQ: visitHeadquarters })

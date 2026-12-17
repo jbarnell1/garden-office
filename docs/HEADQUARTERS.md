@@ -21,9 +21,9 @@ Hosts illustrate these destinations. Visiting them never launches a provider. Ad
 
 ## Who works here?
 
-Each department has one regular host. Empty chairs leave room for a future visitor. The four illustrated departments use fixed plans. The project office handles live seating. A subagent tries to sit near its parent, then takes an available project desk. Configured reservations and existing seats take precedence. The project can grow another floor.
+Each department has one regular host. At Reception a confirmed desk update can bring one visitor to the table. Their project desk stays assigned. Select the worker, name or table to follow the update. The office verifies the current turn before moving. Visiting cannot answer a question or approve a request. The four illustrated departments use fixed plans. The project office handles live seating. A subagent tries to sit near its parent, then takes an available project desk. Configured reservations and existing seats take precedence. The project can grow another floor.
 
-HQ does not yet receive live visitors or generate overflow rooms. The [plan](../PLAN.md#11-the-office-as-an-interface) describes how visits should work. See the [interaction review](INTERACTION-REVIEW.md) for the current strengths and remaining friction.
+Reception presents one visitor at a time. Other people stay at their project desks. Additional meeting rooms and animated travel between buildings remain open. The [plan](../PLAN.md#11-the-office-as-an-interface) describes how visits should work. See the [interaction review](INTERACTION-REVIEW.md) for the current strengths and remaining friction.
 
 ## On the roof
 
@@ -34,6 +34,16 @@ HQ does not yet receive live visitors or generate overflow rooms. The [plan](../
 ## Try a morning
 
 In the fictional example, ask about the overnight failures. Open the source notes, ask what Alex mentioned and use Iris’s earlier investigation. The plan drops from four contributors to three. Rehearse the handoffs and choose how to handle the migration. No project or work account is involved. The demonstration uses scripted choices. Example ratings stay in the current page and reset on reload.
+
+[![Theo visits Reception with his notebook during the fictional investigation](screenshots/reception-visit.png)](https://jbarnell1.github.io/garden-office/#hq)
+
+Choose **Who would you bring in? → Rehearse this plan**. Select Theo at the table to read his notebook and return to the same rehearsal.
+
+## Morning rounds
+
+Press **Q** in Local sessions and visit Maya. Choose **Morning rounds** on desktop for a manual check of visited offices. A local browser can step through multiple updates in its own project. The round prioritizes permission requests, questions and interrupted work, then walks through team activity, project findings, [project mail](PROJECT-MAIL.md) and replies. **Next update** skips a card without resolving it. Incomplete checks are labeled.
+
+Another building shares its name and aggregate status only. **Visit office** rechecks the kind of request, then uses the regular project switch. Choose the exact desk there. A changed signal can cancel the visit. Every office retains its own permissions.
 
 ## Work with Maya
 

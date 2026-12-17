@@ -1,5 +1,6 @@
 import { shortcut } from './shortcuts.js'
 import { departmentLift } from './hq-lift.js'
+import { guestAt } from './hq-guest.js'
 import { visitMast } from './visit-controls.js'
 import { icon } from './studio-ui.js'
 
@@ -88,6 +89,8 @@ export function headquartersVisit({
   landscape,
   use,
   campus,
+  visitor,
+  followVisitor,
 }) {
   let visit, returnFromCampus
   function stop() {
@@ -107,11 +110,12 @@ export function headquartersVisit({
     const anchor = document.createComment('project room')
     canvas.before(anchor)
     tag.before(canvas)
-    visit = { root, anchor, restore: engine.borrowRoom(), time: 0, tag }
+    visit = { root, anchor, restore: engine.borrowRoom(), time: 0, tag, guestTag: root.querySelector('[data-hq-guest]') }
   }
   function dismiss() {
     const { root, previous, resumeOrbit } = visit
     root.querySelector('.hq-panel').replaceChildren()
+    refreshVisitor()
     root.classList.remove('in-conversation')
     visit.close = false
     engine.reset()
@@ -141,6 +145,7 @@ export function headquartersVisit({
       '</button></div>' +
       html
     side.querySelector('h2').textContent = title
+    refreshVisitor()
     const back = side.querySelector('[data-interior]')
     back.onclick = dismiss
     side.scrollTop = 0
@@ -159,16 +164,18 @@ export function headquartersVisit({
   // return the renderer without replacing the sheet or its unsent text.
   function suspend() {
     if (!visit) return
-    const { root, tag, floor, close, sky, blend, restoreOrbit, resumeOrbit, previous } = visit
+    const { root, tag, floor, close, sky, blend, restoreOrbit, resumeOrbit, previous, guest, time, arrival, greet } = visit
     const resumeCamera = engine.saveView()
     stop()
     return () => {
       if (!root.isConnected || !modal.open) return
       attach(root, tag)
+      visit.time = time
       show(floor)
+      if (guest && visit.guest?.id === guest.id) visit.arrival = arrival
       if (close) {
         focus()
-        Object.assign(visit, { resumeOrbit, previous })
+        Object.assign(visit, { resumeOrbit, previous, greet })
       }
       if (sky) {
         twilight(true)
@@ -184,7 +191,10 @@ export function headquartersVisit({
       'Headquarters',
       `<section id="hq-visit">
       <div class="hq-scene">
-        <div class="hq-room"><button data-host></button></div>
+        <div class="hq-room">
+          <button data-host></button>
+          <button data-hq-guest hidden><span dir="auto"></span><small>Visiting</small></button>
+        </div>
         ${visitMast('Headquarters', !!campus)}
         <div class="hq-lens pill tools">
           <button aria-label="Zoom out" data-lens="out">${icon('minus')}</button>
@@ -221,6 +231,7 @@ export function headquartersVisit({
     find('[data-stargaze]').onclick = () => twilight(!visit.sky)
     find('[data-purpose]').onclick = () => use(visit.floor)
     tag.onclick = () => use(visit.floor)
+    visit.guestTag.onclick = followGuest
     for (const button of root.querySelectorAll('nav [data-stop]')) {
       button.onclick = () => ride(+button.dataset.stop)
     }
@@ -253,6 +264,7 @@ export function headquartersVisit({
     visit.sky = enabled
     visit.close = false
     visit.tag.hidden = enabled
+    visit.guestTag.hidden = enabled || !visit.guest
     const button = visit.root.querySelector('[data-stargaze]')
     button.textContent = enabled ? 'Return to terrace' : 'Stargaze'
     if (enabled) {
@@ -285,6 +297,50 @@ export function headquartersVisit({
     visit.pending = next
     refresh()
   }
+  function currentGuest() {
+    if (followVisitor) return guestAt(visitor?.(), visit.floor)
+  }
+  function followGuest() {
+    if (!visit?.guest || visit.sky || visit.pending !== undefined) return
+    // Never retarget a click to the next person in a changing project feed.
+    const { id } = visit.guest
+    if (currentGuest()?.id !== id) return refreshVisitor()
+    followVisitor(id)
+  }
+  // A step can replace the story and immediately invite the same worker
+  // to present the next page. Resolve once to avoid rebuilding twice.
+  function refreshVisitor() {
+    if (!visit || visit.resampling) return
+    const room = visit
+    room.resampling = true
+    queueMicrotask(() => {
+      if (room !== visit) return
+      room.resampling = false
+      seatVisitor()
+    })
+  }
+  function seatVisitor(plan) {
+    const guest = currentGuest()
+    const { guestTag, guest: last, floor } = visit
+    if (guest) {
+      guestTag.querySelector('span').textContent = guest.name
+      guestTag.title = guest.title
+      guestTag.setAttribute('aria-label', guest.title)
+    }
+    guestTag.hidden = visit.sky || !guest
+    visit.guest = guest
+    if (plan || guest?.id !== last?.id) visit.arrival = visit.time
+    if (!plan && guest?.look === last?.look) return
+    plan ??= departmentPlan(floor)
+    visit.occupied = plan.stations.map((_, i) => i === 0)
+    if (guest) {
+      plan.guest = guest.look
+      visit.occupied.push(true)
+    }
+    visit.breakAt = undefined
+    engine.rebuild(plan, landscape.air.ground, landscape.air.region, { ...plan, floor: 0 })
+    refresh()
+  }
   function show(floor) {
     const { root, tag } = visit
     const d = departments[floor]
@@ -298,12 +354,10 @@ export function headquartersVisit({
     visit.blend = 0
     visit.floor = floor
     visit.seated = plan.stations.map(() => 'idle')
-    visit.occupied = plan.stations.map((_, i) => i === 0)
     visit.close = false
     visit.greet = undefined
     visit.pending = undefined
-    visit.breakAt = undefined
-    engine.rebuild(plan, landscape.air.ground, landscape.air.region, { ...plan, floor: 0 })
+    seatVisitor(plan)
     visit.lift ??= departmentLift(
       canvas,
       root,
@@ -354,8 +408,11 @@ export function headquartersVisit({
     )
   }
   function affordance(hit) {
-    if (!visit || visit.close || visit.pending !== undefined) return {}
+    if (!visit || visit.pending !== undefined) return {}
     if (visit.sky) return hit ? { action: 'telescope', title: 'Return to terrace' } : {}
+    if (visit.guest && (hit?.index === visit.seated.length || hit?.action === 'gather'))
+      return { action: 'gather', title: visit.guest.title }
+    if (visit.close) return {}
     if (hit?.index != null || ['exhibit', 'gather'].includes(hit?.action))
       return { action: 'exhibit', title: departments[visit.floor].action }
     if (hit?.action === 'lift') {
@@ -370,10 +427,10 @@ export function headquartersVisit({
     return { action: hit?.action }
   }
   function select(hit) {
-    if (visit.close) return
     if (visit.sky) return twilight(false)
     const { action, stop } = affordance(hit)
     if (!action) return
+    if (action === 'gather') return followGuest()
     if (action === 'telescope') return twilight(true)
     if (action === 'lift') return ride(stop)
     if (action === 'board') return use(1)
@@ -417,12 +474,18 @@ export function headquartersVisit({
       occupied: state.occupied,
       observed: walking ? null : state.seated,
       visitAge: time - state.greet,
+      guestAge: time - state.arrival,
       instant: !options.motion,
       quiet: !options.motion,
     })
     const p = frame.labels[0]
     state.tag.style.left = p.left + 'px'
     state.tag.style.top = p.top + 'px'
+    if (state.guest) {
+      const q = frame.labels[state.seated.length]
+      state.guestTag.style.left = q.left + 'px'
+      state.guestTag.style.top = q.top + 'px'
+    }
     const percent = state.root.querySelector('[data-lens="fit"]')
     const value = Math.round(frame.zoom * 100) + '%'
     if (percent.textContent !== value) percent.textContent = value
@@ -444,6 +507,7 @@ export function headquartersVisit({
     },
     stop,
     suspend,
+    refreshVisitor,
     panel,
     dismiss,
     select,

@@ -37,12 +37,16 @@ These limits apply to actions dispatched by the office. **They do not enforce a 
 - **Stop team** closes its conversations and discards drafts. Expiration also asks the processes to stop. Files already changed and outside effects may remain. The panel reports unconfirmed stops. Inspect the work before starting another assignment.
 - **Dismiss team** clears the assignment after closure is confirmed. There is one assignment per project server. Changing the approved scope or budget requires a new plan.
 
-The plan, messages and activity shown here stay in memory in the local office. The provider can retain its own history. Refresh the team view after a connection loss. A status check never repeats a launch or sends a message. See [data flow](DATA-FLOW.md) and [individual conversations](CONVERSATIONS.md).
+## After a restart
+
+Open **Team planner** to check the last saved assignment for this project. The office verifies the project folder before showing the saved time, numbered desks, standard roles, providers and recorded replies. A missing reply leaves the outcome uncertain. A recorded reply confirms delivery only. Inspect the project and provider history before repeating work. Reopening the office never reconnects workers, resumes a queue or sends a message.
+
+**Draft a fresh plan** opens a blank brief. Choose the goal and review the current desks, providers and folders again. Starting another assignment replaces the local summary. **Dismiss team** or **Remove this summary → Forget summary** clears it. Goals, custom labels, worker names, messages, credentials and provider session IDs stay out of the summary. Providers can retain their own history. See [data flow](DATA-FLOW.md) and [individual conversations](CONVERSATIONS.md).
 
 ## Offline verification
 
 ```sh
-node --test test/team-budget.test.mjs test/team-messages.test.mjs test/team-integration.test.mjs test/team-planner.test.mjs
+node --test test/team-budget.test.mjs test/team-messages.test.mjs test/team-integration.test.mjs test/team-planner.test.mjs test/team-recovery.test.mjs
 node scripts/check-teams.mjs
 ```
 

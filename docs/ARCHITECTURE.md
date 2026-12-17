@@ -106,6 +106,14 @@ For releases, run the affected browser walkthroughs with synthetic fixtures, che
 
 [Routing](../lib/team-run.mjs) exposes pending dependencies independently of the provider state. A private set of completed member indices supplies [practice](../lib/practice.mjs) with eligibility. The service accepts a single explicit rating per assignment and index after checking current project, record version and return identity. Fixed roles, opaque identifiers, optional names and bounded aggregates stay in a separate project-local record. The planner can consult named preferences only when filling an existing role. A preference cannot increase headcount, recover credentials, resume a thread or launch a process. Outcomes and costs still require human review.
 
+## Continuity across visits
+
+The [Recent store](../lib/conversation-history.mjs) binds a draft copy to a verified personal thread and a changing copy key. A stale window cannot replace a newer draft. The [team journal](../lib/team-recovery.mjs) records uncertain status before dispatch and queues observations in order. A saved summary cannot grant authority to send or resume. A damaged journal blocks team startup for that folder.
+
+[Maya’s morning round](../public/morning-rounds.js) orders local decisions alongside the same short-lived counts as campus. It rechecks remote destinations at selection. [Reception visitors](../public/reception-guest.js) borrow a look from the current desk and follow the same decision, reply or checkpoint verification path as standup.
+
+The [inbox](../lib/project-inbox.mjs) separates the private server’s consent and review operations from an [operator process](../scripts/office-connector.mjs) with provider access. A physical folder stamp, source pairing and versioned local record govern changes. The connector consumes an approval before sending the minimal receipt and records acceptance if confirmed. Check [setup and limitations](PROJECT-MAIL.md).
+
 ## Visiting Headquarters
 
 HQ borrows the studio renderer, camera and character rigs for a four-floor visit. A room snapshot restores the project camera, actor selection, cast and choreography on departure. A layout change during polling briefly returns the renderer to the project before reattaching the same visit. The briefing form stays mounted so an unsent message survives the update. Each lift transition uses a temporary capture of the outgoing WebGL frame, then releases it after the incoming room paints. Reduced motion skips the capture.

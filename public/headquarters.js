@@ -24,6 +24,7 @@ export function headquartersDesk(options) {
     const active = () => root.isConnected && modal.open && (example || options.available())
     const page = (html, actions = {}, initial = false) => {
       if (!active()) return
+      options.invite()
       story.innerHTML = html
       root.querySelector('[data-home]').hidden = initial
       for (const [id, callback] of Object.entries(actions)) {
@@ -40,7 +41,16 @@ export function headquartersDesk(options) {
     root.querySelector('[data-hq-people]').onclick = people
     root.querySelector('[data-hq-board]').onclick = board
     root.querySelector('[data-home]').onclick = open
-    const ctx = { ...options, open, people, root, story, page, active }
+    const ctx = {
+      ...options,
+      open,
+      people,
+      root,
+      story,
+      page,
+      active,
+      present: (row, follow) => options.invite(root, row, follow),
+    }
     if (example) morningExample(ctx)
     else localIntake(ctx, resume)
     modal.scrollTop = 0

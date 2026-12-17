@@ -223,6 +223,18 @@ async function exercise(touch) {
     await send('Check this file')
     await wait('.cv-action button:text-is("Decline")')
     await shot('permission')
+    // May a real waiting conversation visit Reception and keep the same
+    // provider request? Physical selection cannot grant a permission.
+    await click('[data-chat=back]')
+    await p.keyboard.press('q')
+    await click('#hq-visit [data-purpose]')
+    await wait('#headquarters [data-visit]')
+    await wait('[data-hq-guest]:has-text("Finch")')
+    await shot('reception')
+    await click('[data-hq-guest]')
+    await p.waitForSelector('#hq-visit', {state:'hidden'})
+    await wait('.cv-action button:text-is("Decline")')
+    assert.deepEqual(hosts[0].decisions, [])
     if (!touch) {
       await p.focus('.cv-action button:text-is("Allow once")')
       await p.keyboard.press('Control+Shift+Y')
@@ -830,6 +842,49 @@ async function exercise(touch) {
     assert.equal(hosts.at(-1).id, savedId)
     assert.deepEqual(hosts.at(-1).messages, [])
     assert.equal(await p.inputValue(entry), '')
+
+    // A deliberately saved note is recoverable after a full restart.
+    // Ordinary edits stay private to this window, even after a save.
+    const localCopy = 'Review tomorrow’s test report'
+    await p.fill(entry, localCopy)
+    await click('[data-chat=draft]')
+    await click('[data-chat=saveDraft]')
+    await wait('[data-chat=draft]:text-is("Saved draft")')
+    await p.fill(entry, 'Later unsaved edit')
+    await p.goto('about:blank')
+    await app.close()
+    app = await launch()
+    await p.goto(app.url)
+    await click('[data-act=conversations]')
+    await wait('#chat-list [data-row]:has-text("Saved draft")')
+    await p.fill('#chat-list input', 'Saved draft')
+    assert.equal(await p.locator('#chat-list [data-row]').count(), 1)
+    assert.doesNotMatch(await p.locator('#chat-list').innerText(), /test report|unsaved edit/)
+    const beforeResume = hosts.length
+    await p.press('#chat-list input', 'Enter')
+    await wait('[data-trust]')
+    assert.equal(await p.isDisabled('[data-open]'), true)
+    assert.equal(hosts.length, beforeResume)
+    await click('[data-trust]')
+    await click('[data-open]')
+    await wait('[data-chat=draft]')
+    assert.equal(hosts.at(-1).id, savedId)
+    assert.equal(await p.inputValue(entry), '')
+    await click('[data-chat=draft]')
+    await shot('restore-text')
+    await p.fill(entry, 'New draft')
+    assert.equal(await p.isDisabled('[data-chat=readDraft]'), true)
+    await p.fill(entry, '')
+    await click('[data-chat=readDraft]')
+    await p.waitForFunction(
+      ([field, text]) => document.querySelector(field).value === text,
+      [entry, localCopy],
+    )
+    await click('[data-chat=draft]')
+    await click('[data-chat=clearDraft]')
+    await wait('[data-chat=draft]:has-text("Save draft")')
+    assert.equal(await p.inputValue(entry), localCopy)
+    assert.deepEqual(hosts.at(-1).messages, [])
     assert.deepEqual(issues, [])
     console.log(
       label,

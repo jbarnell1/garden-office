@@ -82,6 +82,16 @@ The controlled walkthrough covers duplicate and new releases, missed or failed r
 
 **Open session continuity work.** An observed terminal session remains read-only. Before offering a handoff, verify a provider-supported resume target in the selected checkout, establish that the original writer has released it and ask the user to confirm. Test restarts, simultaneous use, stale identities and revoked project access. For watch-only helper seating, require a provider-reported parent relationship or a hook. A shared directory alone cannot establish delegation.
 
+## Five priorities for the working day
+
+**First integrated release** · Explicit draft copies, [morning rounds and a seated visitor](docs/HEADQUARTERS.md), an assignment recovery summary and [project mail](docs/PROJECT-MAIL.md) have guided flows. The separate connector can combine two reviewed references from independently paired sources. Isolated tests cover simulated services, lost delivery responses, interrupted assignments and draft recovery. Live tenant checks, production relay hosting, external writer transfer, unattended continuation and a full real workday remain open.
+
+1. Keep an explicitly saved personal draft with the verified conversation and folder. Let the author recover or erase it after closing the office. Require confirmation before sending.
+2. Give Maya a morning round across visited projects on request. Rank actual decisions, explain incomplete coverage and confirm a current destination before moving. Keep each project's intake in that project.
+3. Keep a small assignment record through a restart. Distinguish a contribution from a verified outcome and a crash from a clean stop. Require fresh review to continue work.
+4. Receive selected work references through a separately configured connector. Enable each source independently per project and combine reviewed references only on request. Bind updates to local consent, deduplicate, support revocation and keep credentials outside the renderer. A reference is untrusted context. Only an explicitly released receipt may leave by the configured relay.
+5. Make a real desk visit visible at Reception, with a direct route back to the worker and a fictional equivalent in the demo. Keep the worker’s home desk.
+
 ## What belongs where
 
 | Surface | Everyday action | Details on demand |
@@ -281,7 +291,7 @@ Compare staffing choices on equivalent tasks against a single-owner baseline. Su
 
 ### 10. The connected office
 
-Prepare adapters for Entra ID, Teams, Slack, GitHub Enterprise, Argo, internal CLI tools and Firebolt-hosted workers. Keep sign-in and execution permissions with approved services. Share an opt-in, redacted view of project progress. Validate corporate policy and connectivity in the target environment before enabling any connector.
+The first operator adapters cover Entra client credentials for Teams, Slack, Jira Cloud, GitHub, Argo CD and a custom relay contract. Validate tenant access and the VM deployment before treating those connections as live. Plan other internal CLI integrations around provider-native tools. Keep sign-in and execution permissions with approved services. Share an opt-in, redacted view of project progress. Validate corporate policy and connectivity in the target environment before enabling any connector.
 
 **Pass when** a verified message reaches the intended project once, the authorized worker returns evidence and revocation blocks further access.
 
@@ -293,9 +303,9 @@ Connect approved Jira work to announcements, test results and project decisions.
 
 **Shipped** · A four-floor conservatory, a campus miniature with the same architectural details, and a lift that prepares room geometry between visits. Select a host once to work beside them. The [interaction review](docs/INTERACTION-REVIEW.md) records the tested paths and remaining interruptions.
 
-**Proposed visitor policy** · Keep one host per department. Model a visit only for a verified collaboration or an explicit invitation. Retain the guest’s home assignment and conversation identity. Seat a visitor at a free meeting chair. If the table is full, show the remote handoff at the host’s desk. Keep short exchanges remote. For sustained groups, use the project’s existing seat allocator and generated floors. Consider an additional meeting room only after repeated capacity pressure. Never start a provider, duplicate a worker or assign persistent staff simply to fill a room.
+**Visitor policy** · Reception now presents one current desk update at the meeting table. Additional departments and overflow remain planned. Keep one host per department. Model a visit only for a verified collaboration or an explicit invitation. Retain the guest’s home assignment and conversation identity. Seat a visitor at a free meeting chair. If the table is full, show the remote handoff at the host’s desk. Keep short exchanges remote. For sustained groups, use the project’s existing seat allocator and generated floors. Consider an additional meeting room only after repeated capacity pressure. Never start a provider, duplicate a worker or assign persistent staff simply to fill a room.
 
-**Next** · Preserve the user's draft and place when moving from a discussion to team setup and back. Use the planning board for assignments, desk notebooks for continuity, shelves for project knowledge, mail for requests and meeting rooms for collaboration. Provide keyboard alternatives and quiet, expressive motion. Protect the radio, cat and ambient life from becoming compulsory controls.
+**Next** · Extend the existing draft return path to longer, interrupted planning sessions. Use the planning board for assignments, desk notebooks for continuity, shelves for project knowledge, mail for requests and meeting rooms for collaboration. Provide keyboard alternatives and quiet, expressive motion. Protect the radio, cat and ambient life from becoming compulsory controls.
 
 **Pass when** these objects open the same verified workflows as their accessible alternatives without increasing the always-visible interface.
 

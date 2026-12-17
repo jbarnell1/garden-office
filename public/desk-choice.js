@@ -310,6 +310,10 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
           note.textContent = e.message
         }
       }
+      // A saved note is an invitation to return to the exact same desk.
+      // Show the mandatory provider and folder review immediately. Back
+      // still opens all setup options. No provider starts on selection.
+      if (card?.savedDraft && !formData && !draft && !backToDraft) form.requestSubmit()
     } catch (e) {
       if (active()) holder.textContent = e.message
     }
@@ -327,6 +331,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     <b>${esc(data.name)} · Desk ${data.seat} · ${esc(data.model || 'Provider default')}</b>
     ${card ? `<small>Saved thread · ${esc(card.name)}${card.topic ? ' · ' + esc(card.topic) : ''} · ${esc(new Date(card.at).toLocaleString())}</small>` : ''}
     ${card?.previousProvider ? `<small data-resume-origin>${esc(passLabel(card))} · Only the saved ${esc(provider)} thread will open.</small>` : ''}
+    ${card?.savedDraft ? '<small>Saved draft · Restore it after connecting. Close this thread elsewhere first.</small>' : ''}
     ${draft ? '<small>Your draft will open for review. Only Send shares it with the provider.</small>' : ''}
     <div><small>Working folder</small><code>${esc(preview.folder)}</code></div><div><small>Application</small><code>${esc(preview.binary)}</code></div>
     <p>This starts ${provider} under your account. Project settings and hooks may run. Messages and attachments can use your plan, run commands and change files under your provider’s rules.</p>
@@ -391,7 +396,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         <button type="button" class="secondary" data-team>${icon('users-round')} Team planner</button>
         <label>Find a conversation<input type="search" placeholder="Person, task, folder or provider" autocomplete="off"></label>
         <div data-results></div>
-        <small>${historyUnavailable ? 'Recent links are unavailable.' : 'Recent links stay on this computer. Forgetting a link leaves provider history intact.'}</small>`
+        <small>${historyUnavailable ? 'Recent links are unavailable.' : 'Forget removes the local link and any saved draft. Provider history stays intact.'}</small>`
       root.querySelector('[data-new]').onclick = () => launch({ from })
       root.querySelector('[data-team]').onclick = team
       const input = root.querySelector('input')
@@ -467,6 +472,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
           const decision = decisionLabel(r)
           const sub = [
             decision,
+            r.savedDraft && 'Saved draft',
             providerName(r.provider),
             passLabel(r),
             r.model,
@@ -493,6 +499,10 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
           if (forget) {
             cards.set(forget, 'forget-' + r.id)
             forget.onclick = async () => {
+              if (r.savedDraft && forget.textContent === 'Forget') {
+                forget.textContent = 'Forget both?'
+                return
+              }
               try {
                 await call({ action: 'forget', resume: r.id })
                 if (root.isConnected && modal.open) list(from)

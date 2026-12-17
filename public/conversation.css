@@ -506,6 +506,24 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   border-color: #89ad8a;
   box-shadow: 0 0 0 2px #7da4822b;
 }
+#conversation .cv-draft {
+  margin-bottom: 4px;
+  color: var(--cv-muted);
+}
+#conversation .cv-draft [data-chat="draft"] {
+  min-height: 28px;
+  padding: 3px 9px;
+  border-radius: 14px;
+  font-size: 12px;
+  background: var(--cv-wash);
+  color: var(--cv-accent);
+}
+#conversation .cv-draft small {
+  display: block;
+  margin: 6px 5px;
+  font-size: 12px;
+  line-height: 1.45;
+}
 #conversation textarea {
   font: inherit;
   line-height: 1.45;

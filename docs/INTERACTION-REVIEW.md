@@ -8,10 +8,12 @@ This is a design review of the working product. Scores are my judgment from task
 | Change floors | 5 | 9 | The lift targets stay put. A floor stays under your camera angle and the arched windows below it communicate height. The first visit to a complex room still costs more than a repeat. |
 | Talk to the host | 5 | 9 | One tap on Maya or her desk opens reception beside the same scene. Previously the first tap changed framing and a second action opened a different view. The host card offers the same action at small sizes. |
 | Find context without opening a menu | 6 | 8 | Objects now share the project office’s hover cues. The telescope, bowls and lift work directly. Touch needs a visible alternative when an action matters for work. |
-| Plan a task and check progress | 6 | 7 | Planning, feedback and the example release watch can stay beside the room. The full team planner, provider setup and nested reviews still require more transitions than a simple desk visit. |
+| Plan a task and check progress | 6 | 8 | A roster and handoffs now stay beside Maya. An intake reply can become editable reference text. Provider setup and deep delivery reviews still interrupt the room. |
+| Resume a working day | — | 7 | A saved draft and last assignment summary help after a restart. Each requires a deliberate return. External terminal sessions remain observational. |
+| Follow a visitor | — | 8 | On laptop and phone the table, name tag and an accessible action share the same destination. Only one person visits at a time. |
 | Read an animal’s movement | 6 | 8 | The standing silhouette, weight shift and paw placement are clearer. The exit from the bowls has room for a turn. Check the animation in motion as well as in individual frames. |
 
-**Overall judgment · 8/10**, up from about 6/10. The biggest remaining interruption is moving from a discussion to staffing, then finding the discussion again. Preserve the decision and draft when the next panel needs more room. Keep final permission and scope checks explicit.
+**Overall judgment · 8/10**, up from about 6/10. The greatest remaining friction is configuring a work source outside the office and returning to the right conversation after a provider interruption. The operator connector needs a real workplace trial before simplifying setup. Keep final permission and scope checks explicit.
 
 ## How to judge another change
 

@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from '../public/three.js'
 import { departmentPlan, departments } from '../public/hq-visit.js'
+import { guestAt, guestPose, guestView, hostPose } from '../public/hq-guest.js'
+import { receptionGuest } from '../public/reception-guest.js'
 import { centerpiece } from '../public/hq-collection.js'
 import { refractor } from '../public/refractor.js'
 import { readingCircle } from '../public/reading-circle.js'
@@ -20,6 +22,68 @@ test('Maya has one reception, separate from the fictional project cast', () => {
   )
   assert.notEqual(offices[0].plan.looks[0], departmentPlan(0).looks[0])
   assert.equal(departments.length, 4)
+})
+test('a guest keeps their project look without borrowing the host identity or exposing a session', () => {
+  const candidate = { id: 'a', name: 'Alba', floor: 0, look: departments[0].look, session: 'private' }
+  assert.deepEqual(guestAt(candidate, 0), { id: 'a', name: 'Alba', look: 0, title: 'Follow Alba' })
+  assert.equal(guestAt(candidate, 1), undefined)
+  assert.equal(guestAt(undefined, 0), undefined)
+  for (const invalid of [{ id: '' }, { name: '' }, { look: 1.3 }, { look: -1 }, { look: 99 }])
+    assert.equal(guestAt({ ...candidate, ...invalid }, 0), undefined)
+})
+
+test('an in-flight visit cannot close a newer presentation or reopen its report', async () => {
+  const row = { id: 'desk', session: 'project', turn: 'first' }
+  const look = { name: 'Alba', look: 12 }
+  const root = { isConnected: true }
+  const modal = { open: true, close() { this.open = false } }
+  let visits = 0, reports = 0
+  const reception = receptionGuest({
+    modal,
+    appearance: (session) => session === row.session && look,
+    available: () => true,
+    refresh() {},
+    chats: {
+      person: () => row,
+      async visitMoment(target, here) {
+        assert.equal(target, row)
+        visits++
+        await Promise.resolve()
+        return here()
+      },
+    },
+  })
+  const report = () => reports++
+  reception.invite(root, row, report)
+  assert.equal(reception.visitor().look, look.look)
+  assert.equal(visits, 0)
+  const pending = reception.followVisitor(row.id)
+  reception.invite({ isConnected: true }, row, report)
+  await pending
+  assert.equal(visits, 1)
+  assert.equal(reports, 0)
+  assert.equal(modal.open, true)
+})
+
+test('a visiting worker reads at a meeting chair and the host acknowledges their nod', () => {
+  const plan = floorPlan(departmentPlan(0))
+  const host = { position: plan.seats[0], sit: 1 }
+  const first = guestPose(plan, 0)
+  assert.equal(first.position, plan.stools[1])
+  assert.ok(clear(first.position, first.position, plan.blocks))
+  assert.equal(first.sit, 1)
+  assert.equal(first.reading, 1)
+  const view = guestView(host.position, first.position)
+  for (const [x] of [host.position, first.position]) assert.ok(Math.abs(x - view.at[0]) + 1 < view.detail.halfWidth)
+  assert.ok(guestPose(plan, 2).nod > 0.5)
+  assert.equal(hostPose(host, 2).nod, 0)
+  assert.ok(hostPose(host, 2.76).nod > 0.5)
+  assert.equal(guestPose(plan, 2.76).nod, 0)
+  for (const t of [0.6, 2, 2.76, 5, 23]) {
+    assert.deepEqual(guestPose(plan, t, true), first)
+    assert.deepEqual(hostPose(host, t, true), hostPose(host, 0))
+    assert.equal(guestPose(plan, t).position, first.position)
+  }
 })
 test('all four HQ objects fit their reserved plot and leave walking routes', () => {
   for (const floor of departments.keys()) {

@@ -1,6 +1,7 @@
 import { readingCircle } from './reading-circle.js'
 import { refractor } from './refractor.js'
 import { centerpiece } from './hq-collection.js'
+import { guestPose, guestView, hostPose } from './hq-guest.js'
 import { createStereo, updateStereo, stereoView } from './stereo.js'
 import { recordSpots } from './stereo-picking.js'
 import { roomPicker } from './room-picking.js'
@@ -839,6 +840,7 @@ export function createStudio(canvas) {
     observed,
     bystanders,
     visitAge,
+    guestAge,
     live = false,
     connections = [],
     stargazing = false,
@@ -873,6 +875,13 @@ export function createStudio(canvas) {
     if (observed)
       frame.actors = observed.map((state, i) => seated(plan.seats[i], state, now, i, i === speaker, quiet))
     else backgroundDesks(frame, bystanders, bystanders ? ambientTime : t, quiet)
+    // The extra rig belongs to the meeting table, outside the desk array.
+    // Preserve it when a break temporarily replaces the host's idle pose.
+    const guest = plan.headquarters && plan.guest !== undefined && guestPose(plan, guestAge, quiet)
+    if (guest) {
+      if (observed) frame.actors[0] = hostPose(frame.actors[0], guestAge, quiet)
+      frame.actors.push(guest)
+    }
     let dock = plan.headquarters ? 1 : 0
     if (live && observed && !quiet)
       dock = liveDesk.animate(plan, level, occupied, frame.actors, now, connections)
@@ -891,7 +900,7 @@ export function createStudio(canvas) {
     const motion = progress ? ridePose(progress, trip, Math.min(level, destination.level)) : null
     const dockX = progress ? mix(plan.lift[0], landing.next.lift[0], progress) : plan.lift[0]
     cab.position.set(dockX, 0, plan.lift[1])
-    const greeting = follow >= 0 && visitAge >= 0 && visitAge < greetingLength
+    const greeting = !guest && follow >= 0 && visitAge >= 0 && visitAge < greetingLength
     if (progress) frame.actors[sequenceData.ids[0]].position = [dockX, plan.lift[1]]
     for (let i = 0; i < actors.length; i++) {
       const pose = frame.actors[i],
@@ -926,7 +935,7 @@ export function createStudio(canvas) {
       const pose = frame.actors[sequenceData.ids[i]] ?? { meetingSlide: 0 }
       const s = i ? 1 : -1
       stools[i].position.set(plan.stools[i][0] + s * 0.62 * pose.meetingSlide, 0, plan.stools[i][1])
-      stools[i].rotation.y = (-s * Math.PI) / 2
+      stools[i].rotation.y = guest && i === 1 ? guest.yaw : (-s * Math.PI) / 2
     }
     if (partition) {
       const [x, z] = (frame.actors[follow] ?? frame.actors[sequenceData.ids[0] ?? 0]).position
@@ -974,6 +983,10 @@ export function createStudio(canvas) {
         framing.at.lerp(new T.Vector3(dockX - 0.35, 1.04, plan.lift[1]), factor)
         framing.zoom = mix(framing.zoom, Math.min(2.54, canvas.clientWidth / 325 + 1), factor)
       }
+    }
+    if (guest && follow === 0) {
+      const view = guestView(frame.actors[0].position, guest.position)
+      framing = { at: new T.Vector3(...view.at), detail: view.detail, locked: true }
     }
     if (stargazing && plan.telescope) {
       const [x, z] = plan.telescope

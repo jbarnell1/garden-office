@@ -26,6 +26,7 @@ const errors = {
   staleReview: 'The tracked changes or revision changed. Refresh the patch before sending.',
   limited: 'Check the team plan. This assignment is paused, busy or closed.',
   changed: 'This conversation or folder changed. Review the current desk before trying again.',
+  draftSize: 'Save a shorter note here. The local copy holds about 4 KB of text.',
   busy: 'This worker or desk is already busy. Check its current status.',
   resumeFailed:
     'Could not reopen this thread. Check its provider history, account and folder access. No new chat was started.',
@@ -345,6 +346,7 @@ export function deskChat({
   }
   const panel = conversationPanel({
     review,
+    savedDraft: perform,
     departure: async (id) => (await call({ action: 'departure', id })).review,
     root,
     send,

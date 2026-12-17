@@ -240,6 +240,8 @@ In a Git project, select the **branch icon** in a conversation to [review work a
 
 For your own work open a project, choose **New conversation**, review Claude Code, Codex or the GitHub Copilot CLI preview and confirm the folder. The **+** beside the worker’s name opens another independent conversation in that folder. You can switch agents without stopping the first turn. Open **Conversations** for a pending decision under **Waiting for you**, or search by person, task, folder or provider. The [conversation guide](CONVERSATIONS.md) covers attachments, permission requests, private links, interruption, forwarding and limits.
 
+For a remembered personal chat, choose **Save draft… → Save here** to keep one unencrypted text copy. After a restart search **Conversations** for **Saved draft**, review the provider and folder, then restore it manually. [Draft limits and removal](CONVERSATIONS.md).
+
 ## Watch your own project
 
 From the Garden Office checkout, specify a folder on your computer.
@@ -397,6 +399,12 @@ Use **Conversations → Team planner** or press **P** in a trusted local project
 ## Headquarters
 
 Choose **Headquarters** in **Explore the demos** or select its island on **Project campus**. From a room use **Q**, **Building → HQ** or **P → Headquarters · Maya**. Visit Reception, Planning, People and the Observatory with the lift or **Page Up** and **Page Down**. Select Maya once at reception or choose **Talk to Maya**. Close the side panel to return to the same camera view. The office shortcuts **[** and **]** also change floors in HQ. Upstairs, visit the drafting station, the reading circle or the [rooftop observatory](https://jbarnell1.github.io/garden-office/#observatory). Tap the telescope or choose **Stargaze** for a temporary evening preview. [Meet Maya](HEADQUARTERS.md) to discuss a task, review one decision or give feedback on a returned contribution. In an **HQ · Intake** conversation, choose **Plan** under a reply to review it as shared context. Your unsent chat stays at the desk. To go straight to staffing from Reception, choose **Bring Maya a task → Draft a team plan**. [Rehearse a fictional morning](https://jbarnell1.github.io/garden-office/#hq) without a provider account.
+
+### Back at Reception
+
+Choose **Morning rounds** for a guided look at visited offices on desktop. Select the visitor at Maya’s table to return to their desk. If the office closed during team work, open **Team planner** to check the [assignment summary](TEAMS.md). A new plan requires fresh approval.
+
+**Project mail** brings approved work references into a goal. [Pair a source](PROJECT-MAIL.md), review a reference and optionally combine it with a second one. The separate connector has simulated coverage. Check company policy before connecting real sources.
 
 ## Who should take this?
 

@@ -150,7 +150,8 @@ async function exercise(browser, touch) {
   await mkdir(folder)
   const tree = values.worktrees ? await checkout(folder) : undefined
   const { hosts, solo, adapters, turn, approve } = fixture(folder, tree)
-  const app = await startServer({ projectPath: folder, conversationAdapters: adapters })
+  const launch = () => startServer({ projectPath: folder, conversationAdapters: adapters })
+  let app = await launch()
   const page = await browser.newPage({
     viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 800 },
     hasTouch: touch,
@@ -446,17 +447,46 @@ async function exercise(browser, touch) {
     await wait('.tp-live [data-control=dismiss]')
     assert.ok(hosts.every((h) => h.closed === 1 && h.signal.aborted))
     await stage('stopped')
-    await click('[data-control=dismiss]')
-    await find('#team-planner').waitFor({ state: 'hidden' })
-    await click('[data-act=conversations]')
-    await planner()
+    if (touch) {
+      // Simulate leaving after Stop without dismissing the last assignment.
+      await page.goto('about:blank')
+      await app.close()
+      app = await launch()
+      await page.goto(app.url)
+      await click('[data-act=conversations]')
+      await planner()
+      await click('.tp-recovery summary')
+      await stage('recovered')
+      assert.equal(await find('.tp-recovery .tp-seat').count(), 3)
+      const saved = await find('#team-planner').innerText()
+      assert.match(saved, /The lead replied/)
+      assert.ok(![goal, context, summary, ...names].some((value) => saved.includes(value)))
+      await click('[data-new-plan]')
+      assert.equal(await find('.tp-goal [name=context]').inputValue(), '')
+      assert.equal(await find('.tp-goal [name=goal]').inputValue(), '')
+      await page.keyboard.press('Escape')
+      await click('[data-act=conversations]')
+      await planner()
+      await click('details:has([data-forget-summary]) summary')
+      await click('[data-forget-summary]')
+      assert.deepEqual(
+        hosts.map((host) => host.messages.length),
+        [3, 1, 1],
+      )
+    } else {
+      await click('[data-control=dismiss]')
+      await find('#team-planner').waitFor({ state: 'hidden' })
+      await click('[data-act=conversations]')
+      await planner()
+    }
     await wait('.tp-goal')
     assert.equal(await find('.tp-goal [name=goal]').inputValue(), '')
-    assert.deepEqual(actions, [...checks, 'start', 'pause', 'resume', 'stop', 'dismiss'])
+    assert.deepEqual(actions, [...checks, 'start', 'pause', 'resume', 'stop', touch ? 'forget' : 'dismiss'])
     assert.deepEqual(errors, [])
     console.log(
       label +
-        ' passed. Unsent solo draft, trust gate, three desks, both providers, pause, return, review, private feedback, desk visit, stop and dismiss.',
+        ' passed. Unsent solo draft, trust gate, three desks, both providers, pause, return, review, private feedback, desk visit, stop and ' +
+        (touch ? 'recovery.' : 'dismissal.'),
     )
   } catch (error) {
     await shot('error')

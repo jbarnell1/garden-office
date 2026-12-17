@@ -22,6 +22,7 @@ import { readClaude } from './lib/claude.mjs'
 import { createDrive } from './lib/drive.mjs'
 import { teams } from './lib/team.mjs'
 import { releaseWatch } from './lib/release-watch.mjs'
+import { projectInbox } from './lib/project-inbox.mjs'
 import { practice } from './lib/practice.mjs'
 import { projectDuty } from './lib/project-duty.mjs'
 import { projectVisit } from './lib/project-visit.mjs'
@@ -101,7 +102,8 @@ export async function startServer({
       occupied: drive.occupied,
       ...conversationAdapters,
     })
-  const team = chats && teams(chats)
+  const team = chats && teams(chats, undefined, { root, project: local.id })
+  const inbox = chats && projectInbox(root, local.id)
   const terminals = terminalReturns(async () => {
     if (rehearsal) return []
     const { events, worktrees } = await readActivity(connections, { targets: true })
@@ -193,6 +195,12 @@ export async function startServer({
         } finally {
           advancing = false
         }
+      }
+      if (file === 'api/inbox') {
+        if (!inbox || !allows('inbox') || query !== undefined) return send(403, 'Denied')
+        const body = await jsonBody(req, 512)
+        if (res.destroyed) return
+        return json(await inbox.request(body, epoch ?? shutdown.signal))
       }
       if (file === 'api/practice') {
         if (!personnel || !allows('practice') || query !== undefined) return send(403, 'Denied')
@@ -498,11 +506,11 @@ export async function startServer({
     }),
     close: async () => {
       shutdown.abort()
-      team?.close()
+      const teamClosed = team?.close()
       visit?.setResting(true)
       drive?.close()
       reader?.close()
-      await Promise.all([iris?.close(), chats?.close(), new Promise((done) => server.close(done))])
+      await Promise.all([teamClosed, iris?.close(), chats?.close(), new Promise((done) => server.close(done))])
       await prefs.flush()
     },
   }

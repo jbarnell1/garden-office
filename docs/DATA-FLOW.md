@@ -48,7 +48,11 @@ These features have different trust requirements. Only use approved integrations
 
 **New conversation** checks for native executables. The review screen receives the resolved project folder and application path. Trusting them starts a CLI with your account environment. Codex desktop sign-in opens a verified provider login URL in your browser. Credentials remain managed by Codex. Provider hooks, configured tools and model requests may transmit data, change files or incur usage.
 
-The private viewer sends your text and files to the local server. Selected files are staged in memory until sent, discarded or the session ends. Text attachments become named message data. Images travel as image inputs. Only sending submits them to the provider. The server holds recent conversation content and pending decisions in memory for each open desk. Reloading a browser loses unsent text but can reconnect to running sessions. Closing a browser tab leaves the server running. Forwarding sends the reviewed text to another provider session. Provider history and external effects can survive closing the office.
+The private viewer sends your text and files to the local server. Selected files are staged in memory until sent, discarded or the session ends. Text attachments become named message data. Images travel as image inputs. Only sending submits them to the provider. The server holds recent conversation content and pending decisions in memory for each open desk. Reloading a browser loses unsaved text but can reconnect to running sessions. In a remembered personal thread, **Save draft…** writes one unencrypted text copy up to 4,096 serialized bytes. Attachments and provider decisions are excluded. Use **Delete copy** or **Forget**. An accepted send of the matching text attempts to clear the copy. Closing a browser tab leaves the server running. Forwarding sends the reviewed text to another provider session. Provider history and external effects can survive closing the office.
+
+### Project mail
+
+[Project mail](PROJECT-MAIL.md) stores selected external excerpts, optional receipt destinations and status outside the checkout. The connector reads credentials from its operator environment. Credentials and raw responses stay outside the renderer. Selecting **Use as reference** copies source text to an editable intake draft. A receipt requires explicit approval and a separate operator run. Only the reference ID, source and a fixed human-selected status go to the reviewed relay. Claimed deliveries are never replayed.
 
 ### Approved team assignments
 
@@ -72,7 +76,9 @@ Use a private local directory with appropriate OS access controls. The default i
 
 | Directory | Stored information | Retention |
 | --- | --- | --- |
-| `conversations/` | Optional local resume links with provider thread IDs, model preference, name, task label, desk, timestamp and opaque checkout identity | Up to 48 per project. Use **Forget** on a closed link or remove the directory after shutdown. Provider history is separate. |
+| `residents/<project>/team-summary.json` | Last assignment time, desk numbers, standard roles, providers and reply and review states | Replaced at the next start. Dismiss or forget to clear. No message or goal text. |
+| `residents/<project>/inbox.json` | Local pairing IDs, excerpts, relay destinations, receipt status and duplicate fingerprints | Up to 12 references across the project and 512 fingerprints per source. Disconnect each source to clear it. |
+| `conversations/` | Optional saved draft text and local resume links with provider thread IDs, model preference, name, task label, desk, timestamp and opaque checkout identity | Up to 48 per project. Use **Forget** on a closed link or remove the directory after shutdown. Provider history is separate. |
 | `events/` | Activity signals and any optional return-target fingerprints | The viewer reads up to 600 events from 12 hours. Storage rotates in hourly segments, up to 14 completed segments plus the active segment. |
 | `updates/` | Explicit local note text, seat and timing | Up to 120 shown from 12 hours. |
 | `usage/` | Validated numeric Claude readings and opaque keys | Latest sample per session, up to 50 sessions per project. Expires after five minutes. |

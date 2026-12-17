@@ -23,7 +23,7 @@ function citation(i) {
   return `<details><summary>${esc(title)}</summary><small>${esc(detail)}</small></details>`
 }
 
-export function morningExample({ page, people, open, portraits }) {
+export function morningExample({ page, people, open, portraits, present }) {
   let reuse = false
   function notes() {
     page(
@@ -79,6 +79,18 @@ export function morningExample({ page, people, open, portraits }) {
    <button data-plan class="secondary">Revisit the plan</button>`,
       { advance: review, plan },
     )
+    present(undefined, report)
+  }
+  function report() {
+    page(
+      `<h3>Theo’s notebook</h3>
+       <p>The first request kept its ID. On every retry the middleware issued a new one. I reproduced it three times and passed the failing cases to June.</p>
+       ${citation(0)}
+       <small>Fictional investigation · INV-4821</small>
+       <button class="primary" data-table>Back to the table</button>`,
+      { table: run },
+    )
+    present(undefined, run)
   }
   function review() {
     page(

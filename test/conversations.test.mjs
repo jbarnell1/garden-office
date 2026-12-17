@@ -209,6 +209,109 @@ test('questions, streaming, context and recovery are scoped to the open view', a
   assert.equal((await send(id)).status, 'changed')
 })
 
+test('a saved text copy survives restart for its verified thread only and never sends on restore', async (t) => {
+  const f = await fixture(t)
+  const { id } = await f.start({ remember: true })
+  const privateText = 'Review the mock budget\nwest coast'
+  const save = { id, turn: (await f.status(id)).turn, draftKey: null, text: privateText }
+  assert.equal((await f.request('saveDraft', save)).status, 'changed')
+  await f.send(id)
+  f.hosts[0].emit({ type: 'done' })
+  await f.request('catalog')
+  const { turn, draftKey } = await f.status(id)
+  assert.equal(draftKey, null)
+  assert.equal((await f.request('saveDraft', save)).status, 'changed')
+  assert.equal((await f.request('saveDraft', { ...save, turn, text: '🍃'.repeat(1100) })).status, 'draftSize')
+  assert.equal((await f.request('saveDraft', { ...save, turn })).status, 'ok')
+  const key = (await f.status(id)).draftKey
+  assert.ok(key)
+  assert.equal((await f.request('saveDraft', { ...save, turn })).status, 'changed')
+  assert.doesNotMatch(JSON.stringify(await f.status(id)), /mock budget/)
+  assert.doesNotMatch(await readFile(f.history, 'utf8'), /Private sample/)
+  await f.restart()
+  const catalog = await f.request('catalog')
+  assert.doesNotMatch(JSON.stringify(catalog), /mock budget|draftKey/)
+  const [card] = catalog.recent
+  assert.equal(card.savedDraft, true)
+  const { id: wrong } = await f.start({ seat: 2, tree: f.tree, remember: false })
+  const wrongView = await f.status(wrong)
+  assert.equal(
+    (await f.request('readDraft', { id: wrong, turn: wrongView.turn, draftKey: key })).status,
+    'changed',
+  )
+  const { id: restored } = await f.start({ resume: card.id, remember: true })
+  const ref = { id: restored, turn: (await f.status(restored)).turn, draftKey: key }
+  assert.equal((await f.request('readDraft', ref)).text, privateText)
+  assert.deepEqual(f.hosts.at(-1).messages, [])
+  assert.equal((await f.request('saveDraft', { ...ref, text: 'Updated note' })).status, 'ok')
+  assert.equal((await f.request('clearDraft', ref)).status, 'changed')
+  assert.equal((await f.request('readDraft', ref)).status, 'changed')
+  await f.send(restored, 'Different message')
+  f.hosts.at(-1).emit({ type: 'done' })
+  await f.request('catalog')
+  const after = await f.status(restored)
+  assert.equal(
+    (await f.request('readDraft', { id: restored, turn: after.turn, draftKey: after.draftKey })).text,
+    'Updated note',
+  )
+  await f.send(restored, 'Updated note')
+  assert.equal((await f.status(restored)).draftKey, null)
+  assert.doesNotMatch(await readFile(f.history, 'utf8'), /Updated note|mock budget/)
+})
+
+test('draft changes serialize, explicit deletion keeps the link, and replaced folders fail closed', async (t) => {
+  const f = await fixture(t)
+  const { id } = await f.start({ remember: true })
+  await f.send(id)
+  f.hosts[0].emit({ type: 'done' })
+  const [card] = (await f.request('catalog')).recent
+  const base = { id, turn: (await f.status(id)).turn }
+  const write = () => f.request('saveDraft', { ...base, draftKey: null, text: 'Held locally' })
+  const [first, concurrent] = await Promise.all([write(), write()])
+  assert.equal(first.status, 'ok')
+  assert.equal(concurrent.status, 'busy')
+  const clear = { ...base, draftKey: (await f.status(id)).draftKey }
+  assert.equal((await f.request('clearDraft', clear)).status, 'ok')
+  assert.equal((await f.request('catalog')).recent[0].id, card.id)
+  assert.doesNotMatch(await readFile(f.history, 'utf8'), /Held locally/)
+  await write()
+  const draftKey = (await f.status(id)).draftKey
+  await rename(f.path, f.path + '-old')
+  await mkdir(f.path)
+  assert.deepEqual(await f.request('readDraft', { ...base, draftKey }), { status: 'changed' })
+  await f.request('forget', { resume: card.id })
+  assert.doesNotMatch(await readFile(f.history, 'utf8'), /Held locally/)
+  assert.equal((await f.request('catalog')).recent.length, 0)
+})
+
+test('incomplete history and newer external copies cannot be overwritten by an old editor', async (t) => {
+  const f = await fixture(t)
+  const { id } = await f.start({ remember: true })
+  await f.send(id)
+  f.hosts[0].emit({ type: 'done' })
+  await f.request('catalog')
+  const turn = (await f.status(id)).turn
+  await f.request('saveDraft', { id, turn, draftKey: null, text: 'Private note' })
+  const old = { id, turn, draftKey: (await f.status(id)).draftKey }
+  const [card] = JSON.parse(await readFile(f.history, 'utf8'))
+  const replacement = JSON.stringify([{ ...card, draft: { key: digest('another copy'), text: 'New text' } }])
+  await writeFile(f.history, replacement)
+  assert.equal((await f.request('readDraft', old)).status, 'changed')
+  assert.equal((await f.request('clearDraft', old)).status, 'changed')
+  assert.equal((await f.request('saveDraft', { ...old, text: 'Stale edit' })).status, 'changed')
+  assert.equal(await readFile(f.history, 'utf8'), replacement)
+  for (const corrupt of ['[', JSON.stringify([card, card]), JSON.stringify([{ ...card, draft: null }])]) {
+    await writeFile(f.history, corrupt)
+    assert.equal((await f.request('catalog')).historyUnavailable, true)
+    await assert.rejects(f.request('readDraft', old), RangeError)
+    await assert.rejects(f.request('clearDraft', old), RangeError)
+    assert.equal(await readFile(f.history, 'utf8'), corrupt)
+  }
+  // A local cleanup failure must not look like a failed provider send.
+  assert.equal((await f.send(id, 'Private note')).status, 'ok')
+  assert.equal(f.hosts[0].messages.filter((message) => message.text === 'Private note').length, 1)
+})
+
 test('attachments stay in one draft, never in a status snapshot or another chat', async (t) => {
   const { start, request, status, send, hosts } = await fixture(t)
   const { id } = await start()

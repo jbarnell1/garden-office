@@ -49,7 +49,7 @@ In a local Git project use the branch icon beside the message box to [review cha
 - **Attach** up to four files per message. Drop or paste an image, or use **+** beside the message. PNG, JPEG, GIF and WebP have a 3 MiB limit each. UTF-8 text and source files have a 128 KiB limit each. Text files are included as named JSON data. Send a message of up to 16,000 characters with them. Provider limits may be lower.
 - **Answer a question** in the request area. Review the proposed action and target before allowing a permission request. The available scope comes from the provider. Existing provider rules can allow or block work without a prompt. A line of ordinary chat cannot grant permission.
 - **Interrupt** asks the provider to stop this turn. Already completed actions remain. Check the result before sending again. The office never automatically retries a send or approval after an uncertain connection.
-- **End** closes the session and clears this visit’s conversation, pending files and draft. Closing a browser tab leaves its local server and active workers running. Reloading loses unsent text. Use **Discard unsent files** if files from a previous tab are still staged at that desk. This clears unsent files for that session in all tabs.
+- **End** closes the session and clears this visit’s conversation, pending files and unsaved edits. Closing a browser tab leaves its local server and active workers running. Reloading loses unsaved text. A deliberately saved local copy stays with its link in Recent. Use **Discard unsent files** if files from a previous tab are still staged at that desk. This clears unsent files for that session in all tabs.
 - When switching projects on desktop, you can leave up to two other projects running in memory. Their windows and local APIs pause while active turns continue. Return to the original project for fresh permission requests. Your message draft and staged files survive. Partially entered answers to provider questions are cleared when the decision controls refresh. Ending a visit or confirming quit closes the affected conversations. External effects can outlive the window.
 
 ## Come back
@@ -61,6 +61,14 @@ Choose **Conversations**, then search by person, task label, provider or folder.
 The local server retains a bounded view of each open conversation in memory, up to 180 entries and about 256,000 characters. Codex may supply a few recent messages when resuming. Claude Code restores its own context and shows new messages from this visit. Context remaining appears only when the provider supplies usable metrics. **Forget** removes a closed conversation’s local shortcut. It leaves the provider’s own history and files untouched. See [data flow and retention](DATA-FLOW.md).
 
 A session opened elsewhere remains observational. [Background invitations](INVITE.md), [Codex discovery](CODEX.md) and [host hooks](CONNECT.md) have separate controls. For an approved, budgeted assignment, open the [team planner](TEAMS.md).
+
+### Save a draft for tomorrow
+
+Drafts stay in the current window by default. After a personal conversation has a link in Recent, type a message and choose **Save draft… → Save here**. This keeps one **unencrypted** text copy on this computer in the project’s local Recent file. Keep secrets out of it. The limit is 4,096 bytes including JSON escaping. Files, answers to provider questions and subsequent edits stay out of the copy. Choose **Replace copy** to update it.
+
+After a restart, search **Conversations** for “Saved draft”. Select the matching card and review the provider, application and folder before trusting them. **Back** opens the setup options. After the same provider thread reconnects, choose **Saved draft → Restore text** in an empty composer. Reattach any files yourself. Review the text and the provider’s history before sending, especially after an interrupted connection. Opening, saving and restoring never send a message.
+
+**Delete copy** removes the stored text and keeps the link and anything in your editor. Sending the exact saved text clears its copy when the provider accepts the send. A different message leaves it alone. **Forget** on a closed link removes both the link and the copy, even if the folder is unavailable. A copy also leaves Recent when its link falls outside the 48 most recent saved threads. Team desks, watched sessions and the scripted Pages demo do not offer saved copies.
 
 ## Verify the workflow
 

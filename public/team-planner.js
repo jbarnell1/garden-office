@@ -187,6 +187,7 @@ export function reviewTeam(data, locations, warnings = []) {
     ${folders.size > 1 ? '<small>Worktrees keep edits separate. Plan how to combine and review them. The office does not merge changes.</small>' : ''}
     <p>The lead starts first. ${count > 1 ? 'Other workers can start automatically. The goal and context are shared. Team messages and results can pass automatically between providers. ' : ''}Work may continue until the limits are reached or you stop it. Switching projects automatically pauses new sends. Active turns can finish.</p>
     <p>Each application uses your account and its own permissions. Project settings and hooks may run commands, change files and use your plan.</p>
+    <small>Starting replaces this project’s local team summary. It keeps the time, desk numbers, role categories, providers and reply status. No names or messages are saved in the summary.</small>
     ${members.some((m) => m.provider === 'copilot') ? '<small>GitHub Copilot CLI uses the ACP preview. Check your CLI sign-in and project trust before starting.</small>' : ''}
     ${members.some((m) => m.provider === 'claude') ? '<small>Claude Code skips its usual folder trust dialog in this mode. Check the paths above.</small>' : ''}
     <label class="chat-save"><input type="checkbox" data-trust>I trust these folders and applications and approve this plan.</label>
@@ -566,9 +567,10 @@ export function teamBlock({ budget, events, evidence }) {
   return reason + ' ' + recovery
 }
 
-function teamAdvice({ budget, finished }, blocked) {
+function teamAdvice({ budget, finished, recoveryUnavailable }, blocked) {
   const { state, remaining, unconfirmed } = budget
   if (unconfirmed) return number(unconfirmed, 'session') + ' still awaiting confirmation of closure.'
+  if (recoveryUnavailable) return 'The local team summary stopped updating. Check each desk before leaving.'
   if (blocked && ['paused', 'running'].includes(state)) return 'Active turns and the clock continue.'
   if (state === 'paused') return 'New messages are paused. Active work and the clock continue.'
   if (state === 'running')
@@ -780,6 +782,43 @@ function teamStatus({ root, modal, team, active, call, visit, context }) {
   get('[data-state]').focus({ preventScroll: true })
 }
 
+export function recoveryPanel(recovery) {
+  const { members, leadReplied, incomplete, review, at } = recovery
+  const date = new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  const evidence =
+    review === 'requested'
+      ? 'A reviewer was asked. The return is unconfirmed.'
+      : teamEvidence({
+          members,
+          evidence: {
+            leadReplied,
+            review,
+            contributors: members.slice(1, -1).filter((m) => m.returned).length,
+          },
+        })
+  return `<div class="tp-limits">
+    <h2 tabindex="-1">${leadReplied ? 'The lead replied' : 'No final reply recorded'}</h2>
+    <small>Last saved · ${esc(date)}</small>
+    ${evidence ? `<p>${esc(evidence)}</p>` : ''}
+    <p>${incomplete ? 'The outcome is uncertain.' : 'A reply alone doesn’t verify the result.'} Check provider history and the project for changes before assigning more work.</p>
+    </div>
+    <details class="tp-recovery"><summary>Last known desks · ${members.length}</summary>
+      ${members
+        .map(
+          ({ seat, role, provider, returned }) =>
+            `<div><span class="tp-seat">${esc(seat)}</span><span>${esc(role)} · ${esc(providerName(provider))}
+          <small>${returned ? 'Reply recorded' : 'No reply recorded'}</small></span></div>`,
+        )
+        .join('')}
+    </details>
+    <small>The office hasn’t resumed any sessions or resent any messages. Start with a blank brief and review the new team before sending.</small>
+    <button class="primary" data-new-plan>Draft a fresh plan</button>
+    <details><summary>Remove this summary</summary>
+      <small>This clears the local record. Provider history and files stay as they are.</small>
+      <button class="secondary" data-forget-summary>Forget summary</button>
+    </details><small role="status"></small>`
+}
+
 export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit, conversation, profiles }) {
   async function show(suggestion, route) {
     if (!context().available) return false
@@ -808,7 +847,9 @@ export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit,
       link.textContent = route.label
       link.onclick = () => {
         if (!active()) return
-        route.back(form ? { goal: form.elements.goal.value, context: form.elements.context.value } : suggestion)
+        route.back(
+          form ? { goal: form.elements.goal.value, context: form.elements.context.value } : suggestion,
+        )
       }
       const parent = form ?? root
       parent.append(link)
@@ -835,9 +876,48 @@ export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit,
           draft: [request.goal, request.context].filter(Boolean).join('\n\n'),
           backToDraft: () => show({ ...request, source: suggestion?.source }, { ...route, suggest: false }),
         })
-      teamDraft({ root, ctx: context, active, call, catalog, plan, watch, solo, profiles }, suggestion, route)
-      returnLink(root.querySelector('.tp-goal'))
-      rewindPlanner(root, modal)
+      const draft = () => {
+        if (!active()) return
+        teamDraft(
+          { root, ctx: context, active, call, catalog, plan, watch, solo, profiles },
+          suggestion,
+          route,
+        )
+        const brief = root.querySelector('.tp-goal')
+        if (result.recoveryUnavailable)
+          brief.insertAdjacentHTML(
+            'afterbegin',
+            '<small class="tp-caution">Couldn’t verify this project’s saved team. Check the original folder and local settings before starting a new assignment.</small>',
+          )
+        returnLink(brief)
+        rewindPlanner(root, modal)
+      }
+      if (!suggestion && result.recovery) {
+        root.innerHTML = recoveryPanel(result.recovery)
+        const fresh = root.querySelector('[data-new-plan]')
+        const forget = root.querySelector('[data-forget-summary]')
+        fresh.onclick = () => {
+          if (!active() || fresh.disabled) return
+          draft()
+          root.querySelector('.tp-heading').focus({ preventScroll: true })
+        }
+        forget.onclick = async () => {
+          if (!active() || forget.disabled) return
+          fresh.disabled = forget.disabled = true
+          try {
+            await call({ action: 'forget', version: result.recovery.version })
+            draft()
+            if (active()) root.querySelector('.tp-heading').focus({ preventScroll: true })
+          } catch {
+            if (active())
+              root.querySelector('[role=status]').textContent =
+                'Removal wasn’t confirmed. Reopen the planner to check the latest record.'
+          }
+        }
+        returnLink()
+        rewindPlanner(root, modal)
+        root.querySelector('h2').focus({ preventScroll: true })
+      } else draft()
       return true
     } catch (error) {
       if (active()) {
