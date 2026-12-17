@@ -208,3 +208,12 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+
+
+@media (max-width: 800px) {
+  /* Keep the speaker in view while leaving room for a finding and its actions. */
+  main:has(#profile:not([hidden]) [data-brief-results]:not([hidden])) .location {
+    height: 34dvh;
+    min-height: 210px;
+  }
+}

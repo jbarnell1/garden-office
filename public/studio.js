@@ -290,12 +290,12 @@ function inspect(index) {
   $('aside').scrollTop = 0
   // The phone camera stays pinned. Expose the composer under it when
   // opening an invited desk without stealing focus or opening the keyboard.
-  const input = $('#profile .drive-compose input, #profile [data-brief-ask]:not([hidden])')
+  const input = $('#profile .drive-compose input, #profile [data-brief-results]:not([hidden])')
   const main = $('main')
   if (input && main.scrollHeight > main.clientHeight) {
     const overflow = input.getBoundingClientRect().bottom - main.getBoundingClientRect().bottom + 12
     const room = $('#profile').getBoundingClientRect().top - $('.location').getBoundingClientRect().bottom - 8
-    main.scrollTop += Math.min(overflow, room)
+    main.scrollTop += Math.max(0, Math.min(overflow, room))
   }
 }
 function enter(id, instant = false) {
