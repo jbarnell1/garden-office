@@ -181,7 +181,7 @@ export function profileFacts({ p, local, seat, zone, disconnected }) {
       : Object.hasOwn(activity, p.type)
         ? p.type === 'waiting' && currentSignal(p)?.request
           ? eventLabel(currentSignal(p))
-          : activity[p.type]
+          : (p.type === 'idle' && p.dependency) || activity[p.type]
         : 'Status unknown'
   const timeline = story
     ? [story[3], story[4]].map((title) => ({ title }))

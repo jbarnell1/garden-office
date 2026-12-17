@@ -205,7 +205,7 @@ async function exercise(browser, touch) {
     // One owner uses the normal conversation path. Back preserves the brief
     // and connecting prepares an editable draft without dispatching a turn.
     await find('.tp-goal [name=goal]').fill(typo)
-    await click('.tp-goal summary')
+    await click('.tp-goal details:has([name=context]) summary')
     await find('.tp-goal [name=context]').fill(hint)
     await click('.tp-goal [type=submit]')
     await wait('.chat-launch')
@@ -239,7 +239,7 @@ async function exercise(browser, touch) {
     await click('[data-act=conversations]')
     await planner()
     await find('.tp-goal [name=goal]').fill(goal)
-    await click('.tp-goal summary')
+    await click('.tp-goal details:has([name=context]) summary')
     await find('.tp-goal [name=context]').fill(context)
     await find('.tp-goal [name=size]').selectOption('3')
     await click('.tp-goal [type=submit]')
@@ -362,6 +362,42 @@ async function exercise(browser, touch) {
     await click('.tp-usage summary')
     assert.match(await find('[data-counts]').innerText(), /3 of 8 turns left/)
     await stage('returned')
+    // Visit HQ during the illustrated return. Feedback requires an actual
+    // result and a human choice. No feedback action should send a turn.
+    await page.keyboard.press('Escape')
+    await find('#team-planner').waitFor({ state: 'hidden' })
+    await page.keyboard.press('q')
+    await click('#headquarters [data-hq-people]')
+    await wait('[data-practice-member="0"]')
+    assert.equal(await find('[data-practice-member]').count(), 3)
+    await stage('practice')
+    await click('[data-practice-member="1"]')
+    await click('[name=rating][value=useful]')
+    assert.equal(await find('[name=rememberName]').isChecked(), false)
+    await click('[name=rememberName]')
+    await stage('feedback')
+    await click('[data-practice-save]')
+    await wait('[data-practice-member="1"]:has-text("Useful")')
+    await click('[data-practice-tab="people"]')
+    const specialist = find('[data-practice-person="0"]')
+    assert.ok((await specialist.innerText()).includes(names[1]))
+    await click(specialist)
+    await click('[data-preference=retired]')
+    await wait('[data-practice-person="0"]:has-text("Retired")')
+    await click(specialist)
+    await click('[data-preference=normal]')
+    await wait('[data-practice-person="0"]:has-text("Available")')
+    await click('[data-practice-week]')
+    await wait('#people-practice p:has-text("Too few")')
+    await stage('retrospective')
+    await click('[data-practice-back]')
+    await click('[data-practice-back]')
+    await click('#headquarters [data-visit]:text-is("See the team")')
+    await wait('.tp-live')
+    assert.deepEqual(
+      hosts.map((h) => h.messages.length),
+      [3, 1, 1],
+    )
     await click(find('.tp-members button').nth(1))
     await wait('#conversation .cv-who strong')
     assert.equal(await find('#conversation .cv-who strong').innerText(), names[1])
@@ -401,7 +437,7 @@ async function exercise(browser, touch) {
     assert.deepEqual(errors, [])
     console.log(
       label +
-        ' passed. Unsent solo draft, trust gate, three desks, both providers, pause, return, review, desk visit, stop and dismiss.',
+        ' passed. Unsent solo draft, trust gate, three desks, both providers, pause, return, review, private feedback, desk visit, stop and dismiss.',
     )
   } catch (error) {
     await shot('error')

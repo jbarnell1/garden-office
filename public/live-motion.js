@@ -15,21 +15,39 @@ export function seated(position, state, now, i, speaking, quiet) {
   // the keys while the right knuckles come up to support the chin.
   const phase = (now + i * 6.7) % 26.7
   const breakTime = !quiet && focus && !speaking
-  const ponder = breakTime && phase < 8.9 ? pulse(phase, 5.05, 5.96, 7.16, 8.03) : 0
+  const pending = state === 'dependency' && !speaking
+  const resting = state === 'idle' && !speaking
+  // A teammate's return is pending. Rest a hand at the chin, then turn
+  // slightly in the chair. The raised hand is reserved for the user.
+  const ponder = pending
+    ? quiet
+      ? 1
+      : pulse(phase, 0.6, 1.6, 6.8, 7.7)
+    : breakTime && phase < 8.9
+      ? pulse(phase, 5.05, 5.96, 7.16, 8.03)
+      : 0
+  const glance = pending
+    ? quiet
+      ? 0.2
+      : 0.14 + 0.27 * pulse(phase, 10, 11.1, 13.8, 15)
+    : resting && !quiet
+      ? 0.3 * pulse(beat, 22, 23.1, 25.2, 26.6)
+      : 0
+  const turn = glance * (i % 2 ? -1 : 1)
   const check = breakTime && phase >= 8.9 ? pulse(phase % 8.9, 5.2, 5.8, 6.6, 7.1) : 0
   const waiting = state === 'waiting'
   return {
     position,
     chair: position,
-    yaw: 0,
-    swivel: 0,
+    yaw: turn * 0.48,
+    swivel: turn * 0.48,
     meetingSlide: 0,
     sit: 1,
     wave: waiting ? 1 : 0,
     attention: waiting ? 1 : 0,
     talk: speaking ? 1 : 0,
-    stretch: !quiet && state === 'idle' && !speaking ? pulse(beat, 5, 6.2, 7.4, 8.65) : 0,
-    look: waiting ? 0.31 : reading && !quiet ? Math.sin(1.8 * now + i) * 0.12 : check * -0.09,
+    stretch: !quiet && resting ? pulse(beat, 5, 6.2, 7.4, 8.65) : 0,
+    look: waiting ? 0.31 : reading && !quiet ? Math.sin(1.8 * now + i) * 0.12 : turn - check * 0.09,
     type: focus && !speaking ? 1 - check - ponder : 0,
     ponder,
     listen: reading ? 0.37 : check * 0.3,
@@ -102,7 +120,7 @@ function acknowledge(pose, id, event, people, seats, i, wall) {
 const gestures = ['type', 'look', 'listen', 'wave', 'stretch', 'ponder', 'offer', 'nod']
 function transition(last, person, pose, entering, now) {
   const id = person?.id
-  const state = person?.type
+  const state = person?.type === 'idle' && person.dependency ? 'dependency' : person?.type
   const same = last && last.id === id
   let blend = same ? last.blend : undefined
   if ((same && (state !== last.state || (last.entering && !entering))) || (pose.departing && last?.id)) {

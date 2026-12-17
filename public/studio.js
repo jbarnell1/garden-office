@@ -19,7 +19,8 @@ import { floorCards } from './miniature.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { planningBoard } from './planning-board.js'
 import { deskControls } from './drive.js'
-import { deskChat } from './desk-chat.js'
+import { conversationRequest, deskChat } from './desk-chat.js'
+import { headquartersDesk } from './headquarters.js'
 import { claudeWatch, withClaude } from './claude.js'
 import { quietRequest, updateQuietBar } from './quiet.js'
 import {
@@ -838,7 +839,12 @@ function changeStory(id, run = options.motion, first = 0, second = 1, docked = f
 }
 // Keep the last roster through a lost connection, but drop live poses and cues.
 function observedType(p) {
-  return local && disconnected && p ? 'stale' : p?.type
+  if (local && disconnected && p) return 'stale'
+  return p?.type === 'idle' && p.dependency ? 'dependency' : p?.type
+}
+function observedActivity(p) {
+  const state = observedType(p)
+  return state === 'dependency' ? p.dependency : activity[state]
 }
 const isFeed = () => !!playback.current || (local && !liveReplay)
 function updatePanel() {
@@ -896,7 +902,7 @@ function updatePanel() {
       if (!p) return ''
       const desc = p.resident
         ? 'Release watch · ' + p.resident.state
-        : [hosts[p.host], p.model, activity[observedType(p)]].filter(Boolean).join(' · ')
+        : [hosts[p.host], p.model, observedActivity(p)].filter(Boolean).join(' · ')
       return `<button title="${esc('Desk ' + (floor().base + i + 1) + ' · ' + (zoneNames[floor().plan.zones[i]] ?? 'Visitor') + ' · ' + desc)}" class="person ${observedType(p) === 'waiting' ? 'ask' : ''} ${camera.person === i ? 'on' : ''}" data-person="${i}"><img class="portrait" src="${engine.portraits[i]}" alt=""><span><b>${esc(labelAt(p))}</b><small class="${local ? 'hostInfo' : ''}" id="state${i}"></small></span><span class="pip"></span></button>`
     })
     .join('')
@@ -1290,7 +1296,7 @@ async function readActivity() {
       if (
         modal.open &&
         $(
-          '.codex-target,.codex-list,#changes,#tree-overview,#desk-assignments,#connections,#notes[data-board],#owner-reply,#drive-invite,#drive-review,#planning-board,#project-duty,#base-office,.chat-setup',
+          '.codex-target,.codex-list,#changes,#tree-overview,#desk-assignments,#connections,#notes[data-board],#owner-reply,#drive-invite,#drive-review,#planning-board,#project-duty,#base-office,#headquarters,#people-practice,.chat-setup',
         )
       )
         modal.close()
@@ -1442,7 +1448,7 @@ async function readActivity() {
       disconnected = true
       chatVisit = undefined
       chats.hide()
-      if (modal.open && $('.chat-setup,#resident-desk')) modal.close()
+      if (modal.open && $('.chat-setup,#resident-desk,#headquarters,#people-practice,#project-duty,#base-office')) modal.close()
       invitedVisit = undefined
       invitations.reset()
       if (modal.open && $('.codex-target,.codex-list,#changes,#tree-overview,#desk-assignments'))
@@ -1623,7 +1629,7 @@ function draw(dt, dirty, reserve) {
         : local
           ? [hosts[pair[i].host], pair[i].model].filter(Boolean).join(' · ') +
             ' · ' +
-            activity[observedType(pair[i])]
+            observedActivity(pair[i])
           : actor.walk > 0.06
             ? 'Walking'
             : actor.reading > 0.1
@@ -2443,6 +2449,7 @@ function commandAvailable(action) {
       return options.motion && (!standup.inside || standup.index + 1 < standup.rows.length)
     return captionTarget(standup, action) !== undefined
   }
+  if (action === 'hq') return !overview && !quiet && !disconnected
   if (liveReplay || flight) return false
   if (action === 'board') return !overview && !quiet && !disconnected
   if (action === 'windowSeat') return !overview && !selectedId
@@ -2481,6 +2488,15 @@ function runCommand(action, preview = false) {
   if (action === 'pauseTour') return handleAction(action)
   if (action === 'nextDesk' || action === 'prevDesk') return visitRequest(cycleTarget(action))
   if (action === 'gather') quietView(false, false)
+  if (action === 'hq') {
+    if (liveReplay) resume()
+    return headquartersDesk({
+      sheet, modal, chats, example: !driveAvailable(), available: driveAvailable,
+      project: project.name, git: !!project.git, portraits: engine.castPortraits,
+      picture: engine.headquarters, request: conversationRequest,
+      board: () => runCommand('board'),
+    })
+  }
   if (action === 'attention') return visitRequest(waitingDesk(story.needs, selectedId))
   if (action === 'board')
     return planningBoard({
@@ -2837,6 +2853,7 @@ async function start() {
   if (project.hosted && location.hash === '#iris')
     irisSample = (await import('./release-example.js')).exampleWatch()
   const crewVisit = project.hosted && location.hash === '#crew'
+  const hqVisit = project.hosted && location.hash === '#hq'
   const portraitVisit = project.hosted && location.hash === '#portrait'
   const catVisit = project.hosted && location.hash === '#marmalade'
   const recordVisit = project.hosted && recordLink(location.hash)
@@ -2854,7 +2871,7 @@ async function start() {
         chapterFor(location.hash) ||
         readPostcard(location.hash) ||
         recordLink(location.hash) ||
-        ['#crew', '#campus', '#iris', '#portrait', '#marmalade', '#conversation'].includes(location.hash)
+        ['#hq', '#crew', '#campus', '#iris', '#portrait', '#marmalade', '#conversation'].includes(location.hash)
       )
         location.reload()
     })
@@ -2865,7 +2882,7 @@ async function start() {
     postcardView = true
     Object.assign(options, { decor: {} }, card.light, { example: card.plan, setting: 'hillside' })
   }
-  if (crewVisit || irisSample || portraitVisit || catVisit || (project.hosted && request.demoConversation)) {
+  if (hqVisit || crewVisit || irisSample || portraitVisit || catVisit || (project.hosted && request.demoConversation)) {
     postcardView = true
     Object.assign(options, { example: {}, region: 'cascadia', setting: 'hillside' })
   }
@@ -2933,6 +2950,7 @@ async function start() {
   $('#loading').hidden = true
   if (project.hosted && location.hash === '#campus') campus.open()
   if (crewVisit) runCommand('board', true)
+  if (hqVisit) runCommand('hq')
   if (recordVisit) sound.open(recordVisit)
   if (catVisit) changeStory('marmalade')
   if (project.hosted && request.demoConversation) showSample(request.demoConversation)

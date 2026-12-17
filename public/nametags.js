@@ -130,7 +130,10 @@ export function nameTags(root, redraw) {
       const button = root.children[i]
       if (!p || !button || button.hidden) continue
       const ask = !disconnected && p.type === 'waiting'
-      const note = ask || disconnected || standup ? '' : receipt(p.id, connections, now)
+      const note =
+        ask || disconnected || standup
+          ? ''
+          : (p.type === 'idle' && p.dependency) || receipt(p.id, connections, now)
       const title = (!disconnected && p.claudeName) || name(p)
       const speaking = standup?.speaker === i
       if (

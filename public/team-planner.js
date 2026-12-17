@@ -1,10 +1,18 @@
 import { chooseSeat, nextName, providerChoices, providerName } from './desk-choice.js'
 import { conversationLimits, validProvider } from './contracts-conversation.js'
-import { briefProblem, minimumTurns, teamLimits, teamProblem, validTeamSize } from './contracts-team.js'
+import {
+  briefProblem,
+  dependencyLabel,
+  minimumTurns,
+  teamLimits,
+  teamProblem,
+  validTeamSize,
+} from './contracts-team.js'
 import { esc, icon } from './studio-ui.js'
 import { folderChoices, folderPanel } from './team-folders.js'
 
 import { workShape, suggestedTurns } from './work-shape.js'
+import { practiceRole } from './contracts-practice.js'
 
 const rank = (i, n) => (!i ? 'Lead' : i === n - 1 ? 'Independent reviewer' : 'Specialist')
 const assignment = (role, index, count) => {
@@ -20,7 +28,7 @@ function projectFolders(ctx) {
     : [{ id: null, label: ctx.folder }]
 }
 
-export function suggestTeam({ goal, size }, project, ctx, catalog) {
+export function suggestTeam({ goal, size }, project, ctx, catalog, profiles = []) {
   const provider =
     catalog.installed.find((id) => validProvider(id) && id !== 'copilot') ??
     catalog.installed.find(validProvider)
@@ -50,10 +58,16 @@ export function suggestTeam({ goal, size }, project, ctx, catalog) {
   const lead = leadSkill ? 'Lead · ' + leadSkill : 'Lead'
   const names = new Map(ctx.occupied)
   live.forEach((r) => names.set(r.id, r))
+  const assigned = new Set([...names.values()].map((row) => row.name?.toLowerCase()))
+  // Hold named specialists out of the generic rotation. A preference only
+  // fills a matching job, never a new seat or a provider that isn't installed.
+  for (const p of profiles) {
+    if (p.name && p.preference !== 'normal') names.set('reserved-' + p.id, { name: p.name })
+  }
+  let preferred = 0
   const members = []
   for (let i = 0; i < count; i++) {
     const seat = seats[i]
-    const name = nextName(names, seat)
     const role =
       i === 0
         ? count === 1
@@ -62,7 +76,19 @@ export function suggestTeam({ goal, size }, project, ctx, catalog) {
         : i === count - 1
           ? 'Independent reviewer · Check the result against the goal and report gaps'
           : titles[i - 1] || 'Contributor ' + i
-    const member = { seat, name, role, provider, tree: null }
+    const family = practiceRole({ role }, i, count)
+    const pick = profiles.find(
+      (p) =>
+        p.preference === 'preferred' &&
+        p.name &&
+        p.role === family &&
+        !assigned.has(p.name.toLowerCase()) &&
+        catalog.installed.includes(p.provider),
+    )
+    const name = pick?.name ?? nextName(names, seat)
+    assigned.add(name.toLowerCase())
+    if (pick) preferred++
+    const member = { seat, name, role, provider: pick?.provider ?? provider, tree: null }
     names.set(seat, member)
     members.push(member)
   }
@@ -73,7 +99,13 @@ export function suggestTeam({ goal, size }, project, ctx, catalog) {
       : automatic > count
         ? 'Fewer desks are free. The lead covers remaining tasks.'
         : reason
-  return { members, explanation, minutes: 30, turns }
+  return {
+    members,
+    explanation:
+      explanation + (preferred ? ' Preferred specialists matched by role. Check their providers.' : ''),
+    minutes: 30,
+    turns,
+  }
 }
 
 const briefMessages = {
@@ -174,6 +206,10 @@ const briefForm = (source) => `<form autocomplete="off" class="tp-goal">
       ${Array.from({ length: teamLimits.members }, (_, i) => `<option value="${i + 1}">${i ? i + 1 + ' people' : '1 person'}</option>`).join('')}
     </select></label>
     <small>Start with one owner. Ask for independent review or name distinct tasks to do in parallel. Nothing starts until you approve.</small>
+    <details><summary>Compare staffing · optional</summary>
+      <label class="chat-save"><input name="baseline" type="checkbox">Run one lead as a comparison</label>
+      <small>Overrides the suggested size for this trial. Uses a timed assignment with no helpers. For ordinary work leave this off. No repeat runs are scheduled.</small>
+    </details>
     <small role="status"></small>
     <button class="primary" type="submit">Suggest team ${icon('arrow-right')}</button>
   </form>`
@@ -218,7 +254,7 @@ function rosterForm(draft, ctx, catalog) {
   </form>`
 }
 
-function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo }, suggestion) {
+function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profiles }, suggestion) {
   root.innerHTML = briefForm(suggestion?.source)
   const brief = root.querySelector('form')
   if (suggestion) {
@@ -244,10 +280,11 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo }, sugg
     if (!active() || brief.hidden || brief.getAttribute('aria-busy') === 'true') return
     const note = brief.querySelector('[role=status]')
     const { goal, context, size } = brief.elements
+    const baseline = brief.elements.baseline.checked
     const request = {
       goal: goal.value.trim(),
       context: context.value.trim(),
-      size: size.value === 'auto' ? 'auto' : Number(size.value),
+      size: baseline ? 1 : size.value === 'auto' ? 'auto' : Number(size.value),
     }
     const issue = briefProblem(request.goal, request.context)
     if (issue) {
@@ -258,12 +295,21 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo }, sugg
     lock(brief, true)
     note.textContent = 'Checking available desks and project activity…'
     try {
-      if (request.size === 1 || (request.size === 'auto' && workShape(request.goal).count === 1)) {
+      if (
+        !baseline &&
+        (request.size === 1 || (request.size === 'auto' && workShape(request.goal).count === 1))
+      ) {
         return solo(request)
       }
-      const [hosts, project] = await Promise.all([catalog(), plan(request.size).catch(() => null)])
+      const [hosts, project, people] = await Promise.all([
+        catalog(),
+        plan(request.size).catch(() => null),
+        profiles?.().catch(() => []),
+      ])
       if (!active()) return
-      const draft = suggestTeam(request, project, ctx(), hosts)
+      const draft = suggestTeam(request, project, ctx(), hosts, people)
+      if (baseline)
+        draft.explanation = 'One lead for comparison. Rate the outcome in HQ before dismissing the team.'
       current?.remove()
       root.insertAdjacentHTML('beforeend', rosterForm(draft, ctx(), hosts))
       const form = (current = root.lastElementChild)
@@ -687,7 +733,7 @@ function teamStatus({ root, modal, team, active, call, visit, context }) {
           folder + ' · ' + assignment(worker.role, i, team.members.length),
         )
       }
-      setText(button.children[2], label)
+      setText(button.children[2], dependencyLabel(worker) ?? label)
       button.dataset.member = label
     })
     availability(false)
@@ -725,7 +771,7 @@ function teamStatus({ root, modal, team, active, call, visit, context }) {
   get('[data-state]').focus({ preventScroll: true })
 }
 
-export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit, conversation }) {
+export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit, conversation, profiles }) {
   async function show(suggestion) {
     if (!context().available) return false
     sheet(
@@ -764,7 +810,7 @@ export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit,
           draft: [request.goal, request.context].filter(Boolean).join('\n\n'),
           backToDraft: () => show({ ...request, source: suggestion?.source }),
         })
-      teamDraft({ root, ctx: context, active, call, catalog, plan, watch, solo }, suggestion)
+      teamDraft({ root, ctx: context, active, call, catalog, plan, watch, solo, profiles }, suggestion)
       modal.scrollTop = 0
       return true
     } catch (error) {
@@ -775,13 +821,22 @@ export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit,
   // The regular opener is also a click handler. Only this explicit path
   // accepts text, and it cannot replace an existing planner or another editor.
   const open = () => show()
+  // A coworker's suggestion is reference material. A person must supply
+  // the goal explicitly before automatic sizing or any approval can occur.
+  open.fromReply = (text) => {
+    if (!modal.open || !modal.querySelector('#chat-forward') || !text || briefProblem('Plan', text))
+      return false
+    return show({ goal: '', context: text, source: 'a conversation' })
+  }
   open.draft = async (input) => {
     const { goal, context = '' } = input ?? {}
-    const source = modal.querySelector('#project-duty')
-      ? 'Rowan'
-      : modal.querySelector('#base-office')
-        ? 'the planning board'
-        : 'Iris'
+    const source = modal.querySelector('#headquarters')
+      ? 'Maya'
+      : modal.querySelector('#project-duty')
+        ? 'Rowan'
+        : modal.querySelector('#base-office')
+          ? 'the planning board'
+          : 'Iris'
     if (
       briefProblem(goal, context) ||
       (modal.open &&

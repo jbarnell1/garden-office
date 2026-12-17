@@ -194,6 +194,21 @@ test('a child that finishes between polls receives a nod, never stolen by a new 
   assert.equal(frame(2.32, [child], [receipt])[0].nod, undefined)
   assert.equal(frame(12, people, [receipt])[0].nod, undefined)
 })
+test('a pending return rests without typing or asking the user and has a stable reduced-motion pose', () => {
+  const pose = (state, t, quiet = false) => seated([0, 0], state, t, 0, false, quiet)
+  for (let time = 0; time < 40; time += 0.25) {
+    const pending = pose('dependency', time)
+    assert.equal(pending.attention + pending.wave + pending.type + pending.stretch, 0)
+    assert.deepEqual(pose('dependency', time, true), pose('dependency', 0, true))
+  }
+  assert.equal(pose('dependency', 4).ponder, 1)
+  assert.notEqual(pose('dependency', 12).swivel, pose('dependency', 4).swivel)
+  assert.notEqual(pose('idle', 24).look, pose('idle', 0).look)
+  assert.equal(pose('idle', 24, true).look, 0)
+  assert.equal(pose('waiting', 0).attention, 1)
+  assert.equal(pose('working', 0).type, 1)
+})
+
 test('waiting signals immediately while the worker finishes arriving and raises a hand', () => {
   const { frame, motion } = harness()
   frame(0, [undefined])

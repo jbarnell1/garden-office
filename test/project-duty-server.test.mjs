@@ -139,6 +139,30 @@ test('a scheduled finding requires approval before a lead can obtain independent
   }
   assert.ok(final.finished)
   assert.deepEqual(final.evidence, result.evidence)
+  assert.ok(!Object.hasOwn(final, 'returned'))
+  await post('practice', status, 403, 'team')
+  const people = await post('practice', status)
+  assert.deepEqual(
+    people.eligible.map((e) => e.name),
+    ['Maya', 'Fern'],
+  )
+  const ballot = {
+    action: 'rate',
+    version: people.version,
+    team: result.id,
+    member: 1,
+    rating: 'useful',
+    rememberName: false,
+  }
+  const recorded = await post('practice', ballot)
+  assert.equal(recorded.week.useful, 1)
+  assert.equal(recorded.profiles[0].name, undefined)
+  assert.equal(recorded.profiles[0].role, 'Independent reviewer')
+  assert.equal((await post('practice', ballot)).status, 'changed')
+  await team({ action: 'dismiss', id: result.id })
+  const stale = { ...ballot, member: 0, version: recorded.version }
+  assert.equal((await post('practice', stale)).status, 'changed')
+  assert.deepEqual((await post('practice', status)).eligible, [])
   assert.equal(git('status', '--porcelain'), '')
   assert.deepEqual(await request({ action: 'retire', version: current.version }), {
     status: 'ok',

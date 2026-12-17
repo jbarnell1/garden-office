@@ -76,6 +76,8 @@ The controlled walkthrough covers duplicate and new releases, missed or failed r
 
 **Milestone 9 has a working first duty.** [Rowan](docs/RESIDENTS.md) checks committed changes in one active local project. The [planning board](https://jbarnell1.github.io/garden-office/#crew) separates available desks from active work. Desktop campus prioritizes one pending decision across offices on request. A scheduled check led to an approved assignment and independent review with simulated providers. A separate manual check led to a live Claude Code and Codex review of Garden Office’s own planner in a disposable repository. A full workday and corporate connectors remain unverified.
 
+**Milestones 9.1–9.4 have a first working path.** [Headquarters](docs/HEADQUARTERS.md) shows confirmed dependencies, one project update, intake drafts, explicit feedback and reversible preferences. Repeated comparable ratings can support a limited retrospective. The [fictional morning](https://jbarnell1.github.io/garden-office/#hq) rehearses the connected day. Enterprise authentication, background collection, automatic controlled experiments, autonomous cross-project staffing and a navigable HQ interior remain open.
+
 ## What belongs where
 
 | Surface | Everyday action | Details on demand |
@@ -257,15 +259,35 @@ Give residents durable, optional duties such as research, dependency maintenance
 
 **Pass when** a scheduled finding leads to one scoped, approved assignment and independent review. Revocation stops future work.
 
+### 9.1. The living office
+
+Represent a confirmed dependency separately from provider activity, a question for the user and simple availability. Use real routing state with clear start and end. Avoid invented typing and decorative model calls. Preserve motion preferences and show the same meaning without animation.
+
+### 9.2. Chief of staff
+
+Let Maya surface one decision at a time, explain its source and offer a draft in the current project. Use the same office identity across visits while keeping each conversation scoped to its folder and provider. Rehearse a fictional ticket, a nightly regression, an announcement and a teammate’s lead before connecting any work accounts. Keep the decision to share with the user.
+
+### 9.3. People and practice
+
+Record useful contributions, rework and duplication only with attributable evidence or explicit user feedback. Let users prefer a specialist, keep them on call, retire them from suggestions and bring them back. Never infer quality from volume, inactivity or a reply alone. Keep history private and recommendations reversible.
+
+### 9.4. Organizational learning
+
+Compare staffing choices on equivalent tasks against a single-owner baseline. Surface one finding at a time and make uncertainty explicit. Never silently rerun production tasks or grant a specialist additional permissions.
+
 ### 10. The connected office
 
 Prepare adapters for Entra ID, Teams, Slack, GitHub Enterprise, Argo, internal CLI tools and Firebolt-hosted workers. Keep sign-in and execution permissions with approved services. Share an opt-in, redacted view of project progress. Validate corporate policy and connectivity in the target environment before enabling any connector.
 
 **Pass when** a verified message reaches the intended project once, the authorized worker returns evidence and revocation blocks further access.
 
+### 10.1. The working day
+
+Connect approved Jira work to announcements, test results and project decisions. Offer a dependency-aware plan, confirm boundaries between offices and reuse completed investigations. Leave unapproved projects out.
+
 ### 11. The office as an interface
 
-Use the planning board for assignments, desk notebooks for continuity, shelves for project knowledge, mail for requests and meeting rooms for collaboration. Provide keyboard alternatives and quiet, expressive motion. Protect the radio, cat and ambient life from becoming compulsory controls.
+Give HQ a reception desk, planning room, library, observatory, personnel office and rooftop garden. Use the planning board for assignments, desk notebooks for continuity, shelves for project knowledge, mail for requests and meeting rooms for collaboration. Provide keyboard alternatives and quiet, expressive motion. Protect the radio, cat and ambient life from becoming compulsory controls.
 
 **Pass when** these objects open the same verified workflows as their accessible alternatives without increasing the always-visible interface.
 

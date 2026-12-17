@@ -22,6 +22,7 @@ import { readClaude } from './lib/claude.mjs'
 import { createDrive } from './lib/drive.mjs'
 import { teams } from './lib/team.mjs'
 import { releaseWatch } from './lib/release-watch.mjs'
+import { practice } from './lib/practice.mjs'
 import { projectDuty } from './lib/project-duty.mjs'
 import { projectVisit } from './lib/project-visit.mjs'
 import { conversations } from './lib/conversations.mjs'
@@ -128,6 +129,7 @@ export async function startServer({
   }
   const visit = native && chats ? await projectVisit(root, { chats, reader, drive }) : undefined
   const shutdown = new AbortController()
+  const personnel = chats && practice(root,local.id)
   const duty = local.git && chats ? projectDuty(root, local.id) : undefined
   // A read of the active office drives the clock. No resident timers run
   // after the window closes. Never stall the activity feed on a Git read.
@@ -191,6 +193,14 @@ export async function startServer({
         } finally {
           advancing = false
         }
+      }
+      if (file === 'api/practice') {
+        if (!personnel || !allows('practice') || query !== undefined) return send(403, 'Denied')
+        const body = await jsonBody(req, 1024)
+        if (res.destroyed) return
+        const signal = epoch ?? shutdown.signal
+        const current = await team.request({action:'status'},signal)
+        return json(await personnel.request(body,{team:current.team,signal}))
       }
       if (file === 'api/project-duty') {
         if (!duty || !allows('project-duty') || query !== undefined) return send(403, 'Denied')

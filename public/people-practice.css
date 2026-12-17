@@ -1,0 +1,144 @@
+#people-practice .pp-body,
+#people-practice .pp-list,
+#people-practice fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+#people-practice .pp-body:focus {
+  outline: 0;
+}
+#people-practice :is(.pp-body, [role='status']):empty {
+  display: none;
+}
+#people-practice .pp-card,
+#people-practice .pp-list button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 10px 8px;
+  min-width: 0;
+}
+#people-practice .pp-card {
+  padding: 16px;
+  background: linear-gradient(125deg, #f8ead4, #f4f1e2 45%, #e4f2e9);
+  border-radius: 20px;
+}
+#people-practice button.pp-card:hover {
+  box-shadow: inset 0 0 0 2px #8ebd98;
+}
+#people-practice .pp-card b {
+  display: block;
+  margin-bottom: 5px;
+  font:
+    500 21px Fraunces,
+    serif;
+}
+#people-practice .pp-face {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--green);
+  background: #f1f2e5;
+}
+#people-practice .pp-card .pp-face {
+  width: 56px;
+  height: 56px;
+  background: var(--white);
+  box-shadow: var(--shade);
+}
+#people-practice .pp-face img {
+  width: 100%;
+  border-radius: 50%;
+}
+#people-practice :is(.pp-state, .pp-card > svg:last-child) {
+  margin-left: auto;
+}
+#people-practice .pp-state {
+  flex-shrink: 0;
+  overflow-wrap: normal;
+  color: var(--green);
+  font-size: 12px;
+  text-align: right;
+  max-width: 30%;
+}
+#people-practice .pp-list {
+  gap: 0;
+}
+#people-practice .pp-list small {
+  font-size: 12px;
+  text-wrap: balance;
+}
+#people-practice .pp-tabs,
+#people-practice .pp-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  gap: 4px;
+  background: #f2f3ea;
+  border-radius: 15px;
+}
+#people-practice .pp-tabs button {
+  font-size: 13px;
+}
+#people-practice [aria-pressed='true'] {
+  color: var(--green);
+  background: var(--white);
+  box-shadow: 0 1px 4px #26322813;
+}
+#people-practice .pp-options [aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+#people-practice fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  gap: 6px;
+}
+#people-practice legend {
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+#contents #people-practice label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  padding: 10px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+#people-practice fieldset label {
+  background: #f4f5ed;
+}
+#people-practice fieldset label:has(:checked) {
+  background: var(--soft);
+}
+#people-practice input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--green);
+}
+#contents #people-practice input {
+  width: 18px;
+  height: 18px;
+}
+#people-practice details {
+  margin: 0;
+}
+#people-practice summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--green);
+}
+#people-practice details small {
+  margin-top: 8px;
+}

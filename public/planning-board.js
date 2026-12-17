@@ -33,6 +33,7 @@ export function planningBoard(options, preview = false) {
     `<section id="planning-board" class="drive-sheet">
   ${available && team ? '<button class="primary" data-team>Team planner</button>' : ''}
   <button class="secondary" data-base>Who should take this?</button>
+  <button class="secondary" data-command="hq">Headquarters · Maya</button>
   ${available && git ? '<button class="secondary" data-duty>Project review · Rowan</button>' : ''}
   ${git ? `<b>${hosted ? 'Example · ' : ''}Remote movement</b><div data-tracking role="status">Checking local tracking refs…</div><small>Counts reflect local Git data. A fetch timestamp applies to the checkout, not necessarily this branch.</small>` : ''}
   ${

@@ -55,6 +55,7 @@ export const activity = {
   working: 'Working',
   waiting: 'Needs you',
   idle: 'At rest',
+  dependency: 'Waiting for a teammate',
   end: 'Finished',
   error: 'Tool issue',
   stale: 'Last seen',

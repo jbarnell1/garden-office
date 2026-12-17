@@ -14,7 +14,7 @@ const radius = (angle, seed) =>
 
 // A stepped section from the sea floor to a pale beach and a garden terrace.
 // Vary the shoreline without changing the radius available to each house.
-function headland(parent, region, seed, snow) {
+export function headland(parent, region, seed, snow) {
   const lawn = snow ? 0xf4f6f9 : region === 'socal' ? 0xbaca81 : region === 'atlantic' ? 0x97bd9a : 0x91b883
   const slope = region === 'atlantic' ? 0x75979a : 0x759269
   const rings = [
@@ -57,7 +57,7 @@ function headland(parent, region, seed, snow) {
   parent.add(land)
 }
 
-function garden(kit, region, seed, snow) {
+export function garden(kit, region, seed, snow) {
   const { part, box } = kit
   const bush = region === 'socal' ? 0x89a05c : 0x528369
   const flowers = region === 'atlantic' ? 0x9dafe1 : region === 'socal' ? 0xff8f79 : 0xffc483
@@ -223,7 +223,7 @@ function pier(kit, a, b) {
 
 // Shallow inlet. World-space ripples and the shore bands follow the islands
 // when the viewport changes. The distant water fades into the morning mist.
-function inlet() {
+export function inlet() {
   const material = new T.ShaderMaterial({
     uniforms: {
       clock: { value: 0 },

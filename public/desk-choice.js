@@ -152,6 +152,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     formData,
     draft,
     suggestedTopic,
+    suggestedName,
     backToDraft,
   } = {}) => {
     if (!context().available) return
@@ -200,7 +201,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         holder.textContent = providerName(provider) + ' is unavailable. Check the installation and try again.'
         return
       }
-      const initialName = formData?.name ?? card?.name ?? nextName(ctx.occupied, seat)
+      const initialName = formData?.name ?? card?.name ?? suggestedName ?? nextName(ctx.occupied, seat)
       const newFloor = seat > ctx.capacity * ctx.levels
       holder.removeAttribute('role')
       holder.innerHTML =

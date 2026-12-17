@@ -17,6 +17,8 @@
 
 <sub>The 3D office runs in your browser. All screenshots and the live demo use the fictional Canopy team.</sub>
 
+[Spend a morning at Headquarters](https://jbarnell1.github.io/garden-office/#hq). Ask Maya about an overnight regression, follow the evidence and decide who should investigate. Press **Q** in a local office for a project briefing and [specialist feedback](docs/HEADQUARTERS.md).
+
 </div>
 
 ## What it is

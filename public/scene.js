@@ -1054,6 +1054,7 @@ export function createStudio(canvas) {
       arrival = true
     },
     createCampus: (offices) => createCampus(renderer, resize, offices),
+    headquarters: async () => (await import('./headquarters-scene.js')).hqPrint(renderer),
     renderBuilding(options) {
       if (!resize()) return
       setTime(options.minutes, options.air)

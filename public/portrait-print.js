@@ -133,6 +133,15 @@ export async function imageOnly(blob) {
   throw new Error('Incomplete portrait')
 }
 
+export function printPixels(canvas, pixels, size) {
+  const ctx = canvas.getContext('2d')
+  const frame = ctx.createImageData(size, size)
+  const stride = size * 4
+  for (let y = 0; y < size; y++)
+    frame.data.set(pixels.subarray(y * stride, (y + 1) * stride), (size - 1 - y) * stride)
+  ctx.putImageData(frame, 0, 0)
+}
+
 export async function portraitPng(renderer, look, options) {
   const request = printOptions(look, options)
   const { region, size } = request
@@ -159,12 +168,7 @@ export async function portraitPng(renderer, look, options) {
     } finally {
       set.dispose()
     }
-    const ctx = canvas.getContext('2d')
-    const frame = ctx.createImageData(size, size)
-    const stride = size * 4
-    for (let y = 0; y < size; y++)
-      frame.data.set(pixels.subarray(y * stride, (y + 1) * stride), (size - 1 - y) * stride)
-    ctx.putImageData(frame, 0, 0)
+    printPixels(canvas, pixels, size)
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
     if (!blob) throw new Error('Could not encode portrait')
     return imageOnly(blob)

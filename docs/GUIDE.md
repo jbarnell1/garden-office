@@ -394,6 +394,10 @@ Observation is the default. [New conversation](CONVERSATIONS.md) lets you respon
 
 Use **Conversations → Team planner** or press **P** in a trusted local project. Describe the goal, review the suggested people and choose each one's provider and worktree. **Separate editing desks** uses available clean worktrees at the current commit. Override any choice before starting. One person opens an ordinary conversation with an unsent draft. For a team, **Advanced** adjusts automatic delegation. You can talk directly to open desks even after the automatic work ends. Automatic handoffs can share work between providers. After the lead replies, check how many specialists replied and when the review was requested. Visit the reviewer’s desk for the actual findings. After requesting a local commit, reopen **Review tracked changes** at the same desk to check the saved revision against the request. [Read the limits and controls](TEAMS.md).
 
+## Headquarters
+
+Press **Q** or **P → Headquarters · Maya**. [Meet Maya](HEADQUARTERS.md) to discuss a task, review one decision or give feedback on a returned contribution. [Rehearse a fictional morning](https://jbarnell1.github.io/garden-office/#hq) without a provider account.
+
 ## Who should take this?
 
 Press **P → Who should take this?** to try a goal, compare three examples, or expand **Behind this office** for local evidence. [Try the examples online](https://jbarnell1.github.io/garden-office/#crew). A desk is available space. A suggested person starts no process.

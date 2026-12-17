@@ -10,6 +10,7 @@ import { digest } from '../observer/events.mjs'
 import { conversations } from '../lib/conversations.mjs'
 import { bookingOutcome } from '../scripts/quality/outcome.mjs'
 import { teams } from '../lib/team.mjs'
+import { dependencyLabel } from '../public/contracts-team.js'
 
 const roster = [
   ['Maya', 'Lead'],
@@ -194,6 +195,54 @@ async function fixture(t, { size = 6, turns = 12, providers = [] } = {}) {
     },
   }
 }
+
+test('team dependencies follow confirmed routing, settle independently and clear on interruption', async (t) => {
+  const f = await fixture(t, { size: 4 })
+  await f.launch()
+  const lead = await f.task(0)
+  assert.equal((await f.desk(0)).waitingFor, undefined)
+  lead.reply('Two checks.', [
+    { to: 2, text: 'Rules' },
+    { to: 1, text: 'Implementation' },
+  ])
+  const [theo, iris] = await Promise.all([f.task(1), f.task(2)])
+  const desk = await f.desk(0)
+  assert.equal(desk.state, 'idle')
+  assert.deepEqual(desk.waitingFor, ['Theo', 'Iris'])
+  assert.equal(dependencyLabel(desk), 'Waiting for Theo + 1')
+  assert.equal(dependencyLabel({ ...desk, state: 'waiting' }), undefined)
+  assert.equal(dependencyLabel({ ...desk, state: 'working' }), undefined)
+  assert.equal(dependencyLabel({ ...desk, waitingFor: ['bad\nname'] }), undefined)
+  assert.deepEqual((await f.status()).members[0].waitingFor, desk.waitingFor)
+  assert.deepEqual((await f.status()).returned, [])
+  iris.reply('Verified the boundary.')
+  const partial = await f.status()
+  assert.deepEqual(partial.returned, [2])
+  assert.equal(JSON.parse(JSON.stringify(partial)).returned, undefined)
+  assert.deepEqual((await f.desk(0)).waitingFor, ['Theo'])
+  theo.reply('Check the edge case.', [{ to: 2, text: 'Verify a second time' }])
+  await f.task(2, 2)
+  assert.deepEqual((await f.desk(1)).waitingFor, ['Iris'])
+  const { id, turn } = await f.desk(2)
+  assert.equal((await f.chats.request({ action: 'interrupt', id, turn })).status, 'ok')
+  assert.equal((await f.status()).budget.state, 'paused')
+  for (const index of [0, 1]) assert.equal((await f.desk(index)).waitingFor, undefined)
+  assert.deepEqual((await f.status()).returned, [2])
+  await f.stopped()
+})
+
+test('an accepted return clears the dependency before the lead resumes', async (t) => {
+  const f = await fixture(t, { size: 2 })
+  await f.launch()
+  ;(await f.task(0)).reply('Review this.', [{ to: 1, text: 'Check assumptions.' }])
+  const review = await f.task(1)
+  assert.equal(dependencyLabel(await f.desk(0)), 'Waiting for Fern')
+  review.reply('Looks consistent.')
+  assert.equal((await f.desk(0)).waitingFor, undefined)
+  ;(await f.task(0, 2)).reply('Finished.')
+  assert.deepEqual((await f.status()).returned, [1, 0])
+  await f.stopped()
+})
 
 test('six desks route nested work, collect four returns, review a planted bug and keep direct replies private', async (t) => {
   const f = await fixture(t)

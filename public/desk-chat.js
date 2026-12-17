@@ -1,5 +1,6 @@
 import { sameRecovery } from './contracts-turn.js'
 import { applyPresence } from './contracts-presence.js'
+import { briefProblem, dependencyLabel, teamLimits } from './contracts-team.js'
 import { mountBranch } from './branch-request.js'
 import { mountDelivery } from './delivery.js'
 import { reviewDesk } from './change-review.js'
@@ -124,6 +125,7 @@ export function deskChat({
     plan,
     visit,
     conversation: (options) => chooser.launch(options),
+    profiles: async () => (await conversationRequest({ action: 'status' }, undefined, 'practice')).profiles,
     catalog: () => call({ action: 'catalog' }),
     async call(body) {
       if (!ctx().available) throw Error(errors.offline)
@@ -201,7 +203,7 @@ export function deskChat({
       row.model,
       office.folderLabel(row.tree),
       row.state
-        ? 'Desk ' + row.seat + ' · ' + row.state
+        ? 'Desk ' + row.seat + ' · ' + (dependencyLabel(row) ?? row.state)
         : new Date(row.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
       row.team ? 'Team assignment' : undefined,
     ]
@@ -230,7 +232,7 @@ export function deskChat({
       <small role="status"></small>
       ${targets.length ? '<button class="primary" data-forward>Send to desk</button>' : ''}
       <button class="${targets.length ? 'secondary' : 'primary'}" data-new-draft>Draft in new conversation</button>
-      ${from ? '' : '<div data-saved-draft hidden></div>'}</div>`,
+      ${from ? '<button class="secondary" data-plan-reply>Use as team context</button>' : '<div data-saved-draft hidden></div>'}</div>`,
     )
     const form = modal.querySelector('#chat-forward')
     const line = form.querySelector('textarea'),
@@ -245,6 +247,16 @@ export function deskChat({
       return false
     }
     const backToDraft = () => handoff(source, text, suggestedTopic, discussion, line.value)
+    if (from)
+      form.querySelector('[data-plan-reply]').onclick = () => {
+        const context = line.value.trim()
+        if (!context || briefProblem('Plan', context)) {
+          note.textContent =
+            'Choose a shorter excerpt without hidden characters, up to ' + teamLimits.brief + ' characters.'
+          return
+        }
+        team.fromReply(context)
+      }
     fresh.onclick = () => {
       if (valid()) chooser.launch({ draft: line.value, suggestedTopic, backToDraft })
     }
@@ -591,6 +603,7 @@ export function deskChat({
         p.invited = true
         p.invitedDesk = row.seat
         if (row.receipts?.length) p.receipts = row.receipts
+        p.dependency = dependencyLabel(row)
         p.type =
           { idle: 'idle', waiting: 'waiting', error: 'error' }[row.state] ??
           (p.type === 'stale' ? 'working' : p.type)

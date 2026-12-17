@@ -21,6 +21,20 @@ function within(value, max, min = 1) {
 /** @param {unknown} size */
 export const validTeamSize = (size) => within(size, teamLimits.members)
 
+// Routing is independent of provider state. A direct turn or a permission
+// request takes precedence until that desk is idle again.
+/** @param {{state?: string, waitingFor?: unknown}} row */
+export function dependencyLabel({ state, waitingFor }) {
+  if (
+    state !== 'idle' ||
+    !Array.isArray(waitingFor) ||
+    !validTeamSize(waitingFor.length) ||
+    !waitingFor.every(validName)
+  )
+    return
+  return 'Waiting for ' + waitingFor[0] + (waitingFor.length > 1 ? ' + ' + (waitingFor.length - 1) : '')
+}
+
 const unsafe = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\p{Bidi_Control}\p{Cs}]/u
 
 /** @param {unknown} value @returns {value is string} */

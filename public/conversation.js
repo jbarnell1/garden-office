@@ -1,4 +1,5 @@
 import { checkpointDraft } from './handover-note.js'
+import { dependencyLabel } from './contracts-team.js'
 import { hosts } from './core.js'
 import { esc, icon } from './studio-ui.js'
 import { streamLog } from './conversation-text.js'
@@ -673,7 +674,7 @@ export function conversationPanel({
     view.review.hidden = !(review && session.git)
     view.team.hidden = !(team && session.team)
     view.context.hidden = !label && !switchConversation && view.team.hidden
-    set(view.state, states[session.state] || 'Connecting')
+    set(view.state, dependencyLabel(session) || states[session.state] || 'Connecting')
     update(first)
   }
 

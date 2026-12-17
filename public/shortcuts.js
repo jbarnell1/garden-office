@@ -12,6 +12,7 @@ const commands = [
   ['nextFloor', 'Next floor', ']', 'chevron-up'],
   ['worktreeOverview', 'Worktrees and Git status', 'W', 'git-branch'],
   ['board', 'Planning board', 'P', 'layers'],
+  ['hq', 'Headquarters · Maya', 'Q', 'sprout'],
   ['signals', 'Activity history', 'H', 'history'],
   ['gather', 'Start or resume standup', 'G', 'messages-square'],
   ['quiet', 'Quiet view', 'Z', 'leaf'],
@@ -137,6 +138,7 @@ export function shortcutGuide({ mac, desktop, keys, available, tour, conversatio
 }
 
 const synonyms = {
+  hq: 'chief of staff intake morning personnel people practice specialist review',
   invite: 'start chat agent worker same folder',
   conversations: 'switch chat agent list recent resume history',
   findOffice: 'switch search project folder desk person task offices campus',

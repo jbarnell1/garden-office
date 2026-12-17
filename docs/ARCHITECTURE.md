@@ -96,3 +96,10 @@ npm run eval:team
 The evaluation validates the grader and the office workflow. It does not measure live model quality, real token cost or superiority over a solo agent. Compare identical tasks and independent outcomes before drawing that conclusion. See [live team trials](TEAMS.md#live-trials), [delivery evidence](DELIVERY.md#live-local-delivery) and the [product plan](../PLAN.md).
 
 For releases, run the affected browser walkthroughs with synthetic fixtures, check the packaged desktop application and compare the published demo to the tested build. Keep device, account and duration limitations explicit.
+
+
+## Headquarters and feedback
+
+[Headquarters](HEADQUARTERS.md) borrows the existing WebGL renderer for a single 3D print. The studio keeps its own context, and the print releases its geometry and shadow map immediately. The fictional and local intake controllers use separate data paths. Local intake prioritizes current evidence and hands editable text to the ordinary conversation chooser. The conversation desk verifies identity and turn again before placing a draft.
+
+[Routing](../lib/team-run.mjs) exposes pending dependencies independently of the provider state. A private set of completed member indices supplies [practice](../lib/practice.mjs) with eligibility. The service accepts a single explicit rating per assignment and index after checking current project, record version and return identity. Fixed roles, opaque identifiers, optional names and bounded aggregates stay in a separate project-local record. The planner can consult named preferences only when filling an existing role. A preference cannot increase headcount, recover credentials, resume a thread or launch a process. Outcomes and costs still require human review.
