@@ -18,6 +18,8 @@ async function exercise(touch) {
   await mkdir(path)
   const hosts = []
   let failNextOpen = false
+  let releaseSend
+  let failSend = false
   const conversationAdapters = {
     find: async (provider) => ({ file: 'synthetic-' + provider, stamp: 'fixture' }),
     async open(provider, { cwd, resumeId, emit }) {
@@ -34,6 +36,13 @@ async function exercise(touch) {
       return {
         async send(text) {
           host.messages.push(text)
+          if (failSend) {
+            failSend = false
+            await new Promise((resolve) => {
+              releaseSend = resolve
+            })
+            throw Error('fixture lost provider acknowledgement')
+          }
           if (text.startsWith('Hold')) return
           if (text.startsWith('Check')) {
             emit({ type: 'tool', text: 'Checking a sample…' })
@@ -106,11 +115,22 @@ async function exercise(touch) {
     await click('[data-chat=send]')
   }
   try {
+    let losePassResponse = false
     let drop = false,
       withdraw = false
     await p.route('**/*', async (route) => {
       const req = route.request()
       if (!req.url().startsWith(app.url)) return route.abort()
+      if (
+        losePassResponse &&
+        req.url() === app.url + 'api/conversations' &&
+        req.postDataJSON().action === 'pass'
+      ) {
+        losePassResponse = false
+        const result = await route.fetch()
+        assert.equal((await result.json()).status, 'ok')
+        return route.fulfill({ status: 503 })
+      }
       if (withdraw && req.url() === app.url + 'api/conversations') {
         const body = req.postDataJSON()
         if (body.action === 'status' && !body.id && !body.revision) {
@@ -520,6 +540,50 @@ async function exercise(touch) {
     await click('[data-act=resumeConversation]')
     await worker('Linden')
     assert.deepEqual(hosts.at(-1).messages, ['Verify only the new case.'])
+
+    const move = async (provider, note) => {
+      await click(pass)
+      await wait('[data-pass-provider]:enabled')
+      await p.selectOption('[data-pass-provider]', provider)
+      await p.fill('[data-pass-note]', note)
+      await click('[data-pass-preview]')
+      await click('[data-pass-trust]')
+      await click('[data-pass-send]')
+    }
+    const beforeLoss = hosts.length
+    losePassResponse = true
+    await move('claude', 'One delivery despite a lost response.')
+    await wait('[data-pass-check]:focus')
+    assert.ok(await p.isDisabled('[data-pass-send]'))
+    assert.ok(await p.isDisabled('[data-pass-back]'))
+    await click('[data-pass-check]')
+    await wait('#chat-list [data-row]:has-text("Passed from Codex")')
+    await p.fill('#chat-list input', 'Passed from Codex')
+    await p.press('#chat-list input', 'Enter')
+    await worker('Linden')
+    await wait('.cv-previous:has-text("Codex")')
+    assert.equal(hosts.length, beforeLoss + 1)
+    assert.deepEqual(hosts.at(-1).messages, ['One delivery despite a lost response.'])
+
+    failSend = true
+    await move('codex', 'No duplicate delivery.')
+    await wait('[data-pass-status]:has-text("Closing this window")')
+    await p.keyboard.press('Escape')
+    await p.keyboard.press('Control+Shift+y')
+    await wait('#chat-list [data-row]:has-text("Sending note from Claude")')
+    assert.equal(typeof releaseSend, 'function')
+    releaseSend()
+    await wait('[data-pass-warning]:has-text("Check Codex history")')
+    assert.equal(await p.isVisible('#chat-list [data-row]:has-text("Sending note")'), false)
+    assert.doesNotMatch(await p.innerText('[data-pass-warning]'), /No duplicate delivery|fixture/)
+    await shot('unconfirmed')
+    await p.reload()
+    await click('[data-act=conversations]')
+    await wait('[data-pass-warning]:has-text("Check Codex history")')
+    await click('[data-pass-warning] button')
+    assert.equal(await p.isVisible('[data-pass-warning]'), false)
+    assert.equal(hosts.length, beforeLoss + 2)
+    assert.deepEqual(hosts.at(-1).messages, ['No duplicate delivery.'])
     assert.deepEqual(issues, [])
     console.log(
       label,
@@ -530,6 +594,7 @@ async function exercise(touch) {
     console.error(issues, (await p.locator('body').innerText()).slice(-1300))
     throw error
   } finally {
+    releaseSend?.()
     await p.close()
     await app.close()
   }

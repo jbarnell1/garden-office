@@ -1,3 +1,4 @@
+import { passLabel } from './continuity.js'
 import { isOpaque } from './contracts-identity.js'
 import { decisionLabel, sameDecision } from './contracts-turn.js'
 import { hosts, names } from './core.js'
@@ -361,6 +362,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     }
   }
 
+  const dismissed = new Set()
   let refreshList
   async function list(from) {
     refreshList = undefined
@@ -368,11 +370,16 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     sheet('Conversations', '<div class="chat-setup" id="chat-list">Checking this project…</div>')
     const root = modal.querySelector('#chat-list')
     try {
-      const { rows, recent, historyUnavailable } = await call({ action: 'catalog' })
+      const { rows, recent, historyUnavailable, passWarnings = [] } = await call({ action: 'catalog' })
       if (!root.isConnected || !modal.open) return
       const ctx = context()
       const saved = recent.filter((r) => !r.open)
       root.innerHTML = `<div data-next hidden></div>
+        <section data-pass-warning hidden>
+          <strong>Handover unconfirmed</strong>
+          <small role="status"></small>
+          <button type="button" class="secondary">Dismiss</button>
+        </section>
         <small role="status" data-request-note></small>
         <button class="primary" data-new> ${icon('plus')} New conversation</button>
         <button type="button" class="secondary" data-team>${icon('users-round')} Team planner</button>
@@ -386,6 +393,27 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       const next = root.querySelector('[data-next]')
       const note = root.querySelector('[data-request-note]')
       const active = () => root.isConnected && modal.open && context().available
+      const warning = root.querySelector('[data-pass-warning]')
+      function showWarning(warnings) {
+        for (const id of dismissed) if (!warnings.some((row) => row.id === id)) dismissed.delete(id)
+        const attempt = warnings.find((row) => !dismissed.has(row.id))
+        warning.hidden = !attempt
+        if (!attempt) return
+        const when = new Date(attempt.at).toLocaleString(undefined, {
+          dateStyle: 'short',
+          timeStyle: 'short',
+        })
+        const destination = providerName(attempt.provider)
+        warning.querySelector('small').textContent =
+          `Desk ${attempt.seat} · ${providerName(attempt.previousProvider)} → ${destination} · ${when}. ` +
+          `The desk closed while sending. Check ${destination} history before continuing. Nothing was retried.`
+        warning.querySelector('button').onclick = () => {
+          dismissed.add(attempt.id)
+          showWarning(warnings)
+          if (warning.hidden) input.focus()
+        }
+      }
+      showWarning(passWarnings)
       let live = rows
       let checking = false
       const cards = new Map()
@@ -431,6 +459,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
           const sub = [
             decision,
             providerName(r.provider),
+            passLabel(r),
             r.model,
             path,
             'Desk ' + r.seat,
@@ -511,8 +540,9 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         targets[(index + delta + targets.length) % targets.length].focus()
       })
       if (!window.matchMedia('(pointer: coarse)').matches) input.focus()
-      refreshList = (updated) => {
+      refreshList = (updated, warnings) => {
         if (!active()) return
+        if (warnings) showWarning(warnings)
         live = updated.filter((r) => r.state !== 'closed')
         render()
       }
@@ -527,5 +557,5 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       root.textContent = e.message
     }
   }
-  return { launch, list, update: (rows) => refreshList?.(rows) }
+  return { launch, list, update: (rows, warnings = []) => refreshList?.(rows, warnings) }
 }

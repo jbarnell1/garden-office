@@ -3,7 +3,7 @@ import { hosts } from './core.js'
 import { esc, icon } from './studio-ui.js'
 import { streamLog } from './conversation-text.js'
 import { conversationShortcut } from './shortcuts.js'
-import { canPass, contextReading, sameDeskReply } from './continuity.js'
+import { canPass, contextReading, passLabel, sameDeskReply } from './continuity.js'
 
 import {
   conversationDrafts,
@@ -631,8 +631,9 @@ export function conversationPanel({
     if (view.profile)
       view.profile.setAttribute('aria-label', 'View worker details for ' + view.name.textContent)
     set(view.provider, Object.hasOwn(hosts, session.provider) ? hosts[session.provider] : 'Agent')
-    view.previous.hidden = !Object.hasOwn(hosts, session.previousProvider)
-    if (!view.previous.hidden) set(view.previous, 'Passed from ' + hosts[session.previousProvider])
+    const previous = passLabel(session)
+    view.previous.hidden = !previous
+    set(view.previous, previous)
     set(view.model, session.model || '')
     view.model.title = session.model || ''
     const label = [session.topic, session.folderLabel].filter(Boolean).join(' · ')

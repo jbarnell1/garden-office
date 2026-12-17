@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { digest } from '../observer/events.mjs'
 import { startServer } from '../server.mjs'
+import { deskPass } from '../lib/conversation-pass.mjs'
 import { conversations } from '../lib/conversations.mjs'
 import { chooseSeat, nextName } from '../public/desk-choice.js'
 import { transitions } from '../public/work.js'
@@ -46,6 +47,7 @@ async function fixture(t) {
         },
         async send(text, images) {
           host.messages.push({ text, images })
+          if (adapters.afterSend) await adapters.afterSend(host)
         },
         async interrupt() {
           host.interrupted = true
@@ -596,6 +598,68 @@ test('a startup failure leaves a usable source and consumes the pass before any 
   assert.equal((await f.send(f.id, 'Continue here')).status, 'ok')
 })
 
+test('a handover in flight has one exact destination even if the browser loses the response', async (t) => {
+  for (const ending of ['accepted', 'lost', 'exit', 'closed']) {
+    await t.test(ending, async (t) => {
+      const f = await reviewPass(t, { remember: false })
+      let release, enter
+      const started = new Promise((resolve) => {
+        enter = resolve
+      })
+      const holding = new Promise((resolve) => {
+        release = resolve
+      })
+      f.adapters.afterSend = async (host) => {
+        enter()
+        await holding
+        if (ending === 'lost') throw Error('private error')
+        if (ending === 'exit') host.emit({ type: 'exit', text: 'private exit' })
+      }
+      const pass = f.pass()
+      await started
+      const { rows } = await f.request('catalog')
+      const [target] = rows
+      assert.equal(rows.length, 1)
+      assert.equal(target.provider, 'claude')
+      assert.equal(target.previousProvider, 'codex')
+      assert.equal(target.passPending, true)
+      assert.equal((await f.pass()).status, 'expired')
+      if (ending === 'closed') await f.request('close', { id: target.id })
+      release()
+      const result = await pass
+      assert.equal(result.id, target.id)
+      assert.equal(f.hosts[1].messages.length, 1)
+      const after = await f.request('catalog')
+      if (ending === 'accepted') {
+        assert.equal(result.status, 'ok')
+        assert.equal(after.rows[0].passPending, undefined)
+        assert.equal(after.passWarnings, undefined)
+        return
+      }
+      assert.equal(result.status, 'uncertain')
+      assert.equal(after.rows.length, 0)
+      const [warning] = after.passWarnings
+      assert.ok(Number.isSafeInteger(warning.at))
+      assert.deepEqual(warning, {
+        id: target.id,
+        previousProvider: 'codex',
+        provider: 'claude',
+        seat: 3,
+        at: warning.at,
+      })
+      assert.deepEqual((await f.request('status')).passWarnings, [warning])
+      await f.start({ seat: 3, name: 'Iris' })
+      const next = await f.request('catalog')
+      assert.deepEqual(next.passWarnings, [warning])
+      assert.notEqual(next.rows[0].id, warning.id)
+      assert.equal(next.rows[0].previousProvider, undefined)
+      assert.equal(f.hosts[2].messages.length, 0)
+      await f.restart()
+      assert.equal((await f.request('catalog')).passWarnings, undefined)
+    })
+  }
+})
+
 test('a delayed arrival cannot outlive a closed desk, a cancelled request or a project change', async (t) => {
   for (const event of ['close', 'suspend', 'abort', 'conflict']) {
     await t.test(event, async (t) => {
@@ -743,4 +807,17 @@ test('two handovers keep one appearance reference, even after a restart and forg
       assert.deepEqual(hosts[3].messages, [])
     })
   }
+})
+
+test('closed handover notices keep only eight attempts and never duplicate a closure', () => {
+  const transfer = deskPass({})
+  for (let i = 0; i < 12; i++) {
+    const row = { id: String(i), seat: 1, provider: 'claude', previousProvider: 'codex', passPending: true }
+    transfer.lost(row)
+    transfer.lost(row)
+  }
+  assert.deepEqual(
+    transfer.notices().passWarnings.map((r) => r.id),
+    ['11', '10', '9', '8', '7', '6', '5', '4'],
+  )
 })

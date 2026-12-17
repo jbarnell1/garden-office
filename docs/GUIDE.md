@@ -78,6 +78,8 @@ The [desktop app](DESKTOP.md) shows the folders you opened this run. The map sha
 
 After a completed reply, choose **Pass the desk**. If the provider reports 15% or less of the conversation window remaining, the button adds **Context nearly full**. Weekly account usage is separate. Nothing switches automatically. Edit the proposed note. **Add a checkpoint** helps you include the goal, evidence, open questions and one next step. Closing the sheet before sending keeps your edits only while this reply stays open. Check the new provider, checkout and application. **Pass and send** starts a fresh thread with the exact note. The original provider’s history, tokens and decisions stay behind. See [the handover guide](CONTINUITY.md) and [what each part of the office means](../PLAN.md#what-the-office-means).
 
+If you close the sheet after **Pass and send**, the request continues. Open **Conversations** to find **Sending note from** or **Passed from** on the receiving thread. If the desk closed during submission, check the receiving provider’s history before doing anything else. The office never retries that handover.
+
 If Iris has an undecided release with topic suggestions enabled, open **Add a checkpoint** with **Next step** empty. Under **Plan a test with Iris**, pick the release and choose **Fill next step**. The editable draft requests one planning reply. Add your own measured baseline under **Evidence**. Review the full text and the receiving provider’s permissions before sending.
 
 The same person can change providers more than once. If you save a different name, role or outfit on an intermediate desk, the next handover uses that look. Earlier conversations keep their own settings. Forgetting a Recent shortcut leaves the character settings in place.

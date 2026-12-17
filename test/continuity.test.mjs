@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canPass, handoverNote, sameDeskReply } from '../public/continuity.js'
+import { canPass, handoverNote, passLabel, sameDeskReply } from '../public/continuity.js'
 import { conversationLimits } from '../public/contracts-conversation.js'
 
 const request = { type: 'user', text: 'Check the schedule.' }
@@ -31,6 +31,7 @@ test('a handover needs the same completed personal turn, checkout, seat and char
     { character: 'new' },
     { seat: 3 },
     { team: 'owned' },
+    { passPending: true },
     { missing: true },
     { hasReply: false },
     { state: 'working' },
@@ -87,4 +88,13 @@ test('never silently truncate, reshare files or substitute a prior turn for an u
   ])
     assert.equal(handoverNote({ ...source, messages }), '')
   assert.equal(handoverNote({ ...source, previousProvider: 'claude' }), '')
+})
+
+test('a pending pass never advertises a completed submission or enables another pass', () => {
+  const desk = { ...source, previousProvider: 'claude', passPending: true }
+  assert.equal(passLabel(desk), 'Sending note from Claude Code')
+  assert.equal(canPass(desk, empty), false)
+  assert.equal(passLabel({ ...desk, passPending: false }), 'Passed from Claude Code')
+  assert.equal(passLabel({ ...desk, previousProvider: 'constructor' }), '')
+  assert.equal(passLabel(source), '')
 })

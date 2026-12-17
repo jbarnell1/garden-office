@@ -29,10 +29,16 @@ export function contextReading(usage) {
   }
 }
 
+export function passLabel(row) {
+  if (!validProvider(row.previousProvider)) return ''
+  return (row.passPending ? 'Sending note from ' : 'Passed from ') + hosts[row.previousProvider]
+}
+
 export function sameDeskReply(source, current) {
   return (
     sameReply(source, current) &&
     !current.team &&
+    !current.passPending &&
     source.provider === current.provider &&
     source.tree === current.tree &&
     source.seat === current.seat &&
@@ -116,6 +122,7 @@ function markup(source, experiments) {
       </div>
     </section>
     <small data-pass-status role="status"></small>
+    <button type="button" class="secondary" data-pass-check hidden>Check Conversations</button>
   </section>`
 }
 
@@ -123,6 +130,7 @@ export async function passDesk({
   source,
   checkpoint,
   experiments = [],
+  check,
   modal,
   sheet,
   current,
@@ -323,7 +331,7 @@ export async function passDesk({
     busy = true
     trust.checked = false
     sync()
-    report('Connecting and sending the reviewed note…')
+    report('Sending the note. Closing this window won’t cancel it. You can check Conversations.')
     try {
       const result = await call({ action: 'pass', confirm, trusted: true })
       if (!visible()) return
@@ -340,7 +348,14 @@ export async function passDesk({
       opened(result.id)
     } catch (error) {
       send.disabled = trust.disabled = back.disabled = true
+      if (!visible()) return
+      const button = field('check')
+      button.hidden = false
+      button.onclick = () => {
+        if (visible()) check()
+      }
       report(error.message)
+      button.focus()
     }
   }
   status.textContent = 'Checking available providers…'

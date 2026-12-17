@@ -17,6 +17,12 @@ In an approved local project, start a [conversation](CONVERSATIONS.md) with a su
 
 **Back** lets you revise individual fields. If you close the sheet before sending, reopen it at the same completed reply to recover your edits. Select the provider and review again. Leaving the desk, starting a message or reloading clears the temporary edits. If the new provider fails to start while the sheet stays open and the original reply is still current, you can review again. If delivery is uncertain, check provider history before taking any further action.
 
+### Find a handover after a disconnect
+
+Once you choose **Pass and send**, closing the sheet does not cancel the request. If the office loses the response, use **Check Conversations** or open **Conversations** yourself. Look for **Sending note from** while submission is pending and **Passed from** on the new thread. You can search for either phrase. Check that thread for the actual response. A successful submission alone does not mean the provider finished the work.
+
+If the receiving desk closes during submission, **Handover unconfirmed** shows the time, seat and both providers. Check the destination provider’s history before continuing. Another worker at the same seat cannot tell you whether the note arrived. **Dismiss** hides the notice in this page only. The running service keeps at most eight notices in memory. Reloading can show them again. Restarting the service clears them.
+
 ### Include an experiment from Iris
 
 When topic suggestions are enabled, **Add a checkpoint** offers **Plan a test with Iris** if you have an undecided finding and an empty next step. Select a release and choose **Fill next step**. The office checks the saved finding again and inserts a dated public citation and the same experiment brief you can open from Iris’s desk. Clear the next step to pick another release. The draft stays editable. If it would exceed the combined limit, your edits stay intact.

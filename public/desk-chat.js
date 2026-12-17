@@ -358,6 +358,9 @@ export function deskChat({
     pass(source, current, reserve, checkpoint) {
       return passDesk({
         experiments: experiments?.(),
+        check: () => {
+          if (enabled && !resting && ctx().available) chooser.list()
+        },
         source,
         checkpoint,
         modal,
@@ -421,7 +424,7 @@ export function deskChat({
     paused = false
     activityTick?.(rows)
     if (needsUpdate) {
-      chooser.update(rows)
+      chooser.update(rows, response.passWarnings)
       changed()
     }
   }
