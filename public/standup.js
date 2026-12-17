@@ -39,7 +39,7 @@ export function liveStandup(rows, waiting, replies = []) {
         first.push({
           ...row,
           ...(row.idle && { text: 'I’ve left a reply at my desk.', at: reply.at }),
-          reply: { id, session, turn },
+          reply: { id, session, turn, ...(reply.reviewedReply && { reviewedReply: true }) },
         })
       }
     }
@@ -135,7 +135,7 @@ export function standupMarkup(
       ${row.ids && !decision ? action('reviewMoment', done ? 'Reviewed' : 'Mark this update reviewed', done ? 'circle-check' : 'check', done || saving || offline ? 'disabled' : '') : ''}
       ${decision && !row.linked && !offline ? `<button data-decision="${esc(row.id)}" aria-haspopup="dialog">Answer</button>` : ''}
       ${row.request && !row.withdrawn && canVisit && !offline ? '<button data-act="openDecision">Open desk</button>' : ''}
-      ${row.reply && !row.withdrawn && canVisit && !offline ? '<button data-act="openReply">Read reply</button>' : ''}
+      ${row.reply && !row.withdrawn && canVisit && !offline ? `<button data-act="openReply">${row.reply.reviewedReply ? 'Review reply' : 'Read reply'}</button>` : ''}
       ${!row.request && !row.reply && canVisit && !offline ? `<button data-visit="${esc(row.personId)}">Visit</button>` : ''}
       ${canOpenReview && !offline ? '<button data-act="reviewDesk">Review desk</button>' : ''}
       <button class="tour-next" data-act="advance">${more ? 'Next' : 'Done'} ${icon(more ? 'chevron-right' : 'check', 14)}</button>

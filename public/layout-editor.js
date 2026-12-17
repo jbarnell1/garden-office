@@ -40,6 +40,7 @@ export function openLayout({
     initial,
     scene,
     decor,
+    useFrame,
     clearRoom,
     edited
   function geometry() {
@@ -59,6 +60,7 @@ export function openLayout({
   function layout(reset = false) {
     scene = undefined
     decor = undefined
+    useFrame = undefined
     draftLevel = level
     names = reset ? [] : floorNames(config().floorNames)
     const v = reset ? dimensions(local ? project.id : 'canopy', level, 4) : office.floors[level].plan
@@ -250,8 +252,9 @@ export function openLayout({
       furnish({
         original: light.decor,
         value: decor ?? light.decor,
-        change: (value) => {
+        change: (value, commitFrame) => {
           decor = value
+          useFrame = commitFrame
           clearRoom()
           edited()
           root.querySelector('[data-furnish] small').textContent = 'Ready to apply'
@@ -293,6 +296,7 @@ export function openLayout({
           suggest(id)
           break
         case 'apply':
+          useFrame?.()
           apply(readDraft(), scene && { ...scene, decor }, decor)
           break
       }

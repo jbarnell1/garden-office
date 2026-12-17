@@ -52,7 +52,9 @@ The private viewer sends your text and files to the local server. Selected files
 
 ### Approved team assignments
 
-The review table links the last reviewed follow-up to the messages already in the active desk’s transcript. Opening or refreshing the review can return that local question and answer to the same desk. It uses a fingerprint to compare revisions. It retains no extra copy of the messages on disk and removes the exchange from view when either message expires. Standup gets only a reply indicator with the existing desk and turn identifiers.
+A personal gallery picture stays in the current local window. The browser decodes selected PNG or JPEG pixels and scales them to at most 768 pixels on the longest edge. Garden Office does not send the file to the project server, providers or shared layouts. A screenshot or screen recording can still show it.
+
+The review table links the last reviewed follow-up to the messages already in the active desk’s transcript. Opening or refreshing the review can return that local question and answer to the same desk. It uses a fingerprint to compare revisions. It retains no extra copy of the messages on disk and removes the exchange from view when either message expires. Standup gets a reply indicator and whether it is a reviewed reply, alongside the existing desk and turn identifiers. **Copy exchange** puts the displayed exchange and revision on the system clipboard on request. That clipboard can be shared by your operating system.
 
 After a reviewed worktree request, the desk keeps a local fingerprint of the source and registered paths, the requested branch and the approved base in memory. Refreshing review compares the Git registry and checks bounded Git metadata for the matching new checkout (`.git`, `gitdir`, `commondir` and `HEAD`). This check never runs a command in the new checkout, reads its working files or connects it. The result shows a status, branch and matching revision when available.
 

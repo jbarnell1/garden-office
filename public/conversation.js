@@ -1,6 +1,7 @@
 import { hosts } from './core.js'
 import { esc, icon } from './studio-ui.js'
 import { streamLog } from './conversation-text.js'
+import { conversationShortcut } from './shortcuts.js'
 
 import {
   conversationDrafts,
@@ -94,7 +95,7 @@ function layout(uploads, newConversation, switchConversation, profile) {
   <div class="cv-context">
     <small>${icon('folder', 14)}<span></span></small>
     <button type="button" data-chat="team" hidden aria-label="View team plan" title="View team plan">Team</button>
-    ${switchConversation ? `<button type="button" data-chat="switch" aria-label="Switch conversation" aria-haspopup="dialog" title="Switch to another agent">${icon('users-round', 15)} Switch agent ${icon('chevron-down', 12)}</button>` : ''}
+    ${switchConversation ? `<button type="button" data-chat="switch" aria-label="Switch conversation" aria-keyshortcuts="Control+Shift+Y Meta+Shift+Y" aria-haspopup="dialog" title="Switch to another agent">${icon('users-round', 15)} Switch agent ${icon('chevron-down', 12)}</button>` : ''}
   </div>
   <div class="cv-body">
     <button type="button" class="cv-skip">Skip to message</button>
@@ -646,16 +647,18 @@ export function conversationPanel({
       event.preventDefault()
       return
     }
+    const command = conversationShortcut(event, view.field)
+    const navigateTo =
+      command === 'invite' ? newConversation : command === 'conversations' && switchConversation
     if (
-      newConversation &&
-      view?.record &&
-      (event.ctrlKey || event.metaKey) &&
-      event.shiftKey &&
-      !event.altKey &&
-      event.key.toLowerCase() === 'o'
+      navigateTo &&
+      view.record &&
+      !view.confirm &&
+      !view.record.pending &&
+      !view.action.contains(event.target)
     ) {
       event.preventDefault()
-      if (!event.repeat) navigate(view, newConversation)
+      navigate(view, navigateTo)
       return
     }
     if (event.key === 'Escape') {

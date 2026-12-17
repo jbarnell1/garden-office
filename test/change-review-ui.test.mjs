@@ -8,6 +8,7 @@ import {
   patchText,
   reviewDraft,
   reviewStatus,
+  reviewedExchange,
 } from '../public/change-review.js'
 
 const patch = {
@@ -21,6 +22,44 @@ const patch = {
   unstaged: 'diff --git a/readme b/readme\n--- a/readme\n+++ b/readme\n@@ -0,0 +1 @@\n+Hello\n',
 }
 const changed = { ...patch, digest: 'c'.repeat(24) }
+
+test('copy only the visible exchange and its reviewed revision with a snapshot warning', () => {
+  const report = {
+    ...patch,
+    state: 'returned',
+    scope: 'edits',
+    match: false,
+    request: 'Check the calendar.\r\n  Keep indentation.\n',
+    answer: 'One failure\u202e <b>literal</b>',
+    topic: 'Private topic',
+    id: 'Private desk ID',
+  }
+  const copy = reviewedExchange(report)
+  assert.ok(copy.startsWith('Reviewed tracked edits against HEAD ' + report.head + '\n'))
+  assert.match(copy, /checkout has changed/)
+  assert.match(copy, /self-reported/)
+  assert.ok(copy.includes('Check the calendar.\n  Keep indentation.\n'))
+  assert.ok(copy.endsWith('One failure⟦U+202E⟧ <b>literal</b>'))
+  assert.doesNotMatch(copy, /Private|diff --git|test\/branch|\u202e/)
+  const sha256 = 'f'.repeat(64)
+  const unknown = reviewedExchange({ ...report, head: sha256, scope: 'commit', match: undefined })
+  assert.ok(unknown.startsWith('Reviewed commit ' + sha256 + '\n'))
+  assert.match(unknown, /could not compare/)
+  assert.doesNotMatch(unknown, /still matches/)
+  assert.match(reviewedExchange({ ...report, match: true }), /still matches/)
+  assert.match(reviewedExchange({ ...report, match: 'true' }), /could not compare/)
+  for (const change of [
+    { state: 'pending' },
+    { state: 'expired' },
+    { state: 'incomplete' },
+    { head: '0'.repeat(40) },
+    { head: 'main' },
+    { scope: 'other' },
+    { answer: '  ' },
+    { request: undefined },
+  ])
+    assert.equal(reviewedExchange({ ...report, ...change }), undefined)
+})
 
 test('local commit proof must match the displayed HEAD, independently of working tree edits', () => {
   const { head } = patch

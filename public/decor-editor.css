@@ -203,6 +203,31 @@
   color: #53665d;
   margin: 8px 0 16px;
 }
+.furnish-photo {
+  text-align: center;
+  margin-top: -4px;
+}
+.furnish-photo:not([hidden]) {
+  display: flex;
+  gap: 5px 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.furnish-photo button {
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 11px;
+  background: #eef3eb;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.furnish-photo small {
+  flex-basis: 100%;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #53665d;
+}
 #furnishings footer button {
   margin: 0;
 }

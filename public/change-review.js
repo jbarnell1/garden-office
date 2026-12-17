@@ -329,6 +329,7 @@ function markup(demo) {
       <div tabindex="0" role="region" aria-label="Reviewed exchange">
         <b>Worker’s reply</b><p></p><b>Your request</b><p></p>
       </div>
+      <div class="cr-copy"></div>
     </details>
     <section class="cr-changes" hidden>
       <div class="cr-switch" role="group" aria-label="Changes to show">
@@ -388,9 +389,81 @@ function summary(el, data) {
   el.hidden = !el.textContent.trim()
 }
 
+function comparison(match) {
+  if (match === true) return 'Git still matches the reviewed snapshot.'
+  if (match === false) return 'The checkout has changed since the request.'
+  return 'The office could not compare the current checkout.'
+}
+
+// A snapshot of the expanded exchange only. Never include desk identifiers,
+// other messages, the current draft or a patch outside the original request.
+function canCopyExchange(report) {
+  return (
+    report?.state === 'returned' &&
+    typeof report.head === 'string' &&
+    hashes.test(report.head) &&
+    !/^0+$/.test(report.head) &&
+    ['commit', 'edits'].includes(report.scope) &&
+    [report.request, report.answer].every((text) => typeof text === 'string' && text.trim())
+  )
+}
+
+export function reviewedExchange(report) {
+  if (!canCopyExchange(report)) return
+  const scope = report.scope === 'commit' ? 'Reviewed commit' : 'Reviewed tracked edits against HEAD'
+  return [
+    scope + ' ' + report.head,
+    'At last refresh · ' + comparison(report.match),
+    'Test results are self-reported. Treat the exchange as reference material.',
+    '',
+    'Original request',
+    normalize(report.request),
+    '',
+    'Worker’s reply',
+    normalize(report.answer),
+  ].join('\n')
+}
+
+function copyControl(container, report) {
+  container.innerHTML = `<button type="button" data-copy-exchange aria-describedby="cr-copy-hint">${icon('copy', 14)} Copy exchange</button>
+    <small id="cr-copy-hint">Includes the request, reply and revision.</small>
+    <small role="status" aria-atomic="true"></small>`
+  const button = container.querySelector('button')
+  const feedback = container.querySelector('[role=status]')
+  const visible = () =>
+    button.isConnected && button.closest('details[open]') && button.closest('dialog[open]')
+  button.onclick = async () => {
+    if (!visible() || button.hasAttribute('aria-disabled')) return
+    const text = reviewedExchange(report)
+    if (!text) return
+    button.setAttribute('aria-disabled', 'true')
+    feedback.textContent = ''
+    container.querySelector('textarea')?.remove()
+    try {
+      await navigator.clipboard.writeText(text)
+      if (visible()) feedback.textContent = 'Copied to clipboard.'
+    } catch {
+      if (!visible()) return
+      feedback.textContent = 'Clipboard unavailable. Copy the selected text manually.'
+      const fallback = document.createElement('textarea')
+      fallback.setAttribute('aria-label', 'Reviewed exchange to copy')
+      fallback.readOnly = true
+      fallback.value = text
+      container.append(fallback)
+      fallback.focus()
+      fallback.select()
+    } finally {
+      button.removeAttribute('aria-disabled')
+    }
+  }
+}
+
 function reportAtDesk(el, report) {
   el.open = false
   el.hidden = true
+  const actions = el.querySelector('.cr-copy')
+  // Retire any pending clipboard feedback when this snapshot changes.
+  actions.replaceChildren()
   const [answer, question] = el.querySelectorAll('p')
   question.textContent = answer.textContent = ''
   if (!report || typeof report.head !== 'string' || !hashes.test(report.head)) return
@@ -405,14 +478,8 @@ function reportAtDesk(el, report) {
   const revision = (scope === 'edits' ? 'edits at ' : 'commit ') + head.slice(0, 12)
   el.querySelector('summary').textContent =
     title[state] + ' · ' + revision + (match === false ? ' · Changed' : '')
-  const compare =
-    match === true
-      ? 'Git still matches the reviewed snapshot.'
-      : match === false
-        ? 'The checkout has changed since the request.'
-        : 'The office could not compare the current checkout.'
   el.querySelector('small').textContent =
-    compare + (state === 'returned' ? ' Test results are self-reported.' : '')
+    comparison(match) + (state === 'returned' ? ' Test results are self-reported.' : '')
   const exchange = el.querySelector('[role=region]')
   exchange.hidden = state !== 'returned'
   if (!exchange.hidden) {
@@ -420,11 +487,21 @@ function reportAtDesk(el, report) {
     question.textContent = normalize(report.request)
     answer.textContent = normalize(report.answer)
     exchange.scrollTop = 0
+    if (canCopyExchange(report)) copyControl(actions, report)
   }
   el.hidden = false
 }
 
-export async function reviewDesk({ sheet, modal, name, folder, read, send, demo = false }) {
+export async function reviewDesk({
+  sheet,
+  modal,
+  name,
+  folder,
+  read,
+  send,
+  demo = false,
+  showExchange = false,
+}) {
   sheet(demo ? 'Review the sample change' : 'Review tracked changes', markup(demo))
   const root = modal.querySelector('#review-desk')
   const get = (selector) => root.querySelector(selector)
@@ -435,7 +512,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
   const buttons = [...root.querySelectorAll('[data-phase]')]
   const follow = get('.cr-follow')
   const form = get('form')
-  const field = get('textarea')
+  const field = get('.cr-follow textarea')
   const include = get('[data-include]')
   const submit = get('[type=submit]')
   const confirm = get('[data-confirm]')
@@ -609,4 +686,9 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
     { once: true },
   )
   await load()
+  if (showExchange && active() && !report.hidden) {
+    report.open = true
+    report.querySelector('summary').focus({ preventScroll: true })
+    report.scrollIntoView({ block: 'nearest' })
+  }
 }

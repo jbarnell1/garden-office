@@ -72,6 +72,12 @@ Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or 
 
 The [desktop app](DESKTOP.md) shows the folders you opened this run. The map shares the office’s 3D renderer. For legibility its miniatures show at most three storeys, while the detail below gives the actual floor count. The map follows reduced motion.
 
+## Frame a picture
+
+In a local office opened for a project, choose **Layout → Furnishings → Gallery → Frame a picture**. Choose a PNG or JPEG up to 8 MiB, 16 megapixels and 8,192 pixels per side. Choose **Use in layout**, then **Apply layout**. A tabletop frame replaces the gallery object on each floor for this visit.
+
+Only the current window keeps the picture. Room codes and postcards use the underlying furniture. Reloading or opening Example clears the picture. To take it down yourself, choose **Remove** or another gallery item and apply the layout.
+
 ## Keyboard shortcuts
 
 Press **?** to see available commands. Type a word like “weather” or “approval” and press **Enter** for the first available result. Use the arrow keys to choose another result. Escape clears the filter, then closes the guide. On a touch screen, use **Motion and display → Keyboard shortcuts**. Turn off **Single-key shortcuts** here if you use a screen reader or prefer pointer controls. Typing in a field never runs a single-key command.
@@ -79,6 +85,7 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 | Key | Result |
 | --- | --- |
 | **Ctrl+Shift+O** or **⌘⇧O** | Start another conversation in this folder on desktop. In a browser that reserves this shortcut, use **New conversation** or **+**. |
+| **Ctrl+Shift+Y** or **⌘⇧Y** | Open Conversations in a local project. Filter by typing, move with ↑ and ↓ and press Enter to open a single match. With several matches, Enter focuses the first. Resuming a saved conversation still needs confirmation. |
 | **N** | Visit the next waiting person, even upstairs. With no current requests the room stays still. |
 | **J** and **K** | Visit the next or previous occupied desk in floor order. During a standup or replay, step one caption forward or back and pause. |
 | **P** | Open the planning board. During a standup or replay, pause or resume automatic playback. Reduced motion keeps captions manual. |
@@ -251,7 +258,7 @@ The PR head must match the checked-out commit. A different SHA, a checkout switc
 [Try a fictional morning](https://jbarnell1.github.io/garden-office/#morning). Finn is waiting upstairs. The small button beside his request opens the morning check. Choose **Standup** to hear from the team through short captions. The demo runs in your browser and has no access to local sessions.
 
 - **Go straight to a decision.** Select the amber request to visit its worker. Approvals stay in the original host. If a request goes quiet for over five minutes, look under **Check in host**. An old request could still need attention.
-- **Check a reviewed reply.** If you asked for tests or a revision through [Review tracked changes](DELIVERY.md), reopen the review and expand **Reply to your request**. Check whether Git still matches that request before relying on the response.
+- **Check a reviewed reply.** If you asked for tests or a revision through [Review tracked changes](DELIVERY.md), reopen the review and expand **Reply to your request**. The latest reviewed reply is also reachable directly through **Review reply** in standup. Check whether Git still matches that request before relying on the response. **Copy exchange** includes your full request, any inserted patch, the reply and revision. Review it before sharing.
 - **Read a reply.** In a regular standup, open **Read reply** to return to a desk’s latest completed response. The card keeps the conversation private. If another turn has started, use **Conversations** to check the latest. Interrupted turns and older provider history have no reply shortcut.
 - **Follow a short story.** A return after at least five minutes away can offer one to three moments from voluntary notes and observed helper activity. Pause, replay, open the source, review one update or visit its desk. A new request remains reachable. After visiting, close the profile and choose **Resume standup**. With ambient motion off, the camera stays still and you advance each caption.
 - **Check the morning.** After a known absence of at least twelve hours, the office flags partial history. Open the summary to see requests, reported reviews and blockers. **Copy as text** previews selected labels and ages. Ticket keys are optional. Note bodies stay out of the clipboard. Nothing posts to a team channel.

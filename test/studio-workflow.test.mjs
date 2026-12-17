@@ -278,6 +278,10 @@ test('standup links only the same finished reply, without copying the conversati
   nextMoment(tour, () => undefined, 0, false)
   const markup = () => standupMarkup(tour, { canVisit: true, motion: false, now })
   assert.match(markup(), /Read reply/)
+  const [reviewed] = liveStandup([source], [], [{ ...row, reviewedReply: true, head: 'Private' }])
+  tour.rows[0] = reviewed
+  assert.match(markup(), /Review reply/)
+  assert.doesNotMatch(JSON.stringify(reviewed), /Private/)
   assert.doesNotMatch(markup(), /Private|opaque|data-visit/)
   tour.rows[0].withdrawn = true
   assert.match(markup(), /conversation moved on/)

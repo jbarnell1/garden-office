@@ -87,7 +87,14 @@
     sans-serif;
   white-space: nowrap;
 }
-#shortcuts[data-enabled='false'] button:not([data-command='find'], [data-command='companion']) kbd {
+#shortcuts[data-enabled='false']
+  button:not(
+    [data-command='find'],
+    [data-command='companion'],
+    [data-command='invite'],
+    [data-command='conversations']
+  )
+  kbd {
   text-decoration: line-through;
   opacity: 0.58;
 }

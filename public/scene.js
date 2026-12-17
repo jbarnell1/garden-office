@@ -379,6 +379,7 @@ export function createStudio(canvas) {
   const rooms = new Map()
   const roomDecor = decorateRooms(catchCloud, dispose)
   let decor = {},
+    picture,
     decorDirty = false,
     decorFocus,
     decorScale = 1
@@ -386,11 +387,16 @@ export function createStudio(canvas) {
     decor = cleanDecor(value)
     decorDirty = true
   }
+  function setPicture(image) {
+    if (picture === image) return
+    picture = image
+    decorDirty = true
+  }
   // A burst of selections, or preview immediately followed by cancellation,
   // needs only the final set of meshes on the next painted frame.
   function refreshDecor() {
     for (const entry of rooms.values()) {
-      entry.dressing.apply(decor, entry.structure.region)
+      entry.dressing.apply(decor, entry.structure.region, picture)
       entry.dressing.lighting(interiorLight)
     }
     decorDirty = false
@@ -408,7 +414,7 @@ export function createStudio(canvas) {
     catchCloud(next.root)
     entry.room.add(next.root)
     entry.structure = next
-    entry.dressing.apply(decor, next.region)
+    entry.dressing.apply(decor, next.region, picture)
     entry.dressing.lighting(interiorLight)
     return entry
   }
@@ -1065,6 +1071,7 @@ export function createStudio(canvas) {
     reset,
     followActor,
     setDecor,
+    setPicture,
     focusDecor,
     decorSpots: () => decorSpots(plan, camera, width, height),
     recordSpots: () => recordSpots(stereo, camera, width, height),

@@ -23,6 +23,8 @@ After committing, **Refresh** and choose **Follow up → Ask for tests** to chec
 
 Reopen review or choose **Refresh**, then expand **Reply to your request**. The most recent reviewed follow-up shows the worker’s reply and your original message together. A later ordinary chat won’t replace it. **Changed** means the reviewed snapshot no longer matches. For example, a test report about the last commit may now predate edits in the working folder. A match compares the same tracked information used to send the request. The office cannot establish what the worker actually ran or detect an edit that was later undone.
 
+In a regular standup, **Review reply** opens that same exchange when it is still the latest completed turn. It checks the current turn again before opening. **Copy exchange** copies plain text including the full revision, comparison at the last refresh, original request and reply. If you inserted a patch, it will be included. Check private details before sharing. A blocked clipboard leaves selected text to copy manually. Nothing is sent automatically.
+
 The exchange stays at that desk for the current visit. A new reviewed follow-up replaces it. A pending, interrupted or failed request has no completed reply to show. Once either message leaves the recent transcript, the review no longer displays the exchange.
 
 The server rechecks the checkout, turn, revision and tracked patch before sending. If a check fails, refresh, inspect the latest change and confirm the draft again. This does not lock the files. An edit can race a send. If delivery is uncertain, check the conversation before trying again.
@@ -52,6 +54,17 @@ The office reads local Git data without fetching. Publishing requests instruct t
 Choose **End** to see tracked and untracked counts and, when available, commits ahead of the local upstream ref. This comparison can be stale. Zero ahead is no guarantee of publication. Cancel and return to the office to keep working, or switch projects on desktop to keep a visit open in memory. Confirming End clears this conversation's draft and staged message attachments. The office leaves Git files, branches and commits in place. It does not delete a worktree.
 
 To remove a connection, uncheck it in **Worktrees & tickets** and save. Review known open chats, edits and the local upstream comparison. Cancel to keep your selection or choose **Disconnect and save** to close the affected office conversations and remove their connection. Missing data means the state is unknown. Files and branches stay on disk.
+
+## Live local delivery
+
+On December 16, 2026, a Windows driver opened two real desks via the local conversation service. It used Claude Code 2.1.346 and Codex CLI 0.177.1 with existing sign-ins and separate disposable Git repositories. The driver provided the two folder registrations directly. Both repositories had no remotes. Browser interactions were tested separately with simulated agents.
+
+1. Both workers added an intentionally flawed overlap rule with one-time approval. The driver checked the exact sample text before testing it, staged each addition and confirmed that the office counted one shared tracked path. Each copy failed 35 of 441 interval pairs.
+2. Codex reviewed the comparison. The driver checked its finding and relayed the correction to Claude Code through a reviewed follow-up. The corrected version passed all 441 cases. The earlier request showed that the edits had changed.
+3. Claude Code staged the correction. The driver submitted the reviewed commit request. It declined three tool requests outside the trial’s narrow approval list and approved the exact local commit. Review confirmed the requested content and parent. A separate retest question was linked to the new commit. Independent checks again passed all 441 cases. Closing the second desk kept its staged version intact.
+4. In another disposable project, Claude Code recommended preserving the work. The driver interrupted Codex during a text-only departure assessment. No completed reply appeared. The staged version and an untracked scratch file both survived closing the desk.
+
+No live checkout creation, removal, push or pull request was tested here. The two trials together used six Claude Code and four Codex submissions in addition to the earlier [team trials](TEAMS.md#live-trials).
 
 ## Reproduce the checks
 

@@ -24,6 +24,7 @@ import { claudeWatch, withClaude } from './claude.js'
 import { quietRequest, updateQuietBar } from './quiet.js'
 import {
   shortcut,
+  conversationShortcut,
   shortcutGuide,
   bindShortcuts,
   nearbyDesk,
@@ -1458,6 +1459,7 @@ function source(useLocal) {
     followedPull.clear()
   }
   local = useLocal
+  decorEditor?.setLocal?.(!!(local && project.explicit && !project.hosted && !project.simulation))
   chatVisit = profileOnly = undefined
   chats.enable(supportsInvitations())
   if (loaded) desktopView()
@@ -2489,6 +2491,8 @@ function cycleTarget(action) {
   return nearbyDesk(office.floors, level, selectedId, action === 'prevDesk' ? -1 : 1)
 }
 function commandAvailable(action) {
+  if (action === 'invite' || action === 'conversations')
+    return driveAvailable() && !standup && !liveReplay && !$('#conversation .cv-confirm')
   if (action === 'mute') return sound.enabled
   if (action === 'attention') return !!(local && !disconnected && story?.needs.length)
   if (['guide', 'quiet', 'light', 'records', 'companion'].includes(action)) return true
@@ -2518,6 +2522,7 @@ function runCommand(action) {
         mac: !!mac,
         tour: standup,
         desktop: !!window.gardenDesktop?.setCompanion,
+        conversations: supportsInvitations(),
         keys: options.keys,
         available: commandAvailable,
       }),
@@ -2526,6 +2531,8 @@ function runCommand(action) {
     return
   }
   const target = captionTarget(standup, action)
+  if (action === 'invite') return chats.launch({ from: chats.person(selectedId) })
+  if (action === 'conversations') return chats.list(chats.person(selectedId))
   if (target !== undefined) {
     standup.index = target - 1
     return advance(true)
@@ -2874,11 +2881,6 @@ function bind() {
   )
   document.addEventListener('keydown', (e) => {
     if (modal.open || e.defaultPrevented || e.isComposing) return
-    if (driveAvailable() && (e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'o') {
-      e.preventDefault()
-      chats.launch({ from: chats.person(selectedId) })
-      return
-    }
     if (byWindow && e.key === 'Escape') {
       e.preventDefault()
       return direct(false)
@@ -2888,7 +2890,7 @@ function bind() {
       quietView(false)
       return
     }
-    const command = findDeskShortcut(e) ? 'find' : options.keys && shortcut(e, standup)
+    const command = findDeskShortcut(e) ? 'find' : conversationShortcut(e) || (options.keys && shortcut(e, standup))
     if (command && commandAvailable(command)) {
       if (
         command === 'find' &&

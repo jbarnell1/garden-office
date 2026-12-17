@@ -31,6 +31,28 @@ const tourCommands = [
 ]
 const commandsFor = (tour) => (tour ? tourCommands : commands)
 
+const conversationCommands = [
+  ['invite', 'New conversation', 'O', 'plus'],
+  ['conversations', 'Conversations', 'Y', 'messages-square'],
+]
+
+export function conversationShortcut(event, composer) {
+  if (
+    event.defaultPrevented ||
+    event.repeat ||
+    event.isComposing ||
+    event.keyCode === 229 ||
+    event.altKey ||
+    !event.shiftKey ||
+    !!event.ctrlKey === !!event.metaKey ||
+    event.target?.isContentEditable ||
+    (event.target !== composer &&
+      event.target?.matches?.('input,textarea,select,[role=textbox],[role=combobox],[role=slider]'))
+  )
+    return
+  return conversationCommands.find(([, , key]) => key === event.key?.toUpperCase())?.[0]
+}
+
 export function captionTarget(tour, action) {
   if (!tour || !['nextCaption', 'prevCaption'].includes(action)) return
   const index = tour.index + (action === 'nextCaption' ? 1 : -1)
@@ -76,7 +98,7 @@ export function waitingDesk(needs, current) {
   return eligible[(index + 1) % eligible.length]?.personId
 }
 
-export function shortcutGuide({ mac, desktop, keys, available, tour }) {
+export function shortcutGuide({ mac, desktop, keys, available, tour, conversations }) {
   const modifier = mac ? '⌘' : 'Ctrl + '
   const key = (name) => '<kbd>' + esc(name) + '</kbd>'
   const rows = commandsFor(tour)
@@ -84,6 +106,15 @@ export function shortcutGuide({ mac, desktop, keys, available, tour }) {
     .map(
       ([id, label, k, symbol]) =>
         `<button data-command="${id}" ${available(id) ? '' : 'disabled'}>${icon(symbol)}<span>${label}</span>${key(id === 'find' ? modifier + k : k)}</button>`,
+    )
+  if (conversations && !tour)
+    rows.splice(
+      1,
+      0,
+      ...conversationCommands.map(
+        ([id, label, k, symbol]) =>
+          `<button data-command="${id}" ${available(id) ? '' : 'disabled'}>${icon(symbol)}<span>${label}</span>${key((mac ? '⌘⇧' : 'Ctrl+Shift+') + k)}</button>`,
+      ),
     )
   if (desktop)
     rows.push(
@@ -99,6 +130,8 @@ export function shortcutGuide({ mac, desktop, keys, available, tour }) {
 }
 
 const synonyms = {
+  invite: 'start chat agent worker same folder',
+  conversations: 'switch chat agent list recent resume history',
   prevCaption: 'back previous standup speaker story',
   nextCaption: 'forward advance standup speaker story',
   pauseTour: 'pause play resume standup replay story',

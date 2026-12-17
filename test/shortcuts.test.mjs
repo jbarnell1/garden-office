@@ -2,12 +2,52 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   shortcut,
+  conversationShortcut,
   shortcutGuide,
   waitingDesk,
   nearbyDesk,
   matchesAction,
   captionTarget,
 } from '../public/shortcuts.js'
+
+test('conversation chords open navigation only, without taking other fields or shortcuts', () => {
+  const chord = { ctrlKey: true, shiftKey: true, key: 'Y' }
+  assert.equal(conversationShortcut(chord), 'conversations')
+  assert.equal(conversationShortcut({ ...chord, key: 'O' }), 'invite')
+  assert.equal(conversationShortcut({ metaKey: true, shiftKey: true, key: 'o' }), 'invite')
+  assert.equal(conversationShortcut({ metaKey: true, shiftKey: true, key: 'Y' }), 'conversations')
+  for (const change of [
+    { ctrlKey: false },
+    { shiftKey: false },
+    { metaKey: true },
+    { altKey: true },
+    { key: 'J' },
+    { key: 'Enter' },
+    { keyCode: 229 },
+    { isComposing: true },
+    { repeat: true },
+    { defaultPrevented: true },
+    { target: { isContentEditable: true } },
+  ])
+    assert.equal(conversationShortcut({ ...chord, ...change }), undefined)
+  const target = { matches: () => true }
+  assert.equal(conversationShortcut({ ...chord, target }), undefined)
+  assert.equal(conversationShortcut({ ...chord, target }, {}), undefined)
+  assert.equal(conversationShortcut({ ...chord, target }, target), 'conversations')
+})
+
+test('only live projects offer the conversation forms in the guide', () => {
+  const config = { keys: false, available: () => true }
+  assert.doesNotMatch(shortcutGuide(config), /data-command="invite"|data-command="conversations"/)
+  const live = { ...config, conversations: true }
+  assert.match(shortcutGuide(live), /Ctrl\+Shift\+Y/)
+  assert.match(shortcutGuide(live), /Ctrl\+Shift\+O/)
+  assert.match(shortcutGuide({ ...live, mac: true }), /⌘⇧Y/)
+  assert.match(shortcutGuide({ ...live, mac: true }), /⌘⇧O/)
+  assert.doesNotMatch(shortcutGuide({ ...live, tour: {} }), /data-command="invite"/)
+  assert.ok(matchesAction('conversations', 'Conversations', 'switch agent'))
+  assert.ok(matchesAction('invite', 'New conversation', 'start chat'))
+})
 
 test('a standup moves one caption at a time without taking the last action or changing desks', () => {
   const tour = { rows: [{}, {}, {}], index: 0 }

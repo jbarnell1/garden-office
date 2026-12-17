@@ -179,6 +179,33 @@
   overflow-wrap: anywhere;
   margin: 3px 0 11px;
 }
+#review-desk .cr-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+#review-desk .cr-copy button {
+  color: var(--green);
+  background: #e5ecdf;
+  padding: 6px 10px;
+  min-height: 36px;
+  font-size: 13px;
+}
+#review-desk .cr-copy button:hover {
+  background: #dae6d5;
+}
+#review-desk .cr-copy small {
+  flex: 1 1 150px;
+}
+#review-desk .cr-copy [role='status'] {
+  color: var(--green);
+  flex-basis: 100%;
+}
+#review-desk .cr-copy textarea {
+  min-height: 6em;
+  margin-bottom: 6px;
+}
 #review-desk .cr-follow {
   border-top: 1px solid var(--line);
   margin: 0;

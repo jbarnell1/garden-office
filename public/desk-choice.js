@@ -347,6 +347,36 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       }
       input.oninput = render
       render()
+      // The pinned waiting desk can precede the search input in DOM order.
+      // Walk only current, enabled cards. Never target a Forget or New button.
+      root.addEventListener('keydown', (event) => {
+        if (
+          event.defaultPrevented ||
+          event.isComposing ||
+          event.keyCode === 229 ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return
+        if (event.target !== input && !event.target.matches('[data-row]')) return
+        if (event.key === 'Enter') {
+          if (event.repeat || event.target === input) event.preventDefault()
+          if (event.repeat || event.target !== input || !input.value.trim()) return
+          const matches = root.querySelectorAll('[data-row]:enabled')
+          if (matches.length === 1) matches[0].click()
+          else matches[0]?.focus()
+          return
+        }
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+        event.preventDefault()
+        const targets = [input, ...root.querySelectorAll('[data-row]:enabled')]
+        const index = targets.indexOf(event.target)
+        const delta = event.key === 'ArrowDown' ? 1 : -1
+        targets[(index + delta + targets.length) % targets.length].focus()
+      })
+      if (!window.matchMedia('(pointer: coarse)').matches) input.focus()
       refreshList = (updated) => {
         if (!active()) return
         live = updated.filter((r) => r.state !== 'closed')

@@ -245,7 +245,7 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       }
     }
   }
-  function review(id) {
+  function review(id, snapshot) {
     const row = requireRow(id)
     const office = ctx()
     if (!office.git) return
@@ -253,7 +253,9 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       let turn
       return {
         async read() {
-          const result = await call({ action, id })
+          // Standup already fetched the matching turn before leaving its card.
+          const result = action === 'review' && snapshot ? snapshot : await call({ action, id })
+          if (action === 'review') snapshot = undefined
           turn = result.turn
           return result.review
         },
@@ -272,6 +274,7 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       modal,
       name,
       folder: office.folderLabel(row.tree),
+      showExchange: !!snapshot,
       ...binding('review'),
     })
     const root = document.createElement('div')
@@ -418,7 +421,19 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
         )
       )
         return false
+      let snapshot
+      if (row.reviewedReply && ctx().git) {
+        snapshot = await call({ action: 'review', id: row.id })
+        if (
+          !stillHere() ||
+          snapshot.turn !== row.turn ||
+          snapshot.review?.followUp?.state !== 'returned' ||
+          !sameReply(row, lookup(row.id))
+        )
+          return false
+      }
       visit(row.id, decision)
+      if (snapshot) await review(row.id, snapshot)
       return true
     },
     get ended() {

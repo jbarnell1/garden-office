@@ -59,6 +59,45 @@ function miniature() {
   return { add, bake, block, round, rod, lathe, leaf, roof }
 }
 
+// A maple picture stand with a brass lip and an ivory mat. The frame
+// follows the photo's aspect ratio within the cabinet's allotted space.
+// This mesh and texture belong to one room and never enter the prop cache.
+export function pictureStand(image) {
+  const { block, round, rod, bake } = miniature()
+  const ratio = image.width / image.height
+  const h = Math.min(0.291, 0.425 / ratio)
+  const w = h * ratio
+  const width = Math.max(0.229, w + 0.065)
+  const height = Math.max(0.196, h + 0.065)
+  const walnut = 0x985f42
+  const maple = 0xe2aa78
+  const brass = 0xd59a56
+  const tilt = -0.19
+  const center = 0.018 + (height * Math.cos(tilt)) / 2
+  const forward = (z) => [0, center - z * Math.sin(tilt), z * Math.cos(tilt)]
+  round(width * 0.79, 0.027, 0.177, 0.008, walnut, 0, 0.0135, -0.016)
+  round(width * 0.76, 0.009, 0.161, 0.003, maple, 0, 0.029, -0.016)
+  round(width, height, 0.031, 0.009, walnut, ...forward(0), tilt)
+  round(width - 0.005, height - 0.005, 0.012, 0.005, maple, ...forward(0.013), tilt)
+  block(width - 0.023, height - 0.023, 0.004, brass, ...forward(0.019), tilt)
+  block(width - 0.029, height - 0.029, 0.003, porcelain, ...forward(0.021), tilt)
+  for (const s of [-1, 1]) {
+    const x = width * 0.283 * s
+    round(0.021, 0.025, 0.015, 0.004, brass, x, 0.04, 0.058)
+    rod(0.003, 0.003, dark, x, 0.041, 0.067, Math.PI / 2)
+  }
+  const frame = bake()
+  const map = new T.CanvasTexture(image)
+  map.colorSpace = T.SRGBColorSpace
+  const print = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map, roughness: 0.87 }))
+  print.position.set(...forward(0.023))
+  print.rotation.x = tilt
+  print.receiveShadow = true
+  frame.add(print)
+  frame.rotation.y = 0.1
+  return frame
+}
+
 export function galleryObject(kind = 'books', region = 'cascadia') {
   const { add, bake, block, round, rod, lathe, leaf, roof } = miniature()
   const { swatches, trim, post, shade } = finish(region)

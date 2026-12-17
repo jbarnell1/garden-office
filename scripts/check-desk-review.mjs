@@ -200,7 +200,7 @@ async function run(browser, touch, delivery = false) {
   page.setDefaultTimeout(16000)
   const click = (selector) => (touch ? page.tap(selector) : page.click(selector))
   const review = page.locator('#review-desk')
-  const draft = review.locator('textarea')
+  const draft = review.locator('.cr-follow textarea')
   const submit = review.locator('button[type=submit]')
   const patch = review.locator('#cr-patch')
   const shot = async (stage, panel = review) => {
@@ -213,6 +213,20 @@ async function run(browser, touch, delivery = false) {
     await page.screenshot({ path: join(values.shots, label + '-' + stage + '.png'), animations: 'disabled' })
   }
   try {
+    // Never interact with the system clipboard. Delay one result across a
+    // refresh so a previous receipt cannot update the newly opened one.
+    await page.addInitScript(() => {
+      window.copies = []
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          async writeText(value) {
+            if (window.denyCopy) throw Error('Permission denied')
+            window.copies.push(value)
+            if (window.deferCopy) await new Promise((resolve) => (window.finishCopy = resolve))
+          },
+        },
+      })
+    })
     await page.route('**/*', (route) => {
       const req = route.request()
       if (!req.url().startsWith(app.url)) {
@@ -274,11 +288,68 @@ async function run(browser, touch, delivery = false) {
       assert.equal(await receipt.locator('p b').count(), 0)
       await receipt.scrollIntoViewIfNeeded()
       await shot('review-reply')
+      const copy = '.cr-report [data-copy-exchange]'
+      const copied = () => page.evaluate(() => window.copies)
+      assert.deepEqual(await copied(), [])
+      const requestCount = requests.length
+      if (touch) await click(copy)
+      else await page.locator(copy).press('Enter')
+      await receipt.locator('[role=status]:has-text("Copied to clipboard")').waitFor()
+      const [value] = await copied()
+      assert.ok(value.startsWith('Reviewed commit ' + git('rev-parse', 'HEAD')))
+      assert.ok(value.includes(check))
+      assert.match(value, /matches the reviewed snapshot/)
+      assert.match(value, /12 passed.*<b>Fixture<\/b>/)
+      assert.doesNotMatch(value, /Simulated delivery step|diff --git|personal\.txt/)
+      assert.equal(requests.length, requestCount)
+      assert.equal(await draft.inputValue(), '')
+      await page.evaluate(() => (window.deferCopy = true))
+      await click(copy)
+      await page.waitForFunction(() => !!window.finishCopy)
+      await page.locator(copy).dispatchEvent('click')
+      assert.equal((await copied()).length, 2)
       await edit(11)
       await click('#review-desk [data-refresh]')
       await receipt.locator('summary:has-text("Changed")').waitFor()
       assert.ok(await receipt.locator('p').first().isHidden())
+      await click('.cr-report summary')
+      await page.evaluate(() => {
+        window.finishCopy()
+        window.deferCopy = false
+        window.denyCopy = true
+      })
+      assert.equal(await receipt.locator('[role=status]').textContent(), '')
+      await click(copy)
+      const fallback = receipt.locator('textarea:focus')
+      await fallback.waitFor()
+      const attempted = await fallback.inputValue()
+      assert.match(attempted, /checkout has changed/)
+      assert.ok(attempted.includes(check))
+      assert.ok(
+        await fallback.evaluate(
+          (el) => el.readOnly && !el.selectionStart && el.selectionEnd === el.value.length,
+        ),
+      )
+      await shot('review-copy')
+      assert.equal((await copied()).length, 2)
+      assert.equal(await draft.inputValue(), '')
+      assert.equal(requests.length, requestCount + 1)
       assert.equal(messages.length, 4)
+      await page.keyboard.press('Escape')
+      await page.waitForSelector('.cv-feed:has-text("12 passed")')
+      await click('[data-chat=back]')
+      await click('#gather')
+      const card = page.locator('.standup-card')
+      await card.locator('[data-act=openReply]:has-text("Review reply")').waitFor()
+      assert.doesNotMatch(await card.innerText(), /12 passed|Test this commit|Fixture/)
+      await click('[data-act=openReply]')
+      await receipt.locator('summary:focus').waitFor()
+      assert.ok(await receipt.locator('p').first().isVisible())
+      assert.match(await receipt.innerText(), /12 passed/)
+      assert.match(await receipt.innerText(), /checkout has changed/)
+      assert.equal(requests.length, requestCount + 2)
+      assert.equal(messages.length, 4)
+      await shot('standup-exchange')
       assert.deepEqual(errors, [])
       console.log(label + ' passed. Local commit, simulated tracking ref, draft request and testing at HEAD.')
       return

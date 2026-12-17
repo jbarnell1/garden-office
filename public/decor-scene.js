@@ -2,7 +2,7 @@ import * as T from './three.js'
 import { galleryEdge } from './architecture.js'
 import { decorChoices } from './decor.js'
 import { meetingRug } from './decor-textiles.js'
-import { galleryObject, planterObject } from './decor-objects.js'
+import { galleryObject, pictureStand, planterObject } from './decor-objects.js'
 
 // World coordinates are derived exclusively from the active floor plan.
 // Each point sits on an existing surface. Pins and camera targets follow
@@ -18,6 +18,7 @@ function surfaces(plan) {
 }
 
 const views = {
+  picture: { az: 0.22, el: 0.27, height: 0.191, halfWidth: 0.415, halfHeight: 0.323 },
   gallery: { az: 0.195, el: 0.447, height: 0.246, halfWidth: 0.847, halfHeight: 0.594 },
   planter: { az: 0.377, el: 0.366, height: 0.24, halfWidth: 1.289, halfHeight: 0.755 },
   rug: { az: 0.29, el: 1.195, height: 0.115, halfWidth: 1.86, halfHeight: 1.59 },
@@ -26,7 +27,7 @@ const views = {
 export function decorView(plan, id) {
   if (!plan || !Object.hasOwn(views, id)) return
   const spec = views[id]
-  const at = surfaces(plan)[id]
+  const at = surfaces(plan)[id === 'picture' ? 'gallery' : id]
   at.y += spec.height
   return { ...spec, at }
 }
@@ -68,7 +69,7 @@ export function decorateRooms(prepare, dispose) {
 function roomDecor(plan, room, nook, prepare, dispose, copy) {
   const slots = surfaces(plan)
   const current = {}
-  let previous, style, lamp
+  let previous, style, lamp, picture
   function swap(id, mesh) {
     const old = current[id]
     if (old) {
@@ -83,10 +84,15 @@ function roomDecor(plan, room, nook, prepare, dispose, copy) {
     room.add(mesh)
   }
   return {
-    apply(next, region) {
+    apply(next, region, image) {
       const finish = !next.gallery || next.gallery === 'model' ? region : undefined
-      if (!previous || previous.gallery !== next.gallery || finish !== style)
-        swap('gallery', copy('gallery', galleryObject, next.gallery, finish))
+      if (
+        image !== picture ||
+        (!image && (!previous || previous.gallery !== next.gallery || finish !== style))
+      ) {
+        swap('gallery', image ? pictureStand(image) : copy('gallery', galleryObject, next.gallery, finish))
+        picture = image
+      }
       if (!previous || previous.rug !== next.rug)
         swap('rug', copy('rug', meetingRug, next.rug, !next.rug && !!plan.floor))
       if (previous?.planter !== next.planter) {
