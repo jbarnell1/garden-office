@@ -2,7 +2,7 @@ import { hosts } from './core.js'
 import { esc, icon } from './studio-ui.js'
 import { streamLog } from './conversation-text.js'
 import { conversationShortcut } from './shortcuts.js'
-import { canPass, sameDeskReply } from './continuity.js'
+import { canPass, contextReading, sameDeskReply } from './continuity.js'
 
 import {
   conversationDrafts,
@@ -39,22 +39,7 @@ const set = (el, text) => {
   if (el.textContent !== text) el.textContent = text
 }
 
-export function contextReading(usage) {
-  if (
-    !usage ||
-    !Number.isSafeInteger(usage.tokens) ||
-    usage.tokens < 0 ||
-    !Number.isSafeInteger(usage.limit) ||
-    usage.limit < 1
-  )
-    return
-  const left = Math.max(0, Math.round((100 * (usage.limit - usage.tokens)) / usage.limit))
-  return {
-    label: left + '% context left',
-    description:
-      usage.tokens.toLocaleString() + ' of ' + usage.limit.toLocaleString() + ' context tokens used',
-  }
-}
+export { contextReading }
 
 // Never make a permanent grant, synthesize an answer, or associate a click
 // with a replacement prompt that happens to occupy the same screen position.
@@ -199,7 +184,9 @@ export function conversationPanel({
 
   function compose(v) {
     const { record, entry, field, help, usage, submit, interruptButton, add, files, session } = v
+    const reading = contextReading(session.usage)
     v.pass.hidden = !pass || !canPass(session, record)
+    set(v.pass, !v.pass.hidden && reading?.low ? 'Pass the desk · Context nearly full' : 'Pass the desk')
     const busy = record.files.some((file) => file.busy)
     const over = record.text.length > messageLimit
     const working = activeTurn(session)
@@ -231,7 +218,6 @@ export function conversationPanel({
       })
     }
     help.classList.toggle('cv-over', over)
-    const reading = contextReading(session.usage)
     const showUsage =
       !!reading && !record.files.length && !record.pending && record.text.length <= messageLimit - 500
     usage.hidden = !showUsage

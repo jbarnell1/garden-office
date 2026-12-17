@@ -61,6 +61,7 @@ async function exercise(touch) {
             })
           if (key === 2) emit({ type: 'question', key: 3, title: 'Which coast?' })
           if (key === 3) {
+            if (provider === 'copilot') emit({ type: 'usage', tokens: 88, limit: 100 })
             emit({ type: 'text', text: 'The coast is clear.' })
             emit({ type: 'done' })
           }
@@ -412,8 +413,16 @@ async function exercise(touch) {
     await worker('Piper')
     assert.equal(await p.isVisible('[data-chat=pass]'), false)
     await p.fill(entry, '')
-    await click('[data-chat=pass]')
+    const pass = '[data-chat=pass]'
+    await wait(pass + ':has-text("Context nearly full")')
+    await wait('.cv-usage:has-text("12% context left")')
+    await shot('low-context')
+    if (touch) await click(pass)
+    else await p.locator(pass).press('Enter')
     await wait('#desk-pass [data-pass-provider]:enabled')
+    await wait('[data-pass-context]:has-text("weekly plan usage is separate")')
+    assert.equal(piper.closed, undefined)
+    assert.equal(hosts.at(-1), piper)
     await p.selectOption('[data-pass-provider]', 'claude')
     const note = 'Keep Iris at the same desk. Verify the booking boundary.'
     await p.fill('[data-pass-note]', note)
@@ -427,6 +436,8 @@ async function exercise(touch) {
     await worker('Piper')
     await wait('.cv-feed:has-text("A sample reply")')
     assert.equal(piper.closed, true)
+    assert.equal(await p.isVisible('.cv-usage'), false)
+    assert.equal(await p.innerText(pass), 'Pass the desk')
     assert.equal(hosts.at(-1).provider, 'claude')
     assert.deepEqual(hosts.at(-1).messages, [note])
     assert.equal(hosts.at(-1).cwd, piper.cwd)

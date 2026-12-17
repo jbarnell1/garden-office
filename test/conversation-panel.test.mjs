@@ -318,3 +318,20 @@ test('clearing during a send cannot withdraw the attachment from that in-flight 
   await sent
   assert.deepEqual(calls, [])
 })
+
+test('handover hints use the exact window fraction and never infer a weekly balance', () => {
+  for (const [tokens, limit, low] of [
+    [84, 100, false],
+    [85, 100, true],
+    [846, 1000, false],
+    [100, 100, true],
+    [101, 100, false],
+    [0, 100, false],
+  ]) {
+    const reading = contextReading({ tokens, limit })
+    assert.equal(reading.low, low)
+    assert.doesNotMatch(reading.label, /week|quota|plan/i)
+  }
+  assert.equal(contextReading({ tokens: 9999, limit: 10000 }).label, '<1% context left')
+  assert.equal(contextReading({ remainingWeekly: 1 }), undefined)
+})

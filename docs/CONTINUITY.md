@@ -23,7 +23,7 @@ The suggested note uses at most the last request and reply. A turn with an attac
 
 The preview lasts two minutes. A changed turn, checkout, application or project invalidates it. A failed startup leaves the original desk available when its provider is still connected. A lost acknowledgement after sending can mean work already started. Check the new provider before considering another request. The office does not resend it.
 
-A provider context window, a weekly account allowance and a network disconnect are different things. Garden Office cannot infer a weekly reset from context usage. The live desk needs a completed reply and explicit approval. Make a handoff before exhausting a provider. An external desktop app's private context, unfinished actions, authorizations and unsent drafts cannot be transferred.
+**Context nearly full** appears on an eligible desk when a completed turn's context reading leaves 15% or less of the conversation window available. You can continue with this provider. On your next send, the previous reading clears. An interrupted or failed turn leaves no reminder. A provider context window, a weekly account allowance and a network disconnect are different things. Garden Office cannot infer a weekly reset from context usage. The live desk needs a completed reply and explicit approval. Make a handoff before exhausting a provider. An external desktop app's private context, unfinished actions, authorizations and unsent drafts cannot be transferred.
 
 ## A bounded unattended trial
 

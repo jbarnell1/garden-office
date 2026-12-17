@@ -7,6 +7,27 @@ import { esc } from './studio-ui.js'
 const limit = conversationLimits.handover
 const validNote = (text) => validMessage(text, limit)
 
+// A context sample describes one conversation window. It never says how
+// many requests this account can make or when a weekly allowance resets.
+export function contextReading(usage) {
+  if (
+    !usage ||
+    !Number.isSafeInteger(usage.tokens) ||
+    usage.tokens < 0 ||
+    !Number.isSafeInteger(usage.limit) ||
+    usage.limit < 1
+  )
+    return
+  const remaining = usage.limit - usage.tokens
+  const left = Math.max(0, Math.round((100 * remaining) / usage.limit))
+  return {
+    label: (remaining > 0 && left === 0 ? '<1' : left) + '% context left',
+    description:
+      usage.tokens.toLocaleString() + ' of ' + usage.limit.toLocaleString() + ' context tokens used',
+    low: remaining >= 0 && remaining / usage.limit <= 0.15,
+  }
+}
+
 export function sameDeskReply(source, current) {
   return (
     sameReply(source, current) &&
@@ -55,8 +76,10 @@ export function handoverNote(session) {
 }
 
 function markup(source) {
+  const reading = contextReading(source.usage)
   return `<section id="desk-pass" class="chat-setup">
     <strong>${esc(source.name)} · Desk ${esc(source.seat)} · ${esc(hosts[source.provider])}</strong>
+    ${reading?.low ? `<small data-pass-context>${esc(reading.label)} in this conversation. Your weekly plan usage is separate. You can also stay with this provider.</small>` : ''}
     <small>Start a fresh conversation in the same folder. Only this note carries over. Attachments, approvals and chat history stay behind.</small>
     <label>Next provider<select data-pass-provider disabled></select></label>
     <label>Handover note<textarea data-pass-note rows="6" placeholder="Goal, constraints and next step" autocomplete="off" spellcheck="false" maxlength="${limit}" aria-describedby="pass-help"></textarea></label>

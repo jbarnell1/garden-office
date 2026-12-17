@@ -619,3 +619,51 @@ test('a delayed arrival cannot outlive a closed desk, a cancelled request or a p
     })
   }
 })
+
+test('context hints expire on the next send and never carry across interruption, error or provider change', async (t) => {
+  const { start, send, hosts, status, request } = await fixture(t)
+  const { id } = await start()
+  const { emit } = hosts[0]
+  const sample = { type: 'usage', tokens: 91, limit: 100 }
+  const reply = () => {
+    emit({ type: 'text', text: 'test' })
+    emit({ type: 'done' })
+  }
+  const read = async () => (await status(id)).usage
+  emit(sample)
+  assert.equal(await read(), undefined)
+  await send(id)
+  emit(sample)
+  reply()
+  assert.deepEqual(await read(), { tokens: 91, limit: 100 })
+  emit({ ...sample, tokens: 1 })
+  assert.equal((await read()).tokens, 91)
+  await send(id)
+  assert.equal(await read(), undefined)
+  emit(sample)
+  emit({ ...sample, limit: 0 })
+  reply()
+  assert.equal(await read(), undefined)
+  await send(id)
+  emit(sample)
+  emit({ type: 'error', text: 'Session unavailable' })
+  assert.equal(await read(), undefined)
+  await send(id)
+  emit(sample)
+  await request('interrupt', { id, turn: (await status(id)).turn })
+  assert.equal(await read(), undefined)
+  await send(id)
+  emit(sample)
+  reply()
+  const { confirm } = await request('previewPass', {
+    id,
+    turn: (await status(id)).turn,
+    text: 'Carry on',
+    provider: 'claude',
+    remember: false,
+  })
+  const target = await request('pass', { confirm, trusted: true })
+  assert.equal(target.status, 'ok')
+  assert.equal((await status(target.id)).usage, undefined)
+  assert.equal(await read(), undefined)
+})
