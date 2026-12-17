@@ -1,3 +1,4 @@
+import { driveProblem } from './drive-client.js'
 import { bindReturn } from './desk-resume.js'
 import { modeLabel, renderOptions } from './desk-options.js'
 import { passLabel, providerReading } from './continuity.js'
@@ -13,6 +14,7 @@ import {
   intakeTopic,
   providers,
   validSeat,
+  validName,
 } from './contracts-conversation.js'
 
 export const providerName = (id) => (Object.hasOwn(hosts, id) ? hosts[id] : 'Agent')
@@ -403,19 +405,63 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     }
   }
 
-  function review(preview, data, back, draft, card) {
+  async function continueHere(person, seat, target, drive) {
+    if (!context().available || !validSeat(seat) || !isOpaque(person.id) || person.parent) return
+    const { root, active, signal } = step(
+      'Continue here',
+      '<section class="chat-setup" role="status">Checking the original session…</section>',
+    )
+    try {
+      const { id: session, host: provider, worktree } = person
+      if (provider === 'claude' && person.history?.at(-1)?.presence !== 'interactive') {
+        const result = await drive.connect(session, worktree ?? null, signal)
+        if (!active()) return
+        if (result.status === 'ok') {
+          modal.close()
+          return
+        }
+        if (result.status !== 'resume') throw Error(driveProblem(result.status))
+      }
+      const data = {
+        provider,
+        session,
+        seat,
+        tree: person.linked ? worktree : null,
+        name: validName(person.name) ? person.name : 'Desk ' + seat,
+        ...(provider === 'codex' && target && { target }),
+      }
+      const preview = await call({ action: 'observed', ...data }, signal)
+      if (!active()) return
+      if (
+        !preview.observed ||
+        preview.status !== 'preview' ||
+        preview.provider !== provider ||
+        !isOpaque(preview.confirm)
+      )
+        throw Error('Check the original conversation and try again.')
+      review(preview, data, () => modal.close(), undefined, undefined, () =>
+        continueHere(person, seat, target, drive),
+      )
+    } catch (error) {
+      if (active()) root.textContent = error.message
+    }
+  }
+
+  function review(preview, data, back, draft, card, retry) {
+    const release = preview.imported || preview.observed
     const provider = providerName(data.provider)
     const {
       root: holder,
       active,
       signal,
     } = step(
-      data.resume ? 'Resume with ' + esc(provider) : 'Connect to ' + provider,
+      data.resume || preview.observed ? 'Resume with ' + esc(provider) : 'Connect to ' + provider,
       `<section class="chat-setup chat-review">
     <b>${esc(data.name)} · Desk ${data.seat}${data.topic ? ' · ' + esc(data.topic) : ''}</b>
     <small>${esc(data.model || 'Default model')} · ${esc(modeLabel(data.provider, data.mode))}${data.remember ? ' · Keep in Recent' : ''}</small>
     ${card ? `<small>Saved thread · ${esc(card.name)}${card.topic ? ' · ' + esc(card.topic) : ''} · ${esc(new Date(card.at).toLocaleString())}</small>` : ''}
     ${card?.previousProvider ? `<small data-resume-origin>${esc(passLabel(card))} · Only the saved ${esc(provider)} thread will open.</small>` : ''}
+    ${preview.observed ? '<small>Finish any pending requests and close the original chat first. Only this thread will open. No message will be sent.</small>' : ''}
     ${card && !preview.imported ? '<small>Close this conversation elsewhere before resuming.</small>' : ''}
     ${card?.savedDraft ? '<small>Saved draft · Restore it after connecting.</small>' : ''}
     ${draft ? '<small>Your draft will open for review. Only Send shares it with the provider.</small>' : ''}
@@ -423,9 +469,9 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     <p>This starts ${provider} under your account. Project settings and hooks may run. Messages and attachments can use your plan, run commands and change files under your provider’s rules.</p>
     ${data.provider === 'claude' ? '<small>Claude Code’s noninteractive mode skips its usual folder trust dialog. Check the path before connecting.</small>' : ''}
     ${data.provider === 'copilot' ? `<small>${copilotPreview}. Use an already signed-in CLI. Resuming a thread and sending images depend on your installed version.</small>` : ''}
-    <label class="chat-save"><input type="checkbox" data-trust>I trust this folder and application.${preview.imported ? ' I closed this conversation everywhere else.' : ''}</label>
+    <label class="chat-save"><input type="checkbox" data-trust>I trust this folder and application.${release ? ' I closed this conversation everywhere else.' : ''}</label>
     <small role="status"></small>
-    <div class="between"><button class="secondary" data-back>Back</button><button class="primary" data-open disabled>${data.resume ? 'Resume' : 'Open conversation'}</button></div></section>`,
+    <div class="between"><button class="secondary" data-back>Back</button><button class="primary" data-open disabled>${data.resume || preview.observed ? 'Resume' : 'Open conversation'}</button></div></section>`,
     )
     const trust = holder.querySelector('[data-trust]')
     const button = holder.querySelector('[data-open]')
@@ -437,7 +483,8 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     }
     button.onclick = async () => {
       if (!active() || !trust.checked || trust.disabled || button.disabled) return
-      if (context().occupied.has(data.seat)) {
+      const occupied = context().occupied
+      if (occupied.has(data.seat) && (!preview.observed || occupied.get(data.seat)?.id !== data.session)) {
         note.textContent = 'That desk filled up. Go back to choose another.'
         return
       }
@@ -449,7 +496,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
             action: 'open',
             confirm: preview.confirm,
             trusted: true,
-            ...(preview.imported && { released: true }),
+            ...(release && { released: true }),
           },
           signal,
         )
@@ -462,7 +509,13 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         if (!active()) return
         note.textContent = e.message
         prev.disabled = false
-        button.hidden = true
+        if (retry && ['externalBusy', 'expired'].includes(e.cause)) {
+          // The original desk may have disappeared when its client closed.
+          // Ask for a fresh review without losing the chosen session key.
+          button.textContent = 'Check again'
+          button.disabled = false
+          button.onclick = () => active() && retry()
+        } else button.hidden = true
       }
     }
   }
@@ -670,5 +723,5 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       root.textContent = e.message
     }
   }
-  return { launch, list, update: (rows, warnings = []) => refreshList?.(rows, warnings) }
+  return { launch, list, continueHere, update: (rows, warnings = []) => refreshList?.(rows, warnings) }
 }

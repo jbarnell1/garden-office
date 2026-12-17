@@ -40,9 +40,17 @@ async function agent(mode, sessionId) {
       assert.deepEqual(params.clientCapabilities, {})
       reply({
         protocolVersion: 1,
-        agentCapabilities: { loadSession: mode !== 'unsupported', promptCapabilities: { image: true } },
+        agentCapabilities: {
+          ...(mode === 'observed' && { sessionCapabilities: { list: {} } }),
+          loadSession: mode !== 'unsupported',
+          promptCapabilities: { image: true },
+        },
       })
+    } else if (method === 'session/list') {
+      assert.equal(params.cwd, process.cwd())
+      reply({ sessions: [{ cwd: process.cwd(), sessionId }] })
     } else if (method === 'session/load' || method === 'session/new') {
+      if (mode === 'observed') assert.equal(method, 'session/load')
       assert.equal(params.cwd, process.cwd())
       assert.deepEqual(params.mcpServers, [])
       if (method === 'session/load') {
@@ -246,4 +254,14 @@ test('similar text without a policy notice stays visible and is emitted once', a
   const parts = f.events.filter((e) => e.type === 'text')
   assert.equal(parts.length, 1)
   assert.equal(done.teamText, parts[0].text)
+})
+
+test('observed Copilot chat checks list support and loads the listed session only', async (t) => {
+  const resolveObserved = ([row]) => row.sessionId
+  const absent = await fixture(t, 'resume')
+  await assert.rejects(absent.open({ resolveObserved }), /list unavailable/)
+  const f = await fixture(t, 'observed')
+  await f.open({ resolveObserved })
+  assert.equal((await f.wait('ready')).hostId, uuid)
+  assert.equal((await f.wait('history')).messages[0].text, 'Earlier')
 })

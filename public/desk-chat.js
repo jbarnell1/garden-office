@@ -60,7 +60,7 @@ export async function conversationRequest(
   } catch {}
   if (body.action === 'pass' && result?.status === 'notStarted') return result
   if (!result || !['ok', 'preview'].includes(result.status))
-    throw Error(errors[result?.status] || errors.offline)
+    throw Error(errors[result?.status] || errors.offline, { cause: result?.status })
   return result
 }
 
@@ -625,6 +625,7 @@ export function deskChat({
     discussion,
     discussRelease: (text, topic, discussion) => handoff(null, text, topic, discussion),
     launch: chooser.launch,
+    continueHere: chooser.continueHere,
     list: chooser.list,
     merge: (history, trees) => applyPresence(history, rows, trees),
     mark(people) {

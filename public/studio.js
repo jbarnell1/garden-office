@@ -55,6 +55,7 @@ import { codexLabel, codexThread, showCodex, prepareChat, refreshCodex } from '.
 import { request } from './api.js'
 import { journal } from './journal.js'
 import { conversationWorker, dress, roster } from './roster.js'
+import { validProvider } from './contracts-conversation.js'
 import { projectWorker } from './contracts-presence.js'
 import { noteList, answerDecision } from './desk-notes.js'
 import { boardSeats } from './board.js'
@@ -392,6 +393,11 @@ function refreshProfile(panel, input) {
     }
   }
   invitations.bindProfile(panel, input.p)
+  const resume = panel.querySelector('[data-continue-here]')
+  if (resume) resume.onclick = () => {
+    if (selectedId !== input.p.id || !driveAvailable() || modal.open) return
+    chats.continueHere(input.p, input.seat, input.codexSession, invitations.client)
+  }
   refreshPullWatch(input.p.worktree ?? null)
   const details = panel.querySelector('.family details')
   if (expanded && details) details.open = true
@@ -448,6 +454,8 @@ function showContext() {
       disconnected,
       desktopReturn: project.windows,
       canInspectGit: canInspectGit(p),
+      canContinue: driveAvailable() && p.presence?.kind === 'observed' && !p.parent &&
+        validProvider(p.host) && !chats.person(p.id) && !playback.current && !liveReplay,
       owned: driveAvailable() && invitations.client.get(p.id),
       codexSession: local && project.codex && chatKey(codexThread(desktop, p)),
       returnGrant: returnable.get(p.history?.at(-1)?.session),
@@ -1368,7 +1376,7 @@ async function readActivity() {
     let includeOwned = driveAvailable()
     if (disconnected && supportsInvitations()) {
       const fresh = await invitations.client.tick(true)
-      includeOwned = fresh?.status === 'ok' && fresh.enabled && supportsInvitations()
+      includeOwned = fresh?.status === 'ok' && invitations.client.active && supportsInvitations()
     } else if (includeOwned) invitations.client.tick()
     if (project.explicit && !project.simulation && !project.hosted) iris.sync(feed.resident, residentRevision)
     const rows = occupants(history, prefs, scopeChanged ? [] : sessions, includeOwned)

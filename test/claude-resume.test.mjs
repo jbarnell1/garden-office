@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { conversations } from '../lib/conversations.mjs'
-import { digest } from '../observer/events.mjs'
+import { projectKey } from '../observer/project.mjs'
+import { digest, sessionKey } from '../observer/events.mjs'
 import { chatModes } from '../public/contracts-chat-options.js'
 
 const desk = { tree: null, name: 'Finch', seat: 1 }
@@ -374,3 +375,77 @@ test('a new Codex desk needs a completed reply before switching, and never resen
     ],
   )
 })
+
+test('continue at the observed desk verifies release and current identity without a saved link', async (t) => {
+  const { request, cwd, row, hosts, queries, open, status } = await fixture(t)
+  const provider = 'claude'
+  const session = sessionKey(await projectKey(cwd), provider, row.hostId)
+  const data = { ...desk, provider, session }
+  const preview = () => request('observed', data)
+  await assert.rejects(request('observed', { ...data, session: row.hostId }), RangeError)
+  await assert.rejects(request('observed', { ...data, target: session }), RangeError)
+  assert.equal((await open(await preview(), { released: false })).status, 'externalBusy')
+  assert.equal(queries.length, 0)
+  row.readOnly = true
+  assert.equal((await open(await preview())).status, 'externalBusy')
+  row.readOnly = false
+  assert.equal(
+    (await open(await request('observed', { ...data, session: digest('other') }))).status,
+    'resumeFailed',
+  )
+  assert.equal(hosts.length, 0)
+  const result = await open(await preview())
+  assert.equal(result.status, 'ok')
+  assert.equal(hosts[0].resumeId, row.hostId)
+  assert.deepEqual(hosts[0].messages, [])
+  const chat = await status(result.id)
+  assert.equal(chat.session, session)
+  assert.equal(chat.messages[0].text, 'Earlier reply')
+  assert.equal(JSON.stringify(chat).includes(row.hostId), false)
+  assert.deepEqual((await request('catalog')).recent, [])
+  assert.equal((await request('send', { id: result.id, turn: chat.turn, text: 'Hello again' })).status, 'ok')
+  assert.deepEqual(hosts[0].messages, ['Hello again'])
+})
+
+for (const provider of ['codex', 'copilot'])
+  test(provider + ' verifies the exact observed provider listing and pins the same desk', async (t) => {
+    const { visit, cwd, row, adapters } = await fixture(t)
+    adapters.open = resolve
+    const { request, open } = visit()
+    const sessionId = row.hostId
+    const id = randomUUID()
+    const session = sessionKey(await projectKey(cwd), provider, sessionId)
+    const data = {
+      ...desk,
+      provider,
+      session,
+      ...(provider === 'codex' && { target: digest('chat', session, id) }),
+    }
+    const preview = () => request('observed', data)
+    const record = {
+      id,
+      sessionId,
+      cwd,
+      source: 'cli',
+      updatedAt: Math.floor(Date.now() / 1000),
+      ephemeral: false,
+    }
+    let rows
+    async function resolve(_, options) {
+      const hostId = await options.resolveObserved(rows)
+      options.emit({ type: 'ready', hostId })
+      return { close() {} }
+    }
+    for (rows of [
+      [],
+      [{ ...record, cwd: join(cwd, 'another') }],
+      [record, { ...record, id: randomUUID() }],
+    ]) {
+      assert.equal((await open(await preview())).status, 'resumeFailed')
+    }
+    rows = [record]
+    const result = await open(await preview())
+    assert.equal(result.status, 'ok')
+    assert.equal((await request('status', { id: result.id })).view.session, session)
+    assert.equal((await open(await request('observed', { ...data, seat: 2 }))).status, 'resumeFailed')
+  })

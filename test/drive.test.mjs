@@ -502,3 +502,55 @@ test('ignore relative PATH, checkout executables and command wrappers, and bound
   assert.equal(tail('absent\none\rtwo\nthree\u202E'), 'one\ntwo\nthree')
   assert.equal(tail('x'.repeat(800)).length, 360)
 })
+
+test('connect a background desk without enabling invites, send once and release without stopping', async (t) => {
+  const { request, submit, host, row, session, send, stop, sends } = await fake(t)
+  await request({ action: 'enable', enabled: false })
+  const connect = { action: 'connect', tree: null, session }
+  host.rows = [row]
+  const result = await request(connect)
+  assert.equal(result.status, 'ok')
+  assert.equal(result.enabled, false)
+  assert.equal(result.sessions[0].external, true)
+  assert.equal(result.sessions[0].type, 'idle')
+  assert.equal(JSON.stringify(result).includes(uuid), false)
+  assert.equal((await request(start)).status, 'disabled')
+  assert.ok(host.calls.every(([action]) => action === 'agents'))
+  host.onSend = () => {
+    row.state = 'working'
+  }
+  assert.equal((await submit(send)).type, 'working')
+  assert.deepEqual(sends(), [['--bg', '--resume', uuid, '--', prompt]])
+  const pending = submit(send)
+  await until(async () => (await request(status)).sessions[0].queued === 1)
+  const stale = await confirmed(request, stop)
+  assert.deepEqual((await request({ action: 'release', session })).sessions, [])
+  assert.equal((await pending).status, 'cancelled')
+  assert.equal((await request(send)).status, 'changed')
+  assert.equal((await request(connect)).status, 'ok')
+  assert.equal((await request(stale)).status, 'expired')
+  assert.ok(!host.calls.some(([action]) => action === 'stop'))
+  assert.equal((await submit(stop)).type, 'end')
+  assert.equal(sends().length, 1)
+})
+
+test('observing never authorizes an ambiguous, moved, interactive or replaced Claude worker', async (t) => {
+  const { request, host, row, session, send, path } = await fake(t)
+  const connect = { action: 'connect', tree: null, session }
+  await assert.rejects(request({ ...connect, session: uuid }), RangeError)
+  await assert.rejects(request({ ...connect, path }), RangeError)
+  assert.equal((await request(connect)).status, 'resume')
+  host.rows = [{ ...row, kind: 'interactive' }]
+  assert.equal((await request(connect)).status, 'resume')
+  for (const rows of [[row, row], [{ ...row, cwd: join(path, 'child') }], [{ ...row, id: '--option' }]]) {
+    host.rows = rows
+    assert.equal((await request(connect)).status, 'changed')
+    assert.deepEqual((await request(status)).sessions, [])
+  }
+  host.rows = [row]
+  assert.equal((await request(connect)).status, 'ok')
+  const reviewed = await confirmed(request, send)
+  row.startedAt++
+  assert.equal((await request(reviewed)).status, 'changed')
+  assert.ok(host.calls.every(([action]) => ['agents', '--version'].includes(action)))
+})

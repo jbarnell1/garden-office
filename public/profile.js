@@ -212,6 +212,7 @@ export function profile({
   codexSession,
   canInspectGit = false,
   owned,
+  canContinue = false,
   stage,
   writable = true,
   usage,
@@ -254,9 +255,10 @@ export function profile({
   const changes = local && canInspectGit && !disconnected
   const hostAction = local
     ? `
-    ${codexSession && !disconnected ? `<button class="primary" data-chat="${esc(codexSession)}">${icon('messages-square')} ${p.parent ? 'Parent chat in Codex' : 'Return to Codex'}</button>` : ''}
-    ${returnGrant && !disconnected ? `<button class="primary" data-return="${esc(returnGrant)}">${icon('panels-top-left')} ${desktopReturn ? 'Show terminal window' : 'Select tmux pane'}</button>` : ''}
-    ${owned ? compose(owned) : `<small class="p-hint">${disconnected ? 'Check the original conversation for the latest status.' : host === 'Claude Code' ? 'Return to terminal to reply. This office can only message sessions it started.' : `Reply and handle approvals in ${esc(host || 'the original app')}.`}</small>`}`
+    ${canContinue && !owned ? `<button class="primary" data-continue-here>${icon('messages-square')} Continue here</button>` : ''}
+    ${codexSession && !disconnected ? `<button class="${canContinue ? 'secondary' : 'primary'}" data-chat="${esc(codexSession)}">${icon('messages-square')} ${p.parent ? 'Parent chat in Codex' : 'Return to Codex'}</button>` : ''}
+    ${returnGrant && !disconnected ? `<button class="${canContinue ? 'secondary' : 'primary'}" data-return="${esc(returnGrant)}">${icon('panels-top-left')} ${desktopReturn ? 'Show terminal window' : 'Select tmux pane'}</button>` : ''}
+    ${owned ? compose(owned) : `<small class="p-hint">${disconnected ? 'Check the original conversation for the latest status.' : canContinue ? 'Pending requests stay in the original app.' : `Reply and handle approvals in ${esc(host || 'the original app')}.`}</small>`}`
     : ''
 
   return `<div class="p-wrap p-${area}">
@@ -273,7 +275,7 @@ export function profile({
     <section class="p-activity">
     <div class="p-state${local && (disconnected || ['end', 'stale', 'idle'].includes(p.type)) ? ' quiet' : local && ['waiting', 'error'].includes(p.type) ? ' alert' : ''}">
       <b>${esc(state)}</b>${local ? stamp(p.at, now) : ''}</div>
-    ${local && !owned && p.history?.at(-1)?.presence ? `<div class="p-hint">Claude Code · ${p.history.at(-1).presence === 'background' ? 'Background' : 'Interactive'} session · Status only</div>` : ''}
+    ${local && !owned && p.history?.at(-1)?.presence ? `<div class="p-hint">Claude Code · ${p.history.at(-1).presence === 'background' ? 'Background' : 'Interactive'} session${canContinue ? '' : ' · Status only'}</div>` : ''}
     ${local && stage ? `<div class="p-hint">${esc(stage.label)} · ${stamp(stage.at, now)}</div>` : ''}
     ${local && usage ? '<div class="p-hint">' + esc(usage) + '</div>' : ''}
     ${hostAction}

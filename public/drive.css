@@ -121,6 +121,7 @@
   place-items: center;
 }
 .drive-links {
+  flex-wrap: wrap;
   justify-content: space-between;
 }
 .drive-links button,

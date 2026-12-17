@@ -124,7 +124,7 @@ node server.mjs --project "/path/to/your/project"
 
 In **Local sessions**, choose **[+](docs/CONVERSATIONS.md)** to start an agent. Use **+** inside a conversation for a separate thread. Select **Conversations** to find an existing worker or resume a saved link.
 
-To observe sessions running elsewhere, choose **Local sessions → Office tools → Connect a host**. Claude Code users can start with **Watch here**. Follow the [connection guide](docs/CONNECT.md) to review the hooks and merge them into your project settings. Start a new session in your usual app to check delivery. Each coworker runs their own copy.
+To observe sessions running elsewhere, choose **Local sessions → Office tools → Connect a host**. Claude Code users can start with **Watch here**. Select a worker and choose [**Continue here**](docs/CONVERSATIONS.md#continue-here) to connect a Claude background session or resume a supported chat after closing the original client. Follow the [connection guide](docs/CONNECT.md) to review the hooks and merge them into your project settings. Start a new session in your usual app to check delivery. Each coworker runs their own copy.
 
 If a desk stays empty, [check local connections](docs/DOCTOR.md). The optional command compares project settings with the expected hooks across linked checkouts and leaves your settings alone.
 

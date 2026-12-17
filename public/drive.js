@@ -15,14 +15,14 @@ const role = {
 
 export function deskControls({ sheet, modal, changed, context, onStart, onBoard, api, invalidate }) {
   const client = driveClient(() => {
-    if (!client.enabled) reset()
+    if (!client.active) reset()
     changed()
   })
   const caption = document.getElementById('desk-caption')
   const output = caption.querySelector('span')
   const drafts = new Map()
   let owner, operation, directSession, reading
-  const current = () => context().available && client.enabled
+  const current = () => context().available && client.active
   function hideCaption() {
     owner = undefined
     output.textContent = ''
@@ -72,7 +72,7 @@ export function deskControls({ sheet, modal, changed, context, onStart, onBoard,
   }
   function setup(root) {
     root.innerHTML = `<b>Background sessions</b>
-      <p>Invite and message Claude Code from this project until you close its server. Only sessions started here can be messaged. Claude handles approvals and billing.</p>
+      <p>Invite and message Claude Code from this project until you close its server. You can also connect an existing worker at their desk. Claude handles approvals and billing.</p>
       <div><small data-drive-note></small><button type="button" data-drive-toggle></button></div>`
     const button = root.querySelector('button')
     const notice = root.querySelector('small')
@@ -93,7 +93,8 @@ export function deskControls({ sheet, modal, changed, context, onStart, onBoard,
     const controller = new AbortController()
     operation = controller
     const { signal } = controller
-    const name = label[body.action]
+    const name =
+      body.action === 'stop' && client.get(body.session)?.external ? 'Stop session' : label[body.action]
     sheet(
       name,
       `<section id="drive-review" class="drive-sheet">
@@ -291,6 +292,19 @@ export function deskControls({ sheet, modal, changed, context, onStart, onBoard,
       )
     }
     form.querySelector('[data-stop]').onclick = () => review({ action: 'stop', session: id })
+    const release = form.querySelector('[data-release]')
+    if (release)
+      release.onclick = async () => {
+        if (!current() || context().selected !== id) return
+        release.disabled = true
+        clear()
+        const result = await client.release(id)
+        if (result.status === 'ok') drafts.delete(id)
+        else {
+          release.disabled = false
+          status.textContent = driveProblem(result.status)
+        }
+      }
     latest.onclick = async () => {
       latest.disabled = true
       reading?.abort()
@@ -321,7 +335,7 @@ export function compose(worker) {
   return `<form class="drive-compose" autocomplete="off">
     <div class="drive-row"><input aria-label="Say something" name="line" maxlength="2000" spellcheck="false" placeholder="Say something" required ${blocked ? 'disabled' : ''}>
     <button class="primary" aria-label="Review message" title="Review message" ${blocked ? 'disabled' : ''}>${icon('chevron-right')}</button></div>
-    <div class="drive-links"><button data-output type="button" ${worker.type === 'idle' ? '' : 'disabled'}>Latest output</button><button data-stop type="button">Send home</button></div>
+    <div class="drive-links"><button data-output type="button" ${worker.type === 'idle' ? '' : 'disabled'}>Latest output</button>${worker.external ? '<button data-release type="button" title="Leave Claude running">Disconnect</button>' : ''}<button data-stop type="button">${worker.external ? 'Stop session' : 'Send home'}</button></div>
     <small role="status">${worker.type === 'waiting' ? 'Respond in Claude Code.' : worker.type === 'working' ? 'Working · Messages wait until idle.' : 'Output may include tool text.'}</small>
     <details><summary>Open in terminal</summary><code>${esc(worker.attach)}</code></details>
   </form>`

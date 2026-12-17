@@ -44,7 +44,7 @@ Use an approved, signed-in [GitHub Copilot CLI with ACP support](https://docs.gi
 
 Each desk starts one local `copilot --acp --stdio` process. The CLI handles models, credentials, tools and policies. The office offers one-time decisions only when the CLI provides a displayable request and a one-time option. Incomplete actions cannot be approved. There is no additional client terminal or filesystem service. A model or attachment your version cannot handle may be rejected. Leave the model blank for the provider default.
 
-Use **Recent** to request the same saved session when your version offers history replay. A saved [handover](CONTINUITY.md#recognize-a-saved-handover) can show **Passed from** and the previous provider. Check the receiving provider and folder before resuming. A failed load never creates a substitute conversation. Only office-started sessions are interactive. Watching an existing CLI or VS Code session through [hooks](CONNECT.md) is separate.
+Use **Recent** to request the same saved session when your version offers history replay. A saved [handover](CONTINUITY.md#recognize-a-saved-handover) can show **Passed from** and the previous provider. Check the receiving provider and folder before resuming. A failed load never creates a substitute conversation. For a chat discovered through [hooks](CONNECT.md), use **Continue here** if your installed Copilot CLI supports both session listing and loading.
 
 The installed Windows CLI responded to an isolated ACP handshake and advertised session loading and image input. Scripted subprocess tests cover message streaming, declining and allowing once, interruption, resume, images and incomplete responses. A separate live trial opened a desk, but GitHub policy blocked the model response. The CLI can present this denial as a normal reply. Garden Office recognizes that message and pauses automatic handoffs so the denial cannot count as a completed review. Check [Copilot CLI access with your administrator](https://docs.github.com/en/copilot/how-tos/copilot-cli/administer-copilot-cli-for-your-enterprise) before retrying. Live replies, approvals, resume and team handoffs still need verification for Copilot.
 
@@ -78,7 +78,16 @@ Choose **Conversations**, then search by person, task label, provider or folder.
 
 The local server retains a bounded view of each open conversation in memory, up to 180 entries and about 256,000 characters. Codex may supply a few recent messages when resuming. Claude Code restores its own context and shows new messages from this visit. Context remaining appears only when the provider supplies usable metrics. **Forget** removes a closed conversation’s local shortcut. It leaves the provider’s own history and files untouched. See [data flow and retention](DATA-FLOW.md).
 
-A session opened elsewhere remains observational. [Background invitations](INVITE.md), [Codex discovery](CODEX.md) and [host hooks](CONNECT.md) have separate controls. For an approved, budgeted assignment, open the [team planner](TEAMS.md).
+### Continue here
+
+In **Local sessions**, select a worker discovered through [host hooks](CONNECT.md), Claude Code watch or [Codex discovery](CODEX.md). Choose **Continue here** on their profile. A helper belongs to its parent conversation. Start with the parent desk.
+
+- **Claude background worker** · Connect in place without enabling new [invitations](INVITE.md). Review a message, read the latest output or choose **Disconnect** to leave the session running. **Stop session** has its own confirmation. A blocked worker needs a reply in Claude Code.
+- **Interactive chat** · Leave the review open while you finish the current turn and any approvals in the original app. Close that chat everywhere else, check the folder and application, then confirm **Resume**. Garden Office opens the same thread under the provider’s settings. It sends no opening prompt and saves no new Recent link. You can send your next message and handle new provider requests at the desk.
+
+The office checks recent Claude Code history and live status, inactive Codex threads, or the current Copilot [session list](https://agentclientprotocol.com/protocol/session-list) when supported. Older threads, ambiguous matches and unsupported clients may be unavailable. A status check cannot lock another app. Keep the original client closed while using the desk. If the provider can’t identify the chat, reopen it there. The office won’t start a replacement.
+
+[Background invitations](INVITE.md), [Codex discovery](CODEX.md) and [host hooks](CONNECT.md) have separate controls. For an approved, budgeted assignment, open the [team planner](TEAMS.md).
 
 ### Save a draft for tomorrow
 

@@ -41,7 +41,8 @@ export async function driveRequest(body, signal) {
 export function driveClient(refresh, send = driveRequest, now = Date.now) {
   const seats = new Map()
   const departures = new Map()
-  let enabled = false,
+  let invites = false,
+    enabled = false,
     entries = new Map(),
     revision = 0,
     readAt = -Infinity,
@@ -60,22 +61,24 @@ export function driveClient(refresh, send = driveRequest, now = Date.now) {
   }
   // Never let an older status request resurrect a stopped session, or
   // lose a just-confirmed arrival. Poll metadata independently of hooks.
-  async function sync(body) {
+  async function sync(body, signal) {
     const current = ++revision
     running = true
-    const result = await send(body)
+    const result = await send(body, signal)
     if (current !== revision) return { status: 'changed' }
     running = false
     readAt = now()
-    const before = enabled
+    if (['connect', 'release'].includes(body.action) && result.status !== 'ok') return result
+    const before = invites
     if (result.status === 'ok') {
-      enabled = result.enabled === true
+      invites = result.enabled === true
+      enabled = invites || result.sessions.length > 0
       if (!enabled) {
         seats.clear()
         departures.clear()
       }
       const changed = replace(enabled ? result.sessions : [])
-      if (changed || before !== enabled) refresh()
+      if (changed || before !== invites) refresh()
     } else if (enabled && replace([...entries.values()].map((row) => ({ ...row, type: 'unavailable' }))))
       refresh()
     return result
@@ -132,7 +135,12 @@ export function driveClient(refresh, send = driveRequest, now = Date.now) {
     }
   }
   return {
+    connect: (session, tree, signal) => sync({ action: 'connect', session, tree }, signal),
+    release: (session) => sync({ action: 'release', session }),
     get enabled() {
+      return invites
+    },
+    get active() {
       return enabled
     },
     get,

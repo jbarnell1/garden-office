@@ -278,6 +278,8 @@ Choose **Local sessions → Office tools → Connect a host** to review the prop
 
 Select an agent to see their host, available model information, recent activity, linked sessions and local desk notes. Amber windows mark sessions that may need you. The profile follows the session across desk changes and closes when that session leaves. Check the original host for current questions and approvals. You can [opt into terminal selection](RETURN.md) for a dedicated Windows Terminal window or tmux pane.
 
+To take over work started elsewhere, select the worker and choose [**Continue here**](CONVERSATIONS.md#continue-here). A verified Claude background worker stays running. You can message them, check output, stop the session or disconnect. For a personal chat, open the review first, finish pending requests in the original app, then close that chat there before confirming **Resume**. The office checks the same provider and folder. Session discovery alone never sends a message.
+
 In **Recent activity → Needs you**, choose **Visit** to see the desk. If a **Terminal** or **Pane** shortcut is available, the worker’s name opens the desk and the shortcut takes you back to the host. Helpers may share their lead’s terminal.
 
 ### See who's working together

@@ -78,6 +78,13 @@ async function fixture(mode, threadId) {
     } else if (stage === 'initialized') {
       assert.equal(method, 'initialized')
       stage = ['resume', 'restrictResume', 'elsewhere', 'busy'].includes(mode) ? 'read' : 'create'
+      if (mode === 'observed') stage = 'list'
+    } else if (stage === 'list') {
+      assert.equal(method, 'thread/list')
+      assert.equal(params.cwd, process.cwd())
+      reply({ data: [thread] })
+      mode = 'resume'
+      stage = 'read'
     } else if (stage === 'read') {
       assert.equal(method, 'thread/read')
       assert.deepEqual(params, { threadId, includeTurns: false })
@@ -525,4 +532,17 @@ test('Codex never grants session policy, undisclosed changes, unsupported tools 
   assert.equal(writes.at(-1).result.action, 'decline')
   ask('item/tool/call', {})
   assert.equal(writes.at(-1).error.code, -32601)
+})
+
+test('observed Codex session lists before read and resume and never falls back to create', async (t) => {
+  const s = await setup(t)
+  if (!s) return
+  const opts = { ...s.opts, model: 'custom' }
+  await assert.rejects(
+    openCodex({ ...opts, resolveObserved: () => undefined }, s.launch('observed')),
+    /Unknown/,
+  )
+  const h = await openCodex({ ...opts, resolveObserved: ([row]) => row.id }, s.launch('observed'))
+  assert.equal(s.events[0].hostId, threadId)
+  await h.close()
 })
