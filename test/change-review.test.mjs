@@ -83,9 +83,11 @@ test('departure counts dirty paths and local commits with no file names or remot
 test('a desk rechecks the reviewed patch before one edited follow-up, excluding draft attachments', async (t) => {
   const { root, sources, write } = await fixture(t)
   const sent = []
+  let receive
   const app = conversations({ sources: async () => sources }, digest(root), {
     find: async () => ({ file: 'codex', stamp: 'fixture' }),
     open: async (_, { emit }) => {
+      receive = emit
       emit({ type: 'ready', hostId: '5cde5140-8924-4ef4-bbce-89d89d4c658b' })
       return { send: async (...args) => sent.push(args), close: async () => {} }
     },
@@ -120,6 +122,29 @@ test('a desk rechecks the reviewed patch before one edited follow-up, excluding 
   assert.deepEqual(sent, [['Please test.', []]])
   assert.equal((await ask('status')).view.staged, 1)
   assert.equal((await send(updated.review.digest)).status, 'changed')
+  const report = async () => (await ask('review')).review.followUp
+  receive({ type: 'text', text: 'Checking.' })
+  assert.equal((await report()).state, 'pending')
+  receive({ type: 'tool', text: 'Check calendar' })
+  receive({ type: 'text', text: 'Test result' })
+  receive({ type: 'done' })
+  const original = await report()
+  assert.deepEqual(original, {
+    head: review.head,
+    scope: 'edits',
+    state: 'returned',
+    match: true,
+    request: 'Please test.',
+    answer: 'Test result',
+  })
+  const { rows, view } = await ask('status')
+  assert.doesNotMatch(JSON.stringify(rows), /Please test|Test result|followUp/)
+  assert.equal((await ask('send', { turn: view.turn, text: 'Unrelated' })).status, 'ok')
+  receive({ type: 'text', text: 'Different reply' })
+  receive({ type: 'done' })
+  assert.deepEqual(await report(), original)
+  await write('office.txt', 'Third\n')
+  assert.deepEqual(await report(), { ...original, match: false })
   await ask('close')
   assert.equal((await ask('review')).status, 'changed')
 })

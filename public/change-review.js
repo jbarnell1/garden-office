@@ -323,6 +323,13 @@ function markup(demo) {
       <b></b><code></code><small></small><small data-commit aria-live="polite"></small><small data-worktree-proof aria-live="polite"></small>
     </div>
     <small data-read role="status"></small>
+    <details class="cr-report" hidden>
+      <summary></summary>
+      <small></small>
+      <div tabindex="0" role="region" aria-label="Reviewed exchange">
+        <b>Worker’s reply</b><p></p><b>Your request</b><p></p>
+      </div>
+    </details>
     <section class="cr-changes" hidden>
       <div class="cr-switch" role="group" aria-label="Changes to show">
         ${phases.map((p) => `<button type="button" data-phase="${p}" aria-controls="cr-patch">${labels[p]}</button>`).join('')}
@@ -381,6 +388,42 @@ function summary(el, data) {
   el.hidden = !el.textContent.trim()
 }
 
+function reportAtDesk(el, report) {
+  el.open = false
+  el.hidden = true
+  const [answer, question] = el.querySelectorAll('p')
+  question.textContent = answer.textContent = ''
+  if (!report || typeof report.head !== 'string' || !hashes.test(report.head)) return
+  const { state, scope, head, match } = report
+  const title = {
+    pending: 'Awaiting reply',
+    returned: 'Reply to your request',
+    incomplete: 'No complete reply',
+    expired: 'Earlier exchange no longer in view',
+  }
+  if (!Object.hasOwn(title, state) || !['edits', 'commit'].includes(scope)) return
+  const revision = (scope === 'edits' ? 'edits at ' : 'commit ') + head.slice(0, 12)
+  el.querySelector('summary').textContent =
+    title[state] + ' · ' + revision + (match === false ? ' · Changed' : '')
+  const compare =
+    match === true
+      ? 'Git still matches the reviewed snapshot.'
+      : match === false
+        ? 'The checkout has changed since the request.'
+        : 'The office could not compare the current checkout.'
+  el.querySelector('small').textContent =
+    compare + (state === 'returned' ? ' Test results are self-reported.' : '')
+  const exchange = el.querySelector('[role=region]')
+  exchange.hidden = state !== 'returned'
+  if (!exchange.hidden) {
+    if (typeof report.request !== 'string' || typeof report.answer !== 'string') return
+    question.textContent = normalize(report.request)
+    answer.textContent = normalize(report.answer)
+    exchange.scrollTop = 0
+  }
+  el.hidden = false
+}
+
 export async function reviewDesk({ sheet, modal, name, folder, read, send, demo = false }) {
   sheet(demo ? 'Review the sample change' : 'Review tracked changes', markup(demo))
   const root = modal.querySelector('#review-desk')
@@ -399,6 +442,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
   const status = get('[data-read]')
   const commit = get('[data-commit]')
   const worktree = get('[data-worktree-proof]')
+  const report = get('.cr-report')
   const outcome = get('[data-send]')
   const presets = [...form.querySelectorAll('[data-preset]')]
   const draft = reviewDraft()
@@ -457,6 +501,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
     const snapshot = state === result?.status ? result : {}
     commit.textContent = demo ? '' : commitNote(snapshot)
     worktree.textContent = demo ? '' : worktreeNote(snapshot.worktree)
+    reportAtDesk(report, demo ? undefined : snapshot.followUp)
     summary(get('.cr-revision'), snapshot)
     changes.hidden = !valid
     follow.hidden = !field.value && (!current || !send)
@@ -477,6 +522,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
     if (!active() || busy) return
     busy = true
     compose()
+    reportAtDesk(report)
     status.classList.remove('cr-clear')
     status.textContent = 'Reading tracked edits…'
     commit.textContent = worktree.textContent = ''
@@ -529,6 +575,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
       const result = await send(payload)
       if (!active()) return
       if (result?.status !== 'ok') throw Error('Submission was not confirmed.')
+      reportAtDesk(report)
       draft.submitted()
       field.value = ''
       outcome.textContent =
@@ -536,6 +583,7 @@ export async function reviewDesk({ sheet, modal, name, folder, read, send, demo 
     } catch (err) {
       if (!active()) return
       current = undefined
+      reportAtDesk(report)
       draft.accept(null, field.value)
       commit.textContent = worktree.textContent = ''
       changes.hidden = true

@@ -21,6 +21,10 @@ Check the full path, then [connect that folder](CONNECT.md#one-office-for-linked
 
 After committing, **Refresh** and choose **Follow up → Ask for tests** to check that exact commit. This option needs a valid HEAD with no reported tracked or untracked changes. Review the request before sending. It asks the worker to check the revision again and report the commands, results, failures and gaps. The response is the worker’s report. Garden Office does not run the checks itself.
 
+Reopen review or choose **Refresh**, then expand **Reply to your request**. The most recent reviewed follow-up shows the worker’s reply and your original message together. A later ordinary chat won’t replace it. **Changed** means the reviewed snapshot no longer matches. For example, a test report about the last commit may now predate edits in the working folder. A match compares the same tracked information used to send the request. The office cannot establish what the worker actually ran or detect an edit that was later undone.
+
+The exchange stays at that desk for the current visit. A new reviewed follow-up replaces it. A pending, interrupted or failed request has no completed reply to show. Once either message leaves the recent transcript, the review no longer displays the exchange.
+
 The server rechecks the checkout, turn, revision and tracked patch before sending. If a check fails, refresh, inspect the latest change and confirm the draft again. This does not lock the files. An edit can race a send. If delivery is uncertain, check the conversation before trying again.
 
 The local preview supports up to 100 tracked paths and 12,000 UTF-16 code units across both patches. It excludes untracked contents, submodule changes and pointers. A partial clone, a tracked filter, a conflict, an oversized or binary change, unsupported text or a missing commit can make a preview unavailable. A missing preview says nothing about whether work remains.

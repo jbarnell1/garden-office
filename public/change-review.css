@@ -157,6 +157,28 @@
 #review-desk .cr-meta {
   color: #616a65;
 }
+#review-desk .cr-report {
+  background: #f4f5ec;
+  border-radius: 14px;
+  padding: 5px 12px;
+  margin: 0;
+}
+#review-desk .cr-report summary {
+  font-size: 14px;
+  padding: 7px 0;
+}
+#review-desk .cr-report [role='region'] {
+  max-height: min(34dvh, 340px);
+  overflow: auto;
+  padding: 8px 5px 0 0;
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
+#review-desk .cr-report p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 3px 0 11px;
+}
 #review-desk .cr-follow {
   border-top: 1px solid var(--line);
   margin: 0;

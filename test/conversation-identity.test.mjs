@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { digest } from '../observer/events.mjs'
 import { filterPrefs } from '../lib/preferences.mjs'
-import { hostEvent, overview } from '../lib/conversation-state.mjs'
+import { append, beginFollowUp, followUpReport, hostEvent, overview } from '../lib/conversation-state.mjs'
 import { conversationKey } from '../lib/conversation-history.mjs'
 import { applyPresence } from '../public/desk-chat.js'
 import { decisionLabel, providerChoices, providerName, waitingConversations } from '../public/desk-choice.js'
@@ -259,5 +259,35 @@ test('only a finished text reply from this visit is eligible for standup', () =>
     })
     assert.equal(overview(chat).hasReply, outcome === 'success' ? true : undefined)
     assert.doesNotMatch(JSON.stringify(overview(chat)), /Private/)
+  }
+})
+
+test('review keeps no substitute reply when interrupted, denied or trimmed', () => {
+  const pin = { head: 'a'.repeat(40), digest: 'b'.repeat(24), scope: 'commit' }
+  for (const state of ['error', 'interrupted', 'returned']) {
+    const chat = {
+      state: 'working',
+      length: 0,
+      messages: [],
+      prompts: new Map(),
+      member: { visibleText: () => 'Visible part' },
+    }
+    append(chat, 'user', 'Question')
+    beginFollowUp(chat, pin)
+    chat.interrupted = state === 'interrupted'
+    hostEvent(chat, { type: 'text', text: 'Private reply' })
+    hostEvent(chat, state === 'error' ? { type: 'error', reason: 'copilotPolicy' } : { type: 'done' })
+    const report = followUpReport(chat, {})
+    assert.equal(report.match, undefined)
+    assert.equal(report.answer, state === 'returned' ? 'Visible part' : undefined)
+    assert.equal(report.state, state === 'returned' ? 'returned' : 'incomplete')
+    assert.doesNotMatch(JSON.stringify(report), /Private reply/)
+    if (state === 'returned') {
+      for (let i = 0; i < 180; i++) append(chat, 'note', 'More history')
+      const expired = followUpReport(chat, pin)
+      assert.equal(expired.state, 'expired')
+      assert.equal(expired.answer, undefined)
+      assert.equal(expired.request, undefined)
+    }
   }
 })

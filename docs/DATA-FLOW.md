@@ -52,6 +52,8 @@ The private viewer sends your text and files to the local server. Selected files
 
 ### Approved team assignments
 
+The review table links the last reviewed follow-up to the messages already in the active desk’s transcript. Opening or refreshing the review can return that local question and answer to the same desk. It uses a fingerprint to compare revisions. It retains no extra copy of the messages on disk and removes the exchange from view when either message expires. Standup gets only a reply indicator with the existing desk and turn identifiers.
+
 After a reviewed worktree request, the desk keeps a local fingerprint of the source and registered paths, the requested branch and the approved base in memory. Refreshing review compares the Git registry and checks bounded Git metadata for the matching new checkout (`.git`, `gitdir`, `commondir` and `HEAD`). This check never runs a command in the new checkout, reads its working files or connects it. The result shows a status, branch and matching revision when available.
 
 A [team plan](TEAMS.md) authorizes automatic launches and messages within the reviewed roster, folders and limits. Shared goals, context, roles, tasks and returned results can cross providers. The planner uses the provider default model. Copilot runs through its native CLI over standard I/O, without a separate listener. The server keeps the active plan and recent message events in memory until dismissal or shutdown. Files and provider history follow their own retention rules. The office can cap its own launches and turns. Provider-internal work and charges remain outside those counters.

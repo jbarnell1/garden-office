@@ -60,7 +60,7 @@ async function checkout(folder, delivery) {
     git('remote', 'add', 'origin', 'https://github.com/' + repo + '.git')
     git('update-ref', remote + base, head)
     git('symbolic-ref', remote + 'HEAD', remote + base)
-    return { head, git }
+    return { head, edit, git }
   }
   await edit(10)
   await writeFile(join(folder, 'personal.txt'), 'Untracked sample')
@@ -174,7 +174,12 @@ async function run(browser, touch, delivery = false) {
             else if (messages.length === 1) git('update-ref', remote + branch, 'HEAD')
           }
           messages.push({ text, files })
-          emit({ type: 'text', text: delivery ? 'Simulated delivery step.' : 'The calendar test is ready.' })
+          const response = text.includes('Test this commit')
+            ? 'Calendar tests · 12 passed in the sample. <b>Fixture</b>'
+            : delivery
+              ? 'Simulated delivery step.'
+              : 'The calendar test is ready.'
+          emit({ type: 'text', text: response })
           emit({ type: 'done' })
         },
         async close() {
@@ -257,6 +262,23 @@ async function run(browser, touch, delivery = false) {
       assert.equal(messages.length, 4)
       assert.deepEqual(messages[3], { text: check, files: [] })
       assert.ok(requests.at(-1).expected)
+      await click('#review-desk [data-refresh]')
+      const receipt = review.locator('.cr-report')
+      await receipt.locator('summary:has-text("Reply to your request")').waitFor()
+      assert.ok((await receipt.innerText()).includes(git('rev-parse', 'HEAD').slice(0, 12)))
+      assert.ok(await receipt.locator('p').first().isHidden())
+      await click('.cr-report summary')
+      assert.match(await receipt.innerText(), /matches the reviewed snapshot/)
+      assert.equal(await receipt.locator('p').last().textContent(), check)
+      assert.match(await receipt.locator('p').first().textContent(), /12 passed.*<b>Fixture<\/b>/)
+      assert.equal(await receipt.locator('p b').count(), 0)
+      await receipt.scrollIntoViewIfNeeded()
+      await shot('review-reply')
+      await edit(11)
+      await click('#review-desk [data-refresh]')
+      await receipt.locator('summary:has-text("Changed")').waitFor()
+      assert.ok(await receipt.locator('p').first().isHidden())
+      assert.equal(messages.length, 4)
       assert.deepEqual(errors, [])
       console.log(label + ' passed. Local commit, simulated tracking ref, draft request and testing at HEAD.')
       return
