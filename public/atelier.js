@@ -1,3 +1,4 @@
+import { skyTerrace, archive } from './hq-architecture.js'
 import * as THREE from './three.js'
 import { mergeGeometries } from './merge.js'
 import { finish } from './architecture.js'
@@ -47,11 +48,20 @@ export function atelierSurfaces() {
 }
 
 export function buildAtelier(
-  { width = 10, depth = 7.6, glass: study = true, floor = 0, headquarters = false } = {},
+  {
+    width = 10,
+    depth = 7.6,
+    glass: study = true,
+    floor = 0,
+    headquarters = false,
+    bed = [0, 0.79],
+    telescope,
+  } = {},
   region = 'cascadia',
   surfaces,
 ) {
   // HQ keeps the local landscape, with a consistent conservatory palette.
+  const rooftop = !!telescope
   const accent = [0x437665, 0x528892, 0xa75d52, 0x34596b][floor]
   const finishSet = headquarters
     ? {
@@ -155,11 +165,21 @@ export function buildAtelier(
     place(tube, mat, color, center.x, center.y, center.z)
   }
 
+  const kit = { block, place, turned, wire, metal, ash, stone, glass, paper, clay }
+  if (rooftop) skyTerrace(telescope, width, depth, kit)
+  if (headquarters && floor === 2) archive([3.02, -Z + 0.21], kit)
   if (headquarters) {
     // Terrazzo compass laid flush around the collection, in a different
     // enamel on each landing. Raised metal points catch the afternoon sun.
     const ring = (radius, band, y, tint) =>
-      place(new THREE.RingGeometry(radius - band, radius, 96).rotateX(-Math.PI / 2), clay, tint, 0, y, 0.79)
+      place(
+        new THREE.RingGeometry(radius - band, radius, 96).rotateX(-Math.PI / 2),
+        clay,
+        tint,
+        bed[0],
+        y,
+        bed[1],
+      )
     ring(1.06, 0.36, 0.006, 0xf9e5c5)
     for (const r of [0.79, 1.03]) ring(r, 0.016, 0.008, accent)
     for (let i = 0; i < 40; i++) {
@@ -169,16 +189,20 @@ export function buildAtelier(
         .scale(0.8, i % 5 ? 0.85 : 1.74, 1)
         .rotateX(-Math.PI / 2)
         .rotateY(a)
-      place(mark, metal, i % 5 ? brass : accent, 0.903 * Math.sin(a), 0.009, 0.79 + 0.903 * Math.cos(a))
+      place(
+        mark,
+        metal,
+        i % 5 ? brass : accent,
+        bed[0] + 0.903 * Math.sin(a),
+        0.009,
+        bed[1] + 0.903 * Math.cos(a),
+      )
     }
   }
 
   // Two shallow catenaries of brass-capped bulbs over the open windows.
   // Group the lights with the paper shades so they brighten together at dusk.
-  for (const [start, end] of [
-    [-X + 0.1, -1.18],
-    [galleryEnd, X - 0.1],
-  ]) {
+  for (const [start, end] of [[-X + 0.1, -1.18], ...(rooftop ? [] : [[galleryEnd, X - 0.1]])]) {
     const bays = Math.round((end - start) / 2)
     const span = (end - start) / bays
     for (let bay = 0; bay < bays; bay++) {
@@ -261,7 +285,7 @@ export function buildAtelier(
   // between the player and the interchangeable gallery object.
   const vaseX = galleryEnd >= 1.16 ? 0.184 : null
   const cabinet = buildGallery(
-    { region, x: gallery, z: -Z, width: 2 * half, loft, vaseX },
+    { region, x: gallery, z: -Z, width: 2 * half, loft: loft || rooftop, vaseX },
     { block, place, turned, ash, stone, metal, clay, paper, glass },
   )
   if (vaseX !== null && loft) {
@@ -430,7 +454,7 @@ export function buildAtelier(
     back(metal, brass, u, rail, 0.317, w * 0.873, 0.05, 0.075)
     back(paper, cream, u, rail - 0.032, 0.317, w * 0.846, 0.018, 0.057)
   }
-  planningBoard()
+  if (!rooftop) planningBoard()
 
   // Suspended paper lanterns with bronze collars and bamboo rings.
   function lantern(x, y, r) {

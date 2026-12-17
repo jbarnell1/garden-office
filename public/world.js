@@ -18,6 +18,12 @@ const panorama = `
  uniform sampler2D artwork;
  uniform vec4 horizon;
  uniform float waterLevel, winter;
+ uniform vec2 watch;
+ float seed(vec2 id){
+   vec3 v=fract(id.xyx*vec3(.1031,.1030,.0973));
+   v+=dot(v,v.yzx+33.33);
+   return fract((v.x+v.y)*v.z);
+ }
  uniform vec2 bounds;
  uniform bool cascadia;
  // The low bridge in the Cascadia painting already exists as geometry.
@@ -104,6 +110,24 @@ function dome(uniforms) {
     vec2 cell=vec2(atan(d.x,d.z),asin(d.y))*172.;
     float star=step(.998,fract(sin(dot(floor(cell),vec2(19.7,75.61)))*46354.1));
     col+=star*(1.-smoothstep(.04,.22,length(fract(cell)-.5)))*dusk*altitude;
+    // Anchor the stargazing preview to the dome rather than the viewport.
+    // A full rotation spans an integer number of star cells.
+    if(watch.x>0. && d.y>0.){
+      float clearSky=watch.x*dusk*smoothstep(.012,.102,d.y)*(1.-storm*.88);
+      vec2 p=vec2(atan(-d.x,-d.z),asin(d.y));
+      vec2 stars=p*(432./6.2831853);
+      vec2 id=floor(stars);
+      float shine=seed(id+7.);
+      vec2 point=fract(stars)-.2-.6*vec2(seed(id),seed(id+5.));
+      float radius=length(point);
+      float strength=step(.83,shine)*(.23+.69*pow(shine,11.));
+      float glow=.67*exp(-radius*14.)+exp(-radius*radius*460.);
+      glow+=step(.987,shine)*.55*exp(-64.*min(abs(point.x),abs(point.y))-7.*radius);
+      vec3 indigo=mix(vec3(.129,.096,.244),vec3(.011,.017,.089),smoothstep(.0,.255,d.y));
+      float mistBand=exp(-20.*abs(p.y+.32*p.x-.115));
+      col=mix(col,indigo+vec3(.049,.042,.084)*mistBand,clearSky);
+      col+=vec3(1.,.88,.69)*strength*glow*clearSky*(.9+.1*sin(watch.y+shine*65.));
+    }
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
    }`,
@@ -381,6 +405,7 @@ export function world(scene, region, season) {
   const sky = dome({
     ...uniforms,
     artwork: { value: null },
+    watch: { value: new T.Vector2() },
     winter: { value: winterTint(season) },
     bounds: { value: bounds },
     cascadia: { value: region === 'cascadia' },
@@ -410,6 +435,7 @@ export function world(scene, region, season) {
     if (texture) horizon.fromArray(framing)
     else horizon.set(0, 0, 0, 0)
     sky.material.uniforms.artwork.value = texture ?? null
+    sky.material.uniforms.watch.value.set(air?.skyWatch ?? 0, clock)
     sky.material.uniforms.waterLevel.value = root.position.y
     sky.position.copy(view.camera.position)
     const dir = sunlight(uniforms.sun.value, minutes)

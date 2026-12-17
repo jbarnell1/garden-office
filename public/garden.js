@@ -311,7 +311,7 @@ export function growInside(plan) {
   for (const [x, z] of [
     [-w + 0.18, -d + 2.3],
     [-w + 0.14, d - 0.58],
-    [w - 1.35, -d + 0.15],
+    ...(plan.telescope ? [] : [[w - 1.35, -d + 0.15]]),
     [-1.68, -d + 0.16],
   ]) {
     for (let i = 0; i < 6; i++) {

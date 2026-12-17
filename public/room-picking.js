@@ -49,6 +49,8 @@ function galleryPoint(point, plan, region) {
 // Bounds avoid a full scene raycast on every pointer move. Resolve the
 // nearest opaque surface before offering an action, even at low angles.
 export function roomPicker({ plan, exhibit, table, bar, nook, stereo, desks = [], actors = [], lift, doors = [] }) {
+  const collection = exhibit && target(exhibit, 0.08)
+  const telescope = exhibit && exhibit.getObjectByName('refractor')
   const ray = new Raycaster()
   const point = new Vector2()
   const range = new Box3(
@@ -100,7 +102,7 @@ export function roomPicker({ plan, exhibit, table, bar, nook, stereo, desks = []
     const dock = lift?.visible && ray.ray.intersectsBox(cab.setFromCenterAndSize(lift.position, cabSize))
     const sliding = doorway.some((box) => ray.ray.intersectsBox(box))
     if (
-      !exhibit &&
+      !(collection && ray.ray.intersectsBox(collection)) &&
       !records &&
       !pet &&
       !dock &&
@@ -134,6 +136,7 @@ export function roomPicker({ plan, exhibit, table, bar, nook, stereo, desks = []
     if (index >= 0) return actors[index].root.userData.departing ? undefined : { index }
     const seat = fittingSeat(hit) ?? desks.findIndex((desk) => inside(hit.object, desk))
     if (seat >= 0) return { index: seat }
+    if (telescope && inside(hit.object, telescope)) return 'telescope'
     if (exhibit && inside(hit.object, exhibit)) return 'exhibit'
     if (inside(hit.object, lift)) return 'lift'
     if (inside(hit.object, stereo)) return 'records'

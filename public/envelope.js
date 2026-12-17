@@ -190,12 +190,15 @@ export function buildEnvelope(plan, palette, kit) {
           [center + galleryEnd, end],
         ]
       : [[start, end]]
+    const terrace = plan.headquarters && plan.floor === 3 && back
+    if (terrace) openings.pop()
     const extension = back ? 0 : 0.26
-    const mid = (span + extension) / 2
+    const lengthToCover = terrace ? center + galleryEnd : span
+    const mid = (lengthToCover + extension) / 2
     const part = detail(back)
     const { post, trim, highlight, wall, rail } = finishSet
     const casing = cedar ? ash : stone
-    const beam = span - extension
+    const beam = lengthToCover - extension
     box(casing, cedar ? post : wall, mid, 3.095, 0.13, beam, 0.21, 0.26)
     box(casing, highlight, mid, 3.04, 0.259, beam, 0.095, 0.022)
     box(casing, cedar ? oak : post, mid, 2.966, 0.136, beam, 0.05, 0.194)
@@ -205,7 +208,7 @@ export function buildEnvelope(plan, palette, kit) {
     // Carry the rear cap all the way over the return at the outside corner.
     function cap(mat, tint, y, inset, extra, height, thickness) {
       const start = back ? inset - thickness / 2 : inset + thickness / 2
-      const stop = span + extra / 2
+      const stop = lengthToCover + extra / 2
       box(mat, tint, (start + stop) / 2, y, inset, stop - start, height, thickness)
     }
     if (cedar) {
@@ -308,7 +311,7 @@ export function buildEnvelope(plan, palette, kit) {
     if (plan.headquarters) {
       // A planted parapet wraps the conservatory, with a higher stargazing
       // lantern above the observatory windows.
-      const peak = plan.floor === 3 ? 1.14 : 0.56
+      const peak = plan.floor === 3 ? 0.35 : 0.56
       const count = Math.ceil(beam / 2.35)
       for (let j = 0; j < count; j++) {
         const u = extension + (beam * (j + 0.5)) / count

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import * as T from '../public/three.js'
 import { departmentPlan, departments } from '../public/hq-visit.js'
 import { centerpiece } from '../public/hq-collection.js'
-import { floorPlan } from '../public/blocking.js'
+import { refractor } from '../public/refractor.js'
+import { readingCircle } from '../public/reading-circle.js'
+import { floorPlan, clear } from '../public/blocking.js'
 import { choreography } from '../public/architect.js'
 import { buildOffice } from '../public/work.js'
 import { campusPlan } from '../public/campus.js'
@@ -32,8 +34,33 @@ test('all four HQ objects fit their reserved plot and leave walking routes', () 
     for (const kind of ['coffee', 'read']) {
       const scene = choreography(plan, kind)
       assert.ok(scene.duration > 0)
-      assert.equal(scene.sample(scene.duration / 2).actors.length, 2)
+      const fixtures = plan.blocks.filter((block) =>
+        ['planter', 'archive', 'drafting', 'reading circle', 'observatory'].includes(block.name),
+      )
+      for (let step = 0; step <= 80; step++) {
+        const frame = scene.sample((scene.duration * step) / 80)
+        assert.equal(frame.actors.length, plan.seats.length)
+        const [x, z] = frame.actors[0].position
+        assert.ok(Number.isFinite(x + z))
+        assert.ok(
+          clear([x, z], [x, z], fixtures, 0.18),
+          departments[floor].name + ' · ' + kind + ' · ' + step,
+        )
+      }
     }
+  }
+})
+test('telescope and reading circle stay on the terrace and outside the lift threshold', () => {
+  for (const [floor, key, model] of [
+    [2, 'lounge', readingCircle(departments[2].lounge)],
+    [3, 'telescope', refractor(T)],
+  ]) {
+    const room = floorPlan(departmentPlan(floor))
+    if (key === 'telescope') model.position.set(room[key][0], 0.11, room[key][1])
+    const bounds = new T.Box3().setFromObject(model, true)
+    assert.ok(bounds.min.y >= -0.001 && bounds.max.y < 2.6)
+    assert.ok(bounds.max.x < room.width / 2 - 0.35)
+    assert.ok(bounds.max.z < room.depth / 2 - 0.25 && bounds.min.z > -room.depth / 2 + 0.35)
   }
 })
 test('one shared island fits alongside a full shelf without changing the six project cap', () => {

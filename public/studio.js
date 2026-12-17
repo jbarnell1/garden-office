@@ -2866,7 +2866,8 @@ async function start() {
   if (project.hosted && location.hash === '#iris')
     irisSample = (await import('./release-example.js')).exampleWatch()
   const crewVisit = project.hosted && location.hash === '#crew'
-  const hqVisit = project.hosted && location.hash === '#hq'
+  const rooftopVisit = project.hosted && location.hash === '#observatory'
+  const hqVisit = rooftopVisit || (project.hosted && location.hash === '#hq')
   const portraitVisit = project.hosted && location.hash === '#portrait'
   const catVisit = project.hosted && location.hash === '#marmalade'
   const recordVisit = project.hosted && recordLink(location.hash)
@@ -2884,7 +2885,7 @@ async function start() {
         chapterFor(location.hash) ||
         readPostcard(location.hash) ||
         recordLink(location.hash) ||
-        ['#hq', '#crew', '#campus', '#iris', '#portrait', '#marmalade', '#conversation'].includes(location.hash)
+        ['#hq', '#observatory', '#crew', '#campus', '#iris', '#portrait', '#marmalade', '#conversation'].includes(location.hash)
       )
         location.reload()
     })
@@ -2991,7 +2992,8 @@ async function start() {
   $('#loading').hidden = true
   if (project.hosted && location.hash === '#campus') campus.open()
   if (crewVisit) runCommand('board', true)
-  if (hqVisit) visitHeadquarters()
+  if (rooftopVisit) hq.open(3)
+  else if (hqVisit) visitHeadquarters()
   if (recordVisit) sound.open(recordVisit)
   if (catVisit) changeStory('marmalade')
   if (project.hosted && request.demoConversation) showSample(request.demoConversation)

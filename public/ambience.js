@@ -219,6 +219,7 @@ function rainOnGlass(group, plan, clock) {
     new T.PlaneGeometry(w - end - 0.1, 2.71).translate((w + end - 0.1) / 2, 1.54, -d + 0.054),
     new T.PlaneGeometry(plan.depth - 2.32, 2.71).rotateY(PI / 2).translate(-w + 0.054, 1.54, 1.06),
   ]
+  if (plan.telescope) panes.splice(1,1)
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,

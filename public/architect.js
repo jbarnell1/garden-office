@@ -175,6 +175,9 @@ function seatedCast(plan) {
 
 // All actors share the room. Only the participants leave their assigned desks.
 export function choreography(plan, kind, first = 0, second = 1) {
+  // A solo break still uses the pair path solver. Keep only the real rig
+  // when projecting its frames onto a single-seat room.
+  if (plan.seats.length === 1 && ['coffee', 'read'].includes(kind)) second = first
   if (kind === 'marmalade') {
     const chapters = [0, 2.2, 9.35, 13.85, 19.8, 24, 27.1]
     return {

@@ -1,3 +1,5 @@
+import { readingCircle } from './reading-circle.js'
+import { refractor } from './refractor.js'
 import { centerpiece } from './hq-collection.js'
 import { createStereo, updateStereo, stereoView } from './stereo.js'
 import { recordSpots } from './stereo-picking.js'
@@ -424,6 +426,11 @@ export function createStudio(canvas) {
     const key = JSON.stringify([
       plan.floor,
       plan.headquarters,
+      plan.bed,
+      plan.table,
+      plan.draft,
+      plan.telescope,
+      plan.lounge,
       plan.width,
       plan.depth,
       plan.garden,
@@ -461,8 +468,26 @@ export function createStudio(canvas) {
         exhibit.add(pivot)
       }
       exhibit.position.set(plan.bed[0], 0, plan.bed[1])
-      exhibit.name = 'collection'
-      roomGroup.add(exhibit)
+      const collection = new T.Group()
+      collection.name = 'collection'
+      collection.add(exhibit)
+      if (plan.telescope) {
+        const lens = stamp(refractor(T))
+        lens.name = 'refractor'
+        lens.position.set(plan.telescope[0], 0.11, plan.telescope[1])
+        collection.add(lens)
+        shade(roomGroup, ...plan.telescope, 3.9, 3.9, 0.48)
+      }
+      if (plan.lounge) {
+        collection.add(readingCircle(plan.lounge))
+        for (const dx of [-0.79, 0.79])
+          shade(roomGroup, plan.lounge[0] + dx, plan.lounge[1], 1.25, 1.27, 0.47, 0.025)
+      }
+      if (plan.draft) {
+        collection.add(draftingTable(plan.draft))
+        shade(roomGroup, ...plan.draft, 1.94, 1.46, 0.46)
+      }
+      roomGroup.add(collection)
     } else if (plan.floor && plan.garden) roomGroup.add(draftingTable(plan.bed))
     const partition = plan.glass ? study(roomGroup, plan) : null
     const table = new T.Group()
@@ -576,6 +601,9 @@ export function createStudio(canvas) {
     lights[0].position.set(-plan.width / 2 + 1, 1.84, bz)
     lights[1].position.set(-plan.width / 2 + 1.15, 1.7, -plan.depth / 2 + 1.1)
     lights[2].position.set(0, plan.floor ? 1.97 : 1.44, 0.8)
+    if (plan.telescope) lights[4].position.set(plan.telescope[0] + 0.56, 2.22, plan.telescope[1] + 0.78)
+    if (plan.lounge) lights[4].position.set(plan.lounge[0], 1.22, plan.lounge[1] - 0.61)
+    lights[4].visible = plan.desks.length > 1 || !!plan.telescope || !!plan.lounge
     lights[5].position.set(plan.table[0], 1.99, plan.table[1])
     lights[6].position.set(0, 2.36, -plan.depth / 2 + 1.22)
     plan.desks.forEach(([x, z], i) => {
@@ -769,6 +797,7 @@ export function createStudio(canvas) {
     visitAge,
     live = false,
     connections = [],
+    stargazing = false,
     weather = true,
     air,
     rain = air?.rain ?? false,
@@ -900,6 +929,10 @@ export function createStudio(canvas) {
         framing.at.lerp(new T.Vector3(dockX - 0.35, 1.04, plan.lift[1]), factor)
         framing.zoom = mix(framing.zoom, Math.min(2.54, canvas.clientWidth / 325 + 1), factor)
       }
+    }
+    if (stargazing && plan.telescope) {
+      const [x, z] = plan.telescope
+      framing = { at: new T.Vector3(x, 1.85, z) }
     }
     const detail = !trip && decorFocus && decorView(plan, decorFocus)
     if (detail) framing = { at: detail.at, detail }
@@ -1115,6 +1148,13 @@ export function createStudio(canvas) {
     render,
     reset,
     followActor,
+    lookAtSky() {
+      if (!plan.telescope) return
+      reset()
+      desiredEl = 0.035
+      desiredAz = 0.16
+      desiredZoom = canvas.clientWidth > 640 ? 1.81 : 2.36
+    },
     setDecor,
     setPicture,
     focusDecor,

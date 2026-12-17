@@ -271,6 +271,16 @@
 .hq-mast button {
   pointer-events: auto;
 }
+#hq-visit [data-stargaze]:not([hidden]) {
+  position: absolute;
+  top: 77px;
+  right: 22px;
+  font-weight: 600;
+  color: var(--green);
+}
+#hq-visit [data-host][hidden] {
+  display: none;
+}
 .hq-mast b {
   font: 500 24px Fraunces;
   margin-right: auto;

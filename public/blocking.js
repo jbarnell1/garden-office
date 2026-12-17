@@ -16,6 +16,11 @@ export const turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)
 
 export function floorPlan({
   headquarters = false,
+  bed = [0, 0.79],
+  table,
+  draft,
+  telescope,
+  lounge,
   width = 10,
   depth = 7.6,
   deskShift = 0,
@@ -37,7 +42,7 @@ export function floorPlan({
   const desks = seats.map(([x, z]) => [x, z + 0.7])
   const cafe = [-w + 0.39, 0.42],
     coffee = [-w + 1.12, 0.48]
-  const table = [w - 2.15, d - 1.76]
+  table ??= [w - 2.15, d - 1.76]
   const stools = [-1, 1].map((s) => [table[0] + s * 0.97, table[1]])
   const host = seats[1] ?? seats[0]
   const visitor = [host[0] - 1.04, host[1] - 0.03]
@@ -48,15 +53,18 @@ export function floorPlan({
     [-1.05, -d + 1.24],
     [0.02, -d + 1.27],
   ]
-  const bed = [0, 0.79],
-    study = { x: w - 4.08, z: -d + 3.37 }
+  const study = { x: w - 4.08, z: -d + 3.37 }
   const blocks = []
   function box(name, x, z, W, D) {
     blocks.push({ name, x, z, w: W / 2, d: D / 2 })
   }
   for (const [i, [x, z]] of desks.entries()) box('desk' + i, x, z, stations ? 2.04 : 1.72, 0.8)
   box('cafe', ...cafe, 0.65, 2.45)
-  if (garden) box('planter', ...bed, 1.48, 1.54)
+  if (garden) box('planter', ...bed, headquarters ? 1.54 : 1.48, 1.54)
+  if (headquarters && floor === 2) box('archive', 3.02, -d + 0.84, 3.29, 1.17)
+  if (lounge) box('reading circle', ...lounge, 2.62, 1.67)
+  if (draft) box('drafting', ...draft, 1.55, 1.18)
+  if (telescope) box('observatory', ...telescope, 3.42, 3.42)
   if (glass) {
     box('left back', study.x, -d + 0.47, 0.07, 0.94)
     box('left front', study.x, -d + 2.92, 0.07, 0.9)
@@ -74,6 +82,9 @@ export function floorPlan({
   return {
     width,
     headquarters,
+    draft,
+    telescope,
+    lounge,
     zones,
     guest,
     castStart,

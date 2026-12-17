@@ -15,6 +15,12 @@ Drag to orbit, pinch or scroll to zoom, and use the lift buttons or **Page Up** 
 
 Hosts illustrate these destinations. Visiting them never launches a provider. Ada takes the front desk at Canopy in the fictional example. Existing local conversations retain their identities.
 
+## On the roof
+
+[Visit the observatory](https://jbarnell1.github.io/garden-office/#observatory). Tap the telescope or choose **Stargaze** for a preview of the night sky. Orbit or zoom around the dome. **Return to terrace** restores the room and its time of day. This illustrated sky follows the camera and cloud cover. It does not track real constellations. **Visit release watch** opens Iris’s work separately.
+
+[![Telescope and brass armillary sphere under the evening sky](screenshots/observatory.webp)](https://jbarnell1.github.io/garden-office/#observatory)
+
 ## Try a morning
 
 In the fictional example, ask about the overnight failures. Open the source notes, ask what Alex mentioned and use Iris’s earlier investigation. The plan drops from four contributors to three. Rehearse the handoffs and choose how to handle the migration. No project or work account is involved. The demonstration uses scripted choices. Example ratings stay in the current page and reset on reload.

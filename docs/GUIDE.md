@@ -396,7 +396,7 @@ Use **Conversations → Team planner** or press **P** in a trusted local project
 
 ## Headquarters
 
-Choose **Headquarters** in **Explore the demos** or select its island on **Project campus**. From a room use **Q**, **Building → HQ** or **P → Headquarters · Maya**. Visit Reception, Planning, People and the Observatory with the lift or **Page Up** and **Page Down**. Choose **Talk to Maya** at reception. [Meet Maya](HEADQUARTERS.md) to discuss a task, review one decision or give feedback on a returned contribution. [Rehearse a fictional morning](https://jbarnell1.github.io/garden-office/#hq) without a provider account.
+Choose **Headquarters** in **Explore the demos** or select its island on **Project campus**. From a room use **Q**, **Building → HQ** or **P → Headquarters · Maya**. Visit Reception, Planning, People and the Observatory with the lift or **Page Up** and **Page Down**. Choose **Talk to Maya** at reception. Upstairs, visit the drafting station, the reading circle or the [rooftop observatory](https://jbarnell1.github.io/garden-office/#observatory). Tap the telescope or choose **Stargaze** for a temporary evening preview. [Meet Maya](HEADQUARTERS.md) to discuss a task, review one decision or give feedback on a returned contribution. [Rehearse a fictional morning](https://jbarnell1.github.io/garden-office/#hq) without a provider account.
 
 ## Who should take this?
 

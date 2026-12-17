@@ -14,6 +14,7 @@ export function windowLight(room, plan) {
   const count = 14
   const uniforms = {
     extent: { value: new T.Vector2(plan.width / 2, plan.depth / 2) },
+    terrace: { value: !!plan.telescope },
     wallEnd: { value: galleryEdge(plan.width, plan.glass) },
     arcade: { value: false },
     sash: { value: false },
@@ -41,7 +42,7 @@ export function windowLight(room, plan) {
     uniform vec2 extent,band;
     uniform vec3 direction,tint;
     uniform float density,wallEnd;
-    uniform bool arcade, sash;
+    uniform bool arcade, sash, terrace;
     float pane(float q,float lo,float hi,float y){
       float u=q-lo,w=hi-lo;
       float bay=w/max(1.,floor(w*.5+.5));
@@ -67,7 +68,7 @@ export function windowLight(room, plan) {
       vec3 hit=point+t*direction;
       if(t<0.||hit.y>2.94)discard;
       float opening=side<back?pane(hit.z,-extent.y+2.22,extent.y-.1,hit.y):
-        pane(hit.x,-extent.x+.1,-1.18,hit.y)+pane(hit.x,wallEnd,extent.x-.1,hit.y);
+        pane(hit.x,-extent.x+.1,-1.18,hit.y)+(terrace ? 0. : pane(hit.x,wallEnd,extent.x-.1,hit.y));
       float window=smoothstep(.17,.45,hit.y)*(1.-smoothstep(2.68,2.94,hit.y));
       if(!arcade)window*=.58+.42*smoothstep(.02,.12,abs(hit.y-2.4));
       float shadow=band.y*(1.-smoothstep(.056,.14,abs(point.x*.009+point.z*.003-band.x)));
