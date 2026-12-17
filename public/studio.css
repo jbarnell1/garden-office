@@ -1539,3 +1539,14 @@ main[data-setting='hillside'] .location {
     width: 20px;
   }
 }
+
+#sharing-pocket {
+  flex: none;
+  margin-left: auto;
+  padding: 5px 11px;
+  border-radius: 20px;
+  color: var(--green);
+  background: var(--soft);
+  font-size: 12px;
+  font-weight: 650;
+}

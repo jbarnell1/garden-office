@@ -32,6 +32,8 @@ import {
   captionTarget,
 } from './shortcuts.js'
 import { createCompanion } from './companion.js'
+import { pocketDesk } from './pocket-desk.js'
+import { pocketCounts } from './pocket-link.js'
 import { postcards, readPostcard } from './postcards.js'
 import { assignDesks } from './desk-assignments.js'
 import { showChanges } from './changes.js'
@@ -517,7 +519,26 @@ const supportsInvitations = () => !!(local && project?.explicit && !project.simu
 let resting = false
 const driveAvailable = () => supportsInvitations() && !disconnected && !resting
 let invitedVisit, chatVisit, profileOnly
+let countsForPocket
+const pocket = pocketDesk({
+  modal,
+  sheet,
+  changed() {
+    $('#sharing-pocket').hidden = !pocket.active
+    if (pocket.active && driveAvailable() && countsForPocket) pocket.update(countsForPocket)
+  },
+})
+function stopPocket() {
+  countsForPocket = undefined
+  pocket.stop()
+}
+window.addEventListener('pagehide', stopPocket)
 const chats = deskChat({
+  activityTick(rows) {
+    if (!rows || !driveAvailable()) return stopPocket()
+    countsForPocket = pocketCounts(rows)
+    pocket.update(countsForPocket)
+  },
   root: $('#conversation'),
   plan: (size) => api('plan?size=' + encodeURIComponent(size)),
   modal,
@@ -1175,6 +1196,7 @@ async function setResting(on) {
   document.body.inert = on
   if (on) {
     clearTimeout(pollTimer)
+    stopPocket()
     chats.setResting(true)
     if (modal.open) modal.close()
     chatVisit = invitedVisit = undefined
@@ -1420,6 +1442,7 @@ async function readActivity() {
     }
   } catch (error) {
     if (resting) return
+    stopPocket()
     companion.reset()
     followedPull.clear()
     console.warn(error)
@@ -1444,6 +1467,7 @@ async function readActivity() {
   }
 }
 function source(useLocal) {
+  stopPocket()
   companion.reset()
   beforeFind = visitOrigin = undefined
   directory.reset()
@@ -1459,7 +1483,7 @@ function source(useLocal) {
     followedPull.clear()
   }
   local = useLocal
-  decorEditor?.setLocal?.(!!(local && project.explicit && !project.hosted && !project.simulation))
+  decorEditor?.setLocal(!!(local && project.explicit && !project.hosted && !project.simulation))
   chatVisit = profileOnly = undefined
   chats.enable(supportsInvitations())
   if (loaded) desktopView()
@@ -1889,6 +1913,9 @@ function more() {
       companion: !!window.gardenDesktop?.setCompanion,
       simulation: project.simulation,
     }) +
+      (driveAvailable()
+        ? secondary('pocket', pocket.active ? 'Pocket view · Sharing counts' : 'Pocket view', 'radio')
+        : '') +
       (driveAvailable() ? secondary('clearActivity', 'Clear local activity', 'history') : '') +
       done,
   )
@@ -2399,6 +2426,9 @@ function handleAction(id) {
       break
     case 'quiet':
       quietView(!quiet)
+      break
+    case 'pocket':
+      if (driveAvailable()) pocket.open()
       break
     case 'companion':
       modal.close()

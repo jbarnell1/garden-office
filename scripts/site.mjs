@@ -31,6 +31,9 @@ export async function assembleSite(tracked) {
     )
     .replace(/<title>.*?<\/title>/, '<title>Garden Office · Interactive demo</title>')
   write('index.html', html)
+  // Standalone reader with no demo or project API and no server signaling.
+  if (!tracked || tracked.has('public/pocket.html'))
+    write('pocket.html', await readFile(new URL('pocket.html', source)))
   write('morning.js', await readFile(new URL('morning.mjs', import.meta.url), 'utf8'))
   write('walkthrough.js', await readFile(new URL('walkthrough.mjs', import.meta.url), 'utf8'))
   const api = (await readFile(new URL('pages-api.mjs', import.meta.url), 'utf8'))

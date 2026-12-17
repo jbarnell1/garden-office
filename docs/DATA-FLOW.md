@@ -96,3 +96,13 @@ Outside the Garden state folder, the browser can keep display preferences, examp
 
    This removes local activity for all hosts in that checkout, usage samples, updates, review markers and daily trends. It leaves host conversations, host configuration, linked checkout histories, preferences, chat labels and worktree selections alone.
 3. Apply your organization's retention procedure to remaining preferences, any dedicated private state folder, browser and application data, configuration backups and build artifacts. Uninstall the optional extension and desktop application through the approved channel. Keep unrelated host data intact.
+
+## Pocket view
+
+Pocket is an optional read-only link for one phone. The [phone page](https://jbarnell1.github.io/garden-office/pocket.html) loads static assets from GitHub Pages. Opening the page makes ordinary web requests to that host. The phone page has no office API. Garden Office never puts pairing material in the page URL. You transfer the two short-lived codes yourself. They can include local addresses and session details. Use a private channel you trust.
+
+The browsers establish a [WebRTC data channel](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Using_data_channels) with [no configured STUN or TURN servers](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/RTCPeerConnection). The pairing codes keep local UDP host candidates only. Each browser displays a short comparison derived from both certificate fingerprints. Compare the displays before approving. This does not establish a person’s identity or protect an untrusted endpoint.
+
+After approval the office sends only working, waiting, idle and error counts for its conversation desks. No names, prompts, project labels, session keys, message text, photos or actions are included. The browser receives network traffic directly from its peer. The office rejects incoming application messages. The phone holds its latest totals in the page, clears on disconnect and does not save the session. Timers expire after five minutes for pairing, one hour for viewing and one minute without fresh updates. A suspended tab can delay timer callbacks. The local HTTP server stays bound to loopback.
+
+To repeat the local browser test with Playwright and Edge, run `node scripts/check-pocket.mjs --channel msedge`. It serves the phone assets from memory in an isolated browser context, uses simulated agents and exercises real WebRTC on the same computer. It does not write pairing codes to your clipboard.

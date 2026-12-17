@@ -96,7 +96,19 @@ function base64(file) {
   })
 }
 
-export function deskChat({ root, modal, sheet, context, changed, focus, done, background, profile, plan }) {
+export function deskChat({
+  root,
+  modal,
+  sheet,
+  context,
+  changed,
+  focus,
+  done,
+  background,
+  profile,
+  plan,
+  activityTick,
+}) {
   const away = new Set()
   let rows = [],
     selected,
@@ -355,6 +367,7 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       }
       const needsUpdate = paused || JSON.stringify(old) !== JSON.stringify(rows)
       paused = false
+      activityTick?.(rows)
       if (needsUpdate) {
         chooser.update(rows)
         changed()
@@ -364,6 +377,7 @@ export function deskChat({ root, modal, sheet, context, changed, focus, done, ba
       if (job.signal.aborted) return
       if (!paused) {
         paused = true
+        activityTick?.(null)
         panel.hide()
         detail = undefined
         changed()

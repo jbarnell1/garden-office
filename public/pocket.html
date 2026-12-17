@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Garden Office · Pocket</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="pocket.css" />
+    <script type="module" src="pocket.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="brand"><img src="mark.svg" alt="" width="30" height="30" /> Garden Office</span>
+        <span class="badge">Read only</span>
+      </header>
+      <article>
+        <img class="view" src="assets/office-dawn.webp" alt="" width="342" height="249" />
+        <div class="paper">
+          <h1 id="title" tabindex="-1">Pair your phone</h1>
+          <div id="start">
+            <p>See activity counts from your computer. Chats and controls stay there.</p>
+            <label for="invite">Private invite</label>
+            <textarea
+              id="invite"
+              rows="2"
+              maxlength="32768"
+              placeholder="Paste the invite from Garden Office"
+              autocomplete="off"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+              aria-describedby="privacy"
+            ></textarea>
+            <button id="join" type="button" disabled>Create answer</button>
+          </div>
+          <div id="reply" hidden>
+            <p>Paste this answer into Garden Office on your computer. Keep this page open.</p>
+            <label for="answer">Private answer</label>
+            <textarea id="answer" rows="2" readonly autocomplete="off" spellcheck="false"></textarea>
+            <button id="copy" type="button">Copy answer</button>
+          </div>
+          <div id="check" hidden>
+            <p>Compare this phrase with the one on your computer.</p>
+            <strong id="phrase" dir="auto"></strong>
+            <p>Approve on your computer only if both phrases match. Otherwise, disconnect.</p>
+          </div>
+          <section id="counts" hidden aria-label="Current desk counts" aria-live="polite" aria-atomic="true">
+            <dl>
+              <div class="waiting">
+                <dt>Waiting for you</dt>
+                <dd data-count="waiting"></dd>
+              </div>
+              <div class="working">
+                <dt>Working</dt>
+                <dd data-count="working"></dd>
+              </div>
+              <div class="idle">
+                <dt>At rest</dt>
+                <dd data-count="idle"></dd>
+              </div>
+              <div class="error">
+                <dt>Errors</dt>
+                <dd data-count="error"></dd>
+              </div>
+            </dl>
+            <p>Visit a desk on your computer to read or respond.</p>
+          </section>
+          <p id="status" role="status"></p>
+          <button id="disconnect" type="button" hidden>Disconnect</button>
+          <noscript>Enable JavaScript to pair your phone.</noscript>
+        </div>
+      </article>
+      <p id="privacy">
+        Use your own devices on the same trusted network. Codes can contain local network addresses. Keep them
+        private, especially if your clipboard syncs.
+      </p>
+    </main>
+  </body>
+</html>

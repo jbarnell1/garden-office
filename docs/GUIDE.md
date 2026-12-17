@@ -72,6 +72,19 @@ Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or 
 
 The [desktop app](DESKTOP.md) shows the folders you opened this run. The map shares the office’s 3D renderer. For legibility its miniatures show at most three storeys, while the detail below gives the actual floor count. The map follows reduced motion.
 
+## Pocket view
+
+Keep an eye on your desks from your phone. Pocket shows four totals for **office conversations in this project**. The picture is an illustration. A waiting desk can mean either a question or a permission request. Return to the computer to see it and respond. The phone cannot send messages, issue commands or approve anything.
+
+1. Use two devices you control on the same trusted network. In your local office, open **Motion and display → Pocket view → Make a pairing code**. The five-minute window starts now.
+2. On the phone, open [Garden Office Pocket](https://jbarnell1.github.io/garden-office/pocket.html). Keep both pages open. Transfer the invite privately to the phone, paste it and tap **Create answer**.
+3. Transfer the answer back to your computer. Choose **Compare phrases**. Check all three groups side by side. Only choose **Phrases match · Share counts** if they match exactly. Cancel if anything looks wrong.
+4. Close the dialog to keep sharing. Use **Sharing counts → Stop sharing** or **Disconnect** on your phone to end it. Changing projects, opening Example, leaving the page or losing contact ends sharing. Pair again after an hour.
+
+Keep pairing codes private. They may include local network addresses and temporary connection details. Device clipboards may sync. The browser needs a direct WebRTC connection. Guest Wi-Fi isolation, network restrictions and browser policies can prevent pairing. If the connection fails, keep the local office private. Do not expose its web server. Start over on a trusted network or use the desktop companion.
+
+This is a preview. Two independent browser contexts on Windows completed the full exchange with simulated conversations. Separate devices and mobile operating systems still need verification. See [what crosses the connection](DATA-FLOW.md#pocket-view).
+
 ## Frame a picture
 
 In a local office opened for a project, choose **Layout → Furnishings → Gallery → Frame a picture**. Choose a PNG or JPEG up to 8 MiB, 16 megapixels and 8,192 pixels per side. Choose **Use in layout**, then **Apply layout**. A tabletop frame replaces the gallery object on each floor for this visit.

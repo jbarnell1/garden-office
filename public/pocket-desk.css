@@ -1,0 +1,75 @@
+#sheet:has(#pocket-desk) {
+  max-height: 92dvh;
+}
+#pocket-desk {
+  display: grid;
+  gap: 12px;
+  color: var(--green);
+}
+#pocket-desk .pk-badge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 650;
+}
+#pocket-desk :is(.primary, .secondary, p),
+#contents #pocket-desk label {
+  margin: 0;
+}
+#pocket-desk :is(label, p, small) {
+  color: #475e50;
+  line-height: 1.48;
+}
+#pocket-desk small,
+#pocket-desk [role='status'] {
+  font-size: 13px;
+}
+#pocket-desk :is([role='status'], [data-pocket-phrase]) {
+  padding: 12px 15px;
+  border-radius: 15px;
+  background: linear-gradient(110deg, #e9f0e5, #f7f4e8);
+}
+#pocket-desk [role='status']:empty {
+  display: none;
+}
+#pocket-desk [data-pocket-phrase] {
+  text-align: center;
+  font:
+    600 20px/1.5 DM,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+#pocket-desk textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  color: var(--ink);
+  font:
+    13px/1.4 ui-monospace,
+    monospace;
+  border: 1px solid var(--line);
+  background: var(--white);
+  margin-top: 5px;
+  border-radius: 12px;
+  padding: 9px 12px;
+}
+#pocket-desk textarea:read-only {
+  background: #f7f6f0;
+}
+#pocket-desk textarea:focus-visible {
+  outline: 3px solid #6fa885;
+}
+#pocket-desk button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#pocket-desk button {
+  min-height: 44px;
+}
+@media (pointer: coarse) {
+  #pocket-desk [data-pocket-answer] {
+    font-size: 16px;
+  }
+}
