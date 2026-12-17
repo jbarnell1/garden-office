@@ -8,6 +8,7 @@ import { readingCircle } from '../public/reading-circle.js'
 import { floorPlan, clear } from '../public/blocking.js'
 import { choreography } from '../public/architect.js'
 import { buildOffice } from '../public/work.js'
+import { floorRise, headland } from '../public/hillside.js'
 import { campusPlan } from '../public/campus.js'
 
 test('Maya has one reception, separate from the fictional project cast', () => {
@@ -63,6 +64,26 @@ test('telescope and reading circle stay on the terrace and outside the lift thre
     assert.ok(bounds.max.z < room.depth / 2 - 0.25 && bounds.min.z > -room.depth / 2 + 0.35)
   }
 })
+test('a cutaway exposes one full facade per floor with the ground fixed below it', () => {
+  const scene = new T.Scene()
+  const update = headland(scene, departmentPlan(0), 'Spring', 'cascadia')
+  const tiers = ['Lower storey', 'Conservatory 1', 'Conservatory 2'].map((name) =>
+    scene.getObjectByName(name),
+  )
+  const garden = scene.getObjectByName('Alpine headland')
+  for (const floor of [0, 2, 1, 3, 0]) {
+    update(true, 0, 725, floor)
+    assert.equal(tiers.filter((t) => t.visible).length, floor)
+    assert.equal(-garden.position.y, floorRise(floor))
+    for (let i = 0; i < floor; i++) {
+      assert.equal(tiers[i].scale.y, 1)
+      assert.ok(Math.abs(tiers[i].position.y - garden.position.y - floorRise(i + 1) + 0.225) < 1e-5)
+    }
+  }
+  update(false, 0, 725, 3)
+  assert.ok(tiers.every((t) => !t.visible))
+})
+
 test('one shared island fits alongside a full shelf without changing the six project cap', () => {
   assert.throws(() => campusPlan(7, 1))
   for (const aspect of [0.45, 1.7]) assert.equal(campusPlan(7, aspect, true).sites.length, 7)

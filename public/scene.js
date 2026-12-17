@@ -377,8 +377,9 @@ export function createStudio(canvas) {
     follow = -1,
     occupants,
     first = true
-  // Keep the active floor and one neighbouring floor, including when two
-  // different plans share an architectural style.
+  // The project keeps its active floor and one landing. The four fixed HQ rooms
+  // live only for a visit. Keep the home room ready for the return journey.
+  const preparing = new Map()
   const rooms = new Map()
   const roomDecor = decorateRooms(catchCloud, dispose)
   let decor = {},
@@ -422,7 +423,7 @@ export function createStudio(canvas) {
     return entry
   }
 
-  function roomFor(plan, region) {
+  function roomFor(plan, region, warm = false) {
     const key = JSON.stringify([
       plan.floor,
       plan.headquarters,
@@ -439,17 +440,38 @@ export function createStudio(canvas) {
       plan.zones,
     ])
     if (rooms.has(key)) return shell(rooms.get(key), plan, region)
+    if (!plan.headquarters) evictRooms()
+    let job = preparing.get(key)
+    if (!job) {
+      job = buildRoom(plan, region)
+      preparing.set(key, job)
+    }
+    let step = job.next()
+    if (warm && !step.done) return
+    while (!step.done) step = job.next()
+    preparing.delete(key)
+    const entry = step.value
+    rooms.set(key, entry)
+    return entry
+  }
+  function evictRooms(visiting = false) {
     for (const [id, entry] of rooms) {
-      if (entry.room === room) continue
+      if (visiting ? !entry.headquarters : entry.room === room) continue
       entry.room.removeFromParent()
       dispose(entry.room)
       rooms.delete(id)
     }
+  }
+  // Yield between independent batches. A click can finish the same build
+  // immediately without constructing duplicate geometry or moving a rig.
+  function* buildRoom(plan, region) {
     const roomGroup = new T.Group()
     const inside = growInside(plan)
     roomGroup.add(inside)
+    yield
     if (plan.zones) furnishZones(roomGroup, plan)
     const ambience = createAmbience(roomGroup, plan, inside)
+    yield
     const canopy = inside.getObjectByName('Citrus canopy')
     if (plan.headquarters) {
       const model = centerpiece(T, plan.floor)
@@ -488,6 +510,7 @@ export function createStudio(canvas) {
         shade(roomGroup, ...plan.draft, 1.94, 1.46, 0.46)
       }
       roomGroup.add(collection)
+      yield
     } else if (plan.floor && plan.garden) roomGroup.add(draftingTable(plan.bed))
     const partition = plan.glass ? study(roomGroup, plan) : null
     const table = new T.Group()
@@ -497,6 +520,7 @@ export function createStudio(canvas) {
     roomGroup.add(table)
     const stereo = createStereo(plan)
     roomGroup.add(stereo)
+    yield
     const nook = readingNook(plan)
     roomGroup.add(nook.root)
     shade(roomGroup, ...plan.nook, 3.28, 1.73, 0.6)
@@ -510,6 +534,7 @@ export function createStudio(canvas) {
     shade(roomGroup, ...plan.cafe, 1.37, 3.5, 0.36)
     shade(roomGroup, ...plan.table, 1.45, 1.55, 0.47)
     for (const [x, z] of cornerPots(plan.width, plan.depth)) shade(roomGroup, x, z, 1.2, 1.26, 0.53)
+    yield
     catchCloud(roomGroup)
     const dressing = plan.headquarters ? { apply() {}, lighting() {} } : roomDecor(plan, roomGroup, nook)
     const built = shell(
@@ -517,7 +542,7 @@ export function createStudio(canvas) {
       plan,
       region,
     )
-    rooms.set(key, built)
+    built.headquarters = plan.headquarters
     return built
   }
 
@@ -603,7 +628,10 @@ export function createStudio(canvas) {
     lights[2].position.set(0, plan.floor ? 1.97 : 1.44, 0.8)
     if (plan.telescope) lights[4].position.set(plan.telescope[0] + 0.56, 2.22, plan.telescope[1] + 0.78)
     if (plan.lounge) lights[4].position.set(plan.lounge[0], 1.22, plan.lounge[1] - 0.61)
-    lights[4].visible = plan.desks.length > 1 || !!plan.telescope || !!plan.lounge
+    // Keep the light count stable so a floor switch doesn't compile a new
+    // family of lighting shaders on its first frame.
+    lights[4].visible = plan.headquarters || plan.desks.length > 1 || !!plan.telescope || !!plan.lounge
+    lights[4].userData.unlit = plan.headquarters && plan.desks.length < 2 && !plan.telescope && !plan.lounge
     lights[5].position.set(plan.table[0], 1.99, plan.table[1])
     lights[6].position.set(0, 2.36, -plan.depth / 2 + 1.22)
     plan.desks.forEach(([x, z], i) => {
@@ -630,7 +658,14 @@ export function createStudio(canvas) {
     groundPlan = footprint
     season = next
     if (!groundPlan) return
-    const key = [next, region, groundPlan.width, groundPlan.depth, groundPlan.floor].join('/')
+    const key = [
+      next,
+      region,
+      groundPlan.width,
+      groundPlan.depth,
+      groundPlan.floor,
+      !!groundPlan.headquarters,
+    ].join('/')
     if (grounds === key) return
     if (structure && structure.region !== region) {
       structure = roomFor(plan, region).structure
@@ -683,7 +718,7 @@ export function createStudio(canvas) {
     structure.lighting(interiorLight)
     for (const entry of rooms.values()) entry.dressing.lighting(interiorLight)
     lights.forEach((p, i) => {
-      p.intensity = (i > 4 ? 2.34 : i > 2 ? 0.8 : 2.45) * (dusk + gold * 0.22)
+      p.intensity = p.userData.unlit ? 0 : (i > 4 ? 2.34 : i > 2 ? 0.8 : 2.45) * (dusk + gold * 0.22)
     })
   }
   function resize() {
@@ -699,8 +734,9 @@ export function createStudio(canvas) {
     return { w, h }
   }
   const building = createBuilding(renderer, elevations, dispose)
-  function adjustCamera(dt, poses, instant, framing, ride) {
-    const { w, h } = resize() ?? {}
+  function adjustCamera(dt, poses, instant, framing, ride, frameWidth) {
+    const { w: fullWidth, h } = resize() ?? {}
+    const w = frameWidth || fullWidth
     if (!w || !h) return
     if (arrival) {
       // Match the head-on window view first, then settle over the desk.
@@ -760,7 +796,11 @@ export function createStudio(canvas) {
     const half = span / zoom
     if (framing) offset.copy(framing.at)
     else if (focus) offset.set(focus.position[0], 1.05 - 0.16 * focus.sit, focus.position[1])
-    else offset.set(extension / 2, centre, 0)
+    else {
+      // Pull back to take in the whole tower without losing the ground floor.
+      const reveal = plan.headquarters ? 1 - smooth(zoom, 0.57, 1) : 0
+      offset.set(extension / 2, centre - reveal * plan.floor * 1.58, 0)
+    }
     if (!locked) {
       offset.addScaledVector(new T.Vector3(u, 0, -v), aim[0] * half)
       offset.addScaledVector(new T.Vector3(-v * sn, cs, -u * sn), aim[1] * half)
@@ -775,6 +815,10 @@ export function createStudio(canvas) {
     const closeUp = framing?.closeUp ? Math.max(0, 1 - reach / lens.distance) : 0
     dolly = approach(dolly, closeUp)
     const distance = lens.distance * (1 - dolly)
+    // Extend the landscape underneath the floating desk panel. Fit the room
+    // in the clear area and project picking and labels through the same lens.
+    if (fullWidth > w) camera.setViewOffset(w, h, 0, 0, fullWidth, h)
+    else if (camera.view?.enabled) camera.clearViewOffset()
     aimLens(camera, { ...lens, distance }, target, (zoom * distance) / lens.distance)
     first = false
     return (
@@ -798,6 +842,7 @@ export function createStudio(canvas) {
     live = false,
     connections = [],
     stargazing = false,
+    frameWidth,
     weather = true,
     air,
     rain = air?.rain ?? false,
@@ -932,7 +977,7 @@ export function createStudio(canvas) {
     }
     if (stargazing && plan.telescope) {
       const [x, z] = plan.telescope
-      framing = { at: new T.Vector3(x, 1.85, z) }
+      framing = { at: new T.Vector3(x - 0.47, 1.85, z) }
     }
     const detail = !trip && decorFocus && decorView(plan, decorFocus)
     if (detail) framing = { at: detail.at, detail }
@@ -941,7 +986,7 @@ export function createStudio(canvas) {
       framing = { at: view.at, detail: view, locked: true }
     }
     const playerMoving = !!player && updateStereo(stereo, player)
-    const cameraMoving = adjustCamera(dt, frame.actors, instant, framing, progress)
+    const cameraMoving = adjustCamera(dt, frame.actors, instant, framing, progress, frameWidth)
     if (trip) {
       // Keep the car higher in frame after ascending, through the visit.
       const offset = plan.guest !== undefined ? -trip * (1 - progress) : trip * progress
@@ -1118,8 +1163,11 @@ export function createStudio(canvas) {
       setTime(options.minutes, options.air)
       return building.render({ ...options, exterior, dusk, season, region: structure.region })
     },
-    // A visit borrows the same rigs, lights, lens and renderer. Preserve the
-    // running story (including its chosen participants) for the return trip.
+    warmDepartment(options) {
+      if (!plan.headquarters || !options.headquarters) return true
+      return !!roomFor(floorPlan(options), structure.region, true)
+    },
+    // Preserve the running story and its chosen participants for the return trip.
     borrowRoom() {
       projectPlan = plan
       const home = { ...plan, stations: plan.seats }
@@ -1128,7 +1176,9 @@ export function createStudio(canvas) {
         index = follow
       const restoreView = this.saveView()
       return () => {
+        preparing.clear()
         rebuild(home, season, structure.region, ground)
+        evictRooms(true)
         projectPlan = undefined
         sequenceData = story
         follow = index
@@ -1153,7 +1203,7 @@ export function createStudio(canvas) {
       reset()
       desiredEl = 0.035
       desiredAz = 0.16
-      desiredZoom = canvas.clientWidth > 640 ? 1.81 : 2.36
+      desiredZoom = canvas.clientWidth > 760 ? 2.12 : 2.36
     },
     setDecor,
     setPicture,
@@ -1194,7 +1244,7 @@ export function createStudio(canvas) {
     },
     zoomBy(s) {
       if (decorFocus) decorScale = T.MathUtils.clamp(decorScale * s, 0.55, 1.7)
-      else desiredZoom = T.MathUtils.clamp(desiredZoom * s, 0.75, 4.25)
+      else desiredZoom = T.MathUtils.clamp(desiredZoom * s, plan.headquarters ? 0.55 : 0.75, 4.25)
     },
     pan(x, y) {
       aim[0] = T.MathUtils.clamp(aim[0] - (2 * x) / height, -2.5, 2.5)

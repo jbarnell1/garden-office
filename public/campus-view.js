@@ -6,6 +6,7 @@ import {
   intakeReason,
   officeReading,
 } from './campus.js'
+import { visitMast } from './visit-controls.js'
 import { esc, icon } from './studio-ui.js'
 
 function surveyButton(rows, hosted, claude) {
@@ -31,11 +32,7 @@ function markup(rows, hosted, claude, title) {
     .join('')
   return `<section id="campus">
     <div id="campus-plot">${maps}</div>
-    <div class="campus-corner">
-      <span class="campus-eyebrow">${hosted ? 'Fictional offices' : 'On this computer'}</span>
-      <h2>${title}</h2>
-    </div>
-    <button type="button" data-act="close" class="campus-close pill" aria-label="Leave campus">${icon('x', 20)}</button>
+    ${visitMast(title, false, true)}
     <div class="campus-dock">
       <div class="campus-readout" aria-live="polite"></div>
       ${surveyButton(rows, hosted, claude)}
@@ -111,7 +108,7 @@ export function campusView({
     opening = true
     const hosted = !!project.hosted
     const canShow = () =>
-      hosted || (shortcut ? canCheck() : modal.open && (claude || modal.querySelector('#projectShelf')))
+      hosted || (shortcut ? canCheck() : modal.open && (claude || modal.querySelector('#projectShelf,#hq-visit')))
     try {
       const rows = hosted
         ? demoCampus(location.hash)

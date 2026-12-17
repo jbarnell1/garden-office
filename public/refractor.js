@@ -6,8 +6,8 @@ export function refractor(T) {
   const mat = (color, metalness, roughness, emissive = 0) =>
     new T.MeshStandardMaterial({ color, metalness, roughness, emissive })
   const ivory = mat(0xf3e6c8, 0.05, 0.38),
-    enamel = mat(0x176f72, 0.2, 0.28),
-    brass = mat(0xe5ad54, 0.46, 0.33),
+    enamel = mat(0x268681, 0.14, 0.28, 0x042021),
+    brass = mat(0xe5ad54, 0.33, 0.28, 0x351803),
     walnut = mat(0x6b3d22, 0.02, 0.55),
     lens = mat(0x7fd6dc, 0.25, 0.08, 0x0c3a40)
   const point = (x, y, z) => new T.Vector3(x, y, z)

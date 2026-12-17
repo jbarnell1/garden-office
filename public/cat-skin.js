@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import { tabbyColors } from './marmalade.js'
+import { tabbyCoat, tabbyColors } from './marmalade.js'
 import { limbs } from './cat-trip.js'
 import { smooth } from './blocking.js'
 
@@ -71,7 +71,7 @@ export function catSkin(body) {
   }
   const neck = loft('Ruff', 4, 20, (u, x, y, c) => {
     c.copy(fur.honey).lerp(fur.cream, smooth(-y, 0.12, 0.7))
-    const width = 0.087 - 0.016 * u
+    const width = 0.094 - 0.022 * u
     return [width, width]
   })
   const tail = loft('Tail', 17, 14, (u, x, y, c) => {
@@ -83,19 +83,19 @@ export function catSkin(body) {
   })
   const paws = limbs.map(({ front, side }) => {
     const leg = loft((front ? 'Fore' : 'Hind') + (side < 0 ? ' L' : ' R'), 11, 24, (u, x, y, c) => {
-      const upper = 1 - smooth(u, 0.11, front ? 0.47 : 0.54)
-      const toe = smooth(u, 0.69, 0.9)
-      const taper = Math.sqrt(smooth(u, 0, 0.1) * (1 - smooth(u, 0.89, 1)))
-      const w = (0.031 + upper * (front ? 0.018 : 0.032) + 0.009 * toe) * taper
+      const upper = 1 - smooth(u, 0.14, front ? 0.52 : 0.6)
+      const toe = smooth(u, 0.68, 0.86)
+      const taper = Math.sqrt(smooth(u, 0, 0.12) * (1 - Math.max(0, (u - 0.87) / 0.13) ** 2))
+      const w = (0.026 + upper * (front ? 0.028 : 0.035) + 0.012 * toe) * taper
       const seam = toe * (1 - smooth(abs(abs(x) - 0.35), 0.01, 0.17))
       const h =
-        (0.029 + upper * (front ? 0.021 : 0.051) + 0.009 * sin(PI * u) ** 2 - 0.003 * toe) *
-        (1 - 0.11 * seam) *
+        (0.025 + upper * (front ? 0.03 : 0.045) + 0.005 * sin(PI * u) ** 2 + 0.006 * toe) *
+        (1 - 0.14 * seam) *
         taper
       c.copy(fur.honey)
         .lerp(fur.marmalade, upper * 0.63)
-        .lerp(fur.stripe, 0.51 * smooth(abs(x), 0.32, 0.8) * smooth(cos(u * PI * 13 + y * 0.52), 0.06, 0.96))
-        .lerp(fur.cream, smooth(u, 0.48, 0.62))
+        .lerp(fur.stripe, 0.38 * smooth(abs(x), 0.32, 0.8) * smooth(cos(u * PI * 12 + y * 0.52), 0.06, 0.96))
+        .lerp(fur.cream, smooth(u, 0.53, 0.64))
         .lerp(fur.stripe, 0.29 * seam)
       return [w, h]
     })
@@ -111,6 +111,22 @@ export function catSkin(body) {
     g.setAttribute(name, new T.Float32BufferAttribute(array, 3))
   g.setAttribute('skinIndex', new T.Uint16BufferAttribute(indices, 4))
   g.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
+  // Unfold the belly in bone space without stretching the legs or
+  // changing meshes. Only the torso needs a second cross section.
+  const standing = tabbyCoat(true).attributes
+  g.morphTargetsRelative = true
+  for (const name of ['position', 'normal', 'color']) {
+    const delta = new T.BufferAttribute(new Float32Array(xyz.length), 3)
+    const a = g.attributes[name]
+    const b = standing[name]
+    for (let i = 0; i < position.count; i++) {
+      const x = name === 'color' ? b.getX(i) : b.getZ(i)
+      const y = b.getY(i) - (name === 'position' ? 0.094 : 0)
+      const z = name === 'color' ? b.getZ(i) : name === 'normal' ? -b.getX(i) : 0
+      delta.setXYZ(i, x - a.getX(i), y - a.getY(i), z - a.getZ(i))
+    }
+    g.morphAttributes[name] = [delta]
+  }
   const mesh = new T.SkinnedMesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 }))
   mesh.name = 'Marmalade · coat'
   mesh.castShadow = mesh.receiveShadow = true

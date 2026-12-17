@@ -229,7 +229,8 @@ export function peoplePractice({ sheet, back, example, portraits }) {
     body.innerHTML = html
     previous.innerHTML = icon('arrow-left') + (nested ? 'People & practice' : 'Back to HQ')
     previous.onclick = nested ? () => home() : leave
-    modal.scrollTop = 0
+    const scroller = root.closest('.hq-panel') ?? modal
+    scroller.scrollTop = 0
     const target = focus ? body.querySelector(focus) : body
     target.focus({ preventScroll: true })
   }

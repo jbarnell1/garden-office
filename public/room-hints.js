@@ -1,4 +1,6 @@
 const titles = {
+  telescope: 'Stargaze',
+  exhibit: 'Visit the desk',
   records: 'Visit the turntable',
   gather: 'Start or resume standup',
   light: 'Light and landscape',
@@ -43,6 +45,7 @@ export function roomHints(canvas) {
     canvas.dataset.hover = action
     hint.hidden = silent
     if (silent) return
+    if (hint.parentNode !== canvas.parentNode) canvas.after(hint)
     hint.textContent = label || titles[action]
     const inset = hint.offsetWidth / 2 + 8
     hint.style.left = Math.max(inset, Math.min(canvas.clientWidth - inset, x)) + 'px'

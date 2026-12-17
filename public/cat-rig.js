@@ -35,15 +35,21 @@ function poseLeg({ leg, front, side }, foot, f) {
   const x = dx * cos(f.yaw) - dz * sin(f.yaw)
   const z = dz * cos(f.yaw) + dx * sin(f.yaw) + (front ? 0.078 : -0.018) * stretch
   const h = foot.y - f.y
-  const sweep = front ? 0.024 : 0.063
+  const flex = foot.flex ?? 0
+  const sweep = front ? 0.018 - 0.032 * flex : 0.042 + 0.014 * flex
   pad.set(x, h + 0.032, z)
-  ankle.set(x - sweep * sin(yaw), h + (front ? 0.072 : 0.112), z - sweep * cos(yaw))
+  ankle.set(x - sweep * sin(yaw), h + (front ? 0.082 : 0.116), z - sweep * cos(yaw))
   // Sliding shoulder blades add reach. Shift the hip a little as the
   // opposite paw recovers, keeping the trunk over the supporting feet.
   const baseZ = front ? 0.129 : -0.139
-  const height = (front ? 0.278 + f.chest : 0.285 + f.hip) - sin(f.pitch) * baseZ
-  const swing = (z - baseZ) * 0.23
-  base.set(side * (front ? 0.05 : 0.056), height + side * 0.011 * f.roll * (front ? -1 : 1), baseZ + swing)
+  const height = (front ? 0.294 + f.chest : 0.303 + f.hip) - sin(f.pitch) * baseZ
+  const swing = (z - baseZ) * (front ? 0.34 : 0.16)
+  const shift = front ? f.sway : f.roll
+  base.set(
+    side * (front ? 0.036 : 0.039) + 0.008 * shift + 0.012 * f.bend,
+    height + side * 0.009 * shift,
+    baseZ + swing,
+  )
   hinge(base, ankle, front, yaw, joint)
   for (const at of [0, 3]) {
     const one = leg[at + 1].position,
@@ -51,13 +57,20 @@ function poseLeg({ leg, front, side }, foot, f) {
     one.lerpVectors(leg[at].position, leg[at + 3].position, 1 / 3)
     two.lerpVectors(leg[at].position, leg[at + 3].position, 2 / 3)
   }
-  joint.lerp(direction.lerpVectors(leg[2].position, leg[4].position, 0.5), 0.56)
+  // Round the thigh into the calf, keeping the hock above the pad even
+  // when the heel comes forward underneath the belly.
+  joint.lerp(direction.lerpVectors(leg[2].position, leg[4].position, 0.5), 0.72)
   leg[7].position.lerpVectors(ankle, pad, 0.58)
-  leg[7].position.y -= 0.011
-  ankle.lerp(direction.lerpVectors(leg[5].position, leg[7].position, 0.5), 0.35)
+  leg[7].position.y -= 0.009
+  ankle.lerp(direction.lerpVectors(leg[5].position, leg[7].position, 0.5), 0.51)
+  const toe = (front ? 0.66 : 0.37) * flex
   for (const i of [9, 10]) {
     const length = (i - 8) * 0.026
-    leg[i].position.set(x + length * sin(yaw), h + 0.031, z + length * cos(yaw))
+    leg[i].position.set(
+      x + length * sin(yaw) * cos(toe),
+      h + 0.031 - length * sin(toe),
+      z + length * cos(yaw) * cos(toe),
+    )
   }
   if (rise < 1)
     for (const [i, { position: p }] of leg.entries()) {
@@ -82,16 +95,16 @@ function poseBody(spine, f) {
       z = (u - 0.5) * 0.456
     const shoulder = smooth(u, 0.29, 0.8)
     const arch = sin(u * PI)
-    const y = 0.27 + mix(hip, chest, shoulder) + arch * (0.011 + 0.019 * f.stretch)
-    const shift = 0.027 * arch + 0.011 * sway * (1 - 2 * shoulder)
+    const shift = mix(roll, sway, shoulder)
+    const y = 0.283 + mix(hip, chest, shoulder) + arch * (0.01 + 0.019 * f.stretch)
     bone.position.set(
-      shift * r,
-      mix(0.094, y + 0.006 * bob - z * sin(pitch), r),
+      r * (0.011 * shift + 0.034 * f.bend * (1 - arch)),
+      mix(0.094, y + 0.007 * bob * (1 - 2 * shoulder) - z * sin(pitch), r),
       z * mix(1, 1.04 * cos(pitch), r),
     )
-    bone.rotation.set(pitch * r, 0.088 * roll * r, 0.065 * sway * r)
+    bone.rotation.set(pitch * r, r * (0.29 * f.bend * (2 * u - 1) + 0.05 * (sway - roll)), 0.065 * shift * r)
     const breath = 0.016 * arch * sin(time * 2.37)
-    bone.scale.set(mix(1, 0.79 + breath, r), mix(1, 1.08 + breath, r), 1)
+    bone.scale.set(1 + r * breath, 1 + r * breath, 1)
   }
 }
 
@@ -119,8 +132,10 @@ function tailMotion(links) {
       const wave = sin(time * 2.43 - 3.6 * u)
       // Start at the sacrum, carry a curve down the tail and counterbalance
       // the body in flight. The pale tip folds forward as the cat slows.
-      const az = mix(yaw, PI + 0.35 * wave + 0.37 * f.roll, open)
-      const elevation = mix(lift, 0.63 + 1.41 * u - 0.84 * f.air - 0.58 * f.dip + 0.17 * wave, open)
+      // Unwind the entire curl in the same direction, including the tip
+      // that turns through more than half a rotation.
+      const az = mix(yaw, PI + 0.41 * wave + 0.11 * f.roll - 0.72 * f.bend, open)
+      const elevation = mix(lift, 0.49 + 1.97 * u ** 1.4 - 0.91 * f.air - 0.57 * f.dip + 0.21 * wave, open)
       bone.rotation.set(-elevation, az, 0, 'YXZ')
       if (i + 1 < links.length)
         links[i + 1].position.set(0, 0, length).applyQuaternion(bone.quaternion).add(bone.position)
@@ -167,19 +182,20 @@ export function walkingCat(coat) {
     const { x, y, z, yaw, rise, awake, air, stretch, sway, dip, lap, time: t } = f
     root.position.set(x, y, z)
     root.rotation.y = yaw
+    mesh.morphTargetInfluences[0] = smooth(rise, 0.07, 0.84)
     poseBody(spine, f)
     for (let i = 0; i < paws.length; i++) poseLeg(paws[i], f.paws[i], f)
     swing(f, spine[1].position)
     const notice = awake * (1 - rise)
-    const look = 0.12 * sin(t * 2) + 0.095 * sway
+    const look = 0.085 * sin(t * 2) + 0.038 * sway + 0.53 * f.bend
     chin.set(
-      0.011 * sway,
+      0.009 * sway + 0.044 * f.bend,
       mix(
-        0.347 + f.chest - 0.229 * sin(f.pitch) - 0.033 * stretch,
+        0.36 + f.chest - 0.229 * sin(f.pitch) - 0.033 * stretch - 0.004 * f.bob,
         (f.food ? 0.185 : 0.2) - 0.012 * lap,
         dip,
       ),
-      0.243 + 0.022 * air + 0.042 * stretch + 0.037 * dip,
+      0.254 + 0.022 * air + 0.042 * stretch + 0.026 * dip,
     )
     head.root.position.set(0.065, 0.134 + 0.081 * notice, 0.137).lerp(chin, rise)
     tip.visible = !f.food && lap > 0.18

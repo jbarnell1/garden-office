@@ -6,7 +6,7 @@ const C = {
   gold: 0xe2a336,
   oak: 0xd9b98a,
   wood: 0x8e5f3c,
-  brass: 0xb98a3e,
+  brass: 0xdda35a,
   peach: 0xeeb08f,
   cream: 0xf6ead5,
   soil: 0x5a4030,
@@ -32,7 +32,8 @@ export function centerpiece(T, floor) {
         new T.MeshStandardMaterial({
           color: c,
           roughness: c === C.brass ? 0.28 : 0.65,
-          metalness: c === C.brass ? 0.75 : 0,
+          metalness: c === C.brass ? 0.34 : 0,
+          emissive: c === C.brass ? 0x341805 : c === C.gold ? 0x7e3506 : 0,
           side: leafy.includes(c) ? T.DoubleSide : T.FrontSide,
         }),
       )

@@ -1,3 +1,6 @@
+import { shortcut } from './shortcuts.js'
+import { departmentLift } from './hq-lift.js'
+import { visitMast } from './visit-controls.js'
 import { icon } from './studio-ui.js'
 
 // Hosts are characters in an illustrated space. No project identifier, session
@@ -37,7 +40,7 @@ export const departments = [
     look: 22,
     zone: 'review',
     stations: [[-2.43, -0.77]],
-    bed: [-0.19, 1.56],
+    bed: [0.41, 1.56],
     table: [3.33, -1.85],
     lounge: [3.1, 1.93],
   },
@@ -86,10 +89,11 @@ export function headquartersVisit({
   use,
   campus,
 }) {
-  let visit
+  let visit, returnFromCampus
   function stop() {
     if (!visit) return
     const { anchor, restore } = visit
+    visit.lift?.stop()
     visit = undefined
     anchor.replaceWith(canvas)
     restore()
@@ -102,26 +106,70 @@ export function headquartersVisit({
   function attach(root, tag) {
     const anchor = document.createComment('project room')
     canvas.before(anchor)
-    if (tag) tag.before(canvas)
-    else root.append(canvas)
+    tag.before(canvas)
     visit = { root, anchor, restore: engine.borrowRoom(), time: 0, tag }
   }
-  function reception(room) {
-    attach(room)
-    show(0)
+  function dismiss() {
+    const { root, previous, resumeOrbit } = visit
+    root.querySelector('.hq-panel').replaceChildren()
+    root.classList.remove('in-conversation')
+    visit.close = false
+    engine.reset()
+    resumeOrbit?.()
+    visit.resumeOrbit = undefined
+    if (previous?.isConnected) previous.focus({ preventScroll: true })
+    else root.querySelector('[data-purpose]').focus({ preventScroll: true })
+    refresh()
   }
+  function panel(title, html) {
+    // Returning from a native conversation setup can reopen the draft.
+    if (!visit) open()
+    visit.pending = undefined
+    visit.root.querySelector('.bound')?.classList.remove('bound')
+    const { root } = visit
+    if (!visit.close) {
+      visit.previous = document.activeElement
+      if (visit.sky) twilight(false)
+      visit.resumeOrbit = engine.saveView()
+      focus()
+    }
+    root.classList.add('in-conversation')
+    const side = root.querySelector('.hq-panel')
+    side.innerHTML =
+      '<div class="hq-panel-head"><h2></h2><button data-interior aria-label="Back to floor">' +
+      icon('x') +
+      '</button></div>' +
+      html
+    side.querySelector('h2').textContent = title
+    const back = side.querySelector('[data-interior]')
+    back.onclick = dismiss
+    side.scrollTop = 0
+    back.focus({ preventScroll: true })
+    refresh()
+  }
+  modal.addEventListener('cancel', (e) => {
+    if (!visit) return
+    if (visit.close || visit.sky) {
+      e.preventDefault()
+      if (visit.close) dismiss()
+      else twilight(false)
+    }
+  })
   // A project poll can rearrange real desks during a visit. Briefly
   // return the renderer without replacing the sheet or its unsent text.
   function suspend() {
     if (!visit) return
-    const { root, tag, floor, close, sky, blend, restoreOrbit } = visit
+    const { root, tag, floor, close, sky, blend, restoreOrbit, resumeOrbit, previous } = visit
     const resumeCamera = engine.saveView()
     stop()
     return () => {
       if (!root.isConnected || !modal.open) return
       attach(root, tag)
       show(floor)
-      if (tag && close) focus()
+      if (close) {
+        focus()
+        Object.assign(visit, { resumeOrbit, previous })
+      }
       if (sky) {
         twilight(true)
         visit.blend = blend
@@ -131,40 +179,48 @@ export function headquartersVisit({
     }
   }
   function open(floor = 0) {
+    returnFromCampus = undefined
     sheet(
       'Headquarters',
       `<section id="hq-visit">
-      <div class="hq-room"><button data-host></button></div>
-      <div class="hq-mast"><button class="pill" data-hq-out>${icon('arrow-left')} Office</button>
-        <b>Headquarters</b>
-        ${campus ? '<button class="pill" data-hq-campus>Campus ' + icon('arrow-up-right') + '</button>' : ''}
-      </div>
-      <button class="pill" data-stargaze hidden>Stargaze</button>
-      <div class="hq-lens pill">
-        <button aria-label="Zoom out" data-lens="out">${icon('minus')}</button>
-        <button aria-label="Fit room" data-lens="fit">${icon('scan')}</button>
-        <button aria-label="Zoom in" data-lens="in">${icon('plus')}</button>
+      <div class="hq-scene">
+        <div class="hq-room"><button data-host></button></div>
+        ${visitMast('Headquarters', !!campus)}
+        <div class="hq-lens pill tools">
+          <button aria-label="Zoom out" data-lens="out">${icon('minus')}</button>
+          <button aria-label="Reset camera" data-lens="fit">100%</button>
+          <button aria-label="Zoom in" data-lens="in">${icon('plus')}</button>
+          <i></i><button aria-label="Fit room" data-lens="fit">${icon('scan')}</button>
+        </div>
       </div>
       <div class="hq-directory">
+        <div class="hq-dept" aria-live="polite"><div class="eyebrow"></div><h2></h2></div>
         <nav aria-label="Headquarters lift">${departments.map((d, i) => `<button data-stop="${i}" aria-label="Floor ${i + 1} · ${d.name}" title="${d.name}">${stops[i]}</button>`).join('')}</nav>
-        <div class="hq-dept" aria-live="polite"><h2></h2><small></small></div>
-        <button class="primary" data-purpose></button>
+        <div class="hq-actions">
+          <button class="person" data-purpose></button>
+          <button class="secondary" data-stargaze hidden>Stargaze</button>
+        </div>
       </div>
+      <section class="hq-panel" aria-label="At the desk"></section>
     </section>`,
     )
     const root = modal.querySelector('#hq-visit')
     const find = (selector) => root.querySelector(selector)
     const tag = find('[data-host]')
+    engine.preparePortraits(departments.map(({ look }) => ({ plan: { looks: [look] } })))
     attach(root, tag)
     find('[data-hq-out]').onclick = () => modal.close()
     if (campus)
       find('[data-hq-campus]').onclick = () => {
-        stop()
+        returnFromCampus = {
+          floor: visit.floor,
+          camera: visit.resumeOrbit ?? visit.restoreOrbit ?? engine.saveView(),
+        }
         campus()
       }
     find('[data-stargaze]').onclick = () => twilight(!visit.sky)
     find('[data-purpose]').onclick = () => use(visit.floor)
-    tag.onclick = focus
+    tag.onclick = () => use(visit.floor)
     for (const button of root.querySelectorAll('[data-stop]')) {
       button.onclick = () => ride(+button.dataset.stop)
     }
@@ -178,9 +234,16 @@ export function headquartersVisit({
         refresh()
       }
     root.onkeydown = (e) => {
-      if (e.key !== 'PageUp' && e.key !== 'PageDown') return
+      if (!visit || visit.close || e.altKey || e.metaKey || e.ctrlKey || e.isComposing) return
+      const key = options.keys && shortcut(e)
+      const step =
+        key === 'nextFloor' || e.key === 'PageUp' ? 1 : key === 'prevFloor' || e.key === 'PageDown' ? -1 : 0
+      if (step) ride(((visit.pending ?? visit.floor) + step + departments.length) % departments.length)
+      else if (key === 'reset') find('[data-lens="fit"]').click()
+      else if (key === 'board') use(1)
+      else if (key === 'records' || key === 'light') visitUtility(key)
+      else return
       e.preventDefault()
-      ride((visit.floor + (e.key === 'PageUp' ? 1 : 3)) % departments.length)
     }
     show(floor)
     find('[data-hq-out]').focus({ preventScroll: true })
@@ -205,13 +268,16 @@ export function headquartersVisit({
   }
   function focus() {
     if (visit.sky) twilight(false)
-    if (visit.close) return use(visit.floor)
+    if (visit.close) return
     visit.close = true
     visit.greet = visit.time
     engine.followActor(0)
     refresh()
   }
   function ride(next) {
+    visit.root
+      .querySelectorAll('[data-stop]')
+      .forEach((button, i) => button.classList.toggle('bound', next === i && next !== visit.floor))
     if (next === visit.floor) {
       visit.pending = undefined
       return
@@ -223,6 +289,11 @@ export function headquartersVisit({
     const { root, tag } = visit
     const d = departments[floor]
     const plan = departmentPlan(floor)
+    const restore = visit.sky
+      ? visit.restoreOrbit
+      : visit.floor === undefined || visit.close
+        ? null
+        : engine.saveView()
     visit.restoreOrbit = undefined
     visit.blend = 0
     visit.floor = floor
@@ -233,44 +304,87 @@ export function headquartersVisit({
     visit.pending = undefined
     visit.breakAt = undefined
     engine.rebuild(plan, landscape.air.ground, landscape.air.region, { ...plan, floor: 0 })
-    engine.reset()
-    if (!tag) {
-      engine.followActor(0)
-      engine.zoomBy(1.34)
-      visit.greet = visit.time
-      refresh()
-      return
-    }
+    visit.lift ??= departmentLift(
+      canvas,
+      root,
+      engine.warmDepartment,
+      departments.map((_, i) => departmentPlan(i)),
+      floor,
+    )
     for (const button of root.querySelectorAll('[data-stop]')) {
+      button.classList.remove('bound')
       button.setAttribute('aria-current', +button.dataset.stop === floor ? 'location' : 'false')
     }
     twilight(false)
+    restore?.()
     root.querySelector('[data-stargaze]').hidden = !plan.telescope
     tag.innerHTML = '<i></i>' + d.host
     tag.title = 'Visit ' + d.host
-    root.querySelector('h2').textContent = d.name
-    root.querySelector('small').textContent = d.host + ' · ' + d.role
-    root.querySelector('[data-purpose]').innerHTML = d.action + icon('chevron-right')
+    root.querySelector('.hq-dept h2').textContent = d.name
+    root.querySelector('.eyebrow').textContent = 'Floor 0' + (floor + 1) + ' of 0' + departments.length
+    const purpose = root.querySelector('[data-purpose]')
+    purpose.innerHTML =
+      '<img class="portrait" alt=""><span><b>' +
+      d.host +
+      '<span class="hq-role"> · ' +
+      d.role +
+      '</span></b><small>' +
+      d.action +
+      '</small></span>' +
+      icon('chevron-right')
+    purpose.querySelector('img').src = engine.castPortraits[d.look]
     refresh()
   }
+  // Utilities borrow the host dialog. Only return if that exact utility is
+  // still current on close, never from a later conversation or permission.
+  function visitUtility(action) {
+    const level = visit.floor
+    const restore = visit.restoreOrbit ?? engine.saveView()
+    use(action)
+    const utility = modal.querySelector(action === 'records' ? '#recordDeck' : '#landscapes')
+    if (!utility) return
+    modal.addEventListener(
+      'close',
+      () => {
+        if (!utility.isConnected || modal.open || visit) return
+        open(level)
+        restore()
+      },
+      { once: true },
+    )
+  }
+  function affordance(hit) {
+    if (!visit || visit.close || visit.pending !== undefined) return {}
+    if (visit.sky) return hit ? { action: 'telescope', title: 'Return to terrace' } : {}
+    if (hit?.index != null || ['exhibit', 'gather'].includes(hit?.action))
+      return { action: 'exhibit', title: departments[visit.floor].action }
+    if (hit?.action === 'lift') {
+      const stop = (visit.floor + 1) % departments.length
+      return { action: 'lift', title: 'Lift to ' + departments[stop].name, stop }
+    }
+    if (
+      !options.motion &&
+      ['coffee', 'windowSeat', 'food', 'water', 'pet', 'marmalade'].includes(hit?.action)
+    )
+      return {}
+    return { action: hit?.action }
+  }
   function select(hit) {
-    if (!visit.tag) return
-    if (visit.sky || hit?.action === 'telescope') return twilight(!visit.sky)
-    if (hit?.index === 0) return focus()
-    if (hit?.action === 'lift') return ride((visit.floor + 1) % departments.length)
-    if (hit?.action === 'board') return use(1)
-    if (hit?.action === 'exhibit' || hit?.action === 'gather' || hit?.index === 1) return use(visit.floor)
-    if (hit?.action === 'records') return use('records')
-    if (hit?.action === 'light') return use('light')
-    if (hit?.action === 'pet' && options.motion) engine.pet(visit.time, false)
-    if (['coffee', 'windowSeat'].includes(hit?.action) && options.motion) {
-      engine.setStory(hit.action === 'coffee' ? 'coffee' : 'read')
+    if (visit.close) return
+    if (visit.sky) return twilight(false)
+    const { action, stop } = affordance(hit)
+    if (!action) return
+    if (action === 'telescope') return twilight(true)
+    if (action === 'lift') return ride(stop)
+    if (action === 'board') return use(1)
+    if (action === 'exhibit') return use(visit.floor)
+    if (action === 'records' || action === 'light') return visitUtility(action)
+    if (action === 'pet') engine.pet(visit.time, false)
+    if (action === 'coffee' || action === 'windowSeat') {
+      engine.setStory(action === 'coffee' ? 'coffee' : 'read')
       visit.breakAt = visit.time
     }
-    if (!hit && visit.close) {
-      engine.reset()
-      visit.close = false
-    }
+    if (['food', 'water', 'marmalade'].includes(action)) engine.inviteCat(visit.time, action === 'food')
     refresh()
   }
   function draw(dt, player) {
@@ -291,6 +405,7 @@ export function headquartersVisit({
       dt,
       now: walking ? age : time,
       ambientTime: time,
+      frameWidth: state.tag.closest('.hq-scene').clientWidth,
       t: walking ? age : 0,
       player,
       minutes: now + (Math.max(now, 1020) - now) * state.blend,
@@ -306,50 +421,33 @@ export function headquartersVisit({
       quiet: !options.motion,
     })
     const p = frame.labels[0]
-    if (state.tag) {
-      state.tag.style.left = p.left + 'px'
-      state.tag.style.top = p.top + 'px'
-    }
+    state.tag.style.left = p.left + 'px'
+    state.tag.style.top = p.top + 'px'
+    const percent = state.root.querySelector('[data-lens="fit"]')
+    const value = Math.round(frame.zoom * 100) + '%'
+    if (percent.textContent !== value) percent.textContent = value
     if (state.pending !== undefined) {
-      // Capture while the outgoing WebGL frame is valid. The lift keeps the
-      // previous room in view until the new floor has actually been drawn.
       const next = state.pending
-      if (options.motion) {
-        const print = document.createElement('canvas')
-        print.width = canvas.width
-        print.height = canvas.height
-        print.getContext('2d').drawImage(canvas, 0, 0)
-        print.className = 'hq-depart'
-        state.root.querySelector('.hq-depart')?.remove()
-        canvas.after(print)
-        state.trip = { print, dir: next > state.floor ? 1 : -1 }
-      }
+      state.lift.depart(next > state.floor, options.motion)
       show(next)
       return 60
     }
-    if (state.trip) {
-      const { print, dir } = state.trip
-      state.trip = undefined
-      const move = (s) => 'translateY(' + dir * s + '%)'
-      const timing = { duration: 600, easing: 'cubic-bezier(.23,.7,.25,1)' }
-      print.animate([{ opacity: 1 }, { opacity: 0, transform: move(12) }], timing).onfinish = () =>
-        print.remove()
-      canvas.animate(
-        [
-          { opacity: 0, transform: move(-12) },
-          { opacity: 1, transform: 'none' },
-        ],
-        timing,
-      )
-    }
+    state.lift.land(state.tag, options.motion)
     return options.motion ? (frame.cameraMoving || walking || frame.greeting ? 60 : 24) : 0
   }
   return {
     open,
+    fromCampus() {
+      const resume = returnFromCampus
+      open(resume?.floor)
+      resume?.camera()
+    },
     stop,
     suspend,
-    reception,
+    panel,
+    dismiss,
     select,
+    affordance,
     draw,
     get active() {
       return !!visit

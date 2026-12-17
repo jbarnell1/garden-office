@@ -4,20 +4,30 @@
 
 Press **Q**, choose **Building → HQ**, or open the planning board with **P** and choose **Headquarters · Maya**. The public demo also has a **Headquarters** card in **Explore the demos** and a fourth island on the project campus. On desktop the island sits alongside your project shortcuts. It never counts as a project or as a waiting desk.
 
-Drag to orbit, pinch or scroll to zoom, and use the lift buttons or **Page Up** and **Page Down** to change floors. Click a host to follow them, then click again to open their desk. You can also choose the action beside the floor name or click the centerpiece. Choose **Office** or press **Esc** in the building to return to your project.
+Drag to orbit, pinch or scroll to zoom, and use the lift buttons or **Page Up** and **Page Down** to change floors. Select a host, their desk, their card or the floor’s centerpiece once. The camera follows the host and their work opens beside the room. On a phone the panel sits below it. Press **Esc** to step back from the panel or leave Stargaze. Choose **Office** to return to the project. From the campus, selecting HQ again returns you to the floor you just left.
+
+With shortcuts enabled, **[** and **]** move between floors, **0** resets the camera, **P** opens planning, **L** opens lighting and **R** visits the turntable. From the Observatory, zoom out three times to see the entire conservatory.
+
+[![Four-storey Headquarters with an observatory, clock and garden](screenshots/hq-tower.webp)](https://jbarnell1.github.io/garden-office/#observatory)
 
 | Floor | Host | Visit |
 | --- | --- | --- |
 | Reception | Maya | Discuss a task or follow the fictional morning over coffee. |
 | Planning loft | Ellis | Open the current project's planning board. |
 | People & practice | Nell | Review contributions and specialist preferences. |
-| Observatory | Iris | Visit release watch. The public example opens the scripted Iris demo. |
+| Observatory | Iris | Visit release watch. Read the example alongside Iris on the terrace. |
 
 Hosts illustrate these destinations. Visiting them never launches a provider. Ada takes the front desk at Canopy in the fictional example. Existing local conversations retain their identities.
 
+## Who works here?
+
+Each department has one regular host. Empty chairs leave room for a future visitor. The four illustrated departments use fixed plans. The project office handles live seating. A subagent tries to sit near its parent, then takes an available project desk. Configured reservations and existing seats take precedence. The project can grow another floor.
+
+HQ does not yet receive live visitors or generate overflow rooms. The [plan](../PLAN.md#11-the-office-as-an-interface) describes how visits should work. See the [interaction review](INTERACTION-REVIEW.md) for the current strengths and remaining friction.
+
 ## On the roof
 
-[Visit the observatory](https://jbarnell1.github.io/garden-office/#observatory). Tap the telescope or choose **Stargaze** for a preview of the night sky. Orbit or zoom around the dome. **Return to terrace** restores the room and its time of day. This illustrated sky follows the camera and cloud cover. It does not track real constellations. **Visit release watch** opens Iris’s work separately.
+[Visit the observatory](https://jbarnell1.github.io/garden-office/#observatory). Tap the telescope or choose **Stargaze** for a preview of the night sky. Orbit or zoom around the dome. **Return to terrace** restores the room and its time of day. This illustrated sky follows the camera and cloud cover. It does not track real constellations. **Visit release watch** opens the sample in the room on the public site. In a connected project it opens the local watch controls.
 
 [![Telescope and brass armillary sphere under the evening sky](screenshots/observatory.webp)](https://jbarnell1.github.io/garden-office/#observatory)
 

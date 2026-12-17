@@ -108,4 +108,8 @@ For releases, run the affected browser walkthroughs with synthetic fixtures, che
 
 HQ borrows the studio renderer, camera and character rigs for a four-floor visit. A room snapshot restores the project camera, actor selection, cast and choreography on departure. A layout change during polling briefly returns the renderer to the project before reattaching the same visit. The briefing form stays mounted so an unsent message survives the update. Each lift transition uses a temporary capture of the outgoing WebGL frame, then releases it after the incoming room paints. Reduced motion skips the capture.
 
+The project renderer retains its active room and lift landing. During a visit the four fixed department plans can share the same renderer and character pool. An idle callback advances one geometry batch at a time. A click completes the same pending build. Leaving HQ cancels preparation and releases the department rooms. The camera fits the unobscured part of the scene while projecting the world behind the desk panel. Labels and pointer picking use that projection too.
+
+The shared elevation function controls terrain, windows, the shoreline and precipitation. HQ shows all three lower storeys from the terrace. The project cutaway draws up to five lower storeys to keep the coast in camera range. This visual cap has no effect on floor allocation.
+
 The campus adds HQ as a separate destination after the project list. It has no project key, survey result or provider authority. The hosts and their costumes are authored scenery. Every action still resolves through the active project's existing planning, staffing, conversation or release-watch controller. The static demo uses fictional choices.

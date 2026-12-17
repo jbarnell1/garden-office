@@ -287,7 +287,11 @@ Connect approved Jira work to announcements, test results and project decisions.
 
 ### 11. The office as an interface
 
-Give HQ a reception desk, planning room, library, observatory, personnel office and rooftop garden. Use the planning board for assignments, desk notebooks for continuity, shelves for project knowledge, mail for requests and meeting rooms for collaboration. Provide keyboard alternatives and quiet, expressive motion. Protect the radio, cat and ambient life from becoming compulsory controls.
+**Shipped** · A four-floor conservatory, a campus miniature with the same architectural details, and a lift that prepares room geometry between visits. Select a host once to work beside them. The [interaction review](docs/INTERACTION-REVIEW.md) records the tested paths and remaining interruptions.
+
+**Proposed visitor policy** · Keep one host per department. Model a visit only for a verified collaboration or an explicit invitation. Retain the guest’s home assignment and conversation identity. Seat a visitor at a free meeting chair. If the table is full, show the remote handoff at the host’s desk. Keep short exchanges remote. For sustained groups, use the project’s existing seat allocator and generated floors. Consider an additional meeting room only after repeated capacity pressure. Never start a provider, duplicate a worker or assign persistent staff simply to fill a room.
+
+**Next** · Preserve the user's draft and place when moving from a discussion to team setup and back. Use the planning board for assignments, desk notebooks for continuity, shelves for project knowledge, mail for requests and meeting rooms for collaboration. Provide keyboard alternatives and quiet, expressive motion. Protect the radio, cat and ambient life from becoming compulsory controls.
 
 **Pass when** these objects open the same verified workflows as their accessible alternatives without increasing the always-visible interface.
 

@@ -70,7 +70,7 @@ In a connected office she wanders on her own every few minutes. Tapping a bowl i
 
 Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or choose **Explore campus** from the project menu. Select a building or use the arrow keys between its name tags and press Enter. **Esc** returns to the room. The public map contains three fictional destinations.
 
-[![Three regional offices on islands connected by footbridges](screenshots/campus.webp)](https://jbarnell1.github.io/garden-office/#campus)
+[![Three regional offices and the four-storey Headquarters connected by footbridges](screenshots/campus.webp)](https://jbarnell1.github.io/garden-office/#campus)
 
 The [desktop app](DESKTOP.md) shows the folders you opened this run. The map shares the office’s 3D renderer. For legibility its miniatures show at most three storeys, while the detail below gives the actual floor count. The map follows reduced motion.
 
@@ -396,7 +396,7 @@ Use **Conversations → Team planner** or press **P** in a trusted local project
 
 ## Headquarters
 
-Choose **Headquarters** in **Explore the demos** or select its island on **Project campus**. From a room use **Q**, **Building → HQ** or **P → Headquarters · Maya**. Visit Reception, Planning, People and the Observatory with the lift or **Page Up** and **Page Down**. Choose **Talk to Maya** at reception. Upstairs, visit the drafting station, the reading circle or the [rooftop observatory](https://jbarnell1.github.io/garden-office/#observatory). Tap the telescope or choose **Stargaze** for a temporary evening preview. [Meet Maya](HEADQUARTERS.md) to discuss a task, review one decision or give feedback on a returned contribution. [Rehearse a fictional morning](https://jbarnell1.github.io/garden-office/#hq) without a provider account.
+Choose **Headquarters** in **Explore the demos** or select its island on **Project campus**. From a room use **Q**, **Building → HQ** or **P → Headquarters · Maya**. Visit Reception, Planning, People and the Observatory with the lift or **Page Up** and **Page Down**. Select Maya once at reception or choose **Talk to Maya**. Close the side panel to return to the same camera view. The office shortcuts **[** and **]** also change floors in HQ. Upstairs, visit the drafting station, the reading circle or the [rooftop observatory](https://jbarnell1.github.io/garden-office/#observatory). Tap the telescope or choose **Stargaze** for a temporary evening preview. [Meet Maya](HEADQUARTERS.md) to discuss a task, review one decision or give feedback on a returned contribution. [Rehearse a fictional morning](https://jbarnell1.github.io/garden-office/#hq) without a provider account.
 
 ## Who should take this?
 

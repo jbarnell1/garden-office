@@ -19,7 +19,7 @@
 
 [![Maya at the reception desk in the four-floor glass conservatory](docs/screenshots/headquarters.webp)](https://jbarnell1.github.io/garden-office/#hq)
 
-[Spend a morning at Headquarters](https://jbarnell1.github.io/garden-office/#hq). Choose **Talk to Maya** at reception, then take the glass lift to Planning, People or the Observatory. [Go straight to the roof](https://jbarnell1.github.io/garden-office/#observatory) and tap the telescope to stargaze. Find the building in **Explore the demos** or on the [campus](https://jbarnell1.github.io/garden-office/#campus). Press **Q** in a local office for a project briefing and [specialist feedback](docs/HEADQUARTERS.md).
+[Spend a morning at Headquarters](https://jbarnell1.github.io/garden-office/#hq). Select Maya once at reception, then take the glass lift to Planning, People or the Observatory. Zoom out on the terrace to see all four storeys. [Go straight to the roof](https://jbarnell1.github.io/garden-office/#observatory) and tap the telescope to stargaze. Find the building in **Explore the demos** or on the [campus](https://jbarnell1.github.io/garden-office/#campus). Press **Q** in a local office for a project briefing and [specialist feedback](docs/HEADQUARTERS.md).
 
 </div>
 

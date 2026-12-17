@@ -300,7 +300,6 @@ export function createCampus(renderer, resize, offices) {
     if (office.headquarters) {
       const kit = facadeKit('atlantic', 'Spring')
       headquarters(kit)
-      garden(kit, 'atlantic', 2, false)
       kit.finish(group)
       headland(group, 'atlantic', 2, false)
     } else house(group, office, i)
@@ -326,6 +325,10 @@ export function createCampus(renderer, resize, offices) {
     const n = offices.length
     plan = campusPlan(n, w / h, offices.at(-1).headquarters)
     const { sites, links, cols } = plan
+    // The dome rises above a project roof. Let it clear the label on the
+    // preceding island even when two columns share a phone's width.
+    if (offices.at(-1).headquarters && plan.rows > 1)
+      sites.at(-1).z += Math.max(0, 4 - w / (cols * 100))
     clear(bridges)
     const kit = facadeKit('cascadia')
     for (const [a, b] of links) pier(kit, sites[a], sites[b])
@@ -355,7 +358,7 @@ export function createCampus(renderer, resize, offices) {
       group.rotation.y = turn
       water.material.uniforms.tide.value[i].set(x, z)
       const screen = v(x, -0.2, z + 8.1).project(camera)
-      const center = v(x, 2.6, z).project(camera)
+      const center = v(x, offices[i].headquarters ? 3.29 : 2.6, z).project(camera)
       positions[i] = {
         x: ((screen.x + 1) * w) / 2,
         y: ((1 - screen.y) * h) / 2,

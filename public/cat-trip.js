@@ -9,8 +9,14 @@ const { sin, cos, PI } = Math
 const site = (x, y, z, yaw) => ({ x, y, z, yaw })
 const edge = site(0.215, 0.478, 0.187, -0.7)
 const rug = site(-0.388, 0.022, 0.93, -0.72)
-const launch = site(0.518, 0.022, 1.008, 2.395)
-const top = site(perch.x, perch.y, perch.z, launch.yaw)
+// Back away from the chosen bowl, then spring in a straight line toward
+// the post. A common launch point made the food route sidestep 70 cm.
+function springboard(x, z) {
+  const launch = site(x, 0.022, z, Math.atan2(perch.x - x, perch.z - z))
+  return { launch, top: site(perch.x, perch.y, perch.z, launch.yaw) }
+}
+const fromWater = springboard(0.518, 1.008)
+const fromFood = springboard(1.14, 1.247)
 const home = site(0.22, edge.y, 0.222, rest)
 // Approach the second bowl from the front so both feet clear the water.
 function meal(food) {
@@ -61,16 +67,25 @@ function footpath(frame, time, duration, strides, route) {
     const a = reach(n, limb),
       b = reach(n + 1, limb)
     const paw = between(a, b, lift * lift * (3 - 2 * lift))
-    const height = Math.min(1, Math.hypot(a.x - b.x, a.z - b.z) / 0.16)
-    paw.y += 0.046 * height * sin(PI * lift) ** 2
+    const height = Math.min(1, Math.hypot(a.x - b.x, a.z - b.z) / 0.19)
+    const clearance = height * sin(PI * lift) ** 2
+    // Fold the wrist first, then extend the toes before touchdown.
+    paw.flex = clearance * (1 - smooth(lift, 0.3, 0.76))
+    paw.y += (limb.front ? 0.043 : 0.036) * clearance
     return paw
   })
   Object.assign(frame, route(q))
-  const step = sin(PI * 2 * cycle)
+  const step = PI * 2 * cycle
   const strength = pulse(q, 0, 0.11, 0.88, 1)
-  frame.roll = step * strength
-  frame.sway = cos(PI * 2 * cycle) * strength
-  frame.bob = -cos(4 * PI * cycle) * strength
+  // Each end of the spine carries weight over the supporting limb.
+  // Anticipate turns from the path, even when scrubbing in reverse.
+  const look = 0.23 / duration
+  const before = route(Math.max(0, q - look))
+  const after = route(Math.min(1, q + look))
+  frame.bend = strength * sin(after.yaw - before.yaw)
+  frame.roll = -cos(step) * strength
+  frame.sway = -sin(step) * strength
+  frame.bob = cos(2 * step) * strength
 }
 // Three joined cubics describe the U turn in the clear strip of rug in
 // front of the sofa. The tangent determines the heading through the turn.
@@ -162,6 +177,7 @@ function unfold(frame, a, b, u) {
 export function catTrip(time, food = false) {
   const t = Math.min(tripLength, Math.max(0, time))
   const stop = meal(food)
+  const { launch, top } = food ? fromFood : fromWater
   const frame = {
     time: t,
     rise: 1,
@@ -173,6 +189,7 @@ export function catTrip(time, food = false) {
     air: 0,
     roll: 0,
     sway: 0,
+    bend: 0,
     bob: 0,
     dip: 0,
     lap: 0,

@@ -35,7 +35,7 @@ import {
   captionTarget,
 } from './shortcuts.js'
 import { createCompanion } from './companion.js'
-import { releaseBrief } from './release-brief.js'
+import { briefMarkup, releaseBrief } from './release-brief.js'
 import { projectSignals } from './release-fit.js'
 import { releaseOffice } from './release-office.js'
 import { pocketDesk } from './pocket-desk.js'
@@ -2465,7 +2465,7 @@ function commandAvailable(action) {
   }
   if (action === 'hq') return !flight && !quiet && !disconnected
   if (liveReplay || flight) return false
-  if (action === 'board') return !overview && !quiet && !disconnected
+  if (action === 'board') return (!overview || hq.active) && !quiet && !disconnected
   if (action === 'windowSeat') return !overview && !selectedId
   if (action === 'nextDesk' || action === 'prevDesk') return !!cycleTarget(action)
   if (action === 'worktreeOverview') return canInspectGit({})
@@ -2474,11 +2474,11 @@ function commandAvailable(action) {
   if (action === 'prevFloor' || action === 'nextFloor') return !overview && floorCount() > 1
   return ['building', 'find', 'reset'].includes(action)
 }
-function visitHeadquarters() {
+function visitHeadquarters(fromCampus = false) {
   if (playback.current || liveReplay) resume()
-  if (overview) toggleBuilding()
   quietView(false, false)
-  hq.open()
+  if (fromCampus) hq.fromCampus()
+  else hq.open()
 }
 function runCommand(action, preview = false) {
   if (!commandAvailable(action)) return
@@ -2512,7 +2512,8 @@ function runCommand(action, preview = false) {
   if (action === 'attention') return visitRequest(waitingDesk(story.needs, selectedId))
   if (action === 'board')
     return planningBoard({
-      sheet,
+      sheet: hq.active ? hq.panel : sheet,
+      atHQ: hq.active,
       office,
       local,
       hosted: project.hosted,
@@ -2576,6 +2577,11 @@ function bind() {
       const left = x - rect.left,
         top = y - rect.top
       const hit = camera.pick(left, top)
+      if (hq.active) {
+        const { action, title } = hq.affordance(hit)
+        hint(action, left, top, false, title)
+        return
+      }
       const action = roomAction(hit)
       const title =
         action === 'windowSeat' && camera.byWindow
@@ -2941,7 +2947,7 @@ async function start() {
     canvas,
     engine,
     beforeSwitch,
-    headquarters: visitHeadquarters,
+    headquarters: () => visitHeadquarters(true),
     refresh: () => invalidate(),
     motion: () => options.motion,
     live: () =>
@@ -2962,25 +2968,28 @@ async function start() {
       runCommand('board')
     }
     if (department === 0) return headquartersDesk({
-      sheet, modal, chats, example, available: driveAvailable, explore: () => hq.open(),
+      sheet, modal, chats, example, available: driveAvailable, panel: hq.panel,
       project: project.name, git: !!project.git, portraits,
-      reception: hq.reception, request: conversationRequest, board,
+      request: conversationRequest, board,
     })
     if (department === 1) return board()
-    if (department === 2) return peoplePractice({ sheet, example, portraits, back: () => hq.open(2) })
+    if (department === 2) return peoplePractice({ sheet: hq.panel, example, portraits, back: hq.dismiss })
     if (department === 3) {
       if (!example) return iris.open()
       if (project.hosted) {
-        if (location.hash === '#iris') location.reload()
-        else location.hash = '#iris'
-      } else sheet('Observatory', '<p>Look for Iris in a connected project to set up release watch.</p>')
+        hq.panel('Release watch', '<div class="hq-watch">' + briefMarkup(true) + '</div>')
+        const panel = modal.querySelector('.hq-watch')
+        import('./release-example.js').then(({ exampleWatch }) => {
+          if (panel.isConnected && modal.open) releaseBrief(panel, { example: true, watch: exampleWatch() })
+        }).catch(() => { panel.textContent = 'The example could not load. Try again from the terrace.' })
+      } else hq.panel('Observatory', '<p>Look for Iris in a connected project to set up release watch.</p>')
       return
     }
     runCommand(department)
   }
   hq = headquartersVisit({
     canvas, modal, sheet, engine, options, landscape, use: hqAction, refresh: () => invalidate(),
-    campus: project.hosted ? () => campus.open() : undefined,
+    campus: project.hosted || window.gardenDesktop?.campus ? () => campus.open() : undefined,
   })
   bindProjects({ project, sheet, title: $('#projectTitle'), beforeSwitch, showCampus: campus.open, showHQ: visitHeadquarters })
   source(project.explicit)

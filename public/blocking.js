@@ -5,6 +5,7 @@ import { dishes, perch } from './cat-sites.js'
 export const lobbyBoard = { x: -1.96, y: 1.795, w: 1.18, h: 0.84 }
 
 // All dimensions in metres, positions in floor (x,z) coordinates. +Z is forward.
+export const liftDock = (halfWidth) => [halfWidth + 0.68, 0.41]
 export const mix = (a, b, t) => a + (b - a) * t
 export const ramp = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)))
 export const ease = (t) => t * t * (3 - 2 * t)
@@ -89,7 +90,7 @@ export function floorPlan({
     guest,
     castStart,
     looks: seats.map((_, i) => looks?.[i] ?? (castStart + i) % 6),
-    lift: [w + 0.68, 0.41],
+    lift: liftDock(w),
     floor,
     nook,
     board,

@@ -54,15 +54,21 @@ function articulate(mesh, ...poses) {
   return mesh
 }
 
-function torso() {
-  const kit = atelierKit()
+// Matching topology keeps the markings anchored as the folded flank
+// opens into a rounded ribcage, tucked waist and fuller hindquarters.
+export function tabbyCoat(standing = false) {
   const body = coat(new T.SphereGeometry(1, 64, 42), (c, x, y, z) => {
     c.copy(honey).lerp(marmalade, smoothstep(y, -0.5, 0.8))
-    const back = smoothstep(y - z * 0.52, 0.05, 0.92)
+    const back = standing ? smoothstep(y, -0.29, 0.84) : smoothstep(y - z * 0.52, 0.05, 0.92)
     for (const k of [-1, 0, 1, 2]) {
-      const curve = k * 0.32 - 0.12 + 0.1 * z + 0.11 * z * z
+      const curve = k * 0.32 - 0.12 + (standing ? 0.075 * z * z : 0.1 * z + 0.11 * z * z)
       const width = back * (0.08 + 0.025 * cos(3 * k))
       c.lerp(stripe, back * (1 - smoothstep(abs(x - curve), 0.28 * width, width + 0.061)))
+    }
+    if (standing) {
+      const bib = smoothstep(-x, 0.29, 0.88)
+      c.lerp(cream, smoothstep(-y + 0.87 * bib, 0.54, 0.84))
+      return
     }
     // Follow the curve of the folded hind leg and lighten the bib.
     const leg = smoothstep(z, 0.25, 0.76) * smoothstep(0.66 - y, 0, 0.4)
@@ -78,6 +84,18 @@ function torso() {
       z = p.getZ(i)
     const shoulder = smoothstep(-x, 0.12, 0.72)
     const thigh = smoothstep(x, 0.15, 0.62)
+    if (standing) {
+      const flank = Math.exp(-((x - 0.25) ** 2) / 0.055)
+      const bottom = smoothstep(-y, 0.05, 0.9)
+      const depth = 0.101 + 0.027 * shoulder + 0.052 * thigh
+      p.setXYZ(
+        i,
+        0.228 * x,
+        0.094 + y * depth + bottom * (0.014 * flank - 0.022 * shoulder),
+        z * (0.101 + 0.038 * shoulder + 0.048 * thigh - 0.008 * flank),
+      )
+      continue
+    }
     p.setXYZ(
       i,
       0.228 * x,
@@ -86,7 +104,12 @@ function torso() {
     )
   }
   body.computeVertexNormals()
-  kit.add(body, null, 0, 0, 0)
+  return body
+}
+
+function torso() {
+  const kit = atelierKit()
+  kit.add(tabbyCoat(), null, 0, 0, 0)
   return articulate(
     kit.bake(),
     // Expand the ribcage, leaving the resting belly and haunch planted.
@@ -239,7 +262,10 @@ function ear(side) {
   kit.add(inset, null, 0, 0.005, 0.012)
   const pinna = kit.bake()
   const p = pinna.geometry.attributes.position
-  for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + 6.5 * p.getX(i) ** 2 - 0.75 * p.getY(i) ** 2)
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i)
+    p.setZ(i, p.getZ(i) + 8.6 * p.getX(i) ** 2 - 1.04 * y * y + 0.005 * smoothstep(y, 0.06, 0.085))
+  }
   pinna.geometry.computeVertexNormals()
   pinna.position.set(side * 0.066, 0.047, 0.002)
   pinna.rotation.set(-0.12, side * 0.37, -side * 0.27)
@@ -260,8 +286,8 @@ function eyelids() {
       p.setXYZ(i, x, y, 0.102 * Math.sqrt(1 - (x / 0.122) ** 2))
       c.setHex(cocoa)
       const pupil = Math.hypot(u, v * 0.58)
-      c.lerp(honey, 0.45 * smoothstep(pupil, 0.45, 0.69) * (1 - smoothstep(abs(v), 0.2, 0.49)))
-      c.lerp(cream, 0.95 * (1 - smoothstep(Math.hypot(u + 0.17, v - 0.16), 0.075, 0.17)))
+      c.lerp(honey, 0.51 * smoothstep(pupil, 0.4, 0.69) * (1 - smoothstep(abs(v), 0.2, 0.49)))
+      c.lerp(cream, 0.98 * (1 - smoothstep(Math.hypot(u + 0.2, 0.75 * (v - 0.17)), 0.09, 0.19)))
     })
     eye.computeVertexNormals()
     kit.add(eye, null, 0, 0, 0)
@@ -279,7 +305,7 @@ function eyelids() {
   return articulate(eyes, (delta, x, y, z, i) => {
     const u = (abs(x) - 0.045) / 0.022
     const row = (Math.floor(i / 25) % 11) / 10
-    delta.set(0, (0.019 - 0.022 * row) * (1 - u * u), 0)
+    delta.set(0, (0.024 - 0.027 * row) * (1 - u * u), 0)
   })
 }
 

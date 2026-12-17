@@ -30,39 +30,9 @@
 #campus-plot {
   background: linear-gradient(to bottom, #fff5dfb0, transparent 24%, transparent 70%, #cbe7df9e);
 }
-.campus-corner,
-.campus-close,
 .campus-dock,
 .campus-status {
   position: absolute;
-}
-.campus-corner {
-  left: 4vw;
-  top: clamp(17px, 3.5vh, 45px);
-  pointer-events: none;
-}
-.campus-eyebrow {
-  font-size: 11px;
-  font-weight: 740;
-  letter-spacing: 0.19em;
-  color: #375f52;
-  text-transform: uppercase;
-}
-#campus h2 {
-  text-transform: none;
-  font:
-    500 clamp(25px, 3.2vw, 44px) / 1.2 Fraunces,
-    serif;
-  letter-spacing: -0.05em;
-  margin: 4px 0 0;
-  color: #1e4c40;
-}
-#campus .campus-close {
-  right: 4vw;
-  top: clamp(18px, 4vh, 46px);
-  width: 45px;
-  height: 45px;
-  padding: 0;
 }
 #campus .campus-stop {
   position: absolute;
@@ -246,9 +216,6 @@
     font-size: 12px;
     width: auto;
     padding: 0 10px;
-  }
-  .campus-eyebrow {
-    display: none;
   }
   .campus-status {
     bottom: 1px;

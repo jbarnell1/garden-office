@@ -54,6 +54,20 @@ test('both routes stay continuous through takeoff, contact, pivots and the final
   }
 })
 
+test('either bowl leaves a straight backing step and a clear launch toward the perch', () => {
+  for (const food of [true, false]) {
+    let from = catTrip(13.8, food)
+    let sideways = 0
+    for (let i = 1; i <= 105; i++) {
+      const to = catTrip(13.8 + i / 60, food)
+      sideways += Math.abs((to.x - from.x) * Math.cos(to.yaw) - (to.z - from.z) * Math.sin(to.yaw))
+      from = to
+    }
+    assert.ok(sideways < 0.04)
+    near(from.yaw, Math.atan2(perch.x - from.x, perch.z - from.z))
+  }
+})
+
 test('jumps gather through the hips, travel under gravity and load the front before the rear', () => {
   for (const [start, end] of [
     [2.65, 3.054],
@@ -108,6 +122,35 @@ test('the skinned tabby has valid weights, planted pads and reversible joint tra
     if (reference && t === 4.9) assert.deepEqual(skin.skeleton.boneMatrices, reference)
     reference ??= skin.skeleton.boneMatrices.slice()
   }
+})
+
+test('the coat unfolds in place, the spine leads turns and only airborne toes curl', () => {
+  const rig = walkingCat(sleepingCat().body)
+  const skin = rig.root.children.find((c) => c.isSkinnedMesh)
+  const bones = skin.skeleton.bones
+  const paw = bones.find((b) => b.name === 'Fore L 8')
+  const toe = bones.find((b) => b.name === 'Fore L 10')
+  for (const attr of Object.values(skin.geometry.morphAttributes).flat()) {
+    assert.equal(attr.count, skin.geometry.attributes.position.count)
+    assert.ok(attr.array.every(Number.isFinite))
+  }
+  rig.pose(catTrip(0))
+  near(skin.morphTargetInfluences[0], 0)
+  rig.pose(catTrip(4.75))
+  near(skin.morphTargetInfluences[0], 1)
+  const shoulders = bones.find((b) => b.name === 'Back 7')
+  const pelvis = bones.find((b) => b.name === 'Back 1')
+  assert.ok(shoulders.rotation.y < pelvis.rotation.y - 0.24)
+  let curl = 0
+  for (let i = 0; i <= 120; i++) {
+    const pose = catTrip(6.45 + i / 120)
+    rig.pose(pose)
+    const foot = pose.paws[1]
+    const drop = paw.position.y - toe.position.y
+    if (foot.y <= rugHeight(foot.z) + 1e-6) near(drop, 0.001)
+    else curl = Math.max(drop, curl)
+  }
+  assert.ok(curl > 0.012)
 })
 
 test('the ambient clock leaves time for a long perch nap, respects quiet and never stacks trips', () => {

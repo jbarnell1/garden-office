@@ -1,3 +1,4 @@
+import { conservatoryStorey, forecourt } from './hq-grounds.js'
 import { inlet, seaLevel } from './inlet.js'
 import { finish, detailGeometry } from './architecture.js'
 import { sunlight, winterGarden } from './climate.js'
@@ -8,6 +9,7 @@ const { sin, cos, PI, exp, max, min } = Math
 const vertexShader = `
   varying vec3 world;
   varying vec3 shade;
+  varying float glass;
   uniform float gold, dusk, transmission;
   uniform vec3 lightDir;
   void main(){
@@ -20,13 +22,15 @@ const vertexShader = `
     shade=color*(ambient+direct*light*transmission);
     shade=mix(shade,shade*vec3(.27,.31,.53),dusk);
     if(color.r>1.5) shade=vec3(1.6,.86,.32);
-    if(color.b>1.5) shade=mix(vec3(.39,.57,.59),vec3(1.,.52,.19),gold*.29+dusk*.62);
+    glass=step(1.5,color.b);
+    if(glass>.5) shade=mix(vec3(.18,.38,.42),vec3(1.,.48,.14),gold*.19+dusk*.72);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
   }
 `
 const fragmentShader = `
  varying vec3 world;
  varying vec3 shade;
+ varying float glass;
  uniform float dusk, gold, vapour, coverage;
  void main(){
    float distanceFog=smoothstep(10.,29.,length(world.xz));
@@ -36,7 +40,15 @@ const fragmentShader = `
    float range=distance(world,cameraPosition);
    float fog=smoothstep(14.,112.,range);
    float haze=.015+low*(.05+.17*vapour)+distanceFog*.14+fog*(.56+.21*vapour);
-   gl_FragColor=vec4(mix(shade,mist,min(.96,haze)),coverage);
+   vec3 surface=shade;
+   if(glass>.5){
+     vec3 eye=normalize(world-cameraPosition);
+     float sweep=fract((world.x+world.z)*.27-world.y*.115+eye.x*.6);
+     float sky=.06+.105*cos(world.y*1.92+1.3);
+     float glint=smoothstep(.68,.71,sweep)-smoothstep(.82,.85,sweep);
+     surface+=vec3(.83,.9,.91)*(sky+.105*glint)*(1.-.83*dusk);
+   }
+   gl_FragColor=vec4(mix(surface,mist,min(.96,haze)),coverage);
    #include <colorspace_fragment>
  }
 `
@@ -52,7 +64,10 @@ export function terrainHeight(x, z, w, d) {
     0.24 * sin(0.94 * x + 0.51 * z) + 0.13 * cos(z * 1.72 - x * 0.84) + 0.065 * sin(2.4 * x + z * 2.1)
   return -0.58 - 0.095 * radius - 0.115 * radius * radius - 0.9 * cliff + min(1, radius * 0.72) * ripple
 }
-export const floorRise = (level) => 2.87 * (1 - exp(-level * 0.72))
+// Keep a full storey per lift stop. Cap the rendered depth of tall project
+// towers so the shoreline stays in the landscape's camera range.
+const storey = 3.28
+export const floorRise = (level) => storey * min(5, max(0, level))
 
 export function headland(scene, plan, season, region) {
   const pacific = region === 'socal' && season !== 'Winter'
@@ -428,18 +443,20 @@ export function headland(scene, plan, season, region) {
     tread(i, y - 0.252, 0.49, 1.23, 0x948675)
     tread(i, y, 0.076, 1.32, i % 2 ? 0xd9c2a3 : 0xe1cdb4)
   }
-  for (const t of [0.35, 1.81, 2.97]) {
-    const a = Math.atan(0.38 * t)
-    for (const side of [-1, 1]) {
-      const x = path(t) + side * 0.83 * cos(a),
-        z = d + t + side * 0.83 * sin(a)
-      const y = height(x, z)
-      box(x, y + 0.148, z, 0.104, 0.46, 0.104, 0x466158, 0.014)
-      box(x, y + 0.425, z, 0.116, 0.143, 0.116, 'light', 0.017)
+  if (plan.headquarters) forecourt({ w, d, path, height, box, add, winter })
+  else
+    for (const t of [0.35, 1.81, 2.97]) {
+      const a = Math.atan(0.38 * t)
+      for (const side of [-1, 1]) {
+        const x = path(t) + side * 0.83 * cos(a),
+          z = d + t + side * 0.83 * sin(a)
+        const y = height(x, z)
+        box(x, y + 0.148, z, 0.104, 0.46, 0.104, 0x466158, 0.014)
+        box(x, y + 0.425, z, 0.116, 0.143, 0.116, 'light', 0.017)
 
-      box(x, y + 0.52, z, 0.162, 0.05, 0.162, 0xa97c4a, 0.018)
+        box(x, y + 0.52, z, 0.162, 0.05, 0.162, 0xa97c4a, 0.018)
+      }
     }
-  }
   function flush(name) {
     const geo = new T.BufferGeometry()
     for (const [attr, array] of [
@@ -695,55 +712,74 @@ export function headland(scene, plan, season, region) {
   }
   const boat = flush('Moored sloop')
   boat.renderOrder = -1
-  // A cutaway of the storey below is enough to cue the changing floor height.
-  const { post, trim, highlight, rail } = finish(region)
-  const arcade = region === 'socal' && detailGeometry('spandrel')
-  const coastal = region === 'atlantic'
-  box(0, -0.51, 0, 2 * w - 0.16, 1, 2 * d - 0.16, 0x5a6662)
-  for (const side of [false, true]) {
-    const span = side ? d : w,
-      count = Math.ceil((span * 2) / 1.4)
-    const bay = (span * 2 - 0.17) / count
-    function facade(p, y, wide, high, inset, tone) {
-      box(side ? w - inset : p, y, side ? p : d - inset, side ? 0.05 : wide, high, side ? wide : 0.05, tone)
+  // Stack whole facades below the occupied slab. Project floors share geometry.
+  const tiers = []
+  if (plan.headquarters) {
+    for (let i = 0; i < 3; i++) {
+      conservatoryStorey(i, w, d, storey, { box, add })
+      tiers.push(flush(i ? 'Conservatory ' + i : 'Lower storey'))
     }
-    for (let i = 0; i < count; i++) {
-      const p = (i - (count - 1) / 2) * bay
-      facade(p, -0.44, bay - 0.084, 0.735, 0.071, 'glass')
-      facade(p - bay / 2, -0.5, arcade ? 0.137 : 0.095, 1, 0.026, post)
-      if (arcade) {
-        const arch = arcade.clone().scale(bay, 0.317, 0.048)
-        if (side) arch.rotateY(Math.PI / 2)
-        add(arch.translate(side ? w - 0.018 : p, -0.221, side ? p : d - 0.018), post)
-      } else {
-        facade(p, -0.44, 0.033, 0.75, 0.042, coastal ? highlight : rail)
-        if (coastal) facade(p, -0.546, bay - 0.08, 0.022, 0.037, highlight)
-        else if (i % 4 === 1)
-          for (let k = -3; k <= 3; k++) facade(p + k * 0.13, -0.48, 0.062, 0.92, 0.013, highlight)
+  } else {
+    const { post, trim, highlight, rail } = finish(region)
+    const arcade = region === 'socal' && detailGeometry('spandrel')
+    const coastal = region === 'atlantic'
+    box(0, -0.51, 0, 2 * w - 0.16, 1, 2 * d - 0.16, 0x5a6662)
+    for (const side of [false, true]) {
+      const span = side ? d : w,
+        count = Math.ceil((span * 2) / 1.4)
+      const bay = (span * 2 - 0.17) / count
+      function facade(p, y, wide, high, inset, tone) {
+        box(side ? w - inset : p, y, side ? p : d - inset, side ? 0.05 : wide, high, side ? wide : 0.05, tone)
       }
+      for (let i = 0; i < count; i++) {
+        const p = (i - (count - 1) / 2) * bay
+        facade(p, -0.44, bay - 0.084, 0.735, 0.071, 'glass')
+        facade(p - bay / 2, -0.5, arcade ? 0.137 : 0.095, 1, 0.026, post)
+        if (arcade) {
+          const arch = arcade.clone().scale(bay, 0.317, 0.048)
+          if (side) arch.rotateY(Math.PI / 2)
+          add(arch.translate(side ? w - 0.018 : p, -0.221, side ? p : d - 0.018), post)
+        } else {
+          facade(p, -0.44, 0.033, 0.75, 0.042, coastal ? highlight : rail)
+          if (coastal) facade(p, -0.546, bay - 0.08, 0.022, 0.037, highlight)
+          else if (i % 4 === 1)
+            for (let k = -3; k <= 3; k++) facade(p + k * 0.13, -0.48, 0.062, 0.92, 0.013, highlight)
+        }
+      }
+      const bands = arcade ? [-0.06, -0.81, -0.97] : [-0.03, -0.24, -0.81, -0.97]
+      for (const y of bands) facade(0, y, 2 * span - 0.09, 0.038, 0.023, y < -0.9 ? trim : post)
     }
-    const bands = arcade ? [-0.06, -0.81, -0.97] : [-0.03, -0.24, -0.81, -0.97]
-    for (const y of bands) facade(0, y, 2 * span - 0.09, 0.038, 0.023, y < -0.9 ? trim : post)
+    const below = flush('Lower storey')
+    const coverage = { value: 1 }
+    below.material = mat.clone()
+    below.material.uniforms = { ...uniforms, coverage }
+    tiers.push(below)
+    for (let i = 1; i < 5; i++) {
+      const copy = below.clone()
+      scene.add(copy)
+      tiers.push(copy)
+    }
   }
-  const below = flush('Lower storey')
-  const coverage = { value: 1 }
-  below.material = mat.clone()
-  below.material.uniforms = { ...uniforms, coverage }
   return (enabled, dusk, minutes, level = 0, air, clock = 0, motion) => {
     uniforms.clock.value = clock
     uniforms.vapour.value = air?.fog ?? 0
     boat.visible = forest.visible = sea.visible = enabled
     mesh.visible = enabled
-    coverage.value = motion?.coverage ?? 1
-    below.visible = enabled && level > 0 && coverage.value > 0
-    if (!enabled) return
     const rise = floorRise(level)
+    const height = rise + (motion?.base ?? 0)
+    const coverage = motion?.coverage ?? 1
+    if (!plan.headquarters) tiers[0].material.uniforms.coverage.value = coverage
+    for (const [i, tier] of tiers.entries()) {
+      const part = min(storey, height - i * storey)
+      tier.visible = enabled && level > 0 && part > 0.001 && coverage > 0
+      if (!tier.visible) continue
+      tier.position.y = i * storey + part - rise - 0.225
+      tier.scale.y = plan.headquarters ? 1 : part
+    }
+    if (!enabled) return
     sea.position.y = forest.position.y = mesh.position.y = -rise
     boat.position.set(-w - 5.5, -rise + 0.024 * sin(clock * 1.38), -1.7 + 0.32 * sin(clock * 0.25))
     boat.rotation.y = -0.67 + 0.125 * sin(clock * 0.34)
-    const top = motion?.base ?? 0
-    below.position.y = top - 0.225
-    below.scale.y = max(0.001, rise + top)
     sunlight(uniforms.lightDir.value, minutes)
     uniforms.gold.value = max(
       T.MathUtils.smoothstep(minutes, 810, 980),
