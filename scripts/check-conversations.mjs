@@ -496,6 +496,24 @@ async function exercise(touch) {
       assert.ok(await p.isDisabled('[data-pass-send]'))
       await click('[data-pass-trust]')
     }
+    // Stub the browser API. Never inspect or change the workstation clipboard.
+    await p.evaluate(() => {
+      window.copies = []
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          async writeText(text) {
+            window.copies.push(text)
+            if (window.copies.length === 1) throw Error('Denied')
+            if (window.copies.length === 3)
+              return new Promise((_, reject) => {
+                window.denyCopy = () => reject(Error('Late denial'))
+              })
+          },
+        },
+      })
+    })
+    const copy = '[data-pass-copy]'
+    assert.ok(await p.isHidden(copy))
     shortenReview = true
     const timedOut = withdrawal()
     await reviewNote()
@@ -509,11 +527,30 @@ async function exercise(touch) {
     assert.equal(await p.inputValue('[data-pass-note]'), note)
     assert.equal(hosts.at(-1), piper)
     await shot('review-expired')
-    await p.keyboard.press('Enter')
+    assert.deepEqual(await p.evaluate(() => window.copies), [])
+    await click(copy)
+    await wait('[data-pass-copied]:has-text("selected note")')
+    assert.equal(
+      await p
+        .locator('[data-pass-note]:focus')
+        .evaluate((el) => el.value.slice(el.selectionStart, el.selectionEnd)),
+      note,
+    )
+    await p.locator('[data-pass-renew]').press('Enter')
     await wait('[data-pass-trust]:enabled')
     assert.equal(await p.isChecked('[data-pass-trust]'), false)
     assert.ok(await p.isDisabled('[data-pass-send]'))
     assert.equal(await p.inputValue('[data-pass-note]'), note)
+    assert.equal(await p.textContent('[data-pass-copied]'), '')
+    if (touch) await click(copy)
+    else await p.locator(copy).press('Enter')
+    await wait('[data-pass-copied]:has-text("Note copied")')
+    await shot('review-copy')
+    assert.deepEqual(await p.evaluate(() => window.copies), [note, note])
+    assert.equal(await p.isChecked('[data-pass-trust]'), false)
+    assert.ok(await p.isDisabled('[data-pass-send]'))
+    assert.equal(hosts.at(-1), piper)
+    await click(copy)
     await click('[data-pass-trust]')
     const backWithdrawal = withdrawal()
     await click('[data-pass-back]')
@@ -521,7 +558,12 @@ async function exercise(touch) {
     assert.equal(await p.inputValue('[data-pass-note]'), base)
     assert.equal(await p.inputValue('[data-pass-next]'), nextStep)
     await click('[data-pass-remember]')
+    assert.ok(await p.isHidden(copy))
     await reviewNote()
+    await p.evaluate(() => window.denyCopy())
+    assert.equal(await p.textContent('[data-pass-copied]'), '')
+    assert.equal(await p.isChecked('[data-pass-trust]'), true)
+    assert.deepEqual(await p.evaluate(() => window.copies), [note, note, note])
     const escapeWithdrawal = withdrawal()
     await p.keyboard.press('Escape')
     assert.equal((await (await escapeWithdrawal).json()).status, 'ok')

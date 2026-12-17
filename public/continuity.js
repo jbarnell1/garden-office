@@ -108,6 +108,11 @@ function markup(source, experiments) {
       }
     </details>
     <small id="pass-help"></small>
+    <div data-pass-export hidden>
+      <button type="button" class="secondary" data-pass-copy aria-describedby="pass-privacy">Copy note</button>
+      <small id="pass-privacy">Your clipboard may sync across devices.</small>
+      <small data-pass-copied role="status"></small>
+    </div>
     <label class="chat-save"><input type="checkbox" data-pass-remember autocomplete="off">Keep a local link in Recent</label>
     <button type="button" class="primary" data-pass-preview disabled>Review handover</button>
     <section data-pass-review hidden class="chat-review">
@@ -155,6 +160,8 @@ export async function passDesk({
     send = field('send'),
     renew = field('renew'),
     status = field('status')
+  const copy = field('copy'),
+    copied = field('copied')
   const visible = () => modal.open && root.isConnected
   let choices = [],
     receipt,
@@ -230,12 +237,34 @@ export async function passDesk({
       insert.disabled = field('finding').disabled = busy || !!receipt || !!next.value
       field('plans').hidden = !!next.value
     }
+    field('export').hidden = !receipt
+    if (!receipt) copied.textContent = ''
     back.disabled = busy
     trust.disabled = busy || !receipt?.confirm
     send.hidden = !!receipt && !receipt.confirm
     renew.hidden = field('timeout').hidden = !send.hidden
     trust.closest('label').hidden = send.hidden
     send.disabled = busy || !trust.checked || !matches()
+  }
+  // Copy only the text in this review, even after its send approval expires.
+  // Clipboard permission may settle after a new preview replaces this one.
+  copy.onclick = async () => {
+    const reviewed = receipt
+    const sameNote = () => visible() && reviewed === receipt && note.value === reviewed.text
+    if (!reviewed || reviewed.copying || !sameNote()) return
+    reviewed.copying = true
+    copied.textContent = ''
+    try {
+      await navigator.clipboard.writeText(reviewed.text)
+      if (sameNote()) copied.textContent = 'Note copied.'
+    } catch {
+      if (!sameNote()) return
+      note.focus()
+      note.select()
+      copied.textContent = 'Copy the selected note using your device’s Copy command.'
+    } finally {
+      reviewed.copying = false
+    }
   }
   function expire(reviewed) {
     if (!visible() || !reviewed?.confirm || reviewed !== receipt) return

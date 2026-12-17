@@ -205,6 +205,15 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   max-height: 45dvh;
   background: var(--tint);
 }
+#desk-pass [data-pass-export]:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px 12px;
+}
+#desk-pass [data-pass-copied] {
+  grid-column: 1 / -1;
+}
 #desk-pass [data-pass-status] {
   scroll-margin-bottom: 14px;
 }
