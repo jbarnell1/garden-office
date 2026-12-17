@@ -172,11 +172,27 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   min-width: 0;
   gap: 12px;
 }
+#desk-pass [data-pass-guide] summary {
+  cursor: pointer;
+  user-select: none;
+  color: var(--cv-accent, #285e50);
+  font-weight: 600;
+  padding-block: 6px;
+}
+#desk-pass [data-pass-guide] label {
+  margin-top: 10px;
+}
+#desk-pass [data-pass-guide] textarea {
+  min-height: 4em;
+  resize: vertical;
+}
 #desk-pass [data-pass-note] {
   resize: vertical;
   min-height: 7em;
 }
 #desk-pass [data-pass-note]:read-only {
+  field-sizing: content;
+  max-height: 45dvh;
   background: var(--tint);
 }
 #desk-pass [data-pass-status] {

@@ -17,9 +17,14 @@ async function exercise(touch) {
   const path = join(root, label)
   await mkdir(path)
   const hosts = []
+  let failNextOpen = false
   const conversationAdapters = {
     find: async (provider) => ({ file: 'synthetic-' + provider, stamp: 'fixture' }),
     async open(provider, { cwd, resumeId, emit }) {
+      if (failNextOpen) {
+        failNextOpen = false
+        throw Error('simulated startup failure')
+      }
       const host = { provider, cwd, id: resumeId || randomUUID(), messages: [], decisions: [], emit }
       hosts.push(host)
       // Exercise the provisional row while the older desk is still active.
@@ -424,13 +429,47 @@ async function exercise(touch) {
     assert.equal(piper.closed, undefined)
     assert.equal(hosts.at(-1), piper)
     await p.selectOption('[data-pass-provider]', 'claude')
-    const note = 'Keep Iris at the same desk. Verify the booking boundary.'
-    await p.fill('[data-pass-note]', note)
-    await click('[data-pass-preview]')
-    await wait('[data-pass-binary]:has-text("synthetic-claude")')
-    assert.ok(await p.isDisabled('[data-pass-send]'))
+    const base = 'Verify the booking boundary.'
+    const evidence = 'The empty booking test passed.'
+    const nextStep = 'Try one overlapping booking. Stop before editing.'
+    const note = base + '\n\nEvidence\n' + evidence + '\n\nNext step\n' + nextStep
+    await p.fill('[data-pass-note]', base)
+    await click('[data-pass-guide] summary')
+    await p.fill('[data-pass-evidence]', evidence)
+    await p.fill('[data-pass-next]', nextStep)
+    await p.fill('[data-pass-goal]', 'a'.repeat(8000))
+    assert.ok(await p.isDisabled('[data-pass-preview]'))
+    await p.fill('[data-pass-goal]', '')
+    await shot('checkpoint')
+    const reviewNote = async () => {
+      await click('[data-pass-preview]')
+      await wait('[data-pass-binary]:has-text("synthetic-claude")')
+      assert.equal(await p.inputValue('[data-pass-note]'), note)
+      assert.ok(await p.isDisabled('[data-pass-send]'))
+      await click('[data-pass-trust]')
+    }
+    await reviewNote()
+    await click('[data-pass-back]')
+    assert.equal(await p.inputValue('[data-pass-note]'), base)
+    assert.equal(await p.inputValue('[data-pass-next]'), nextStep)
+    await click('[data-pass-remember]')
+    await p.keyboard.press('Escape')
+    await click(pass)
+    await wait('[data-pass-provider]:enabled')
+    assert.equal(await p.inputValue('[data-pass-evidence]'), evidence)
+    assert.equal(await p.inputValue('[data-pass-provider]'), '')
+    assert.equal(await p.isChecked('[data-pass-remember]'), false)
+    await p.selectOption('[data-pass-provider]', 'claude')
+    await reviewNote()
+    failNextOpen = true
+    await click('[data-pass-send]')
+    await wait('[data-pass-status]:has-text("No note was sent")')
+    assert.equal(hosts.at(-1), piper)
+    assert.equal(piper.closed, undefined)
+    assert.equal(await p.inputValue('[data-pass-note]'), base)
+    assert.equal(await p.isChecked('[data-pass-trust]'), false)
+    await reviewNote()
     await shot('handover')
-    await click('[data-pass-trust]')
     await click('[data-pass-send]')
     await wait('.cv-previous:has-text("Copilot")')
     await worker('Piper')

@@ -584,6 +584,18 @@ test('ordinary opening authority and pass authority cannot substitute for each o
   assert.equal(hosts.length, 1)
 })
 
+test('a startup failure leaves a usable source and consumes the pass before any dispatch', async (t) => {
+  const f = await reviewPass(t)
+  f.adapters.beforeOpen = async () => {
+    throw Error('startup failed')
+  }
+  assert.deepEqual(await f.pass(), { status: 'notStarted' })
+  assert.equal((await f.pass()).status, 'expired')
+  assert.equal(f.hosts.length, 1)
+  assert.equal((await f.status(f.id)).turn, f.before.turn)
+  assert.equal((await f.send(f.id, 'Continue here')).status, 'ok')
+})
+
 test('a delayed arrival cannot outlive a closed desk, a cancelled request or a project change', async (t) => {
   for (const event of ['close', 'suspend', 'abort', 'conflict']) {
     await t.test(event, async (t) => {

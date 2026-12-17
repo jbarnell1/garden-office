@@ -1,4 +1,5 @@
 import { conversationLimits, providers, validMessage, validProvider } from './contracts-conversation.js'
+import { checkpointText, sections } from './handover-note.js'
 import { isOpaque } from './contracts-identity.js'
 import { sameReply } from './contracts-turn.js'
 import { hosts } from './core.js'
@@ -83,6 +84,11 @@ function markup(source) {
     <small>Start a fresh conversation in the same folder. Only this note carries over. Attachments, approvals and chat history stay behind.</small>
     <label>Next provider<select data-pass-provider disabled></select></label>
     <label>Handover note<textarea data-pass-note rows="6" placeholder="Goal, constraints and next step" autocomplete="off" spellcheck="false" maxlength="${limit}" aria-describedby="pass-help"></textarea></label>
+    <details data-pass-guide>
+      <summary>Add a checkpoint</summary>
+      <small>Optional · Fill in just the parts that matter.</small>
+      ${sections.map(([key, title, hint]) => `<label>${title}<textarea data-pass-${key} rows="2" placeholder="${hint}" autocomplete="off" spellcheck="false" maxlength="${limit}"></textarea></label>`).join('')}
+    </details>
     <small id="pass-help"></small>
     <label class="chat-save"><input type="checkbox" data-pass-remember autocomplete="off">Keep a local link in Recent</label>
     <button type="button" class="primary" data-pass-preview disabled>Review handover</button>
@@ -102,7 +108,7 @@ function markup(source) {
   </section>`
 }
 
-export async function passDesk({ source, modal, sheet, current, call, opened }) {
+export async function passDesk({ source, checkpoint, modal, sheet, current, call, opened }) {
   if (!current() || modal.open) return
   sheet('Pass the desk', markup(source))
   const root = modal.querySelector('#desk-pass')
@@ -132,13 +138,20 @@ export async function passDesk({ source, modal, sheet, current, call, opened }) 
     status.textContent = message
     if (message) status.scrollIntoView({ block: 'nearest' })
   }
-  note.value = handoverNote(source)
+  const guide = field('guide')
+  const inputs = [['note', note], ...sections.map(([key]) => [key, field(key)])]
+  const values = () => Object.fromEntries(inputs.map(([key, el]) => [key, el.value]))
+  const saved = checkpoint.read(source)
+  note.value = saved?.note ?? handoverNote(source)
+  if (saved) {
+    for (const [key] of sections) field(key).value = saved[key]
+    guide.open = sections.some(([key]) => saved[key])
+  }
   const help = root.querySelector('#pass-help')
-  help.textContent = note.value
-    ? 'Remove private details and add a next step or limits. Up to ' + limit + ' characters.'
-    : 'Write a short note. Exchanges with files, incomplete replies and long turns are left out. Up to ' +
-      limit +
-      ' characters.'
+  const hint = note.value
+    ? 'Remove private details. Edits stay here while this reply is open.'
+    : 'Write a short note. Long replies and exchanges with files are left out.'
+  let original
   const matches = () =>
     receipt &&
     note.value === receipt.text &&
@@ -146,8 +159,14 @@ export async function passDesk({ source, modal, sheet, current, call, opened }) 
     remember.checked === receipt.remember
   function sync() {
     provider.disabled = remember.disabled = busy || !!receipt || !choices.length
-    note.readOnly = busy || !!receipt
-    preview.disabled = busy || !!receipt || !validNote(note.value) || !choices.includes(provider.value)
+    for (const [, el] of inputs) el.readOnly = busy || !!receipt
+    if (!review.hidden) preview.disabled = true
+    else {
+      const text = checkpointText(values())
+      help.textContent =
+        (text.length > limit ? 'Shorten the combined note.' : hint) + ' ' + text.length + ' / ' + limit
+      preview.disabled = busy || !validNote(text) || !choices.includes(provider.value)
+    }
     back.disabled = busy
     trust.disabled = busy || !receipt
     send.disabled = busy || !trust.checked || !matches()
@@ -162,7 +181,13 @@ export async function passDesk({ source, modal, sheet, current, call, opened }) 
     report('The desk changed. Copy your note if needed, then check the latest conversation.')
     return false
   }
-  for (const input of [note, provider, remember, trust]) input.oninput = sync
+  for (const input of [provider, remember, trust]) input.oninput = sync
+  for (const [, el] of inputs)
+    el.oninput = () => {
+      if (!busy && !receipt && current()) checkpoint.save(source, values())
+      sync()
+    }
+  sync()
   root.onkeydown = (event) => {
     if (event.repeat && event.key === 'Enter' && event.target.closest('button')) event.preventDefault()
   }
@@ -173,11 +198,11 @@ export async function passDesk({ source, modal, sheet, current, call, opened }) 
       preview.disabled ||
       receipt ||
       !fresh() ||
-      !validNote(note.value) ||
+      !validNote(checkpointText(values())) ||
       !choices.includes(provider.value)
     )
       return
-    const proposed = { provider: provider.value, text: note.value, remember: remember.checked }
+    const proposed = { provider: provider.value, text: checkpointText(values()), remember: remember.checked }
     busy = true
     sync()
     report('Checking the provider and folder…')
@@ -192,11 +217,16 @@ export async function passDesk({ source, modal, sheet, current, call, opened }) 
         !result.binary
       )
         throw Error('Unable to verify the provider and folder.')
-      receipt = { ...proposed, confirm: result.confirm }
-      if (!matches()) {
-        receipt = undefined
+      if (
+        checkpointText(values()) !== proposed.text ||
+        provider.value !== proposed.provider ||
+        remember.checked !== proposed.remember
+      )
         throw Error('The note or provider changed. Review it again.')
-      }
+      original = note.value
+      note.value = proposed.text
+      guide.hidden = true
+      receipt = { ...proposed, confirm: result.confirm }
       field('folder').textContent = result.folder
       field('binary').textContent = result.binary
       field('claude').hidden = result.provider !== 'claude'
@@ -215,20 +245,25 @@ export async function passDesk({ source, modal, sheet, current, call, opened }) 
     }
     if (receipt && visible()) note.focus({ preventScroll: true })
   }
-  back.onclick = () => {
-    if (busy || !visible()) return
+  function edit() {
+    note.value = original
+    guide.hidden = false
     receipt = undefined
     trust.checked = false
     review.hidden = true
     preview.hidden = false
-    help.textContent = 'Review your note for private details. Up to ' + limit + ' characters.'
+    report('')
     sync()
     modal.scrollTop = 0
     note.focus({ preventScroll: true })
   }
+  back.onclick = () => {
+    if (!busy && receipt && fresh()) edit()
+  }
   send.onclick = async () => {
     if (busy || send.disabled || !trust.checked || !matches() || !fresh()) return
     const { confirm } = receipt
+    checkpoint.clear()
     // Consume consent before awaiting the request. Even an ambiguous outcome
     // must never leave a reusable send button in an old dialog.
     receipt = undefined
@@ -239,14 +274,19 @@ export async function passDesk({ source, modal, sheet, current, call, opened }) 
     try {
       const result = await call({ action: 'pass', confirm, trusted: true })
       if (!visible()) return
+      if (result?.status === 'notStarted' && current()) {
+        busy = false
+        edit()
+        checkpoint.save(source, values())
+        report('The new provider could not start. No note was sent. Review the handover again to continue.')
+        return
+      }
       if (result?.status !== 'ok' || !isOpaque(result.id) || result.id === source.id)
         throw Error('Check Conversations before trying again. Nothing will be retried.')
       modal.close()
       opened(result.id)
     } catch (error) {
-      busy = false
-      send.disabled = trust.disabled = true
-      back.disabled = false
+      send.disabled = trust.disabled = back.disabled = true
       report(error.message)
     }
   }
@@ -258,6 +298,7 @@ export async function passDesk({ source, modal, sheet, current, call, opened }) 
     const row = catalog.rows.find((r) => r.id === source.id)
     if (!sameDeskReply(source, row)) throw Error('The conversation changed. Check the latest reply.')
     choices = providers.filter((id) => id !== source.provider && catalog.installed.includes(id))
+    if (saved) provider.add(new Option('Choose a provider', ''))
     for (const id of choices) provider.add(new Option(hosts[id], id))
     report(choices.length ? '' : 'No other supported provider is installed.')
     sync()

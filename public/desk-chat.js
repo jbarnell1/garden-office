@@ -50,6 +50,7 @@ export async function conversationRequest(
     if (response.ok) result = await response.json()
     else if (response.status === 400 || response.status === 413) result = { status: 'invalid' }
   } catch {}
+  if (body.action === 'pass' && result?.status === 'notStarted') return result
   if (!result || !['ok', 'preview'].includes(result.status))
     throw Error(errors[result?.status] || errors.offline)
   return result
@@ -353,9 +354,10 @@ export function deskChat({
       refresh()
     },
     handoff,
-    pass(source, current, reserve) {
+    pass(source, current, reserve, checkpoint) {
       return passDesk({
         source,
+        checkpoint,
         modal,
         sheet,
         current: () =>

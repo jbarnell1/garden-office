@@ -9,9 +9,11 @@ In the [fictional conversation](https://jbarnell1.github.io/garden-office/#conve
 In an approved local project, start a [conversation](CONVERSATIONS.md) with a supported provider.
 
 1. Wait for a finished reply. Send or clear any draft and resolve staged attachments. A team member stays with the provider and budget you approved for the assignment.
-2. Choose **Pass the desk** under the reply. Select a different installed provider. Edit the note. Review it for confidential information, including anything the previous agent quoted. The limit is 8,000 characters.
+2. Choose **Pass the desk** under the reply. Select a different installed provider. Edit the note. Open **Add a checkpoint** for optional prompts about the goal, evidence, open questions and next step. Include the revision and test result you actually checked. The office does not inspect your files or verify these claims. Review the combined note for confidential information, including anything the previous agent quoted. The 8,000-character limit includes headings.
 3. Choose **Review handover**. Check the exact note, physical directory and native executable. The new provider starts a fresh session with its own defaults and permissions. Its project instructions, hooks and tools may run. Choose **Keep a local link in Recent** if you want a shortcut to the new thread.
 4. Confirm trust and choose **Pass and send**. You'll see the provider change at the same desk. Verify the first response before authorizing any additional action.
+
+**Back** lets you revise individual fields. If you close the sheet before sending, reopen it at the same completed reply to recover your edits. Select the provider and review again. Leaving the desk, starting a message or reloading clears the temporary edits. If the new provider fails to start while the sheet stays open and the original reply is still current, you can review again. If delivery is uncertain, check provider history before taking any further action.
 
 On a second or later pass, the desk keeps the latest saved name, role and outfit. For example, edit Iris's sweater while using Claude Code and she will wear it when continuing with Codex. Her original conversation keeps its own look. A new thread can inherit a look even if you later forget the earlier Recent shortcut. The look cannot reopen the forgotten thread.
 

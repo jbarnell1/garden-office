@@ -1,3 +1,4 @@
+import { checkpointDraft } from './handover-note.js'
 import { hosts } from './core.js'
 import { esc, icon } from './studio-ui.js'
 import { streamLog } from './conversation-text.js'
@@ -170,6 +171,7 @@ export function conversationPanel({
   root.setAttribute('aria-label', 'Desk conversation')
 
   function hide() {
+    view?.checkpoint?.clear()
     view = undefined
     root.hidden = true
     root.replaceChildren()
@@ -186,6 +188,8 @@ export function conversationPanel({
     const { record, entry, field, help, usage, submit, interruptButton, add, files, session } = v
     const reading = contextReading(session.usage)
     v.pass.hidden = !pass || !canPass(session, record)
+    if (v.pass.hidden) v.checkpoint.clear()
+    else v.checkpoint.reconcile(session)
     set(v.pass, !v.pass.hidden && reading?.low ? 'Pass the desk · Context nearly full' : 'Pass the desk')
     const busy = record.files.some((file) => file.busy)
     const over = record.text.length > messageLimit
@@ -476,7 +480,7 @@ export function conversationPanel({
   }
 
   function mount(session, record) {
-    const v = { session, record }
+    const v = { session, record, checkpoint: checkpointDraft() }
     view = v
     root.innerHTML = layout(canAttach, newConversation, switchConversation, profile)
     root.hidden = false
@@ -535,14 +539,19 @@ export function conversationPanel({
           sameDeskReply(source, v.session) &&
           canPass(v.session, record)
         if (!current()) return
-        pass(source, current, async (transfer) => {
-          // Keep the source draft locked if the sheet closes mid-transfer.
-          // The sheet needs the original response even if this desk ends.
-          let request
-          await run(record, 'pass', () => (request = transfer()))
-          if (!request) throw Error('The conversation changed. Check the current desk.')
-          return request
-        })
+        pass(
+          source,
+          current,
+          async (transfer) => {
+            // Keep the source draft locked if the sheet closes mid-transfer.
+            // The sheet needs the original response even if this desk ends.
+            let request
+            await run(record, 'pass', () => (request = transfer()))
+            if (!request) throw Error('The conversation changed. Check the current desk.')
+            return request
+          },
+          v.checkpoint,
+        )
       }
     button('clear-error').onclick = () => issue(record, '')
     v.end.onclick = () => confirmAction(v, 'stop')
