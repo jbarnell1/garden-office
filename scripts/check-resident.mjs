@@ -1,0 +1,197 @@
+// Exercise the real scheduler, storage, office and conversation UI with
+// synthetic releases and one private, simulated conversation.
+import assert from 'node:assert/strict'
+import { mkdtemp, realpath, rm, mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { parseArgs } from 'node:util'
+import { randomUUID } from 'node:crypto'
+import { chromium } from 'playwright'
+import { startServer } from '../server.mjs'
+
+const { values } = parseArgs({ options: { channel: { type: 'string' }, shots: { type: 'string' } } })
+const root = await mkdtemp(join(await realpath(tmpdir()), 'resident-check-'))
+const sends = [],
+  reads = [],
+  issues = []
+let app,
+  page,
+  browser,
+  phase = 'open'
+try {
+  process.env.GARDEN_OFFICE_HOME = join(root, 'state')
+  const projectPath = join(root, 'Sample')
+  await mkdir(projectPath)
+  const launch = () =>
+    startServer({
+      projectPath,
+      async residentRead(source) {
+        reads.push(source)
+        if (reads.length > 3) throw Error('Offline')
+        const v = reads.length < 3 ? 1 : 2
+        return { tag: 'v1.0.' + v, published: Date.UTC(2026, 1, v) }
+      },
+      conversationAdapters: {
+        find: async (name) => ({ file: 'sample-' + name, stamp: 'fixture' }),
+        async open(provider, { emit }) {
+          emit({ type: 'ready', hostId: randomUUID() })
+          return {
+            async send(text) {
+              sends.push(text)
+              emit({ type: 'text', text: 'Sample reply with a public source. ' + text.split('\n').at(-1) })
+              emit({ type: 'done' })
+            },
+            async close() {},
+          }
+        },
+      },
+    })
+  app = await launch()
+  browser = await chromium.launch({ channel: values.channel, headless: true })
+  page = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+  })
+  page.setDefaultTimeout(17000)
+  page.on('pageerror', (error) => issues.push(error.name))
+  await page.route('**/*', (route) =>
+    route.request().url().startsWith(app.url) ? route.continue() : route.abort(),
+  )
+  const wait = (selector) => page.locator(selector).waitFor()
+  const click = (selector) => page.click(selector)
+  const close = () => page.keyboard.press('Escape')
+  const shot = async (name) => {
+    if (!values.shots) return
+    await mkdir(values.shots, { recursive: true })
+    await page.screenshot({ path: join(values.shots, name + '.png') })
+  }
+  await page.goto(app.url)
+  await wait('[data-act=invite]')
+  await click('#more')
+  await click('#sheet [data-act=resident]')
+  await page.selectOption('[name=source]', 'codex')
+  await page.locator('[name=quiet]').uncheck()
+  await shot('setup')
+  assert.deepEqual(reads, [])
+  phase = 'first release'
+  await click('[data-resident-start]')
+  await wait('[data-resident-tag]:text-is("v1.0.1")')
+  await shot('release')
+  await click('[data-resident-visit]')
+  await wait('#profile [data-act=resident]')
+  await click('[data-brief-question]')
+  await wait('[data-brief-answer]:has-text("Codex v1.0.1")')
+  await click('[data-period=monday]')
+  await click('[data-brief-source] summary')
+  assert.equal(
+    await page.inputValue('[data-brief-source] textarea'),
+    'https://github.com/openai/codex/releases/tag/v1.0.1',
+  )
+  await shot('iris')
+  await click('#profile [data-act=resident]')
+  phase = 'duplicate'
+  await click('[data-resident-run]')
+  await wait('[data-resident-progress]:has-text("No new release")')
+  assert.match(await page.innerText('[data-resident-position]'), /1 of 1/)
+  await click('[data-resident-seen]')
+  await wait('[data-resident-seen]:text-is("Read")')
+  await close()
+  await click('#profile [data-act=dismiss]')
+  assert.ok(await page.isDisabled('#gather'))
+  phase = 'second release'
+  await click('#people .person:has-text("Iris")')
+  await click('#profile [data-act=resident]')
+  await click('[data-resident-run]')
+  await wait('[data-resident-position]:has-text("of 2")')
+  await close()
+  await click('#profile [data-act=dismiss]')
+  phase = 'standup'
+  await click('#gather')
+  await wait('.standup-card:has-text("v1.0.2")')
+  await shot('standup')
+  await click('.standup-card [data-act=resident]')
+  await wait('[data-resident-tag]:text-is("v1.0.2")')
+  await click('[data-resident-visit]')
+  await wait('#profile [data-act=resident]')
+  phase = 'restart'
+  await page.goto('about:blank')
+  await app.close()
+  app = await launch()
+  await page.goto(app.url)
+  await wait('#people .person:has-text("Iris")')
+  assert.equal(reads.length, 3)
+  phase = 'new conversation'
+  await click('#people .person:has-text("Iris")')
+  await click('#profile [data-act=resident]')
+  await click('[data-resident-ask]')
+  const first = page.locator('#chat-forward textarea')
+  await first.fill('Draft only, for a new conversation')
+  await click('[data-new-draft]')
+  await click('label[data-provider=codex]')
+  await page.fill('.chat-launch [name=nickname]', 'Rue')
+  await click('[data-preview]')
+  await click('[data-back]')
+  await click('[data-preview]')
+  await click('[data-trust]')
+  await click('[data-open]')
+  await wait('.cv-entry textarea')
+  assert.equal(await page.inputValue('.cv-entry textarea'), 'Draft only, for a new conversation')
+  assert.deepEqual(sends, [])
+  await shot('draft')
+  await page.fill('.cv-entry textarea', '')
+  await click('[data-chat=back]')
+  phase = 'question review'
+  await click('#people .person:has-text("Iris")')
+  await click('[data-brief-question]')
+  await click('[data-brief-ask]')
+  const prompt = page.locator('#chat-forward textarea')
+  const url = 'https://github.com/openai/codex/releases/tag/v1.0.2'
+  assert.ok((await prompt.inputValue()).endsWith(url))
+  assert.deepEqual(sends, [])
+  await prompt.fill('Discuss this sample only.\n' + url)
+  await click('#chat-forward button.primary')
+  await wait('.cv-feed:has-text("Sample reply")')
+  assert.deepEqual(sends, ['Discuss this sample only.\n' + url])
+  await click('[data-chat=back]')
+  phase = 'limit and failure'
+  await click('#people .person:has-text("Iris")')
+  await click('#profile [data-act=resident]')
+  await click('[data-resident-run]')
+  await wait('[data-resident-progress]:has-text("Last check failed")')
+  await wait('[data-resident-state]:has-text("Daily limit")')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await shot('phone')
+  await click('[data-resident-pause]')
+  await wait('[data-resident-resume]')
+  phase = 'retirement'
+  await click('[data-resident-history] summary')
+  await click('[data-resident-edit]')
+  await page.selectOption('[name=interval]', '12')
+  await page.selectOption('[name=keep]', '1')
+  await wait('[data-resident-removal]')
+  await page.locator('[data-resident-truncate]').check()
+  await click('[data-resident-save]')
+  await wait('[data-resident-state]:has-text("Paused")')
+  if (!(await page.isVisible('[data-resident-retire]'))) await click('[data-resident-history] summary')
+  await wait('[data-resident-interval]:has-text("12")')
+  assert.equal(await page.textContent('[data-resident-position]'), '1 of 1')
+  await click('[data-resident-retire]')
+  await click('[data-resident-confirm]')
+  await wait('[data-resident-start]')
+  await close()
+  await page.locator('#profile [data-act=resident]').waitFor({ state: 'hidden' })
+  assert.equal(await page.locator('#people .person:has-text("Iris")').count(), 0)
+  assert.deepEqual(reads, Array(4).fill('codex'))
+  assert.deepEqual(issues, [])
+  console.log(
+    'Resident passed. Four controlled checks, standup, restart, one reviewed question and retirement.',
+  )
+} catch (error) {
+  console.error('Resident check failed during', phase, issues, error.message)
+  process.exitCode = 1
+} finally {
+  await browser?.close()
+  await app?.close()
+  await rm(root, { recursive: true, force: true, maxRetries: 3 })
+}

@@ -97,6 +97,14 @@ Outside the Garden state folder, the browser can keep display preferences, examp
    This removes local activity for all hosts in that checkout, usage samples, updates, review markers and daily trends. It leaves host conversations, host configuration, linked checkout histories, preferences, chat labels and worktree selections alone.
 3. Apply your organization's retention procedure to remaining preferences, any dedicated private state folder, browser and application data, configuration backups and build artifacts. Uninstall the optional extension and desktop application through the approved channel. Keep unrelated host data intact.
 
+## Release watch
+
+Each explicit project starts with the watch off. After **Start release watch**, the local server sends a GET to the [latest release API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) on `api.github.com` for exactly one of `anthropics/claude-code`, `openai/codex` or `github/copilot-cli`. GitHub can see your network address, request time, selected repository and the Garden Office user agent. The [reader](../lib/release-reader.mjs) supplies no project data, cookies or account token, rejects redirects and caps responses at 512 KiB and ten seconds. It keeps the tag and publication date. It ignores links, names and instructions in the response.
+
+The [scheduler](../lib/resident.mjs) keeps a project-specific `residents/<key>/watch.json` under the Garden state directory. This contains the schedule, source, local check times, daily counter and up to ten tag records with first sighting times and read flags. A replaced project folder does not inherit the watch. Pausing, stopping the server or suspending a project can cancel a pending read. A request already sent can still reach GitHub. A crashed check reserves its attempt for five minutes before being shown as failed.
+
+Use **Retire watch** to erase this record’s findings and schedule. The project key, budget day and counter remain. Clearing office activity is separate. Copying a URL uses the system clipboard. A question handed to another desk follows normal conversation rules, including provider history and permissions. Retiring a watch cannot remove earlier messages or drafts.
+
 ## Pocket view
 
 Pocket is an optional read-only link for one phone. The [phone page](https://jbarnell1.github.io/garden-office/pocket.html) loads static assets from GitHub Pages. Opening the page makes ordinary web requests to that host. The phone page has no office API. Garden Office never puts pairing material in the page URL. You transfer the two short-lived codes yourself. They can include local addresses and session details. Use a private channel you trust.

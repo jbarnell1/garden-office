@@ -32,6 +32,8 @@ import {
   captionTarget,
 } from './shortcuts.js'
 import { createCompanion } from './companion.js'
+import { releaseBrief } from './release-brief.js'
+import { releaseOffice } from './release-office.js'
 import { pocketDesk } from './pocket-desk.js'
 import { pocketCounts } from './pocket-link.js'
 import { postcards, readPostcard } from './postcards.js'
@@ -288,7 +290,7 @@ function inspect(index) {
   $('aside').scrollTop = 0
   // The phone camera stays pinned. Expose the composer under it when
   // opening an invited desk without stealing focus or opening the keyboard.
-  const input = $('#profile .drive-compose input')
+  const input = $('#profile .drive-compose input, #profile [data-brief-ask]:not([hidden])')
   const main = $('main')
   if (input && main.scrollHeight > main.clientHeight) {
     const overflow = input.getBoundingClientRect().bottom - main.getBoundingClientRect().bottom + 12
@@ -344,6 +346,7 @@ function zoom(factor) {
 }
 function canInspectGit(p) {
   return (
+    !p.resident &&
     !invitations.client.get(p.id)?.isolated &&
     local &&
     !disconnected &&
@@ -360,7 +363,19 @@ function refreshProfile(panel, input) {
   const scroll = $('aside').scrollTop
   panel.dataset.session = input.p.id
   const selection = focus?.name === 'line' ? [focus.selectionStart, focus.selectionEnd] : null
-  panel.innerHTML = profile(input)
+  const sample = !local && irisSample && input.p.name === 'Iris'
+  const brief = sample ? { example: true, watch: irisSample } : input.p.resident && iris.brief(input.p.id)
+  const prior = same && brief && panel.querySelector('[data-brief]')
+  panel.innerHTML = profile({ ...input, exampleWatch: !!sample })
+  if (brief) {
+    const holder = panel.querySelector('[data-brief]')
+    const version = brief.watch.version ?? 'example'
+    if (prior && prior.dataset.version === version) holder?.replaceWith(prior)
+    else if (holder) {
+      holder.dataset.version = version
+      releaseBrief(panel, brief)
+    }
+  }
   invitations.bindProfile(panel, input.p)
   refreshPullWatch(input.p.worktree ?? null)
   const details = panel.querySelector('.family details')
@@ -518,8 +533,23 @@ async function returnHost(grant) {
 const supportsInvitations = () => !!(local && project?.explicit && !project.simulation && !project.hosted)
 let resting = false
 const driveAvailable = () => supportsInvitations() && !disconnected && !resting
-let invitedVisit, chatVisit, profileOnly
+let invitedVisit, chatVisit, profileOnly, irisSample
 let countsForPocket
+const iris = releaseOffice({
+  available: driveAvailable,
+  modal,
+  sheet,
+  refresh: () => (polling ? polling.then(poll) : poll()),
+  async visit(id) {
+    await polling
+    await poll()
+    if (!driveAvailable() || !modal.open || !$('#resident-desk') || !locate(id)) return
+    modal.close()
+    if (standup || liveReplay) resume()
+    if (selectedId !== id || overview) visitDesk(id)
+  },
+  discuss: (text) => chats.discussRelease(text),
+})
 const pocket = pocketDesk({
   modal,
   sheet,
@@ -547,7 +577,7 @@ const chats = deskChat({
     available: driveAvailable(),
     trees: worktrees,
     folder: project.name,
-    workers: sessions,
+    workers: sessions.filter((p) => !p.resident),
     git: project.git,
     cast: config().cast,
     occupied: office.occupied,
@@ -623,6 +653,8 @@ function occupants(events, settings, previous, includeOwned = driveAvailable()) 
   if (includeOwned) {
     invitations.client.mark(rows)
     chats.mark(rows)
+    const resident = iris.person()
+    if (resident) rows.push(resident)
   }
   return rows
 }
@@ -877,7 +909,8 @@ function updatePanel() {
   $('#gather').hidden = !!standup || !!liveReplay
   $('#people').classList.toggle('dense', pair.filter(Boolean).length > 4)
   const highlights = local && !chats.waiting().length && offerStory()
-  $('#gather').disabled = !highlights && !office.floors.some((f) => f.people.some(Boolean))
+  $('#gather').disabled =
+    !highlights && !office.floors.some((f) => f.people.some((p) => p && (!p.resident || p.resident.tag)))
   $('#gather').innerHTML =
     icon('messages-square') +
     (highlights
@@ -909,7 +942,9 @@ function updatePanel() {
   $('#people').innerHTML = pair
     .map((p, i) => {
       if (!p) return ''
-      const desc = [hosts[p.host], p.model, activity[observedType(p)]].filter(Boolean).join(' · ')
+      const desc = p.resident
+        ? 'Release watch · ' + p.resident.state
+        : [hosts[p.host], p.model, activity[observedType(p)]].filter(Boolean).join(' · ')
       return `<button title="${esc('Desk ' + (floor().base + i + 1) + ' · ' + (zoneNames[floor().plan.zones[i]] ?? 'Visitor') + ' · ' + desc)}" class="person ${observedType(p) === 'waiting' ? 'ask' : ''} ${person === i ? 'on' : ''}" data-person="${i}"><img class="portrait" src="${engine.portraits[i]}" alt=""><span><b>${esc(labelAt(p))}</b><small class="${local ? 'hostInfo' : ''}" id="state${i}"></small></span><span class="pip"></span></button>`
     })
     .join('')
@@ -920,6 +955,11 @@ function updatePanel() {
     if (current.request && !chats.waiting().some((r) => r.attentionId === current.request.attentionId))
       current.withdrawn = true
     const spot = locate(current.personId)
+    if (
+      current.release &&
+      !sessions.some((p) => p.id === current.personId && p.resident?.tag === current.release)
+    )
+      current.withdrawn = true
     const previousFocus = box.contains(document.activeElement) && document.activeElement.dataset.act
     box.innerHTML = standupMarkup(standup, {
       reviewed: review,
@@ -952,7 +992,7 @@ function updatePanel() {
       tools.push(
         secondary('worktreeOverview', worktrees.length > 1 ? 'Worktrees' : 'Git status', 'git-branch'),
       )
-    const empty = !project.simulation && !sessions.length && !disconnected
+    const empty = !project.simulation && sessions.every((p) => p.resident) && !disconnected
     const welcome = empty && !project.codex
     if (!project.simulation) {
       const connectButton = secondary(
@@ -977,7 +1017,9 @@ function updatePanel() {
         ? 'A worktree is unavailable. Check host connections.'
         : empty && driveAvailable() && !chats.count
           ? 'Try Practice chat with a fictional team, or start a New conversation in this folder.'
-          : !sessions.length && !disconnected && connectionHint(desktop, shortcut && readerShortcut(shortcut)))
+          : !sessions.length &&
+            !disconnected &&
+            connectionHint(desktop, shortcut && readerShortcut(shortcut)))
     box.innerHTML = liveReplay
       ? `<h2>Illustration · ${actions[kind][0]}</h2><p>${esc(liveReplay.source)} · ${clockText(liveReplay.at)}. Movements are staged.</p>${liveReplay.trip ? '<p>' + esc(liveReplay.a.name) + ' · Floor ' + (liveReplay.a.level + 1) + ' → ' + esc(liveReplay.b.name) + ' · Floor ' + (liveReplay.b.level + 1) + '</p>' : ''}${secondary('feed', local ? 'Return to live view' : 'End visit')}`
       : `<h2>${disconnected ? 'Feed unavailable' : empty ? 'No one at a desk' : office.occupied.size + ' seated · ' + sessions.length + ' recent'}</h2>
@@ -1255,6 +1297,7 @@ async function desktopView() {
 }
 async function readActivity() {
   try {
+    const residentRevision = iris.revision
     const [feed, links] = await Promise.all([api('activity'), local ? api('return').catch(() => null) : null])
     if (resting) return
     if (feed.simulation) {
@@ -1327,6 +1370,7 @@ async function readActivity() {
       const fresh = await invitations.client.tick(true)
       includeOwned = fresh?.status === 'ok' && fresh.enabled && supportsInvitations()
     } else if (includeOwned) invitations.client.tick()
+    if (project.explicit && !project.simulation && !project.hosted) iris.sync(feed.resident, residentRevision)
     const rows = occupants(history, prefs, scopeChanged ? [] : sessions, includeOwned)
     const changed =
       scopeChanged ||
@@ -1454,7 +1498,7 @@ async function readActivity() {
       disconnected = true
       chatVisit = undefined
       chats.hide()
-      if (modal.open && $('.chat-setup')) modal.close()
+      if (modal.open && $('.chat-setup,#resident-desk')) modal.close()
       invitedVisit = undefined
       invitations.reset()
       if (modal.open && $('.codex-target,.codex-list,#changes,#tree-overview,#desk-assignments'))
@@ -1517,7 +1561,11 @@ function tour(highlights = false, inside = false) {
     ? behindTheBuild(office, location.hash)
     : highlights
       ? (savedTour?.rows ?? story.moments)
-      : liveStandup(recap(office, updates, !local, board), local ? chats.waiting() : [], local ? chats.replies() : [])
+      : liveStandup(
+          recap(office, updates, !local, board),
+          local ? chats.waiting() : [],
+          local ? chats.replies() : [],
+        )
   if (!rows.length || standup) return
   if (modal.open) modal.close()
   const restore = { level, overview, selectedId, visitOrigin, view: engine.saveView() }
@@ -1634,25 +1682,29 @@ function draw(dt, dirty, reserve) {
     if (!pair[i]) return
     if (!$('#state' + i)) return
     const actor = result.actors[i]
-    const state = local
-      ? [hosts[pair[i].host], pair[i].model].filter(Boolean).join(' · ') +
-        ' · ' +
-        activity[observedType(pair[i])]
-      : actor.walk > 0.06
-        ? 'Walking'
-        : actor.reading > 0.1
-          ? 'Reading'
-          : actor.coffee > 0.1
-            ? 'Coffee break'
-            : actor.talk > 0.1
-              ? 'Speaking'
-              : actor.listen > 0.1
-                ? 'Listening'
-                : actor.type > 0.1
-                  ? zoneNames[floor().plan.zones[i]]
-                  : actor.sit > 0.5
-                    ? 'Seated'
-                    : 'Standing'
+    const resident = pair[i]?.resident
+    const state =
+      local && resident && !disconnected
+        ? 'Release watch · ' + (resident.tag ? 'New release' : resident.state)
+        : local
+          ? [hosts[pair[i].host], pair[i].model].filter(Boolean).join(' · ') +
+            ' · ' +
+            activity[observedType(pair[i])]
+          : actor.walk > 0.06
+            ? 'Walking'
+            : actor.reading > 0.1
+              ? 'Reading'
+              : actor.coffee > 0.1
+                ? 'Coffee break'
+                : actor.talk > 0.1
+                  ? 'Speaking'
+                  : actor.listen > 0.1
+                    ? 'Listening'
+                    : actor.type > 0.1
+                      ? zoneNames[floor().plan.zones[i]]
+                      : actor.sit > 0.5
+                        ? 'Seated'
+                        : 'Standing'
     label('#state' + i, state)
   })
   if (!feed) {
@@ -1914,7 +1966,8 @@ function more() {
       simulation: project.simulation,
     }) +
       (driveAvailable()
-        ? secondary('pocket', pocket.active ? 'Pocket view · Sharing counts' : 'Pocket view', 'radio')
+        ? secondary('resident', 'Resident desk · Iris', 'history') +
+          secondary('pocket', pocket.active ? 'Pocket view · Sharing counts' : 'Pocket view', 'radio')
         : '') +
       (driveAvailable() ? secondary('clearActivity', 'Clear local activity', 'history') : '') +
       done,
@@ -2101,7 +2154,7 @@ function editWorker() {
 }
 
 function workersAtDesks() {
-  return Array.from(office.occupied.values())
+  return Array.from(office.occupied.values()).filter((p) => !p.resident)
 }
 function changesFor(person, reviewFirst = false) {
   if (!person || !canInspectGit(person)) return
@@ -2154,7 +2207,7 @@ async function practiceChat() {
     !standup &&
     !liveReplay &&
     local === fromProject &&
-    (!local || (driveAvailable() && !sessions.length && !chats.count))
+    (!local || (driveAvailable() && sessions.every((p) => p.resident) && !chats.count))
   if (!available()) return
   let sample
   try {
@@ -2426,6 +2479,10 @@ function handleAction(id) {
       break
     case 'quiet':
       quietView(!quiet)
+      break
+    case 'resident':
+      if (standup) standup.paused = true
+      iris.open(standup?.rows[standup.index])
       break
     case 'pocket':
       if (driveAvailable()) pocket.open()
@@ -2920,7 +2977,9 @@ function bind() {
       quietView(false)
       return
     }
-    const command = findDeskShortcut(e) ? 'find' : conversationShortcut(e) || (options.keys && shortcut(e, standup))
+    const command = findDeskShortcut(e)
+      ? 'find'
+      : conversationShortcut(e) || (options.keys && shortcut(e, standup))
     if (command && commandAvailable(command)) {
       if (
         command === 'find' &&
@@ -2997,6 +3056,8 @@ async function start() {
     saved = JSON.parse(localStorage.getItem(storeKey)) || {}
   } catch {}
   options = { ...defaults, ...displayPrefs(saved), ...displayPrefs(config.display), example: saved.example }
+  if (project.hosted && location.hash === '#iris')
+    irisSample = (await import('./release-example.js')).exampleWatch()
   const portraitVisit = project.hosted && location.hash === '#portrait'
   const catVisit = project.hosted && location.hash === '#marmalade'
   const recordVisit = project.hosted && recordLink(location.hash)
@@ -3014,7 +3075,7 @@ async function start() {
         chapterFor(location.hash) ||
         readPostcard(location.hash) ||
         recordLink(location.hash) ||
-        ['#campus', '#portrait', '#marmalade', '#conversation'].includes(location.hash)
+        ['#campus', '#iris', '#portrait', '#marmalade', '#conversation'].includes(location.hash)
       )
         location.reload()
     })
@@ -3025,7 +3086,7 @@ async function start() {
     postcardView = true
     Object.assign(options, { decor: {} }, card.light, { example: card.plan, setting: 'hillside' })
   }
-  if (portraitVisit || catVisit || (project.hosted && request.demoConversation)) {
+  if (irisSample || portraitVisit || catVisit || (project.hosted && request.demoConversation)) {
     postcardView = true
     Object.assign(options, { example: {}, region: 'cascadia', setting: 'hillside' })
   }
@@ -3055,8 +3116,9 @@ async function start() {
       story && {
         at: Date.now(),
         waiting: story.needs.length,
-        working: sessions.filter((p) => !['waiting', 'stale', 'end', 'idle', 'error'].includes(p.type))
-          .length,
+        working: sessions.filter(
+          (p) => !p.resident && !['waiting', 'stale', 'end', 'idle', 'error'].includes(p.type),
+        ).length,
       },
   })
   bindProjects({ project, sheet, title: $('#projectTitle'), beforeSwitch, showCampus: campus.open })
@@ -3071,6 +3133,11 @@ async function start() {
   if (recordVisit) sound.open(recordVisit)
   if (catVisit) changeStory('marmalade')
   if (project.hosted && request.demoConversation) showSample(request.demoConversation)
+  if (irisSample) {
+    playing = false
+    const index = pair.findIndex((p) => p?.name === 'Iris')
+    if (index >= 0) inspect(index)
+  }
   if (portraitVisit) {
     inspect(0)
     $('#profile [data-act=portrait]')?.focus({ preventScroll: true })

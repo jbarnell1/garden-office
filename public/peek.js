@@ -67,6 +67,10 @@ export function peekFacts(input, now = Date.now()) {
   }
   if (!local) return facts
 
+  if (p.resident) {
+    if (!disconnected && p.resident.tag) facts.stage = 'New release · ' + p.resident.tag
+    return facts
+  }
   facts.age = timeText(p.at, now)
   facts.timeline = timeline.map(({ title, at }) => ({
     title: title || 'Activity',
@@ -83,7 +87,7 @@ export function peekFacts(input, now = Date.now()) {
   )
     facts.stage = join(stage.label, timeText(stage.at, now))
 
-  const peers = Array.from(office.occupied.values()).filter((q) => isActive(q, now))
+  const peers = Array.from(office.occupied.values()).filter((q) => !q.resident && isActive(q, now))
   const shared = peers.filter((q) => q.worktree === p.worktree).length
   const children = peers.filter((q) => isHelper(p, q))
   const helpers = children.length

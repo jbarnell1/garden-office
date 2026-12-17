@@ -1,0 +1,210 @@
+#sheet:has(#resident-desk) {
+  width: min(460px, 94vw);
+  max-height: 92dvh;
+}
+#resident-desk {
+  font-size: 14px;
+  color: var(--ink);
+  line-height: 1.45;
+}
+#resident-desk :is([data-resident-setup], [data-resident-live], article) {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#resident-desk :is(.rd-row, form) {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+#contents #resident-desk :is(label, button, input, p, select) {
+  margin: 0;
+}
+#contents #resident-desk :is(input[type='number'], select) {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 4px;
+  background: var(--white);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 8px;
+  font-size: 14px;
+}
+#contents #resident-desk .rd-quiet {
+  display: flex;
+  gap: 10px;
+  grid-column: 1/-1;
+  align-items: center;
+  padding: 6px 0;
+}
+#resident-desk .rd-quiet input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+#resident-desk :is(p, small, dt) {
+  color: #4f6558;
+}
+#resident-desk small {
+  font-size: 13px;
+}
+#resident-desk [role='status']:not(:empty),
+#resident-desk [data-resident-removal] {
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: #fcf1da;
+  color: #70432b;
+}
+#resident-desk [data-resident-removal] p {
+  color: inherit;
+}
+#contents #resident-desk [data-resident-reload] {
+  margin-top: 12px;
+}
+#resident-desk .rd-heading,
+#resident-desk .rd-pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+#resident-desk .rd-heading b {
+  display: block;
+  font-size: 16px;
+}
+#resident-desk .rd-heading button {
+  flex: none;
+  width: auto;
+}
+#resident-desk article {
+  padding: 14px;
+  background: linear-gradient(125deg, #edf2e6, #fcf0dc);
+  border-radius: 17px;
+  gap: 8px;
+}
+#resident-desk strong {
+  color: var(--green);
+  overflow-wrap: anywhere;
+  font-size: 18px;
+}
+#resident-desk .rd-pager {
+  flex: none;
+  font-size: 13px;
+  gap: 2px;
+}
+#resident-desk :is(button:disabled, button[aria-disabled='true']) {
+  cursor: default;
+  opacity: 0.58;
+}
+#resident-desk button {
+  padding: 5px 9px;
+}
+#resident-desk summary {
+  color: var(--green);
+  cursor: pointer;
+  padding: 7px 0;
+  font-weight: 550;
+}
+#resident-desk details {
+  margin: 0;
+}
+#resident-desk textarea {
+  resize: vertical;
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  padding: 8px;
+  font:
+    13px/1.45 ui-monospace,
+    monospace;
+  color: inherit;
+  border: 1px solid var(--line);
+  background: var(--white);
+}
+#resident-desk :is(textarea, summary):focus-visible {
+  outline: 3px solid #6fa885;
+}
+#resident-desk dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 5px 0 10px;
+  font-size: 13px;
+}
+#resident-desk dd {
+  text-align: right;
+  margin: 0;
+}
+#contents #resident-desk details button,
+#contents #resident-desk [data-resident-retirement] p {
+  margin-top: 10px;
+}
+@media (max-width: 380px) {
+  #sheet:has(#resident-desk) {
+    padding: 18px;
+  }
+  #contents #resident-desk :is(input[type='number'], select) {
+    padding: 6px 3px;
+    font-size: 13px;
+  }
+  #resident-desk button {
+    font-size: 13px;
+  }
+}
+
+#profile [data-brief] {
+  margin-top: 12px;
+}
+#profile [data-brief] button {
+  width: 100%;
+  min-height: 38px;
+  margin-top: 6px;
+}
+#profile [data-brief-period] {
+  display: flex;
+  gap: 3px;
+}
+#profile [data-brief-period] button {
+  flex: auto;
+  width: auto;
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+#profile [data-brief-period] button[aria-pressed='true'] {
+  background: var(--green);
+  color: var(--white);
+}
+#profile [data-brief-answer],
+#profile [data-brief-source] p {
+  color: var(--ink);
+}
+#profile [data-brief-answer] {
+  background: linear-gradient(120deg, var(--tint), #fbf2dd);
+  border-radius: 14px 14px 14px 3px;
+  padding: 12px;
+  margin: 12px 0;
+}
+#profile [data-brief] :is(p, details) {
+  line-height: 1.45;
+}
+#profile [data-brief] details {
+  margin-bottom: 12px;
+}
+#profile [data-brief] summary {
+  color: var(--green);
+  cursor: pointer;
+}
+#profile [data-brief] textarea {
+  margin: 8px 0;
+  width: 100%;
+  font-size: 13px;
+  padding: 6px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}

@@ -4,13 +4,73 @@ import { buildingDirectory, directoryRows, windowMarkup, findDeskShortcut } from
 import { morningOffice } from '../scripts/morning.mjs'
 import { buildOffice } from '../public/work.js'
 import { roster } from '../public/roster.js'
+import { releaseOffice } from '../public/release-office.js'
 
-function fixture() {
+function fixture(resident) {
   const now = Date.now()
   const { events, worktrees } = morningOffice(now)
-  const office = buildOffice('morning', {}, roster(events, {}, now), now)
+  const rows = roster(events, {}, now)
+  if (resident) rows.push(resident)
+  const assigned = resident ? { [resident.id]: 8 } : {}
+  const office = buildOffice('morning', { assigned }, rows, now)
   return { office, worktrees, local: true }
 }
+
+function iris(unread = true) {
+  const desk = releaseOffice({})
+  desk.sync(
+    {
+      id: 'a'.repeat(24),
+      config: { source: 'copilot' },
+      state: 'paused',
+      items: [{ tag: 'v2.1.0', unread }],
+    },
+    desk.revision,
+  )
+  return desk.person()
+}
+
+test('a resident keeps her assigned window and a searchable group outside all worktrees', () => {
+  const resident = iris()
+  const ctx = fixture(resident)
+  const model = buildingDirectory(ctx, { byTree: true, focus: 'residents' })
+  assert.equal(model.grouped, true)
+  assert.deepEqual(model.windows, buildingDirectory(ctx).windows)
+  const group = model.groups.at(-1)
+  assert.equal(group.title, 'Residents')
+  assert.deepEqual(group.desks, [model.windows[7]])
+  assert.deepEqual([...model.lights], [resident.id])
+  assert.equal(model.windows[7].state, 'New release')
+  assert.equal(model.windows[7].needs, false)
+  assert.match(directoryRows(model), /data-group="residents" aria-pressed="true"/)
+  for (const query of ['iris desk 8', 'residents copilot', 'v2.1.0', 'new release floor 2']) {
+    const result = buildingDirectory(ctx, { byTree: true, query })
+    assert.deepEqual(
+      result.matches.map((r) => r.id),
+      [resident.id],
+    )
+  }
+  const missing = buildingDirectory({ ...ctx, worktrees: ctx.worktrees.slice(0, 2) }, { byTree: true })
+  assert.equal(missing.grouped, false)
+  assert.match(directoryRows(missing), /Iris/)
+})
+
+test('a resident alone remains searchable and the offline directory hides watch details', () => {
+  const resident = iris(false)
+  const office = buildOffice('small', {}, [resident])
+  const small = buildingDirectory({ office, local: true }, { byTree: true })
+  assert.equal(small.grouped, false)
+  assert.equal(small.filterable, true)
+  assert.equal(small.windows[0].state, 'Paused')
+  const ctx = { ...fixture(iris()), disconnected: true }
+  const model = buildingDirectory(ctx, { byTree: true, focus: 'residents' })
+  assert.equal(model.grouped, true)
+  assert.equal(model.lights, null)
+  assert.equal(model.windows[7].state, 'Offline')
+  assert.match(directoryRows(model), /data-group="residents"[^>]*disabled/)
+  for (const query of ['Iris paused', 'Iris copilot', 'v2.1.0', 'new release'])
+    assert.deepEqual(buildingDirectory(ctx, { query }).matches, [])
+})
 
 test('worktree groups span floors and preserve vacant bays and physical seat order', () => {
   const ctx = fixture()

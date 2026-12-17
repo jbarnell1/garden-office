@@ -1,3 +1,4 @@
+import { briefMarkup } from './release-brief.js'
 import { deskDecision } from './desk-notes.js'
 import { compose } from './drive.js'
 import { familyPanel, familyRole } from './helpers.js'
@@ -161,6 +162,14 @@ function deskNotes(p, updates, desk, now, writable, board) {
 
 export function profileFacts({ p, local, seat, zone, disconnected }) {
   const area = Object.hasOwn(zoneNames, zone) ? zone : 'studio'
+  if (local && p.resident)
+    return {
+      area,
+      host: 'Release watch',
+      model: p.resident.source,
+      state: disconnected ? 'Feed unavailable' : p.resident.state,
+      timeline: [],
+    }
   const story = local ? null : canopy[area]
   const provider = story ? (seat % 2 ? 'claude' : 'codex') : p.host
   const host = Object.hasOwn(hosts, provider) ? hosts[provider] : ''
@@ -206,6 +215,7 @@ export function profile({
   stage,
   writable = true,
   usage,
+  exampleWatch = false,
 }) {
   if (!p) return ''
   const desk = seat ?? office.floors[level].base + index + 1
@@ -224,6 +234,22 @@ export function profile({
   const rows = relatedDesks({ p, office, zone, local, disconnected })
   const family =
     local && !disconnected ? familyPanel(rows, { p, office, portraits, sessions, now }, stamp) : ''
+  if ((local && p.resident) || exampleWatch) {
+    return `<div class="p-wrap p-${area}">
+      <div class="p-header">
+        <span class="p-face">${face}</span>
+        <div><div class="p-locator">Floor ${pad(level + 1)} · Desk ${pad(desk)}</div>
+          <h3>${name}</h3><small>${exampleWatch ? 'Release watch · Example' : esc(host) + ' · ' + esc(model)}</small></div>
+        <button data-act="dismiss" aria-label="Close profile">${icon('x', 17)}</button>
+      </div>
+      <section class="p-activity">
+        <div class="p-state quiet"><b>${exampleWatch ? 'Canopy · Two saved findings' : esc(state)}</b></div>
+        ${p.resident?.tag && !disconnected ? `<p class="p-hint">New release · ${esc(p.resident.tag)}</p>` : ''}
+        ${!disconnected ? briefMarkup(exampleWatch) : ''}
+        ${exampleWatch ? '' : `<button class="primary" data-act="resident" aria-haspopup="dialog" ${disconnected ? 'disabled' : ''}>Release desk</button>`}
+      </section>
+    </div>`
+  }
   const tree = [p.ticket, p.worktreeLabel].filter(Boolean).join(' · ')
   const changes = local && canInspectGit && !disconnected
   const hostAction = local

@@ -15,6 +15,7 @@ export function chimeFor(before, after, options, date = new Date()) {
   const prior = new Map(before.map((p) => [p.id, p]))
   let stopped = false
   for (const p of after) {
+    if (p.resident) continue
     const previous = prior.get(p.id)
     if (!previous || previous.type === p.type || p.at < previous.at || date.getTime() - p.at > 15000) continue
     if (requests && p.type === 'waiting') return 'request'

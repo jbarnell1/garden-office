@@ -65,7 +65,7 @@ export function nextName(occupied, seat) {
 }
 
 export function conversationChooser({ sheet, modal, context, call, visit, background, opened, team }) {
-  const launch = async ({ seat: requested, from, card, formData } = {}) => {
+  const launch = async ({ seat: requested, from, card, formData, draft } = {}) => {
     const ctx = context()
     if (!ctx.available) return
     sheet(
@@ -116,7 +116,8 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       <small>${card ? 'Resume this thread with its provider history. Close it elsewhere first.' : 'A fresh thread in this folder. Other conversations keep running.'} A saved link includes the thread ID, name, label, model and checkout identity. The provider keeps its own history.</small>
       <small role="status"></small><button class="primary" data-preview>Review and connect</button>
       ${window.gardenDesktop?.signInCodex ? '<button type="button" data-signin>Sign in with ChatGPT</button>' : ''}
-      ${!card && !from && background ? '<button type="button" data-background>Use a Claude background session</button>' : ''}
+      ${draft ? '<small>Your draft stays in this window until you send it from the new desk.</small>' : ''}
+      ${!card && !from && !draft && background ? '<button type="button" data-background>Use a Claude background session</button>' : ''}
       </form>`
       const form = holder.querySelector('form')
       const controls = form.elements
@@ -170,7 +171,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         try {
           const preview = await call({ action: 'preview', ...data })
           if (!active()) return
-          review(preview, data, () => launch({ seat, from, card, formData: data }))
+          review(preview, data, () => launch({ seat, from, card, formData: data, draft }), draft)
         } catch (e) {
           submit.disabled = false
           note.textContent = e.message
@@ -181,7 +182,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     }
   }
 
-  function review(preview, data, back) {
+  function review(preview, data, back, draft) {
     const provider = providerName(data.provider)
     sheet(
       data.resume ? 'Resume with ' + esc(provider) : 'Connect to ' + provider,
@@ -218,7 +219,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         const result = await call({ action: 'open', confirm: preview.confirm, trusted: true }, job.signal)
         if (!holder.isConnected || !modal.open) return
         modal.close()
-        opened(result.id)
+        opened(result.id, data.resume ? undefined : draft)
       } catch (e) {
         note.textContent = e.message
         prev.disabled = false

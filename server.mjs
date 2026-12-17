@@ -20,6 +20,7 @@ import { codexReader } from './lib/codex.mjs'
 import { readClaude } from './lib/claude.mjs'
 import { createDrive } from './lib/drive.mjs'
 import { teams } from './lib/team.mjs'
+import { releaseWatch } from './lib/release-watch.mjs'
 import { projectVisit } from './lib/project-visit.mjs'
 import { conversations } from './lib/conversations.mjs'
 import { readPull } from './lib/github.mjs'
@@ -61,6 +62,7 @@ export async function startServer({
   codex,
   native = false,
   conversationAdapters,
+  residentRead,
 } = {}) {
   const explicit = Boolean(projectPath)
   // Finder can set cwd to the filesystem root. A packaged welcome window
@@ -123,6 +125,7 @@ export async function startServer({
     }
   }
   const visit = native && chats ? await projectVisit(root, { chats, reader, drive }) : undefined
+  let iris
   let summary, loadedCheckouts
   const server = createServer(async (req, res) => {
     // During a project switch the old listener can close just before Node
@@ -175,6 +178,12 @@ export async function startServer({
         } finally {
           advancing = false
         }
+      }
+      if (file === 'api/resident') {
+        if (!chats || !allows('resident') || query !== undefined) return send(403, 'Denied')
+        const body = await jsonBody(req, 1024)
+        if (res.destroyed) return
+        return json(iris ? await iris.request(body) : { status: 'unavailable', watch: null })
       }
       if (file === 'api/memory') {
         if (!allows('memory')) return send(403, 'Denied')
@@ -380,6 +389,10 @@ export async function startServer({
           directory(),
         ])
         if (desktop) activity.desktop = desktop
+        if (iris) {
+          const snapshot = await iris.request({ action: 'status' })
+          if (snapshot.status === 'ok') activity.resident = snapshot.watch
+        }
         memory.observe(currentEvents).catch(() => {})
         const reviewed = await review.load().catch(() => null)
         if (opened) {
@@ -422,6 +435,7 @@ export async function startServer({
     }
   })
   await new Promise((ok, fail) => server.once('error', fail).listen(port, '127.0.0.1', ok))
+  if (chats) iris = await releaseWatch(root, visit, residentRead)
   return {
     url: 'http://127.0.0.1:' + server.address().port + prefix,
     ...(visit && {
@@ -443,7 +457,7 @@ export async function startServer({
       visit?.setResting(true)
       drive?.close()
       reader?.close()
-      await Promise.all([chats?.close(), new Promise((done) => server.close(done))])
+      await Promise.all([iris?.close(), chats?.close(), new Promise((done) => server.close(done))])
       await prefs.flush()
     },
   }

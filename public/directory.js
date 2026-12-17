@@ -19,6 +19,13 @@ export function findDeskShortcut(event) {
 const two = (n) => String(n).padStart(2, '0')
 const label = (row) => (row.current ? 'Current worktree' : row.label)
 
+function deskState(p, zone, local, offline) {
+  if (!local) return zoneNames[zone]
+  if (offline) return 'Offline'
+  if (p.resident) return p.resident.tag ? 'New release' : p.resident.state
+  return p.type === 'waiting' ? 'Needs you' : activity[p.type]
+}
+
 // The facade has one bay per physical seat, including vacancies. Grouping or
 // searching can change the directory, never the order of the window hit targets.
 export function buildingDirectory(
@@ -27,6 +34,7 @@ export function buildingDirectory(
 ) {
   const offline = local && disconnected
   const trees = new Map()
+  const residents = { id: 'residents', title: 'Residents', icon: 'users-round', desks: [] }
   if (local && worktrees.length > 1) {
     for (const t of worktrees) trees.set(t.id, { id: t.id, title: label(t), missing: t.missing, desks: [] })
   }
@@ -42,18 +50,14 @@ export function buildingDirectory(
         windows.push(null)
         return
       }
-      const needs = !offline && p.type === 'waiting'
+      const resident = local && p.resident
+      const needs = !offline && !resident && p.type === 'waiting'
       const seat = base + i + 1
-      const state = !local
-        ? zoneNames[plan.zones[i]]
-        : offline
-          ? 'Offline'
-          : needs
-            ? 'Needs you'
-            : activity[p.type]
-      const tree = trees.get(p.worktree)
+      const state = deskState(p, plan.zones[i], local, offline)
+      const group = resident ? residents : trees.get(p.worktree)
       const ticket = local && !offline && p.type !== 'stale' && p.ticket
-      const fields = [p.name, p.role, state, ticket, tree?.title, hosts[p.host], p.model, plan.name]
+      const fields = [p.name, p.role, state, ticket, group?.title, hosts[p.host], p.model, plan.name]
+      if (resident && !offline) fields.push(resident.source, resident.tag, resident.state)
       // A private local label can find its seated parent. Don't carry it
       // onto the facade, into a helper result or over a dropped connection.
       if (words.length && local && !offline && p.host === 'codex' && !p.parent && p.type !== 'stale')
@@ -73,7 +77,7 @@ export function buildingDirectory(
           const n = Number(address[2])
           switch (address[1].trim()) {
             case 'worktree':
-              return tree?.title.toLowerCase() === 'worktree ' + n
+              return group?.title.toLowerCase() === 'worktree ' + n
             case 'desk':
               return seat === n
             default:
@@ -84,14 +88,17 @@ export function buildingDirectory(
       windows.push(row)
       occupied.push(row)
       floor.desks.push(row)
-      tree?.desks.push(row)
+      group?.desks.push(row)
     })
   }
-  // A partially available feed must never lose an ungrouped worker.
+  // A resident has a physical desk but no checkout. Keep the floor fallback
+  // for partially available feeds that leave a real worker unaccounted for.
+  const sections = [...trees.values()]
+  if (residents.desks.length) sections.push(residents)
   const available =
-    trees.size > 1 && [...trees.values()].reduce((n, t) => n + t.desks.length, 0) === occupied.length
+    trees.size > 1 && sections.reduce((n, group) => n + group.desks.length, 0) === occupied.length
   const grouped = available && byTree
-  const groups = grouped ? [...trees.values()] : floors.reverse()
+  const groups = grouped ? sections : floors.reverse()
   const visible = []
   for (const group of groups) {
     group.desks = group.desks.filter((d) => d.match)
@@ -112,7 +119,7 @@ export function buildingDirectory(
     groups: visible,
     focus: chosen?.id,
     offline,
-    filterable: available || occupied.length > 6 || Boolean(query),
+    filterable: available || residents.desks.length > 0 || occupied.length > 6 || Boolean(query),
     matches,
     lights: lit ? new Set(lit.map((d) => d.id)) : null,
   }
@@ -139,7 +146,7 @@ export function directoryRows(model) {
       const active = grouped && group.id === focus
       const header = grouped
         ? `<button class="directoryFloor directoryTree" data-group="${esc(group.id)}" aria-pressed="${active}" ${empty || group.missing || model.offline ? 'disabled' : ''}>
-        ${icon('git-branch', 15)}<b>${esc(group.title)}</b>${group.ticket ? `<small>${esc(group.ticket)}</small>` : ''}${icon(active ? 'check' : 'lightbulb', 15)}
+        ${icon(group.icon ?? 'git-branch', 15)}<b>${esc(group.title)}</b>${group.ticket ? `<small>${esc(group.ticket)}</small>` : ''}${icon(active ? 'check' : 'lightbulb', 15)}
       </button>`
         : `<button class="directoryFloor" data-level="${group.level}"><b>${two(group.level + 1)} · ${esc(group.title)}</b>${icon('chevron-right')}</button>`
       const desks = group.desks
@@ -184,7 +191,7 @@ export function createDirectory({ panel, windows, change, visit }) {
         : search.value.trim()
           ? count + (count === 1 ? ' matching desk' : ' matching desks')
           : model.grouped
-            ? 'Select a worktree to light its windows.'
+            ? 'Select a group to light its windows.'
             : 'Preview a desk to highlight its connections.'
     if (finding && !model.offline && !focus && model.matches.length) {
       const n = model.matches.length

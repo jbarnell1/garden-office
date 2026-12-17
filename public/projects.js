@@ -24,13 +24,25 @@ const tours = [
     art: 2,
   },
   {
+    key: '#conversation',
+    name: 'Practice chat',
+    detail: 'Review a booking fix with a fictional agent.',
+    art: 5,
+  },
+  {
+    key: '#iris',
+    name: 'Catch up with Iris',
+    detail: 'Explore two sample releases and an idea.',
+    art: 6,
+  },
+  {
     key: '#inside',
     name: 'Behind the build',
     detail: 'Replay a real Garden Office improvement with a fictional team.',
     art: 4,
   },
 ]
-const photos = ['studio', 'dawn', 'coast', 'visit', 'inside']
+const photos = ['studio', 'dawn', 'coast', 'visit', 'inside', 'conversation', 'iris']
 export function demoOffices(hash) {
   if (chapterFor(hash)) hash = '#inside'
   const selected = tours.find((t) => t.key === hash) ?? tours[0]

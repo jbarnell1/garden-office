@@ -174,6 +174,23 @@ export function recap(office, updates, example, board = officeSeats(office)) {
     people.flatMap((p, index) => {
       if (!p) return []
       const seat = base + index + 1
+      if (p.resident) {
+        const { tag, source, at } = p.resident
+        if (!tag || example) return []
+        return [
+          {
+            level,
+            index,
+            seat,
+            personId: p.id,
+            name: p.name,
+            at,
+            source: 'Release watch',
+            release: tag,
+            text: `I found ${source} ${tag}. The source is at my desk.`,
+          },
+        ]
+      }
       const question = decisions.get(p.id)
       if (question) return [{ ...decisionCaption(question, p), level, index, seat }]
       const note = latest.get(p.id)

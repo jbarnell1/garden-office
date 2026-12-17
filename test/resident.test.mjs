@@ -1,0 +1,499 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, readFile, writeFile, realpath, rm, stat, symlink, access } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { setImmediate } from 'node:timers/promises'
+import { digest, isOpaque } from '../observer/events.mjs'
+import { resident } from '../lib/resident.mjs'
+import { releaseWatch } from '../lib/release-watch.mjs'
+
+const config = { source: 'claude', interval: 1, budget: 8, quiet: true, keep: 5 }
+const local = (hour, day = 15) => new Date(2026, 3, day, hour).getTime()
+const release = (n) => ({ tag: 'v1.0.' + n, published: local(0, 13) + n })
+const status = async (desk) => (await desk.request({ action: 'status' })).watch
+const act = (desk, watch, action, extra) =>
+  desk.request({ action, id: watch.id, version: watch.version, ...extra })
+const start = (desk, overrides) => desk.request({ action: 'start', config: { ...config, ...overrides } })
+const settle = async (desk) => {
+  for (let n = 0; n < 20; n++) {
+    await setImmediate()
+    const watch = await status(desk)
+    if (watch?.state !== 'checking') return watch
+  }
+  assert.fail('A check stayed pending')
+}
+
+async function fixture(t) {
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'garden-resident-'))
+  const before = process.env.GARDEN_OFFICE_HOME
+  const home = (process.env.GARDEN_OFFICE_HOME = join(root, 'home'))
+  const project = digest('Private project')
+  const file = join(home, 'residents', project, 'watch.json')
+  const desks = []
+  const reads = []
+  const f = { root, home, project, file, at: local(9), reads, result: release(1) }
+  f.open = async (id = project) => {
+    const desk = await resident(id, {
+      now: () => f.at,
+      async read(...args) {
+        assert.equal(args.length, 2)
+        const [source, signal] = args
+        assert.ok(signal instanceof AbortSignal)
+        reads.push({ source, signal })
+        return typeof f.result === 'function' ? f.result() : f.result
+      },
+    })
+    desks.push(desk)
+    return desk
+  }
+  f.desk = await f.open()
+  t.after(async () => {
+    await Promise.all(desks.map((d) => d.close()))
+    if (before === undefined) delete process.env.GARDEN_OFFICE_HOME
+    else process.env.GARDEN_OFFICE_HOME = before
+    await rm(root, { recursive: true, force: true })
+  })
+  return f
+}
+
+test('no activation, storage or network before a strict watch is approved', async (t) => {
+  const { desk, home, open, reads } = await fixture(t)
+  await assert.rejects(open('../project'), RangeError)
+  assert.deepEqual(await desk.tick(), { status: 'ok', watch: null })
+  assert.equal(await status(desk), null)
+  for (const input of [
+    null,
+    {},
+    [],
+    { action: 'finish' },
+    { action: 'tick' },
+    { action: 'status', name: 'Iris' },
+    { action: 'run' },
+    { action: 'start', config, url: 'other' },
+  ]) {
+    assert.equal((await desk.request(input)).status, 'invalid')
+  }
+  for (const bad of [
+    { source: 'https://host.example/' },
+    { interval: 2 },
+    { interval: '1' },
+    { budget: 13 },
+    { budget: 0 },
+    { budget: 1.5 },
+    { quiet: 1 },
+    { keep: 3 },
+    { token: 'secret' },
+  ]) {
+    assert.equal((await start(desk, bad)).status, 'invalid')
+  }
+  await assert.rejects(access(home), { code: 'ENOENT' })
+  assert.equal(reads.length, 0)
+  const { watch } = await start(desk)
+  assert.equal(watch.state, 'waiting')
+  assert.equal(watch.used, 0)
+  assert.ok(isOpaque(watch.id) && isOpaque(watch.version))
+  assert.equal((await start(desk)).status, 'changed')
+  assert.equal((await act(desk, watch, 'run', { push: true })).status, 'invalid')
+  assert.equal((await act(desk, watch, 'run', { id: digest('different') })).status, 'changed')
+  assert.equal(reads.length, 0)
+})
+
+test('two servers reserve once, skip duplicates, keep only bounded release metadata and survive restart', async (t) => {
+  const f = await fixture(t)
+  const { desk, file, reads } = f
+  const second = await f.open()
+  let resolve
+  f.result = () =>
+    new Promise((r) => {
+      resolve = r
+    })
+  const { watch: first } = await start(desk, { source: 'codex', keep: 1 })
+  const [{ watch: checking }] = await Promise.all([desk.tick(), second.tick(), desk.tick()])
+  assert.equal(checking.state, 'checking')
+  assert.equal((await act(second, checking, 'run')).status, 'busy')
+  assert.equal((await act(second, first, 'pause')).status, 'changed')
+  assert.equal(reads.length, 1)
+  assert.equal(reads[0].source, 'codex')
+  assert.equal(checking.used, 1)
+  assert.equal(checking.lastAttempt, f.at)
+  assert.equal(checking.lastSuccess, undefined)
+  resolve({ ...release(1), body: 'Private text', url: 'https://invalid.example/', token: 'credential' })
+  const done = await settle(second)
+  assert.equal(done.lastSuccess, f.at)
+  assert.deepEqual(done.items, [{ ...release(1), at: f.at, unread: true }])
+  assert.equal((await act(desk, done, 'seen', { tag: 'other' })).status, 'changed')
+  const seen = (await act(desk, done, 'seen', { tag: release(1).tag })).watch
+  assert.equal(seen.items[0].unread, false)
+  assert.notEqual(seen.version, done.version)
+  const source = await readFile(file, 'utf8')
+  assert.doesNotMatch(source, /Private|credential|https|\.example|url|body|token/)
+  if (process.platform !== 'win32') assert.equal((await stat(file)).mode & 0o077, 0)
+  await desk.close()
+  await second.close()
+  const reopened = await f.open()
+  assert.deepEqual(await status(reopened), seen)
+  assert.equal(await status(await f.open(digest('other project'))), null)
+  await reopened.tick()
+  assert.equal(reads.length, 1)
+  for (const [hour, n, expected, unread] of [
+    [10, 1, 1, false],
+    [11, 2, 2, true],
+    [12, 1, 2, true],
+  ]) {
+    f.at = local(hour)
+    f.result = release(n)
+    await reopened.tick()
+    const current = await settle(reopened)
+    assert.deepEqual(
+      current.items.map((i) => i.tag),
+      [release(expected).tag],
+    )
+    assert.equal(current.items[0].unread, unread)
+    assert.equal(current.lastSuccess, f.at)
+  }
+})
+
+test('quiet hours, manual override, local midnight and missed intervals charge one attempt each', async (t) => {
+  const f = await fixture(t)
+  const { desk, reads } = f
+  f.at = local(22)
+  const { watch } = await start(desk, { budget: 1 })
+  assert.equal(watch.next, local(8, 16))
+  await desk.tick()
+  assert.equal(reads.length, 0)
+  await act(desk, watch, 'run')
+  const limited = await settle(desk)
+  assert.equal(limited.state, 'limited')
+  assert.equal(limited.next, local(8, 16))
+  assert.equal((await act(desk, limited, 'run')).status, 'limited')
+  assert.equal((await act(desk, limited, 'retire')).watch, null)
+  assert.doesNotMatch(await readFile(f.file, 'utf8'), /claude|v1\.0\.1|items|config/)
+  const restarted = await f.open()
+  const { watch: next } = await start(restarted, { budget: 1 })
+  assert.notEqual(next.id, watch.id)
+  assert.equal(next.used, 1)
+  assert.equal(next.state, 'limited')
+  f.at = local(0, 16)
+  assert.equal((await status(desk)).used, 0)
+  await desk.tick()
+  assert.equal(reads.length, 1)
+  f.at = local(8, 16)
+  assert.equal((await status(desk)).next, f.at)
+  await desk.tick()
+  assert.equal((await settle(desk)).used, 1)
+  f.at = local(14, 17)
+  assert.equal((await status(desk)).state, 'overdue')
+  await Promise.all([desk.tick(), restarted.tick()])
+  assert.equal((await settle(desk)).used, 1)
+  assert.equal(reads.length, 3)
+})
+
+test('failed and malformed reads preserve success and never expose upstream text', async (t) => {
+  const f = await fixture(t)
+  const { desk } = f
+  await start(desk, { source: 'copilot', interval: 6 })
+  await desk.tick()
+  const first = await settle(desk)
+  assert.equal(first.next, local(15))
+  for (const [hour, result] of [
+    [
+      15,
+      () => {
+        throw Error('private diagnostic')
+      },
+    ],
+    [21, { tag: '../bad', published: 1 }],
+  ]) {
+    f.at = local(hour)
+    f.result = result
+    await desk.tick()
+    const state = await settle(desk)
+    assert.equal(state.state, 'offline')
+    assert.equal(state.lastSuccess, first.lastSuccess)
+    assert.equal(state.lastAttempt, f.at)
+    assert.deepEqual(state.items, first.items)
+    assert.doesNotMatch(await readFile(f.file, 'utf8'), /diagnostic|\/bad/)
+  }
+  assert.equal((await status(desk)).next, local(8, 16))
+  assert.equal(f.reads.length, 3)
+})
+
+test('pause, retirement and shutdown cancel in-flight reads and discard late results', async (t) => {
+  const f = await fixture(t)
+  const { desk } = f
+  const other = await f.open()
+  let finish
+  f.result = () =>
+    new Promise((resolve) => {
+      finish = resolve
+    })
+  await start(desk)
+  const { watch: first } = await desk.tick()
+  const { watch: paused } = await act(other, first, 'pause')
+  assert.equal(paused.state, 'paused')
+  assert.equal(paused.next, undefined)
+  assert.equal(f.reads[0].signal.aborted, true)
+  finish(release(1))
+  f.at = local(13)
+  assert.equal((await act(desk, paused, 'run')).status, 'changed')
+  await desk.tick()
+  assert.equal(f.reads.length, 1)
+  assert.deepEqual(await status(desk), paused)
+  await act(desk, paused, 'resume')
+  const { watch: second } = await desk.tick()
+  assert.equal(second.used, 2)
+  await act(other, second, 'retire')
+  assert.equal(f.reads[1].signal.aborted, true)
+  finish(release(2))
+  assert.equal(await status(desk), null)
+  await start(other)
+  await other.tick()
+  await desk.close()
+  assert.equal(f.reads[2].signal.aborted, false)
+  await other.close()
+  assert.equal(f.reads[2].signal.aborted, true)
+  finish(release(3))
+  const reopened = await f.open()
+  const restored = await status(reopened)
+  assert.equal(restored.state, 'offline')
+  assert.equal(restored.used, 3)
+  assert.equal(restored.lastSuccess, undefined)
+  assert.deepEqual(restored.items, [])
+  assert.equal((await other.tick()).status, 'unavailable')
+})
+
+test('marking one release during a check preserves other unread releases and the pending attempt', async (t) => {
+  const f = await fixture(t)
+  const { desk } = f
+  await start(desk, { keep: 5 })
+  for (let n = 1; n <= 5; n++) {
+    f.result = release(n)
+    await act(desk, await status(desk), 'run')
+    await settle(desk)
+  }
+  let finish
+  f.result = () =>
+    new Promise((r) => {
+      finish = r
+    })
+  const { watch } = await act(desk, await status(desk), 'run')
+  const { watch: seen } = await act(desk, watch, 'seen', { tag: release(4).tag })
+  assert.equal(seen.state, 'checking')
+  assert.equal((await act(desk, watch, 'seen', { tag: release(3).tag })).status, 'changed')
+  finish(release(6))
+  const result = await settle(desk)
+  assert.deepEqual(
+    result.items.map((i) => i.tag),
+    [6, 5, 4, 3, 2].map((n) => release(n).tag),
+  )
+  assert.deepEqual(
+    result.items.map((i) => i.unread),
+    [true, true, false, true, true],
+  )
+})
+
+test('revising a watch preserves the desk, daily debit, outcomes and retained read state', async (t) => {
+  const f = await fixture(t)
+  const { desk, reads } = f
+  await start(desk)
+  for (const n of [1, 2]) {
+    f.at = local(8 + n)
+    f.result = release(n)
+    await desk.tick()
+    await settle(desk)
+  }
+  await act(desk, await status(desk), 'seen', { tag: release(2).tag })
+  f.at = local(11)
+  f.result = undefined
+  await desk.tick()
+  const before = await settle(desk)
+  assert.equal(before.items.length, 2)
+  assert.equal(before.failed, true)
+  f.at = local(13)
+  const config = { ...before.config, interval: 6, keep: 1, quiet: false }
+  const { status: result, watch } = await act(desk, before, 'revise', { config })
+  assert.equal(result, 'ok')
+  assert.equal(watch.id, before.id)
+  assert.notEqual(watch.version, before.version)
+  assert.deepEqual(watch.config, config)
+  assert.equal(watch.used, 3)
+  assert.equal(watch.lastSuccess, local(10))
+  assert.equal(watch.lastAttempt, local(11))
+  assert.equal(watch.failed, true)
+  assert.equal(watch.next, local(19))
+  assert.deepEqual(watch.items, [{ ...release(2), at: local(10), unread: false }])
+  assert.equal((await act(desk, before, 'revise', { config })).status, 'changed')
+  assert.deepEqual(await status(await f.open()), watch)
+  await desk.tick()
+  f.at = local(14)
+  const { watch: limited } = await act(desk, watch, 'revise', { config: { ...config, keep: 5, budget: 2 } })
+  assert.equal(limited.state, 'limited')
+  assert.equal(limited.used, 3)
+  assert.deepEqual(limited.items, watch.items)
+  assert.equal((await act(desk, limited, 'run')).status, 'limited')
+  const { watch: restored } = await act(desk, limited, 'revise', { config })
+  assert.equal(restored.next, local(19))
+  assert.equal(restored.used, 3)
+  const { watch: paused } = await act(desk, restored, 'pause')
+  const { watch: edited } = await act(desk, paused, 'revise', { config: { ...config, interval: 1 } })
+  assert.equal(edited.state, 'paused')
+  assert.equal(edited.next, undefined)
+  f.at = local(20)
+  await desk.tick()
+  assert.equal(reads.length, 3)
+})
+
+test('revision rejects source changes, stale settings, invalid input and ongoing checks', async (t) => {
+  const f = await fixture(t)
+  const { desk } = f
+  const { watch } = await start(desk)
+  for (const data of [
+    {},
+    { config: { ...config, source: 'codex' } },
+    { config: { ...config, keep: 20 } },
+    { config: { ...config, budget: 0 } },
+    { config: { ...config, interval: 3 } },
+    { config: { ...config, quiet: 1 } },
+    { config, used: 0 },
+    { config: { ...config, body: 'private' } },
+  ])
+    assert.equal((await act(desk, watch, 'revise', data)).status, 'invalid')
+  assert.deepEqual(await status(desk), watch)
+  let finish
+  f.result = () =>
+    new Promise((resolve) => {
+      finish = resolve
+    })
+  const { watch: pending } = await desk.tick()
+  const update = { config: { ...config, interval: 12 } }
+  assert.equal((await act(desk, pending, 'revise', update)).status, 'busy')
+  assert.deepEqual(await status(desk), pending)
+  finish(release(1))
+  const current = await settle(desk)
+  assert.equal((await act(desk, pending, 'revise', update)).status, 'changed')
+  const other = await f.open()
+  const pair = await Promise.all([
+    act(desk, current, 'revise', update),
+    act(other, current, 'revise', { config }),
+  ])
+  assert.deepEqual(pair.map((r) => r.status).sort(), ['changed', 'ok'])
+  assert.equal(f.reads.length, 1)
+})
+
+test('the final failed check remains visible even while the daily limit is reached', async (t) => {
+  const f = await fixture(t)
+  await start(f.desk, { budget: 2 })
+  await f.desk.tick()
+  const first = await settle(f.desk)
+  assert.equal(first.failed, undefined)
+  f.at = local(10)
+  f.result = undefined
+  await f.desk.tick()
+  const blocked = await settle(f.desk)
+  assert.equal(blocked.state, 'limited')
+  assert.equal(blocked.failed, true)
+  assert.equal(blocked.lastSuccess, first.lastSuccess)
+  assert.equal(blocked.lastAttempt, local(10))
+  const next = await f.open()
+  assert.deepEqual(await status(next), blocked)
+  f.at = local(10, 16)
+  f.result = release(1)
+  await next.tick()
+  const latest = await settle(f.desk)
+  assert.equal(latest.failed, undefined)
+  assert.equal(latest.lastSuccess, f.at)
+  assert.equal(latest.items.length, 1)
+})
+
+test('orphaned reservations keep the debit and cannot overwrite a later manual retry', async (t) => {
+  const f = await fixture(t)
+  const { desk } = f
+  await start(desk)
+  let finish
+  f.result = () =>
+    new Promise((resolve) => {
+      finish = resolve
+    })
+  await desk.tick()
+  const next = await f.open()
+  f.at += 6 * 60000
+  const stale = (await next.tick()).watch
+  assert.equal(stale.state, 'offline')
+  assert.equal(stale.failed, true)
+  assert.equal(stale.used, 1)
+  assert.equal(f.reads.length, 1)
+  f.result = release(5)
+  await act(next, stale, 'run')
+  assert.equal(f.reads[0].signal.aborted, true)
+  finish(release(9))
+  const retried = await settle(desk)
+  assert.equal(retried.state, 'waiting')
+  assert.equal(retried.used, 2)
+  assert.deepEqual(retried.items, [{ ...release(5), at: f.at, unread: true }])
+  assert.equal(retried.failed, undefined)
+})
+
+test('a dropped project visit aborts a read and discards even a successful late response', async (t) => {
+  const f = await fixture(t)
+  const folder = join(f.root, 'project')
+  await mkdir(folder)
+  const epoch = new AbortController()
+  const visit = { signal: epoch.signal }
+  let started
+  const reading = new Promise((resolve) => {
+    started = resolve
+  })
+  const desk = await releaseWatch(
+    folder,
+    visit,
+    async (source, signal) =>
+      new Promise((finish) => {
+        started({ signal, finish, source })
+      }),
+  )
+  try {
+    assert.equal((await start(desk, { quiet: false })).watch.state, 'checking')
+    const { signal, finish, source } = await reading
+    assert.equal(source, 'claude')
+    epoch.abort()
+    assert.equal(signal.aborted, true)
+    assert.equal((await desk.request({ action: 'status' })).status, 'unavailable')
+    visit.signal = new AbortController().signal
+    finish(release(3))
+    const next = await settle(desk)
+    assert.equal(next.failed, true)
+    assert.equal(next.lastSuccess, undefined)
+    assert.deepEqual(next.items, [])
+    assert.equal(next.used, 1)
+  } finally {
+    await desk.close()
+  }
+})
+
+test('malformed or redirected settings never authorize a check or overwrite an unrelated file', async (t) => {
+  const f = await fixture(t)
+  const { desk, root, home, file } = f
+  await start(desk)
+  const data = JSON.parse(await readFile(file, 'utf8'))
+  data.watch.config.url = 'https://invalid.example/'
+  const bad = JSON.stringify(data)
+  await writeFile(file, bad)
+  assert.deepEqual(await desk.tick(), { status: 'unavailable', watch: null })
+  assert.equal((await start(desk)).status, 'unavailable')
+  assert.equal(await readFile(file, 'utf8'), bad)
+  await rm(join(home, 'residents'), { recursive: true })
+  const elsewhere = join(root, 'elsewhere')
+  await mkdir(elsewhere)
+  try {
+    await symlink(elsewhere, join(home, 'residents'), process.platform === 'win32' ? 'junction' : 'dir')
+  } catch (error) {
+    if (!['EPERM', 'EACCES', 'ENOTSUP'].includes(error.code)) throw error
+    t.diagnostic('Link creation is disabled on this filesystem. Only malformed settings exercised.')
+    return
+  }
+  assert.equal((await start(desk)).status, 'unavailable')
+  assert.equal((await desk.tick()).status, 'unavailable')
+  await assert.rejects(access(join(elsewhere, f.project)), { code: 'ENOENT' })
+  assert.equal(f.reads.length, 0)
+})

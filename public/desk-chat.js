@@ -165,7 +165,10 @@ export function deskChat({
     call,
     visit,
     background,
-    opened: visit,
+    opened(id, draft) {
+      if (draft) panel.prepareDraft(id, draft)
+      visit(id)
+    },
     team,
   })
   function hide() {
@@ -219,32 +222,41 @@ export function deskChat({
   function handoff(source, text) {
     const targets = rows.filter((r) => r.id !== source && ['idle', 'error'].includes(r.state))
     const from = lookup(source)
-    if (!from) return
-    const contents = 'From ' + ctx().name(from) + ':\n' + text
+    if (!from && source !== null) return
+    const contents = from ? 'From ' + ctx().name(from) + ':\n' + text : text
     sheet(
-      'Forward a reply',
+      from ? 'Forward a reply' : 'Discuss release',
       `<div id="chat-forward" class="chat-setup">${
         targets.length
-          ? `<label>Recipient<select>${targets.map((r, i) => `<option value="${i}">${esc(ctx().name(r))}${r.topic ? ' · ' + esc(r.topic) : ''} · Desk ${r.seat} · ${providerName(r.provider)} · ${esc(ctx().folderLabel(r.tree))}</option>`).join('')}</select></label>
-     <label>Review message<textarea maxlength="16000" rows="7"></textarea></label><small>The recipient will receive this text as a new message. Review it for private details before sharing.</small>
-     <small role="status"></small><button class="primary">Send to desk</button>`
-          : 'Open another conversation and wait for that worker to be ready before forwarding.'
-      }</div>`,
+          ? `<label>Recipient<select>${targets.map((r, i) => `<option value="${i}">${esc(ctx().name(r))}${r.topic ? ' · ' + esc(r.topic) : ''} · Desk ${r.seat} · ${providerName(r.provider)} · ${esc(ctx().folderLabel(r.tree))}</option>`).join('')}</select></label>`
+          : ''
+      }
+      <label>Review message<textarea maxlength="16000" rows="7"></textarea></label>
+      <small>Review for private details. A new conversation opens with an unsent draft.</small>
+      <small role="status"></small>
+      ${targets.length ? '<button class="primary" data-forward>Send to desk</button>' : ''}
+      <button class="${targets.length ? 'secondary' : 'primary'}" data-new-draft>Draft in new conversation</button></div>`,
     )
-    if (!targets.length) return
     const form = modal.querySelector('#chat-forward')
     const line = form.querySelector('textarea'),
-      button = form.querySelector('button'),
+      button = form.querySelector('[data-forward]'),
+      fresh = form.querySelector('[data-new-draft]'),
       target = form.querySelector('select'),
       note = form.querySelector('[role=status]')
     line.value = contents
+    function valid() {
+      if (line.value.trim() && line.value.length <= 16000) return true
+      note.textContent = 'Use 1 to 16,000 characters.'
+      return false
+    }
+    fresh.onclick = () => {
+      if (valid()) chooser.launch({ draft: line.value })
+    }
+    if (!button) return
     button.onclick = async () => {
       const dest = targets[+target.value]
-      if (!line.value.trim() || line.value.length > 16000) {
-        note.textContent = 'Use 1 to 16,000 characters.'
-        return
-      }
-      button.disabled = target.disabled = line.disabled = true
+      if (!valid()) return
+      fresh.disabled = button.disabled = target.disabled = line.disabled = true
       try {
         await perform({ action: 'send', id: dest.id, text: line.value, turn: dest.turn })
         if (form.isConnected && modal.open) {
@@ -253,7 +265,7 @@ export function deskChat({
         }
       } catch (e) {
         note.textContent = e.message
-        button.disabled = target.disabled = line.disabled = false
+        fresh.disabled = button.disabled = target.disabled = line.disabled = false
       }
     }
   }
@@ -466,6 +478,7 @@ export function deskChat({
       return rows.filter((r) => r.state !== 'closed').length
     },
     team,
+    discussRelease: (text) => handoff(null, text),
     launch: chooser.launch,
     list: chooser.list,
     merge: (history, trees) => applyPresence(history, rows, trees),

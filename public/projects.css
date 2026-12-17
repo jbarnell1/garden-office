@@ -124,14 +124,14 @@ header:has(#projectSwitch) .brand {
     display: none;
   }
 }
-/* The demo shelf has six authored pictures. Local projects keep their
+/* The demo shelf has eight pictures. Local projects keep their
    compact list, including duplicate-name checks and removal controls. */
 #sheet:has(#projectShelf[data-demos]) {
-  width: min(94vw, 780px);
+  width: min(94vw, 994px);
   max-height: 93dvh;
 }
 #projectShelf[data-demos] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 #projectShelf[data-demos] .officeRows {
@@ -166,6 +166,9 @@ header:has(#projectSwitch) .brand {
   height: clamp(72px, 42dvh - 165px, 165px);
   aspect-ratio: auto;
 }
+#projectShelf[data-demos] p:empty {
+  display: none;
+}
 #projectShelf[data-demos] p {
   grid-column: 1/-1;
   text-align: center;
@@ -189,7 +192,7 @@ header:has(#projectSwitch) .brand {
     font-size: 16px;
   }
   #projectShelf[data-demos] .officeCard img {
-    height: clamp(65px, 29dvh - 148px, 155px);
+    height: clamp(62px, 21dvh - 110px, 122px);
   }
 }
 @media (max-height: 760px) and (max-width: 680px), (max-height: 540px) {

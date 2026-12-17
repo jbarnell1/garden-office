@@ -95,27 +95,32 @@ export function standupMarkup(
   if (tour.inside) return insideMarkup(tour, { motion, face, action })
   const done = row.ids?.every((id) => reviewed.ids.includes(id))
   const decision = row.kind === 'decision'
-  const withdrawn = (row.request || row.reply) && row.withdrawn
+  const withdrawn = (row.request || row.reply || row.release) && row.withdrawn
   const detail = [
     row.worktreeLabel,
     row.ticket,
-    withdrawn
-      ? row.reply
-        ? 'Previous reply'
-        : 'Previous request'
-      : row.to || decision
-        ? row.label
-        : row.source,
+    withdrawn && row.release
+      ? 'Previous release'
+      : withdrawn
+        ? row.reply
+          ? 'Previous reply'
+          : 'Previous request'
+        : row.to || decision
+          ? row.label
+          : row.source,
   ]
     .filter(Boolean)
     .join(' · ')
   const count = tour.rows.length
   const more = tour.index + 1 < count
-  const text = withdrawn
-    ? row.reply
-      ? 'This conversation moved on. Check Conversations for the latest.'
-      : 'That request changed. Check Conversations for the latest.'
-    : row.text
+  const text =
+    withdrawn && row.release
+      ? 'That release has been read or the watch has changed.'
+      : withdrawn
+        ? row.reply
+          ? 'This conversation moved on. Check Conversations for the latest.'
+          : 'That request changed. Check Conversations for the latest.'
+        : row.text
   const letters = Array.from(text)
   const caption = letters.length > 128 ? letters.slice(0, 125).join('').trimEnd() + '…' : text
   return `<article class="standup-card">
@@ -136,7 +141,8 @@ export function standupMarkup(
       ${decision && !row.linked && !offline ? `<button data-decision="${esc(row.id)}" aria-haspopup="dialog">Answer</button>` : ''}
       ${row.request && !row.withdrawn && canVisit && !offline ? '<button data-act="openDecision">Open desk</button>' : ''}
       ${row.reply && !row.withdrawn && canVisit && !offline ? `<button data-act="openReply">${row.reply.reviewedReply ? 'Review reply' : 'Read reply'}</button>` : ''}
-      ${!row.request && !row.reply && canVisit && !offline ? `<button data-visit="${esc(row.personId)}">Visit</button>` : ''}
+      ${row.release && !withdrawn && canVisit && !offline ? '<button data-act="resident">View release</button>' : ''}
+      ${!row.release && !row.request && !row.reply && canVisit && !offline ? `<button data-visit="${esc(row.personId)}">Visit</button>` : ''}
       ${canOpenReview && !offline ? '<button data-act="reviewDesk">Review desk</button>' : ''}
       <button class="tour-next" data-act="advance">${more ? 'Next' : 'Done'} ${icon(more ? 'chevron-right' : 'check', 14)}</button>
     </div>
