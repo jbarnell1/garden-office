@@ -44,6 +44,7 @@ export async function conversationRequest(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Garden': route },
       cache: 'no-store',
+      keepalive: body.action === 'withdrawPass',
       signal,
       body: JSON.stringify(body),
     })

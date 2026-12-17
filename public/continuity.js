@@ -139,6 +139,7 @@ export async function passDesk({
   opened,
 }) {
   if (!current() || modal.open) return
+  const { id, turn } = source
   sheet('Pass the desk', markup(source, experiments))
   const root = modal.querySelector('#desk-pass')
   const field = (key) => root.querySelector('[data-pass-' + key + ']')
@@ -155,13 +156,36 @@ export async function passDesk({
   let choices = [],
     receipt,
     busy = false
-  modal.addEventListener(
-    'close',
-    () => {
-      if (!modal.open) root.remove()
-    },
-    { once: true },
-  )
+  // Release a preview by its original identity only. If the sheet is
+  // replaced, a late response still belongs to this sheet, never its successor.
+  const withdraw = (confirm) => {
+    if (!confirm) return
+    call({ action: 'withdrawPass', id, turn, confirm }).catch(() => {
+      // Already consumed, offline or gone. The server also expires previews.
+    })
+  }
+  function abandon() {
+    const unused = receipt
+    receipt = undefined
+    trust.checked = false
+    withdraw(unused?.confirm)
+  }
+  function dispose() {
+    if (visible()) return
+    removed.disconnect()
+    modal.removeEventListener('close', dispose)
+    window.removeEventListener('pagehide', leave)
+    abandon()
+    root.remove()
+  }
+  function leave() {
+    if (visible()) modal.close()
+    dispose()
+  }
+  const removed = new MutationObserver(dispose)
+  removed.observe(root.parentElement, { childList: true })
+  modal.addEventListener('close', dispose)
+  window.addEventListener('pagehide', leave)
   const report = (message) => {
     if (!visible()) return
     status.textContent = message
@@ -209,9 +233,8 @@ export async function passDesk({
   function fresh() {
     if (!visible()) return false
     if (current()) return true
-    receipt = undefined
+    abandon()
     choices = []
-    trust.checked = false
     sync()
     report('The desk changed. Copy your note if needed, then check the latest conversation.')
     return false
@@ -268,16 +291,12 @@ export async function passDesk({
     busy = true
     sync()
     report('Checking the provider and folder…')
+    let unused
     try {
-      const result = await call({ action: 'previewPass', id: source.id, turn: source.turn, ...proposed })
+      const result = await call({ action: 'previewPass', id, turn, ...proposed })
+      if (result.status === 'preview' && isOpaque(result.confirm)) unused = result.confirm
       if (!fresh()) return
-      if (
-        result.status !== 'preview' ||
-        !isOpaque(result.confirm) ||
-        result.provider !== proposed.provider ||
-        !result.folder ||
-        !result.binary
-      )
+      if (!unused || result.provider !== proposed.provider || !result.folder || !result.binary)
         throw Error('Unable to verify the provider and folder.')
       if (
         checkpointText(values()) !== proposed.text ||
@@ -288,7 +307,8 @@ export async function passDesk({
       original = note.value
       note.value = proposed.text
       guide.hidden = true
-      receipt = { ...proposed, confirm: result.confirm }
+      receipt = { ...proposed, confirm: unused }
+      unused = undefined
       field('folder').textContent = result.folder
       field('binary').textContent = result.binary
       field('claude').hidden = result.provider !== 'claude'
@@ -302,6 +322,7 @@ export async function passDesk({
     } catch (error) {
       report(error.message)
     } finally {
+      withdraw(unused)
       busy = false
       sync()
     }
@@ -310,8 +331,7 @@ export async function passDesk({
   function edit() {
     note.value = original
     guide.hidden = false
-    receipt = undefined
-    trust.checked = false
+    abandon()
     review.hidden = true
     preview.hidden = false
     report('')

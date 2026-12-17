@@ -94,7 +94,7 @@ async function exercise(path, trace, observed) {
       remember: false,
     })
     check(preview.status === 'preview' && isOpaque(preview.confirm) && !observed.opens)
-    const pass = (trusted = true) => request('pass', { confirm: preview.confirm, trusted })
+    const pass = () => request('pass', { confirm: preview.confirm, trusted: true })
 
     for (const [i, step] of trace.entries()) {
       const view = await read()
@@ -145,14 +145,19 @@ async function exercise(path, trace, observed) {
           await request('close', { id })
           check(!(await read()))
           break
-        case 'decline':
+        case 'decline': {
+          const response = await request('withdrawPass', { id, turn: ready.turn, confirm: preview.confirm })
+          check(['ok', 'expired'].includes(response.status))
+          const original = await read()
+          if (live) check(original?.state === view.state && original.turn === view.turn)
+          break
+        }
         case 'pass':
         case 'replay':
         case 'race': {
           const before = observed.sends
           const previous = sourceSends
-          const results =
-            step === 'race' ? await Promise.all([pass(), pass()]) : [await pass(step !== 'decline')]
+          const results = step === 'race' ? await Promise.all([pass(), pass()]) : [await pass()]
           const delivered = observed.sends > before
           const original = await read()
           check(sourceSends === previous)

@@ -18,7 +18,7 @@ async function exercise(touch) {
   await mkdir(path)
   const hosts = []
   let failNextOpen = false
-  let releaseSend
+  let releaseSend, releasePreview
   let failSend = false
   const conversationAdapters = {
     find: async (provider) => ({ file: 'synthetic-' + provider, stamp: 'fixture' }),
@@ -117,11 +117,30 @@ async function exercise(touch) {
   }
   try {
     let losePassResponse = false
+    let delayPreview = false
+    const withdrawn = []
+    const isAction = (req, name) =>
+      req.url() === app.url + 'api/conversations' && req.postDataJSON().action === name
+    const withdrawal = () => p.waitForResponse((response) => isAction(response.request(), 'withdrawPass'))
+    const held = new Promise((resolve) => {
+      releasePreview = resolve
+    })
     let drop = false,
       withdraw = false
     await p.route('**/*', async (route) => {
       const req = route.request()
       if (!req.url().startsWith(app.url)) return route.abort()
+      if (isAction(req, 'withdrawPass')) {
+        const body = req.postDataJSON()
+        assert.deepEqual(Object.keys(body).sort(), ['action', 'confirm', 'id', 'turn'])
+        withdrawn.push(body.confirm)
+      }
+      if (delayPreview && isAction(req, 'previewPass')) {
+        delayPreview = false
+        const response = await route.fetch()
+        await held
+        return route.fulfill({ response })
+      }
       if (
         losePassResponse &&
         req.url() === app.url + 'api/conversations' &&
@@ -470,18 +489,39 @@ async function exercise(touch) {
       await click('[data-pass-trust]')
     }
     await reviewNote()
+    const backWithdrawal = withdrawal()
     await click('[data-pass-back]')
+    assert.equal((await (await backWithdrawal).json()).status, 'ok')
     assert.equal(await p.inputValue('[data-pass-note]'), base)
     assert.equal(await p.inputValue('[data-pass-next]'), nextStep)
     await click('[data-pass-remember]')
+    await reviewNote()
+    const escapeWithdrawal = withdrawal()
     await p.keyboard.press('Escape')
+    assert.equal((await (await escapeWithdrawal).json()).status, 'ok')
     await click(pass)
     await wait('[data-pass-provider]:enabled')
     assert.equal(await p.inputValue('[data-pass-evidence]'), evidence)
     assert.equal(await p.inputValue('[data-pass-provider]'), '')
     assert.equal(await p.isChecked('[data-pass-remember]'), false)
     await p.selectOption('[data-pass-provider]', 'claude')
+    // Close while the first preview is in transit. Its late confirmation
+    // must be withdrawn without consuming the replacement sheet's approval.
+    delayPreview = true
+    const requested = p.waitForRequest((req) => isAction(req, 'previewPass'))
+    await click('[data-pass-preview]')
+    await requested
+    await p.keyboard.press('Escape')
+    await click(pass)
+    await wait('[data-pass-provider]:enabled')
+    await p.selectOption('[data-pass-provider]', 'claude')
     await reviewNote()
+    const lateWithdrawal = withdrawal()
+    releasePreview()
+    assert.equal((await (await lateWithdrawal).json()).status, 'ok')
+    assert.equal(new Set(withdrawn).size, 3)
+    assert.equal(await p.isDisabled('[data-pass-send]'), false)
+    assert.equal(hosts.at(-1), piper)
     failNextOpen = true
     await click('[data-pass-send]')
     await wait('[data-pass-status]:has-text("No note was sent")')
@@ -585,6 +625,7 @@ async function exercise(touch) {
     assert.equal(await p.isVisible('[data-pass-warning]'), false)
     assert.equal(hosts.length, beforeLoss + 2)
     assert.deepEqual(hosts.at(-1).messages, ['No duplicate delivery.'])
+    assert.equal(withdrawn.length, 3)
 
     // Restart the whole service. Only the explicitly saved arrival should
     // retain its origin. Checking it never sends the handover note again.
@@ -622,6 +663,7 @@ async function exercise(touch) {
     throw error
   } finally {
     releaseSend?.()
+    releasePreview?.()
     await p.close()
     await app.close()
   }

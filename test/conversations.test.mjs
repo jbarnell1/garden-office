@@ -595,6 +595,37 @@ test('ordinary opening authority and pass authority cannot substitute for each o
   assert.equal(hosts.length, 1)
 })
 
+test('withdrawal consumes only the matching unused pass and cannot start a provider', async (t) => {
+  const f = await reviewPass(t)
+  const { confirm: sibling } = await f.prepare({ text: 'Second preview' })
+  const { confirm: ordinary } = await f.preview({ seat: 4 })
+  const key = { id: f.id, turn: f.before.turn, confirm: f.confirm }
+  const withdraw = (edits = {}) => f.request('withdrawPass', { ...key, ...edits })
+  for (const edits of [{ id: sibling }, { turn: sibling }, { confirm: ordinary }])
+    assert.equal((await withdraw(edits)).status, 'expired')
+  for (const edits of [{ confirm: '' }, { trusted: true }, { text: 'extra' }])
+    await assert.rejects(withdraw(edits), RangeError)
+  await assert.rejects(f.request('withdrawPass', { confirm: f.confirm }), RangeError)
+  assert.equal((await withdraw()).status, 'ok')
+  assert.equal((await withdraw()).status, 'expired')
+  assert.equal((await f.pass()).status, 'expired')
+  assert.equal(f.hosts.length, 1)
+  assert.equal((await f.status(f.id)).turn, key.turn)
+  assert.equal((await f.request('open', { confirm: ordinary, trusted: true })).status, 'ok')
+  assert.equal((await f.pass(sibling)).status, 'ok')
+  assert.deepEqual(f.hosts.at(-1).messages, [{ text: 'Second preview', images: [] }])
+})
+
+test('withdrawal cannot undo a pass once its confirmation has been consumed', async (t) => {
+  const f = await reviewPass(t)
+  const passing = f.pass()
+  const stale = await f.request('withdrawPass', { id: f.id, turn: f.before.turn, confirm: f.confirm })
+  assert.equal(stale.status, 'expired')
+  assert.equal((await passing).status, 'ok')
+  assert.equal(f.hosts[1].messages.length, 1)
+  assert.equal((await f.pass()).status, 'expired')
+})
+
 test('a startup failure leaves a usable source and consumes the pass before any dispatch', async (t) => {
   const f = await reviewPass(t)
   f.adapters.beforeOpen = async () => {
