@@ -310,3 +310,34 @@ test('handover styling is inherited without making the previous thread a routing
   assert.equal(conversationName(current, cast), 'Linden')
   assert.equal(conversationName(previous, cast), style.name)
 })
+
+test('an inherited face wins the same floor reservation without becoming the thread key', () => {
+  const original = row('source', { character: 'a'.repeat(24) })
+  const rival = row('neighbor', { character: 'b'.repeat(24) })
+  const next = row('successor', {
+    provider: 'claude',
+    character: 'c'.repeat(24),
+    previousCharacter: original.character,
+  })
+  const cast = {
+    [conversationWorker(original)]: style,
+    [conversationWorker(rival)]: { ...style, knit: 'Mulberry' },
+  }
+  for (const rows of [
+    [next, rival],
+    [rival, next],
+  ]) {
+    const pins = Object.fromEntries(rows.map((r, i) => [i + 1, r.session]))
+    const settings = { cast, pins }
+    const occupants = people(rows, { studio: settings })
+    const office = dress(buildOffice('test', settings, occupants, now))
+    const {
+      people: workers,
+      plan: { looks },
+    } = office.floors[0]
+    const index = workers.findIndex((p) => p?.id === next.session)
+    assert.equal(workers[index].worker, conversationWorker(next))
+    assert.equal(looks[index], dressedLook(4, 'Sage'))
+    assert.notEqual(faceOf(looks[workers.findIndex((p) => p?.id === rival.session)]), 4)
+  }
+})

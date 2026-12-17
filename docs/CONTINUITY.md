@@ -13,6 +13,8 @@ In an approved local project, start a [conversation](CONVERSATIONS.md) with a su
 3. Choose **Review handover**. Check the exact note, physical directory and native executable. The new provider starts a fresh session with its own defaults and permissions. Its project instructions, hooks and tools may run. Choose **Keep a local link in Recent** if you want a shortcut to the new thread.
 4. Confirm trust and choose **Pass and send**. You'll see the provider change at the same desk. Verify the first response before authorizing any additional action.
 
+On a second or later pass, the desk keeps the latest saved name, role and outfit. For example, edit Iris's sweater while using Claude Code and she will wear it when continuing with Codex. Her original conversation keeps its own look. A new thread can inherit a look even if you later forget the earlier Recent shortcut. The look cannot reopen the forgotten thread.
+
 A good handover might read like this.
 
 > Keep the window seat available at the exact end of a booking. The current branch has the proposed change. The adjacent booking test passed. The repeated cancellation case is unverified. Compare the two cases and report which still fails. Leave the files alone.

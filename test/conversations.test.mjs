@@ -667,3 +667,68 @@ test('context hints expire on the next send and never carry across interruption,
   assert.equal((await status(target.id)).usage, undefined)
   assert.equal(await read(), undefined)
 })
+
+test('two handovers keep one appearance reference, even after a restart and forgetting the middle desk', async (t) => {
+  for (const edited of [false, true]) {
+    await t.test(edited ? 'edited on Claude' : 'original Codex style', async (t) => {
+      const { before, pass, request, status, restart, hosts, other, canDiscuss } = await reviewPass(t)
+      const { id } = await pass()
+      hosts[1].emit({ type: 'text', text: 'Middle desk reply' })
+      hosts[1].emit({ type: 'done' })
+      const middle = await status(id)
+      const preview = {
+        id,
+        turn: middle.turn,
+        provider: 'copilot',
+        remember: true,
+        text: 'Verify the boundary.',
+      }
+      for (const bad of [null, 1, before.character, {}, []])
+        await assert.rejects(request('previewPass', { ...preview, useCurrentLook: bad }), RangeError)
+      await assert.rejects(
+        request('previewPass', { ...preview, previousCharacter: before.character }),
+        RangeError,
+      )
+      const { confirm } = await request('previewPass', { ...preview, useCurrentLook: edited })
+      const transfer = await pass(confirm)
+      const arrived = await status(transfer.id)
+      const expected = edited ? middle.character : before.character
+      assert.equal(arrived.previousCharacter, expected)
+      assert.notEqual(arrived.character, expected)
+      assert.equal(arrived.provider, 'copilot')
+      assert.equal(arrived.tree, before.tree)
+      assert.equal(arrived.seat, before.seat)
+      assert.equal(hosts[2].cwd, other)
+      assert.deepEqual(hosts[2].messages, [{ text: preview.text, images: [] }])
+      hosts[2].emit({ type: 'text', text: 'Checked' })
+      hosts[2].emit({ type: 'done' })
+      await restart()
+      const saved = (await request('catalog')).recent
+      assert.equal(saved.length, 2)
+      assert.equal((await request('forget', { resume: middle.character })).status, 'ok')
+      await restart()
+      const { recent } = await request('catalog')
+      assert.equal(recent.length, 1)
+      const [card] = recent
+      assert.equal(card.previousCharacter, expected)
+      assert.equal(card.id, arrived.character)
+      assert.equal(await canDiscuss(middle.character), false)
+      assert.equal(await canDiscuss(card.id), true)
+      const resume = {
+        provider: card.provider,
+        remember: true,
+        name: card.name,
+        tree: card.tree,
+        seat: card.seat,
+      }
+      assert.equal((await request('preview', { ...resume, resume: middle.character })).status, 'changed')
+      const plan = await request('preview', { ...resume, resume: card.id })
+      const restored = await request('open', { confirm: plan.confirm, trusted: true })
+      const view = await status(restored.id)
+      assert.equal(view.previousCharacter, expected)
+      assert.equal(view.character, arrived.character)
+      assert.equal(hosts[3].id, hosts[2].id)
+      assert.deepEqual(hosts[3].messages, [])
+    })
+  }
+})

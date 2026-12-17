@@ -3,7 +3,7 @@ import { mountBranch } from './branch-request.js'
 import { mountDelivery } from './delivery.js'
 import { reviewDesk } from './change-review.js'
 import { teamPlanner } from './team-planner.js'
-import { conversationName } from './roster.js'
+import { conversationName, conversationWorker } from './roster.js'
 import { request } from './api.js'
 import { conversationPanel } from './conversation.js'
 import { passDesk, sameDeskReply } from './continuity.js'
@@ -367,6 +367,10 @@ export function deskChat({
           current() &&
           sameDeskReply(source, lookup(source.id)),
         async call(body) {
+          if (body.action === 'previewPass' && source.previousCharacter) {
+            const key = conversationWorker(source)
+            if (key && ctx().cast?.[key]) return call({ ...body, useCurrentLook: true })
+          }
           if (body.action !== 'pass') return call(body)
           try {
             return await reserve(() => call(body))

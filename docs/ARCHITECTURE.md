@@ -31,7 +31,7 @@ flowchart TD
 
 | Question | Key and lifetime |
 | --- | --- |
-| Whose appearance? | A saved character key scoped to provider thread and physical folder, or a resident persona. A name, outfit or assigned bay is presentation. A reviewed pass gives a new thread a fallback appearance key. Routing always uses its own verified identity. |
+| Whose appearance? | A saved character key scoped to provider thread and physical folder, or a resident persona. A name, outfit or assigned bay is presentation. A reviewed pass carries one appearance key. If the user saved a new look, a boolean in the preview selects the current thread's key. Otherwise the previous fallback survives. The server derives both choices. Routing always uses the new thread's own verified identity. |
 | Who is visible? | A [presence](../public/contracts-presence.js) distinguishes observed activity, a live conversation visit and a resident assignment. A resident can use a chair without joining a Git checkout or triggering a turn-complete chime. |
 | Which conversation? | The office visit ID addresses an open desk. The opaque session ID joins provider signals. A provider thread can resume through a new visit. |
 | Which work? | A reviewed assignment scopes its workers and limits. A run or dispatch has a distinct reservation. A turn and pending decision can rotate without changing the character. |

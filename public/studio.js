@@ -1965,8 +1965,10 @@ function editWorker() {
   }
   if (!p.worker) return
   const worker = p.worker
-  const current = config().cast?.[worker]
+  const current = config().cast?.[p.inheritedLook ?? worker]
   const chat = worker.startsWith('chat:')
+  const prior = chat && chats.person(p.id)?.previousCharacter
+  const restore = prior && config().cast?.['chat:' + prior] ? 'Restore prior look' : 'Restore default'
   const labelText = chat
     ? 'Conversation'
     : p.seat
@@ -1975,17 +1977,18 @@ function editWorker() {
   sheet(
     'Edit character',
     `<form id="worker">
-  <p>${esc([p.worktreeLabel, labelText].filter(Boolean).join(' · '))} · ${chat ? 'This look stays with this conversation.' : 'This look stays with the worker in this checkout.'}</p>
+  <p>${esc([p.worktreeLabel, labelText].filter(Boolean).join(' · '))} · ${chat ? 'Edits follow the next handover. Earlier conversations keep their own look.' : 'This look stays with the worker in this checkout.'}</p>
   <label>Name<input type="text" name="nickname" maxlength="${chat ? 32 : 20}" value="${esc(p.name)}" required></label>
   <label>Role<input type="text" name="role" maxlength="34" placeholder="${esc(p.role)}" value="${esc(current?.role || '')}"></label>
   ${outfitPicker(p, engine.castPortraits)}
   <small>If someone on this floor already uses that face, your character keeps the sweater and takes another look.</small>
-  <div class="wardrobe-actions"><button type="reset" class="secondary">Restore default</button><button type="submit" class="primary">Save character</button></div></form>`,
+  <div class="wardrobe-actions"><button type="reset" class="secondary">${p.inheritedLook ? 'Cancel' : restore}</button><button type="submit" class="primary">Save character</button></div></form>`,
   )
   const form = $('#worker')
   bindOutfit(form, engine.previewOutfit)
   form.onsubmit = form.onreset = (e) => {
     e.preventDefault()
+    if (e.type === 'reset' && p.inheritedLook) return modal.close()
     if (chat && (!driveAvailable() || conversationWorker(chats.person(p.id)) !== worker)) return modal.close()
     const cast = { ...config().cast }
     if (e.type === 'reset') delete cast[worker]

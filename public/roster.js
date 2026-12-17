@@ -25,16 +25,15 @@ export function conversationWorker(row) {
 
 // An appearance may follow a reviewed pass. Routing and saved records
 // always use the new provider's own confirmed key.
-function costume(row, cast) {
+function lookKey(row, cast) {
   const key = conversationWorker(row)
-  if (!key) return
-  return (
-    cast?.[key] ?? (isOpaque(row.previousCharacter) ? cast?.['chat:' + row.previousCharacter] : undefined)
-  )
+  if (!key || cast?.[key]) return key
+  if (isOpaque(row.previousCharacter)) return 'chat:' + row.previousCharacter
 }
 
 export function conversationName(row, cast) {
-  return costume(row, cast)?.name || row?.name
+  const key = lookKey(row, cast)
+  return (key && cast?.[key]?.name) || row?.name
 }
 
 function conversationCharacter(p, row, cast) {
@@ -45,8 +44,10 @@ function conversationCharacter(p, row, cast) {
   const worker = conversationWorker(row)
   if (!worker) return true
   p.worker = worker
-  const character = costume(row, cast)
+  const look = lookKey(row, cast)
+  const character = look && cast?.[look]
   if (character) {
+    if (look !== worker) p.inheritedLook = look
     p.role = character.role || p.role
     p.sprite = character.sprite
     if (character.knit) p.knit = character.knit
@@ -174,10 +175,15 @@ export function dress(office, previous) {
     function firstFree(i, start) {
       for (let j = 0; j < faces && looks[i] === null; j++) use(i, (start + j) % faces)
     }
+    const appearance = (i) => people[i]?.inheritedLook ?? people[i]?.worker
     const customized = people
       .map((_, i) => i)
-      .filter((i) => people[i]?.worker?.startsWith('chat:') && office.settings.cast?.[people[i].worker])
-      .sort((a, b) => people[a].worker.localeCompare(people[b].worker, 'en'))
+      .filter((i) => people[i]?.worker?.startsWith('chat:') && office.settings.cast?.[appearance(i)])
+      .sort(
+        (a, b) =>
+          appearance(a).localeCompare(appearance(b), 'en') ||
+          people[a].worker.localeCompare(people[b].worker, 'en'),
+      )
     for (const i of customized) use(i, people[i].sprite)
     for (const i of customized) firstFree(i, people[i].sprite)
     people.forEach((p, i) => {
