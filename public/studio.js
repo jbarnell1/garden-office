@@ -572,6 +572,7 @@ function stopPocket() {
 }
 window.addEventListener('pagehide', stopPocket)
 const chats = deskChat({
+  experiments: () => iris.experiments(),
   activityTick(rows) {
     if (!rows || !driveAvailable()) return stopPocket()
     countsForPocket = pocketCounts(rows)

@@ -186,6 +186,16 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   min-height: 4em;
   resize: vertical;
 }
+#desk-pass [data-pass-plans]:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+#desk-pass [data-pass-next]:not(:placeholder-shown) {
+  field-sizing: content;
+  max-height: 32dvh;
+}
 #desk-pass [data-pass-note] {
   resize: vertical;
   min-height: 7em;

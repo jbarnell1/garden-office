@@ -66,11 +66,41 @@ export function releaseDraft(watch, selected, signals) {
       study,
       experiment: {
         goal: `Design a reversible experiment for ${subject}. ${question}`,
-        context: `Planning only. Do not run the experiment or change the project. Verify the claim first. Define a baseline and one trial in an approved isolated checkout, within the agreed budget. ${study.test} Ask an independent reviewer to check the result. Specify how to roll back. ${study.stop} ${limits}\n\n${reference}`,
+        context: `Planning only. Do not run the experiment or change the project. Verify the claim first. Define a baseline and one trial in an approved isolated checkout, within the agreed budget. ${study.test} Describe how an independent reviewer would check the result. Specify how to roll back. ${study.stop} ${limits}\n\n${reference}`,
       },
     }),
     topic: 'Iris · ' + source,
     text: `${question} ${study ? comparison + ' ' : ''}${limits}\n\n${reference}`,
     proposal: { goal, context },
   }
+}
+
+// The plan is text for one reviewed conversation turn. Selecting a topic
+// never transfers the resident's links, project observations or permissions.
+export function experimentChoices(watch, signals) {
+  if (!watch?.config?.topics) return []
+  return watch.items.flatMap(({ tag, published, decision }) => {
+    if (decision) return []
+    const selected = {
+      watchId: watch.id,
+      watchVersion: watch.version,
+      source: watch.config.source,
+      tag,
+      published,
+    }
+    const draft = releaseDraft(watch, selected, signals)
+    if (!draft?.experiment) return []
+    const { study, experiment } = draft
+    return [
+      {
+        label: `${study.source} ${tag} · ${study.label}`,
+        publications: study.sources.map((entry) => entry.published).join(','),
+        text: [
+          'One planning reply only. Do not use tools or delegate. Stop after the plan and flag missing evidence.',
+          experiment.goal,
+          experiment.context,
+        ].join('\n\n'),
+      },
+    ]
+  })
 }

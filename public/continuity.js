@@ -76,7 +76,7 @@ export function handoverNote(session) {
   return validNote(text) ? text : ''
 }
 
-function markup(source) {
+function markup(source, experiments) {
   const reading = contextReading(source.usage)
   return `<section id="desk-pass" class="chat-setup">
     <strong>${esc(source.name)} · Desk ${esc(source.seat)} · ${esc(hosts[source.provider])}</strong>
@@ -88,6 +88,17 @@ function markup(source) {
       <summary>Add a checkpoint</summary>
       <small>Optional · Fill in just the parts that matter.</small>
       ${sections.map(([key, title, hint]) => `<label>${title}<textarea data-pass-${key} rows="2" placeholder="${hint}" autocomplete="off" spellcheck="false" maxlength="${limit}"></textarea></label>`).join('')}
+      ${
+        experiments.length
+          ? `<div data-pass-plans>
+        <label>Plan a test with Iris<select data-pass-finding>
+          ${experiments.map(({ label }, i) => `<option value="${i}">${esc(label)}</option>`).join('')}
+        </select></label>
+        <small id="pass-scope">Request one planning reply. Provider permissions still apply.</small>
+        <button type="button" class="secondary" data-pass-insert aria-describedby="pass-scope">Fill next step</button>
+      </div>`
+          : ''
+      }
     </details>
     <small id="pass-help"></small>
     <label class="chat-save"><input type="checkbox" data-pass-remember autocomplete="off">Keep a local link in Recent</label>
@@ -108,9 +119,18 @@ function markup(source) {
   </section>`
 }
 
-export async function passDesk({ source, checkpoint, modal, sheet, current, call, opened }) {
+export async function passDesk({
+  source,
+  checkpoint,
+  experiments = [],
+  modal,
+  sheet,
+  current,
+  call,
+  opened,
+}) {
   if (!current() || modal.open) return
-  sheet('Pass the desk', markup(source))
+  sheet('Pass the desk', markup(source, experiments))
   const root = modal.querySelector('#desk-pass')
   const field = (key) => root.querySelector('[data-pass-' + key + ']')
   const provider = field('provider'),
@@ -141,6 +161,8 @@ export async function passDesk({ source, checkpoint, modal, sheet, current, call
   const guide = field('guide')
   const inputs = [['note', note], ...sections.map(([key]) => [key, field(key)])]
   const values = () => Object.fromEntries(inputs.map(([key, el]) => [key, el.value]))
+  const next = field('next')
+  const insert = field('insert')
   const saved = checkpoint.read(source)
   note.value = saved?.note ?? handoverNote(source)
   if (saved) {
@@ -167,6 +189,10 @@ export async function passDesk({ source, checkpoint, modal, sheet, current, call
         (text.length > limit ? 'Shorten the combined note.' : hint) + ' ' + text.length + ' / ' + limit
       preview.disabled = busy || !validNote(text) || !choices.includes(provider.value)
     }
+    if (insert) {
+      insert.disabled = field('finding').disabled = busy || !!receipt || !!next.value
+      field('plans').hidden = !!next.value
+    }
     back.disabled = busy
     trust.disabled = busy || !receipt
     send.disabled = busy || !trust.checked || !matches()
@@ -192,6 +218,33 @@ export async function passDesk({ source, checkpoint, modal, sheet, current, call
     if (event.repeat && event.key === 'Enter' && event.target.closest('button')) event.preventDefault()
   }
 
+  if (insert)
+    insert.onclick = async () => {
+      const choice = experiments[field('finding').value]
+      if (!choice || busy || receipt || next.value || !fresh()) return
+      busy = true
+      sync()
+      report('Checking the saved release…')
+      try {
+        const text = await choice.resolve()
+        if (!fresh()) return
+        if (!text) return report('The finding changed. Reopen the handover to check the latest ideas.')
+        if (next.value || experiments[field('finding').value] !== choice)
+          return report('Review the next step again.')
+        if (!validNote(checkpointText({ ...values(), next: text })))
+          return report('Shorten the note to fit this plan. Your edits are unchanged.')
+        next.value = text
+        checkpoint.save(source, values())
+        report('')
+        next.focus()
+        next.scrollTop = 0
+      } catch {
+        report('Couldn’t verify this release. Your edits are unchanged.')
+      } finally {
+        busy = false
+        sync()
+      }
+    }
   preview.onclick = async () => {
     if (
       busy ||

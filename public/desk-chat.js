@@ -67,6 +67,7 @@ function base64(file) {
 }
 
 export function deskChat({
+  experiments,
   root,
   modal,
   sheet,
@@ -356,6 +357,7 @@ export function deskChat({
     handoff,
     pass(source, current, reserve, checkpoint) {
       return passDesk({
+        experiments: experiments?.(),
         source,
         checkpoint,
         modal,

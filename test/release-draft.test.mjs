@@ -102,3 +102,51 @@ test('switching findings or closing the profile while verifying never opens the 
   await fourth
   assert.deepEqual(actions, ['stale', 'proposal'])
 })
+
+test('an experiment checkpoint rechecks the release and inserts only the public planning brief', async () => {
+  let current = watch
+  let available = true
+  const reads = []
+  const office = releaseOffice({
+    available: () => available,
+    signals: () => new Set(['worktrees']),
+    transport: async (url, init) => {
+      reads.push([url, JSON.parse(init.body)])
+      return Response.json({ status: 'ok', watch: current })
+    },
+  })
+  office.sync(watch, 0)
+  const [choice] = office.experiments()
+  assert.equal(choice.label, 'Codex v1.3 · Worktrees')
+  assert.deepEqual(reads, [])
+  const text = await choice.resolve()
+  assert.deepEqual(reads, [['api/resident', { action: 'status' }]])
+  assert.match(text, /One planning reply only.*Do not use tools or delegate/)
+  assert.match(text, /baseline.*isolated checkout.*independent reviewer/)
+  assert.match(text, /Keep the current setup/)
+  assert.match(text, /github.com\/openai\/codex\/releases\/tag\/v1\.3/)
+  assert.doesNotMatch(text, /multiple connected worktrees/)
+  for (const patch of [
+    { id: 'new watch' },
+    { version: 'changed' },
+    { config: { ...watch.config, topics: false } },
+    { config: { ...watch.config, source: 'claude' } },
+    { items: [{ ...item, published: 123 }] },
+    { items: [{ ...item, decision: 'keep' }] },
+    { items: [{ ...item, decision: 'defer' }] },
+    { items: [{ ...item, topics: ['tools'] }] },
+    { items: [] },
+  ]) {
+    current = { ...watch, ...patch }
+    assert.equal(await choice.resolve(), undefined)
+  }
+  current = watch
+  const pending = choice.resolve()
+  office.sync(undefined, 0)
+  assert.equal(await pending, undefined)
+  assert.deepEqual(office.experiments(), [])
+  office.sync(watch, 0)
+  available = false
+  assert.deepEqual(office.experiments(), [])
+  assert.equal(await choice.resolve(), undefined)
+})

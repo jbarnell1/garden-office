@@ -3,7 +3,7 @@ import { discussionSheet } from './resident-discussion.js'
 import { residentPresence } from './contracts-presence.js'
 import { request } from './api.js'
 import { residentDesk, releaseStates } from './resident-desk.js'
-import { releaseDraft } from './release-draft.js'
+import { experimentChoices, releaseDraft } from './release-draft.js'
 import { releaseSources } from './release-info.js'
 
 export function releaseOffice({
@@ -121,6 +121,26 @@ export function releaseOffice({
       if (expected !== revision) return
       watch = next
       desk.refresh(next)
+    },
+    experiments() {
+      if (!available() || !watch?.config.topics) return []
+      const { id, version, config } = watch
+      const choices = (current) => {
+        if (current?.id !== id || current.version !== version || current.config.source !== config.source)
+          return []
+        return experimentChoices(current, signals(config.source))
+      }
+      return choices(watch).map(({ label, text, publications }) => ({
+        label,
+        async resolve() {
+          const same = (choice) =>
+            choice.label === label && choice.text === text && choice.publications === publications
+          if (!available() || !choices(watch).some(same)) return
+          const result = await read({ action: 'status' })
+          if (result.status === 'ok' && choices(result.watch).some(same) && choices(watch).some(same))
+            return text
+        },
+      }))
     },
     talk(id) {
       if (!available() || !watch || id !== watch.id) return

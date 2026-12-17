@@ -15,6 +15,14 @@ In an approved local project, start a [conversation](CONVERSATIONS.md) with a su
 
 **Back** lets you revise individual fields. If you close the sheet before sending, reopen it at the same completed reply to recover your edits. Select the provider and review again. Leaving the desk, starting a message or reloading clears the temporary edits. If the new provider fails to start while the sheet stays open and the original reply is still current, you can review again. If delivery is uncertain, check provider history before taking any further action.
 
+### Include an experiment from Iris
+
+When topic suggestions are enabled, **Add a checkpoint** offers **Plan a test with Iris** if you have an undecided finding and an empty next step. Select a release and choose **Fill next step**. The office checks the saved finding again and inserts a dated public citation and the same experiment brief you can open from Iris’s desk. Clear the next step to pick another release. The draft stays editable. If it would exceed the combined limit, your edits stay intact.
+
+Record the revision, baseline and observed result in **Evidence**. Use **Open questions** for anything you haven’t measured. The suggested request asks for one planning reply, an isolated comparison, an independent check and a stopping rule. These instructions do not enforce a tool or spending limit. The receiving provider’s settings still apply. Starting a team or creating an isolated checkout requires separate approval. Iris’s linked discussion stays with the original native thread.
+
+### Later passes
+
 On a second or later pass, the desk keeps the latest saved name, role and outfit. For example, edit Iris's sweater while using Claude Code and she will wear it when continuing with Codex. Her original conversation keeps its own look. A new thread can inherit a look even if you later forget the earlier Recent shortcut. The look cannot reopen the forgotten thread.
 
 A good handover might read like this.
