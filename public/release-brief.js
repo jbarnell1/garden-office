@@ -4,6 +4,12 @@ import { findingHint } from './contracts-finding.js'
 import { retainedSince, findingPeriods } from './release-draft.js'
 export { retainedSince }
 
+export function findingLabel(item) {
+  if (item.decision === 'keep') return 'Keeping current approach · '
+  if (item.decision === 'defer') return 'Deferred · '
+  return item.follow ? 'Follow-up · ' : ''
+}
+
 export function showFindingHint(element, item) {
   const hint = item && findingHint(item)
   element.hidden = !hint
@@ -23,16 +29,11 @@ export function showFindingHint(element, item) {
 
 const date = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
-// Only the fictional Canopy releases have a scripted rehearsal.
-function exampleProposal(item) {
-  return `<strong>Sample proposal · Canopy ${esc(item.tag)}</strong>
-    <p>${esc(item.proposal ?? item.idea)}</p>
-    <small>Test with sample bookings. Keep the current rules if the check fails.</small>`
-}
-
 export function releaseBrief(panel, { watch, ask, plan, fit, example = false }) {
   const root = panel.querySelector('[data-brief]')
   if (!root || !watch) return
+  // Already loaded for #iris. Local project briefs never import the rehearsal.
+  const rehearsal = example && import('./release-example.js')
   const source = example ? 'Canopy' : releaseSources[watch.config.source]
   const scopes = { ...findingPeriods }
   let period = 'new',
@@ -114,7 +115,7 @@ export function releaseBrief(panel, { watch, ask, plan, fit, example = false }) 
     if (!release) return
     reply.textContent =
       count +
-      (item.follow === true ? 'Follow-up · ' : '') +
+      findingLabel(item) +
       'I spotted ' +
       source +
       ' ' +
@@ -174,17 +175,17 @@ export function releaseBrief(panel, { watch, ask, plan, fit, example = false }) 
       propose.focus({ preventScroll: true })
       reveal()
     }
-  propose.onclick = () => {
+  propose.onclick = async () => {
     if (!item) return
     if (!example) return plan?.({ ...item, source: watch.config.source })
+    const selected = item
+    const { showSampleProposal } = await rehearsal
+    if (!root.isConnected || item !== selected || propose.hidden) return
     if (more) more.hidden = true
     propose.hidden = true
     reply.hidden = true
     evidence.open = false
-    preview.innerHTML = exampleProposal(item)
-    preview.hidden = false
-    preview.focus({ preventScroll: true })
-    reveal()
+    showSampleProposal(preview, item, reveal)
   }
   periodButtons.innerHTML = Object.entries(scopes)
     .map(([k, label]) => `<button data-period="${k}">${label}</button>`)
@@ -203,7 +204,7 @@ export function briefMarkup(example) {
       ${example ? '<details data-brief-why name="canopy-release"></details>' : ''}
       <section data-brief-proposal hidden tabindex="-1" aria-label="Sample proposal"></section>
       <details data-brief-source${example ? ' name="canopy-release"' : ''}></details>
-      <small>${example ? 'Fictional releases and scripted replies. Nothing is sent or saved.' : 'Saved sightings only. A check can miss releases between visits.'}</small>
+      <small>${example ? 'Fictional sample. Nothing is sent or saved.' : 'Saved sightings only. A check can miss releases between visits.'}</small>
       <div class="iris-drafts">
         <button class="${example ? 'primary' : 'secondary'}" data-brief-ask></button>
         ${example ? '<button class="primary" data-brief-more hidden></button>' : ''}

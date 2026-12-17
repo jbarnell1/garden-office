@@ -77,6 +77,7 @@ export function releaseFit(watch, tag, signals = new Set()) {
   const { test, stop, evidence } = checks[id]
   return {
     ...findingHint({ topics: [id] }),
+    ...(item.decision && { decision: item.decision }),
     test,
     stop,
     source: releaseSources[source],

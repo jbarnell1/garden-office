@@ -63,14 +63,20 @@ test('every matched topic has one check and a reason to stop, even with no activ
 
 test('draft uses trusted tags and authored checks only, never raw activity or release notes', () => {
   const signals = projectSignals('codex', [{ ...event, task: 'my secret' }], [], now)
-  const { study, proposal, text } = releaseDraft(
+  const { study, proposal, text, experiment } = releaseDraft(
     watch,
     { ...pick, topics: ['tools'], url: 'https://example.invalid' },
     signals,
   )
   assert.equal(study.label, 'Permissions')
   assert.equal(briefProblem(proposal.goal, proposal.context), undefined)
-  for (const content of [text, proposal.context]) {
+  assert.equal(briefProblem(experiment.goal, experiment.context), undefined)
+  assert.match(
+    experiment.context,
+    /Planning only.*baseline.*isolated checkout.*independent reviewer.*roll back/,
+  )
+  assert.equal(releaseDraft(watch, pick).experiment, undefined)
+  for (const content of [text, proposal.context, experiment.context]) {
     assert.match(content, /denied sample edit/)
     assert.match(content, /github.com\/openai\/codex\/releases\/tag\/v2/)
     assert.doesNotMatch(content, /permission request appeared|my secret|example.invalid|v1\b/)

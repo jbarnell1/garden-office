@@ -2,6 +2,7 @@ import { isOpaque } from './contracts-identity.js'
 import { decisionLabel, sameDecision } from './contracts-turn.js'
 import { hosts, names } from './core.js'
 import { esc, icon } from './studio-ui.js'
+import { toolLimits, validTools } from './contracts-tools.js'
 import {
   conversationLimits,
   conversationProblem,
@@ -41,6 +42,64 @@ export function nextName(occupied, seat) {
 }
 
 const changedThread = 'This saved conversation changed. Check Recent before resuming.'
+
+// Keep the check in its own form so Enter never advances the trust flow.
+const toolsPanel = `<details data-tools>
+  <summary>Check work tools</summary>
+  <form autocomplete="off">
+    <label>Command names
+      <input data-tool-names value="gh argo argocd kubectl" autocomplete="off" autocapitalize="off"
+        spellcheck="false" maxlength="${(toolLimits.length + 2) * toolLimits.count}" aria-describedby="tool-hint">
+    </label>
+    <small id="tool-hint">Up to ${toolLimits.count} names, separated by spaces or commas. Leave out paths, arguments and secrets.</small>
+    <button type="submit" class="secondary" data-tool-check>Check visibility</button>
+    <div data-tool-results role="status" aria-live="polite"></div>
+    <small>Checks the office’s local PATH without running commands. Your agent may see different tools. Sign-in and permissions stay with your provider.</small>
+  </form>
+</details>`
+
+function bindTools(root, call, active, signal) {
+  const field = root.querySelector('[data-tool-names]')
+  const button = root.querySelector('[data-tool-check]')
+  const result = root.querySelector('[data-tool-results]')
+  let revision = 0
+  field.oninput = () => {
+    revision++
+    result.textContent = ''
+  }
+  field.form.onsubmit = async (event) => {
+    event.preventDefault()
+    if (!active() || button.disabled) return
+    const names = field.value.trim().split(/[ ,]+/)
+    if (!validTools(names)) {
+      result.textContent = `Use 1–${toolLimits.count} distinct command names of up to ${toolLimits.length} letters, numbers, hyphens or underscores. Start with a letter or number.`
+      return
+    }
+    const view = revision
+    button.disabled = true
+    result.textContent = 'Checking local tools…'
+    try {
+      const { visible } = await call({ action: 'tools', names }, signal)
+      if (!active() || view !== revision) return
+      if (
+        !Array.isArray(visible) ||
+        visible.length !== names.length ||
+        visible.some((v) => typeof v !== 'boolean')
+      )
+        throw Error()
+      result.innerHTML = names
+        .map(
+          (name, i) =>
+            `<div><code>${esc(name)}</code><span>${visible[i] ? 'Visible' : 'Not found'}</span></div>`,
+        )
+        .join('')
+    } catch {
+      if (active() && view === revision) result.textContent = 'Could not check local tools. Try again.'
+    } finally {
+      button.disabled = false
+    }
+  }
+}
 
 // A saved card is a snapshot. A similarly named character or a newly
 // occupied desk must never become the destination of the pending draft.
@@ -159,7 +218,8 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       ${globalThis.gardenDesktop?.signInCodex ? '<button type="button" data-signin>Sign in with ChatGPT</button>' : ''}
       ${draft ? '<small>Your draft stays in this window until you send it from the conversation.</small>' : ''}
       ${!card && !from && !draft && background ? '<button type="button" data-background>Use a Claude background session</button>' : ''}
-      </form>`
+      </form>${toolsPanel}`
+      bindTools(holder, call, active, signal)
       const form = holder.querySelector('form')
       const controls = form.elements
       const note = form.querySelector('[role=status]')
@@ -230,7 +290,11 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         try {
           const preview = await call({ action: 'preview', ...data }, signal)
           if (!active()) return
-          if (preview.status !== 'preview' || preview.provider !== data.provider || !isOpaque(preview.confirm))
+          if (
+            preview.status !== 'preview' ||
+            preview.provider !== data.provider ||
+            !isOpaque(preview.confirm)
+          )
             throw Error('Could not verify the selected provider. Review the connection again.')
           const back = () => launch({ seat, from, card, formData: data, draft, suggestedTopic, backToDraft })
           review(preview, data, back, draft, card)

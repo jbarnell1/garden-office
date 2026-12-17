@@ -74,14 +74,20 @@ Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or 
 
 The [desktop app](DESKTOP.md) shows the folders you opened this run. The map shares the office’s 3D renderer. For legibility its miniatures show at most three storeys, while the detail below gives the actual floor count. The map follows reduced motion.
 
+## Check a work setup
+
+Open **New conversation → Check work tools**. Enter the executable names you use and choose **Check visibility**. The office only checks for files. See [work tools](WORK-TOOLS.md) for PATH differences, provider permissions and privacy.
+
 ## Catch up with Iris
 
-[Visit Iris in the public demo](https://jbarnell1.github.io/garden-office/#iris) or choose **Demos → Catch up with Iris**. Open **Why this project?** to see the short case for testing a change. Try **How could we use it? → What if two people book at 10? → Preview a proposal**, then **Next finding**. Canopy’s releases and recommendations are scripted. There is no subscription or account connection.
+[Visit Iris in the public demo](https://jbarnell1.github.io/garden-office/#iris) or choose **Demos → Catch up with Iris**. Open **Why this project?** to see the short case for testing a change. Try **How could we use it? → What if two people book at 10? → Preview a proposal**, then **Run sample → Review results → Replay story**. The first trial lets the next guest book a seat at the end of a reservation. Choose **Next finding** and try the second proposal. Watch for two offers going out for one cancellation. The examples run in memory. Canopy’s releases and recommendations are scripted. There is no subscription or account connection.
 
 In a trusted local project, open **Motion and display → Resident desk · Iris**. Pick Claude Code, Codex or Copilot CLI, a schedule, a daily cap and how many releases to keep. **Start release watch** authorizes a recurring anonymous read of that tool’s [latest stable GitHub release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release). No model runs for a check. The first sighting is new. Iris can miss releases that appear between checks.
 
 - **Suggest topics from future release notes** is optional. Iris can match keywords such as permissions or worktrees on this computer and suggest a question to check here. A match can be wrong. Verify it against the release. Turn the option off to remove saved topic hints.
 - **Why this project?** appears for releases with topic hints. It compares the topics with the project’s connected worktrees and up to seven days of visible signals from the watched tool. Iris favors a local match, then topics that appear in more saved releases. When there’s no matching signal she says so. Expand the source section to check the selected tag and up to one related tag. **Draft a question** or **Draft a proposal** carries the suggested test, a reason to keep the current workflow and the source links. Check the wording before sending.
+- From **Why this project?**, choose **Record a local decision**. **Defer** marks the item read and saves it for follow-up. **Keep current approach** marks it read and clears its follow-up. **Reopen** clears the decision alone. Changing the follow-up manually clears the decision, and dropping the release from history removes both.
+- Choose **Plan an experiment** to edit a brief asking for a baseline, an isolated comparison, an independent check and a rollback plan. This opens the ordinary team planner. It does not create a checkout or authorize work. Review the budget and permissions there before starting any team.
 - Visit Iris and choose **What did I miss?** to page through unread findings, sightings since Monday, or the last seven calendar days. Filters use the first local sighting. Expand the source to see the publication date and exact release URL. Standup offers one unread tag at a time. **Mark read** removes that tag from future standups.
 - Choose **Follow up** on a release to find it in **Follow-ups** after restarting. The usual history limit still applies. **Keep new findings at Iris’s desk** skips standup announcements without marking anything read.
 - **Draft a question** includes the source. Review it and **Send to desk** for an active conversation. **Draft in new conversation** opens a composer after the folder and provider review. Keep the suggested task label and check **Keep a local link in Recent** if you want to return later. Once the thread is saved and closed, choose **Continue a recent conversation** from another finding. Confirm the folder, model and provider before resuming. Opening a new or saved desk leaves the draft unsent. The provider may need permission to read the URL.
@@ -89,7 +95,9 @@ In a trusted local project, open **Motion and display → Resident desk · Iris*
 - **Release desk → Schedule and checks** shows attempts and successes separately. **Revise schedule** preserves today’s usage. Changing the frequency starts a new interval at save time. Reducing history requires confirmation when it removes saved releases. To change tools, retire the watch and start again.
 - **Pause** stops checks. Starting or resuming makes a check due, subject to the daily cap and quiet hours. **Run now** can skip quiet hours while active. Failed attempts count toward the cap. **Retire watch** removes settings and saved releases. The daily count carries over until local midnight.
 
-Checks run while the local project server is active and the computer is awake. Closing just a browser tab or viewing Example does not stop the server. Switching away in the desktop app suspends that project. After a missed interval Iris can catch up once. [See the data flow](DATA-FLOW.md#release-watch).
+For coverage on another machine, follow [the worker guide](IRIS-WORKER.md). Pair the signed file at an empty resident desk. A report is a snapshot. **Disconnect worker** removes the local copy. Stop the assignment separately on the worker machine.
+
+Local checks run while the local project server is active and the computer is awake. Closing just a browser tab or viewing Example does not stop the server. Switching away in the desktop app suspends that project. After a missed interval Iris can catch up once. [See the data flow](DATA-FLOW.md#release-watch).
 
 ### Keep a conversation at Iris’s desk
 

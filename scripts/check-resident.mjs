@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { parseArgs } from 'node:util'
 import { randomUUID } from 'node:crypto'
 import { chromium } from 'playwright'
+import { workerFixture } from './quality/worker-fixture.mjs'
 import { projectKey } from '../observer/project.mjs'
 import { recordHook } from '../observer/record.mjs'
 import { startServer } from '../server.mjs'
@@ -181,6 +182,16 @@ try {
   await shot('proposal')
   assert.deepEqual(sessions, [])
   await close()
+  phase = 'experiment brief'
+  await click('[data-brief-fit]')
+  await click('[data-fit-experiment]')
+  await wait('#sheet [name=goal]')
+  assert.match(await page.inputValue('#sheet [name=goal]'), /reversible experiment.*Codex v1\.0\.2/)
+  const brief = await page.inputValue('#sheet [name=context]')
+  assert.match(brief, /Planning only.*baseline.*independent reviewer/)
+  assert.doesNotMatch(brief, /helper activity|private-example/)
+  assert.deepEqual(sessions, [])
+  await close()
   await click('#profile [data-act=dismiss]')
   phase = 'new conversation'
   await click('#people .person:has-text("Iris")')
@@ -189,6 +200,12 @@ try {
   const first = page.locator('#chat-forward textarea')
   await first.fill('Draft only, for a new conversation')
   await click('[data-new-draft]')
+  await click('[data-tools] summary')
+  await page.fill('[data-tool-names]', 'garden-office-missing-command')
+  await click('[data-tool-check]')
+  await wait('[data-tool-results]:has-text("Not found")')
+  assert.deepEqual(sessions, [])
+  await click('[data-tools] summary')
   await click('label[data-provider=codex]')
   await page.fill('.chat-launch [name=nickname]', 'Rue')
   assert.equal(await page.inputValue('.chat-launch [name=topic]'), 'Iris · Codex')
@@ -336,6 +353,58 @@ try {
   await close()
   await page.locator('#profile [data-act=resident]').waitFor({ state: 'hidden' })
   assert.equal(await page.locator('#people .person:has-text("Iris")').count(), 0)
+  phase = 'signed worker'
+  await click('#more')
+  await click('#sheet [data-act=resident]')
+  await click('[data-worker-pair] summary')
+  const { fingerprint, raw, issue } = workerFixture()
+  const file = (raw) => ({ name: 'status.json', mimeType: 'application/json', buffer: Buffer.from(raw) })
+  await page.setInputFiles('[data-worker-pair] input[type=file]', file(raw))
+  await wait('[data-worker-summary]:has-text("Codex")')
+  await page.fill('[data-worker-key]', 'a'.repeat(24))
+  await click('[data-worker-connect]')
+  await wait('[data-resident-note]:has-text("mismatch")')
+  await page.fill('[data-worker-key]', fingerprint)
+  await click('[data-worker-connect]')
+  await wait('[data-resident-state]:has-text("Recent report")')
+  assert.equal(await page.isVisible('[data-resident-run]'), false)
+  await shot('paired-phone')
+  await click('[data-worker-linked] summary')
+  const report = async (raw) => {
+    await page.setInputFiles('[data-worker-linked] input[type=file]', file(raw))
+    await click('[data-worker-import]')
+  }
+  await report(raw)
+  await wait('[data-resident-note]:has-text("Already")')
+  await page.evaluate((raw) => {
+    window.showOpenFilePicker = async () => [{ getFile: async () => new File([raw], 'status.json') }]
+  }, issue(2))
+  await click('[data-worker-follow]')
+  await wait('[data-worker-status]:has-text("Following")')
+  await click('[data-worker-follow]')
+  await wait('[data-worker-status]:has-text("stopped")')
+  phase = 'local experiment decisions'
+  for (const [key, label] of [
+    ['defer', 'Deferred'],
+    ['reopen', 'Published'],
+    ['keep', 'Keeping current'],
+  ]) {
+    await click('[data-resident-fit]')
+    await click('[data-fit-decision] summary')
+    await click('[data-fit-' + key + ']')
+    await page.locator('#sheet').waitFor({ state: 'hidden' })
+    await click('#more')
+    await click('#sheet [data-act=resident]')
+    await wait('[data-resident-published]:has-text("' + label + '")')
+  }
+  await click('[data-worker-linked] summary')
+  await report(issue(3, {}, true))
+  await wait('[data-resident-state]:has-text("Worker stopped")')
+  await click('[data-resident-history] summary')
+  await click('[data-resident-retire]')
+  await click('[data-resident-confirm]')
+  await wait('[data-resident-note]:has-text("Disconnected")')
+  await close()
   assert.deepEqual(reads, Array(4).fill('codex'))
   assert.deepEqual(issues, [])
   console.log(

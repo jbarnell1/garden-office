@@ -4,7 +4,7 @@
 
 This is the source of truth for product direction and build order. The [user guide](docs/GUIDE.md) describes shipping behavior. The [design notebook](PLAN-AHEAD.md) preserves earlier ideas. When priorities conflict, follow this plan.
 
-**Build sequence** [Conversation](#1-talk-to-one-agent) → [Continuity](#2-keep-your-people-and-conversations) → [Delegation](#3-let-a-lead-run-a-team) → [Delivery](#4-finish-work-inside-the-conversation) → [Office](#5-complete-the-office-experience) → [Engineering foundation](#55-engineering-foundation) → [Always-on agents](#6-always-on-agents)
+**Build sequence** [Conversation](#1-talk-to-one-agent) → [Continuity](#2-keep-your-people-and-conversations) → [Delegation](#3-let-a-lead-run-a-team) → [Delivery](#4-finish-work-inside-the-conversation) → [Office](#5-complete-the-office-experience) → [Engineering foundation](#55-engineering-foundation) → [Always-on agents](#6-always-on-agents) → [Experiments](#7-the-office-that-maintains-itself)
 
 ## The experience
 
@@ -43,9 +43,11 @@ Both first attempts checked the screen before the new reply had arrived. The cor
 
 **Milestone 5.5 passed the engineering checks.** The clean Windows run passed 781 tests with two platform skips. GitHub CI, simulated conversation and team flows and the deployed laptop and phone-size walkthroughs passed. [Architecture and quality checks](docs/ARCHITECTURE.md) map the foundation to its tests. The server and renderer share checked contracts. Presence, turn matching, native discovery, review verification, resident storage, camera, landscape and standup responsibilities have dedicated modules. The five scripted outcome trials use the real coordinator and simulated providers. One passes the grader and four identify distinct planted failures. Live account evidence and real device coverage remain separate.
 
-**Milestone 6 has a working local path.** [Iris](docs/GUIDE.md#catch-up-with-iris) monitors one tool’s latest stable GitHub release within a schedule, daily budget and history limit. Optional topic hints, desk-only updates and follow-up flags are local. Anonymous reads verified all three feeds. The [fictional demo](https://jbarnell1.github.io/garden-office/#iris) includes two follow-up exchanges and a proposal preview.
+**Milestone 6 passed the controlled release-watch checks.** [Iris](docs/GUIDE.md#catch-up-with-iris) monitors one tool’s latest stable GitHub release within a schedule, daily budget and history limit. Optional topic hints, desk-only updates and follow-up flags are local. Anonymous reads verified all three feeds. The [fictional demo](https://jbarnell1.github.io/garden-office/#iris) includes two follow-up exchanges and a proposal preview.
 
-The controlled walkthrough covers duplicate and new releases, missed or failed reads in scheduler tests, a daily limit, standup, bookmarks, a planner draft, a reviewed question, explicitly linking and resuming the same simulated conversation across three restarts, a sourced catch-up, preservation of an existing draft, unlinking, pause, revision and retirement. Run `node scripts/check-resident.mjs --channel msedge` with Playwright and Edge installed. No live model was used for this check. On request, the local matcher compares a release with retained topics and project activity, then suggests a test and a reason to keep the current workflow. The [simulated workday](test/resident-day.test.mjs) exercised concurrent polling, sleep, a failed read, restarts, quiet hours and budget rollover. It used a controlled clock. A provider conversation is separate and requires user approval. The desk now supports a dedicated, user-selected provider thread. Broader research synthesis, connected remote coverage and full-day evaluation remain open.
+The controlled walkthrough covers duplicate and new releases, missed or failed reads in scheduler tests, a daily limit, standup, bookmarks, a planner draft, a reviewed question, explicitly linking and resuming the same simulated conversation across three restarts, a sourced catch-up, preservation of an existing draft, unlinking, pause, revision and retirement. Run `node scripts/check-resident.mjs --channel msedge` with Playwright and Edge installed. No live model was used for this check. On request, the local matcher compares a release with retained topics and project activity, then suggests a test and a reason to keep the current workflow. The [simulated workday](test/resident-day.test.mjs) exercised concurrent polling, sleep, a failed read, restarts, quiet hours and budget rollover. It used a controlled clock. A provider conversation is separate and requires user approval. The desk now supports a dedicated, user-selected provider thread. The [signed release worker](docs/IRIS-WORKER.md) also completed a live anonymous Codex release check, a separate local import, a budget check and a signed stop. The worker is optional. Its file transfer and hosting are up to your organization. General research synthesis, deployment on a second machine and a real elapsed workday remain unverified.
+
+**Milestone 7 is in progress.** The [playable rehearsal](https://jbarnell1.github.io/garden-office/#iris) runs two Canopy experiments and independently checks their results. One passes and the other exposes a duplicate booking offer. Local projects support reversible decisions and a planning brief. The next step is to connect a reviewed plan to a specific isolated team assignment and verify the resulting revision and measurements before offering a private replay. Publishing remains separate.
 
 ## What belongs where
 
@@ -145,18 +147,24 @@ For example, Iris watches Anthropic's research and release announcements. Click 
 
 **Project relevance.** On request, compare opted-in topic hints across retained releases with the current project’s visible activity categories and connected worktrees. Show one concrete comparison, a stop condition and the cited release records. Distinguish observations, hypotheses and verified changes. No new reads of project files or provider histories. Keep local activity evidence out of the watch and outgoing drafts. Only the proposed test and public references go to the ordinary review flow. Exercise scheduling over a simulated workday and keep real elapsed time evidence separate.
 
+**Trusted coverage.** Keep project data on the office machine. Offer a separate, expiring release-only worker that runs on an approved awake machine without a project checkout, provider account, organizational credentials or inbound network listener. Explicitly pair its public verification key and source. Import signed status and bounded findings, check health and sequence, deduplicate after reconnect and support local disconnect plus worker-side stop. Never run two schedulers for a connected assignment. The office must distinguish a last known status from a live connection.
+
+**Work computer readiness.** Before starting a conversation, let a user check whether named command line executables are visible on the office process's PATH. Never run these tools, query accounts, expose environment values, or infer permission from presence.
+
 **Pass when** Iris checks a controlled set of announcements twice, reports one new item once, answers a follow-up with a source and remembers the finding after restart. Simulate a missed run, a failed source and a budget limit. The desk shows each accurately, pause stops future checks, and no code change or external post occurs without separate authority.
 
-### 7. The office that maintains itself (proposal)
+### 7. The office that maintains itself
 
-**Target experience.** Follow a single idea from Iris’s desk through a small experiment, independent review and a short playable story. This builds on the [private pilot proposal](docs/SELF-REVIEW.md). Milestone 6 still owns trusted worker connections, health, revocation and recovery. This proposal adds no permissions.
+**Target experience.** Follow a single idea from Iris’s desk through a small experiment, independent review and a short playable story. This builds on the [private pilot proposal](docs/SELF-REVIEW.md). Milestone 6 still owns trusted worker connections, health, revocation and recovery. Start with the two fictional experiments and independent outcome checks. The exercise has no authority to dispatch a provider, write to a real project or publish results.
 
 - A scout connects a dated source to one observed project need. The user can decline, defer or request a plan.
 - A planner compares the current approach with a small reversible experiment. Agree on a baseline, budget, test and stop condition before dispatch.
 - A builder works in an isolated checkout. An independent reviewer checks the actual change and measurements. Keeping the current design is a valid result.
 - Replay the result in the office with a short story and a chance to try it. Publishing any change or story is a separate reviewed action. Keep private projects and their content out of the public example.
 
-**Proposed acceptance test.** Rehearse two fictional findings. Accept one experiment after independent verification. Decline the other on evidence. Confirm that neither path can grant access, publish or start a second assignment on its own.
+**Local planning.** Let the user defer a release idea, keep the current approach or reopen a decision. Store only a small decision flag with the same release expiry. Provide an editable experiment brief with a baseline, a stop condition, isolation requirements and independent review. Planning never approves a team, creates a checkout or grants execution rights.
+
+**Acceptance test.** Rehearse two fictional findings. Accept one experiment after independent verification. Decline the other on evidence. Confirm that neither path can grant access, publish or start a second assignment on its own.
 
 ## Pixel Agents coverage
 

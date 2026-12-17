@@ -49,6 +49,14 @@ The watch owns a bounded history of sightings. The [topic matcher](../public/con
 
 [Resident discussion](../public/resident-discussion.js) resolves the explicit local reference against Recent on each visit. The catalog verifies the physical checkout. A live visit also matches its confirmed conversation identity. Recheck the target before navigating. The [draft store](../public/conversation-drafts.js) rejects an optional catch-up if a draft, attachment, action or prompt already occupies the composer. A closed conversation returns to the ordinary resume preview. Unlinking does not end the session.
 
+The [Canopy rehearsal](../public/canopy-experiment.js) uses isolated in-memory cases. Its reviewer checks outcomes against separate expectations. Only the example can run those cases. A real finding can carry a local decision or supply a planning brief. A decision changes the retained release flags under a version check. A brief enters the ordinary editable planner with no additional authority.
+
+## Worker and tool boundaries
+
+The [release worker](../lib/iris-worker.mjs) reuses the local scheduler and publishes an expiring [signed report](../lib/bulletin.mjs). A one-way file keeps credentials and project access off the worker and requires no incoming port. The cost is delayed status and a separate stop on the worker. The [importer](../lib/resident-remote.mjs) checks scope, sequence and pinned identity under the project lock. A mirror has no local due time. A heartbeat advances the signed sequence without invalidating an otherwise unchanged draft. Local decisions belong to the same tag and publication date only.
+
+The provider still owns tool execution. [Executable visibility](../lib/tool-visibility.mjs) is a separate bounded metadata query. The office does not need individual adapters or credentials for the commands a provider may invoke. This check cannot tell whether a provider sandbox or service will permit a command.
+
 ## Recovery choices
 
 - Provider history stays with the provider. Optional [Recent links](../lib/conversation-history.mjs) contain identifiers and labels for deliberate reopening. Office drafts, staged attachments and active team execution are memory-only. Reloading a browser can reconnect to a live server. A server restart cannot silently renew grants or rerun a team.

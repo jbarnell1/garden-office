@@ -62,7 +62,13 @@ export function releaseDraft(watch, selected, signals) {
   const goal = `Review ${subject} for this project. ${question}`
   const context = `${comparison} ${limits}\n\n${reference}`
   return {
-    ...(study && { study }),
+    ...(study && {
+      study,
+      experiment: {
+        goal: `Design a reversible experiment for ${subject}. ${question}`,
+        context: `Planning only. Do not run the experiment or change the project. Verify the claim first. Define a baseline and one trial in an approved isolated checkout, within the agreed budget. ${study.test} Ask an independent reviewer to check the result. Specify how to roll back. ${study.stop} ${limits}\n\n${reference}`,
+      },
+    }),
     topic: 'Iris · ' + source,
     text: `${question} ${study ? comparison + ' ' : ''}${limits}\n\n${reference}`,
     proposal: { goal, context },

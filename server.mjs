@@ -179,10 +179,12 @@ export async function startServer({
           advancing = false
         }
       }
-      if (file === 'api/resident') {
+      if (file === 'api/resident' || file === 'api/bulletin') {
         if (!chats || !allows('resident') || query !== undefined) return send(403, 'Denied')
-        const body = await jsonBody(req, 1024)
+        const bulletin = file === 'api/bulletin'
+        const body = await jsonBody(req, bulletin ? 40000 : 1024)
         if (res.destroyed) return
+        if (bulletin !== ['pair','syncWorker'].includes(body?.action)) return send(400,'Invalid request')
         return json(iris ? await iris.request(body) : { status: 'unavailable', watch: null })
       }
       if (file === 'api/memory') {

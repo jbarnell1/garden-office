@@ -22,7 +22,8 @@ export function releaseOffice({
     revision = 0
   async function read(body) {
     if (!available()) throw Error()
-    const response = await transport('api/resident', {
+    const route = ['pair', 'syncWorker'].includes(body.action) ? 'api/bulletin' : 'api/resident'
+    const response = await transport(route, {
       method: 'POST',
       headers: { 'X-Garden': 'resident', 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -64,9 +65,30 @@ export function releaseOffice({
         modal,
         sheet,
         study: draft.study,
+        async decide(decision, root) {
+          if (!available() || !root.isConnected || !modal.open) return
+          const saving = ++pending
+          const result = await read({
+            action: 'decide',
+            id: item.watchId,
+            version: item.watchVersion,
+            tag: item.tag,
+            decision,
+          })
+          if (saving !== pending || !available() || !modal.open || !root.isConnected) return
+          if (result.status !== 'ok') {
+            root.querySelector('[data-fit-status]').textContent =
+              'Couldn’t save. Reopen the finding from Iris’s desk.'
+            refresh()
+            return
+          }
+          updated(result.watch)
+          modal.close()
+        },
         next: (choice, root) => prepare(item, choice, root, draft.study),
       })
     }
+    if (action === 'experiment' && draft.experiment) return plan(draft.experiment)
     if (action === 'plan') return plan(draft.proposal)
     discuss(draft.text, draft.topic, latest.discussion)
   }
@@ -77,6 +99,7 @@ export function releaseOffice({
     refresh()
   }
   const desk = residentDesk({
+    available,
     modal,
     sheet,
     request: read,

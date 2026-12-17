@@ -1,10 +1,15 @@
+import { workerLink, pairControls, remoteControls } from './worker-link.js'
 import { icon, esc } from './studio-ui.js'
 import { releaseInfo, releaseSources } from './release-info.js'
 import { validTopics } from './contracts-finding.js'
-import { showFindingHint } from './release-brief.js'
+import { findingLabel, showFindingHint } from './release-brief.js'
 
 export const releaseStates = {
   waiting: 'Waiting for next check',
+  snapshot: 'Worker · Recent report',
+  stale: 'Worker · Status out of date',
+  stopped: 'Worker stopped',
+  expired: 'Worker expired',
   checking: 'Checking GitHub',
   paused: 'Paused',
   overdue: 'Overdue',
@@ -15,6 +20,12 @@ const messages = {
   changed: 'This watch changed. Check the current settings before trying again.',
   invalid: 'Check the watch settings and try again.',
   limited: 'Today’s checks are used up. The budget resets at local midnight.',
+  invalidReport: 'Could not verify this file. Use the original signed status file.',
+  wrongWorker: 'Fingerprint mismatch. Verify it on the trusted machine.',
+  wrongScope: 'The worker settings changed. Check the signed file and source.',
+  older: 'This report is older than the one on file.',
+  unchanged: 'Already up to date.',
+  ended: 'This worker stopped or expired.',
   busy: 'A check is already running.',
   unavailable: 'The local watch is unavailable. Try again later.',
 }
@@ -57,6 +68,7 @@ function markup() {
       </form>
       <small data-resident-privacy>Each check makes a public GitHub request without an account token or AI model. Settings, check times and release tags stay on this computer. No project files are sent.</small>
       ${button('start', 'Start release watch', 'primary')}
+      ${pairControls}
       <div data-resident-removal hidden>
         <p role="alert"></p>
         <label class="rd-quiet"><input type="checkbox" data-resident-truncate>Remove these records on save</label>
@@ -71,6 +83,7 @@ function markup() {
         ${button('visit', 'Visit Iris')}
       </div>
       <small data-resident-progress></small>
+      ${remoteControls}
       <article hidden>
         <div class="rd-heading">
           <strong data-resident-tag></strong>
@@ -114,7 +127,7 @@ function markup() {
           <dt>Keep locally</dt><dd data-resident-keep></dd>
           <dt>Topic hints</dt><dd data-resident-topics></dd>
         </dl>
-        <small>Checks run while this project is open. Run now uses one of today’s checks, even during quiet hours. Only the latest stable release is checked each time.</small>
+        <small data-resident-help>Checks run while this project is open. Run now uses one of today’s checks, even during quiet hours. Only the latest stable release is checked each time.</small>
         <div class="rd-row">
           ${button('edit', 'Revise schedule')}
           ${button('retire', 'Retire watch')}
@@ -131,10 +144,11 @@ function markup() {
 
 function findings(watch) {
   const source = watch.config.source
-  return watch.items.flatMap(({ tag, published, at, unread, topics, follow }) => {
+  return watch.items.flatMap(({ tag, published, at, unread, topics, follow, decision }) => {
     const release = releaseInfo(source, { tag, published })
     if (!release) return []
     const item = { ...release, source, at, unread }
+    if (decision) item.decision = decision
     if (follow === true) item.follow = true
     if (watch.config.topics === true && validTopics(topics)) item.topics = topics
     return [item]
@@ -144,6 +158,17 @@ function findings(watch) {
 function progress(watch, latest) {
   const { config, used, state, lastAttempt, lastSuccess } = watch
   const budget = used + ' of ' + config.budget + ' checks today'
+  if (watch.remote)
+    return (
+      'Last report · ' +
+      releaseStates[watch.remote.state] +
+      ' · ' +
+      used +
+      ' of ' +
+      config.budget +
+      ' checks used' +
+      (watch.failed ? ' · Last check failed' : '')
+    )
   if (state === 'offline' || watch.failed) return budget + ' · Last check failed'
   if (state === 'waiting' && !lastAttempt) return budget + ' · First check pending'
   if (state === 'waiting' && lastSuccess && latest?.at < lastSuccess)
@@ -164,8 +189,19 @@ function configFrom(form) {
   }
 }
 
-export function residentDesk({ modal, sheet, request, updated, visit, ask, plan, fit }) {
+export function residentDesk({
+  modal,
+  sheet,
+  request,
+  updated,
+  visit,
+  ask,
+  plan,
+  fit,
+  available = () => true,
+}) {
   let refreshView
+  const worker = workerLink({ available, request, updated, view: (watch) => refreshView?.(watch) })
   function open(initial) {
     sheet('Iris · Release watch', markup())
     const root = modal.querySelector('#resident-desk')
@@ -175,6 +211,10 @@ export function residentDesk({ modal, sheet, request, updated, visit, ask, plan,
     const card = root.querySelector('article')
     const toggle = field('pause')
     const note = field('note')
+    const renderWorker = worker.bind(root, active, act, (text) => (note.textContent = text))
+    const localHelp = field('help').textContent
+    const retirePrompt = field('retirement').querySelector('p')
+    const localPrompt = retirePrompt.textContent
     const reload = field('reload')
     const truncate = field('truncate')
     const removal = field('removal')
@@ -238,7 +278,10 @@ export function residentDesk({ modal, sheet, request, updated, visit, ask, plan,
         return
       }
       set(field('tag'), item.tag)
-      set(field('published'), (item.unread ? 'New · ' : '') + 'Published ' + when(item.published))
+      set(
+        field('published'),
+        findingLabel(item) + (item.unread ? 'New · ' : '') + 'Published ' + when(item.published),
+      )
       set(position, index + 1 + ' of ' + entries.length)
       position.parentElement.hidden = entries.length < 2
       set(field('seen'), item.unread ? 'Mark read' : 'Read')
@@ -287,6 +330,22 @@ export function residentDesk({ modal, sheet, request, updated, visit, ask, plan,
       for (const key of ['revision', 'editing']) field(key).hidden = !editing
       form.elements.source.disabled = editing
       if (!editing) removal.hidden = true
+      renderWorker(watch, editing, when)
+      field('run').parentElement.hidden = !!watch?.remote
+      field('edit').hidden = !!watch?.remote
+      set(field('retire'), watch?.remote ? 'Disconnect worker' : 'Retire watch')
+      set(
+        retirePrompt,
+        watch?.remote
+          ? 'Remove the local link and saved releases? Stop the worker separately on its host.'
+          : localPrompt,
+      )
+      set(
+        field('help'),
+        watch?.remote
+          ? 'Times reflect the last signed report. Scheduling and quiet hours use the worker’s clock. Stop or replace the worker on its host.'
+          : localHelp,
+      )
       if (watch) {
         const { config, state } = watch
         entries = findings(watch)
@@ -330,10 +389,12 @@ export function residentDesk({ modal, sheet, request, updated, visit, ask, plan,
       render(next)
     }
 
-    async function act(action) {
+    async function act(action, extra = {}) {
       if (!active() || busy || (stale && action !== 'status')) return
-      const body = { action }
-      if (action === 'start') {
+      const body = { action, ...extra }
+      if (action === 'pair') {
+        if (watch) return
+      } else if (action === 'start') {
         if (watch || !form.reportValidity()) return
         body.config = configFrom(form)
       } else if (action !== 'status') {
@@ -365,18 +426,21 @@ export function residentDesk({ modal, sheet, request, updated, visit, ask, plan,
           return
         }
         retiring = editing = false
+        const disconnectedWorker = action === 'retire' && watch?.remote
         if (watch && !result.watch) form.reset()
         render(result.watch)
         updated(result.watch)
         if (action === 'retire') {
           root.querySelectorAll('details').forEach((el) => (el.open = false))
-          note.textContent = 'Watch retired.'
+          note.textContent = disconnectedWorker
+            ? 'Disconnected here. The worker has separate controls.'
+            : 'Watch retired.'
         }
         if (action === 'revise') {
           note.textContent = 'Schedule saved.'
           field('edit').focus()
         }
-        if (action === 'retire' || action === 'start' || action === 'status') modal.scrollTop = 0
+        if (['pair', 'syncWorker', 'retire', 'start', 'status'].includes(action)) modal.scrollTop = 0
       } catch {
         if (active()) note.textContent = messages.unavailable
       } finally {
@@ -441,5 +505,11 @@ export function residentDesk({ modal, sheet, request, updated, visit, ask, plan,
     render(initial ?? null)
     if (initial === undefined) act('status')
   }
-  return { open, refresh: (watch) => refreshView?.(watch) }
+  return {
+    open,
+    refresh(watch) {
+      worker.sync(watch)
+      refreshView?.(watch)
+    },
+  }
 }

@@ -59,6 +59,9 @@ function fixture(handlers = {}) {
       controls = {
         '[data-options]': { querySelector: get, removeAttribute() {} },
         '[data-back-draft]': {},
+        '[data-tool-names]': { form: {} },
+        '[data-tool-results]': {},
+        '[data-tool-check]': {},
         '[data-preview]': {},
         '[role=status]': {},
         '[data-trust]': {},
@@ -98,6 +101,7 @@ function fixture(handlers = {}) {
     },
     launch: (params) => launch({ card, draft, backToDraft: () => returns++, ...params }),
     submit: () => get('form').onsubmit({ preventDefault() {} }),
+    check: () => get('[data-tool-names]').form.onsubmit({ preventDefault() {} }),
     trust() {
       const checkbox = get('[data-trust]')
       checkbox.checked = true
@@ -105,6 +109,52 @@ function fixture(handlers = {}) {
     },
   }
 }
+
+test('checking work tools is optional and stays separate from a new or resumed conversation', async () => {
+  for (const choice of [undefined, card]) {
+    const ui = fixture({ tools: () => ({ visible: [false, true] }) })
+    await ui.launch({ card: choice })
+    assert.match(ui.get('[data-options]').innerHTML, /<details data-tools>/)
+    const field = ui.get('[data-tool-names]')
+    const result = ui.get('[data-tool-results]')
+    field.value = 'sample --argument'
+    await ui.check()
+    assert.equal(ui.requests.length, 1)
+    assert.match(result.textContent, /distinct command names/)
+    field.value = 'sample, second-cli'
+    await ui.check()
+    assert.deepEqual(ui.requests[1], { action: 'tools', names: ['sample', 'second-cli'] })
+    assert.match(result.innerHTML, /sample.*Not found.*second-cli.*Visible/)
+    await ui.submit()
+    assert.equal(ui.requests[2].action, 'preview')
+    assert.doesNotMatch(JSON.stringify(ui.requests[2]), /sample|second-cli/)
+  }
+})
+
+test('a delayed visibility check never labels edited text or a different sheet', async () => {
+  for (const exit of ['edit', 'leave']) {
+    let finish
+    const ui = fixture({
+      tools: () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    })
+    await ui.launch()
+    const field = ui.get('[data-tool-names]')
+    const result = ui.get('[data-tool-results]')
+    field.value = 'first'
+    const checking = ui.check()
+    if (exit === 'leave') await ui.submit()
+    else {
+      field.value = 'second'
+      field.oninput()
+    }
+    finish({ visible: [true] })
+    await checking
+    assert.equal(result.innerHTML, undefined)
+  }
+})
 
 test('a stale, missing or already open card never falls back to a namesake or fresh thread', async () => {
   for (const change of [

@@ -265,6 +265,40 @@
 #profile [data-brief-proposal]:focus-visible {
   outline: 3px solid #6fa885;
 }
+#profile [data-brief-turn] [data-brief-proposal] p {
+  color: var(--ink);
+  text-wrap: pretty;
+}
+#profile [data-sample-measures] {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  table-layout: fixed;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#profile [data-sample-measures] :is(th, td) {
+  text-align: left;
+  padding: 5px 0;
+}
+#profile [data-sample-measures] td,
+#profile [data-sample-measures] tbody th {
+  border-top: 1px solid var(--line);
+}
+#profile [data-sample-measures] tr > :last-child {
+  color: var(--green);
+  font-weight: 650;
+}
+#profile [data-brief-proposal]:has([data-sample-verdict='declined']) {
+  background: #fcf1da;
+}
+@media (max-width: 380px) {
+  #profile [data-brief-turn] [data-brief-proposal] {
+    padding: 9px;
+    margin: 7px 0;
+    font-size: 13px;
+  }
+}
 #profile [data-brief-period] {
   display: flex;
   gap: 3px;
@@ -321,4 +355,25 @@
     height: 34dvh;
     min-height: 210px;
   }
+}
+
+#resident-desk :is([data-worker-pair], [data-worker-linked]) :is(p, small, label) {
+  display: block;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+#contents #resident-desk :is([data-worker-pair], [data-worker-linked]) button {
+  margin-top: 8px;
+}
+#resident-desk :is([data-worker-file], [data-worker-key]) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 9px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font: inherit;
 }

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, realpath, rename, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { workerFixture } from '../scripts/quality/worker-fixture.mjs'
 import { startServer } from '../server.mjs'
 import { conversationHistory } from '../lib/conversation-history.mjs'
 import { conversationLocation } from '../lib/conversations.mjs'
@@ -285,4 +286,98 @@ test('a replacement folder at the same path cannot inherit the old desk or use i
   assert.equal(await latest(), null)
   assert.equal((await request(act(first, 'run'))).status, 'changed')
   assert.deepEqual(reads, [config.source])
+})
+
+test('signed coverage is a private, single-source mirror and never starts a local worker', async (t) => {
+  const { open, request, activity, reads } = await fixture(t)
+  await open()
+  const { pair, issue, item, config } = workerFixture()
+  const other = workerFixture()
+  const route = 'api/bulletin'
+  const deliver = (body) => request(body, { route })
+  await request(pair, { code: 400 })
+  await request(start, { route, code: 400 })
+  await request(pair, { route, headers: { 'x-garden': null }, code: 403 })
+  await request(pair, { route, raw: ' '.repeat(40001), code: 413 })
+  assert.equal((await deliver({ ...pair, fingerprint: other.fingerprint })).status, 'wrongWorker')
+  assert.equal((await deliver({ ...pair, source: 'claude' })).status, 'wrongScope')
+  assert.equal((await deliver({ ...pair, topics: false })).status, 'wrongScope')
+  assert.equal(
+    (await deliver({ ...pair, raw: pair.raw.replace(item.tag, 'v2.0.0') })).status,
+    'invalidReport',
+  )
+  let watch = (await deliver(pair)).watch
+  assert.equal(watch.state, 'snapshot')
+  assert.equal(watch.remote.fingerprint, pair.fingerprint)
+  assert.equal((await request(start)).status, 'changed')
+  for (const action of ['run', 'resume', 'pause'])
+    assert.equal((await request(act(watch, action))).status, 'changed')
+  watch = (await request({ ...act(watch, 'seen'), tag: item.tag })).watch
+  watch = (await request({ ...act(watch, 'follow'), tag: item.tag, follow: true })).watch
+  watch = (await request({ ...act(watch, 'decide'), tag: item.tag, decision: 'defer' })).watch
+  const sync = (raw) => deliver({ ...act(watch, 'syncWorker'), raw })
+  assert.equal((await sync(other.raw)).status, 'wrongWorker')
+  assert.equal((await sync(issue(2, { config: { ...config, budget: 2 } }))).status, 'wrongScope')
+  assert.equal((await sync(issue(2, { items: [{ ...item, tag: 'v1.1.0' }, item] }))).status, 'ok')
+  await open()
+  watch = (await activity()).resident
+  assert.equal(watch.items.length, 2)
+  assert.equal(watch.items[0].unread, true)
+  assert.equal(watch.items[1].unread, false)
+  assert.ok(watch.items[1].follow)
+  assert.equal(watch.items[1].decision, 'defer')
+  assert.equal((await sync(pair.raw)).status, 'older')
+  const report = issue(3, { items: watch.items.map(({ tag }) => ({ ...item, tag })) })
+  const concurrent = await Promise.all([sync(report), sync(report)])
+  assert.deepEqual(concurrent.map((r) => r.status).sort(), ['ok', 'unchanged'])
+  const version = watch.version
+  watch = (await request(status)).watch
+  assert.equal(watch.version, version)
+  assert.equal(watch.remote.sequence, 3)
+  assert.equal((await sync(report)).status, 'unchanged')
+  watch = (await sync(issue(4, {}, true))).watch
+  assert.equal(watch.state, 'stopped')
+  assert.equal((await sync(issue(5))).status, 'ended')
+  assert.equal((await request(act(watch, 'retire'))).watch, null)
+  assert.equal((await sync(issue(6))).status, 'changed')
+  assert.deepEqual(reads, [])
+})
+
+test('decisions stay local across restarts, are reversible and cannot dispatch work', async (t) => {
+  const { open, request, latest, reads } = await fixture(t)
+  await open()
+  await request(start)
+  let w = await latest()
+  const choose = (decision, watch = w) => request({ ...act(watch, 'decide'), tag: release.tag, decision })
+  assert.equal((await choose('dispatch')).status, 'invalid')
+  const previous = w
+  w = (await choose('defer')).watch
+  assert.equal((await choose('keep', previous)).status, 'changed')
+  assert.ok(w.items[0].follow)
+  assert.equal(w.items[0].unread, false)
+  await open()
+  w = await latest()
+  assert.equal(w.items[0].decision, 'defer')
+  w = (await choose(null)).watch
+  assert.ok(w.items[0].follow)
+  assert.equal(w.items[0].decision, undefined)
+  w = (await choose('keep')).watch
+  assert.equal(w.items[0].decision, 'keep')
+  assert.equal(w.items[0].follow, undefined)
+  w = (await request({ ...act(w, 'follow'), tag: release.tag, follow: true })).watch
+  assert.equal(w.items[0].decision, undefined)
+  assert.deepEqual(reads, ['copilot'])
+})
+
+test('an expired worker cannot pair and a stale report never implies a live connection', async (t) => {
+  const { open, request, reads } = await fixture(t)
+  await open()
+  const route = 'api/bulletin'
+  const expired = workerFixture(Date.now() - 7200000)
+  assert.equal((await request(expired.pair, { route })).status, 'ended')
+  const stale = workerFixture(Date.now() - 600000)
+  const { watch } = await request(stale.pair, { route })
+  assert.equal(watch.state, 'stale')
+  assert.equal(watch.next, undefined)
+  assert.deepEqual(reads, [])
 })
