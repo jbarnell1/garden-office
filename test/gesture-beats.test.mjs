@@ -156,6 +156,39 @@ test('typing alternates contacts with the keys while keeping sleeves above the w
   }
 })
 
+test('a glance leads the mouse hand, which clears the worktop and rests on the shell before returning', () => {
+  const pose = (t, state = 'write', quiet = false) => seated([0, 0], state, t, 0, false, quiet)
+  assert.ok(pose(9.4).glance > 0)
+  assert.equal(pose(9.4).mouse, 0)
+  assert.equal(pose(11).glance, 0)
+  assert.equal(pose(11).mouse, 1)
+  assert.equal(pose(13.6).mouse, 0)
+  for (const state of ['read', 'waiting', 'dependency', 'idle', 'stale'])
+    assert.equal(pose(11, state).mouse, 0)
+  assert.equal(pose(11, 'write', true).mouse, 0)
+  for (const model of [0, 1]) {
+    const actor = createPerson(model)
+    const hand = actor.root.getObjectByName('Hand')
+    const sleeves = actor.root.children.filter((m) => m.name === 'Sleeve')
+    for (let i = 0; i <= 144; i++) {
+      const time = 9 + i / 30
+      const frame = pose(time)
+      actor.pose({ ...frame, time })
+      actor.root.updateMatrixWorld(true)
+      for (const sleeve of sleeves)
+        geometry(sleeve, (v) => {
+          if (v.z >= 0.3) assert.ok(v.y >= 0.74)
+        })
+      let contact = Infinity
+      geometry(hand, (v) => {
+        if (Math.hypot((v.x + 0.302) / 0.035, (v.z - 0.52) / 0.056) < 0.68) contact = Math.min(contact, v.y)
+      })
+      assert.ok(contact > 0.774)
+      if (frame.mouse === 1) assert.ok(contact <= 0.779)
+    }
+  }
+})
+
 test('the mug stays on the counter before and after one sip, with a clear reach over its edge', () => {
   const room = floorPlan()
   const clip = choreography(room, 'coffee')

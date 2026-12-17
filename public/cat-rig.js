@@ -3,6 +3,8 @@ import { tabbyHead, tailPath } from './marmalade.js'
 import { catSkin, orient } from './cat-skin.js'
 import { mix, smooth, turn } from './blocking.js'
 import { pulse } from './gesture-beats.js'
+import { catFur } from './cat-fur.js'
+import { officeCat } from './contracts-cat.js'
 
 const { sin, cos, PI, atan2, hypot } = Math
 const v = (...args) => new T.Vector3(...args)
@@ -43,11 +45,11 @@ function poseLeg({ leg, front, side }, foot, f) {
   // opposite paw recovers, keeping the trunk over the supporting feet.
   const baseZ = front ? 0.129 : -0.139
   const height = (front ? 0.294 + f.chest : 0.303 + f.hip) - sin(f.pitch) * baseZ
-  const swing = (z - baseZ) * (front ? 0.34 : 0.16)
+  const swing = (z - baseZ) * (front ? 0.39 : 0.19)
   const shift = front ? f.sway : f.roll
   base.set(
-    side * (front ? 0.036 : 0.039) + 0.008 * shift + 0.012 * f.bend,
-    height + side * 0.009 * shift,
+    side * (front ? 0.03 : 0.033) + 0.008 * shift + 0.012 * f.bend,
+    height + side * 0.009 * shift + (front ? 0.016 : 0.009) * flex,
     baseZ + swing,
   )
   hinge(base, ankle, front, yaw, joint)
@@ -170,9 +172,9 @@ function tongue() {
 
 export function walkingCat(coat) {
   const root = new T.Group()
-  root.name = 'Marmalade · out and about'
+  root.name = officeCat(coat.userData.catId).name + ' · out and about'
   const { mesh, spine, neck, paws, tail } = catSkin(coat)
-  const head = tabbyHead()
+  const head = tabbyHead(catFur(coat.userData.catId))
   const swing = tailMotion(tail)
   const tip = tongue()
   head.root.add(tip)
@@ -187,11 +189,15 @@ export function walkingCat(coat) {
     for (let i = 0; i < paws.length; i++) poseLeg(paws[i], f.paws[i], f)
     swing(f, spine[1].position)
     const notice = awake * (1 - rise)
-    const look = 0.085 * sin(t * 2) + 0.038 * sway + 0.53 * f.bend
+    // Lead the route with the nose. Pause between sips to glance toward the
+    // window before the body starts backing away from the bowl.
+    const watch = pulse(t, 12.96, 13.68, 13.93, 14.54)
+    const listen = pulse(t, 12.97, 13.22, 13.49, 13.94)
+    const look = 0.058 * sin(t * 2) + 0.025 * sway + 0.47 * f.bend - 0.34 * watch
     chin.set(
       0.009 * sway + 0.044 * f.bend,
       mix(
-        0.36 + f.chest - 0.229 * sin(f.pitch) - 0.033 * stretch - 0.004 * f.bob,
+        0.36 + f.chest - 0.229 * sin(f.pitch) - 0.033 * stretch - 0.002 * f.bob + 0.013 * watch,
         (f.food ? 0.185 : 0.2) - 0.012 * lap,
         dip,
       ),
@@ -203,11 +209,11 @@ export function walkingCat(coat) {
     const blink = pulse(t, 5.6, 5.71, 5.74, 5.91) + pulse(t, 11.43, 11.55, 11.62, 11.82)
     head.pose({
       yaw: mix(PI / 2 + 0.15, look * (1 - dip), smooth(awake * 0.31 + 0.69 * rise, 0, 1)),
-      pitch: mix(0.05 - 0.2 * notice, 0.083 + 0.22 * f.pitch + 0.82 * dip + 0.065 * lap, rise),
-      roll: -0.075 * (1 - rise) + 0.044 * f.roll + 0.17 * stroke,
+      pitch: mix(0.05 - 0.2 * notice, 0.062 + 0.22 * f.pitch + 0.82 * dip + 0.065 * lap - 0.21 * watch, rise),
+      roll: -0.075 * (1 - rise) + 0.033 * f.roll + 0.17 * stroke + 0.105 * watch,
       open: awake * (1 - blink) * (1 - 0.56 * dip) * (1 - stroke),
-      leftEar: 0.11 * sin(4 * t) * awake + 0.29 * stroke,
-      rightEar: -0.087 * sin(t * 3.4) * awake,
+      leftEar: 0.042 * sin(4 * t) * awake + 0.29 * stroke + 0.23 * listen,
+      rightEar: -0.04 * sin(t * 3.4) * awake - 0.13 * watch,
     })
     for (const [i, bone] of neck.entries()) {
       bone.position.lerpVectors(spine[6].position, head.root.position, i / 3)

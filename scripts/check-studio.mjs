@@ -87,16 +87,17 @@ async function checkSound(page) {
       ['atlantic', 'snow'],
       ...['cascadia', 'socal', 'atlantic'].flatMap((region) => [
         [region, 'clear', 'music'],
+        [region, 'clear', 'reverse'],
         [region, 'rain', 'both'],
       ]),
     ]) {
       const seconds = mode === 'weather' ? 3 : 12
       const ctx = new OfflineAudioContext(2, 44100 * seconds, 44100)
-      if (mode !== 'music') windowMix(ctx, climate({ region, sky, minutes: 720, season: 'Winter' }), 100)
+      if (mode !== 'music' && mode !== 'reverse') windowMix(ctx, climate({ region, sky, minutes: 720, season: 'Winter' }), 100)
       if (mode !== 'weather') {
         const music = recordPlayer(ctx, ctx.destination)
         music.level(100)
-        for (let t = 0, bar = 0; t < seconds; bar++) t += music.schedule(region, bar, t)
+        for (let t = 0, bar = 0; t < seconds; bar++) t += music.schedule(region, bar, t, mode === 'reverse')
       }
       const audio = await ctx.startRendering()
       for (const channel of [0, 1]) {
@@ -153,11 +154,11 @@ async function check(browser, url, touch) {
     await page.goto(url)
     await wait('#labels .label')
     if (touch) {
-      await page.touchscreen.tap(86, 304)
+      await page.touchscreen.tap(103, 303)
       await wait('#peek-name')
       assert.equal(await read('#peek-name'), 'Ada')
       await fit('#peek')
-      await page.touchscreen.tap(86, 304)
+      await page.touchscreen.tap(103, 303)
     } else {
       // The front desk stays Ada's while she gets coffee.
       await press('[data-clip=coffee]')
@@ -317,7 +318,13 @@ async function check(browser, url, touch) {
       await press('[data-stereo=socal]')
       assert.equal(await page.getAttribute(power, 'aria-pressed'), 'false')
       assert.equal(await page.getAttribute('[data-stereo=socal]', 'aria-pressed'), 'true')
+      await press('[data-stereo=socal]')
+      assert.match(await read('#recordCaption'), /Apricot Shade/)
+      assert.equal(await page.getAttribute(power, 'aria-pressed'), 'false')
+      await fit('#recordCaption')
       await press(power)
+      await press('[data-stereo=socal]')
+      assert.match(await read('#recordCaption'), /Courtyard Air/)
       assert.equal(await page.getAttribute(power, 'aria-pressed'), 'true')
       await press(knob)
       await page.locator('#musicVolume').press('ArrowLeft')

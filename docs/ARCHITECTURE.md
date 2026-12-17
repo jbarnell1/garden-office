@@ -1,5 +1,11 @@
 # How Garden Office works
 
+[Desktop build requirements](ELECTRON-BUILD.md) are versioned separately from private deployment automation.
+
+The office, building and campus share a WebGL canvas. [Gesture handling](../public/zoom-navigation.js) normalizes wheel units and pinch distances, then gates transitions by direction and target. Camera navigation uses the existing visit and folder verification paths. Only a presentation hint crosses the desktop bridge for a zoom arrival. A campus check still requires its own action. The hosted demo uses predefined fictional routes.
+
+The [terrace outline](../public/veranda-plan.js) drives both the studio and facade. The room code reserves bit 4 for the terrace. Old codes retain their rectangular floors. Seasonal planting updates the existing vertex colors. [Window actors](../public/window-actors.js) reuse desk activity rules and the main studio reports provider state independently of animation.
+
 Garden Office is one local application. Its browser and desktop editions share a renderer and a Node server. The desktop shell selects projects, manages visits and handles native dialogs. Providers execute work. The office coordinates conversations and renders evidence from those providers. [What crosses the office door](DATA-FLOW.md) describes the privacy boundary.
 
 ```mermaid

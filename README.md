@@ -29,7 +29,7 @@ At [Reception](docs/HEADQUARTERS.md), Maya can walk through waiting desks across
 
 ## What it is
 
-Try **Practice chat** in an empty office or open **Example** to rehearse with fictional agents. No account or model usage is needed for practice.
+Choose **A first visit with Maya** in an empty local office to link repositories and find a chat. Try **Practice chat** or open **Example** to rehearse with fictional agents. No account or model usage is needed for practice.
 
 Pick an empty desk, choose Claude Code, Codex or the [GitHub Copilot CLI preview](docs/CONVERSATIONS.md#github-copilot-cli-preview) and start a conversation. Use **Ctrl/⌘+Shift+Y** to search conversations. While one worker fixes a bug, open a second conversation in the same folder to ask for a review. Switch between their desks, answer a permission request, or forward one reply after checking what you want to share.
 
@@ -54,6 +54,11 @@ Prefer to watch existing sessions? Optional hooks show activity from Claude Code
 [![Maya asks permission to fix Marmalade’s double booking in the scripted demo](docs/screenshots/conversation.png)](https://jbarnell1.github.io/garden-office/#conversation)
 
 ## Inside the 3D office
+
+<a href="https://jbarnell1.github.io/garden-office/#campus"><img src="docs/screenshots/socal-windows.webp" width="49%" alt="Occupied windows in the SoCal studio"></a>
+<a href="https://jbarnell1.github.io/garden-office/#postcard=1.socal.Spring.clear.970.64.52.2.7.irgspt"><img src="docs/screenshots/terrace-socal.webp" width="49%" alt="An open meeting terrace overlooking the bay"></a>
+
+Zoom out from a desk to see people working across floors. Pull back again to [visit campus](https://jbarnell1.github.io/garden-office/#campus). Zoom into an island, then a window. Try **Layout → Meeting terrace**, choose an office cat in **Motion and display**, or [flip a record](docs/LISTEN.md) by tapping its sleeve again.
 
 - **Find the person who needs you.** Pick an amber window or press **N** to fly to the next waiting desk. Press **?** for more shortcuts. The profile shows the host, model when available and recent activity. Choose **Edit character** to personalize a worker’s name, role and knitwear.
 - **[Take a portrait](https://jbarnell1.github.io/garden-office/#portrait).** Select a character’s picture to give them a coffee or a sleepy cat. The image leaves out names and project details.

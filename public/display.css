@@ -23,6 +23,26 @@
   background: #e1e6dc;
   cursor: pointer;
 }
+#displayOptions #cat {
+  width: auto;
+  min-width: 0;
+  max-width: 70%;
+  margin: 0;
+  font: inherit;
+  color: var(--green);
+}
+@media (max-width: 490px) {
+  #displayOptions .formrow[for='cat'] {
+    display: grid;
+    gap: 5px;
+    margin: 6px 0;
+  }
+  #displayOptions #cat {
+    width: 100%;
+    max-width: none;
+    font-size: 13px;
+  }
+}
 #displayOptions input[type='checkbox']::before {
   display: block;
   content: '';

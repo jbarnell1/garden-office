@@ -4,6 +4,8 @@ For a team that can accept reviewed open source but cannot send pull requests ou
 
 Get approval for the incoming software, its license and the particular data sources you want to observe. Permission to use a coding assistant does not automatically cover a local observer, desktop application or editor extension. If intake is prohibited, stop here. Use a fictional walkthrough only where policy permits it.
 
+For desktop releases, have the private maintainer watch [docs/ELECTRON-BUILD.md](ELECTRON-BUILD.md) on every import and record a private receipt. Share only a sanitized compatibility summary where permitted.
+
 ## Choose a delivery route
 
 | Allowed by your organization | How to deliver |

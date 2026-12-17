@@ -1,3 +1,4 @@
+import { bayCentre } from './veranda-plan.js'
 import { dishes, perch } from './cat-sites.js'
 
 // The gallery light stays in its own bay. On the entry floor a smaller
@@ -17,6 +18,7 @@ export const turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)
 
 export function floorPlan({
   headquarters = false,
+  veranda = false,
   bed = [0, 0.79],
   table,
   draft,
@@ -43,7 +45,7 @@ export function floorPlan({
   const desks = seats.map(([x, z]) => [x, z + 0.7])
   const cafe = [-w + 0.39, 0.42],
     coffee = [-w + 1.12, 0.48]
-  table ??= [w - 2.15, d - 1.76]
+  table ??= [bayCentre(width), d - (veranda ? 0.52 : 1.76)]
   const stools = [-1, 1].map((s) => [table[0] + s * 0.97, table[1]])
   const host = seats[1] ?? seats[0]
   const visitor = [host[0] - 1.04, host[1] - 0.03]
@@ -82,6 +84,7 @@ export function floorPlan({
   box('low garden', 0.24, d - 0.29, 1.92, 0.56)
   return {
     width,
+    veranda,
     headquarters,
     draft,
     telescope,

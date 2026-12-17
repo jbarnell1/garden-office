@@ -58,6 +58,8 @@ The private viewer sends your text and files to the local server. Selected files
 
 ### Project mail
 
+**First visit.** The optional guide summarizes the current office catalog, linked folder availability and installed tools. Only the existing folder picker can add a workspace. Skipping the guide saves a preference. Cat choice and terrace geometry are visual preferences. A room code can include the terrace, never a folder or session. The public practice chat is fictional. Microphone recording is outside this release.
+
 **Reception.** Selecting **Talk to Maya** checks the current office’s conversation catalog. The planning disclosure shows the one-message instructions sent with an intake request. You can skip them. They stay out of the displayed human goal but may be retained in provider history. Reviewing a suggestion reads the reply and checks proposed desks locally. Approval shares the goal, roles and selected context with fresh provider sessions. Check linked project boundaries before approving.
 
 **Activity captions.** Only a coarse activity category reaches a name tag. Exact recognized tool labels can produce a specific activity. Unknown tools give a generic indication. The artwork never requests an extra provider turn.

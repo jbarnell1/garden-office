@@ -1,5 +1,6 @@
 import { separated, touchSize } from './stereo-picking.js'
 import { icon } from './studio-ui.js'
+import { reverseTitle } from './b-sides.js'
 import { records } from './score.js'
 import { locations } from './climate.js'
 
@@ -56,6 +57,7 @@ export function listeningView({ sounds, deck, air, sheet, canvas, modal, invalid
   )
   function describe() {
     const record = deck.record(air())
+    const flipLabel = 'Flip to ' + (deck.sideB ? records[record].title : reverseTitle(record))
     const help =
       hint === 'power'
         ? deck.spinning()
@@ -64,18 +66,37 @@ export function listeningView({ sounds, deck, air, sheet, canvas, modal, invalid
         : hint === 'volume'
           ? `Music ${sounds.musicVolume}% · Drag or mix`
           : hint
-            ? title(hint)
+            ? hint === record
+              ? flipLabel
+              : title(hint)
             : ''
     const text =
       sounds.failed || sounds.musicFailed
         ? 'Audio unavailable'
-        : help || (deck.spinning() ? title(record) : records[record].title + ' · Power off')
+        : help ||
+          deck.title(air()) +
+            (deck.spinning() ? (deck.sideB ? ' · B' : ' · A') : ' · Power off') +
+            ' · Tap sleeve to flip'
     if (caption.textContent !== text) caption.textContent = text
   }
   function sync() {
     power.setAttribute('aria-pressed', String(deck.spinning()))
-    for (const id of Object.keys(records))
-      targets.get(id).setAttribute('aria-pressed', String(deck.record(air()) === id))
+    for (const id of Object.keys(records)) {
+      const selected = deck.record(air()) === id
+      targets.get(id).setAttribute('aria-pressed', String(selected))
+      targets
+        .get(id)
+        .setAttribute(
+          'aria-label',
+          selected
+            ? deck.title(air()) +
+                ' · ' +
+                locations[id] +
+                ' · Flip to ' +
+                (deck.sideB ? records[id].title : reverseTitle(id))
+            : title(id),
+        )
+    }
     knob.setAttribute('aria-expanded', String(!mixer.hidden))
     follow.checked = deck.follows
     keep.checked = sounds.inBackground
@@ -92,6 +113,7 @@ export function listeningView({ sounds, deck, air, sheet, canvas, modal, invalid
   function select(id) {
     if (id === 'volume') return mix(mixer.hidden)
     if (id === 'power') deck.flip(air())
+    else if (targets.has(id)) deck.sleeve(id, air())
     else deck.choose(id, air())
     hint = undefined
     sync()
@@ -151,7 +173,11 @@ export function listeningView({ sounds, deck, air, sheet, canvas, modal, invalid
     target.setAttribute('aria-valuetext', target.value + '%')
     onMix()
   }
-  follow.onchange = () => select(follow.checked ? 'auto' : air().region)
+  follow.onchange = () => {
+    deck.choose(follow.checked ? 'auto' : air().region, air(), deck.sideB)
+    sync()
+    invalidate()
+  }
   keep.onchange = () => sounds.allowBackground(keep.checked)
   root.querySelector('#leaveDeck').onclick = () => modal.close()
   root.querySelector('#closeMix').onclick = () => mix(false)

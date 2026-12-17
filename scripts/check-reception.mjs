@@ -19,10 +19,13 @@ const answer =
 async function check(phone) {
   const projectPath = join(root, phone ? 'Handheld' : 'Garden')
   await mkdir(projectPath)
+  const sibling = join(root, phone ? 'Phone library' : 'Library')
+  await mkdir(sibling)
   let launches = 0
   const sends = []
   const app = await startServer({
     projectPath,
+    native: true,
     conversationAdapters: {
       find: async (provider) => ({ file: 'sample-' + provider, stamp: 'fixture' }),
       async open(provider, { emit }) {
@@ -55,6 +58,10 @@ async function check(phone) {
       })
   }
   try {
+    await page.exposeFunction('chooseExample', () => app.workspaces.connect(sibling, false))
+    await page.addInitScript(() => {
+      window.gardenDesktop = { chooseWorkspace: window.chooseExample, projects: async () => [] }
+    })
     await page.goto(app.url)
     const ask = '[data-act=askMaya]'
     const field = '.cv-entry textarea'
@@ -65,7 +72,28 @@ async function check(phone) {
     await wait('[data-office-tools] button')
     await click('[data-office-tools] summary')
     await shot('home')
-    await click(ask)
+    await click('[data-intro]')
+    await wait('[data-arrival=link]')
+    await shot('guide')
+    await click('[data-arrival=link]')
+    await click('[data-pick]')
+    await wait('.workspace-row')
+    await click('[data-workspace] [data-back]')
+    await wait('#arriving p:has-text("1 linked folder")')
+    await click('[data-arrival=next]')
+    await wait('[data-arrival=maya]')
+    await shot('paths')
+    assert.equal(launches, 0)
+    if (phone) {
+      await click('[data-end-intro]')
+      await page.reload()
+      await wait(ask)
+      assert.equal(await page.isVisible('#arrival-invite'), false)
+      await click('[data-office-tools] summary')
+      await click('[data-act=introduction]')
+      await click('[data-arrival=next]')
+    }
+    await click('[data-arrival=maya]')
     await wait('[data-trust]')
     assert.equal(launches, 0)
     await click('[data-trust]')

@@ -1,4 +1,5 @@
 import { esc, icon, check } from './studio-ui.js'
+import { officeCats, officeCat } from './contracts-cat.js'
 
 export function displayControls(options, { mac, simulation, companion }) {
   const time = (field) => `<input type="time" id="${field}" value="${esc(options[field] ?? '')}">`
@@ -24,6 +25,9 @@ export function displayControls(options, { mac, simulation, companion }) {
     ${check('illustrate', 'Illustrate local events and breaks', options.illustrate)}
     ${check('tags', 'Name tags', options.tags)}
     ${check('loop', 'Loop example scenes', options.loop)}
+    <label class="formrow" for="cat">Office cat
+      <select id="cat">${officeCats.map(({ id, name, coat }) => `<option value="${id}" ${officeCat(options.cat).id === id ? 'selected' : ''}>${name} · ${coat}</option>`).join('')}</select>
+    </label>
     <button class="secondary" data-command="guide">Keyboard shortcuts</button>
     ${sounds}
     <div class="dailyTime">

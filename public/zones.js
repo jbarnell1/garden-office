@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
+import { postcardUV } from './regional-interiors.js'
 
 // All details live in front of the shared desk, clear of the sitter and tools.
 // A rug's last thread is at 11 mm, below the contact shadows at 14 mm.
@@ -41,18 +42,23 @@ export function fittingSeat({ object, faceIndex }) {
   return owners.get(object)?.find(({ end }) => faceIndex < end)?.seat
 }
 
-export function furnishZones(room, plan) {
+export function furnishZones(room, plan, album) {
+  const gallery = plan.zones.includes('studio') && album
   const makeBatch = () => ({ parts: [], faces: 0, ends: [] })
   const solids = makeBatch(),
     metal = makeBatch(),
     textile = makeBatch()
   let ox, oz
-  function put(g, color, x, y, z, bin = solids) {
+  function put(g, color, x, y, z, bin = solids, print) {
     g.translate(ox + x, y, oz + z)
     const rgb = new T.Color(color)
     const c = new Float32Array(g.attributes.position.count * 3)
     for (let i = 0; i < c.length; i += 3) rgb.toArray(c, i)
     g.setAttribute('color', new T.BufferAttribute(c, 3))
+    if (gallery && bin === solids) {
+      if (print === undefined) g.attributes.uv.array.fill(0.5)
+      else postcardUV(g, print)
+    }
     const part = g.index ? g.toNonIndexed() : g
     bin.parts.push(part)
     bin.faces += part.attributes.position.count / 3
@@ -285,18 +291,16 @@ export function furnishZones(room, plan) {
       const x = (i - 1) * 0.476
       box(walnut, x, 0.623, 0.458, 0.426, 0.387, 0.042, 0.01)
       box(ivory, x, 0.623, 0.482, 0.403, 0.363, 0.009)
-      box(paints[i + 2], x, 0.635, 0.49, 0.358, 0.31, 0.009)
-      disc(0xffdf88, x + 0.048 * (i - 1), 0.694, 0.503, 0.069)
-      for (let layer = 0; layer < 2; layer++) {
-        const s = new T.Shape()
-        s.moveTo(-0.179, 0)
-        for (let j = 0; j <= 16; j++) {
-          const t = j / 16
-          s.lineTo(t * 0.358 - 0.179, 0.126 - layer * 0.057 + 0.039 * Math.sin(t * 5 + i * 2 + layer))
-        }
-        s.lineTo(0.179, 0)
-        put(new T.ShapeGeometry(s), [paints[0], jade, ink][(layer + i) % 3], x, 0.48, 0.511 + layer * 0.004)
-      }
+      put(
+        new T.PlaneGeometry(0.368, 0.288),
+        gallery ? 0xffffff : paints[i + 2],
+        x,
+        0.635,
+        0.488,
+        solids,
+        i + 1,
+      )
+      box(gold, x, 0.466, 0.49, 0.103, 0.009, 0.004)
     }
   }
   function lounge() {
@@ -373,6 +377,7 @@ export function furnishZones(room, plan) {
     if (!batch.parts.length) continue
     const material = new T.MeshStandardMaterial({
       vertexColors: true,
+      map: batch === solids && gallery ? gallery : null,
       roughness: batch === metal ? 0.29 : 0.82,
       metalness: batch === metal ? 0.41 : 0.02,
     })

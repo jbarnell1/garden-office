@@ -252,9 +252,13 @@ ipcMain.handle('garden:forget', (event, key) => {
   companion.projectsChanged()
   return true
 })
-ipcMain.handle('garden:visit', (event, key) =>
-  trusted(event) && typeof key === 'string' ? chooseProject(key) : false,
-)
+ipcMain.handle('garden:visit', async (event, key, approach) => {
+  if (!trusted(event) || typeof key !== 'string') return false
+  const changed = await chooseProject(key)
+  if (changed && approach === true && active?.studio && !active.win.isDestroyed())
+    active.win.webContents.send('garden:approach')
+  return changed
+})
 ipcMain.handle('garden:return-chat', async (event, session) => {
   if (!trusted(event) || quitting || choosing || returning) return 'unavailable'
   const source = active

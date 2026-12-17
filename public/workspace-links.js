@@ -57,13 +57,13 @@ export function workspaceLinks(root, links, active, refresh, selected) {
     }
 }
 
-export function workspaceEditor(sheet, catalog, project, back) {
+export function workspaceEditor(sheet, catalog, project, back, backLabel = 'Back to projects') {
   sheet(
     'Workspace folders',
     `<section class="chat-setup" data-workspace>
     <strong>${esc(project)} · Main folder</strong>
     <div data-links>Checking folders…</div>
-    <button type="button" class="secondary" data-back>Back to projects</button></section>`,
+    <button type="button" class="secondary" data-back>${esc(backLabel)}</button></section>`,
   )
   const root = document.querySelector('[data-workspace]')
   const links = root.querySelector('[data-links]')

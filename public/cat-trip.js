@@ -66,12 +66,15 @@ function footpath(frame, time, duration, strides, route) {
     const lift = ramp(cycle - n, 0.31, 0.69)
     const a = reach(n, limb),
       b = reach(n + 1, limb)
-    const paw = between(a, b, lift * lift * (3 - 2 * lift))
+    // Recover from toe-off with a lifted wrist, then reach and lower onto
+    // the next stationary pad. Hind feet follow a slightly flatter arc.
+    const swing = lift * lift * (3 - 2 * lift)
+    const paw = between(a, b, swing)
     const height = Math.min(1, Math.hypot(a.x - b.x, a.z - b.z) / 0.19)
-    const clearance = height * sin(PI * lift) ** 2
+    const clearance = height * sin(PI * lift) ** 2 * (1.34 - 0.68 * lift)
     // Fold the wrist first, then extend the toes before touchdown.
-    paw.flex = clearance * (1 - smooth(lift, 0.3, 0.76))
-    paw.y += (limb.front ? 0.043 : 0.036) * clearance
+    paw.flex = clearance * (1 - smooth(lift, 0.22, 0.72))
+    paw.y += (limb.front ? 0.044 : 0.031) * clearance
     return paw
   })
   Object.assign(frame, route(q))
@@ -85,7 +88,8 @@ function footpath(frame, time, duration, strides, route) {
   frame.bend = strength * sin(after.yaw - before.yaw)
   frame.roll = -cos(step) * strength
   frame.sway = -sin(step) * strength
-  frame.bob = cos(2 * step) * strength
+  // Each shoulder arcs up over its loaded foreleg as the hip drops.
+  frame.bob = cos(2 * step - 0.34) * strength
 }
 // Three joined cubics describe the U turn in the clear strip of rug in
 // front of the sofa. The tangent determines the heading through the turn.

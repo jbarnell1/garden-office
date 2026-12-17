@@ -118,12 +118,21 @@ palettes.push(
 
 // Each moving part shares one indexed, vertex-colored mesh, including its trim.
 class Tailor {
+  constructor(fabric) {
+    this.small = fabric?.miniature
+  }
   xyz = []
   colors = []
   yarn = []
   indices = []
 
-  surface(n, m, color, sample, closed = true) {
+  surface(n, m, color, sample, closed = true, keepRows = false) {
+    // Preserve every tailoring seam and joint loop in the distant cast,
+    // while sampling smooth surfaces at the scale of a gallery window.
+    if (this.small) {
+      n = max(4, Math.ceil(n * 0.38))
+      if (!keepRows) m = Math.ceil(m * 0.42)
+    }
     const offset = this.xyz.length / 3
     const cols = closed ? n : n + 1
     // Record only the garment panels. Preserve the original woven shading
@@ -147,12 +156,19 @@ class Tailor {
 
   // Loft a pattern through sections [height, half-width, half-depth, front offset].
   pattern(rows, color, adjust, n = 36) {
-    this.surface(n, rows.length - 1, color, (u, t) => {
-      const [y, w, d = w, z = 0] = rows[Math.round(t * (rows.length - 1))]
-      const a = u * TAU
-      const p = [sin(a) * w, y, cos(a) * d + z]
-      return adjust ? adjust(...p, a, t) : p
-    })
+    this.surface(
+      n,
+      rows.length - 1,
+      color,
+      (u, t) => {
+        const [y, w, d = w, z = 0] = rows[Math.round(t * (rows.length - 1))]
+        const a = u * TAU
+        const p = [sin(a) * w, y, cos(a) * d + z]
+        return adjust ? adjust(...p, a, t) : p
+      },
+      true,
+      true,
+    )
   }
 
   round(x, y, z, w, h, d, color, n = 12, tilt = 0) {
@@ -166,19 +182,27 @@ class Tailor {
   }
 
   cord(points, radius, color, sides = 6, steps = points.length * 2) {
+    if (this.small) steps = max(3, Math.ceil(steps * 0.44))
     const curve = new THREE.CatmullRomCurve3(points.map((p) => v(...p)))
     const path = curve.getSpacedPoints(steps)
     const { normals, binormals } = curve.computeFrenetFrames(steps, false)
-    this.surface(sides, steps, color, (u, t) => {
-      const i = Math.round(t * steps),
-        a = u * TAU
-      const r = typeof radius === 'function' ? radius(t) : radius
-      return path[i]
-        .clone()
-        .addScaledVector(normals[i], cos(a) * r)
-        .addScaledVector(binormals[i], sin(a) * r)
-        .toArray()
-    })
+    this.surface(
+      sides,
+      steps,
+      color,
+      (u, t) => {
+        const i = Math.round(t * steps),
+          a = u * TAU
+        const r = typeof radius === 'function' ? radius(t) : radius
+        return path[i]
+          .clone()
+          .addScaledVector(normals[i], cos(a) * r)
+          .addScaledVector(binormals[i], sin(a) * r)
+          .toArray()
+      },
+      true,
+      true,
+    )
   }
 
   geometry() {
@@ -247,11 +271,20 @@ function faceZ(x, y) {
   )
 }
 
+// At window scale a face spans only a handful of pixels. Fuse its features
+// with the hair and keep one CPU pattern per cast member. Each rig disposes
+// its own clone and still turns, nods and leans independently.
+const windowHeads = new Map()
+const fixedFeatures = { gaze() {}, speak() {} }
 function makeFace(head, p, theo) {
+  if (p.miniature && windowHeads.has(p.name)) {
+    add(head, new THREE.Mesh(windowHeads.get(p.name).clone(), cloth), 'Face')
+    return fixedFeatures
+  }
   const ranges = []
-  const f = new Tailor(),
-    eyes = new Tailor(),
-    mouth = new Tailor()
+  const f = new Tailor(p),
+    eyes = p.miniature ? f : new Tailor(p),
+    mouth = p.miniature ? f : new Tailor(p)
   f.surface(72, 46, p.skin, (u, t) => {
     const a = TAU * u,
       y = blend(-0.158, 0.168, t)
@@ -411,15 +444,21 @@ function makeFace(head, p, theo) {
     },
     false,
   )
+  const hair = p.miniature ? f : new Tailor(p)
+  makeHair(hair, p, theo)
+  if (p.miniature) {
+    windowHeads.set(p.name, f.attach(head, 'Face').geometry.clone())
+    return fixedFeatures
+  }
   f.attach(head, 'Face')
+  hair.attach(head, 'Hair')
   return {
     gaze: expression(eyes.attach(head, 'Lids'), ranges, faceZ),
     speak: speech(mouth.attach(head, 'Smile'), upper, inside),
   }
 }
 
-function makeHair(head, p, theo) {
-  const hair = new Tailor()
+function makeHair(hair, p, theo) {
   const line = (a) => 0.108 * cos(a) - 0.021 + 0.011 * sin(2 * a)
   hair.surface(54, 15, p.hair, (u, t) => {
     const a = u * TAU,
@@ -592,11 +631,10 @@ function makeHair(head, p, theo) {
       )
     }
   }
-  hair.attach(head, 'Hair')
 }
 
 function makeBody(parent, p, theo) {
-  const b = new Tailor()
+  const b = new Tailor(p)
   const rib = (x, y, z, a) => [x, y, z, 0.92 + 0.08 * cos(36 * a)]
   const rectangular = (x) => Math.sign(x) * abs(x) ** 0.77
   b.pattern(
@@ -775,7 +813,7 @@ function makeBody(parent, p, theo) {
     }
     pos.needsUpdate = true
   }
-  const pants = new Tailor()
+  const pants = new Tailor(p)
   pants.pattern(
     [
       [-0.091, 0.037, 0.027, -0.019],
@@ -798,7 +836,7 @@ function makeBody(parent, p, theo) {
 // Each limb is a single skinned garment. The extra bone bisects the bend
 // at the knee or elbow and preserves the fabric volume on the outside.
 function makeLimb(root, p, arm, theo) {
-  const part = new Tailor()
+  const part = new Tailor(p)
   const a = arm ? 0.297 : 0.42,
     b = arm ? 0.267 : 0.413
   if (arm) {
@@ -975,7 +1013,7 @@ function makeLimb(root, p, arm, theo) {
 }
 
 function makeShoe(root, p, side) {
-  const f = new Tailor()
+  const f = new Tailor(p)
   const foot = (x, y, z) => [x + side * 0.007 * sin(19 * z), y - 0.086, z]
   f.pattern(
     [
@@ -1027,7 +1065,7 @@ function makeShoe(root, p, side) {
 }
 
 function makeHand(root, p, side) {
-  const h = new Tailor()
+  const h = new Tailor(p)
   h.round(0, 0, 0.044, 0.043, 0.024, 0.061, p.skin, 16, 0.11 * side)
   const thumb = h.xyz.length / 3
   h.cord(
@@ -1251,11 +1289,11 @@ function makeBook(root, index) {
   return b.attach(root, 'Field guide')
 }
 
-export function createPerson(look = 0) {
+export function createPerson(look = 0, { miniature = false } = {}) {
   const index = faceOf(look)
   const theo = index % 2 === 1
   const original = palettes[index]
-  const p = { ...original }
+  const p = { ...original, miniature }
   for (const key of ['knit', 'seam', 'rib']) p[key] = { base: original[key], yarn: key }
   const root = new THREE.Group()
   root.name = p.name
@@ -1265,9 +1303,8 @@ export function createPerson(look = 0) {
   head.position.set(0, 0.683, 0.015)
   head.scale.setScalar(0.94)
   const { gaze, speak } = makeFace(head, p, theo)
-  makeHair(head, p, theo)
-  const cup = makeCup(root, p)
-  const book = makeBook(root, index)
+  const cup = miniature ? new THREE.Group() : makeCup(root, p)
+  const book = miniature ? new THREE.Group() : makeBook(root, index)
   const grip = new THREE.Quaternion()
   const sides = both.map((side) => ({
     side,
@@ -1327,6 +1364,7 @@ export function createPerson(look = 0) {
     ponder = 0,
     listen = 0,
     type = 0,
+    mouse = 0,
     wave = 0,
     offer = 0,
     handoff,
@@ -1357,6 +1395,7 @@ export function createPerson(look = 0) {
     const rest = clamp(stretch) * (1 - walk) * (1 - wave) * (1 - coffee)
     const thinking = clamp(ponder) * sit
     const keys = clamp(type + thinking)
+    const pointing = mouse * type * sit * (1 - (visitor?.eyes ?? 0))
     const read = clamp(reading) * (1 - coffee)
     const sip = brew?.sip ?? coffee * ease((sin(t * 1.69 - 0.65) + 0.45) * 0.85)
     pelvis.position.set(
@@ -1379,7 +1418,8 @@ export function createPerson(look = 0) {
         0.122 * walk * cos(phase - 0.12) +
         0.19 * look +
         0.046 * sin(3 * t) * talk +
-        0.51 * (brew?.lift ?? 0),
+        0.51 * (brew?.lift ?? 0) -
+        0.106 * pointing,
       -0.079 * across - 0.046 * thinking + 0.014 * sin(1.7 * t) + 0.063 * rest * sin(t * 1.53),
     )
     drape(sit, crouch, walk)
@@ -1407,7 +1447,9 @@ export function createPerson(look = 0) {
         0.106 * walk * cos(phase - 0.22) +
         0.044 * sin(1.23 * t) +
         read * 0.048 * sin(t * 2.24) +
-        0.15 * (brew?.lift ?? 0),
+        0.15 * (brew?.lift ?? 0) +
+        0.073 * pointing -
+        0.48 * glance * type,
       0.028 * sin(1.8 * t) - 0.103 * thinking + 0.073 * listen + 0.071 * wave,
       'YXZ',
     )
@@ -1498,8 +1540,10 @@ export function createPerson(look = 0) {
       pitch -= 0.36 * crouch
       yaw += 0.15 * s * crouch
       const tap = sin(t * (9.4 + 0.54 * s) + s * 1.4 + 0.73 * sin(t * 3.2 + s))
-      hand.morphTargetInfluences[0] = keysActive * max(0, tap)
-      hand.morphTargetInfluences[1] = keysActive * max(0, -tap)
+      const cursor = s < 0 ? pointing : 0
+      const tapping = keysActive * (1 - pointing)
+      hand.morphTargetInfluences[0] = tapping * max(0, tap) + cursor * 0.34 * max(0, sin(t * 4.8)) ** 8
+      hand.morphTargetInfluences[1] = tapping * max(0, -tap)
       reach(
         keys,
         0.111 * s + 0.012 * sin(3 * t + 0.54 * s),
@@ -1512,6 +1556,13 @@ export function createPerson(look = 0) {
       const release = sin(keys * Math.PI)
       wrist.y += 0.079 * release
       wrist.z -= 0.056 * release
+      if (cursor) {
+        // The mouse is off the left edge of the keyboard. Clear the
+        // keycaps in an arc, land the palm, then curl the index finger.
+        reach(cursor, -0.284, 0.817, 0.397, 0.1, -0.14, 0.06)
+        wrist.y += 0.047 * sin(Math.PI * cursor)
+        wrist.z -= 0.024 * sin(Math.PI * cursor)
+      }
       const prop = s > 0 ? thinking : 0
       if (prop) {
         // Follow the chin through the lean and breath, bringing the hand
@@ -1547,16 +1598,22 @@ export function createPerson(look = 0) {
       if (handoff?.side === s)
         reach(handoff.weight, handoff.x, handoff.y, handoff.z, -0.05, handoff.yaw, -s * Math.PI)
       const hello = s < 0 ? wave : 0
-      reach(
-        hello,
-        -0.356 + 0.06 * sin(t * 6),
-        shoulder.y + 0.268 + 0.014 * sin(t * 4),
-        shoulder.z + 0.125,
-        -1.43,
-        0.08 * sin(t * 6),
-        -0.36 * sin(t * 6 - 0.55),
-      )
-      wrist.x -= 0.12 * sin(Math.PI * hello)
+      if (hello) {
+        // Two quick waves, then relax the elbow with the hand still up.
+        // The wrist trails the forearm by a fraction of a beat.
+        const lift = still ? 0.76 : ease((cos(t * 0.89) + 0.12) / 0.78)
+        const swing = t * 6 + 0.34 * sin(t * 1.78)
+        reach(
+          hello,
+          -0.356 + 0.058 * lift * sin(swing),
+          shoulder.y + 0.159 + lift * (0.109 + 0.014 * sin(t * 4)),
+          shoulder.z + 0.159 - 0.034 * lift,
+          -1.43,
+          0.08 * lift * sin(swing),
+          -0.36 * lift * sin(swing - 0.55),
+        )
+        wrist.x -= 0.12 * sin(Math.PI * hello)
+      }
       // Lift outwards in an arc before reaching overhead to clear the face.
       const extend = rest + s * 0.43 * rest * (1 - rest)
       reach(
@@ -1606,7 +1663,7 @@ export function createPerson(look = 0) {
       // the desk. Let the elbow fold inward again as hands return to lap.
       pole.set(
         s * (0.52 + 0.52 * drink + 0.63 * keys - 0.59 * prop),
-        -0.84 + (0.812 + 0.46 * abs(look)) * keys - 1.2 * prop,
+        -0.84 + (0.812 + 0.46 * abs(look)) * keys - 1.2 * prop + 0.095 * pointing,
         -0.94 + 0.14 * keys + 0.27 * prop,
       )
       arm(shoulder, wrist, pole, sit)

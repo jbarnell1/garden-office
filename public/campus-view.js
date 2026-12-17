@@ -6,6 +6,7 @@ import {
   intakeReason,
   officeReading,
 } from './campus.js'
+import { arrive, bindCampusZoom } from './zoom-navigation.js'
 import { visitMast } from './visit-controls.js'
 import { esc, icon } from './studio-ui.js'
 
@@ -55,6 +56,8 @@ export function campusView({
   motion,
   refresh,
   headquarters,
+  building,
+  currentDesign,
 }) {
   const modal = document.getElementById('sheet')
   let view,
@@ -121,6 +124,11 @@ export function campusView({
       if (!rows?.length) {
         if (shortcut === 'visit') sheet('Project campus', '<p>Open a project folder to place it on campus.</p>')
         return
+      }
+      if (hosted && shortcut === 'zoom' && !rows.some((row) => row.active)) {
+        const design = currentDesign()
+        const home = rows.find((row) => row.region === design.region) ?? rows[0]
+        Object.assign(home, design, { active: true, description: 'Return to your building.' })
       }
       const title = claude ? 'Claude campus' : 'Project campus'
       // The shared island has no project key and never participates in a survey.
@@ -209,7 +217,7 @@ export function campusView({
           pins[i].classList.toggle('waiting', !!(label && info?.waiting))
         }
       }
-      async function visit(i) {
+      async function visit(i, approach = false) {
         if (busy || !current()) return
         if (sites[i].headquarters) {
           stop()
@@ -219,9 +227,20 @@ export function campusView({
         const row = rows[i]
         if (row.active) {
           modal.close()
+          if (approach) {
+            stop()
+            building()
+          }
           return
         }
         if (hosted) {
+          if (approach) {
+            // Only authored demo routes reach here. Consume the arrival hint
+            // once on load so a later refresh follows the ordinary deep link.
+            history.replaceState({ building: row.key }, '', row.key)
+            location.reload()
+            return
+          }
           location.hash = row.key
           return
         }
@@ -232,7 +251,7 @@ export function campusView({
           if (claude) {
             if (!(await desktop.visitClaude(row.key)))
               status.textContent = 'Folder not opened. Check again if the session changed.'
-          } else await desktop.visitProject(row.key)
+          } else await desktop.visitProject(row.key, approach)
         } catch {
           status.textContent = 'Open this folder again from Project offices.'
         } finally {
@@ -249,6 +268,8 @@ export function campusView({
           pins[(i + delta + pins.length) % pins.length].focus()
         }
       }
+      if (!claude) bindCampusZoom(plot, (index) => visit(index, true))
+      if (shortcut === 'zoom') arrive(root, false, motion())
       go.onclick = () => visit(chosen)
       if (claude) {
         const pager = root.querySelector('[data-next-offices]')
@@ -376,5 +397,5 @@ export function campusView({
     return true
   }
   // Navigation only. The explicit check shortcut separately requests a survey.
-  return { open, remember, draw, visit: () => open('visit') }
+  return { open, remember, draw, zoom: () => open('zoom'), visit: () => open('visit') }
 }

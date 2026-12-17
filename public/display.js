@@ -1,5 +1,6 @@
 import { regionKey, skies } from './climate.js'
 import { cleanDecor, validDecor } from './decor.js'
+import { officeCat } from './contracts-cat.js'
 
 // Shared by the local server and viewer. These are presentation choices only.
 // Never store a camera target, active session, host data or example cast here.
@@ -7,6 +8,7 @@ export function displayPrefs(value) {
   const out = {}
   if (!value || typeof value !== 'object' || Array.isArray(value)) return out
   if (validDecor(value.decor)) out.decor = cleanDecor(value.decor)
+  if (officeCat(value.cat).id === value.cat) out.cat = value.cat
   for (const field of [
     'tags',
     'requests',
@@ -18,6 +20,7 @@ export function displayPrefs(value) {
     'keys',
     'weekdays',
     'deferStandup',
+    'visitedOffice',
   ]) {
     if (typeof value[field] === 'boolean') out[field] = value[field]
   }

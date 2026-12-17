@@ -49,3 +49,87 @@
     0 0 0 2px #fffaf1,
     0 0 0 4px #d5994d;
 }
+
+#arrival-invite,
+#arriving .guide-host {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 18px;
+  background: linear-gradient(115deg, #e7f0df, #fff1dc);
+  padding: 12px;
+  margin: 8px 0;
+  font-size: 14px;
+  color: #304b3d;
+}
+#arrival-invite img,
+#arriving img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+#arrival-invite button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  font-size: 13px;
+  color: var(--green);
+  padding: 4px 0;
+  font-weight: 600;
+}
+#arrival-invite {
+  padding: 6px 10px;
+  gap: 3px;
+}
+#arrival-invite [data-intro]:hover span {
+  text-decoration: underline;
+}
+#arrival-invite img {
+  width: 32px;
+  height: 32px;
+}
+#arrival-invite button[data-skip] {
+  min-width: 30px;
+  min-height: 30px;
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  border-radius: 50%;
+}
+#arrival-invite button[data-skip]:hover {
+  background: #fff9;
+}
+#arriving .guide-host b {
+  font-size: 17px;
+}
+#arriving [data-lesson-body] {
+  display: grid;
+  gap: 8px;
+  outline: none;
+}
+#arriving h3 {
+  font-size: 21px;
+  margin: 14px 0 0;
+}
+#arriving p {
+  margin: 0 0 9px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#arriving [data-arrival] {
+  margin: 0;
+  min-height: 43px;
+}
+#arriving small {
+  display: block;
+  line-height: 1.5;
+  font-size: 13px;
+}
+#arriving [data-end-intro] {
+  display: block;
+  margin: 10px auto 0;
+  color: var(--green);
+  font-size: 13px;
+  padding: 9px;
+}

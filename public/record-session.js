@@ -1,3 +1,4 @@
+import { reverseTitle } from './b-sides.js'
 import { records } from './score.js'
 
 // The hosted demo can point at a sleeve. The link never supplies a
@@ -14,12 +15,14 @@ export function recordLink(hash) {
 export function recordSession(sounds) {
   let selected = 'auto'
   let ownsMix = false
+  let reverse = false
   const spinning = () => sounds.enabled && sounds.station !== 'off'
 
-  function choose(id, air) {
+  function choose(id, air, sideB = false) {
     if (id !== 'auto' && !Object.hasOwn(records, id)) return
     selected = id
-    if (spinning()) sounds.select(id, air)
+    reverse = sideB
+    if (spinning()) sounds.select(id, air, reverse)
   }
   function flip(air) {
     if (spinning()) {
@@ -29,7 +32,7 @@ export function recordSession(sounds) {
     }
     ownsMix = !sounds.enabled
     if (ownsMix) sounds.toggle(air)
-    if (sounds.enabled) sounds.select(selected, air)
+    if (sounds.enabled) sounds.select(selected, air, reverse)
     if (ownsMix && sounds.enabled && !spinning()) sounds.toggle(air)
   }
   function landscape(air) {
@@ -41,6 +44,17 @@ export function recordSession(sounds) {
       return selected === 'auto'
     },
     record: (air) => (selected === 'auto' ? air.region : selected),
+    get sideB() {
+      return reverse
+    },
+    title(air) {
+      const id = selected === 'auto' ? air.region : selected
+      return reverse ? reverseTitle(id) : records[id].title
+    },
+    sleeve(id, air) {
+      const current = selected === 'auto' ? air.region : selected
+      choose(id, air, id === current && !reverse)
+    },
     spinning,
     choose,
     flip,

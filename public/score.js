@@ -1,3 +1,4 @@
+import { reverseBar } from './b-sides.js'
 // Original instrumental arrangements. Each voicing is a bass note and
 // four upper voices in MIDI pitch. The common pulse lasts through changes
 // of harmony. The upper voices trade places over a longer, quieter phrase.
@@ -75,12 +76,13 @@ const paths = [
 ]
 export const songBars = paths.length * 4 * 16
 
-export function scoreBar(region, bar) {
+export function scoreBar(region, bar, reverse = false) {
   const { beats, bpm } = records[region]
   const beat = 60 / bpm
   const verse = Math.floor(bar / 16)
   const i = paths[verse % paths.length][bar % 16]
   const phase = verse % 4
+  if (reverse) return reverseBar(region, i, bar, phase)
   const notes = []
   const [root, ...upper] = { cascadia: cedar, socal: courtyard, atlantic: floats }[region][i]
   const add = (voice, start, pitch, hold, level) =>

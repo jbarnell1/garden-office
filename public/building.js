@@ -1,11 +1,74 @@
 import { finish, facadeKit, brackets, arcade } from './architecture.js'
 import { roofline } from './roof.js'
+import { windowActors, windowDesk } from './window-actors.js'
+import { bayCentre, bayRadius, verandaOutline } from './veranda-plan.js'
 import { fitLens, aimLens } from './lens.js'
 import * as T from './three.js'
 
 const step = 3.48
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const clamp = T.MathUtils.clamp
+
+function veranda(model, kit, region, width, y, z) {
+  const { post, trim, rail, floor } = finish(region)
+  const x = bayCentre(width)
+  const edge = verandaOutline(region)
+  const shape = new T.Shape(edge.map(([u, v]) => new T.Vector2(u, -v)))
+  const slab = new T.Mesh(
+    new T.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: false }).rotateX(-Math.PI / 2),
+    new T.MeshLambertMaterial({ color: floor[2] }),
+  )
+  slab.name = 'Meeting terrace'
+  slab.position.set(x, y - 0.03, z)
+  slab.castShadow = slab.receiveShadow = true
+  model.add(slab)
+  for (const [i, [a, b]] of edge.entries()) {
+    if (i) {
+      const [c, d] = edge[i - 1]
+      const length = Math.hypot(a - c, b - d)
+      const beam = (color, rise, h, span) =>
+        kit.box(
+          color,
+          x + (a + c) / 2,
+          y + rise,
+          z + (b + d) / 2,
+          length + 0.03,
+          h,
+          span,
+          0,
+          Math.atan2(d - b, a - c),
+        )
+      beam(trim, 0.03, 0.13, 0.063)
+      beam(post, 0.18, 0.09, 0.105)
+      beam(rail, 0.785, 0.037, 0.057)
+      beam(post, 0.835, 0.066, 0.089)
+      if (region === 'socal') {
+        beam(rail, 0.42, 0.02, 0.04)
+        beam(rail, 0.6, 0.02, 0.04)
+      } else {
+        const count = Math.ceil(length / (region === 'atlantic' ? 0.21 : 0.86))
+        for (let j = 1; j < count; j++)
+          kit.box(
+            region === 'atlantic' ? post : rail,
+            x + c + ((a - c) * j) / count,
+            y + 0.51,
+            z + d + ((b - d) * j) / count,
+            0.034,
+            0.59,
+            0.034,
+          )
+      }
+    }
+    if (region === 'socal' && i % 3) continue
+    kit.box(rail, x + a, y + 0.5, z + b, 0.068, 0.69, 0.068)
+    kit.box(0xe0ac68, x + a, y + 0.884, z + b, 0.094, 0.038, 0.095)
+    if (!i || i === edge.length - 1) {
+      kit.lamp(x + a, y + 1.014, z + b, 0.148, 0.198, 0.148)
+      for (const h of [0.916, 1.123]) kit.box(trim, x + a, y + h, z + b, 0.202, 0.055, 0.202)
+    }
+  }
+  kit.trough(x, y + 0.176, z + 1.324, 1.31)
+}
 
 // The front elevation is a directory. Each bay maps to a numbered desk,
 // even when a workstation faces a different way in the room.
@@ -29,9 +92,10 @@ export function elevation(floors) {
   return { width, depth, height: step * floors.length, bays }
 }
 
-export function createBuilding(renderer, portraits, dispose) {
+export function createBuilding(renderer, dispose) {
   const camera = new T.PerspectiveCamera(45, 1, 0.1, 1200)
   const scene = new T.Scene()
+  const occupants = windowActors(scene)
   const sky = new T.HemisphereLight(0xfff9f5, 0xe4bcad, 1.8)
   const sun = new T.DirectionalLight(0xffebbf, 2.3)
   scene.add(sky, sun, sun.target)
@@ -145,7 +209,7 @@ export function createBuilding(renderer, portraits, dispose) {
     const { box, part, trough, leaf, lamp } = kit
     lighting = kit.lighting
     panelling(region)
-    function sideWall(side, y) {
+    function sideWall(side, y, terrace) {
       const at = (tint, inset, height, along, thickness, high, wide, glow = false) =>
         part(glow ? 'lamp' : 'box', tint, side * (x + inset), y + height, along, thickness, high, wide)
       // A few transoms catch warm light from the hall after closing.
@@ -193,7 +257,7 @@ export function createBuilding(renderer, portraits, dispose) {
         }
       }
       at(wood, -0.17, 1.76, z - 0.9, 0.34, 3.25, 1.99)
-      trough(side * (x - 0.86), y + 0.17, z + 0.15, 1.24)
+      if (side < 0 || !terrace) trough(side * (x - 0.86), y + 0.17, z + 0.15, 1.24)
     }
 
     // Foundation, shaded soffits and wrap-around balconies.
@@ -214,8 +278,10 @@ export function createBuilding(renderer, portraits, dispose) {
         d + extra + 0.06,
       )
       if (roof) break
+      const terrace = floors[row].plan.veranda
+      if (terrace) veranda(model, kit, region, w, y, z)
       box(0x7f6a5b, 0, y + 1.7, -0.96, w - 0.16, 3.34, d - 2)
-      for (const side of [-1, 1]) sideWall(side, y)
+      for (const side of [-1, 1]) sideWall(side, y, terrace)
     }
     windows = bays.map(({ x: a, y, span, level, index, seat }) => {
       const person = floors[level].people[index]
@@ -250,12 +316,13 @@ export function createBuilding(renderer, portraits, dispose) {
       const rail = (lo, hi) => {
         if (hi > lo) box(iron, (lo + hi) / 2, y + 0.72, z + 0.27, hi - lo, 0.048, 0.055)
       }
+      const end = floors[level].plan.veranda ? Math.min(edge + span, bayCentre(w) - bayRadius) : edge + span
       if (level === 0) {
-        rail(edge, Math.min(edge + span, gate - 0.74))
-        rail(Math.max(edge, gate + 0.74), edge + span)
-      } else rail(edge, edge + span)
+        rail(edge, Math.min(end, gate - 0.74))
+        rail(Math.max(edge, gate + 0.74), end)
+      } else rail(edge, end)
       for (const dir of [-1, 1]) {
-        if (level || Math.abs(a + dir * span * 0.42 - gate) > 0.74)
+        if (a + dir * span * 0.42 <= end && (level || Math.abs(a + dir * span * 0.42 - gate) > 0.74))
           box(coastal ? wood : iron, a + dir * span * 0.42, y + 0.46, z + 0.27, 0.027, 0.57, 0.04)
         box(cedar ? 0xd8a26b : wood, a + dir * (span / 2 - 0.15), y + 1.74, z - 0.18, 0.075, 3.29, 0.223)
       }
@@ -295,28 +362,13 @@ export function createBuilding(renderer, portraits, dispose) {
           0.32 + 0.12 * Math.sin(j),
           0.185,
         )
-      if (person) {
-        const actor = new T.Mesh(
-          plane.clone(),
-          new T.MeshBasicMaterial({
-            map: portraits[floors[level].plan.looks?.[index] ?? (seat - 1) % 6],
-            transparent: true,
-            alphaTest: 0.06,
-            toneMapped: false,
-          }),
-        )
-        const size = Math.min(span - 0.12, 2.62)
-        actor.scale.set(size, size * 0.8, 1)
-        actor.position.set(a, y + 0.29 + size * 0.4, z - 0.48)
-        part('leaf', 0x694339, a, y + 0.319, z - 0.65, size * 0.48, 0.016, 0.55)
-        model.add(actor)
-      }
+      const station = person && windowDesk(kit, { x: a, y, z, span, seat })
       const hit = new T.Mesh(plane, hitMaterial)
       hit.scale.set(span, 3.26, 1)
       hit.position.set(a, y + 1.75, z + 0.15)
       hit.userData = { level, index }
       hit.updateMatrixWorld()
-      return { back, hit, anchor: V(a, y + 2.65, z + 0.12), level, index, span }
+      return { back, hit, anchor: V(a, y + 2.65, z + 0.12), level, index, span, seat, station }
     })
     for (const side of [-1, 1]) {
       const X = -1.59 + side * 0.75
@@ -328,6 +380,7 @@ export function createBuilding(renderer, portraits, dispose) {
     box(sand, -1.59, 0.152, z + 0.53, 1.55, 0.027, 0.38)
     roofline(region, layout, season, kit)
     kit.finish(model)
+    occupants.sync(windows, floors)
   }
 
   function render({
@@ -350,7 +403,13 @@ export function createBuilding(renderer, portraits, dispose) {
     const signature = JSON.stringify([
       region,
       season,
-      ...floors.map(({ plan, people }) => [plan.width, plan.depth, plan.looks, people.map(Boolean)]),
+      ...floors.map(({ plan, people }) => [
+        plan.width,
+        plan.depth,
+        plan.veranda,
+        plan.looks,
+        people.map(Boolean),
+      ]),
     ])
     if (key !== signature) {
       const previous = layout
@@ -373,6 +432,7 @@ export function createBuilding(renderer, portraits, dispose) {
     halfSpan = T.MathUtils.lerp(fullHalf / zoom, 2.075, f)
     if (focus) target.lerp(focus.hit.position, f)
     aimLens(camera, lens, target, fullHalf / halfSpan)
+    occupants.draw(floors, camera, time, quiet, disconnected, highlight?.id)
     sky.intensity = 1.85 - dusk * 0.89
     sun.intensity = (2.6 - dusk * 1.96) * (air?.direct ?? 1) * (1 - 0.82 * (air?.shade ?? 0))
     sky.color.set(0xfff9f5).lerp(new T.Color(0xb1c9f4), 0.57 * (air?.shade ?? 0))
@@ -467,8 +527,22 @@ export function createBuilding(renderer, portraits, dispose) {
       offsetX = clamp(offsetX - dx * scale, -layout.width / 2, layout.width / 2)
       offsetY = clamp(offsetY + dy * scale, -layout.height / 2, layout.height / 2)
     },
-    zoomBy(factor) {
-      zoom = clamp(zoom * factor, 0.75, Math.max(3, layout?.height / 9 || 1))
+    get zoomLevel() {
+      return zoom
+    },
+    zoomBy(factor, point) {
+      const next = clamp(zoom * factor, 0.75, Math.max(3, layout?.height / 9 || 1))
+      if (point && layout && next !== zoom) {
+        const { clientWidth: w, clientHeight: h } = renderer.domElement
+        const scale = halfSpan * (1 - zoom / next)
+        const dx = ((2 * point.x - w) / h) * scale / Math.max(0.45, Math.cos(az))
+        const dy = ((1 - 2 * point.y / h) * scale + dx * Math.sin(az) * Math.sin(el)) /
+          Math.max(0.55, Math.cos(el))
+        offsetX = clamp(offsetX + dx, -layout.width / 2, layout.width / 2)
+        offsetY = clamp(offsetY + dy, -layout.height / 2, layout.height / 2)
+        halfSpan *= zoom / next
+      }
+      zoom = next
     },
   }
 }

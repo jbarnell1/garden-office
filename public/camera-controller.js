@@ -1,4 +1,6 @@
+import { wheelScale, zoomBoundary } from './zoom-navigation.js'
 import { dist } from './blocking.js'
+import { officeCat } from './contracts-cat.js'
 
 const angles = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }
 
@@ -7,16 +9,29 @@ const angles = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 12], Arr
  * can switch to the building midway through a pinch. Furniture editing uses
  * the room camera even if the viewer entered the editor from the building.
  * @typedef {{ orbit: (dx:number, dy:number) => void, pan: (dx:number, dy:number) => void,
- *             zoomBy: (factor:number) => void, pick: (x:number,y:number) => unknown }} Camera
+ *             zoomLevel: number, zoomBy: (factor:number, point?: {x:number,y:number}) => void, pick: (x:number,y:number) => unknown }} Camera
  * @param {{
  *   canvas: HTMLCanvasElement,
  *   engine: Camera & { building: Camera, reset: () => void, followActor: (index: number) => void },
- *   options: { motion: boolean, keys: boolean },
+ *   options: { motion: boolean, keys: boolean, cat?: string },
  *   editing: () => boolean, overview: () => boolean,
- *   showBuilding: () => void, invalidate: () => void
+ *   showBuilding: () => void, showCampus: (hq:boolean) => void, enterFloor: (level?:number) => void,
+ *   inHQ: () => boolean, canTravel: () => boolean, invalidate: () => void
  * }} ports
  */
-export function cameraController({ canvas, engine, options, editing, overview, showBuilding, invalidate }) {
+export function cameraController({
+  canvas,
+  engine,
+  options,
+  editing,
+  overview,
+  showBuilding,
+  showCampus,
+  enterFloor,
+  inHQ,
+  canTravel,
+  invalidate,
+}) {
   const $ = (selector) => document.querySelector(selector)
   const target = () => (overview() && !editing() ? engine.building : engine)
   let person = -1,
@@ -30,7 +45,7 @@ export function cameraController({ canvas, engine, options, editing, overview, s
       'aria-label',
       enabled
         ? 'Window seat. ' +
-            (invite ? 'Press Enter to invite Marmalade. ' : '') +
+            (invite ? 'Press Enter to invite ' + officeCat(options.cat).name + '. ' : '') +
             'Escape returns to the room.'
         : roomDescription,
     )
@@ -51,9 +66,34 @@ export function cameraController({ canvas, engine, options, editing, overview, s
       .forEach((b) => b.classList.toggle('on', +b.dataset.person === who))
     invalidate()
   }
-  function zoom(factor) {
-    if (!editing() && !overview() && factor < 1 && $('#percent').textContent === '75%') showBuilding()
-    else target().zoomBy(factor)
+  const gate = zoomBoundary()
+  function zoom(factor, point) {
+    if (factor === 1 || !Number.isFinite(factor) || factor <= 0) return
+    const camera = target()
+    const tower = camera === engine.building
+    const hq = inHQ()
+    if (point && gate.settling(factor)) return
+    const out = factor < 1
+    if ((!editing() || hq) && canTravel()) {
+      if (out && camera.zoomLevel <= (hq ? 0.55 : 0.75)) {
+        if (point && !gate.intent('out', factor, 0.085)) return
+        gate.crossed(factor)
+        if (tower || hq) showCampus(hq)
+        else showBuilding()
+        return
+      }
+      if (tower && !out && camera.zoomLevel >= 1.45) {
+        const hit = point ? camera.pick(point.x, point.y) : null
+        if (!point || hit) {
+          if (point && !gate.intent(hit.level, factor, 0.09)) return
+          gate.crossed(factor)
+          enterFloor(hit?.level)
+          return
+        }
+      }
+    }
+    gate.reset()
+    camera.zoomBy(factor, point)
   }
 
   function toggleWindow() {
@@ -79,6 +119,9 @@ export function cameraController({ canvas, engine, options, editing, overview, s
     follow,
     direct,
     zoom,
+    arriving() {
+      gate.crossed(2)
+    },
     pick,
     toggleWindow,
     refreshHints() {
@@ -108,7 +151,7 @@ export function cameraController({ canvas, engine, options, editing, overview, s
  * @param {HTMLCanvasElement} canvas
  * @param {{
  *   target: () => Pick<Camera, 'orbit' | 'pan'>,
- *   manual: () => void, zoom: (factor:number) => void, invalidate: () => void,
+ *   manual: () => void, zoom: (factor:number, point?:{x:number,y:number}) => void, invalidate: () => void,
  *   blocked: () => boolean, invite: () => boolean, tap: (x:number,y:number,touch:boolean) => void
  * }} controls
  */
@@ -129,7 +172,11 @@ export function bindCameraInput(canvas, { target, manual, zoom, invalidate, bloc
     moved = true
     if (pointers.size === 2) {
       const other = [...pointers.values()].find((v) => v !== p)
-      zoom(Math.max(1, dist(q, other)) / Math.max(1, dist(p, other)))
+      const r = canvas.getBoundingClientRect()
+      zoom(Math.max(1, dist(q, other)) / Math.max(1, dist(p, other)), {
+        x: (q[0] + other[0]) / 2 - r.left,
+        y: (q[1] + other[1]) / 2 - r.top,
+      })
     } else (e.shiftKey ? target().pan : target().orbit)(q[0] - p[0], q[1] - p[1])
     pointers.set(e.pointerId, q)
     invalidate()
@@ -143,16 +190,19 @@ export function bindCameraInput(canvas, { target, manual, zoom, invalidate, bloc
       y = e.clientY - r.top
     tap(x, y, e.pointerType === 'touch')
   }
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault()
-      manual()
-      zoom(Math.exp(-e.deltaY * 0.0014))
-      invalidate()
-    },
-    { passive: false },
-  )
+  function wheel(e) {
+    e.preventDefault()
+    if (blocked() || !e.deltaY) return
+    manual()
+    const r = canvas.getBoundingClientRect()
+    zoom(wheelScale(e, r.height), { x: e.clientX - r.left, y: e.clientY - r.top })
+    invalidate()
+  }
+  canvas.addEventListener('wheel', wheel, { passive: false })
+  // The labels are siblings over the same scene. A wheel on a name should
+  // reach the lens just like the window beneath it.
+  for (const layer of canvas.parentElement?.querySelectorAll('#labels,#windows') ?? [])
+    layer.addEventListener('wheel', wheel, { passive: false })
   canvas.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || blocked()) return
     if (!e.repeat && !e.shiftKey && e.key === 'Enter' && invite()) {

@@ -64,9 +64,9 @@ export function readPostcard(value) {
 }
 
 export const postcards = [
-  { title: 'Rain garden', code: '1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt' },
-  { title: 'Sun terrace', code: '1.socal.Summer.clear.805.73.57.3.2.isgpr' },
-  { title: 'Snow day', code: '1.atlantic.Winter.snow.960.55.50.1.3.psgr' },
+  { title: 'Rain garden', code: '1.cascadia.Spring.rain.535.64.52.2.7.ipsgrt' },
+  { title: 'Sun terrace', code: '1.socal.Summer.clear.805.73.57.3.6.isgpr' },
+  { title: 'Snow day', code: '1.atlantic.Winter.snow.960.55.50.1.7.psgr' },
 ].map(({ title, code }) => ({ title, link: base + prefix + code, ...readPostcard(prefix + code) }))
 
 export function postcardControls() {

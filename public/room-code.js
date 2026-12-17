@@ -28,7 +28,7 @@ export function roomFields(plan, decor = {}) {
     step(plan.width, 5, 48, 88),
     step(plan.depth, 5, 38, 63),
     step(plan.deskShift, 1 / 0.14, -2, 2) + 2,
-    (plan.glass ? 2 : 0) + (plan.garden ? 1 : 0),
+    (plan.veranda === true ? 4 : 0) + (plan.glass ? 2 : 0) + (plan.garden ? 1 : 0),
   ]
   return { shape, style }
 }
@@ -51,6 +51,7 @@ export function readRoomFields(fields) {
     width: Number(w) / 5,
     depth: Number(d) / 5,
     deskShift: (Number(shift) - 2) * 0.14,
+    ...((Number(flags) & 4) && { veranda: true }),
     glass: !!(Number(flags) & 2),
     garden: !!(Number(flags) & 1),
   }

@@ -1,3 +1,4 @@
+import { bayCentre, bayDepth, bayRadius } from './veranda-plan.js'
 import { conservatoryStorey, forecourt } from './hq-grounds.js'
 import { inlet, seaLevel } from './inlet.js'
 import { finish, detailGeometry } from './architecture.js'
@@ -150,7 +151,12 @@ export function headland(scene, plan, season, region) {
     add(geo.translate(x, y, z), tone)
   }
   const shadeSpots = []
-  const clearPath = (x, z) => z > d - 0.31 && Math.abs(x - path(z - d)) < 1.12 + 0.109 * (z - d)
+  const terrace = bayCentre(plan.width)
+  const clearPath = (x, z) =>
+    (z > d - 0.31 && Math.abs(x - path(z - d)) < 1.12 + 0.109 * (z - d)) ||
+    (plan.veranda && Math.abs(x - terrace) < bayRadius + 0.16 && z > d - 0.2 && z < d + bayDepth + 0.03)
+  if (plan.veranda)
+    for (let i = 0; i < 4; i++) shadeSpots.push({ x: terrace - 1.5 + i, z: d + 0.58, r: 1.28 })
   const treeList = []
   function grove(x, z, h) {
     const y = height(x, z)

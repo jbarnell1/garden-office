@@ -1,3 +1,5 @@
+import { officeCat } from './contracts-cat.js'
+
 const titles = {
   telescope: 'Stargaze',
   exhibit: 'Visit the desk',
@@ -9,16 +11,16 @@ const titles = {
   lift: 'Choose a floor',
   invite: 'Invite someone',
   coffee: 'Watch a coffee break',
-  pet: 'Say hello to Marmalade',
+  pet: 'Say hello to {cat}',
   marmalade: 'Visit the cat tree',
   windowSeat: 'Visit the window seat',
-  food: 'Invite Marmalade for a snack',
-  water: 'Invite Marmalade for a drink',
+  food: 'Invite {cat} for a snack',
+  water: 'Invite {cat} for a drink',
 }
 
 // Use the same settled pointer as the desk preview. No permanent pins,
 // continuous picking or timer of our own while someone orbits the room.
-export function roomHints(canvas) {
+export function roomHints(canvas, options = {}) {
   const hint = document.createElement('span')
   hint.id = 'roomHint'
   hint.hidden = true
@@ -46,7 +48,7 @@ export function roomHints(canvas) {
     hint.hidden = silent
     if (silent) return
     if (hint.parentNode !== canvas.parentNode) canvas.after(hint)
-    hint.textContent = label || titles[action]
+    hint.textContent = label || titles[action].replace('{cat}', officeCat(options.cat).name)
     const inset = hint.offsetWidth / 2 + 8
     hint.style.left = Math.max(inset, Math.min(canvas.clientWidth - inset, x)) + 'px'
     hint.style.top = (y < 55 ? y + 52 : y - 14) + 'px'

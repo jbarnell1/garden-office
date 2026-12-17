@@ -1,3 +1,4 @@
+import { bayCentre, verandaOutline } from './veranda-plan.js'
 import { floorPlan } from './blocking.js'
 import { esc, icon } from './studio-ui.js'
 
@@ -70,11 +71,15 @@ export function miniature({ plan, people }, offline = false) {
     w = p.width / 2,
     d = p.depth / 2
   const W = w + d * 0.57 + 0.7,
-    H = w * 0.29 + d * 0.54 + 1.55
+    H = w * 0.29 + d * 0.54 + (p.veranda ? 2.35 : 1.55)
   const glass = '#c8ded4',
     sill = '#e5b68c'
   let art = `<g transform="translate(.25 .38)" opacity=".12">${block(0, 0, 2 * w, 2 * d, 0.25, '#725439', '#725439', '#725439', -0.25)}</g>`
   art += block(0, 0, 2 * w, 2 * d, 0.32, p.floor ? '#f7e0ca' : '#faedd7', sill, '#bf8c6d', -0.32)
+  if (p.veranda) {
+    const bay = verandaOutline('atlantic').map(([x,z])=>pt(bayCentre(p.width)+x,d+z))
+    art += '<g transform="translate(0 .28)">' + face('#976950',...bay) + '</g>' + face('#dbb38d',...bay)
+  }
   art +=
     block(0, -d, p.width, 0.12, 2.12, sill, glass) + block(-w, 0, 0.12, p.depth, 2.12, sill, glass, '#aecbc4')
   for (let x = -w; x < w; x += 2.3) art += block(x, -d, 0.12, 0.12, 2.14, '#ffedcc')

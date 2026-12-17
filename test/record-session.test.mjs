@@ -110,3 +110,29 @@ test('a failed record cannot leave unexpected ambient playback behind', () => {
   assert.equal(deck.spinning(), false)
   sounds.close()
 })
+
+test('turning over a sleeve is silent until power, and selecting a different sleeve starts on A', () => {
+  const plays = []
+  const room = { region: 'socal' }
+  const deck = recordSession({
+    enabled: true,
+    station: 'off',
+    select(id, _, reverse) {
+      this.station = id
+      plays.push([id, reverse])
+    },
+  })
+  deck.sleeve('socal', room)
+  assert.equal(deck.title(room), 'Apricot Shade')
+  assert.deepEqual(plays, [])
+  deck.flip(room)
+  deck.sleeve('cascadia', room)
+  assert.equal(deck.title(room), 'Cedar Shade')
+  deck.sleeve('cascadia', room)
+  assert.equal(deck.title(room), 'After the Rain')
+  assert.deepEqual(plays, [
+    ['socal', true],
+    ['cascadia', false],
+    ['cascadia', true],
+  ])
+})

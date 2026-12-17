@@ -2,21 +2,12 @@ import * as T from './three.js'
 import { atelierKit } from './atelier-kit.js'
 import { pulse } from './gesture-beats.js'
 import { sofa } from './cat-sites.js'
+import { officeCat } from './contracts-cat.js'
+import { catFur, bodyMarkings, faceMarkings, tailMarkings } from './cat-fur.js'
 
 const { sin, cos, abs, PI } = Math
 const { smoothstep } = T.MathUtils
-export const tabbyColors = Object.freeze({
-  honey: 0xf3a15a,
-  marmalade: 0xe68040,
-  stripe: 0xa84b2b,
-  cream: 0xffe7c1,
-  cocoa: 0x4e2d30,
-})
-const honey = new T.Color(tabbyColors.honey)
-const marmalade = new T.Color(tabbyColors.marmalade)
-const stripe = new T.Color(tabbyColors.stripe)
-const cream = new T.Color(tabbyColors.cream)
-const { cocoa } = tabbyColors
+const cocoa = 0x402a31
 
 // Paint in the rounded surface's own coordinates. The colour bands follow
 // the silhouette, even at the grazing angle from across the studio.
@@ -56,23 +47,16 @@ function articulate(mesh, ...poses) {
 
 // Matching topology keeps the markings anchored as the folded flank
 // opens into a rounded ribcage, tucked waist and fuller hindquarters.
-export function tabbyCoat(standing = false) {
-  const body = coat(new T.SphereGeometry(1, 64, 42), (c, x, y, z) => {
-    c.copy(honey).lerp(marmalade, smoothstep(y, -0.5, 0.8))
-    const back = standing ? smoothstep(y, -0.29, 0.84) : smoothstep(y - z * 0.52, 0.05, 0.92)
-    for (const k of [-1, 0, 1, 2]) {
-      const curve = k * 0.32 - 0.12 + (standing ? 0.075 * z * z : 0.1 * z + 0.11 * z * z)
-      const width = back * (0.08 + 0.025 * cos(3 * k))
-      c.lerp(stripe, back * (1 - smoothstep(abs(x - curve), 0.28 * width, width + 0.061)))
-    }
+export function tabbyCoat(standing = false, fur = catFur()) {
+  const { cream } = fur
+  const body = coat(new T.SphereGeometry(1, 80, 50), (c, x, y, z) => {
+    bodyMarkings(c, fur, x, y, z, standing)
     if (standing) {
       const bib = smoothstep(-x, 0.29, 0.88)
-      c.lerp(cream, smoothstep(-y + 0.87 * bib, 0.54, 0.84))
+      c.lerp(cream, smoothstep(-y + 0.87 * bib, 0.48, 0.89))
       return
     }
     // Follow the curve of the folded hind leg and lighten the bib.
-    const leg = smoothstep(z, 0.25, 0.76) * smoothstep(0.66 - y, 0, 0.4)
-    c.lerp(stripe, leg * 0.68 * (1 - smoothstep(abs(x - 0.38 - 0.76 * y * y), 0.03, 0.105)))
     const chest = smoothstep(-x, 0.23, 0.76) * smoothstep(z, 0, 0.4)
     c.lerp(cream, smoothstep(-y + 0.28 * z + 0.9 * chest, 0.31, 0.75))
   })
@@ -107,9 +91,9 @@ export function tabbyCoat(standing = false) {
   return body
 }
 
-function torso() {
+function torso(fur) {
   const kit = atelierKit()
-  kit.add(tabbyCoat(), null, 0, 0, 0)
+  kit.add(tabbyCoat(false, fur), null, 0, 0, 0)
   return articulate(
     kit.bake(),
     // Expand the ribcage, leaving the resting belly and haunch planted.
@@ -126,7 +110,7 @@ function torso() {
 
 // A continuous shoulder, folded wrist and sock. The last rows fan into
 // three lobes at the toes. The two feet remain a single draw.
-function forelegs() {
+function forelegs({ honey, stripe, cream }) {
   const kit = atelierKit()
   const path = new T.CatmullRomCurve3([
     new T.Vector3(0, 0.145, -0.014),
@@ -192,11 +176,11 @@ export function tailPath() {
   )
 }
 
-function curledTail() {
+function curledTail(fur) {
   const kit = atelierKit()
   const curve = tailPath()
   const steps = 64,
-    sides = 12
+    sides = 18
   const tube = new T.TubeGeometry(curve, steps, 1, sides, false)
   const p = tube.attributes.position
   const center = new T.Vector3()
@@ -204,7 +188,7 @@ function curledTail() {
     const t = i / steps
     curve.getPointAt(t, center)
     const end = Math.max(0, (t - 0.92) / 0.08)
-    const r = (0.041 - 0.01 * t) * Math.sqrt(Math.max(0, 1 - end * end))
+    const r = fur.tail * (0.041 - 0.01 * t) * Math.sqrt(Math.max(0, 1 - end * end))
     for (let j = 0; j <= sides; j++) {
       const k = i * (sides + 1) + j
       p.setXYZ(
@@ -217,9 +201,7 @@ function curledTail() {
   }
   coat(tube, (c, x, y, z, i) => {
     const t = Math.floor(i / (sides + 1)) / steps
-    c.copy(marmalade)
-      .lerp(stripe, smoothstep(cos(t * PI * 10), 0.07, 0.74))
-      .lerp(cream, smoothstep(t, 0.77, 0.81))
+    tailMarkings(c, fur, t)
   })
   tube.computeVertexNormals()
   kit.add(tube, null, -0.15, -0.081, 0.048)
@@ -241,7 +223,7 @@ function curledTail() {
   )
 }
 
-function ear(side) {
+function ear(side, fur) {
   const kit = atelierKit()
   const outline = new T.Shape()
   outline.moveTo(-0.042, 0)
@@ -257,8 +239,8 @@ function ear(side) {
     curveSegments: 7,
   })
   const inset = new T.ShapeGeometry(outline, 7).scale(0.73, 0.75, 1)
-  kit.add(shell, 0xe88a48, 0, 0, -0.012)
-  coat(inset, (c, x, y) => c.setHex(0xcc7060).lerp(cream, 0.64 * smoothstep(y, 0.01, 0.065)))
+  kit.add(shell, side < 0 ? fur.left : fur.right, 0, 0, -0.012)
+  coat(inset, (c, x, y) => c.setHex(0xcc7060).lerp(fur.cream, 0.64 * smoothstep(y, 0.01, 0.065)))
   kit.add(inset, null, 0, 0.005, 0.012)
   const pinna = kit.bake()
   const p = pinna.geometry.attributes.position
@@ -274,7 +256,7 @@ function ear(side) {
 
 // The lower lash stays curved against the cheek. Lift just the upper
 // lid, so the amber glint disappears into the line of a closed eye.
-function eyelids() {
+function eyelids(fur) {
   const kit = atelierKit()
   for (const s of [-1, 1]) {
     const eye = new T.PlaneGeometry(2, 1, 24, 10)
@@ -286,8 +268,8 @@ function eyelids() {
       p.setXYZ(i, x, y, 0.102 * Math.sqrt(1 - (x / 0.122) ** 2))
       c.setHex(cocoa)
       const pupil = Math.hypot(u, v * 0.58)
-      c.lerp(honey, 0.51 * smoothstep(pupil, 0.4, 0.69) * (1 - smoothstep(abs(v), 0.2, 0.49)))
-      c.lerp(cream, 0.98 * (1 - smoothstep(Math.hypot(u + 0.2, 0.75 * (v - 0.17)), 0.09, 0.19)))
+      c.lerp(fur.eyes, 0.68 * smoothstep(pupil, 0.34, 0.67) * (1 - smoothstep(abs(v), 0.21, 0.48)))
+      c.lerp(fur.cream, 0.98 * (1 - smoothstep(Math.hypot(u + 0.2, 0.75 * (v - 0.17)), 0.09, 0.19)))
     })
     eye.computeVertexNormals()
     kit.add(eye, null, 0, 0, 0)
@@ -311,23 +293,23 @@ function eyelids() {
 
 // Neutral gaze follows +Z. The origin sits at the centre of the skull,
 // so either the resting shoulders or a neck can carry the same face.
-export function tabbyHead() {
+export function tabbyHead(fur = catFur()) {
   const kit = atelierKit()
-  const head = coat(new T.SphereGeometry(1, 64, 44), (c, x, y, z) => {
-    c.copy(honey).lerp(marmalade, smoothstep(y, -0.2, 0.86))
-    const crown = smoothstep(y, 0.24 + abs(x) * 0.46, 0.55 + abs(x) * 0.32)
-    for (const k of [-1, 0, 1]) {
-      const band = abs(x - k * (0.22 + 0.19 * y))
-      c.lerp(stripe, crown * (1 - smoothstep(band, 0.024, 0.16)))
-    }
-    const cheek = smoothstep(abs(x), 0.65, 0.88)
-    c.lerp(stripe, cheek * (1 - smoothstep(abs(abs(y + 0.13) - 0.105), 0.02, 0.09)))
-    c.lerp(cream, smoothstep(0.12 - y - 0.9 * abs(x), 0.01, 0.14) * smoothstep(z, 0.2, 0.88))
-  })
+  const head = coat(new T.SphereGeometry(1, 64, 44), (c, x, y, z) => faceMarkings(c, fur, x, y, z))
   head.scale(0.122, 0.102, 0.1)
   kit.add(head, null, 0, 0, 0)
   for (const s of [-1, 1]) {
-    kit.ovoid(0.03, 0.019, 0.015, cream, s * 0.019, -0.024, 0.096)
+    kit.ovoid(0.03, 0.019, 0.015, fur.cream, s * 0.019, -0.024, 0.096)
+    kit.cord(
+      [
+        [0, -0.018, 0.109],
+        [0, -0.024, 0.109],
+        [s * 0.006, -0.03, 0.1095],
+        [s * 0.014, -0.03, 0.1105],
+      ],
+      0.00125,
+      0x9b6055,
+    )
     for (const [dx, dy] of [
       [0.022, -0.021],
       [0.031, -0.026],
@@ -351,9 +333,9 @@ export function tabbyHead() {
   nose.scale(0.011, 0.008, 0.007).computeVertexNormals()
   kit.add(nose, 0x9f4f4c, 0, -0.013, 0.111)
   const muzzle = kit.bake()
-  const left = ear(-1),
-    right = ear(1),
-    eyes = eyelids()
+  const left = ear(-1, fur),
+    right = ear(1, fur),
+    eyes = eyelids(fur)
   muzzle.add(left, right, eyes)
   function pose({ pitch = 0, yaw = 0, roll = 0, leftEar = 0, rightEar = 0, open = 0 } = {}) {
     muzzle.rotation.set(pitch, yaw, roll)
@@ -364,14 +346,16 @@ export function tabbyHead() {
   return { root: muzzle, pose, left, right, eyes }
 }
 
-export function sleepingCat() {
-  const root = forelegs()
-  root.name = 'Marmalade'
+export function sleepingCat(id) {
+  const fur = catFur(id)
+  const root = forelegs(fur)
+  root.name = officeCat(id).name
   root.position.copy(sofa)
   root.rotation.y = sofa.yaw + PI / 2
-  const body = torso(),
-    tail = curledTail()
-  const { root: muzzle, left, right, eyes, pose } = tabbyHead()
+  const body = torso(fur),
+    tail = curledTail(fur)
+  const { root: muzzle, left, right, eyes, pose } = tabbyHead(fur)
+  body.userData.catId = officeCat(id).id
   root.add(body, tail, muzzle)
 
   // A tap lives on the wall clock, separate from the reversible story
@@ -422,6 +406,30 @@ export function sleepingCat() {
     return awake
   }
 
+  // A sound by the window. One ear swivels first, then the gaze tracks
+  // something overhead and lingers for a slow blink. The paws stay planted.
+  function listen(t, freedom) {
+    const u = t % 137
+    const side = u < 70 ? 1 : -1
+    const age = u - (side > 0 ? 34 : 109)
+    if (age < 0 || age >= 6 || !freedom) return 0
+    const alert = pulse(age, 0.24, 1.25, 3.68, 5.81) * freedom
+    const turn = side * (smoothstep(age, 1.55, 2.37) - 0.37)
+    const peek = pulse(age, 0.14, 0.75, 3.59, 5.12)
+    const blink = pulse(age, 2.78, 3.13, 3.36, 3.91)
+    eyes.morphTargetInfluences[0] = freedom * peek * (1 - blink)
+    const swivel = pulse(age, 0, 0.18, 0.32, 0.86) * freedom
+    left.rotation.z += side > 0 ? 0.28 * swivel : -0.09 * alert
+    right.rotation.z -= side < 0 ? 0.28 * swivel : -0.09 * alert
+    body.morphTargetInfluences[1] += 0.56 * alert
+    muzzle.position.x += 0.024 * alert * turn
+    muzzle.position.y += 0.069 * alert
+    muzzle.rotation.y += 0.64 * alert * turn
+    muzzle.rotation.x -= (0.24 + 0.12 * pulse(age, 1.27, 2.16, 2.44, 3.45)) * alert
+    muzzle.rotation.z += 0.16 * alert * turn
+    return pulse(age, 1.53, 2.57, 3.14, 6) * freedom
+  }
+
   // Use the scene clock for reversible poses when scrubbing. A nearby reader
   // draws a sleepy turn of the head, with the chin settling back onto the paws.
   function update(time, reader = 0, quiet = false, glance = 0, tailCurl = 0, now = time) {
@@ -446,10 +454,11 @@ export function sleepingCat() {
     const farewell = quiet ? 0 : tailCurl
     const freedom = (1 - Math.max(lift, farewell)) * (1 - pulse(age, 0, 0.36, 1.44, settle))
     const awake = knead(t, freedom)
+    const watching = listen(t, freedom)
     body.morphTargetInfluences[1] += 0.35 * lift
     const curl = tail.morphTargetInfluences
     curl[0] = 0.28 * lift + 0.55 * farewell + 0.18 * awake
-    curl[1] = 0.07 * (1 - cos(0.85 * t)) + 0.67 * farewell + 0.31 * awake
+    curl[1] = 0.07 * (1 - cos(0.85 * t)) + 0.67 * farewell + 0.31 * awake + 0.53 * watching
     if (tapped === undefined) return false
     // One ear turns first. Lean a cheek into the stroke with eyes shut,
     // then lower the chin and let the tail unfurl a beat later. Defer

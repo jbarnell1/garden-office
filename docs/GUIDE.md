@@ -2,6 +2,8 @@
 
 [Back to Garden Office](../README.md) · [Interactive demo](https://jbarnell1.github.io/garden-office/)
 
+**First visit.** On desktop, choose a project folder. In an empty local office open **A first visit with Maya**. Link related repositories individually if needed. The guide lists installed command-line tools. Each provider handles sign-in. Continue to Maya, choose **+** to start or resume, or try a fictional chat when practice is available. The introduction runs locally and sends nothing to a model. Skip it with **×** and reopen it under **Office tools → First visit**.
+
 See [How Garden Office works](ARCHITECTURE.md) for the relationship between a character, a conversation, a provider turn and a resident assignment. It includes the recovery rules and offline evaluation commands.
 
 ## Bring your existing work into the studio
@@ -65,6 +67,8 @@ Pause the pointer on a piece to discover what it does, or tap it directly. Dragg
 
 For a quieter moment, choose **Reading break** with **Follow the scene** on. The camera settles beside Ada as she opens her book. Look for Marmalade’s ears to twitch as the tabby stirs on the window seat. The camera returns to your original angle as Ada leaves. Once the cat settles, tap her and watch her lean into your hand. Turn off ambient motion to let Marmalade sleep through the visit.
 
+Choose **Motion and display → Office cat** for Marmalade, Juniper, Poppy or Harbor. Their coats follow them to the portrait studio. Your companion stays the same when you switch regions.
+
 Tap an empty sofa cushion or press **C** for a closer view of the bowls. Press **C** again or **Esc** to return to the room. With keyboard shortcuts and motion enabled, press **Enter** in this view to invite Marmalade for water.
 
 [Follow Marmalade](https://jbarnell1.github.io/garden-office/#marmalade) for half a minute. In **Examples**, tap the teal water bowl or the terracotta food bowl to choose her stop. Tap the cat tree to watch her climb up for a nap. Drag the timeline to catch a particular jump. **Room** pulls the camera back and lets her carry on.
@@ -82,7 +86,11 @@ In a connected office she wanders on her own every few minutes. Tapping a bowl i
 
 ## Visit the campus
 
-Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or choose **Explore campus** from the project menu. Select a building or use the arrow keys between its name tags and press Enter. **Esc** returns to the room. The public map contains three fictional destinations.
+Pull back with the wheel or pinch inward over a room. Pause at **All floors** and keep pulling back to reach campus in the demo or a connected desktop project. Zoom in over a building, then over the window of the floor you want. The camera aims toward your pointer or the midpoint of a pinch. Scrolling over open water stays on campus. For a direct visit, click the island or use the view picker. HQ has its own wide view and lift.
+
+[![The SoCal building with a rounded terrace and occupied windows](screenshots/socal-windows.webp)](https://jbarnell1.github.io/garden-office/#campus)
+
+Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or choose **Explore campus** from the project menu. Select a building or use the arrow keys between its name tags and press Enter. **Esc** returns to the room. The public map contains three fictional offices and Headquarters.
 
 [![Three regional offices and the four-storey Headquarters connected by footbridges](screenshots/campus.webp)](https://jbarnell1.github.io/garden-office/#campus)
 
@@ -236,7 +244,9 @@ Hillside uses one perspective camera for the office, garden, inlet, islands and 
 
 Choose **Listen** below Weather to hear the landscape. Switch from rain in Cascadia to clear skies in SoCal to hear the patter fade into surf. Snow softens the wind. The office synthesizes stereo sound locally, without streaming audio or using a microphone.
 
-Click the turntable on the cabinet along the back wall or press **R** to [play a record](LISTEN.md). Press the power button and tap an illustrated sleeve. Drag the dial for volume, or click it to mix the music and landscape. The music note in **Light & landscape** also takes you to the turntable. Choose **Back** to return to your previous view.
+Choose **Layout → Meeting terrace** or preview **Cove** to bring the meeting table out to the edge of the studio. The same floor plan gets a glass bay in Cascadia, a curved patio in SoCal and a clipped porch in New England. Look for the café menu, tiny desk prints and table garden. The projecting bay leaves the desk count unchanged.
+
+Click the turntable on the cabinet along the back wall or press **R** to [play a record](LISTEN.md). Press the power button and tap an illustrated sleeve. Tap the selected sleeve again to flip the record. Drag the dial for volume, or click it to mix the music and landscape. The music note in **Light & landscape** also takes you to the turntable. Choose **Back** to return to your previous view.
 
 While sound is on, the clock shows a speaker. Open it to adjust the mix or choose **Mute**. Playback pauses when you hide the tab unless you choose **Keep playing in other tabs**. Every visit starts silent. Quiet hours apply to [session chimes](#set-a-quiet-routine), independently of this player.
 

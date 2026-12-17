@@ -28,6 +28,7 @@
   pointer-events: none;
 }
 #campus-plot {
+  touch-action: none;
   background: linear-gradient(to bottom, #fff5dfb0, transparent 24%, transparent 70%, #cbe7df9e);
 }
 .campus-dock,

@@ -1,4 +1,5 @@
 import { roomHints } from './room-hints.js'
+import { officeCat } from './contracts-cat.js'
 import { recordLink } from './record-session.js'
 import { soundPanel } from './sound-panel.js'
 import { frameRate, watchCanvas } from './frame-clock.js'
@@ -65,6 +66,7 @@ import { landscapeController } from './landscape-controller.js'
 import { profile, profileFacts, relatedDesks } from './profile.js'
 import { buildOffice, transitions, recap, combine, exchange, validLink } from './work.js'
 import { rideSeconds, zoneNames } from './architect.js'
+import { arrivalGuide } from './arrival-guide.js'
 import { receptionActions } from './office-reception.js'
 import { esc, icon, secondary, display } from './studio-ui.js'
 import { helperEvidence } from './helpers.js'
@@ -79,6 +81,7 @@ import { standupController, renderStandup } from './standup-controller.js'
 import { attentionRail, showBriefing } from './briefing.js'
 import { worktreePicker } from './worktree-picker.js'
 import { activity, hosts } from './core.js'
+import { arrive as arriveView } from './zoom-navigation.js'
 import { cameraController } from './camera-controller.js'
 const $ = (s) => document.querySelector(s)
 const $$ = (s) => document.querySelectorAll(s)
@@ -99,7 +102,9 @@ const actions = {
   review: ['Peer review', 'Compare notes at the table', 'notebook-pen'],
   coffee: ['Coffee break', 'A quiet moment at the bar', 'coffee'],
   read: ['Reading break', 'By the library window', 'notebook-pen'],
-  marmalade: ['Marmalade', 'A snack and a window seat', 'heart'],
+  get marmalade() {
+    return [officeCat(options.cat).name, 'A snack and a window seat', 'heart']
+  },
   brief: ['Briefing', 'A new task together', 'messages-square'],
   deliver: ['Handoff', 'Sharing the result', 'messages-square'],
 }
@@ -407,6 +412,11 @@ function refreshProfile(panel, input) {
 }
 function showContext() {
   const selected = locate(selectedId)
+  if (introduction) {
+    const empty = !chats.count && sessions.every(p=>p.resident)
+    introduction.show(empty)
+    if (selected || overview || playback.current || liveReplay || quiet) $('#arrival-invite').hidden = true
+  }
   const ownChat =
     driveAvailable() &&
     selected?.p.presence?.kind === 'conversation' &&
@@ -721,6 +731,7 @@ function refreshFloors() {
   list.lastCards = cards
   if (focused) list.children[Math.min(+focused, list.children.length - 1)]?.focus({ preventScroll: true })
 }
+let introduction
 let postcardView = false
 function remember(field) {
   if (postcardView || (project.hosted && location.hash === '#campus')) return
@@ -768,6 +779,7 @@ function footprint(plan) {
   return {
     floor: 0,
     width: Math.max(...office.floors.map((f) => f.plan.width)),
+    veranda: office.floors.some((f) => f.plan.veranda),
     depth: Math.max(...office.floors.map((f) => f.plan.depth)),
   }
 }
@@ -969,6 +981,7 @@ function updatePanel() {
       else tools.push(connectButton)
     }
     const reception = driveAvailable() && !project.simulation
+    if (reception) tools.push(secondary('introduction', 'First visit', 'sprout'))
     const actionsMarkup = reception
       ? receptionActions(engine.castPortraits[0], empty && !chats.count, tools, box.querySelector('[data-office-tools]')?.open)
       : '<div class="office-tools">' + tools.join('') + '</div>'
@@ -2256,6 +2269,7 @@ function handleAction(id) {
           look: floor(spot.level).plan.looks[spot.index],
           region: landscape.air.region,
           render: engine.portraitPng,
+          cat: options.cat,
           desktop: !!window.gardenDesktop,
         })
       break
@@ -2328,6 +2342,9 @@ function handleAction(id) {
       break
     case 'reviewMoment':
       markSeen(playback.row.ids)
+      break
+    case 'introduction':
+      introduction?.open()
       break
     case 'askMaya':
       if (driveAvailable()) chats.askMaya({here: () => !modal.open && !selectedId && !overview && !quiet && !playback.current && !liveReplay})
@@ -2592,7 +2609,7 @@ function bind() {
     if (local && loaded && !disconnected) updatePanel()
   })
   keyHints()
-  const hint = roomHints(canvas)
+  const hint = roomHints(canvas, options)
   peek = bindPeek({
     highlight: highlightWindows,
     pick(x, y) {
@@ -2748,6 +2765,14 @@ function bind() {
       remember(a.id)
     }
     if (a.id === 'edges') window.gardenDesktop?.setGlass(a.checked)
+    if (a.id === 'cat') {
+      options.cat = officeCat(a.value).id
+      engine.setCat(options.cat)
+      camera.refreshHints()
+      remember('cat')
+      updatePanel()
+      invalidate()
+    }
     if (a.id === 'motion') {
       preferredMotion = a.checked
       applyMotion()
@@ -2937,15 +2962,38 @@ async function start() {
   preferredMotion = options.motion
   options.motion = motionEnabled(preferredMotion, reducedMotion.matches)
   engine = mod.createStudio(canvas)
+  engine.setCat(options.cat)
   engine.setDecor(options.decor)
   decorEditor = furnishingEditor({ modal, canvas, engine, refresh: () => invalidate() })
+  const canVisitCampus = project.hosted || (project.explicit && !project.simulation && window.gardenDesktop?.campus)
+  function approachBuilding() {
+    if (resting || modal.open || decorEditor.active || hq?.active) return
+    if (!overview) toggleBuilding()
+    else engine.building.reset()
+    camera.arriving()
+    arriveView($('#stage'), true, options.motion)
+    invalidate()
+  }
   camera = cameraController({
     canvas,
     engine,
     options,
     editing: () => decorEditor.active || hq?.active,
     overview: () => overview,
-    showBuilding: toggleBuilding,
+    inHQ: () => !!hq?.active,
+    canTravel: () => !flight && !decorEditor.active && (!modal.open || !!modal.querySelector('#hq-visit')),
+    showBuilding() {
+      toggleBuilding()
+      arriveView($('#stage'), false, options.motion)
+    },
+    showCampus(atHQ) {
+      if (atHQ) modal.querySelector('[data-hq-campus]')?.click()
+      else if (canVisitCampus) campus.zoom()
+    },
+    enterFloor(next = level) {
+      changeFloor(next)
+      arriveView($('#stage'), true, options.motion)
+    },
     invalidate: () => invalidate(),
   })
   if (!card && saved.rain === true && !saved.sky && !config.display?.sky) options.sky = 'rain'
@@ -2973,6 +3021,8 @@ async function start() {
     engine,
     beforeSwitch,
     headquarters: () => visitHeadquarters(true),
+    building: approachBuilding,
+    currentDesign: () => ({ region: options.region, floors: floorCount() }),
     refresh: () => invalidate(),
     motion: () => options.motion,
     live: () =>
@@ -3029,19 +3079,34 @@ async function start() {
   })
   views = viewPicker({
     toggleBuilding, changeFloor, headquarters: visitHeadquarters,
-    campus: project.hosted || (project.explicit && !project.simulation && window.gardenDesktop?.campus)
-      ? campus.visit
-      : undefined,
+    campus: canVisitCampus ? campus.visit : undefined,
   })
   bindProjects({ project, sheet, catalog: () => conversationRequest({ action: 'catalog' }), title: $('#projectTitle'), beforeSwitch, showCampus: campus.open, showHQ: visitHeadquarters })
+  if (!project.hosted && !project.simulation && (project.explicit || window.gardenDesktop?.chooseProject)) {
+    introduction = arrivalGuide({
+      invite: $('#arrival-invite'), project, portrait: engine.castPortraits[0],
+      sheet, modal, desktop: window.gardenDesktop, chats, practice: practiceChat,
+      beforeSwitch, available: driveAvailable,
+      canPractice: () => !local || (sessions.every(p => p.resident) && !chats.count),
+      finished: () => options.visitedOffice,
+      remember() {
+        options.visitedOffice = true
+        remember(project.explicit ? 'visitedOffice' : undefined)
+      },
+    })
+  }
   source(project.explicit)
   landscape.update()
   bind()
   window.gardenDesktop?.onResting?.(setResting)
+  window.gardenDesktop?.onApproach?.(approachBuilding)
   companion.bind(window, document.documentElement)
   invalidate = watchCanvas(canvas, draw)
   $('#loading').hidden = true
-  if (project.hosted && location.hash === '#campus') campus.open()
+  if (project.hosted && history.state?.building === location.hash) {
+    history.replaceState(null, '', location.href)
+    approachBuilding()
+  } else if (project.hosted && location.hash === '#campus') campus.open()
   if (crewVisit) runCommand('board', true)
   if (rooftopVisit) hq.open(3)
   else if (hqVisit) visitHeadquarters()

@@ -12,6 +12,16 @@ function localPoint(actor, x, z) {
 
 export const pulse = (t, a, b, c, d) => smooth(t, a, b) * (1 - smooth(t, c, d))
 
+// The glance leads the hand on the way out, then returns to the display
+// while the wrist is still at the mouse. Both curves settle before typing.
+export function mouseBeat(phase) {
+  const t = phase - 9
+  return {
+    mouse: pulse(t, 0.42, 1.04, 3.84, 4.53),
+    glance: pulse(t, 0.08, 0.51, 0.78, 1.48),
+  }
+}
+
 // When a visitor opens a profile, the eyes lead a brief glance up from
 // the screen. Approval waves, conversations and physical tasks take priority.
 export const greetingLength = 2.36

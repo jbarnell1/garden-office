@@ -1,3 +1,4 @@
+import { buildVeranda } from './veranda.js'
 import * as THREE from './three.js'
 import {
   detailGeometry,
@@ -353,6 +354,7 @@ export function buildEnvelope(plan, palette, kit) {
     return box
   }
   layFloor()
+  if (plan.veranda) buildVeranda(plan, palette, kit)
   potGlazes()
   return { X, Z, galleryEnd, gallery, half, back: facade(true), left: facade(false) }
 }

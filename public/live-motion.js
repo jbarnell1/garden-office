@@ -1,6 +1,6 @@
 import { faceOf } from './wardrobe.js'
 import { boardVisit, dist, mix, passage, smooth } from './blocking.js'
-import { pulse } from './gesture-beats.js'
+import { mouseBeat, pulse } from './gesture-beats.js'
 
 const typing = new Set(['working', 'write', 'plan', 'github', 'test', 'teams'])
 const receiptDelay = 0.72,
@@ -35,6 +35,7 @@ export function seated(position, state, now, i, speaking, quiet) {
       : 0
   const turn = glance * (i % 2 ? -1 : 1)
   const check = breakTime && phase >= 8.9 ? pulse(phase % 8.9, 5.2, 5.8, 6.6, 7.1) : 0
+  const reach = breakTime && phase > 9 && phase < 14 ? mouseBeat(phase) : null
   const waiting = state === 'waiting'
   return {
     position,
@@ -49,6 +50,8 @@ export function seated(position, state, now, i, speaking, quiet) {
     stretch: !quiet && resting ? pulse(beat, 5, 6.2, 7.4, 8.65) : 0,
     look: waiting ? 0.31 : reading && !quiet ? Math.sin(1.8 * now + i) * 0.12 : turn - check * 0.09,
     type: focus && !speaking ? 1 - check - ponder : 0,
+    mouse: reach?.mouse ?? 0,
+    glance: (reach?.glance ?? 0) * 0.38,
     ponder,
     listen: reading ? 0.37 : check * 0.3,
   }
@@ -117,10 +120,13 @@ function acknowledge(pose, id, event, people, seats, i, wall) {
 
 // Ease the wrist and gaze targets before the rig solves the elbows. Keep
 // attention, route and chair timing independent of the gesture blend.
-const gestures = ['type', 'look', 'listen', 'wave', 'stretch', 'ponder', 'offer', 'nod']
-function transition(last, person, pose, entering, now) {
+const gestures = ['type', 'look', 'listen', 'wave', 'stretch', 'ponder', 'offer', 'nod', 'mouse', 'glance']
+export function deskActivity(person) {
+  return person?.type === 'idle' && person.dependency ? 'dependency' : person?.type
+}
+export function transitionGesture(last, person, pose, entering, now) {
   const id = person?.id
-  const state = person?.type === 'idle' && person.dependency ? 'dependency' : person?.type
+  const state = deskActivity(person)
   const same = last && last.id === id
   let blend = same ? last.blend : undefined
   if ((same && (state !== last.state || (last.entering && !entering))) || (pose.departing && last?.id)) {
@@ -189,6 +195,7 @@ export function liveMotion() {
         plan !== previous.plan &&
         (plan.glass !== previous.plan.glass ||
           plan.garden !== previous.plan.garden ||
+          plan.veranda !== previous.plan.veranda ||
           plan.width !== previous.plan.width ||
           plan.depth !== previous.plan.depth ||
           plan.seats.length !== previous.plan.seats.length ||
@@ -305,7 +312,7 @@ export function liveMotion() {
       const event = p && !entering && pairs?.get(p.id)
       if (event && !['stale', 'end', 'waiting'].includes(p.type))
         acknowledge(pose, p.id, event, people, plan.seats, i, wall)
-      frames[i] = p || pose.departing ? transition(frames[i], p, pose, entering, now) : undefined
+      frames[i] = p || pose.departing ? transitionGesture(frames[i], p, pose, entering, now) : undefined
     }
     return dock
   }

@@ -46,6 +46,7 @@ export function buildOffice(key, settings = {}, sessions = null, now = Date.now(
     const level = floors.length
     const config = dimensions(key, level, capacity)
     if (width && depth) Object.assign(config, { width, depth })
+    if (settings.veranda ?? (!width && example)) config.veranda = true
     Object.assign(config, { garden: garden ?? true, glass: glass ?? config.glass, deskShift })
     // Keep established desks on a remaining floor when a worker checks
     // out. Empty upper floors still close and a manual redesign resets bays.

@@ -3,7 +3,7 @@ import { atelierKit } from './atelier-kit.js'
 import { catHome } from './cat-home.js'
 import { originalLinen, upholstery } from './decor-textiles.js'
 
-export function readingNook(plan) {
+export function readingNook(plan, catId) {
   const { block, ovoid, spindle, add, cord, bake } = atelierKit()
   const maple = 0xaa6d46
   const [linen, trim, leftPillow, rightPillow, stripe, blanket, fringe] = originalLinen(plan.floor)
@@ -96,7 +96,7 @@ export function readingNook(plan) {
   root.position.set(plan.nook[0], 0, plan.nook[1])
   const bench = bake()
   root.add(bench)
-  return { root, ...catHome(root), cover: upholstery(bench, plan.floor) }
+  return { root, ...catHome(root, catId), cover: upholstery(bench, plan.floor) }
 }
 export function maquette([x, z]) {
   const { block, spindle, ovoid, bake } = atelierKit()

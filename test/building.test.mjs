@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createBuilding, elevation } from '../public/building.js'
 import { buildOffice } from '../public/work.js'
+import { bayCentre, bayDepth, bayRadius } from '../public/veranda-plan.js'
 
 test('each window leads to the correct desk even across differently sized upper floors', () => {
   for (const [width, depth] of [
@@ -55,10 +56,12 @@ test('projected labels pick their own 3D windows after orbit, seasonal changes a
     domElement: Object.assign(new EventTarget(), { clientWidth: 1060, clientHeight: 800 }),
     clear() {},
     clearDepth() {},
-    render() {},
+    render(scene) {
+      if (scene?.isScene) this.building = scene
+    },
   }
   const retired = []
-  const building = createBuilding(renderer, Array(6).fill(null), (group) => retired.push(group))
+  const building = createBuilding(renderer, (group) => retired.push(group))
   const params = {
     office: buildOffice('canopy'),
     season: 'Spring',
@@ -77,13 +80,27 @@ test('projected labels pick their own 3D windows after orbit, seasonal changes a
   check()
   building.orbit(42, 17)
   const anchors = check()
+  function terrace() {
+    return renderer.building.getObjectByName('Meeting terrace')
+  }
   for (const region of ['atlantic', 'socal', 'cascadia']) {
     params.region = region
     assert.deepEqual(check(), anchors, 'switching architecture preserves framing and desk coordinates')
+    const { width, depth } = elevation(params.office.floors)
+    const slab = terrace()
+    assert.equal(slab.position.x, bayCentre(width))
+    assert.equal(slab.position.z, depth / 2)
+    slab.geometry.computeBoundingBox()
+    const { min, max } = slab.geometry.boundingBox
+    assert.ok(Math.abs(min.z) < 1e-5 && Math.abs(max.z - bayDepth) < 1e-5)
+    assert.ok(Math.abs(max.x - bayRadius) < 1e-5 && Math.abs(min.x + bayRadius) < 1e-5)
     check()
   }
   assert.equal(retired.length, 3)
   assert.equal(new Set(retired.map((group) => group.name)).size, 3)
+  params.office = buildOffice('canopy', { veranda: false })
+  assert.deepEqual(check(), anchors)
+  assert.equal(terrace(), undefined)
   renderer.domElement.clientWidth = 390
   params.season = 'Dormant'
   check()

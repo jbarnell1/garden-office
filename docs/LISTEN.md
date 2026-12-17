@@ -1,6 +1,6 @@
 # Music in the garden
 
-[Visit the turntable](https://jbarnell1.github.io/garden-office/#listen). In the office, click the record player on the cabinet below the framed landscape, or press **R**. Use the power button on the left. Pick a sleeve to change records. You can also choose a sleeve in silence and press power later.
+[Visit the turntable](https://jbarnell1.github.io/garden-office/#listen). In the office, click the record player on the cabinet below the framed landscape, or press **R**. Use the power button on the left. Pick a sleeve to change records. **Tap the selected sleeve again** to flip between sides A and B. You can also choose a sleeve in silence and press power later.
 
 [![The walnut turntable with three illustrated sleeves for the forest, courtyard and harbor](screenshots/turntable.webp)](https://jbarnell1.github.io/garden-office/#listen)
 
@@ -9,6 +9,14 @@
 | Cascadia | [Cedar Shade](https://jbarnell1.github.io/garden-office/#listen=cascadia) · 72 bpm | Brushed snare on beats two and four, a soft bass drum and electric piano through the rain. |
 | SoCal | [Courtyard Air](https://jbarnell1.github.io/garden-office/#listen=socal) · 86 bpm | A shaker alternates quick and slow strokes between the nylon guitar chords. |
 | New England | [Glass Floats](https://jbarnell1.github.io/garden-office/#listen=atlantic) · 78 bpm | A low drum, a brush and a soft shaker keep time in three under the felt piano. |
+
+### Side B
+
+| Sleeve | Piece | What to listen for |
+| --- | --- | --- |
+| Cascadia | After the Rain · 69 bpm | A descending bass line leaves room for the electric piano to answer. |
+| SoCal | Apricot Shade · 82 bpm | A muted guitar picks out the notes above a quiet shaker. |
+| New England | Porch Light · 75 bpm | A felt piano settles into a slow three-beat sway. |
 
 These are original instrumental pieces. The timbres, including the piano and guitar, are synthesized locally. No samples to download, streaming service, microphone access or account. Garden Office starts silent.
 

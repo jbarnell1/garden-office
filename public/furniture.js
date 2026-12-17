@@ -1,4 +1,6 @@
 import * as THREE from './three.js'
+import { drawAlbum, drawPrint, postcardUV, studios } from './regional-interiors.js'
+import { espressoHousing } from './espresso.js'
 
 // All dimensions are metres. Materials stay shared so the room can batch static meshes.
 const { PI, sin, cos } = Math
@@ -275,21 +277,21 @@ function display(index) {
   })
 }
 
-function monitor(g, index) {
+function monitor(g, index, { print, lacquer }) {
   const stand = detail(g, 'Adjustable monitor', 0, 0.74, 0.166)
   block(stand, silver, 0, 0.009, 0, 0.222, 0.018, 0.153, 0.03, 0.005)
   block(stand, silver, 0, 0.173, 0.044, 0.069, 0.316, 0.032, 0.008)
   cylinder(stand, pewter, 0, 0.327, 0.043, 0.018, 0.094).rotation.z = PI / 2
   const panel = detail(stand, 'Display', 0, 0.343, 0)
   panel.rotation.x = 0.08
-  block(panel, silver, 0, 0, 0, 0.642, 0.036, 0.385, 0.018, 0.006).rotation.x = PI / 2
+  block(panel, lacquer, 0, 0, 0, 0.642, 0.036, 0.385, 0.018, 0.006).rotation.x = PI / 2
   block(panel, ink, 0, 0.008, -0.018, 0.635, 0.006, 0.359, 0.013, 0.002).rotation.x = PI / 2
   decal(panel, display(index), 0, 0.008, -0.0214, 0.612, 0.34425, true)
-  const snapshot = detail(panel, 'Taped travel photo', -0.195, 0.064, 0.019, 0.0)
+  const snapshot = detail(panel, 'Taped travel photo', -0.179, 0.031, 0.019)
   snapshot.rotation.z = 0.12 - 0.08 * index
-  block(snapshot, '#fff9ee', 0, 0, 0, 0.128, 0.108, 0.001)
-  decal(snapshot, print(index), 0, 0.006, 0.0011, 0.112, 0.079)
-  block(snapshot, '#e2bd91', -0.012, 0.054, 0.0014, 0.067, 0.021, 0.001).rotation.z = 0.105
+  block(snapshot, '#fffaf0', 0, 0, 0, 0.213, 0.176, 0.001)
+  print(snapshot, index, 0, 0.009, 0.0011, 0.195, 0.138)
+  block(snapshot, '#ffe09b', -0.012, 0.088, 0.0014, 0.072, 0.023, 0.001).rotation.z = 0.105
   for (let i = 0; i < 2; i++) {
     const note = detail(panel, 'Page marker', 0.185 + i * 0.09, 0.114 - i * 0.035, 0.019)
     note.rotation.z = i ? 0.08 : -0.092
@@ -465,7 +467,7 @@ function deskLamp(g, x, z) {
   cylinder(lamp, brass, 0, 0.355, 0, 0.019, 0.008)
 }
 
-function stationery(g) {
+function stationery(g, print) {
   const pin = detail(g, 'Samples', -0.577, 0.74, 0.303, -0.08)
   block(pin, oak(), 0, 0.153, 0, 0.378, 0.306, 0.023, 0.008)
   // Hanging linen cards on the gallery side of the pinboard.
@@ -487,7 +489,7 @@ function stationery(g) {
     const sheet = detail(pin, 'Swatch', x, y, -0.015)
     sheet.rotation.z = turn
     block(sheet, '#fff6e2', 0, 0, 0, 0.114, 0.111, 0.002)
-    decal(sheet, print(i), 0, 0.009, -0.0015, 0.101, 0.074, true)
+    print(sheet, i, 0, 0.009, -0.0015, 0.101, 0.074, true)
     block(sheet, pewter, 0.019, -0.038, -0.0015, 0.055, 0.004, 0.001)
     cylinder(sheet, brass, 0, 0.05, -0.004, 0.006, 0.005).rotation.x = PI / 2
   }
@@ -539,53 +541,42 @@ const glow = new THREE.MeshStandardMaterial({
   roughness: 0.5,
 })
 
-function print(index) {
-  return cached(materials, 'print/' + index, () => {
-    const map = texture(384, 272, (c, rand) => {
-      if (index === 4) {
-        c.fillStyle = '#304e47'
-        c.fillRect(0, 0, 384, 272)
-        c.strokeStyle = '#dab780'
-        c.lineWidth = 2
-        c.strokeRect(11, 11, 362, 250)
-        c.fillStyle = '#ffe5be'
-        c.font = 'italic 40px Georgia, serif'
-        c.fillText('Garden café', 42, 65)
-        c.fillRect(44, 84, 293, 2)
-        c.font = '24px Georgia, serif'
-        for (const [i, drink] of ['Flat white', 'Roasted barley tea', 'House blend'].entries()) {
-          c.fillText(drink, 44, 130 + i * 43)
-          c.fillText(['04', '03', '02'][i], 295, 130 + i * 43)
-        }
-        return
-      }
-      c.fillStyle = ['#f1ab83', '#86c0cd', '#a3a0bd', '#e6b866'][index]
-      c.fillRect(0, 0, 384, 272)
-      c.fillStyle = '#fff0be'
-      c.beginPath()
-      c.arc(index % 2 ? 102 : 272, 99, 54, 0, tau)
-      c.fill()
-      for (let j = 0; j < 3; j++) {
-        c.fillStyle = ['#809998', '#477c71', '#2a524c'][j]
-        c.beginPath()
-        c.moveTo(0, 272)
-        for (let k = 0; k < 385; k += 4)
-          c.lineTo(k, 143 + 28 * j + 36 * sin(index + j + k * 0.013) + rand() * 5)
-        c.lineTo(384, 272)
-        c.fill()
-      }
-      c.fillStyle = '#283d43'
-      for (let k = 0; k < 9; k++) {
-        const x = index % 2 ? 253 + k * 14 : 18 + k * 14
-        c.beginPath()
-        c.moveTo(x - 20, 272)
-        c.lineTo(x, 230 - 90 * rand())
-        c.lineTo(x + 20, 272)
-        c.fill()
-      }
-    })
-    return new THREE.MeshStandardMaterial({ map, roughness: 0.84 })
-  })
+// Keep the same material identities through desk cloning and lift previews.
+// Repainting happens only when the region changes, never on the render loop.
+export function studioFinishes() {
+  const timber = oak().clone()
+  const enamel = cream().clone()
+  const lacquer = oak().clone()
+  const clay = cream().clone()
+  const swatches = { timber, enamel, lacquer, clay }
+  const housings = new Map()
+  const album = texture(768, 544, () => {})
+  album.userData.shared = true
+  const postcard = new THREE.MeshStandardMaterial({ map: album, roughness: 0.84 })
+  const menu = new THREE.MeshStandardMaterial({ map: texture(384, 272, () => {}), roughness: 0.84 })
+  let current
+  function change(region) {
+    if (!Object.hasOwn(studios, region)) region = 'cascadia'
+    if (current === region) return
+    current = region
+    for (const [name, part] of housings) part.material.visible = name === region
+    for (const [name, mat] of Object.entries(swatches)) mat.color.set(studios[region][name])
+    drawAlbum(album.image, region)
+    drawPrint(menu.map.image.getContext('2d'), region, 4)
+    album.needsUpdate = menu.map.needsUpdate = true
+  }
+  function print(group, index, ...coords) {
+    postcardUV(decal(group, postcard, ...coords).geometry, index)
+  }
+  function housing(group) {
+    for (const region of Object.keys(studios)) {
+      const part = cached(housings, region, () => espressoHousing(region))
+      part.material.visible = region === current
+      group.add(part.clone())
+    }
+  }
+  change('cascadia')
+  return { ...swatches, print, change, album, menu, housing }
 }
 
 function bloom(parent, x, y, z, size = 1) {
@@ -779,11 +770,11 @@ function architect(g) {
   }
 }
 
-export function makeDesk(index = 0) {
+export function makeDesk(index = 0, finishes = studioFinishes()) {
   index = index % 4
   const g = new THREE.Group()
   g.name = ['Colour studio', 'Development', 'Architecture', 'Editorial'][index]
-  const timber = oak()
+  const timber = finishes.timber
   block(g, timber, 0, 0.716, 0, 1.72, 0.048, 0.8, 0.056, 0.01)
   block(g, mat('#d7ae82', 'oak'), 0, 0.669, 0.205, 1.47, 0.051, 0.052, 0.009)
   for (const side of [-1, 1]) {
@@ -797,14 +788,14 @@ export function makeDesk(index = 0) {
   }
   block(g, timber, 0.502, 0.613, 0.005, 0.325, 0.162, 0.567, 0.014)
   block(g, '#775848', 0.502, 0.614, -0.28, 0.299, 0.138, 0.006)
-  block(g, timber, 0.502, 0.614, -0.292, 0.294, 0.131, 0.018, 0.005)
+  block(g, finishes.lacquer, 0.502, 0.614, -0.292, 0.294, 0.131, 0.018, 0.005)
   block(g, brass, 0.502, 0.628, -0.313, 0.113, 0.012, 0.031, 0.004)
-  monitor(g, index)
+  monitor(g, index, finishes)
   inputDevices(g, index)
   if (index === 1 || index === 2) taskLamp(g, index)
   else deskLamp(g, 0.666, 0.202)
   if (index === 0) {
-    stationery(g)
+    stationery(g, finishes.print)
     satchel(g)
     bloom(g, 0.414, 0.74, 0.18, 0.86)
   } else if (index === 1) {
@@ -893,18 +884,16 @@ export function makeChair(index = 0) {
   return g
 }
 
-function espressoMachine(g) {
+function espressoMachine(g, { enamel: body, timber, housing }) {
   const metal = mat('#c2c1bd', 'metal')
-  const body = mat('#efe4ce', 'glaze')
   block(g, pewter, 0, 0.017, 0.001, 0.545, 0.034, 0.385, 0.031)
   block(g, metal, 0, 0.054, 0, 0.581, 0.05, 0.421, 0.037)
   block(g, ink, 0, 0.08, 0.087, 0.508, 0.008, 0.195, 0.018)
   for (let i = -11; i <= 11; i++) block(g, metal, i * 0.021, 0.086, 0.087, 0.01, 0.005, 0.162, 0.003, 0.0015)
   block(g, body, 0, 0.221, -0.122, 0.56, 0.306, 0.17, 0.03)
   block(g, metal, 0, 0.21, -0.033, 0.514, 0.263, 0.014, 0.006)
-  block(g, body, 0, 0.381, -0.002, 0.593, 0.139, 0.416, 0.041, 0.018)
-  block(g, brass, 0, 0.303, 0.08, 0.54, 0.015, 0.227, 0.015)
-  block(g, metal, 0, 0.452, -0.054, 0.504, 0.015, 0.24, 0.019)
+  housing(g)
+  block(g, brass, 0, 0.305, 0.08, 0.54, 0.022, 0.227, 0.015)
   for (let i = 0; i < 2; i++) {
     const x = i ? 0.089 : -0.111
     cylinder(g, pewter, x, 0.279, 0.093, 0.061, 0.043, 0.068)
@@ -912,7 +901,7 @@ function espressoMachine(g) {
     cylinder(g, brass, x, 0.229, 0.093, 0.013, 0.02)
     const grip = detail(g, 'Portafilter', x, 0.249, 0.093, i ? 0.43 : -0.57)
     cylinder(grip, brass, 0, 0, 0.063, 0.009, 0.06).rotation.x = PI / 2
-    cylinder(grip, '#654331', 0, 0, 0.122, 0.016, 0.097, 0.013).rotation.x = PI / 2
+    cylinder(grip, timber, 0, 0, 0.122, 0.016, 0.097, 0.013).rotation.x = PI / 2
     cup(g, x, 0.089, 0.093, cream(), i === 0 ? PI : 0)
   }
   curve(
@@ -949,11 +938,10 @@ function espressoMachine(g) {
     block(g, ink, 0.032 * sin(a), 0.38 + 0.032 * cos(a), 0.23, 0.002, 0.007, 0.002).rotation.z = -a
   }
   span(g, '#b44332', [0, 0.38, 0.231], [0.019, 0.403, 0.231], 0.003, 0.0006)
-  for (let i = 0; i < 3; i++) cup(g, (i - 1) * 0.132, 0.46, -0.062, cream(), PI * 0.32, false)
 }
-function grinder(g) {
+function grinder(g, body) {
   block(g, pewter, 0, 0.018, 0, 0.221, 0.036, 0.282, 0.028)
-  lathe(g, cream(), 0, 0.036, -0.036, [
+  lathe(g, body, 0, 0.036, -0.036, [
     [0, 0],
     [0.089, 0],
     [0.081, 0.031],
@@ -1055,18 +1043,18 @@ function citrus(parent, x, y, z) {
   }
 }
 
-function cafeBoard(g, y) {
+function cafeBoard(g, y, menu) {
   const board = detail(g, 'Chalkboard', -0.076, y, -0.164, -0.08)
   block(board, oak(), 0, 0.018, 0, 0.595, 0.036, 0.12, 0.012)
   block(board, mat('#81573c', 'oak'), 0, 0.226, 0, 0.564, 0.418, 0.021, 0.007)
-  decal(board, print(4), 0, 0.227, 0.011, 0.537, 0.381)
+  decal(board, menu, 0, 0.227, 0.011, 0.537, 0.381)
   for (const x of [-0.22, 0.22]) cylinder(board, brass, x, 0.405, 0.015, 0.006, 0.007).rotation.x = PI / 2
 }
 
-export function makeCafe() {
+export function makeCafe(finishes = studioFinishes()) {
   const g = new THREE.Group()
   g.name = 'Courtyard coffee bar'
-  const wood = oak()
+  const { timber: wood, lacquer, print, clay, enamel } = finishes
   const slate = mat('#8e7765', 'metal')
   const stone = mat('#f5e7da', 'stone')
   block(g, slate, 0, 0.058, -0.015, 2.18, 0.116, 0.505, 0.035)
@@ -1080,14 +1068,18 @@ export function makeCafe() {
     if (side === 1) {
       for (let row = 0; row < 3; row++) {
         const y = 0.29 + row * 0.222
-        block(g, wood, x, y, 0.275, 0.756, 0.211, 0.023, 0.006)
+        block(g, lacquer, x, y, 0.275, 0.756, 0.211, 0.023, 0.006)
         block(g, brass, x, y + 0.046, 0.299, 0.232, 0.015, 0.031, 0.006)
       }
     } else {
-      block(g, wood, x, 0.512, 0.276, 0.758, 0.656, 0.025, 0.008)
-      for (let i = -9; i <= 9; i++) block(g, wood, x + i * 0.04, 0.512, 0.293, 0.028, 0.653, 0.018, 0.008)
+      block(g, lacquer, x, 0.512, 0.276, 0.758, 0.656, 0.025, 0.008)
+      for (let i = -9; i <= 9; i++) block(g, lacquer, x + i * 0.04, 0.512, 0.293, 0.028, 0.653, 0.018, 0.008)
     }
   }
+  // A framed enamel tile echoes the postcard at the colour desk.
+  block(g, brass, 0, 0.51, 0.307, 0.495, 0.359, 0.014, 0.005)
+  block(g, cream(), 0, 0.51, 0.315, 0.479, 0.343, 0.005, 0.002)
+  print(g, 0, 0, 0.51, 0.318, 0.452, 0.32)
   // Slender brass suspension rails hold the shelf clear of the glazing.
   for (const x of [-0.96, 0.96]) {
     cylinder(g, brass, x, 1.49, -0.275, 0.014, 1.16)
@@ -1101,8 +1093,8 @@ export function makeCafe() {
     block(g, wood, 0, h, -0.204, 2.227, 0.034, 0.236, 0.032)
     block(g, glow, 0, h - 0.021, -0.119, 1.802, 0.008, 0.012, 0.003)
   }
-  espressoMachine(detail(g, 'Espresso machine', -0.245, 0.91, -0.012))
-  grinder(detail(g, 'Grinder', 0.251, 0.91, -0.044))
+  espressoMachine(detail(g, 'Espresso machine', -0.245, 0.91, -0.012), finishes)
+  grinder(detail(g, 'Grinder', 0.251, 0.91, -0.044), enamel)
   bloom(g, -0.986, 0.91, -0.039, 1.19)
   plates(g, -0.707, 0.91, 0.096, 4)
   block(g, wood, 0.749, 0.925, 0.037, 0.558, 0.03, 0.31, 0.031)
@@ -1113,12 +1105,12 @@ export function makeCafe() {
     upper = 1.993
   plates(g, -0.754, shelf, -0.181, 5)
   plates(g, -0.529, shelf, -0.181, 4)
-  const pottery = [cream(), mat('#cb825f', 'glaze'), mat('#839d92', 'glaze')]
+  const pottery = [cream(), clay, enamel]
   for (let i = 0; i < 5; i++) cup(g, -0.211 + 0.144 * i, shelf, -0.172, pottery[i % 3], 0.55, false)
   jar(g, 0.595, shelf, -0.187, '#a0a992', 1.34)
   jar(g, 0.801, shelf, -0.187, '#ad8069', 1.16)
   plant(g, -0.746, upper, -0.154, 1.12)
-  cafeBoard(g, upper)
+  cafeBoard(g, upper, finishes.menu)
   citrus(g, 0.426, upper, -0.169)
   for (const x of [0.691, 0.856]) {
     const vase = lathe(g, mat(x > 0.8 ? '#97b8ac' : '#c8896b', 'glaze'), x, upper, -0.181, [

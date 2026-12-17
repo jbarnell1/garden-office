@@ -3,6 +3,7 @@ import { createPerson } from './characters.js'
 import { faces, swatches } from './wardrobe.js'
 import { portraitBackdrop, portraitRegions } from './portrait-backdrop.js'
 import { portraitProps, latte } from './portrait-props.js'
+import { officeCat } from './contracts-cat.js'
 
 const poses = {
   wave: { x: 0.094, yaw: 0.328, tilt: 0.048, gesture: { wave: 1, look: -0.51, incline: -0.05 } },
@@ -16,18 +17,18 @@ const poses = {
 }
 export const portraitPoses = Object.freeze(Object.keys(poses))
 
-export function printOptions(look, { region = 'cascadia', pose = 'wave', size = 1200 } = {}) {
+export function printOptions(look, { region = 'cascadia', pose = 'wave', size = 1200, cat } = {}) {
   if (!Number.isInteger(look) || look < 0 || look >= faces * swatches.length)
     throw new RangeError('Unknown outfit')
   if (!portraitRegions.includes(region) || !portraitPoses.includes(pose))
     throw new RangeError('Unknown portrait')
   if (!Number.isInteger(size) || size < 320 || size > 1600) throw new RangeError('Invalid portrait size')
-  return { look, region, pose, size }
+  return { look, region, pose, size, ...(pose === 'cat' && cat && { cat: officeCat(cat).id }) }
 }
 
 // This miniature set has no reference to the active floor, actor, camera,
 // weather or session. Its materials can all be released together.
-export function printSet({ look, region, pose }) {
+export function printSet({ look, region, pose, cat }) {
   const scene = new T.Scene()
   const actor = createPerson(look)
   const { x, yaw, tilt, gesture } = poses[pose]
@@ -41,7 +42,7 @@ export function printSet({ look, region, pose }) {
   actor.root.traverse((o) => {
     if (o.isMesh) o.material = fabric
   })
-  scene.add(actor.root, portraitProps(region, pose))
+  scene.add(actor.root, portraitProps(region, pose, cat))
   if (pose === 'coffee') {
     const cup = actor.root.getObjectByName('Coffee')
     cup.rotation.x = 0.125

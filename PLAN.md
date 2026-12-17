@@ -327,7 +327,17 @@ Allow a brief, occasional activity caption for meaningful observable work. Use k
 
 ### 13. A first visit that feels like arriving
 
-**Future work.** Offer an optional conversation with Maya on first visit. Help people pick a project, link related repositories deliberately, check providers and find an existing chat. Let them try an example or skip and return later. Introduce controls in context at the first relevant action. Avoid a mandatory setup wizard, automatic repository scans or surprise provider usage.
+**First release.** Maya’s optional local introduction helps people choose a project, link related repositories deliberately, check installed provider tools and find a conversation. Practice, skip or return through Office tools. The guide starts no model turns and never scans sibling folders. Test the path with an empty office, an unavailable folder, no provider and a returning visitor.
+
+### 13.1. From the desk to the coast
+
+**Implemented.** Each coast has its own architecture, café, prints, music and planting. Use a projecting meeting terrace without changing desk identities or capacity. Keep the building alive from a distance and preserve reduced motion. Zoom back from a room through the building to campus, then approach the island and floor under the pointer. Keep buttons and keys. Crossing a view boundary cannot start work, survey projects or bypass a folder check.
+
+**Evidence.** The offline walkthroughs in [check-reception](scripts/check-reception.mjs), [check-terrace](scripts/check-terrace.mjs) and [check-zoom](scripts/check-zoom.mjs) cover the local introduction, all three coasts and a trip across campus into a second building. These use fictional data and test both desktop and phone layouts. Native Mac signing and permission testing remain downstream.
+
+### 13.2. Voice beta and private Mac delivery
+
+**Next, after the artwork.** Hold to dictate an editable message. Release to review, cancel to discard and explicitly send from the original chat. Require microphone consent and an approved transcription path. Keep the public demo silent by default and free of recording. Follow the [Electron build brief](docs/ELECTRON-BUILD.md) for the private signing, distribution, permission tests and downstream receipt.
 
 ## Pixel Agents coverage
 

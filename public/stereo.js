@@ -246,25 +246,26 @@ function approach(value, selected, step) {
 
 export function updateStereo(
   group,
-  { power = false, record = 'cascadia', volume = 0.5, motion = true, time = 0 } = {},
+  { power = false, record = 'cascadia', sideB = false, volume = 0.5, motion = true, time = 0 } = {},
 ) {
   const deck = controls.get(group)
   if (!deck) return false
   const elapsed = Math.max(0, time - deck.time)
   deck.time = time
   const changedPower = deck.on !== power
-  const changedRecord = deck.record !== record
+  const changedRecord = deck.record !== record || deck.sideB !== sideB
   if (changedPower) {
     deck.on = power
     deck.power.material.emissive.setHex(power ? 0x119966 : 0)
   }
   if (changedRecord) {
     deck.record = record
+    deck.sideB = sideB
     deck.selected = Math.max(
       0,
       records.findIndex(([id]) => id === record),
     )
-    deck.disc.material.color.setHex(records[deck.selected][1])
+    deck.disc.material.color.setHex(sideB ? [0xe0ac53,0x428f98,0xd87160][deck.selected] : records[deck.selected][1])
   }
   deck.volume.rotation.z = (0.5 - T.MathUtils.clamp(volume, 0, 1)) * 4.65
   if (deck.spinning && power && motion)

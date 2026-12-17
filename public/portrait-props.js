@@ -211,7 +211,7 @@ export function latte(cup) {
   return steam
 }
 
-export function portraitProps(region, pose) {
+export function portraitProps(region, pose, catId) {
   const palette = finish(region)
   const group = new T.Group()
   const { add, bake } = atelierKit()
@@ -221,7 +221,7 @@ export function portraitProps(region, pose) {
   add(counter(palette.floor[0], pot, pose === 'cat'), null, 0, top, 0.573)
   add(new T.BoxGeometry(1.57, 0.002, 0.004), palette.post, 0, top, 0.791)
   if (pose === 'cat') {
-    const cat = sleepingCat()
+    const cat = sleepingCat(catId)
     cat.root.scale.setScalar(0.865)
     cat.root.position.set(0.113, top + 0.056, 0.47)
     cat.root.rotation.y = -0.19

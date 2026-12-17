@@ -54,6 +54,7 @@ export function buildAtelier(
     glass: study = true,
     floor = 0,
     headquarters = false,
+    veranda = false,
     bed = [0, 0.79],
     telescope,
   } = {},
@@ -116,12 +117,16 @@ export function buildAtelier(
   // Bake static detail into one draw per surface finish.
   function place(geo, mat, color, x, y, z) {
     geo.translate(x, y, z)
-    const rgb = new THREE.Color(color)
+    // The first tint is spring/summer. Preserve optional fall, dormant and
+    // snowy tints until the clay parts are merged into one vertex buffer.
+    const rgb = new THREE.Color(Array.isArray(color) ? color[0] : color)
     const colors = new Float32Array(geo.attributes.position.count * 3)
     for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i)
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     if (!batches.has(mat)) batches.set(mat, [])
-    batches.get(mat).push(geo.index ? geo.toNonIndexed() : geo)
+    const part = geo.index ? geo.toNonIndexed() : geo
+    if (Array.isArray(color)) part.userData.seasons = color
+    batches.get(mat).push(part)
   }
 
   // The slab carries all floor finishes. Draw just two upward-facing
@@ -149,9 +154,9 @@ export function buildAtelier(
   }
 
   const { X, Z, galleryEnd, gallery, half, back, left } = buildEnvelope(
-    { width, depth, study, loft, headquarters, floor },
+    { width, depth, study, loft, headquarters, floor, veranda },
     { finishSet, cedar, coastal, patio, oak, blonde, bronze, brass, cream },
-    { block, place, turned, stone, ash, clay, metal, glass },
+    { block, place, turned, stone, ash, clay, metal, glass, paper },
   )
 
   function wire(from, to, radius, mat = metal, color = brass) {
@@ -510,8 +515,31 @@ export function buildAtelier(
   lantern(-X + 0.77, 2.041, 0.155)
   lantern(-X + 1.137, 2.297, 0.126)
 
+  const patches = []
+  let previousTint = 0
+  function planting(season) {
+    const index = season === 'Winter' ? 3 : season === 'Dormant' ? 2 : season === 'Autumn' ? 1 : 0
+    if (previousTint === index) return
+    previousTint = index
+    const tint = new THREE.Color()
+    for (const { colors, start, end, tones } of patches) {
+      tint.set(tones[index])
+      for (let i = start; i < end; i++) colors.setXYZ(i, tint.r, tint.g, tint.b)
+    }
+    if (patches.length) patches[0].colors.needsUpdate = true
+  }
   for (const [mat, geometries] of batches) {
     const mesh = new THREE.Mesh(mergeGeometries(geometries), mat)
+    if (veranda && mat === clay) {
+      const colors = mesh.geometry.attributes.color
+      let start = 0
+      for (const part of geometries) {
+        const end = start + part.attributes.position.count
+        const tones = part.userData.seasons
+        if (tones) patches.push({ colors, start, end, tones })
+        start = end
+      }
+    }
     mesh.castShadow = mat !== glass && mat !== paper
     mesh.receiveShadow = mat !== glass
     root.add(mesh)
@@ -521,5 +549,5 @@ export function buildAtelier(
     paper.emissiveIntensity = 0.025 + THREE.MathUtils.clamp(t, 0, 1) * 1.85
   }
   lighting(0)
-  return { root, lighting, region }
+  return { root, lighting, planting, region }
 }

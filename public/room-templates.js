@@ -6,7 +6,7 @@ import { icon } from './studio-ui.js'
 export const roomTemplates = [
   {
     name: 'Cove',
-    plan: { width: 10.8, depth: 8.8, deskShift: 0.14, glass: true, garden: true },
+    plan: { width: 10.8, depth: 8.8, deskShift: 0.14, glass: true, garden: true, veranda: true },
     decor: { gallery: 'terrarium', planter: 'herbs', rug: 'quilt', nook: 'moss' },
   },
   {

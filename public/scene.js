@@ -24,9 +24,11 @@ import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
 import { portraitStudio } from './portrait-studio.js'
 import { castRigs } from './cast-rigs.js'
 import { createPerson } from './characters.js'
+import { zoomAim } from './zoom-navigation.js'
 import { atelierSurfaces, buildAtelier } from './atelier.js'
 import { cornerPots } from './architecture.js'
-import { makeDesk, makeChair, makeCafe } from './furniture.js'
+import { makeDesk, makeChair, makeCafe, studioFinishes } from './furniture.js'
+import { tableGarden } from './table-gardens.js'
 import { growInside, outdoors } from './garden.js'
 import { floorPlan, smooth, mix, dist } from './blocking.js'
 import { deskGreeting, greetingLength } from './gesture-beats.js'
@@ -301,13 +303,14 @@ export function createStudio(canvas) {
   scene.add(sun, sun.target, fill, hemi)
   const indices = [0, 1, 2, 3, 4, 5]
   const cast = indices.map(createPerson)
-  const workstations = indices.map((i) => stamp(makeDesk(i % 4)))
-  const photos = portraitStudio(renderer, cast, workstations, hemi, fill)
-  const { portraits, elevations } = photos
+  const finishes = studioFinishes()
+  const workstations = indices.map((i) => stamp(makeDesk(i % 4, finishes)))
+  const photos = portraitStudio(renderer, cast, hemi, fill)
+  const { portraits } = photos
   renderer.setClearColor(0x000000, 0)
   const seating = indices.map((i) => stamp(makeChair(i % 4)))
   const stools = [0, 1].map((i) => stamp(makeChair(1 - i)))
-  const bar = stamp(makeCafe())
+  const bar = stamp(makeCafe(finishes))
   bar.rotation.y = Math.PI / 2
   let actors = [],
     chairs = [],
@@ -376,6 +379,11 @@ export function createStudio(canvas) {
   // live only for a visit. Keep the home room ready for the return journey.
   const preparing = new Map()
   const rooms = new Map()
+  let catId
+  function setCat(id) {
+    catId = id
+    for (const entry of rooms.values()) entry.nook.setCat(id, dispose)
+  }
   const roomDecor = decorateRooms(catchCloud, dispose)
   let decor = {},
     picture,
@@ -400,16 +408,20 @@ export function createStudio(canvas) {
     }
     decorDirty = false
   }
-  // A location change swaps only the architecture. Keep furniture, actors
-  // and any lift in flight anchored to the same plan and playback time.
+  // Regional objects change without moving any furniture, actors or lift.
   function shell(entry, plan, region) {
     const previous = entry.structure
     if (previous && previous.region === region) return entry
     if (previous) {
       previous.root.removeFromParent()
       dispose(previous.root)
+      entry.tableGarden.removeFromParent()
+      dispose(entry.tableGarden)
     }
     const next = buildAtelier(plan, region, surfaces)
+    entry.tableGarden = tableGarden(plan, next.region)
+    entry.table.add(entry.tableGarden)
+    catchCloud(entry.tableGarden)
     catchCloud(next.root)
     entry.room.add(next.root)
     entry.structure = next
@@ -424,6 +436,7 @@ export function createStudio(canvas) {
       plan.headquarters,
       plan.bed,
       plan.table,
+      plan.veranda,
       plan.draft,
       plan.telescope,
       plan.lounge,
@@ -446,6 +459,8 @@ export function createStudio(canvas) {
     while (!step.done) step = job.next()
     preparing.delete(key)
     const entry = step.value
+    // A display choice can change while this floor is warming up.
+    entry.nook.setCat(catId, dispose)
     rooms.set(key, entry)
     return entry
   }
@@ -464,7 +479,7 @@ export function createStudio(canvas) {
     const inside = growInside(plan)
     roomGroup.add(inside)
     yield
-    if (plan.zones) furnishZones(roomGroup, plan)
+    if (plan.zones) furnishZones(roomGroup, plan, finishes.album)
     const ambience = createAmbience(roomGroup, plan, inside)
     yield
     const canopy = inside.getObjectByName('Citrus canopy')
@@ -516,7 +531,7 @@ export function createStudio(canvas) {
     const stereo = createStereo(plan)
     roomGroup.add(stereo)
     yield
-    const nook = readingNook(plan)
+    const nook = readingNook(plan, catId)
     roomGroup.add(nook.root)
     shade(roomGroup, ...plan.nook, 3.28, 1.73, 0.6)
     nook.shadeWith(shade, catchCloud)
@@ -644,8 +659,10 @@ export function createStudio(canvas) {
     minute = undefined
   }
   function changeSeason(next, region, footprint = groundPlan) {
+    finishes.change(region)
     groundPlan = footprint
     season = next
+    structure?.planting(season)
     if (!groundPlan) return
     const key = [
       next,
@@ -653,11 +670,13 @@ export function createStudio(canvas) {
       groundPlan.width,
       groundPlan.depth,
       groundPlan.floor,
+      groundPlan.veranda,
       !!groundPlan.headquarters,
     ].join('/')
     if (grounds === key) return
     if (structure && structure.region !== region) {
       structure = roomFor(plan, region).structure
+      structure.planting(season)
       if (landing) shell(landing.entry, landing.next, region)
       minute = undefined
     }
@@ -722,7 +741,7 @@ export function createStudio(canvas) {
     }
     return { w, h }
   }
-  const building = createBuilding(renderer, elevations, dispose)
+  const building = createBuilding(renderer, dispose)
   function adjustCamera(dt, poses, instant, framing, ride, frameWidth) {
     const { w: fullWidth, h } = resize() ?? {}
     const w = frameWidth || fullWidth
@@ -760,12 +779,13 @@ export function createStudio(canvas) {
     const focus = follow >= 0 ? poses[follow] : null
     const extension = 1.66 * cab.scale.y
     const centre = 1.52 - 0.93 * sn
+    const apron = ride ? mix(+plan.veranda, +landing.next.veranda, ride) : +plan.veranda
     const lens = fitLens(
       w / h,
       az,
       tilt,
       (ride ? mix(plan.width, landing.next.width, ride) : plan.width) + extension,
-      ride ? mix(plan.depth, landing.next.depth, ride) : plan.depth,
+      (ride ? mix(plan.depth, landing.next.depth, ride) : plan.depth) + apron * 1.28,
       3.36,
       centre,
       hillside && w > 540 ? 0.82 : 0.91,
@@ -788,7 +808,7 @@ export function createStudio(canvas) {
     else {
       // Pull back to take in the whole tower without losing the ground floor.
       const reveal = plan.headquarters ? 1 - smooth(zoom, 0.57, 1) : 0
-      offset.set(extension / 2, centre - reveal * plan.floor * 1.58, 0)
+      offset.set(extension / 2, centre - reveal * plan.floor * 1.58, apron * 0.54)
     }
     if (!locked) {
       offset.addScaledVector(new T.Vector3(u, 0, -v), aim[0] * half)
@@ -1069,6 +1089,7 @@ export function createStudio(canvas) {
         if (entry.room === room) root.add(room)
         for (const actor of seated) actor.pose({ sit: 1, type: 1, time: ambientTime })
         entry.structure.lighting(interiorLight)
+        entry.structure.planting(season)
         entry.nook.update(ambientTime, 0, quiet)
         entry.ambience.shafts(sun, air, dusk)
         entry.ambience.update(conditions)
@@ -1207,6 +1228,7 @@ export function createStudio(canvas) {
       desiredZoom = canvas.clientWidth > 760 ? 2.12 : 2.36
     },
     setDecor,
+    setCat,
     setPicture,
     focusDecor,
     decorSpots: () => decorSpots(plan, camera, width, height),
@@ -1243,9 +1265,16 @@ export function createStudio(canvas) {
     get sequence() {
       return sequenceData
     },
-    zoomBy(s) {
+    get zoomLevel() {
+      return desiredZoom
+    },
+    zoomBy(s, point) {
       if (decorFocus) decorScale = T.MathUtils.clamp(decorScale * s, 0.55, 1.7)
-      else desiredZoom = T.MathUtils.clamp(desiredZoom * s, plan.headquarters ? 0.55 : 0.75, 4.25)
+      else {
+        const next = T.MathUtils.clamp(desiredZoom * s, plan.headquarters ? 0.55 : 0.75, 4.25)
+        aim = zoomAim(aim, next / desiredZoom, point, camera.view?.enabled ? camera.view.fullWidth : width, height)
+        desiredZoom = next
+      }
     },
     pan(x, y) {
       aim[0] = T.MathUtils.clamp(aim[0] - (2 * x) / height, -2.5, 2.5)

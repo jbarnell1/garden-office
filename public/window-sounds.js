@@ -117,6 +117,7 @@ export function windowSounds(
     output,
     music,
     station = 'off',
+    reverse = false,
     inBackground = false,
     isVisible = true,
     musicVolume = 62,
@@ -158,7 +159,7 @@ export function windowSounds(
         music = player(ctx, ctx.destination)
         if (!isVisible && !inBackground) music.visible(false)
       }
-      music.play(region, musicVolume)
+      music.play(region, musicVolume, reverse)
     } catch {
       music?.stop()
       inBackground = false
@@ -226,9 +227,10 @@ export function windowSounds(
     get musicFailed() {
       return musicFailed
     },
-    select(value, air) {
+    select(value, air, sideB = false) {
       if (!enabled || (!['off', 'auto'].includes(value) && !Object.hasOwn(records, value))) return
       station = value
+      reverse = sideB === true
       musicFailed = false
       if (station === 'off') {
         music?.stop()

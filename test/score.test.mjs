@@ -43,3 +43,27 @@ test('the quiet end of a fader allows a fine adjustment and can reach silence', 
   assert.ok(fader(32) < 0.06)
   for (let i = 0; i < 100; i++) assert.ok(fader(i) < fader(i + 1))
 })
+
+test('the reverse of each sleeve has its own pulse, low register and twelve-verse loop', () => {
+  for (const region of Object.keys(records)) {
+    const first = scoreBar(region, 0, true)
+    assert.notEqual(first.duration, scoreBar(region, 0).duration)
+    const variations = new Set()
+    for (let i = 0; i < songBars; i++) {
+      const { duration, notes } = scoreBar(region, i, true)
+      assert.equal(duration, first.duration)
+      assert.ok(notes.some((n) => n.voice === 'shaker'))
+      assert.ok(notes.some((n) => n.voice === 'drum'))
+      for (const note of notes) {
+        assert.ok(note.level > 0 && note.level < 0.05)
+        assert.ok(note.start >= 0 && note.start < duration)
+        assert.ok(note.hold > 0 && note.hold < duration * 1.3)
+        assert.ok(Number.isInteger(note.pitch) && note.pitch >= 30 && note.pitch <= 66)
+      }
+      if (i % 16 === 0)
+        variations.add(JSON.stringify(Array.from({ length: 16 }, (_, j) => scoreBar(region, i + j, true))))
+    }
+    assert.equal(variations.size, 12)
+    assert.deepEqual(scoreBar(region, songBars, true), first)
+  }
+})

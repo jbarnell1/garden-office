@@ -119,13 +119,14 @@ export function recordPlayer(ctx, destination) {
   const active = new Set()
   let visible = true,
     playing,
+    reverse = false,
     clock,
     bar = 0,
     at = 0
   const foreground = 2.9
   let ahead = foreground
-  function schedule(region, index, when) {
-    const measure = scoreBar(region, index)
+  function schedule(region, index, when, sideB = reverse) {
+    const measure = scoreBar(region, index, sideB)
     for (const note of measure.notes) {
       const { voice, level, pitch, hold } = note
       if (!bank.has(voice)) {
@@ -179,8 +180,9 @@ export function recordPlayer(ctx, destination) {
     main.gain.cancelScheduledValues(ctx.currentTime)
     main.gain.setTargetAtTime(recordGain(value), ctx.currentTime, 0.15)
   }
-  function play(region, value) {
-    if (playing === region) return
+  function play(region, value, sideB = false) {
+    if (playing === region && reverse === sideB) return
+    reverse = sideB
     const wait = playing ? 0.55 : 0.06
     if (playing) stop()
     playing = region

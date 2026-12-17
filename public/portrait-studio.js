@@ -4,9 +4,8 @@ import { faceOf } from './wardrobe.js'
 
 // Photograph each outfit once. Offscreen renders never resize or reparent
 // the active office, even while the editor is open over a paused frame.
-export function portraitStudio(renderer, cast, workstations, hemi, fill) {
+export function portraitStudio(renderer, cast, hemi, fill) {
   const portraits = [],
-    elevations = [],
     fittings = [],
     previews = []
   const view = new T.Scene()
@@ -41,7 +40,6 @@ export function portraitStudio(renderer, cast, workstations, hemi, fill) {
     const clear = renderer.getClearColor(new T.Color()),
       alpha = renderer.getClearAlpha()
     const { root, pose, wear } = actor
-    const desk = workstations[index].clone()
     try {
       wear(look)
       view.add(root)
@@ -53,18 +51,8 @@ export function portraitStudio(renderer, cast, workstations, hemi, fill) {
       const picture = take(eye, side ? 0xdee8dc : 0xefe2e3, 240, 240).toDataURL()
       if (fitting) return picture
       portraits[look] = picture
-      desk.position.z = 0.69
-      view.add(desk)
-      pose({ still: true, sit: 1, time: 0.4 })
-      const front = new T.OrthographicCamera(-1.2, 1.2, 0.96, -0.96, 0.1, 10)
-      front.position.set(1.25, 1.58, 4)
-      front.lookAt(0, 0.84, 0)
-      const tex = new T.CanvasTexture(take(front, null, 300, 240))
-      tex.colorSpace = T.SRGBColorSpace
-      tex.userData.shared = true
-      elevations[look] = tex
     } finally {
-      view.remove(root, desk)
+      view.remove(root)
       renderer.setRenderTarget(previous)
       renderer.setClearColor(clear, alpha)
     }
@@ -74,7 +62,6 @@ export function portraitStudio(renderer, cast, workstations, hemi, fill) {
   const model = (look) => (fittings[faceOf(look)] ??= createPerson(faceOf(look)))
   return {
     portraits,
-    elevations,
     prepare(floors) {
       for (const { plan } of floors)
         for (const look of plan.looks) if (!portraits[look]) photograph(look, model(look))

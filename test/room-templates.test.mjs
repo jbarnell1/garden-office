@@ -68,7 +68,7 @@ test('room codes reject extra fields, links, unknown versions and noncanonical n
     valid.replace('59', '47'),
     valid.replace('49', '64'),
     valid.replace('3.2', '5.2'),
-    valid.replace('3.2', '3.4'),
+    valid.replace('3.2', '3.8'),
     valid.replace('1213', '1214'),
     valid.replace('1213', '000'),
     valid.replace('59', '<svg>'),

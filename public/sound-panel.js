@@ -1,6 +1,5 @@
 import { listeningView } from './listening-view.js'
 import { recordSession } from './record-session.js'
-import { records } from './score.js'
 import { soundProfile, windowSounds } from './window-sounds.js'
 import { icon } from './studio-ui.js'
 
@@ -20,7 +19,7 @@ export function soundPanel({ $, label, modal, minutes, sheet, canvas, invalidate
       window.gardenDesktop?.setListening?.(playing)?.catch(() => {})
     }
     const title = soundProfile(air).title
-    const tune = deck.spinning() ? records[deck.record(air)].title : ''
+    const tune = deck.spinning() ? deck.title(air) : ''
     const audible = [sounds.volume ? title : '', tune].filter(Boolean).join(' and ')
     const symbol =
       time >= 1000 || time < 450 ? 'moon' : time >= 930 ? 'sunset' : time < 555 ? 'sunrise' : 'sun'
@@ -116,6 +115,7 @@ export function soundPanel({ $, label, modal, minutes, sheet, canvas, invalidate
       return {
         focused: active(),
         record: deck.record(air),
+        sideB: deck.sideB,
         power: deck.spinning(),
         volume: sounds.musicVolume / 100,
         time,

@@ -1,7 +1,7 @@
 import { locations } from './climate.js'
 import { icon } from './studio-ui.js'
+import { officeCat } from './contracts-cat.js'
 
-const poses = { wave: 'Wave', coffee: 'Coffee', cat: 'Marmalade' }
 const imageData = (file) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -12,7 +12,8 @@ const imageData = (file) =>
 
 // Only the current outfit and these two preset ids enter the camera.
 // The image is never read back from the live office canvas or stored.
-export function portraitEditor({ sheet, modal, look, region, render, desktop }) {
+export function portraitEditor({ sheet, modal, look, region, render, desktop, cat }) {
+  const poses = { wave: 'Wave', coffee: 'Coffee', cat: officeCat(cat).name }
   const canCopy = !!(navigator.clipboard?.write && window.ClipboardItem)
   sheet(
     'Portrait studio',
@@ -54,7 +55,7 @@ export function portraitEditor({ sheet, modal, look, region, render, desktop }) 
   const current = (id) => id === generation && root.isConnected && modal.open
   async function preview() {
     const id = ++generation
-    const selected = { pose, region: place.value }
+    const selected = { pose, region: place.value, cat: officeCat(cat).id }
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.pose === pose))
     for (const action of actions) action.disabled = true
     file = null

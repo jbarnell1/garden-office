@@ -6,11 +6,14 @@ import { walkingCat } from './cat-rig.js'
 import { sofa, perch, dishes } from './cat-sites.js'
 import { catTrip, napStart, napEnd, perchLanding, perchDeparture, tripLength, rugHeight } from './cat-trip.js'
 import { pulse } from './gesture-beats.js'
+import { officeCat } from './contracts-cat.js'
+
+const curledPrints = [-0.188, -0.096, 0.062, 0.202]
 
 // A visit can be scrubbed in Examples. In an occupied room Marmalade
 // follows accumulated animation time, never the wall clock of a hidden tab.
-export function catHome(root) {
-  const sleeper = sleepingCat()
+export function catHome(root, id) {
+  let sleeper = sleepingCat(id)
   const cat = new T.Group()
   sleeper.root.position.copy(sofa)
   cat.add(sleeper.root)
@@ -27,6 +30,19 @@ export function catHome(root) {
     shadow,
     coatLight
   const prints = []
+  function setCat(id, dispose) {
+    const next = officeCat(id)
+    if (next.id === sleeper.body.userData.catId) return
+    // Retain the picking group, contact shadows and outing clock. The old
+    // skin owns its skeleton. Release it before replacing either pose.
+    dispose(cat)
+    cat.clear()
+    walker = undefined
+    stroke = -Infinity
+    sleeper = sleepingCat(next.id)
+    coatLight?.(sleeper.root)
+    cat.add(sleeper.root)
+  }
   function invite(time, snack = !food) {
     if (depart !== undefined || !Number.isFinite(time)) return false
     food = snack
@@ -56,13 +72,30 @@ export function catHome(root) {
     shadow.position.set(p.x, height, p.z)
     shadow.material.opacity = 0.36 * Math.max(0, 1 - (p.air ?? 0) * 2.5) ** 2
     shadow.rotation.z = p.yaw - Math.PI / 2
+    const onTree = p.y >= perch.y && Math.hypot(p.x - perch.x, p.z - perch.z) < 0.18
     for (const [i, spot] of prints.entries()) {
+      if (!p.paws) {
+        // Reuse the walking shadows below the curled feet and tail. Let
+        // each forepaw pull away from its own shadow as the cat kneads.
+        const weights = sleeper.root.morphTargetInfluences
+        const turn = sleeper.root.rotation.y
+        const x = curledPrints[i]
+        const z = i < 2 ? 0.133 + 0.045 * weights[i * 2] : i === 2 ? 0.159 : 0.104
+        spot.position.set(
+          p.x + x * Math.cos(turn) + z * Math.sin(turn),
+          height,
+          p.z + z * Math.cos(turn) - x * Math.sin(turn),
+        )
+        spot.visible = true
+        spot.material.opacity = i < 2 ? 0.49 - 0.37 * weights[i * 2 + 1] : 0.38
+        continue
+      }
       const paw = p.paws?.[i]
-      spot.visible = !!paw && p.rise > 0.85 && p.y < 0.1 && p.z > 0.43
+      spot.visible = !!paw && p.rise > 0.85 && ((p.y < 0.1 && p.z > 0.43) || onTree)
       if (!spot.visible) continue
-      const floor = rugHeight(paw.z)
-      spot.position.set(paw.x, floor + 0.002, paw.z)
-      spot.material.opacity = Math.max(0, 0.49 - 8 * Math.max(0, paw.y - floor))
+      const floor = onTree ? perch.y : rugHeight(paw.z)
+      spot.position.set(paw.x + 0.012 * Math.sin(paw.yaw), floor + 0.002, paw.z + 0.012 * Math.cos(paw.yaw))
+      spot.material.opacity = Math.max(0, 0.62 - 12 * Math.max(0, paw.y - floor))
     }
   }
   function update(
@@ -114,10 +147,11 @@ export function catHome(root) {
     if (walker) walker.root.visible = false
     const site = napping ? perch : sofa
     sleeper.root.position.copy(site)
+    const tapped = sleeper.update(clip ?? time, napping ? 0 : reader, quiet, glance, tail, now)
     placeShadow(site)
     bowls.update(0)
-    return sleeper.update(clip ?? time, napping ? 0 : reader, quiet, glance, tail, now)
+    return tapped
   }
   const away = () => !sleeper.root.visible || sleeper.root.position.x === perch.x
-  return { cat, tree, dishes: bowls.root, update, pet, invite, shadeWith, away }
+  return { cat, tree, dishes: bowls.root, update, pet, invite, shadeWith, away, setCat }
 }

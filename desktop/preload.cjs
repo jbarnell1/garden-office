@@ -16,6 +16,13 @@ ipcRenderer.on('garden:resting', (_event, on, page) => {
   for (const notify of listeners) notify(on)
 })
 
+let approach, pendingApproach = false
+ipcRenderer.on('garden:approach', () => {
+  if (resting) return
+  if (approach) approach()
+  else pendingApproach = true
+})
+
 contextBridge.exposeInMainWorld('gardenDesktop', {
   platform: process.platform,
   onResting(callback) {
@@ -61,7 +68,13 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
   rememberClaude: async (choice) => ipcRenderer.invoke('garden:claude-save', await active, choice),
   watchingClaude: async (on) => ipcRenderer.invoke('garden:claude-watching', await active, on),
   checkOffices: () => ipcRenderer.invoke('garden:check-offices'),
-  visitProject: (key) => ipcRenderer.invoke('garden:visit', key),
+  visitProject: (key, approach) => ipcRenderer.invoke('garden:visit', key, approach === true),
+  onApproach(callback) {
+    if (typeof callback !== 'function') return
+    approach = callback
+    if (pendingApproach && !resting) approach()
+    pendingApproach = false
+  },
   forgetProject: (key) => ipcRenderer.invoke('garden:forget', key),
   returnChat: (session) => ipcRenderer.invoke('garden:return-chat', session),
 })

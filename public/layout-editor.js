@@ -8,7 +8,7 @@ import { esc, icon, secondary, range, check, display } from './studio-ui.js'
 import { dimensions, zones, zoneNames, sampleRoles } from './architect.js'
 
 const sliders = ['width', 'depth', 'deskShift']
-const switches = ['glass', 'garden']
+const switches = ['glass', 'garden', 'veranda']
 
 // Keep drafts inside the open editor. Only an explicit Apply changes the office.
 export function openLayout({
@@ -63,7 +63,9 @@ export function openLayout({
     useFrame = undefined
     draftLevel = level
     names = reset ? [] : floorNames(config().floorNames)
-    const v = reset ? dimensions(local ? project.id : 'canopy', level, 4) : office.floors[level].plan
+    const v = reset
+      ? { ...dimensions(local ? project.id : 'canopy', level, 4), veranda: !local }
+      : office.floors[level].plan
     const roles = reset ? (local ? [] : sampleRoles) : office.settings.roles
     sheet(
       'Office layout',
@@ -84,6 +86,7 @@ export function openLayout({
  ${range('deskShift', 'Front bay', -0.28, 0.28, 0.14, v.deskShift)}
  ${check('glass', 'Glass study', reset ? true : (config().glass ?? true))}
  ${check('garden', 'Planter or drafting table', v.garden)}
+ ${check('veranda', 'Meeting terrace', !!v.veranda)}
  <h2>Team plan</h2>
  <label class="role">${local ? 'Reserved desks' : 'People'}<input type="number" id="count" min="${local ? 0 : 1}" max="50" value="${roles.length}"></label>
  <div class="duo">${secondary('suggest', 'Suggest team') + secondary('recommend', 'Fit roles to size')}</div>
