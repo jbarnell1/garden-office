@@ -513,3 +513,20 @@
     font-size: 13px;
   }
 }
+
+#observations .reception [data-act="askMaya"] {
+  background: var(--soft);
+  color: var(--green);
+  font-weight: 600;
+  gap: 8px;
+}
+#observations .reception [data-act="askMaya"]:hover { background: #d7e6cd; }
+#observations .reception img { width: 32px; height: 32px; object-fit: contain; }
+#observations .reception:has([data-act="practiceChat"]) [data-act="askMaya"] { grid-column:1 / -1; }
+#observations [data-office-tools] summary {
+  padding: 10px 2px;
+  cursor:pointer;
+  font-size:13px;
+  color:var(--green);
+}
+.reception-options button { width:100%; white-space: normal; overflow-wrap: anywhere; }

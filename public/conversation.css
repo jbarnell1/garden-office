@@ -804,3 +804,20 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   background: var(--cv-wash);
   color: var(--cv-deep);
 }
+
+#conversation .cv-intake {
+  font-size: 12px;
+  margin-bottom: 5px;
+  color: var(--cv-accent);
+}
+#conversation .cv-intake summary { cursor: pointer; padding: 3px 4px; }
+#conversation .cv-intake small {
+  display: block;
+  color: var(--cv-muted);
+  font-size: inherit;
+  line-height: 1.45;
+  padding: 4px;
+  max-height: 18vh;
+  overflow-y: auto;
+}
+#conversation .cv-intake button { background: var(--cv-wash); font-size: inherit; padding: 6px; }

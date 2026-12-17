@@ -7,7 +7,13 @@ import { decisionLabel, sameDecision, sameRecovery } from './contracts-turn.js'
 import { hosts, names } from './core.js'
 import { esc, icon } from './studio-ui.js'
 import { toolLimits, validTools } from './contracts-tools.js'
-import { conversationLimits, conversationProblem, providers, validSeat } from './contracts-conversation.js'
+import {
+  conversationLimits,
+  conversationProblem,
+  intakeTopic,
+  providers,
+  validSeat,
+} from './contracts-conversation.js'
 
 export const providerName = (id) => (Object.hasOwn(hosts, id) ? hosts[id] : 'Agent')
 const copilotPreview = 'GitHub Copilot CLI · ACP preview'
@@ -153,7 +159,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
   } = {}) => {
     if (!context().available) return
     const { root, active, signal, cancel } = step(
-      card ? 'Resume conversation' : 'New conversation',
+      card ? 'Resume conversation' : draft ? 'New conversation' : 'Choose a conversation',
       `<div class="chat-setup">
         <div data-options role="status">Checking this project…</div>
         ${backToDraft ? '<button type="button" class="secondary" data-back-draft>Back to draft</button>' : ''}
@@ -193,7 +199,8 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
           opts.push({ id: link.id, label: duplicate ? link.label + ' · ' + link.path : link.label })
         }
       }
-      const tree = card ? card.tree : formData ? formData.tree : (from?.tree ?? null)
+      const intake = suggestedName === 'Maya' && suggestedTopic === intakeTopic
+      const tree = card ? card.tree : formData ? formData.tree : intake ? null : (from?.tree ?? null)
       if (!opts.some((t) => t.id === tree)) {
         holder.textContent = 'The original checkout is unavailable. Reconnect it before continuing.'
         return
@@ -205,42 +212,60 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         holder.textContent = providerName(provider) + ' is unavailable. Check the installation and try again.'
         return
       }
-      const initialName = formData?.name ?? card?.name ?? suggestedName ?? nextName(ctx.occupied, seat)
+      const defaultName = card?.name ?? suggestedName ?? nextName(ctx.occupied, seat)
+      const initialName = formData?.name ?? defaultName
       const newFloor = seat > ctx.capacity * ctx.levels
+      const picker = !card && !intake && !draft && !backToDraft
       holder.removeAttribute('role')
-      holder.innerHTML =
-        `<form autocomplete="off" class="chat-launch">
-      <div class="chat-location">` +
-        icon('layers') +
-        ` Desk ${seat} · ${newFloor ? 'New floor · ' : ''}Floor ${Math.ceil(seat / ctx.capacity)}</div>
-      <div class="chat-hosts" role="group" aria-label="Provider">${choices.map((id) => `<label data-provider="${id}"><input type="radio" name="provider" value="${id}" ${id === provider ? 'checked' : ''} ${card && card.provider !== id ? 'disabled' : ''}>${providerName(id)}</label>`).join('')}</div>
-      <label>Folder<select name="tree" ${card ? 'disabled' : ''}>${opts.map((t) => `<option value="${esc(t.id ?? '')}" ${t.id === tree ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></label>
-      ${!card && !draft && !backToDraft ? '<div data-folders></div><button type="button" class="secondary" data-browse>Resume a conversation</button><div data-return hidden></div>' : ''}
+      holder.innerHTML = `<form autocomplete="off" class="chat-launch">
+      <div class="chat-hosts" role="group" aria-label="Provider">${choices.map((id) => `<label data-provider="${id}"><input type="radio" name="provider" value="${id}" ${id === provider ? 'checked' : ''} ${card && card.provider !== id ? 'disabled' : ''}>${icon('check', 14)}${providerName(id)}</label>`).join('')}</div>
+      <label class="chat-folder">${icon('folder', 16)} Folder<select name="tree" ${card ? 'disabled' : ''}>${opts.map((t) => `<option value="${esc(t.id ?? '')}" ${t.id === tree ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></label>
+      ${picker ? '<div data-folders></div>' : ''}
       <div data-fresh>
+      <details data-preferences${formData?.edit ? ' open' : ''}>
+      <summary>${icon('layers', 16)}<span data-prefs-name>${esc(initialName)}</span><span>Model &amp; settings</span>${icon('chevron-down', 15)}</summary>
+      <div class="chat-preferences">
+      <small class="chat-location">Desk ${seat} · ${newFloor ? 'New floor · ' : ''}Floor ${Math.ceil(seat / ctx.capacity)}</small>
       ${card && ctx.name(card) !== card.name ? `<small>Saved character · ${esc(ctx.name(card))}. Restore the default look to use this desk name.</small>` : ''}
-      <label>Desk name<input name="nickname" value="${esc(initialName)}" maxlength="${conversationLimits.name}" required spellcheck="false"></label>
+      <div class="chat-option-pair">
+      <label>Desk name<input name="nickname" value="${esc(initialName)}" placeholder="${esc(defaultName)}" maxlength="${conversationLimits.name}" spellcheck="false"></label>
+      <label>Task label · optional<input name="topic" placeholder="e.g. Calendar overlap" value="${esc(formData?.topic ?? card?.topic ?? suggestedTopic ?? '')}" maxlength="${conversationLimits.topic}"></label>
+      </div>
       <div data-chat-options></div>
-      <details${card?.topic || formData?.topic || suggestedTopic ? ' open' : ''}><summary>Task label · optional</summary>
-      <label>Find this task later<input name="topic" placeholder="e.g. Calendar overlap" value="${esc(formData?.topic ?? card?.topic ?? suggestedTopic ?? '')}" maxlength="${conversationLimits.topic}"></label>
-      <small>Only for your office. Use a label without sensitive details.</small></details>
       <label class="chat-save"><input type="checkbox" name="remember" ${(formData?.remember ?? !!card) ? 'checked' : ''}>Keep a local link in Recent</label>
-      <small>${card ? 'Close the original conversation before resuming. ' : ''}Recent keeps a private link and desk settings. Your provider keeps the history.</small>
-      <small role="status"></small><button class="primary" data-preview>Review and connect</button>
+      <small>Recent saves a private link and desk settings. Your provider keeps the history.</small>
+      </div></details>
+      <small role="status"></small><button class="primary" data-preview>${picker ? icon('plus', 16) + ' Start fresh' : 'Review connection'}</button>
       ${globalThis.gardenDesktop?.signInCodex ? '<button type="button" data-signin>Sign in with ChatGPT</button>' : ''}
       ${draft ? '<small>Your draft stays in this window until you send it from the conversation.</small>' : ''}
-      ${!card && !from && !draft && background ? '<button type="button" data-background>Use a Claude background session</button>' : ''}
-      </div></form>${toolsPanel}`
+      </div>
+      ${picker ? '<div data-return></div>' : ''}
+      </form><div class="chat-extras">${toolsPanel}
+      ${picker && !from && background ? '<button type="button" data-background>Claude in background</button>' : ''}
+      </div>`
       bindTools(holder, call, active, signal)
       const form = holder.querySelector('form')
       const controls = form.elements
+      const preferences = form.querySelector('[data-preferences]')
+      const name = () => controls.nickname.value.trim() || defaultName
+      controls.nickname.oninput = () => {
+        form.querySelector('[data-prefs-name]').textContent = name()
+      }
+      form.addEventListener(
+        'invalid',
+        () => {
+          preferences.open = true
+        },
+        true,
+      )
       const note = form.querySelector('[role=status]')
       const submit = form.querySelector('[data-preview]')
       const signin = form.querySelector('[data-signin]')
-      const back = form.querySelector('[data-background]')
+      const back = holder.querySelector('[data-background]')
       if (back) back.onclick = () => background(seat)
       renderOptions(form, provider, formData?.model ?? card?.model, formData?.mode ?? card?.mode)
       const reset =
-        form.querySelector('[data-browse]') &&
+        form.querySelector('[data-return]') &&
         bindReturn({
           form,
           catalog,
@@ -248,6 +273,8 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
           active,
           signal,
           seat,
+          displayName: ctx.name,
+          invalidate,
           resume: (row) => launch({ card: row }),
           visit: (id) => {
             modal.close()
@@ -265,6 +292,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
                 model: controls.model.value,
                 mode: controls.mode.value,
                 remember: controls.remember.checked,
+                edit: preferences.open,
               },
             }),
         })
@@ -272,7 +300,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         const id = controls.provider.value
         submit.disabled = !catalog.installed.includes(id)
         if (signin) signin.hidden = id !== 'codex'
-        if (back) back.hidden = id === 'copilot'
+        if (back) back.hidden = id !== 'claude'
         note.textContent = submit.disabled
           ? providerName(id) +
             ' was not found. ' +
@@ -281,6 +309,12 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
               : 'Install the native Claude Code CLI and configure its account.')
           : ''
       }
+      let revision = 0
+      function invalidate() {
+        revision++
+        if (submit.disabled) paint()
+      }
+      form.oninput = invalidate
       form.onchange = (e) => {
         if (e.target.name === 'tree') reset?.()
         if (e.target.name === 'provider') {
@@ -305,7 +339,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
           seat,
           provider: controls.provider.value,
           tree: controls.tree.value || null,
-          name: controls.nickname.value.trim(),
+          name: name(),
           topic: controls.topic.value.trim(),
           model: controls.model.value.trim(),
           mode: controls.mode.value,
@@ -319,7 +353,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         const issue = conversationProblem(data)
         if (issue) {
           const field = controls[issue === 'name' ? 'nickname' : issue]
-          if (issue === 'topic') form.querySelector('details').open = true
+          preferences.open = true
           note.textContent =
             {
               name: 'Start with a letter or number. Spaces, periods, hyphens and underscores are allowed.',
@@ -330,10 +364,12 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
           return
         }
         submit.disabled = true
+        const version = ++revision
+        const current = () => active() && version === revision
         note.textContent = 'Verifying the selected folder…'
         try {
           const preview = await call({ action: 'preview', ...data }, signal)
-          if (!active()) return
+          if (!current()) return
           if (
             preview.status !== 'preview' ||
             preview.provider !== data.provider ||
@@ -341,18 +377,27 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
             !isOpaque(preview.confirm)
           )
             throw Error('Could not verify the selected provider. Review the connection again.')
-          const back = () => launch({ seat, from, card, formData: data, draft, suggestedTopic, backToDraft })
+          const back = () =>
+            launch({
+              seat,
+              from,
+              card,
+              formData: { ...data, edit: true },
+              draft,
+              suggestedTopic,
+              suggestedName,
+              backToDraft,
+            })
           review(preview, data, back, draft, card)
         } catch (e) {
-          if (!active()) return
+          if (!current()) return
           submit.disabled = false
           note.textContent = e.message
         }
       }
-      // A saved note is an invitation to return to the exact same desk.
-      // Show the mandatory provider and folder review immediately. Back
-      // still opens all setup options. No provider starts on selection.
-      if (card?.savedDraft && !formData && !draft && !backToDraft) form.requestSubmit()
+      // A chosen thread or reviewed intake draft already has a destination.
+      // Skip setup only, never the folder and application trust review.
+      if (!formData && !submit.disabled && (intake || (card && !draft && !backToDraft))) form.requestSubmit()
     } catch (e) {
       if (active()) holder.textContent = e.message
     }
@@ -367,11 +412,12 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     } = step(
       data.resume ? 'Resume with ' + esc(provider) : 'Connect to ' + provider,
       `<section class="chat-setup chat-review">
-    <b>${esc(data.name)} · Desk ${data.seat} · ${esc(data.model || 'Provider default')}</b>
-    <small>${esc(modeLabel(data.provider, data.mode))}</small>
+    <b>${esc(data.name)} · Desk ${data.seat}${data.topic ? ' · ' + esc(data.topic) : ''}</b>
+    <small>${esc(data.model || 'Default model')} · ${esc(modeLabel(data.provider, data.mode))}${data.remember ? ' · Keep in Recent' : ''}</small>
     ${card ? `<small>Saved thread · ${esc(card.name)}${card.topic ? ' · ' + esc(card.topic) : ''} · ${esc(new Date(card.at).toLocaleString())}</small>` : ''}
     ${card?.previousProvider ? `<small data-resume-origin>${esc(passLabel(card))} · Only the saved ${esc(provider)} thread will open.</small>` : ''}
-    ${card?.savedDraft ? '<small>Saved draft · Restore it after connecting. Close this thread elsewhere first.</small>' : ''}
+    ${card && !preview.imported ? '<small>Close this conversation elsewhere before resuming.</small>' : ''}
+    ${card?.savedDraft ? '<small>Saved draft · Restore it after connecting.</small>' : ''}
     ${draft ? '<small>Your draft will open for review. Only Send shares it with the provider.</small>' : ''}
     <div><small>Working folder</small><code>${esc(preview.folder)}</code></div><div><small>Application</small><code>${esc(preview.binary)}</code></div>
     <p>This starts ${provider} under your account. Project settings and hooks may run. Messages and attachments can use your plan, run commands and change files under your provider’s rules.</p>
@@ -411,7 +457,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         if (result.status !== 'ok' || !isOpaque(result.id))
           throw Error('Check Conversations before trying again.')
         modal.close()
-        opened(result.id, draft)
+        opened(result.id, draft, data.topic === intakeTopic && data.name === 'Maya')
       } catch (e) {
         if (!active()) return
         note.textContent = e.message

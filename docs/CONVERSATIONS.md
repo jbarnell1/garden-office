@@ -13,16 +13,16 @@ node server.mjs --project "/path/to/your/project"
 ```
 
 1. In **Local sessions**, select **+**, click an empty desk or choose **New conversation**. No observer hooks are required.
-2. Choose [Claude Code](CLAUDE-SESSION.md), [Codex](CODEX-SESSION.md) or [GitHub Copilot CLI](#github-copilot-cli-preview). Check the folder, give the person a name and choose a model or enter a supported ID under **Other model**. **Default** follows provider settings. The provider can reject an unavailable model.
-3. For easier recall, give the conversation an optional task label. **Keep a local link in Recent** saves a shortcut after work starts. Keep personal or sensitive details out of names and labels.
-4. Choose **Review and connect**. Check the absolute path and native program before trusting them. The CLI runs as you. Project configuration and hooks may run. Your account, tool policies and provider history apply. A request may incur usage and change files.
+2. Choose [Claude Code](CLAUDE-SESSION.md), [Codex](CODEX-SESSION.md) or [GitHub Copilot CLI](#github-copilot-cli-preview) and a folder. **Continue in this folder** shows open desks and saved links for that combination. Choose a desk to visit it or review a saved connection.
+3. For a new conversation, you can keep the suggested name and provider defaults. Expand **Model & settings** to change the name, task label, model or permissions. **Other model** accepts a model ID your provider supports. Check **Keep a local link in Recent** to save a shortcut after work starts. Leave sensitive details out of names and labels.
+4. Choose **Start fresh**. Check the absolute path and native program before trusting them. **Back** lets you edit the settings. The CLI runs as you. Project configuration and hooks may run. Your account, tool policies and provider history apply. A request may incur usage and change files.
 5. Send a message. Use **Shift+Enter** for a new line. Expand tool activity for details, select the worker’s name for their profile or use the back arrow to leave them working. **Escape** backs out of a confirmation or conversation.
 
 The [Codex desktop sign-in flow](CODEX-SESSION.md#connect-an-account) opens the provider’s browser login. Configure Claude Code separately with an approved account. Keep secrets out of the conversation and model fields.
 
 ## Bring in Claude Code sessions
 
-Choose **+ → Claude Code**, select the original working folder and choose **Resume a conversation**. The desktop app can [link folders from other repositories](WORKSPACES.md). Search by title or date. Only the newest 32 verified top-level candidates are shown. Claude sessions without a custom title show a date. A short desk name and a task label, such as “API review”, make a worker easier to find later.
+Choose **+ → Claude Code**, select the original working folder and choose **Browse Claude Code history**. This asks the office to check local session metadata for that folder. Switching folders or providers clears those results. The desktop app can [link folders from other repositories](WORKSPACES.md). Browse up to 32 recent verified top-level sessions. Sessions without a custom title show a date. Longer lists have a search field. A short desk name and a task label, such as “API review”, make a worker easier to find later.
 
 - **Save to Recent** keeps a private link. This works even if the original conversation is still active. It never sends a message.
 - **Save and review connection** prepares a resume. Close the original session in Claude Code first. If the office cannot confirm its status, keep the link, then try again from **Recent**.
@@ -50,7 +50,7 @@ The installed Windows CLI responded to an isolated ACP handshake and advertised 
 
 ## Start another agent in this folder
 
-Use **+** beside the person’s name. It opens a separate thread in the same checkout by default. You can pick another provider or connected worktree before connecting. The desktop shortcut is **Ctrl+Shift+O** or **⌘⇧O**. Some browsers reserve this shortcut.
+Use **+** beside the person’s name, then **Start fresh** for a separate thread. The picker starts in the same checkout. You can pick another provider or connected worktree before connecting. The desktop shortcut is **Ctrl+Shift+O** or **⌘⇧O**. Some browsers reserve this shortcut.
 
 The first person keeps working. The office assigns an open desk and adds a floor when needed. Switch between people with **Switch agent**, **Conversations** or their characters. Drafts stay with the conversation during the visit. An office can have up to 24 open conversation processes, subject to available desks and machine resources.
 

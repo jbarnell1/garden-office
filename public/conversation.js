@@ -1,3 +1,4 @@
+import { intakeGuide } from './contracts-intake.js'
 import { modeLabel } from './desk-options.js'
 import { checkpointDraft } from './handover-note.js'
 import { intakeTopic } from './contracts-conversation.js'
@@ -103,6 +104,11 @@ function layout(uploads, newConversation, switchConversation, profile, configure
     <div class="cv-problem" hidden><span role="alert"></span>${control('clear-error', 'Dismiss error', 'x')}</div>
     <div class="cv-action" role="group" tabindex="-1" hidden></div>
     <form class="cv-entry" autocomplete="off">
+      <details class="cv-intake" hidden>
+        <summary>Planning with Maya · next message</summary>
+        <small>${esc(intakeGuide.trim())}</small>
+        <button type="button" data-chat="skipPlanning">Skip planning instructions</button>
+      </details>
       <div class="cv-draft" hidden>
         <button type="button" data-chat="draft" aria-expanded="false"></button>
         <div hidden>
@@ -146,6 +152,7 @@ function onEnter(event) {
 export function conversationPanel({
   root,
   send,
+  skipPlanning,
   interrupt,
   respond,
   stop,
@@ -553,6 +560,7 @@ export function conversationPanel({
       action: get('.cv-action'),
       skip: get('.cv-skip'),
       entry: get('.cv-entry'),
+      planning: get('.cv-intake'),
       field: get('.cv-entry textarea'),
       help: get('.cv-help'),
       usage: get('.cv-usage'),
@@ -574,6 +582,10 @@ export function conversationPanel({
         ? (text, goal) => run(record, 'forward', () => planReply(record.id, text, goal))
         : null,
     )
+    button('skipPlanning').onclick = () => {
+      if (!record.pending) skipPlanning?.(record.id)
+      v.field.focus()
+    }
     button('back').onclick = () => closePanel(v)
     v.skip.onclick = () => focusEntry(v)
     if (configure) button('options').onclick = () => navigate(v, () => configure(v.session))
@@ -687,6 +699,8 @@ export function conversationPanel({
     const first = !current(record)
     if (first) mount(session, record)
     view.session = session
+    view.planning.hidden = !session.planning
+    if (!session.planning) view.planning.open = false
     view.discarded = false
     root.dataset.provider = session.provider
     root.dataset.phase = session.state

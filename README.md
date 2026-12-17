@@ -37,9 +37,13 @@ Pick an empty desk, choose Claude Code, Codex or the [GitHub Copilot CLI preview
 
 **Find your work.** In the desktop app, press **Ctrl/⌘+Shift+P** and search for a project, person or task. Use **W** to see who shares a checkout. From conversation history, press **Ctrl/⌘+Shift+Space** to focus a waiting question or permission request.
 
-**Returning to existing work?** In Local sessions, use **+ → Claude Code → Resume a conversation**. The desktop [workspace picker](docs/WORKSPACES.md) keeps related repositories in one office. Change the model and permissions from the [chat header](docs/CONVERSATIONS.md), or review a proposed assignment directly from Maya’s reply.
+**Start with a request.** In Local sessions, choose **Talk to Maya**. Ask for a plan, review the proposed roles and decide whether to start. While the team works, [hover or tap a name](docs/GUIDE.md#glance-at-a-desk) to see its current activity.
 
-Using a managed laptop? [Check work tools](docs/WORK-TOOLS.md) from **New conversation** to see which commands the office can find without running them. Your provider’s permissions and company access controls still apply.
+[See a sample conversation and team proposal](docs/screenshots/maya-proposal.webp) · [How reception works](docs/HEADQUARTERS.md)
+
+**Returning to existing work?** In Local sessions, use **+ → Claude Code → Browse Claude Code history**. The desktop [workspace picker](docs/WORKSPACES.md) keeps related repositories in one office. Change the model and permissions from the [chat header](docs/CONVERSATIONS.md), or review a proposed assignment directly from Maya’s reply.
+
+Using a managed laptop? [Check work tools](docs/WORK-TOOLS.md) from **+** to see which commands the office can find without running them. Your provider’s permissions and company access controls still apply.
 
 Select the branch icon to [review a change at the desk](docs/DELIVERY.md). Ask for a correction or tests, then review the result before requesting a commit, push or draft pull request. [See how two live agents fixed and retested a booking rule](docs/DELIVERY.md#live-local-delivery). In the [scripted demo](https://jbarnell1.github.io/garden-office/#conversation), allow or decline Ada’s edit, type **review**, then choose **Try every pair** and reply. June’s fictional Copilot review checks 441 booking pairs locally.
 
@@ -60,7 +64,7 @@ Prefer to watch existing sessions? Optional hooks show activity from Claude Code
 - **Find a desk.** Press **Ctrl+K** (**⌘K** on Mac) and search by worker, ticket or local chat label. Use the arrow keys to preview matches. Choose **Building → Worktrees** to light up everyone sharing a checkout across floors.
 - **Compare local changes.** Open **Changes** on a profile to check Git status and see how many tracked paths overlap with another connected checkout. Filenames stay out of the viewer.
 - **Check a pull request.** Choose **Changes → GitHub** at a desk to compare a PR with the checked-out commit. Read CI results and the review decision separately. Follow one verified PR for up to 30 minutes while the office is visible. Try Theo’s passing checks and Finn’s pending check in the [morning demo](https://jbarnell1.github.io/garden-office/#morning).
-- **Watch Claude Code without hooks.** Select **Connect a host → Claude Code → Watch here** to see active sessions in the selected checkout. Add [optional hooks](docs/CONNECT.md) for tool activity and history.
+- **Watch Claude Code without hooks.** Select **Office tools → Connect a host → Claude Code → Watch here** to see active sessions in the selected checkout. Add [optional hooks](docs/CONNECT.md) for tool activity and history.
 - **Try Copilot.** Start a conversation with an installed native Copilot CLI, or choose Copilot as the reviewer in a mixed team. The [local hook preview](docs/CONNECT.md) supports Copilot CLI and compatible versions of VS Code’s Copilot target. GitHub policy blocked our live model trial. [See what was tested](docs/CONVERSATIONS.md#github-copilot-cli-preview).
 - **Return to Codex.** The optional [Codex Desktop reader](docs/CODEX.md) matches recent chats to desks. Search by worker, ticket or local label to reopen the original conversation. Tap a heart to label a chat locally. In the [desktop app](docs/DESKTOP.md), choose **File → Codex reader** for one visit. **Connect a host** shows which hooks need review for each checkout.
 - **Start small.** Press **P → Who should take this?** One owner can handle a whole change in an ordinary conversation. [Ask Rowan](docs/RESIDENTS.md) to watch local commits for review questions without running a model.
@@ -113,9 +117,9 @@ From the Garden Office checkout, point the viewer at a project on the same compu
 node server.mjs --project "/path/to/your/project"
 ```
 
-In **Local sessions**, choose **[New conversation](docs/CONVERSATIONS.md)** to start an agent. Use **+** inside a conversation for a separate thread. Select **Conversations** to find an existing worker or resume a saved link.
+In **Local sessions**, choose **[+](docs/CONVERSATIONS.md)** to start an agent. Use **+** inside a conversation for a separate thread. Select **Conversations** to find an existing worker or resume a saved link.
 
-To observe sessions running elsewhere, choose **Local sessions → Connect a host**. Claude Code users can start with **Watch here**. Follow the [connection guide](docs/CONNECT.md) to review the hooks and merge them into your project settings. Start a new session in your usual app to check delivery. Each coworker runs their own copy.
+To observe sessions running elsewhere, choose **Local sessions → Office tools → Connect a host**. Claude Code users can start with **Watch here**. Follow the [connection guide](docs/CONNECT.md) to review the hooks and merge them into your project settings. Start a new session in your usual app to check delivery. Each coworker runs their own copy.
 
 If a desk stays empty, [check local connections](docs/DOCTOR.md). The optional command compares project settings with the expected hooks across linked checkouts and leaves your settings alone.
 

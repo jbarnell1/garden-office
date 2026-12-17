@@ -65,3 +65,23 @@ test('only the allowlisted visual event reaches the rendering stream', () => {
   const recent = { session: p.id, at: 4, type: 'plan' }
   assert.deepEqual(applyPresence([recent], [work], []), [recent])
 })
+
+test('a linked desk keeps the main desk visible without granting other rows a worktree', () => {
+  const linked = { ...desk, id: 'desk2', session: 'api', tree: 'b'.repeat(24), workspace: 'service' }
+  const unrelated = { ...linked, id: 'desk3', session: 'orphan', workspace: undefined }
+  const events = applyPresence([], [desk, linked, unrelated], [])
+  assert.deepEqual(
+    events.map((row) => row.session),
+    ['signal', 'api'],
+  )
+  assert.equal(events[0].worktree, undefined)
+  assert.equal(events[1].worktreeLabel, 'service')
+  assert.equal(events[1].linked, true)
+  assert.equal(events[1].ticket, undefined)
+  assert.deepEqual(applyPresence([], [{ ...linked, tree: '/arbitrary/path' }], []), [])
+  const lost = applyPresence([], [desk, linked], [{ id: 'root', current: true, missing: true }])
+  assert.deepEqual(
+    lost.map((row) => row.session),
+    ['api'],
+  )
+})

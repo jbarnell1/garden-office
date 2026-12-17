@@ -1,6 +1,6 @@
 # Check work tools
 
-Open a local project and choose **New conversation** or resume a saved conversation from **Recent**. Expand **Check work tools** below the connection form. Edit the examples, then choose **Check visibility**. Pressing Enter in this field runs only this check. You can connect without checking.
+Open a local project and choose **+**. Expand **Check work tools** below the connection form. Edit the examples, then choose **Check visibility**. Pressing Enter in this field runs only this check. You can connect without checking.
 
 Enter up to eight distinct command names separated by spaces or commas, for example `gh argo argocd kubectl`. Use up to 40 characters per name. Start with an ASCII letter or digit. Hyphens and underscores are also allowed after the first character. Omit extensions, paths, arguments, account details and secrets.
 

@@ -504,8 +504,12 @@ export async function startServer({
       ...(workspaces && {
         workspaces: {
           connect: workspaces.connect,
-          disconnect: (id, current = () => true) =>
-            chats.count(id) ? Promise.resolve({ status: 'busy' }) : workspaces.disconnect(id, () => current() && !chats.count(id)),
+          disconnect: async (id, current = () => true) => {
+            const busy = () => chats.count(id) || team.pendingIn(id)
+            if (busy()) return { status: 'busy' }
+            const result = await workspaces.disconnect(id, () => current() && !busy())
+            return result.status === 'changed' && busy() ? { status: 'busy' } : result
+          },
         },
       }),
       activeConversations: () => chats?.count() ?? 0,

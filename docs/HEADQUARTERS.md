@@ -49,15 +49,17 @@ Another building shares its name and aggregate status only. **Visit office** rec
 
 In an open local project Maya presents one cue from the current office. A permission request takes precedence over a question, an interrupted desk or a returned result. To check other visited offices on desktop, use **Ctrl/⌘+Shift+L**. Choose **Find another office** at Reception to search by project, person or task on desktop. Open the project and choose the conversation there. You can start a new one in a project that allows invitations. The campus gets aggregate counts. The details remain in each office.
 
-1. Choose **Bring Maya a task**. Enter a goal or a ticket reference.
-2. Choose **Discuss with Maya**. Edit the draft, then choose a conversation. Maya's reception view uses local status. A provider only sees a message you send from a connected desk.
-3. Check the provider, model and folder. The proposed desk name is Maya and the suggested task label is **HQ · Intake**. Choose **Keep a local link in Recent** if you want to return after restarting. Leave the label in place to find the thread from reception. Matching labels help discovery. The office verifies the thread separately.
-4. Review the conversation and send when ready. If your provider already has authorized tools for Jira, Teams, Slack or test results, ask for evidence from those tools. The request to stay read-only is a prompt. Provider permissions still govern actions. Garden Office does not sign in to or poll those services.
-5. Choose **Plan** under an **HQ · Intake** reply. In other conversations use **Forward → Use as team context**. Select an excerpt first if the reply exceeds 3,000 characters. Only that reply goes into the editable reference field. Remove private details and write the goal yourself. You can return to the conversation with your chat draft intact.
+1. Select **Talk to Maya** from Local sessions or Reception. A single active intake opens directly. If several match, choose one. You can also choose **Draft a team plan → Discuss with Maya** to carry an unsent goal or reference into a conversation.
+2. For a new or saved connection, check the provider, folder and application. Use **Back** for setup. Under **Model & settings**, choose **Keep a local link in Recent** to find the conversation after restarting. The shortcut looks for Maya with the task label **HQ · Intake** in this project’s main folder. These labels help discovery. The office verifies the thread separately.
+3. Type your request. Expand **Planning with Maya** to read or skip the instructions for the next message. They ask for a plan without edits or delegation. Only your provider enforces permissions. Ask for evidence from tools already available to the session. Garden Office does not sign in to or poll services on Maya’s behalf.
+4. Select **Review 3 roles** or the count Maya proposed. **Suggest team** gives a local estimate when the response lacks a recognized list. Review the goal, the reply under **Shared context**, the providers and the folders. Use **Edit plan** to change them. You can go back to the conversation without starting work.
+5. For other conversations use **Forward → Use as team context**. Select a shorter excerpt if a reply exceeds 3,000 characters. Remove private details and provide a goal if needed.
+
+![Maya proposes three roles for a fictional calendar project using a simulated provider](screenshots/maya-proposal.webp)
 
 ### Start with a goal
 
-Choose **Bring Maya a task → Draft a team plan**. Try “Fix the retry bug, then get an independent review.” You’ll see the proposed desks beside Maya. **Back** lets you adjust the goal, add shared context or choose a different size. **Back to Maya** carries the edited goal and context back to Reception. For a single owner, the planner offers a regular conversation with an unsent draft.
+Choose **Draft a team plan → Review a team plan**. Try “Fix the retry bug, then get an independent review.” You’ll see the proposed desks beside Maya. **Back** lets you adjust the goal, add shared context or choose a different size. **Back to Maya** carries the edited goal and context back to Reception. A quick approval starts a bounded assignment even for one owner. For an ordinary conversation, use **+**.
 
 Check the [team](TEAMS.md), folders and provider applications before approving. Follow the handoffs in the panel or come back through **See the team** when Maya highlights the assignment. Select a teammate to visit their project desk. Leaving Reception does not stop a running team.
 

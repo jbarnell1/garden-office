@@ -263,6 +263,8 @@ try {
   assert.deepEqual(sessions, [])
   await click('[data-tools] summary')
   await click('label[data-provider=codex]')
+  if (await page.isVisible('.chat-launch [data-preferences]:not([open]) summary'))
+    await page.click('.chat-launch [data-preferences] summary')
   await page.fill('.chat-launch [name=nickname]', 'Rue')
   assert.equal(await page.inputValue('.chat-launch [name=topic]'), 'Iris · Codex')
   await page.check('.chat-launch [name=remember]')

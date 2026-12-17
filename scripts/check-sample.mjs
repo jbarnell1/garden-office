@@ -173,6 +173,8 @@ async function localCheck(browser, startServer, path, touch) {
 
     practicing = false
     await click('[data-act=invite]')
+    if (await page.isVisible('.chat-launch [data-preferences]:not([open]) summary'))
+      await page.click('.chat-launch [data-preferences] summary')
     await page.fill('.chat-launch [name=nickname]', 'Fern')
     await click('[data-preview]')
     await click('[data-trust]')

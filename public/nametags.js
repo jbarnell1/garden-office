@@ -1,3 +1,5 @@
+import { ambientSchedule } from './ambient-action.js'
+
 // A brief receipt stays with its observed participant. It never replaces
 // the worker's name or a request that needs the user's attention.
 export function receipt(id, connections, now) {
@@ -83,6 +85,8 @@ export function placeTags(rows, { width, top, bottom }) {
 }
 
 export function nameTags(root, redraw) {
+  const schedule = ambientSchedule()
+  let poses
   const stage = root.parentElement
   const top = stage.parentElement.querySelector('.top')
   const bottom = stage.parentElement.querySelector('.under')
@@ -125,20 +129,35 @@ export function nameTags(root, redraw) {
     })
   }
 
-  function update(people, { name, connections, standup, disconnected, motion, now = Date.now() }) {
+  function update(people, { name, connections, standup, disconnected, motion, room, action, inspecting, now = Date.now() }) {
+    // Give a handoff, speaker or an actual request precedence. Fit the
+    // occasional aside in the same collision-aware button as its person's name.
+    const candidates = []
+    if (room && !standup && !disconnected) {
+      people.forEach((p, i) => {
+        const button = root.children[i]
+        if (!p || !button || button.hidden || button.style.visibility === 'hidden' ||
+            button.dataset.worker !== p.id || receipt(p.id, connections, now)) return
+        const cue = action(p, i, poses?.[i], now)
+        if (cue) candidates.push({ ...cue, id: p.id })
+      })
+    }
+    const aside = schedule(room, candidates, now, inspecting)
     for (const [i, p] of people.entries()) {
       const button = root.children[i]
       if (!p || !button || button.hidden) continue
       const ask = !disconnected && p.type === 'waiting'
-      const note =
+      const cue = aside?.id === p.id ? aside : undefined
+      const note = cue?.short ?? (
         ask || disconnected || standup
           ? ''
-          : (p.type === 'idle' && p.dependency) || receipt(p.id, connections, now)
+          : (p.type === 'idle' && p.dependency) || receipt(p.id, connections, now))
       const title = (!disconnected && p.claudeName) || name(p)
       const speaking = standup?.speaker === i
       if (
         button.firstChild.textContent === title &&
         button.lastChild.textContent === note &&
+        button.classList.contains('aside-note') === !!cue &&
         button.classList.contains('speaking') === speaking &&
         button.classList.contains('ask') === ask &&
         button.classList.contains('quiet-speaker') === !motion
@@ -147,16 +166,18 @@ export function nameTags(root, redraw) {
       button.classList.toggle('speaking', speaking)
       button.classList.toggle('quiet-speaker', !motion)
       button.classList.toggle('message', !!note)
+      button.classList.toggle('aside-note', !!cue)
       button.classList.toggle('ask', ask)
       button.firstChild.textContent = title
       button.lastChild.textContent = note
-      button.ariaLabel = [title, ask ? 'Needs you' : note].filter(Boolean).join(' · ')
+      button.ariaLabel = [title, cue?.full ?? (ask ? 'Needs you' : note)].filter(Boolean).join(' · ')
       sizes.delete(button)
       redraw()
     }
   }
 
-  function draw(labels) {
+  function draw(labels, actors) {
+    poses = actors
     if (!bounds)
       bounds = {
         width: stage.clientWidth,

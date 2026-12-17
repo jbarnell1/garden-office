@@ -111,6 +111,8 @@ try {
   phase = 'new desk'
   await desk.click('[data-act=invite]')
   await desk.click('label[data-provider=codex]')
+  if (await desk.isVisible('.chat-launch [data-preferences]:not([open]) summary'))
+    await desk.click('.chat-launch [data-preferences] summary')
   await desk.fill('.chat-launch [name=nickname]', 'Secret')
   await desk.click('[data-preview]')
   await desk.click('[data-trust]')

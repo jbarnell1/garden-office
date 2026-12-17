@@ -1,3 +1,4 @@
+import { proposedJobs } from './intake-prompt.js'
 import { icon } from './studio-ui.js'
 import { prose } from './reply-markup.js'
 import { drawing } from './reply-drawing.js'
@@ -135,7 +136,11 @@ function bubble(row, report, forward, plan) {
     const controls = element('div', 'cv-reply-tools')
     controls.append(copy(row.text, report))
     if (forward) controls.append(action('Forward', 'arrow-up-right', () => forward(row.text)))
-    if (plan && !row.streaming) controls.append(action('Review plan', 'sprout', () => plan(row.text, row.goal)))
+    if (plan && !row.streaming) {
+      const count = row.goal && proposedJobs(row.text)?.length
+      const label = count ? 'Review ' + count + (count === 1 ? ' role' : ' roles') : 'Suggest team'
+      controls.append(action(label, 'sprout', () => plan(row.text, row.goal)))
+    }
     article.append(controls)
   } else article.textContent = row.text
   return article

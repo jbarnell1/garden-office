@@ -8,7 +8,7 @@ For Codex Desktop, the [optional chat directory](CODEX.md) can match local conve
 
 ## Watch Claude Code without hooks
 
-Open a trusted project with the desktop app or `node server.mjs --project "/path/to/project"`. In **Local sessions → Connect a host → Claude Code**, choose **Watch here**. With connected worktrees, first select the checkout to watch. **Switch here** replaces the previous selection.
+Open a trusted project with the desktop app or `node server.mjs --project "/path/to/project"`. In **Local sessions → Office tools → Connect a host → Claude Code**, choose **Watch here**. With connected worktrees, first select the checkout to watch. **Switch here** replaces the previous selection.
 
 ![Claude Code reports one fictional session without installing a hook](screenshots/claude-watch.webp)
 
@@ -63,7 +63,7 @@ Claude Code v2.1.290 and later can supply a stable `agent_id` on [task hooks](ht
 
 ## Copilot CLI preview
 
-In the 3D viewer, choose **Connect a host → Copilot**. Review the generated command entries and the [event adapter](../observer/copilot.mjs). This is an optional local setup. Do not commit these entries, install them globally or use them in a cloud job. For a Git repository, add `/.github/hooks/garden-office.json` to your local Git exclude file before saving. Check `git check-ignore .github/hooks/garden-office.json`. If your organization manages hooks, follow its instructions.
+In the 3D viewer, choose **Office tools → Connect a host → Copilot**. Review the generated command entries and the [event adapter](../observer/copilot.mjs). This is an optional local setup. Do not commit these entries, install them globally or use them in a cloud job. For a Git repository, add `/.github/hooks/garden-office.json` to your local Git exclude file before saving. Check `git check-ignore .github/hooks/garden-office.json`. If your organization manages hooks, follow its instructions.
 
 The preview reports session start and end, tool completion or failure, end of turn, and explicit permission or input notifications. It skips permission decisions, pre-tool hooks and prompt submission. The capture command emits no output. Some Copilot hooks wait for command completion and may add latency. The hook receives the host payload locally and discards prompts, results and message text. A missing model stays unknown. A supported tool or notification with an explicit child ID can reveal a helper. A [subagentStop](https://docs.github.com/en/copilot/reference/hooks-reference#subagentstop--subagentstop) event can also show a short visit in History, even if the helper finished between polls. The viewer skips name-only starts and nested relationships that it cannot verify. Copilot’s built-in general-purpose agent can omit lifecycle events.
 
@@ -102,7 +102,7 @@ The viewer only needs Node to capture events. If the desktop preview cannot loca
 
 The 3D studio starts with the folder you opened. To see workers from other checkouts of the same repository together, use a recent Git installation and open the root of a working tree. A project opened at a subdirectory stays scoped to that subdirectory.
 
-1. Choose **Local sessions → Connect a host → Worktrees & tickets**. The picker asks local Git for linked worktrees and shows the folder names. Select the checkouts you want to include, up to 49 in addition to the current one. Save the connections.
+1. Choose **Local sessions → Office tools → Connect a host → Worktrees & tickets**. The picker asks local Git for linked worktrees and shows the folder names. Select the checkouts you want to include, up to 49 in addition to the current one. Save the connections.
 2. For a [user install](HOOKS.md#selected-projects-for-one-user), include each worktree root in the allowlist. For project hooks, select the checkout and host in **Connect a host**. Follow the [connection steps](#connect) for each checkout that still needs hooks. An existing standalone connection works here too. Install each entry once.
 3. Run your workers normally. Each session gets a character. Several workers may share a worktree. Use a different [seat number](#optional-numbered-seats) for each simultaneous session if you want predictable placement. [Terminal selection](RETURN.md) follows the session's own launch binding.
 

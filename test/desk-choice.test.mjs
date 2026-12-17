@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { conversationChooser } from '../public/desk-choice.js'
+import { folderConversations } from '../public/desk-resume.js'
+import { intakeTopic } from '../public/contracts-conversation.js'
 
 const card = {
   id: 'a'.repeat(24),
@@ -63,6 +65,7 @@ function fixture(handlers = {}) {
         '[data-tool-results]': {},
         '[data-tool-check]': {},
         '[data-preview]': {},
+        '[data-preferences]': {},
         '[data-fresh]': { hidden: false },
         '[data-chat-options]': { querySelector: get },
         '[data-mode-hint]': {},
@@ -73,6 +76,10 @@ function fixture(handlers = {}) {
         '[data-back]': {},
         form: {
           querySelector: get,
+          addEventListener() {},
+          requestSubmit() {
+            this.onsubmit({ preventDefault() {} })
+          },
           elements: {
             provider: { value: 'codex' },
             tree: { value: '' },
@@ -202,9 +209,66 @@ test('trust review identifies the original saved task and only opens a draft aft
   assert.equal(ui.requests.length, 2)
   ui.trust()
   await ui.get('[data-open]').onclick()
-  assert.deepEqual(ui.opened, [[result.id, draft]])
+  assert.deepEqual(ui.opened, [[result.id, draft, false]])
   assert.deepEqual(ui.requests[2], { action: 'open', confirm: preview.confirm, trusted: true })
   assert.equal(JSON.stringify(ui.requests).includes(draft), false)
+})
+
+test('the plus picker offers live and saved desks in just the selected provider and folder', () => {
+  const live = { ...other, state: 'idle', at: card.at + 10 }
+  const rows = [live, { ...live, state: 'closed' }, { ...live, tree: other.id }]
+  const recent = [
+    card,
+    { ...card, missing: true },
+    { ...other, open: live.id },
+    { ...card, provider: 'claude' },
+  ]
+  assert.deepEqual(folderConversations({ rows, recent }, 'codex', null), [live, card])
+})
+
+test('a delayed preview cannot overwrite edits to the current desk settings', async () => {
+  let respond
+  const ui = fixture({
+    preview: () =>
+      new Promise((resolve) => {
+        respond = resolve
+      }),
+  })
+  await ui.launch()
+  const pending = ui.submit()
+  const form = ui.get('form')
+  form.elements.topic.value = 'A different goal'
+  form.oninput()
+  respond(preview)
+  await pending
+  assert.equal(ui.get('form'), form)
+  assert.equal(ui.get('[data-preview]').disabled, false)
+  assert.equal(ui.get('[data-open]').onclick, undefined)
+})
+
+test('intake with or without a draft goes directly to trust review and Back still edits setup', async () => {
+  for (const text of [undefined, draft]) {
+    const ui = fixture()
+    await ui.launch({ card: undefined, draft: text, suggestedName: 'Maya', suggestedTopic: intakeTopic })
+    assert.deepEqual(
+      ui.requests.map((r) => r.action),
+      ['catalog', 'preview'],
+    )
+    assert.equal(ui.get('[data-open]').disabled, true)
+    assert.equal(JSON.stringify(ui.requests).includes(draft), false)
+    await ui.get('[data-back]').onclick()
+    assert.deepEqual(
+      ui.requests.map((r) => r.action),
+      ['catalog', 'preview', 'catalog'],
+    )
+    assert.match(ui.get('[data-options]').innerHTML, /details data-preferences open/)
+    ui.get('form').elements.nickname.value = 'Maya'
+    ui.get('form').elements.topic.value = intakeTopic
+    await ui.submit()
+    ui.trust()
+    await ui.get('[data-open]').onclick()
+    assert.deepEqual(ui.opened, [[result.id, text, true]])
+  }
 })
 
 test('Back from review preserves the edited draft route for both new and saved threads', async () => {

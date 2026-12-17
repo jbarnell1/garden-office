@@ -19,15 +19,18 @@ async function check(phone) {
   await mkdir(sibling)
   const hostId = randomUUID()
   const launches = []
+  const lookups = []
   const app = await startServer({
     projectPath,
     native: true,
     conversationAdapters: {
       find: async (provider) => ({ file: 'sample-' + provider, stamp: 'fixture' }),
-      discover: async (cwd) =>
-        cwd !== sibling
+      discover: async (cwd) => {
+        lookups.push(cwd)
+        return cwd !== sibling
           ? []
-          : [{ hostId, title: 'Willow', at: Date.now(), stamp: 'stable', readOnly: false }],
+          : [{ hostId, title: 'Willow', at: Date.now(), stamp: 'stable', readOnly: false }]
+      },
       async open(provider, { cwd, resumeId, emit, model, mode }) {
         const visit = { provider, cwd, resumeId, model, mode }
         launches.push(visit)
@@ -69,18 +72,40 @@ async function check(phone) {
     await wait('#add-chat')
     await click('#add-chat')
     await click('[data-provider=claude]')
+    assert.equal(await page.isVisible('[name=nickname]'), false)
+    assert.equal(await page.isChecked('[name=remember]'), false)
+    await click('[data-preview]')
+    await wait('[data-trust]')
+    assert.equal(launches.length, 0)
+    assert.equal(await page.isDisabled('[data-open]'), true)
+    await click('[data-back]')
+    await wait('[name=nickname]')
+    await click('[data-preferences] summary')
     await click('[data-manage]')
     await click('[data-persist]')
     await click('[data-pick]')
     await page.waitForSelector('select[name=tree] option:nth-child(2)', { state: 'attached' })
     await page.waitForFunction(() => !!document.querySelector('[name=tree]')?.value)
     await shot('setup')
+    assert.deepEqual(lookups, [])
+    await click('[data-browse]')
+    await wait('button.chat-card:has-text("Willow")')
+    assert.deepEqual(lookups, [sibling])
+    await click('[data-provider=codex]')
+    assert.equal(await page.isVisible('[data-background]'), false)
+    assert.equal(await page.isVisible('button.chat-card:has-text("Willow")'), false)
+    await click('[data-provider=claude]')
+    assert.equal(await page.isVisible('button.chat-card:has-text("Willow")'), false)
+    assert.deepEqual(lookups, [sibling])
     await click('[data-browse]')
     await wait('button.chat-card:has-text("Willow")')
     await shot('picker')
     await click('button.chat-card:has-text("Willow")')
     await page.fill('[data-topic]', 'API review')
     await click('[data-continue]')
+    await wait('[data-trust]')
+    assert.equal(launches.length, 0)
+    await click('[data-back]')
     await wait('input[name=nickname][value=Willow]')
     await page.selectOption('[name=preset]', 'sonnet')
     await page.selectOption('[name=mode]', 'plan')
@@ -109,6 +134,15 @@ async function check(phone) {
     assert.equal(launches[1].mode, 'plan')
     assert.deepEqual(errors, [])
     await shot('chat')
+    const beforePicker = lookups.length
+    await click('[data-chat=new]')
+    await wait('button.chat-card:has-text("Willow")')
+    assert.equal(lookups.length, beforePicker)
+    await shot('existing')
+    await click('button.chat-card:has-text("Willow")')
+    await wait('.cv-who strong:text-is("Willow")')
+    assert.equal(await page.inputValue('.cv-entry textarea'), 'Draft in progress')
+    assert.equal(launches.length, 2)
     await click('#projectSwitch')
     await click('[data-workspaces]')
     await wait('[data-workspace] .workspace-row:has-text("Saved")')

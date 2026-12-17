@@ -4,7 +4,7 @@
 
 This is the source of truth for product direction and build order. The [user guide](docs/GUIDE.md) describes shipping behavior. The [design notebook](PLAN-AHEAD.md) preserves earlier ideas. When priorities conflict, follow this plan.
 
-**Build sequence** [Conversation](#1-talk-to-one-agent) → [Continuity](#2-keep-your-people-and-conversations) → [Delegation](#3-let-a-lead-run-a-team) → [Delivery](#4-finish-work-inside-the-conversation) → [Office](#5-complete-the-office-experience) → [Engineering foundation](#55-engineering-foundation) → [Always-on agents](#6-always-on-agents) → [Experiments](#7-the-office-that-maintains-itself) → [Desk handoff](#71-keep-a-person-at-their-desk-across-providers) → [Continuity](#72-seamless-continuity) → [Everyday workspace](#8-the-everyday-workspace) → [Residents](#9-a-living-organization) → [Connections](#10-the-connected-office) → [Interactive office](#11-the-office-as-an-interface)
+**Build sequence** [Conversation](#1-talk-to-one-agent) → [Continuity](#2-keep-your-people-and-conversations) → [Delegation](#3-let-a-lead-run-a-team) → [Delivery](#4-finish-work-inside-the-conversation) → [Office](#5-complete-the-office-experience) → [Engineering foundation](#55-engineering-foundation) → [Always-on agents](#6-always-on-agents) → [Experiments](#7-the-office-that-maintains-itself) → [Desk handoff](#71-keep-a-person-at-their-desk-across-providers) → [Continuity](#72-seamless-continuity) → [Everyday workspace](#8-the-everyday-workspace) → [Residents](#9-a-living-organization) → [Connections](#10-the-connected-office) → [Interactive office](#11-the-office-as-an-interface) → [Conversational office](#12-the-conversational-office) → [First visit](#13-a-first-visit-that-feels-like-arriving)
 
 ## The experience
 
@@ -312,6 +312,22 @@ Connect approved Jira work to announcements, test results and project decisions.
 **Next** · Extend the existing draft return path to longer, interrupted planning sessions. Use the planning board for assignments, desk notebooks for continuity, shelves for project knowledge, mail for requests and meeting rooms for collaboration. Provide keyboard alternatives and quiet, expressive motion. Protect the radio, cat and ambient life from becoming compulsory controls.
 
 **Pass when** these objects open the same verified workflows as their accessible alternatives without increasing the always-visible interface.
+
+### 12. The conversational office
+
+**Implemented with simulated providers.** Local sessions and HQ share one reception route. The public demo shows activity captions with fictional examples. Provider-specific wording and proposal reliability still need live evaluation.
+
+**Goal.** Ask once, stay in the room and review the decisions that matter. A desk opens its conversation. The front desk takes a request, with a direct way back to a known intake conversation. Keep new and returning conversations together. Put technical utilities within reach without presenting an administrative checklist at every visit.
+
+Maya can propose who should do the work in her response. Use only a bounded, explicitly reviewed proposal, never commands hidden in prose. The office checks seats, providers, limits and exact destinations before launch. A chosen linked folder can host a reviewed team assignment. Automatic Git worktree placement stays separate. Direct messages to existing personal desks remain personal. No change to provider permissions or automatic use of personal session history.
+
+Allow a brief, occasional activity caption for meaningful observable work. Use known activity, with an accessible way to read more. No private reasoning, raw commands, invented status or calls to a model to animate the room.
+
+**Pass when** a request can go from reception to conversation and a verified proposal without retyping or requiring roster setup. Confirm that editing, declining or simply leaving a proposal never starts work. Test desktop and narrow layouts with simulated providers, active and saved conversations, invalid proposals, replaced folders and reduced motion.
+
+### 13. A first visit that feels like arriving
+
+**Future work.** Offer an optional conversation with Maya on first visit. Help people pick a project, link related repositories deliberately, check providers and find an existing chat. Let them try an example or skip and return later. Introduce controls in context at the first relevant action. Avoid a mandatory setup wizard, automatic repository scans or surprise provider usage.
 
 ## Pixel Agents coverage
 

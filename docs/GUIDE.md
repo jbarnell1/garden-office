@@ -6,11 +6,17 @@ See [How Garden Office works](ARCHITECTURE.md) for the relationship between a ch
 
 ## Bring your existing work into the studio
 
-In **Local sessions**, use **+** to choose a provider and folder. **Resume a conversation** lists existing desks and saved links. For Claude Code it also checks recent local sessions in that folder. Keep a link in **Recent** to bring a worker back without leaving a provider process running. Click the model below the worker’s name to change settings between turns. [Conversation guide](CONVERSATIONS.md)
+In **Local sessions**, use **+** to choose a provider and folder. Pick **Start fresh** or choose an open desk or saved link under **Continue in this folder**. For older Claude sessions, select **Browse Claude Code history**. Expand **Model & settings** to name a new desk or keep a link in **Recent**. Click the model below the worker’s name to change settings between turns. [Conversation guide](CONVERSATIONS.md)
 
 On desktop, open the project name → **Workspace folders**. Link each repository you want included in local suggestions. A parent folder can hold the office without being a Git repository. [Workspace guide](WORKSPACES.md)
 
-To plan from a conversation with Maya, choose **Review plan** on her reply. Read who will do what and where, then choose **Approve and start** or **Edit plan**. [Team guide](TEAMS.md)
+Choose **Talk to Maya** to continue an intake conversation or review a new connection. Describe what you need once. Open **Planning with Maya** to inspect or skip the planning instructions for the next message. A response with a proposed team offers a role count to review. **Suggest team** uses a local estimate if no proposal was recognized. Read who will do what and where, then choose **Approve and start** or **Edit plan**. [Team guide](TEAMS.md)
+
+### Glance at a desk
+
+An occasional caption like **Editing…** appears under a name. Hover, focus the name with the keyboard or tap to read the activity. Captions use broad actions from the current session. The office keeps commands, paths and message text out of the captions. One appears at a time, for about five seconds. Quiet view hides them. The [public example](https://jbarnell1.github.io/garden-office/) uses fictional activities.
+
+For history, desk assignments, Git status and host connections, expand **Office tools**.
 
 ## Take a tour
 
@@ -108,7 +114,7 @@ If you have a [local handover trial result](CONTINUITY.md#read-one-trial-result-
 
 ## Check a work setup
 
-Open **New conversation → Check work tools**. Enter the executable names you use and choose **Check visibility**. The office only checks for files. See [work tools](WORK-TOOLS.md) for PATH differences, provider permissions and privacy.
+Open **+ → Check work tools**. Enter the executable names you use and choose **Check visibility**. The office only checks for files. See [work tools](WORK-TOOLS.md) for PATH differences, provider permissions and privacy.
 
 ## Catch up with Iris
 
@@ -133,7 +139,7 @@ Local checks run while the local project server is active and the computer is aw
 
 ### Keep a conversation at Iris’s desk
 
-1. Select Iris → **Conversation with Iris** in your local project. Choose a saved thread from **Recent**, check its provider and folder and select **Link to Iris**. If you need a new one, open **New conversation**, select **Keep a local link in Recent**, and send a first message. Then return to Iris to link it.
+1. Select Iris → **Conversation with Iris** in your local project. Choose a saved thread from **Recent**, check its provider and folder and select **Link to Iris**. If you need a new one, open **+ → Model & settings**, select **Keep a local link in Recent** and choose **Start fresh**. Send a first message, then return to Iris to link it.
 2. Choose **Visit conversation** to go to an open desk. If the thread is closed, **Review and resume** shows the usual provider and folder confirmation. The provider keeps its history. The watch itself never receives the chat or permission to send messages.
 3. For an optional catch-up, choose a period under **Bring a catch-up draft**. You’ll see only periods with saved findings. Iris includes the latest three matching sources at most and tells you how many matched. Review or edit the question in the composer. An occupied composer keeps its contents. Choose **No draft** to return to that work.
 4. **Unlink conversation** clears the shortcut and keeps the thread in Recent. If you forget the saved thread or disconnect its folder, Iris can’t open it. A similar name or desk never takes its place.
@@ -246,7 +252,7 @@ In a Git project, select the **branch icon** in a conversation to [review work a
 
 [Try a scripted desk conversation](https://jbarnell1.github.io/garden-office/#conversation) with Ada. Decline or allow the proposed calendar fix, ask “show the diff” and try “start over”.
 
-For your own work open a project, choose **New conversation**, review Claude Code, Codex or the GitHub Copilot CLI preview and confirm the folder. The **+** beside the worker’s name opens another independent conversation in that folder. You can switch agents without stopping the first turn. Open **Conversations** for a pending decision under **Waiting for you**, or search by person, task, folder or provider. The [conversation guide](CONVERSATIONS.md) covers attachments, permission requests, private links, interruption, forwarding and limits.
+For your own work open a project, choose **+**, select Claude Code, Codex or the GitHub Copilot CLI preview and confirm the folder. The **+** beside a worker’s name opens the picker in that folder. Choose **Start fresh** for a separate conversation. You can switch agents without stopping the first turn. Open **Conversations** for a pending decision under **Waiting for you**, or search by person, task, folder or provider. The [conversation guide](CONVERSATIONS.md) covers attachments, permission requests, private links, interruption, forwarding and limits.
 
 For a remembered personal chat, choose **Save draft… → Save here** to keep one unencrypted text copy. After a restart search **Conversations** for **Saved draft**, review the provider and folder, then restore it manually. [Draft limits and removal](CONVERSATIONS.md).
 
@@ -258,7 +264,7 @@ From the Garden Office checkout, specify a folder on your computer.
 node server.mjs --project "/path/to/your/project"
 ```
 
-Choose **Local sessions → Connect a host** to review the proposed background hooks. Follow [the connection guide](CONNECT.md) to merge them with existing settings, verify support, or remove them. The viewer does not modify those files. Use one instance per project or the [optional Electron desktop shell](DESKTOP.md) to switch folders. Each coworker runs an independent copy.
+Choose **Local sessions → Office tools → Connect a host** to review the proposed background hooks. Follow [the connection guide](CONNECT.md) to merge them with existing settings, verify support, or remove them. The viewer does not modify those files. Use one instance per project or the [optional Electron desktop shell](DESKTOP.md) to switch folders. Each coworker runs an independent copy.
 
 Select an agent to see their host, available model information, recent activity, linked sessions and local desk notes. Amber windows mark sessions that may need you. The profile follows the session across desk changes and closes when that session leaves. Check the original host for current questions and approvals. You can [opt into terminal selection](RETURN.md) for a dedicated Windows Terminal window or tmux pane.
 
@@ -266,11 +272,11 @@ In **Recent activity → Needs you**, choose **Visit** to see the desk. If a **T
 
 ### See who's working together
 
-Go to **Connect a host → Worktrees & tickets** to bring selected [linked checkouts](CONNECT.md#one-office-for-linked-git-worktrees) into this building. Connect each host in its own checkout. Sessions remain independent. When two people share a checkout, their previews show the count. Their profiles link to other occupied desks. Seat numbers may repeat across worktrees. The current occupant keeps a contested desk across activity updates unless you pin another worker there. A physical desk can differ from the seat number on a local board. Character edits are saved separately for each linked checkout within this office, including when two workers both requested seat 2. Existing unscoped character settings stay with the checkout you opened. You may need to rename a previously customized linked worker once.
+Go to **Office tools → Connect a host → Worktrees & tickets** to bring selected [linked checkouts](CONNECT.md#one-office-for-linked-git-worktrees) into this building. Connect each host in its own checkout. Sessions remain independent. When two people share a checkout, their previews show the count. Their profiles link to other occupied desks. Seat numbers may repeat across worktrees. The current occupant keeps a contested desk across activity updates unless you pin another worker there. A physical desk can differ from the seat number on a local board. Character edits are saved separately for each linked checkout within this office, including when two workers both requested seat 2. Existing unscoped character settings stay with the checkout you opened. You may need to rename a previously customized linked worker once.
 
 Hover a character or name, focus a worker with the keyboard or tap a name to preview. Expand **Recent actions** or select **View profile**. Escape closes a preview. Turn on ticket keys to include the current branch’s single matching key. [Claude Code usage](USAGE.md) can add fresh context and shared account readings. The optional [Codex Desktop reader](CODEX.md) adds a **Codex chats** directory, shared account limits and a shortcut to the original chat. Missing information stays hidden.
 
-For Claude Code, review **PostModelSwitch** in the [hook preview](CONNECT.md) to refresh the badge after a supported model change. For Copilot CLI or a compatible desktop VS Code client, choose **Connect a host → Copilot** and confirm a fresh signal in the selected checkout.
+For Claude Code, review **PostModelSwitch** in the [hook preview](CONNECT.md) to refresh the badge after a supported model change. For Copilot CLI or a compatible desktop VS Code client, choose **Office tools → Connect a host → Copilot** and confirm a fresh signal in the selected checkout.
 
 In **All floors**, hover a window, focus a directory entry or tap a name. The selected desk turns green and related windows light up. An amber request keeps its color. The preview links to up to two people, with parent and helper links first. **Same worktree** means two sessions share a checkout. It does not establish that they exchanged messages.
 

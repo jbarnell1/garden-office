@@ -242,6 +242,8 @@ async function run(browser, touch, delivery = false) {
     await page.goto(app.url)
     await click('[data-act=invite]')
     await click('label[data-provider=' + provider + ']')
+    if (await page.isVisible('.chat-launch [data-preferences]:not([open]) summary'))
+      await page.click('.chat-launch [data-preferences] summary')
     await page.fill('.chat-launch [name=nickname]', 'Finch')
     await click('[data-preview]')
     await click('[data-trust]')

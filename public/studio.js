@@ -3,6 +3,7 @@ import { recordLink } from './record-session.js'
 import { soundPanel } from './sound-panel.js'
 import { frameRate, watchCanvas } from './frame-clock.js'
 import { nameTags } from './nametags.js'
+import { observedAction } from './ambient-action.js'
 import { displayControls, syncDisplayControls } from './display-controls.js'
 import { standupDue } from './standup-schedule.js'
 import { displayPrefs, localDay, motionEnabled } from './display.js'
@@ -61,9 +62,10 @@ import { openConnections } from './connections.js'
 import { openLayout } from './layout-editor.js'
 
 import { landscapeController } from './landscape-controller.js'
-import { profile, relatedDesks } from './profile.js'
+import { profile, profileFacts, relatedDesks } from './profile.js'
 import { buildOffice, transitions, recap, combine, exchange, validLink } from './work.js'
 import { rideSeconds, zoneNames } from './architect.js'
+import { receptionActions } from './office-reception.js'
 import { esc, icon, secondary, display } from './studio-ui.js'
 import { helperEvidence } from './helpers.js'
 import { bindPeek, peekLinks, usageText } from './peek.js'
@@ -455,7 +457,7 @@ function showContext() {
     panel.replaceChildren()
     label('#returnStatus', '')
   }
-  for (const arrow of $$('.floorControls [data-act]')) arrow.hidden = overview
+  for (const arrow of $$('.floorControls [data-act$="Floor"]')) arrow.hidden = overview || floorCount() === 1
   if (!overview) return
   $('#player').hidden = $('button[data-act=director]').hidden = true
   label('#floor', floorCount() + (floorCount() === 1 ? ' floor' : ' floors'))
@@ -873,11 +875,11 @@ function updatePanel() {
   $('button[data-act=director]').hidden = feed
   $('#stories').hidden = local || !!standup || !!liveReplay
   $('#observations').hidden = !local && !standup && !liveReplay
-  $('#gather').hidden = !!standup || !!liveReplay
   $('#people').classList.toggle('dense', pair.filter(Boolean).length > 4)
   const highlights = local && !chats.waiting().length && offerStory()
   $('#gather').disabled =
     !highlights && !office.floors.some((f) => f.people.some((p) => p && (!p.resident || p.resident.tag)))
+  $('#gather').hidden = !!standup || !!liveReplay || (driveAvailable() && !sessions.length && $('#gather').disabled)
   $('#gather').innerHTML =
     icon('messages-square') +
     (highlights
@@ -966,11 +968,10 @@ function updatePanel() {
       if (welcome) tools.unshift(connectButton)
       else tools.push(connectButton)
     }
-    if (driveAvailable()) {
-      if (empty && !chats.count) tools.unshift(secondary('practiceChat', 'Practice chat', 'sprout'))
-      tools.unshift(secondary('conversations', 'Conversations', 'messages-square'))
-      tools.unshift(secondary('invite', 'New conversation', 'plus'))
-    }
+    const reception = driveAvailable() && !project.simulation
+    const actionsMarkup = reception
+      ? receptionActions(engine.castPortraits[0], empty && !chats.count, tools, box.querySelector('[data-office-tools]')?.open)
+      : '<div class="office-tools">' + tools.join('') + '</div>'
     const shortcut = welcome && project.explicit && window.gardenDesktop?.platform
     const hint =
       notice ||
@@ -978,19 +979,26 @@ function updatePanel() {
       claude.state.error ||
       (worktrees.some((t) => t.missing)
         ? 'A worktree is unavailable. Check host connections.'
-        : empty && driveAvailable() && !chats.count
-          ? 'Try Practice chat with a fictional team, or start a New conversation in this folder.'
+        : empty && reception
+          ? ''
           : !sessions.length &&
             !disconnected &&
             connectionHint(desktop, shortcut && readerShortcut(shortcut)))
-    box.innerHTML = liveReplay
+    const markup = liveReplay
       ? `<h2>Illustration · ${actions[kind][0]}</h2><p>${esc(liveReplay.source)} · ${clockText(liveReplay.at)}. Movements are staged.</p>${liveReplay.trip ? '<p>' + esc(liveReplay.a.name) + ' · Floor ' + (liveReplay.a.level + 1) + ' → ' + esc(liveReplay.b.name) + ' · Floor ' + (liveReplay.b.level + 1) + '</p>' : ''}${secondary('feed', local ? 'Return to live view' : 'End visit')}`
-      : `<h2>${disconnected ? 'Feed unavailable' : empty ? 'No one at a desk' : office.occupied.size + ' seated · ' + sessions.length + ' recent'}</h2>
+      : `<h2${reception && empty ? ' hidden' : ''}>${disconnected ? 'Feed unavailable' : empty ? 'No one at a desk' : office.occupied.size + ' seated · ' + sessions.length + ' recent'}</h2>
    ${chats.ended ? `<p role="status">${esc(chats.ended)}</p>${secondary('acknowledgeChat', 'Dismiss', 'x')}` : ''}
-   <div class="office-tools${welcome ? ' welcome' : ''}">${tools.join('')}</div>
+   ${actionsMarkup}
    ${link ? secondary('follow', 'Follow ' + esc(link.a.name) + ' → ' + esc(link.b.name) + ' · F' + (link.b.level + 1), 'layers') : ''}
    ${child ? secondary('handoff', 'Illustrate parent link') : ''}
    ${hint ? `<p>${esc(hint)}</p>` : ''}`
+    const focused = box.contains(document.activeElement) ? document.activeElement : null
+    box.innerHTML = markup
+    if (focused) {
+      const replacement = focused.matches('summary') ? box.querySelector('[data-office-tools] summary') :
+        [...box.querySelectorAll('[data-act]')].find(el => el.dataset.act === focused.dataset.act)
+      replacement?.focus({ preventScroll:true })
+    }
   }
   showContext()
   if (project.simulation) for (const el of document.querySelectorAll('[data-act=connect]')) el.hidden = true
@@ -1032,12 +1040,24 @@ function rememberEvent(scene, building = office) {
 const labelAt = (p) =>
   p?.name + (local && pair.filter((q) => q?.name === p?.name).length > 1 ? ' · ' + p.desk : '')
 function bubbles() {
+  const available = options.tags && !overview && !quiet && !resting && !selectedId &&
+    !modal.open && !playback.current && !liveReplay && !disconnected && !document.hidden
   tags.update(pair, {
     name: labelAt,
     connections,
     standup: playback.current,
     disconnected,
     motion: options.motion,
+    room: available ? (local ? 'local:' : 'example:') + level : undefined,
+    inspecting: peek?.worker,
+    action(p, index, pose, now) {
+      if (local) return observedAction(p, chats.activityRow(p.id), now)
+      // Match the authored Canopy profile, only while this character is
+      // actually working at their desk in the example animation.
+      if (!(pose?.type > 0.1) || pose.walk > 0.06) return
+      const full = profileFacts({ p, local: false, zone: floor().plan.zones[index], seat: floor().base + index + 1 }).state
+      return { short: full.split(' ')[0] + '…', full }
+    },
   })
 }
 function replayLink(connection) {
@@ -1630,7 +1650,7 @@ function draw(dt, dirty, reserve) {
     driveAvailable() && !quiet && !standup && !liveReplay && !modal.open,
   )
   if (quiet) return hz
-  tags.draw(result.labels)
+  tags.draw(result.labels, result.actors)
   result.labels.forEach((_, i) => {
     if (!pair[i]) return
     if (!$('#state' + i)) return
@@ -2309,6 +2329,9 @@ function handleAction(id) {
     case 'reviewMoment':
       markSeen(playback.row.ids)
       break
+    case 'askMaya':
+      if (driveAvailable()) chats.askMaya({here: () => !modal.open && !selectedId && !overview && !quiet && !playback.current && !liveReplay})
+      break
     case 'invite':
       if (driveAvailable()) chats.launch()
       break
@@ -2616,6 +2639,7 @@ function bind() {
         disconnected,
         zone,
         links: peekLinks(relatedDesks({ p: m.p, office, zone, local, disconnected }), office, overview),
+        activity: local && !disconnected ? observedAction(m.p, chats.activityRow(m.p.id)) : undefined,
         stage: local && story?.stages.get(m.p.id),
         metrics: local && usageFor(m.p),
         portrait: engine.castPortraits[floor(m.level).plan.looks[m.index]],

@@ -18,7 +18,7 @@ The first launch installs the [pinned Electron runtime](../desktop/package.json)
 
 If the setup fails, check your Node version with `node --version`, check access to npm and [Electron downloads](https://www.electronjs.org/docs/latest/tutorial/installation), then repeat `npm run desktop:setup`. You can also run `npm start` for the browser viewer on Node 20 or newer.
 
-![An empty fictional Juniper Studio at dusk with Connect a host and the shortcut for recent chats](screenshots/desktop-welcome.webp)
+![An empty winter studio with Talk to Maya, Conversations, Practice chat and Office tools](screenshots/desktop-welcome.webp)
 
 Use [the connection guide](CONNECT.md) to enable activity from a host. If a desktop launch lacks npm's Node executable path, generate the observer preview from the Node command line. The observer requires Node, so a hook must never launch the desktop executable.
 
@@ -86,7 +86,7 @@ The map reads the session list without scanning the listed folders. It shows fol
 
 ### Keep watching a project
 
-Choose **Local sessions → Connect a host → Claude Code → Watch here**. The desktop app checks the selected folder about every 20 seconds, including when minimized. Waiting sessions reach the sprout and any [notifications you enabled](#optional-notifications). The office pauses drawing while hidden.
+Choose **Local sessions → Office tools → Connect a host → Claude Code → Watch here**. The desktop app checks the selected folder about every 20 seconds, including when minimized. Waiting sessions reach the sprout and any [notifications you enabled](#optional-notifications). The office pauses drawing while hidden.
 
 - **Resume for this project** remembers one selected folder or connected worktree. Returning to Local sessions, reloading or reopening that project restores the watch after checking the folder identity. **Switch here** changes the saved target. A missing or disconnected worktree cannot silently transfer the watch to another folder.
 - **Use session names on tags** replaces the floating cast labels for matching workers. A title can include details from a prompt. This setting starts off. If you save the watch, the choice is saved with it. Titles stay in memory and never become cast names or activity records.

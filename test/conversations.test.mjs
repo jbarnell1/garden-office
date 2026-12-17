@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { digest } from '../observer/events.mjs'
 import { startServer } from '../server.mjs'
+import { intakeTopic } from '../public/contracts-conversation.js'
+import { intakeGuide } from '../public/contracts-intake.js'
 import { deskPass } from '../lib/conversation-pass.mjs'
 import { conversations } from '../lib/conversations.mjs'
 import { chooseSeat, nextName } from '../public/desk-choice.js'
@@ -137,6 +139,20 @@ test('preview binds the executable, physical checkout and one trust decision', a
   const opens = await Promise.all([start(), start()])
   assert.deepEqual(opens.map((o) => o.status).sort(), ['busy', 'ok'])
   assert.equal(hosts.length, 1)
+})
+
+test('planning guidance is explicit, scoped to reception and absent from the human goal', async (t) => {
+  const { start, request, status, hosts } = await fixture(t)
+  const { id } = await start({ name: 'Maya' })
+  const { id: intake } = await start({ name: 'Maya', seat: 2, topic: intakeTopic })
+  const plan = async (id, flag) => request('send', { id, turn: (await status(id)).turn, text: 'Plan', intake: flag })
+  await assert.rejects(plan(id, true), RangeError)
+  await assert.rejects(plan(intake, 'yes'), RangeError)
+  assert.equal(hosts[0].messages.length, 0)
+  assert.equal(hosts[1].messages.length, 0)
+  assert.equal((await plan(intake, true)).status, 'ok')
+  assert.equal(hosts[1].messages[0].text, intakeGuide + 'Plan')
+  assert.equal((await status(intake)).messages.at(-1).text, 'Plan')
 })
 
 test('separate chats in one folder cannot reuse a turn, interrupt or an approval', async (t) => {

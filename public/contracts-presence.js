@@ -9,7 +9,7 @@ import { validProvider } from './contracts-conversation.js'
  *           {kind:'observed', person:string}} Presence
  * @typedef {'starting'|'idle'|'working'|'waiting'|'error'|'closed'} DeskState
  * @typedef {{id:string, session:string, provider:string, state:DeskState,
- *   tree:string|null, at:number, character?:string, model?:string, attention?:'approval'|'question'}} Desk
+ *   tree:string|null, workspace?:string, at:number, character?:string, model?:string, attention?:'approval'|'question'}} Desk
  * @typedef {{id:string, current?:boolean, missing?:boolean, label:string, ticket?:string}} Checkout
  * @typedef {{session:string, at:number, type:string, agent?:string}} Signal
  * @typedef {{id:string, parent?:string, host?:string, worktree?:string, linked?:boolean, resident?:unknown, presence?:Presence}} Person
@@ -73,7 +73,13 @@ export function applyPresence(history, rows, trees) {
   }
   const events = [...history]
   for (const r of rows) {
-    const tree = checkouts.get(r.tree)
+    // A linked conversation supplies its own display label only. Adding it
+    // to the Git registry would hide the implicit root on a plain project.
+    /** @type {Checkout | undefined} */
+    const tree =
+      isOpaque(r.tree) && typeof r.workspace === 'string' && r.workspace
+        ? { id: r.tree, label: r.workspace }
+        : checkouts.get(r.tree)
     if (!tree && (r.tree !== null || trees.length)) continue
     const prior = latest.get(r.session)
     if (r.state === 'closed' && !prior) continue

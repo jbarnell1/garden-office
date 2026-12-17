@@ -1,5 +1,5 @@
 import { briefFingerprint } from './team-preview.js'
-import { intakeGoal } from './intake-prompt.js'
+import { intakeGoal, proposedJobs } from './intake-prompt.js'
 import { chooseSeat, nextName, providerChoices, providerName } from './desk-choice.js'
 import { conversationLimits, validProvider } from './contracts-conversation.js'
 import {
@@ -11,7 +11,7 @@ import {
   validTeamSize,
 } from './contracts-team.js'
 import { esc, icon } from './studio-ui.js'
-import { folderChoices, folderPanel } from './team-folders.js'
+import { folderChoices, folderPanel, withTeamFolder } from './team-folders.js'
 
 import { workShape, suggestedTurns } from './work-shape.js'
 import { practiceRole } from './contracts-practice.js'
@@ -24,13 +24,18 @@ const assignment = (role, index, count) => {
 const number = (n, word) => n + ' ' + word + (n === 1 ? '' : word === 'launch' ? 'es' : 's')
 export { minimumTurns }
 
-function projectFolders(ctx) {
-  return ctx.trees.length
+function projectFolders(ctx, catalog) {
+  const folders = ctx.trees.length
     ? ctx.trees.filter((t) => !t.missing).map((t) => ({ id: t.current ? null : t.id, label: t.label }))
     : [{ id: null, label: ctx.folder }]
+  for (const link of catalog?.workspaces ?? []) {
+    if (!link.missing)
+      folders.push({ id: link.id, label: link.label + ' · ' + link.path, workspace: true })
+  }
+  return folders
 }
 
-export function suggestTeam({ goal, size }, project, ctx, catalog, profiles = []) {
+export function suggestTeam({ goal, size, jobs }, project, ctx, catalog, profiles = []) {
   const provider =
     catalog.installed.find((id) => validProvider(id) && id !== 'copilot') ??
     catalog.installed.find(validProvider)
@@ -70,7 +75,7 @@ export function suggestTeam({ goal, size }, project, ctx, catalog, profiles = []
   const members = []
   for (let i = 0; i < count; i++) {
     const seat = seats[i]
-    const role =
+    const role = jobs?.length === count ? rank(i,count) + ' · ' + jobs[i] :
       i === 0
         ? count === 1
           ? lead + ' · Complete the work and verify the result'
@@ -95,7 +100,7 @@ export function suggestTeam({ goal, size }, project, ctx, catalog, profiles = []
     members.push(member)
   }
   const turns = suggestedTurns(count)
-  const explanation =
+  const explanation = jobs?.length === count ? 'Roles proposed in conversation. Each person starts at a fresh desk.' :
     size !== 'auto'
       ? 'You chose the team size.'
       : automatic > count
@@ -137,10 +142,11 @@ export function planProblem(data, ctx, catalog) {
       seat: seatProblem,
     }[issue]
   }
-  const folders = projectFolders(ctx)
+  const folders = projectFolders(ctx, catalog)
   for (const m of members) {
     if (!catalog.installed.includes(m.provider)) return providerProblem
-    if (!folders.some((t) => t.id === m.tree)) return 'A folder is unavailable. Review the team again.'
+    if ((m.workspace && m.autoTree) || !folders.some((t) => t.id === m.tree && t.workspace === m.workspace))
+      return 'A folder is unavailable. Review the team again.'
     if (chooseSeat(ctx.occupied, catalog.rows, m.seat) !== m.seat) return seatProblem
   }
 }
@@ -150,7 +156,7 @@ function briefSummary(data) {
     ${data.context ? `<b>Shared context</b><p>${esc(data.context)}</p>` : ''}</div>`
 }
 
-export function reviewTeam(data, locations, warnings = [], quick = false) {
+export function reviewTeam(data, locations, warnings = [], quick = false, origin = '') {
   const { members, turns, minutes } = data
   if (
     !Array.isArray(locations) ||
@@ -171,6 +177,9 @@ export function reviewTeam(data, locations, warnings = [], quick = false) {
     .filter((names) => names.length > 1)
     .map((names) => esc(new Intl.ListFormat('en').format(names)) + ' share a folder.')
   const count = members.length
+  const workspaceNotice = members.some((m) => m.workspace)
+    ? '<small class="tp-caution">Each desk starts in its chosen folder. Goals, messages and results can cross linked projects. Check each folder and its provider settings.</small>'
+    : ''
   if (quick) {
     const people = [...groups.values()]
       .map(
@@ -181,9 +190,11 @@ export function reviewTeam(data, locations, warnings = [], quick = false) {
       )
       .join('')
     return `<h2 tabindex="-1">${count === 1 ? 'One owner' : 'A team of ' + count}</h2>
+      ${origin ? '<small>'+esc(origin)+' · Fresh desks</small>' : ''}
       <p class="tp-request">${esc(data.goal)}</p>
       ${data.context ? '<details><summary>Shared context · ' + data.context.length + ' characters</summary><p class="tp-request">' + esc(data.context) + '</p></details>' : ''}
       ${people}
+      ${workspaceNotice}
       ${shared.length ? '<small class="tp-caution">' + shared.join(' ') + '</small>' : ''}
       ${warnings.length ? '<small class="tp-caution">' + esc(warnings.join(' · ')) + '</small>' : ''}
       <small>${count > 1 ? 'The lead can start teammates and share the goal, context and results across providers.' : 'The lead will receive the goal and any shared context.'} Attachments stay in the original chat. Up to ${number(turns, 'automatic turn')} in ${number(minutes, 'minute')}. You can pause or stop.</small>
@@ -207,7 +218,7 @@ export function reviewTeam(data, locations, warnings = [], quick = false) {
       .join('')}
     ${shared.length ? '<p class="tp-caution">' + shared.join(' ') + ' Coordinate edits to the same files.</p>' : ''}
     ${warnings.length ? '<small class="tp-caution">' + esc(warnings.join(' · ')) + '</small>' : ''}
-    ${folders.size > 1 ? '<small>Worktrees keep edits separate. Plan how to combine and review them. The office does not merge changes.</small>' : ''}
+    ${workspaceNotice || (folders.size > 1 ? '<small>Worktrees keep edits separate. Plan how to combine and review them. The office does not merge changes.</small>' : '')}
     <p>The lead starts first. ${count > 1 ? 'Other workers can start automatically. The goal and context are shared. Team messages and results can pass automatically between providers. ' : ''}Work may continue until the limits are reached or you stop it. Switching projects automatically pauses new sends. Active turns can finish.</p>
     <p>Each application uses your account and its own permissions. Project settings and hooks may run commands, change files and use your plan.</p>
     <small>Starting replaces this project’s local team summary. It keeps the time, desk numbers, role categories, providers and reply status. No names or messages are saved in the summary.</small>
@@ -241,9 +252,10 @@ const briefForm = (source) => `<form autocomplete="off" class="tp-goal">
 function rosterForm(draft, ctx, catalog) {
   const { members, minutes, turns, explanation } = draft
   const n = members.length
-  const folders = projectFolders(ctx)
+  const folders = projectFolders(ctx, catalog)
   return `<form autocomplete="off" class="tp-roster">
     <h2 tabindex="-1">Meet the team</h2><small>${esc(explanation)} Open a desk to make changes.</small>
+    ${folders.some((f) => f.workspace) ? '<small>Choose a linked folder at a desk to include it. Each worker starts a new conversation.</small>' : ''}
     ${folderPanel(members, ctx)}
     ${members
       .map(
@@ -261,7 +273,7 @@ function rosterForm(draft, ctx, catalog) {
         <label>Folder<select name="tree">${folders
           .map(
             (t) =>
-              `<option value="${esc(t.id ?? '')}" ${t.id === tree ? 'selected' : ''}>${esc(t.label)}</option>`,
+              `<option value="${esc(t.id ?? '')}" ${!t.workspace && t.id === tree ? 'selected' : ''}>${esc(t.label)}</option>`,
           )
           .join('')}</select></label>
       </fieldset></details>`,
@@ -287,7 +299,7 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
   root.innerHTML = briefForm(suggestion?.source)
   const brief = root.querySelector('form')
   if (suggestion) {
-    // A finding is editable text only. Leave size, roster and trust at their defaults.
+    // Suggestions can fill a brief and propose a size, never approve it.
     brief.elements.goal.value = suggestion.goal
     brief.elements.context.value = suggestion.context
     if (suggestion.size) brief.elements.size.value = String(suggestion.size)
@@ -345,6 +357,7 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
         preferred && installed.includes(preferred)
           ? { ...hosts, installed: [preferred, ...installed.filter((p) => p !== preferred)] }
           : hosts
+      if (quick && route?.jobs && !baseline && request.size === route.jobs.length) request.jobs = route.jobs
       const draft = suggestTeam(request, project, ctx(), choices, people)
       if (preferred && installed.includes(preferred)) draft.members[0].provider = preferred
       if (baseline)
@@ -377,13 +390,18 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
         true,
       )
       const members = () =>
-        rows.map(({ elements: f }, i) => ({
-          seat: draft.members[i].seat,
-          name: f.nickname.value.trim(),
-          role: f.role.value.trim(),
-          tree: f.tree.value || null,
-          provider: f.provider.value,
-        }))
+        rows.map(({ elements: f }, i) =>
+          withTeamFolder(
+            {
+              seat: draft.members[i].seat,
+              name: f.nickname.value.trim(),
+              role: f.role.value.trim(),
+              provider: f.provider.value,
+            },
+            f.tree.value || null,
+            hosts,
+          ),
+        )
       change(form)
       const folders = folderChoices({
         form,
@@ -468,7 +486,8 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
   function approve(form, data, preview, warnings, direct) {
     const page = document.createElement('section')
     page.className = 'tp-review'
-    page.innerHTML = reviewTeam(data, preview.locations, warnings, direct)
+    const origin = route?.jobs ? 'Roles proposed in chat' : route?.provider ? 'Office suggestion from your message' : ''
+    page.innerHTML = reviewTeam(data, preview.locations, warnings, direct, origin)
     root.append(page)
     const trust = page.querySelector('[data-trust]')
     const start = page.querySelector('[data-start]')
@@ -809,7 +828,7 @@ function teamStatus({ root, modal, team, active, call, visit, context }) {
       const button = links[i]
       const label = worker.state || 'planned'
       if (worker.tree) {
-        const folder = context().folderLabel(worker.tree)
+        const folder = worker.workspaceLabel || context().folderLabel(worker.tree)
         setText(
           button.querySelector('small'),
           folder + ' · ' + assignment(worker.role, i, team.members.length),
@@ -1012,9 +1031,10 @@ export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit,
     if (modal.open || !text || briefProblem('Plan', text)) return false
     const original = intakeGoal(prompt)
     const goal = briefProblem(original, text) ? '' : original
+    const jobs = goal ? proposedJobs(text) : undefined
     return show(
-      { goal, context: text, source: 'an intake conversation' },
-      { back: () => modal.close(), label: 'Back to conversation', suggest: !!goal, provider },
+      { goal, context: text, size: jobs?.length, source: 'an intake conversation' },
+      { back: () => modal.close(), label: 'Back to conversation', suggest: !!goal, provider, jobs },
     )
   }
   open.atReception = (panel, draft, back) => {

@@ -58,6 +58,10 @@ The private viewer sends your text and files to the local server. Selected files
 
 ### Project mail
 
+**Reception.** Selecting **Talk to Maya** checks the current office’s conversation catalog. The planning disclosure shows the one-message instructions sent with an intake request. You can skip them. They stay out of the displayed human goal but may be retained in provider history. Reviewing a suggestion reads the reply and checks proposed desks locally. Approval shares the goal, roles and selected context with fresh provider sessions. Check linked project boundaries before approving.
+
+**Activity captions.** Only a coarse activity category reaches a name tag. Exact recognized tool labels can produce a specific activity. Unknown tools give a generic indication. The artwork never requests an extra provider turn.
+
 [Project mail](PROJECT-MAIL.md) stores selected external excerpts, optional receipt destinations and status outside the checkout. The connector reads credentials from its operator environment. Credentials and raw responses stay outside the renderer. Selecting **Use as reference** copies source text to an editable intake draft. A receipt requires explicit approval and a separate operator run. Only the reference ID, source and a fixed human-selected status go to the reviewed relay. Claimed deliveries are never replayed.
 
 ### Approved team assignments

@@ -9,7 +9,7 @@ export function workspaceLinks(root, links, active, refresh, selected) {
   const rows = links.filter((r) => standalone || r.missing || r.id === selected)
   root.innerHTML = `${standalone ? '' : '<button type="button" data-manage aria-expanded="false">＋ Add folder' + (links.length ? ' or manage links' : '') + '</button>'}
     <div data-link-settings ${standalone ? '' : 'hidden'}>
-    <small>Link a folder for personal chats and local Git suggestions. Each chat opens in one folder.</small>
+    <small>Link a folder for conversations and local Git suggestions. Team desks use it only when you choose it.</small>
     <label class="chat-save"><input type="checkbox" data-persist>Remember the next folder</label>
     <button type="button" class="secondary" data-pick>Choose folder…</button>
     ${rows
@@ -47,7 +47,7 @@ export function workspaceLinks(root, links, active, refresh, selected) {
         if (result?.status === 'ok') return refresh(id ? (selected === id ? null : selected) : result.id)
         status.textContent =
           result?.status === 'busy'
-            ? 'End open chats in this folder first.'
+            ? 'End open chats or stop the team assigned to this folder first.'
             : 'Check the folder and try again.'
       } catch {
         status.textContent = 'Could not confirm the change. Check your workspace folders.'

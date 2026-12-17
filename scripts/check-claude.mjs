@@ -55,6 +55,7 @@ try {
     })
     const click = (s) => (touch ? page.tap(s + ':visible') : page.click(s + ':visible'))
     await page.goto(app.url)
+    await click('[data-office-tools] summary')
     await click('[data-act=connect]')
     await page.waitForSelector('[data-watch]')
     assert.equal(reads, 0)

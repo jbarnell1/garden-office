@@ -1,3 +1,25 @@
+/* A working desk borrows the existing tag and preview. Requests keep
+   their amber treatment, even while the short aside is visible. */
+#labels .label.aside-note:not(:hover, .on) {
+  background: linear-gradient(#fffef9, #f3f8edf7);
+  color: #284d3f;
+  border-color: #fffefad6;
+  box-shadow: 0 3px 11px #3c4d3526;
+}
+#labels .label.aside-note.ask:not(:hover, .on) {
+  background: #fff1d4;
+  border-color: #f5d5a4;
+  color: #7e420c;
+}
+#labels .label.aside-note::before {
+  background: #67a47a;
+}
+#labels .label.aside-note.ask::before {
+  background: #db8c38;
+}
+#labels .label.aside-note:not(:hover, .on) > small {
+  color: inherit;
+}
 .peek-related:not(:empty) {
   display: grid;
   gap: 5px;

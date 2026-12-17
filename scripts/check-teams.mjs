@@ -14,8 +14,14 @@ import { worktrees } from '../lib/worktrees.mjs'
 import { digest } from '../observer/events.mjs'
 
 const { values } = parseArgs({
-  options: { channel: { type: 'string' }, shots: { type: 'string' }, worktrees: { type: 'boolean' } },
+  options: {
+    channel: { type: 'string' },
+    shots: { type: 'string' },
+    worktrees: { type: 'boolean' },
+    workspace: { type: 'boolean' },
+  },
 })
+assert.ok(!(values.worktrees && values.workspace), 'Choose automatic worktrees or manual workspace placement.')
 const home = await mkdtemp(join(await realpath(tmpdir()), 'garden-planner-'))
 const typo = 'Fix the typo in the planner button label.'
 const hint = 'Keep the existing keyboard shortcut.'
@@ -149,9 +155,16 @@ async function exercise(browser, touch) {
   const folder = join(home, label + ' calendar')
   await mkdir(folder)
   const tree = values.worktrees ? await checkout(folder) : undefined
-  const { hosts, solo, adapters, turn, approve } = fixture(folder, tree)
-  const launch = () => startServer({ projectPath: folder, conversationAdapters: adapters })
+  const workspace = values.workspace ? { linked: join(home, label + ' service') } : undefined
+  const { hosts, solo, adapters, turn, approve } = fixture(folder, tree ?? workspace)
+  const launch = () => startServer({ projectPath: folder, native: !!workspace, conversationAdapters: adapters })
   let app = await launch()
+  if (workspace) {
+    await mkdir(workspace.linked)
+    const picked = await app.workspaces.connect(workspace.linked)
+    assert.equal(picked.status, 'ok')
+    workspace.id = picked.id
+  }
   const page = await browser.newPage({
     viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 800 },
     hasTouch: touch,
@@ -283,6 +296,16 @@ async function exercise(browser, touch) {
       names.push(await person.locator('[name=nickname]').inputValue())
     }
     assert.equal(new Set(names).size, 3)
+    if (workspace) {
+      for (const draft of previews) assert.ok(draft.every((m) => m.tree === null && !m.workspace))
+      const specialist = people.nth(1)
+      await click(specialist.locator('summary'))
+      const choice = specialist.locator('[name=tree]')
+      assert.equal(await choice.inputValue(), '')
+      await choice.selectOption(workspace.id)
+      await click(specialist.locator('summary'))
+      assert.ok((await specialist.locator('.tp-tree').innerText()).includes(workspace.linked))
+    }
     if (tree) {
       const specialist = people.nth(1)
       const choice = specialist.locator('[name=tree]')
@@ -324,6 +347,13 @@ async function exercise(browser, touch) {
     assert.equal(hosts.length, 0)
     await click('.tp-roster [type=submit]')
     await wait('.tp-review')
+    if (workspace) {
+      const planned = previews.at(-1)
+      assert.equal(planned[1].tree, workspace.id)
+      assert.deepEqual(planned.map((m) => !!m.workspace), [false, true, false])
+      assert.ok(planned.every((m) => !m.autoTree))
+      assert.ok((await find('.tp-review').innerText()).includes(workspace.linked))
+    }
     if (tree) {
       const planned = previews.at(-1)
       assert.equal(planned[1].tree, tree.id)
@@ -352,6 +382,7 @@ async function exercise(browser, touch) {
     await click('.tp-review [data-start]')
     await wait('.hq-panel .tp-live')
     if (tree) assert.match(await find('.tp-members button').nth(1).innerText(), /Worktree 1/)
+    if (workspace) assert.ok((await find('.tp-members button').nth(1).innerText()).includes(label + ' service'))
     const lead = await turn(0, 1, [])
     assert.equal(hosts.length, 1)
     lead('I’ll ask for a boundary test.', { to: 1, text: testTask })

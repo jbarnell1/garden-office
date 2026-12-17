@@ -9,6 +9,15 @@ const fields = ['staged', 'unstaged', 'both', 'conflicts', 'untracked']
 const id = (t) => (t.current ? null : t.id)
 const scope = (trees) => JSON.stringify(trees.map((t) => [t.id, t.current, t.missing, t.label]))
 const split = (m, i, all) => i > 0 && i < all.length - 1 && writers.test(m.role.trim())
+
+// A linked personal folder is a distinct, deliberate choice on one desk.
+// Worktree offers never inherit it, even when editing an earlier draft.
+export function withTeamFolder(member, tree, catalog) {
+  const { workspace, autoTree, autoHead, autoBranch, ...row } = member
+  const linked = isOpaque(tree) && catalog.workspaces?.some((link) => link.id === tree && !link.missing)
+  return { ...row, tree, ...(linked && { workspace: true }) }
+}
+
 const usable = (ctx) => ctx.git && ctx.trees.some((t) => !t.current && !t.missing)
 const revision = (value) =>
   typeof value === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value) && !/^0+$/.test(value)
@@ -66,6 +75,9 @@ export function folderAdvice(members, ctx, hosts, snapshot, chosen = new Set(), 
   const free = [],
     warnings = []
   const base = valid && rows[trees.indexOf(current)]
+  for (const link of hosts?.workspaces ?? []) {
+    if (planned.has(link.id) && active.has(link.id)) warnings.push(link.label + ' · another session here')
+  }
   if (!trees.length && active.has(null) && planned.has(null)) warnings.push('Current · another session here')
   for (const [i, t] of trees.entries()) {
     if (t.missing) continue

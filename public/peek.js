@@ -78,6 +78,7 @@ export function peekFacts(input, now = Date.now()) {
     age: timeText(at, now),
   }))
   if (disconnected || p.type === 'stale' || p.type === 'end') return facts
+  if (input.activity) facts.state = input.activity.full
   facts.urgent = p.type === 'waiting' || p.type === 'error'
   facts.ticket = p.ticket
   if (
@@ -509,6 +510,9 @@ export function bindPeek({ resolve, open, pick, highlight }) {
     refresh,
     close,
     tap,
+    get worker() {
+      return anchor ? id : undefined
+    },
     get active() {
       return !!anchor
     },

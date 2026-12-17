@@ -1,3 +1,5 @@
+import { receptionDesk } from './office-reception.js'
+import { isReception } from './contracts-intake.js'
 import { editOptions } from './desk-options.js'
 import { sameRecovery } from './contracts-turn.js'
 import { applyPresence } from './contracts-presence.js'
@@ -87,6 +89,7 @@ export function deskChat({
   activityTick,
 }) {
   const away = new Set()
+  const planning = new Set()
   let rows = [],
     selected,
     detail,
@@ -144,7 +147,8 @@ export function deskChat({
     call,
     visit,
     background,
-    opened(id, draft) {
+    opened(id, draft, intake) {
+      if (intake) planning.add(id)
       if (draft) panel.prepareDraft(id, draft)
       visit(id)
     },
@@ -171,6 +175,7 @@ export function deskChat({
     const office = ctx()
     panel.show({
       ...data,
+      planning: planning.has(data.id) && isReception(data),
       git: office.git && !data.workspace,
       name: office.name(data),
       folderLabel: data.workspace ?? office.folderLabel(data.tree),
@@ -196,7 +201,10 @@ export function deskChat({
     }
   }
   async function send(id, text, attachments = [], turn) {
-    await perform({ action: 'send', id, text, attachments, turn })
+    const intake = planning.has(id) && isReception(requireRow(id))
+    await perform({ action: 'send', id, text, attachments, turn, ...(intake && { intake }) })
+    planning.delete(id)
+    if (detail?.id === id) display(detail)
   }
   function details(row) {
     const office = ctx()
@@ -352,6 +360,10 @@ export function deskChat({
     departure: async (id) => (await call({ action: 'departure', id })).review,
     root,
     send,
+    skipPlanning(id) {
+      planning.delete(id)
+      if (detail?.id === id) display(detail)
+    },
     profile,
     team,
     configure: (session) => editOptions({ session, sheet, modal, perform }),
@@ -432,6 +444,10 @@ export function deskChat({
     const old = rows
     revision = response.revision
     rows = response.rows
+    for (const id of planning) {
+      const row = lookup(id)
+      if (!row || row.state === 'closed') planning.delete(id)
+    }
     // A desk can end in another tab during a visit to the example.
     for (const id of away) {
       const row = lookup(id)
@@ -511,13 +527,41 @@ export function deskChat({
     } else if (enabled) refresh()
     else paused = false
   }
+  const discussion = {
+    describe,
+    details,
+    catalog: () => call({ action: 'catalog' }),
+    launch: chooser.launch,
+    async visit(row, draft, here, intake = false) {
+      const { view } = await call({ action: 'status', id: row.id })
+      if (!here() || view?.id !== row.id || view.character !== row.character) return false
+      if (!enabled || paused || resting || !ctx().available) throw Error()
+      const current = requireRow(row.id)
+      if (!row.character || current.character !== row.character) throw Error()
+      if (intake && (!isReception(view) || !isReception(current))) return false
+      if (
+        draft &&
+        (view.state !== 'idle' ||
+          view.staged ||
+          view.turn !== row.turn ||
+          current.turn !== view.turn ||
+          !panel.prepareDraft(row.id, draft))
+      ) return false
+      if (intake && view.state === 'idle' && !view.staged) planning.add(row.id)
+      modal.close()
+      visit(row.id, view.state === 'waiting')
+      return true
+    },
+  }
   return {
+    askMaya: receptionDesk({ ...discussion, modal, sheet, available: () => enabled && !resting && !paused && ctx().available }),
     enable,
     setResting,
     select,
     hide,
     lookup,
     person,
+    activityRow: session => enabled && !paused && !resting ? person(session) : undefined,
     requestTarget() {
       if (enabled && !paused && !resting && selected && sameDecision(detail, lookup(selected)))
         return panel.requestTarget()
@@ -578,38 +622,11 @@ export function deskChat({
       return rows.filter((r) => r.state !== 'closed').length
     },
     team,
-    discussion: {
-      describe,
-      details,
-      catalog: () => call({ action: 'catalog' }),
-      launch: chooser.launch,
-      async visit(row, draft, here) {
-        const { view } = await call({ action: 'status', id: row.id })
-        if (!here() || view?.id !== row.id || view.character !== row.character) return false
-        if (!enabled || paused || resting || !ctx().available) throw Error()
-        const current = requireRow(row.id)
-        if (!row.character || current.character !== row.character) throw Error()
-        if (
-          draft &&
-          (view.state !== 'idle' ||
-            view.staged ||
-            view.turn !== row.turn ||
-            current.turn !== view.turn ||
-            !panel.prepareDraft(row.id, draft))
-        )
-          return false
-        modal.close()
-        visit(row.id, view.state === 'waiting')
-        return true
-      },
-    },
+    discussion,
     discussRelease: (text, topic, discussion) => handoff(null, text, topic, discussion),
     launch: chooser.launch,
     list: chooser.list,
-    merge: (history, trees) => applyPresence(history, rows, [
-      ...trees,
-      ...rows.filter((r) => r.workspace).map((r) => ({ id: r.tree, label: r.workspace })),
-    ]),
+    merge: (history, trees) => applyPresence(history, rows, trees),
     mark(people) {
       for (const p of people) {
         const row = person(p.id)

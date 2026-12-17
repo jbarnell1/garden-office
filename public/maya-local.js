@@ -1,6 +1,5 @@
-import { intakePrompt, returningDesks } from './intake-prompt.js'
+import { intakeRequest } from './intake-prompt.js'
 import { esc } from './studio-ui.js'
-import { intakeTopic as topic } from './contracts-conversation.js'
 import { decisionLabel } from './contracts-turn.js'
 import { briefProblem, dependencyLabel, teamLimits } from './contracts-team.js'
 import { morningRounds } from './morning-rounds.js'
@@ -102,51 +101,20 @@ export async function localIntake(ctx, resume) {
       discuss()
     }
   }
-  async function discuss(edited) {
-    const draft = intakePrompt(entry, reference)
-    if (!edited && draft.length > 3000) {
+  function discuss() {
+    const draft = intakeRequest(entry, reference)
+    if (draft.length > 3000) {
       story.querySelector('[role=status]').textContent =
-        'Shorten your goal or context by ' + (draft.length - 3000) + ' characters to fit the intake message.'
+        'Shorten your goal or context by ' + (draft.length - 3000) + ' characters to fit the message.'
       return
     }
-    page('<p>Checking available conversations…</p>')
-    const catalog = await chats.discussion.catalog().catch(() => null)
-    if (!active()) return
-    const choices = returningDesks(entry, catalog, topic)
-    page(
-      `<h3>Review your message</h3>
-     <textarea aria-label="Unsent message" maxlength="3000" rows="5"></textarea>
-     <small>Pick an intake desk, a match by name, label or folder, or a fresh chat. Nothing sends until you press Send.</small>
-     ${choices.map((r, i) => `<button class="secondary" data-desk="${i}">${r.state ? 'Visit' : 'Resume'} · ${esc(chats.discussion.describe(r))}</button>`).join('')}
-     <button class="primary" data-new>New intake conversation</button>
-     <button class="secondary" data-edit>Back to goal</button>
-     <small role="status"></small>`,
-      { new: () => destination(), edit: plan },
-    )
-    const line = story.querySelector('textarea')
-    line.value = edited ?? draft
-    for (const [i, button] of story.querySelectorAll('[data-desk]').entries())
-      button.onclick = () => destination(choices[i])
-    async function destination(row) {
-      if (!active() || !line.value.trim()) return
-      const text = line.value
-      if (row?.state) {
-        const here = () => active() && line.isConnected && line.value === text
-        const ok = await chats.discussion.visit(row, text, here).catch(() => false)
-        if (!ok && here())
-          story.querySelector('[role=status]').textContent =
-            'Desk changed or already has a draft. Nothing sent.'
-      } else
-        chats.launch({
-          card: row,
-          draft: text,
-          suggestedName: 'Maya',
-          suggestedTopic: topic,
-          backToDraft: () => open({ entry, reference, text }),
-        })
-    }
+    const field = story.querySelector('textarea')
+    chats.askMaya({
+      draft, goal:entry,
+      here: () => active() && field.isConnected && intakeRequest(field.value,story.querySelector('[data-reference]')?.value ?? '') === draft,
+      backToDraft: () => open({ entry, reference }),
+    })
   }
-  if (resume?.text) return discuss(resume.text)
   if (resume?.entry !== undefined) return plan()
   page('<p>Checking this office…</p>', {}, true)
   const [team, duty, inbox] = await Promise.all([
@@ -182,13 +150,18 @@ export async function localIntake(ctx, resume) {
     <p>${esc(item?.text ?? 'We can look into a ticket together or plan the day from a goal.')}</p>
     <small>${esc(project)} · Local office summary${!team || !inbox || (git && !duty) ? ' · Some signals unavailable' : ''}</small>
     ${item ? `<button class="primary" data-visit>${esc(item.action)}</button>` : ''}
-    <button class="${item ? 'secondary' : 'primary'}" data-plan>Bring Maya a task</button>
+    <button class="${item ? 'secondary' : 'primary'}" data-talk>Talk to Maya</button>
+    <button class="secondary" data-plan>Draft a team plan</button>
     ${ctx.desktop || cards.length > 1 ? '<button class="secondary" data-rounds>Morning rounds</button>' : ''}
     ${ctx.findOffice ? '<button class="secondary" data-find>Find another office</button>' : ''}
     ${item?.kind !== 'mail' ? `<button class="secondary" data-mail>Project mail${inbox?.count ? ' · ' + inbox.count : ''}</button>` : ''}
     <small role="status"></small>`,
     {
       plan,
+      talk: () => {
+        const button = story.querySelector('[data-talk]')
+        chats.askMaya({here:()=>active() && button.isConnected})
+      },
       mail,
       find: ctx.findOffice,
       visit: () => visit(item),

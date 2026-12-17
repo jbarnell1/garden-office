@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assignFolders, folderAdvice, folderPanel } from '../public/team-folders.js'
+import { assignFolders, folderAdvice, folderPanel, withTeamFolder } from '../public/team-folders.js'
 import { planProblem, reviewTeam, suggestTeam } from '../public/team-planner.js'
 
 function fixture(n = 4) {
@@ -32,6 +32,35 @@ function fixture(n = 4) {
   const read = (chosen, now = 100001) => folderAdvice(members, ctx, hosts, snapshot, chosen, now)
   return { ctx, trees, members, hosts, snapshot, read }
 }
+
+test('linked folders require an explicit desk selection and never become automatic worktree picks', () => {
+  const { ctx, hosts, trees, members, read } = fixture()
+  const id = 'b'.repeat(24)
+  hosts.workspaces = [{ id, label: 'Api', path: '/samples/api', missing: false }]
+  hosts.rows.push({ tree: id, seat: 15, name: 'Ivy', state: 'idle' })
+  const goal = 'Check the interface and request an independent review'
+  const draft = suggestTeam({ goal, size: 3 }, null, ctx, hosts)
+  assert.ok(draft.members.every((m) => m.tree === null && !m.workspace))
+  assert.ok(read().offers.every(({ tree }) => tree.id !== id))
+  const data = { goal, context: '', minutes: 10, turns: 12, members }
+  members[1] = { ...members[1], tree: id }
+  assert.match(planProblem(data, ctx, hosts), /folder/)
+  members[1] = withTeamFolder(
+    { ...members[1], autoTree: true, autoHead: 'e'.repeat(40), autoBranch: 'draft' },
+    id,
+    hosts,
+  )
+  assert.equal(members[1].workspace, true)
+  assert.equal(members[1].autoTree, undefined)
+  assert.equal(planProblem(data, ctx, hosts), undefined)
+  assert.ok(read().offers.every(({ seat }) => seat !== 2))
+  assert.ok(read().warnings.includes('Api · another session here'))
+  hosts.workspaces[0].missing = true
+  assert.match(planProblem(data, ctx, hosts), /folder/)
+  members[1] = withTeamFolder(members[1], trees[1].id, hosts)
+  assert.equal(members[1].workspace, undefined)
+  assert.equal(planProblem(data, ctx, hosts), undefined)
+})
 
 test('recommendations reserve each clean checkout once without mutating the roster', () => {
   const { ctx, trees, members, read } = fixture()

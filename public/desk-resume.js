@@ -1,63 +1,78 @@
 import { workspaceLinks } from './workspace-links.js'
-import { esc } from './studio-ui.js'
+import { esc, icon } from './studio-ui.js'
 import { conversationLimits, validName } from './contracts-conversation.js'
 
 const when = (at) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-const shortName = (title) => title.slice(0, conversationLimits.name).trim()
-export function bindReturn({ form, catalog, call, active, signal, seat, resume, visit, folder }) {
+const shortName = (title = '') => title.slice(0, conversationLimits.name).trim()
+
+export function folderConversations(catalog, provider, tree) {
+  return [...catalog.rows, ...catalog.recent]
+    .filter(
+      (r) => r.provider === provider && r.tree === tree && !r.missing && !r.open && r.state !== 'closed',
+    )
+    .sort((a, b) => b.at - a.at)
+}
+
+export function bindReturn({
+  form,
+  catalog,
+  call,
+  active,
+  signal,
+  seat,
+  resume,
+  visit,
+  folder,
+  displayName,
+  invalidate,
+}) {
   const panel = form.querySelector('[data-return]')
   const controls = form.elements
   const fresh = form.querySelector('[data-fresh]')
-  const toggle = form.querySelector('[data-browse]')
   const manage = form.querySelector('[data-folders]')
   let generation = 0
   const selected = () => controls.tree.value || null
   function reset() {
-    generation++
-    manage.hidden = false
-    panel.replaceChildren()
-    fresh.hidden = false
-    panel.hidden = true
-    toggle.setAttribute('aria-expanded', 'false')
-    toggle.textContent = 'Resume a conversation'
-    workspaceLinks(manage, catalog.workspaces, active, folder, selected())
-  }
-  async function browse() {
-    manage.hidden = true
     const rev = ++generation
     const current = () => active() && rev === generation
     const tree = selected()
     const provider = controls.provider.value
-    const same = (r) => r.provider === provider && r.tree === tree && !r.missing && !r.open
-    const known = [...catalog.rows, ...catalog.recent].filter(same)
-    toggle.textContent = 'Start a new conversation'
-    toggle.setAttribute('aria-expanded', 'true')
-    fresh.hidden = true
-    panel.hidden = false
-    panel.innerHTML = `<label>In this folder<input type="search" placeholder="Find a conversation" aria-label="Find a conversation"></label>
+    const known = folderConversations(catalog, provider, tree)
+    manage.hidden = fresh.hidden = false
+    workspaceLinks(manage, catalog.workspaces, active, folder, tree)
+    const canBrowse = provider === 'claude'
+    panel.hidden = !known.length && !canBrowse
+    panel.innerHTML = `<strong>Continue in this folder</strong>
+      <input type="search" placeholder="Find a conversation" aria-label="Find a conversation" hidden>
       <div class="return-list"></div><small role="status"></small>
-      ${provider === 'claude' ? '<button type="button" data-refresh-history>Refresh Claude Code history</button>' : ''}`
+      ${canBrowse ? `<button type="button" data-browse>${icon('search', 15)} Browse Claude Code history</button>` : ''}`
     const list = panel.querySelector('.return-list')
     const search = panel.querySelector('input')
     const status = panel.querySelector('[role=status]')
+    const browse = panel.querySelector('[data-browse]')
     let available = [],
-      loading = provider === 'claude',
+      loading = false,
       failed = false
     function paint() {
       list.replaceChildren()
+      search.hidden = known.length + available.length <= 3 && !search.value
       const needle = search.value.toLowerCase().trim()
       function add(title, detail, action) {
         if (!(title + ' ' + detail).toLowerCase().includes(needle)) return
         const button = document.createElement('button')
         button.type = 'button'
         button.className = 'chat-card'
-        button.innerHTML = `<strong>${esc(title)}</strong><small>${esc(detail)}</small>`
+        button.innerHTML = `<strong>${esc(title)}</strong><small>${esc(detail)}</small>${icon('chevron-right', 15)}`
         button.onclick = () => current() && action()
         list.append(button)
       }
       for (const r of known)
-        add(r.name, [r.state ? 'Visit' : 'Resume', r.topic, when(r.at)].filter(Boolean).join(' · '), () =>
-          r.state ? visit(r.id) : resume(r),
+        add(
+          displayName(r),
+          [r.state ? 'Visit' : 'Resume', r.topic, r.savedDraft && 'Saved draft', when(r.at)]
+            .filter(Boolean)
+            .join(' · '),
+          () => (r.state ? visit(r.id) : resume(r)),
         )
       for (const r of available)
         add(
@@ -65,6 +80,7 @@ export function bindReturn({ form, catalog, call, active, signal, seat, resume, 
           [r.readOnly ? 'Save link only' : 'Claude Code', when(r.at)].join(' · '),
           () => link(r),
         )
+      list.hidden = !list.childElementCount
       status.textContent = loading
         ? 'Checking Claude Code on this computer…'
         : failed
@@ -73,9 +89,14 @@ export function bindReturn({ form, catalog, call, active, signal, seat, resume, 
             ? ''
             : needle
               ? 'No matches.'
-              : 'No saved conversations found here.'
+              : browse?.dataset.checked
+                ? 'No saved conversations found here.'
+                : ''
     }
     function link(row) {
+      if (loading) return
+      invalidate()
+      fresh.hidden = manage.hidden = true
       panel.innerHTML = `<b>${esc(row.title || 'Claude Code')}</b><small>${esc(when(row.at))}</small>
       <label>Desk name<input data-alias maxlength="${conversationLimits.name}"></label>
       <label>Role or task · optional<input data-topic maxlength="${conversationLimits.topic}" placeholder="e.g. API review"></label>
@@ -85,9 +106,11 @@ export function bindReturn({ form, catalog, call, active, signal, seat, resume, 
       <button type="button" class="secondary" data-link>Save to Recent</button>
       <button type="button" data-back-list>Back to conversations</button>`
       const alias = panel.querySelector('[data-alias]')
-      alias.value = validName(shortName(row.title)) ? shortName(row.title) : controls.nickname.value
+      alias.value = validName(shortName(row.title))
+        ? shortName(row.title)
+        : controls.nickname.value || controls.nickname.placeholder
       alias.select()
-      panel.querySelector('[data-back-list]').onclick = browse
+      panel.querySelector('[data-back-list]').onclick = reset
       const note = panel.querySelector('[role=status]')
       for (const b of panel.querySelectorAll('[data-link],[data-continue]'))
         b.onclick = async () => {
@@ -111,7 +134,7 @@ export function bindReturn({ form, catalog, call, active, signal, seat, resume, 
             if (!saved) throw Error('Check Recent for your saved link.')
             if (b.hasAttribute('data-continue')) return resume(saved)
             catalog.recent = updated.recent
-            await browse()
+            reset()
           } catch (error) {
             if (!current()) return
             note.textContent = error.message
@@ -120,19 +143,36 @@ export function bindReturn({ form, catalog, call, active, signal, seat, resume, 
         }
     }
     search.oninput = paint
-    paint()
-    search.focus()
-    if (!loading) return
-    panel.querySelector('[data-refresh-history]').onclick = browse
-    try {
-      available = (await call({ action: 'claudeHistory', tree }, signal)).rows
-    } catch {
-      failed = true
+    search.onkeydown = (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault()
+        list.querySelector('button')?.focus()
+      }
     }
-    loading = false
-    if (current()) paint()
+    paint()
+    // A local desk list costs no provider lookup. Only an explicit request
+    // may read external session metadata, for the folder shown at that time.
+    if (browse)
+      browse.onclick = async () => {
+        if (!current() || loading) return
+        loading = browse.disabled = true
+        failed = false
+        available = []
+        paint()
+        try {
+          const { rows } = await call({ action: 'claudeHistory', tree }, signal)
+          if (!Array.isArray(rows)) throw Error()
+          available = rows
+        } catch {
+          failed = true
+        }
+        if (!current()) return
+        loading = browse.disabled = false
+        browse.dataset.checked = 'true'
+        browse.textContent = 'Refresh Claude Code history'
+        paint()
+      }
   }
-  toggle.onclick = () => (panel.hidden ? browse() : reset())
   reset()
   return reset
 }

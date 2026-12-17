@@ -120,8 +120,8 @@ async function exercise(touch) {
   const wait = (s) => p.waitForSelector(s)
   const entry = '#conversation .cv-entry textarea'
   const worker = (name) => wait('#conversation .cv-who strong:text-is("' + name + '")')
-  const connect = async () => {
-    await click('[data-preview]')
+  const connect = async (resume = false) => {
+    if (!resume) await click('[data-preview]')
     await wait('[data-trust]')
     assert.equal(await p.isDisabled('[data-open]'), true)
     await click('[data-trust]')
@@ -192,8 +192,8 @@ async function exercise(touch) {
       return route.continue()
     })
     await p.goto(app.url)
-    await wait('[data-act=invite]')
-    if (touch) await click('[data-act=invite]')
+    await wait('#add-chat')
+    if (touch) await click('#add-chat')
     else {
       await p.keyboard.press('?')
       const search = '#shortcuts input[type=search]'
@@ -207,8 +207,8 @@ async function exercise(touch) {
       assert.equal(hosts.length, 0)
     }
     await click('label[data-provider=codex]')
+    await click('.chat-launch [data-preferences] summary')
     await p.fill('.chat-launch [name=nickname]', 'Finch')
-    await click('.chat-launch summary')
     const topic = touch ? 'HQ · Intake' : 'The coast'
     await p.fill('.chat-launch [name=topic]', topic)
     await click('.chat-launch [name=remember]')
@@ -232,7 +232,7 @@ async function exercise(touch) {
     await wait('[data-hq-guest]:has-text("Finch")')
     await shot('reception')
     await click('[data-hq-guest]')
-    await p.waitForSelector('#hq-visit', {state:'hidden'})
+    await p.waitForSelector('#hq-visit', { state: 'hidden' })
     await wait('.cv-action button:text-is("Decline")')
     assert.deepEqual(hosts[0].decisions, [])
     if (!touch) {
@@ -268,6 +268,7 @@ async function exercise(touch) {
     await wait('.chat-launch')
     assert.equal(await p.isChecked('input[name=provider][value=codex]'), true)
     await click('label[data-provider=claude]')
+    await click('.chat-launch [data-preferences] summary')
     await p.fill('.chat-launch [name=nickname]', 'Clover')
     await connect()
     await worker('Clover')
@@ -316,7 +317,7 @@ async function exercise(touch) {
     await wait('.cv-feed:has-text("After reconnect")')
     assert.equal(await p.inputValue(entry), 'A private draft')
     assert.equal(hosts[0].messages.length, 2)
-    const planReply = '.cv-feed button:text-is("Review plan")'
+    const planReply = '.cv-feed button:text-is("Suggest team")'
     if (touch) {
       await click(planReply)
       await wait('.tp-review')
@@ -366,7 +367,7 @@ async function exercise(touch) {
     await p.fill('#chat-list input[type=search]', topic)
     assert.equal(await p.locator('#chat-list [data-row]').count(), 1)
     await click('#chat-list [data-row]:has-text("Willow")')
-    await connect()
+    await connect(true)
     await worker('Willow')
     assert.equal(hosts[2].id, hosts[0].id)
     assert.equal(hosts[0].closed, true)
@@ -374,6 +375,7 @@ async function exercise(touch) {
     if (!touch) {
       for (const name of ['Ollie', 'June', 'Iris']) {
         await click('[data-chat=new]')
+        await click('.chat-launch [data-preferences] summary')
         await p.fill('.chat-launch [name=nickname]', name)
         if (name === 'Iris') await wait('.chat-location:has-text("New floor")')
         await connect()
@@ -433,6 +435,7 @@ async function exercise(touch) {
     await click('[data-chat=new]')
     await click('label[data-provider=copilot]')
     assert.equal(await p.inputValue('.chat-launch [name=model]'), '')
+    await click('.chat-launch [data-preferences] summary')
     await p.fill('.chat-launch [name=nickname]', 'Piper')
     await shot('copilot')
     await click('[data-preview]')
@@ -832,7 +835,6 @@ async function exercise(touch) {
     await p.fill('#chat-list input', 'Passed from Claude Code')
     assert.equal(await p.locator('#chat-list [data-row]').count(), 1)
     await p.press('#chat-list input', 'Enter')
-    await click('[data-preview]')
     await wait('[data-resume-origin]:has-text("Passed from Claude Code")')
     assert.ok(await p.isDisabled('[data-open]'))
     assert.equal(hosts.length, beforeLoss + 2)

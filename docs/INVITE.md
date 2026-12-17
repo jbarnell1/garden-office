@@ -7,7 +7,7 @@ Use the 3D studio with a trusted local project and a native Claude Code installa
 ## Start
 
 1. Open the project in the desktop app or run `node server.mjs --project "/path/to/project"`. Select **Local sessions**.
-2. Click an empty desk or choose **New conversation**. Select **Use a Claude background session**. Enable invitations for this project. You can also do this in **Connect a host → Claude Code**.
+2. Click an empty desk or choose **+** in the office. Select **Claude Code → Claude in background**. Enable invitations for this project. You can also do this in **Connect a host → Claude Code**.
 3. Choose the current folder or a connected checkout. In a Git project you can ask Claude to create a worktree. Pick an optional session name, write one short line and choose whether to include the visible role sentence. Read the exact arguments in the preview before confirming. A displayed argument array is for inspection, not for pasting into a shell.
 4. Keep Claude Code available. This can start paid work, use tools and make changes under your existing host policy. Background mode can isolate changes in its own worktree. Check the actual branch in Claude before reviewing or publishing.
 

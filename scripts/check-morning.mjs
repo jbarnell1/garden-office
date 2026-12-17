@@ -79,6 +79,8 @@ try {
   phase = 'desk with a draft and permission request'
   await page.click('[data-act=invite]')
   await page.click('label[data-provider=codex]')
+  if (await page.isVisible('.chat-launch [data-preferences]:not([open]) summary'))
+    await page.click('.chat-launch [data-preferences] summary')
   await page.fill('.chat-launch [name=nickname]', 'Rue')
   await page.click('[data-preview]')
   await page.click('[data-trust]')
