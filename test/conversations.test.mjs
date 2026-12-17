@@ -614,13 +614,36 @@ test('the service enforces preview expiry before and during a pass even with del
           now += validForMs
         }
       const result = await f.pass(confirm)
-      assert.equal(result.status, stage === 'opening' ? 'changed' : 'expired')
+      assert.deepEqual(
+        result,
+        stage === 'review' ? { status: 'expired' } : { status: 'notStarted', reason: 'reviewExpired' },
+      )
       assert.equal((await f.pass(confirm)).status, 'expired')
       assert.equal(f.hosts.length, stage === 'opening' ? 2 : 1)
       assert.equal(f.hosts[1]?.messages.length ?? 0, 0)
       assert.equal((await f.status(f.id)).turn, f.before.turn)
+      if (stage === 'opening') assert.equal(f.hosts[1].closed, true)
+      f.adapters.beforeFind = f.adapters.beforeOpen = undefined
+      const fresh = await f.prepare({ text: 'A newly reviewed note' })
+      assert.equal((await f.pass(fresh.confirm)).status, 'ok')
+      assert.deepEqual(f.hosts.at(-1).messages, [{ text: 'A newly reviewed note', images: [] }])
     })
   }
+})
+
+test('expiry after submission never offers recovery from a lost acknowledgement', async (t) => {
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const f = await reviewPass(t)
+  f.adapters.afterSend = async () => {
+    now += 120000
+    throw Error('Lost receipt')
+  }
+  const result = await f.pass()
+  assert.equal(result.status, 'uncertain')
+  assert.equal((await f.pass()).status, 'expired')
+  assert.equal(f.hosts[1].messages.length, 1)
+  assert.equal((await f.request('catalog')).passWarnings[0].id, result.id)
 })
 
 test('withdrawal consumes only the matching unused pass and cannot start a provider', async (t) => {

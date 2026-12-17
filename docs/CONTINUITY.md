@@ -27,6 +27,8 @@ The copy carries no permission or verification. Before continuing later, check t
 
 A preview lasts up to two minutes. If it expires, the reviewed note stays visible and the trust checkbox clears. **Review again** checks the provider application and folder again without sending anything. Read the new preview and confirm trust before sending. **Back** lets you change the original fields.
 
+If the review expires while the office is checking or opening the new application, look for **No note was sent**. The office can restore the individual fields when it can verify that the original reply is current and the note never left the desk. Check the fields and start a fresh review. If you see **Check Conversations** instead, verify provider history before taking any further action.
+
 ### Find a handover after a disconnect
 
 Once you choose **Pass and send**, closing the sheet does not cancel the request. If the office loses the response, use **Check Conversations** or open **Conversations** yourself. Look for **Sending note from** while submission is pending and **Passed from** on the new thread. You can search for either phrase. Check that thread for the actual response. A successful submission alone does not mean the provider finished the work.

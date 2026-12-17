@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, mkdir, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import { mock } from 'node:test'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
@@ -18,6 +19,7 @@ async function exercise(touch) {
   await mkdir(path)
   const hosts = []
   let failNextOpen = false
+  let expireNextOpen = false
   let releaseSend, releasePreview
   let failSend = false
   const conversationAdapters = {
@@ -33,6 +35,14 @@ async function exercise(touch) {
       if (hosts.length === 2) await new Promise((resolve) => setTimeout(resolve, 450))
       const model = { codex: 'gpt-5', claude: 'claude-sonnet-4', copilot: 'fixture-model' }[provider]
       emit({ type: 'ready', hostId: host.id, model })
+      // Move the service clock past expiry only while this fixture opens.
+      // Browser time stays unchanged. No two-minute wait or fake response.
+      let clock
+      if (expireNextOpen) {
+        expireNextOpen = false
+        const later = Date.now() + 120001
+        clock = mock.method(Date, 'now', () => later)
+      }
       return {
         async send(text) {
           host.messages.push(text)
@@ -81,6 +91,7 @@ async function exercise(touch) {
           }
         },
         async close() {
+          clock?.mock.restore()
           host.closed = true
         },
       }
@@ -598,6 +609,21 @@ async function exercise(touch) {
     assert.equal(await p.inputValue('[data-pass-note]'), base)
     assert.equal(await p.isChecked('[data-pass-trust]'), false)
     await reviewNote()
+    expireNextOpen = true
+    await click('[data-pass-send]')
+    await wait('[data-pass-status]:has-text("Review expired during setup")')
+    await wait('[data-pass-preview]:focus')
+    assert.equal(hosts.at(-1).closed, true)
+    assert.deepEqual(hosts.at(-1).messages, [])
+    assert.equal(piper.closed, undefined)
+    assert.equal(await p.inputValue('[data-pass-note]'), base)
+    assert.equal(await p.inputValue('[data-pass-evidence]'), evidence)
+    assert.equal(await p.inputValue('[data-pass-next]'), nextStep)
+    assert.equal(await p.isChecked('[data-pass-trust]'), false)
+    assert.ok(await p.isDisabled('[data-pass-send]'))
+    assert.ok(await p.isHidden('[data-pass-check]'))
+    await shot('expired-setup')
+    await reviewNote()
     await shot('handover')
     await click('[data-pass-send]')
     await wait('.cv-previous:has-text("Copilot")')
@@ -730,6 +756,7 @@ async function exercise(touch) {
     console.error(issues, (await p.locator('body').innerText()).slice(-1300))
     throw error
   } finally {
+    mock.restoreAll()
     releaseSend?.()
     releasePreview?.()
     await p.close()

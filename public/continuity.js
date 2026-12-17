@@ -380,7 +380,7 @@ export async function passDesk({
     }
     if (receipt && visible()) note.focus({ preventScroll: true })
   }
-  function edit() {
+  function edit(focus = note) {
     note.value = original
     guide.hidden = false
     abandon()
@@ -389,7 +389,7 @@ export async function passDesk({
     report('')
     sync()
     modal.scrollTop = 0
-    note.focus({ preventScroll: true })
+    focus.focus({ preventScroll: true })
   }
   back.onclick = () => {
     if (!busy && receipt && fresh()) edit()
@@ -417,9 +417,13 @@ export async function passDesk({
       if (!visible()) return
       if (result?.status === 'notStarted' && current()) {
         busy = false
-        edit()
+        edit(preview)
         checkpoint.save(source, values())
-        report('The new provider could not start. No note was sent. Review the handover again to continue.')
+        const reason =
+          result.reason === 'reviewExpired'
+            ? 'Review expired during setup.'
+            : 'The new provider could not start.'
+        report(reason + ' No note was sent. Review the handover again to continue.')
         return
       }
       if (result?.status !== 'ok' || !isOpaque(result.id) || result.id === source.id)
