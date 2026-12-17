@@ -97,6 +97,12 @@ Outside the Garden state folder, the browser can keep display preferences, examp
    This removes local activity for all hosts in that checkout, usage samples, updates, review markers and daily trends. It leaves host conversations, host configuration, linked checkout histories, preferences, chat labels and worktree selections alone.
 3. Apply your organization's retention procedure to remaining preferences, any dedicated private state folder, browser and application data, configuration backups and build artifacts. Uninstall the optional extension and desktop application through the approved channel. Keep unrelated host data intact.
 
+## Provider handover
+
+[Pass the desk](CONTINUITY.md) previews a user-editable note locally. At most 16 recent launch previews are held in memory, with two minutes of validity. The receiving native provider gets the exact reviewed note after explicit trust. Its normal project access, settings and retention apply. The office does not send old provider IDs, tokens, tool outputs, permission responses or attachments automatically. Check the note for quoted private data. A new optional Recent entry can hold a fallback opaque appearance key. The original thread and shortcuts are unchanged.
+
+The separate developer trial writes a public test brief, claims, sanitized event sequences and measured outcomes to a new user-selected directory. It sends the fixed public task and recent measured examples to Claude Code. Local state is retained until you remove it. See [trial limits and stop instructions](CONTINUITY.md#a-bounded-unattended-trial).
+
 ## Work tool visibility
 
 The optional [work tool check](WORK-TOOLS.md) sends up to eight command names to the local office. The response reports visibility using filesystem metadata. It does not start a shell or tool, return paths, inspect accounts, save names or attach anything to a conversation.

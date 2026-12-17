@@ -2,6 +2,7 @@ import { hosts } from './core.js'
 import { esc, icon } from './studio-ui.js'
 import { streamLog } from './conversation-text.js'
 import { conversationShortcut } from './shortcuts.js'
+import { canPass, sameDeskReply } from './continuity.js'
 
 import {
   conversationDrafts,
@@ -88,7 +89,8 @@ function layout(uploads, newConversation, switchConversation, profile) {
   return `<div class="cv-head">
     ${control('back', 'Back to office', 'chevron-left')}
     <div class="cv-who"><div>${worker}<span class="cv-state" role="status"></span></div>
-      <small><span class="cv-provider"></span><span class="cv-model"></span></small></div>
+      <small><span class="cv-provider"></span><span class="cv-model"></span></small>
+      <small class="cv-previous" hidden></small></div>
     ${newConversation ? `<button type="button" data-chat="new" title="New conversation in this folder" aria-label="New conversation" aria-keyshortcuts="Control+Shift+O Meta+Shift+O" aria-haspopup="dialog">${icon('plus', 17)}</button>` : ''}
     <button type="button" data-chat="end" title="End session" aria-label="End session">End</button>
   </div>
@@ -102,6 +104,7 @@ function layout(uploads, newConversation, switchConversation, profile) {
     <div class="cv-log" tabindex="0" aria-label="Conversation history" role="region">
       <div class="cv-empty" hidden>${icon('sprout', 27)}<b>What shall we work on?</b><span>Send a message to get started.</span></div>
       <div class="cv-feed"></div>
+      <button type="button" data-chat="pass" aria-haspopup="dialog" hidden>Pass the desk</button>
       <div class="cv-busy" hidden><span aria-hidden="true">•••</span><small></small></div>
     </div>
     <button class="cv-jump" type="button" hidden>${icon('chevron-down', 14)} Latest</button>
@@ -150,6 +153,7 @@ export function conversationPanel({
   detach,
   discard,
   handoff,
+  pass,
   newConversation,
   switchConversation,
   team,
@@ -195,12 +199,13 @@ export function conversationPanel({
 
   function compose(v) {
     const { record, entry, field, help, usage, submit, interruptButton, add, files, session } = v
+    v.pass.hidden = !pass || !canPass(session, record)
     const busy = record.files.some((file) => file.busy)
     const over = record.text.length > messageLimit
     const working = activeTurn(session)
     const starting = session.state === 'starting'
     v.staged.hidden = !canDiscard(v)
-    field.readOnly = record.pending === 'send'
+    field.readOnly = record.pending === 'send' || record.pending === 'pass'
     field.placeholder =
       working || starting ? 'Draft your next message…' : 'Message ' + (session.name || 'your agent') + '…'
     if (record.pending === 'send' && document.activeElement === submit) field.focus({ preventScroll: true })
@@ -388,7 +393,9 @@ export function conversationPanel({
       for (const choice of buttons.children)
         choice.setAttribute('aria-pressed', String(choice.textContent === field.value))
       form.querySelector('small').textContent =
-        field.value.length > messageLimit ? 'Limit ' + messageLimit.toLocaleString('en-US') + ' characters' : ''
+        field.value.length > messageLimit
+          ? 'Limit ' + messageLimit.toLocaleString('en-US') + ' characters'
+          : ''
       form.querySelector('[type=submit]').disabled = !!record.pending || !messageOk(field.value)
     }
     form.onsubmit = (event) => {
@@ -441,6 +448,7 @@ export function conversationPanel({
     set(v.skip, slot ? 'Skip to request' : 'Skip to message')
     v.end.disabled = !!record.pending
     if (slot) {
+      v.pass.hidden = true
       root.classList.remove('cv-drag')
       const counter = action.querySelector('.cv-eyeline span')
       if (counter) set(counter, waiting.length > 1 ? '1 of ' + waiting.length : '')
@@ -491,6 +499,8 @@ export function conversationPanel({
     Object.assign(v, {
       name: get('.cv-who strong'),
       provider: get('.cv-provider'),
+      previous: get('.cv-previous'),
+      pass: button('pass'),
       model: get('.cv-model'),
       state: get('.cv-state'),
       folder: get('.cv-context small span'),
@@ -529,6 +539,25 @@ export function conversationPanel({
     if (team) v.team.onclick = () => navigate(v, team)
     if (switchConversation) button('switch').onclick = () => navigate(v, switchConversation)
     if (profile) v.profile.onclick = () => navigate(v, profile)
+    if (pass)
+      v.pass.onclick = () => {
+        const source = v.session
+        const current = () =>
+          view === v &&
+          !v.confirm &&
+          !v.field.value &&
+          sameDeskReply(source, v.session) &&
+          canPass(v.session, record)
+        if (!current()) return
+        pass(source, current, async (transfer) => {
+          // Keep the source draft locked if the sheet closes mid-transfer.
+          // The sheet needs the original response even if this desk ends.
+          let request
+          await run(record, 'pass', () => (request = transfer()))
+          if (!request) throw Error('The conversation changed. Check the current desk.')
+          return request
+        })
+      }
     button('clear-error').onclick = () => issue(record, '')
     v.end.onclick = () => confirmAction(v, 'stop')
     v.interruptButton.onclick = () => confirmAction(v, 'interrupt')
@@ -607,6 +636,8 @@ export function conversationPanel({
     if (view.profile)
       view.profile.setAttribute('aria-label', 'View worker details for ' + view.name.textContent)
     set(view.provider, Object.hasOwn(hosts, session.provider) ? hosts[session.provider] : 'Agent')
+    view.previous.hidden = !Object.hasOwn(hosts, session.previousProvider)
+    if (!view.previous.hidden) set(view.previous, 'Passed from ' + hosts[session.previousProvider])
     set(view.model, session.model || '')
     view.model.title = session.model || ''
     const label = [session.topic, session.folderLabel].filter(Boolean).join(' · ')

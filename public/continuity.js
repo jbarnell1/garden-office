@@ -1,0 +1,244 @@
+import { conversationLimits, providers, validMessage, validProvider } from './contracts-conversation.js'
+import { isOpaque } from './contracts-identity.js'
+import { sameReply } from './contracts-turn.js'
+import { hosts } from './core.js'
+import { esc } from './studio-ui.js'
+
+const limit = conversationLimits.handover
+const validNote = (text) => validMessage(text, limit)
+
+export function sameDeskReply(source, current) {
+  return (
+    sameReply(source, current) &&
+    !current.team &&
+    source.provider === current.provider &&
+    source.tree === current.tree &&
+    source.seat === current.seat &&
+    source.character === current.character
+  )
+}
+
+export function canPass(session, draft) {
+  return (
+    validProvider(session?.provider) &&
+    sameDeskReply(session, session) &&
+    draft.id === session.id &&
+    session.staged === 0 &&
+    !session.prompts?.length &&
+    !draft.text &&
+    !draft.files.length &&
+    !draft.pending &&
+    !draft.question &&
+    !draft.answered.size
+  )
+}
+
+// Do not search back for a more convenient turn if the latest is unsafe.
+// An attachment's answer may quote the file, so omit that entire exchange.
+export function handoverNote(session) {
+  if (!sameDeskReply(session, session) || !validProvider(session.provider)) return ''
+  const messages = session.messages ?? []
+  const index = messages.findLastIndex((m) => m.type === 'user')
+  const input = messages[index]
+  const reply = messages.at(-1)
+  if (
+    !input ||
+    !validNote(input.text) ||
+    input.text.includes('📎') ||
+    reply?.type !== 'text' ||
+    !validNote(reply.text) ||
+    (session.previousProvider && !messages.slice(0, index).some((m) => m.type === 'user'))
+  )
+    return ''
+  const text = `Latest request\n${input.text}\n\nReply from ${hosts[session.provider]}\n${reply.text}`
+  return validNote(text) ? text : ''
+}
+
+function markup(source) {
+  return `<section id="desk-pass" class="chat-setup">
+    <strong>${esc(source.name)} · Desk ${esc(source.seat)} · ${esc(hosts[source.provider])}</strong>
+    <small>Start a fresh conversation in the same folder. Only this note carries over. Attachments, approvals and chat history stay behind.</small>
+    <label>Next provider<select data-pass-provider disabled></select></label>
+    <label>Handover note<textarea data-pass-note rows="6" placeholder="Goal, constraints and next step" autocomplete="off" spellcheck="false" maxlength="${limit}" aria-describedby="pass-help"></textarea></label>
+    <small id="pass-help"></small>
+    <label class="chat-save"><input type="checkbox" data-pass-remember autocomplete="off">Keep a local link in Recent</label>
+    <button type="button" class="primary" data-pass-preview disabled>Review handover</button>
+    <section data-pass-review hidden class="chat-review">
+      <div><small>Working folder</small><code data-pass-folder></code></div>
+      <div><small>Application</small><code data-pass-binary></code></div>
+      <p>Connecting replaces the current session. Project settings and hooks may run. Sending can use your plan, run commands and change files under the new provider’s rules.</p>
+      <small data-pass-claude hidden>Claude Code’s noninteractive mode skips its usual folder trust dialog.</small>
+      <small data-pass-copilot hidden>GitHub Copilot CLI · ACP preview. Use a signed-in CLI.</small>
+      <label class="chat-save"><input type="checkbox" autocomplete="off" data-pass-trust>I trust this folder and application for this handover.</label>
+      <div class="between">
+        <button type="button" class="secondary" data-pass-back>Back</button>
+        <button type="button" class="primary" data-pass-send disabled>Pass and send</button>
+      </div>
+    </section>
+    <small data-pass-status role="status"></small>
+  </section>`
+}
+
+export async function passDesk({ source, modal, sheet, current, call, opened }) {
+  if (!current() || modal.open) return
+  sheet('Pass the desk', markup(source))
+  const root = modal.querySelector('#desk-pass')
+  const field = (key) => root.querySelector('[data-pass-' + key + ']')
+  const provider = field('provider'),
+    note = field('note'),
+    remember = field('remember')
+  const preview = field('preview'),
+    review = field('review'),
+    back = field('back')
+  const trust = field('trust'),
+    send = field('send'),
+    status = field('status')
+  const visible = () => modal.open && root.isConnected
+  let choices = [],
+    receipt,
+    busy = false
+  modal.addEventListener(
+    'close',
+    () => {
+      if (!modal.open) root.remove()
+    },
+    { once: true },
+  )
+  const report = (message) => {
+    if (!visible()) return
+    status.textContent = message
+    if (message) status.scrollIntoView({ block: 'nearest' })
+  }
+  note.value = handoverNote(source)
+  const help = root.querySelector('#pass-help')
+  help.textContent = note.value
+    ? 'Remove private details and add a next step or limits. Up to ' + limit + ' characters.'
+    : 'Write a short note. Exchanges with files, incomplete replies and long turns are left out. Up to ' +
+      limit +
+      ' characters.'
+  const matches = () =>
+    receipt &&
+    note.value === receipt.text &&
+    provider.value === receipt.provider &&
+    remember.checked === receipt.remember
+  function sync() {
+    provider.disabled = remember.disabled = busy || !!receipt || !choices.length
+    note.readOnly = busy || !!receipt
+    preview.disabled = busy || !!receipt || !validNote(note.value) || !choices.includes(provider.value)
+    back.disabled = busy
+    trust.disabled = busy || !receipt
+    send.disabled = busy || !trust.checked || !matches()
+  }
+  function fresh() {
+    if (!visible()) return false
+    if (current()) return true
+    receipt = undefined
+    choices = []
+    trust.checked = false
+    sync()
+    report('The desk changed. Copy your note if needed, then check the latest conversation.')
+    return false
+  }
+  for (const input of [note, provider, remember, trust]) input.oninput = sync
+  root.onkeydown = (event) => {
+    if (event.repeat && event.key === 'Enter' && event.target.closest('button')) event.preventDefault()
+  }
+
+  preview.onclick = async () => {
+    if (
+      busy ||
+      preview.disabled ||
+      receipt ||
+      !fresh() ||
+      !validNote(note.value) ||
+      !choices.includes(provider.value)
+    )
+      return
+    const proposed = { provider: provider.value, text: note.value, remember: remember.checked }
+    busy = true
+    sync()
+    report('Checking the provider and folder…')
+    try {
+      const result = await call({ action: 'previewPass', id: source.id, turn: source.turn, ...proposed })
+      if (!fresh()) return
+      if (
+        result.status !== 'preview' ||
+        !isOpaque(result.confirm) ||
+        result.provider !== proposed.provider ||
+        !result.folder ||
+        !result.binary
+      )
+        throw Error('Unable to verify the provider and folder.')
+      receipt = { ...proposed, confirm: result.confirm }
+      if (!matches()) {
+        receipt = undefined
+        throw Error('The note or provider changed. Review it again.')
+      }
+      field('folder').textContent = result.folder
+      field('binary').textContent = result.binary
+      field('claude').hidden = result.provider !== 'claude'
+      field('copilot').hidden = result.provider !== 'copilot'
+      preview.hidden = true
+      review.hidden = false
+      trust.checked = false
+      help.textContent = 'This is the exact note for ' + hosts[result.provider] + '.'
+      report('')
+      modal.scrollTop = note.scrollTop = 0
+    } catch (error) {
+      report(error.message)
+    } finally {
+      busy = false
+      sync()
+    }
+    if (receipt && visible()) note.focus({ preventScroll: true })
+  }
+  back.onclick = () => {
+    if (busy || !visible()) return
+    receipt = undefined
+    trust.checked = false
+    review.hidden = true
+    preview.hidden = false
+    help.textContent = 'Review your note for private details. Up to ' + limit + ' characters.'
+    sync()
+    modal.scrollTop = 0
+    note.focus({ preventScroll: true })
+  }
+  send.onclick = async () => {
+    if (busy || send.disabled || !trust.checked || !matches() || !fresh()) return
+    const { confirm } = receipt
+    // Consume consent before awaiting the request. Even an ambiguous outcome
+    // must never leave a reusable send button in an old dialog.
+    receipt = undefined
+    busy = true
+    trust.checked = false
+    sync()
+    report('Connecting and sending the reviewed note…')
+    try {
+      const result = await call({ action: 'pass', confirm, trusted: true })
+      if (!visible()) return
+      if (result?.status !== 'ok' || !isOpaque(result.id) || result.id === source.id)
+        throw Error('Check Conversations before trying again. Nothing will be retried.')
+      modal.close()
+      opened(result.id)
+    } catch (error) {
+      busy = false
+      send.disabled = trust.disabled = true
+      back.disabled = false
+      report(error.message)
+    }
+  }
+  status.textContent = 'Checking available providers…'
+  modal.scrollTop = 0
+  try {
+    const catalog = await call({ action: 'catalog' })
+    if (!fresh()) return
+    const row = catalog.rows.find((r) => r.id === source.id)
+    if (!sameDeskReply(source, row)) throw Error('The conversation changed. Check the latest reply.')
+    choices = providers.filter((id) => id !== source.provider && catalog.installed.includes(id))
+    for (const id of choices) provider.add(new Option(hosts[id], id))
+    report(choices.length ? '' : 'No other supported provider is installed.')
+    sync()
+  } catch (error) {
+    report(error.message)
+  }
+}

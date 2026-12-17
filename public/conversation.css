@@ -150,6 +150,38 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   flex: none;
   font-weight: 650;
 }
+#conversation .cv-previous {
+  color: var(--cv-muted);
+  font-size: 11px;
+}
+#conversation [data-chat='pass'] {
+  display: flex;
+  margin: 8px 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: var(--cv-wash);
+  color: var(--cv-accent);
+  font-size: 12px;
+}
+#sheet:has(#desk-pass) {
+  width: min(470px, 94vw);
+  max-height: 92dvh;
+}
+#desk-pass [data-pass-review] {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+#desk-pass [data-pass-note] {
+  resize: vertical;
+  min-height: 7em;
+}
+#desk-pass [data-pass-note]:read-only {
+  background: var(--tint);
+}
+#desk-pass [data-pass-status] {
+  scroll-margin-bottom: 14px;
+}
 #conversation .cv-state {
   flex: none;
   padding: 2px 7px;
@@ -684,4 +716,21 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   #conversation .cv-who div {
     gap: 4px;
   }
+}
+#contents #demo-pass [data-demo-checkpoint] {
+  padding: 13px;
+  background: linear-gradient(125deg, #f7e8da, #e9f2de);
+  border-radius: 15px 15px 15px 3px;
+  color: var(--ink);
+}
+#conversation[data-demo-passed] :is(.cv-entry, .cv-skip),
+#conversation .cv-tray:has(.cv-action:not([hidden])) [data-demo-restart] {
+  display: none !important;
+}
+#conversation [data-demo-restart] {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 12px;
+  background: var(--cv-wash);
+  color: var(--cv-deep);
 }

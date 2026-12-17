@@ -6,6 +6,7 @@ import { teamPlanner } from './team-planner.js'
 import { conversationName } from './roster.js'
 import { request } from './api.js'
 import { conversationPanel } from './conversation.js'
+import { passDesk, sameDeskReply } from './continuity.js'
 import { messageLimit, messageOk } from './conversation-drafts.js'
 import {
   conversationChooser,
@@ -17,6 +18,7 @@ import {
 import { esc } from './studio-ui.js'
 
 const errors = {
+  uncertain: 'The new provider did not confirm the note. Check its history. Nothing will be retried.',
   noImages: 'This Copilot CLI doesn’t support images. Remove the image and send again.',
   folderChanged: 'An automatic folder changed or is in use. Go back and check worktrees again.',
   staleReview: 'The tracked changes or revision changed. Refresh the patch before sending.',
@@ -351,6 +353,32 @@ export function deskChat({
       refresh()
     },
     handoff,
+    pass(source, current, reserve) {
+      return passDesk({
+        source,
+        modal,
+        sheet,
+        current: () =>
+          enabled &&
+          !paused &&
+          !resting &&
+          ctx().available &&
+          selected === source.id &&
+          current() &&
+          sameDeskReply(source, lookup(source.id)),
+        async call(body) {
+          if (body.action !== 'pass') return call(body)
+          try {
+            return await reserve(() => call(body))
+          } finally {
+            refresh()
+          }
+        },
+        opened: (id) => {
+          if (enabled && !resting && ctx().available) visit(id)
+        },
+      })
+    },
     dismiss: () => {
       hide()
       done()

@@ -23,9 +23,18 @@ export function conversationWorker(row) {
   if (isOpaque(key)) return 'chat:' + key
 }
 
+// An appearance may follow a reviewed pass. Routing and saved records
+// always use the new provider's own confirmed key.
+function costume(row, cast) {
+  const key = conversationWorker(row)
+  if (!key) return
+  return (
+    cast?.[key] ?? (isOpaque(row.previousCharacter) ? cast?.['chat:' + row.previousCharacter] : undefined)
+  )
+}
+
 export function conversationName(row, cast) {
-  const worker = conversationWorker(row)
-  return (worker && cast?.[worker]?.name) || row?.name
+  return costume(row, cast)?.name || row?.name
 }
 
 function conversationCharacter(p, row, cast) {
@@ -36,7 +45,7 @@ function conversationCharacter(p, row, cast) {
   const worker = conversationWorker(row)
   if (!worker) return true
   p.worker = worker
-  const character = cast?.[worker]
+  const character = costume(row, cast)
   if (character) {
     p.role = character.role || p.role
     p.sprite = character.sprite

@@ -32,6 +32,7 @@ async function fixture(t) {
       return { file: provider, stamp: adapters.stamp }
     },
     async open(provider, { emit, cwd, resumeId }) {
+      if (adapters.beforeOpen) await adapters.beforeOpen(provider)
       const id = adapters.override ?? resumeId ?? randomUUID()
       const host = {
         provider,
@@ -511,5 +512,110 @@ test('repeated project switches keep long simultaneous conversations bounded and
     assert.ok(messages.slice(1).reduce((count, m) => count + m.text.length, 0) <= 256 * 1024)
     assert.ok(messages.at(-1).text.startsWith('Private answer 104 from ' + provider))
     assert.ok(messages.filter((m) => m.type === 'text').every((m) => m.text.includes('from ' + provider)))
+  }
+})
+
+async function reviewPass(t, overrides = {}) {
+  const f = await fixture(t)
+  const { id } = await f.start({ tree: f.tree, name: 'Iris', seat: 3, topic: 'Office tests' })
+  await f.send(id, 'Do not forward this')
+  f.hosts[0].emit({ type: 'text', text: 'Private reply' })
+  f.hosts[0].emit({ type: 'done' })
+  const before = await f.status(id)
+  const prepare = (patch = {}) =>
+    f.request('previewPass', {
+      id,
+      turn: before.turn,
+      provider: 'claude',
+      remember: true,
+      text: 'Public checkpoint',
+      ...patch,
+    })
+  const { confirm, status } = await prepare(overrides)
+  assert.equal(status, 'preview')
+  const pass = (key = confirm) => f.request('pass', { confirm: key, trusted: true })
+  return { ...f, id, before, confirm, prepare, pass }
+}
+
+test('a pass moves the person and task, never native authority, even when resumed', async (t) => {
+  const { before, pass, request, status, restart, hosts, other } = await reviewPass(t)
+  const { id } = await pass()
+  const next = await status(id)
+  assert.equal(next.name, 'Iris')
+  assert.equal(next.previousProvider, 'codex')
+  assert.equal(next.previousCharacter, before.character)
+  assert.notEqual(next.character, before.character)
+  assert.equal(next.seat, 3)
+  assert.equal(next.topic, before.topic)
+  assert.equal(next.tree, before.tree)
+  assert.equal(hosts[1].cwd, other)
+  assert.deepEqual(hosts[1].messages, [{ text: 'Public checkpoint', images: [] }])
+  hosts[1].emit({ type: 'text', text: 'Confirmed' })
+  hosts[1].emit({ type: 'done' })
+  await restart()
+  const { recent } = await request('catalog')
+  assert.equal(recent.length, 1)
+  const [card] = recent
+  assert.equal(card.id, next.character)
+  assert.equal(card.previousCharacter, before.character)
+  const plan = await request('preview', {
+    provider: card.provider,
+    remember: true,
+    resume: card.id,
+    name: card.name,
+    tree: card.tree,
+    seat: card.seat,
+  })
+  const restored = await request('open', { confirm: plan.confirm, trusted: true })
+  const view = await status(restored.id)
+  assert.equal(view.character, next.character)
+  assert.equal(view.previousCharacter, before.character)
+  assert.equal(view.previousProvider, undefined)
+  assert.deepEqual(hosts[2].messages, [])
+})
+
+test('ordinary opening authority and pass authority cannot substitute for each other', async (t) => {
+  const { request, confirm, preview, pass, hosts, prepare } = await reviewPass(t)
+  assert.equal((await request('open', { confirm, trusted: true })).status, 'expired')
+  assert.equal((await pass((await preview()).confirm)).status, 'expired')
+  assert.equal((await prepare({ provider: 'codex' })).status, 'changed')
+  for (const text of [' ', 'x'.repeat(8001)]) await assert.rejects(prepare({ text }), RangeError)
+  await assert.rejects(prepare({ seat: 5 }), RangeError)
+  assert.equal(hosts.length, 1)
+})
+
+test('a delayed arrival cannot outlive a closed desk, a cancelled request or a project change', async (t) => {
+  for (const event of ['close', 'suspend', 'abort', 'conflict']) {
+    await t.test(event, async (t) => {
+      const f = await reviewPass(t)
+      const second = await f.prepare()
+      let release, enter
+      const entered = new Promise((ok) => {
+        enter = ok
+      })
+      const waiting = new Promise((ok) => {
+        release = ok
+      })
+      f.adapters.beforeOpen = async () => {
+        enter()
+        await waiting
+      }
+      const stop = new AbortController()
+      const passing = f.request('pass', { confirm: f.confirm, trusted: true }, stop.signal)
+      await entered
+      try {
+        assert.equal((await f.request('catalog')).rows.length, 1)
+        assert.equal((await f.pass(second.confirm)).status, 'busy')
+        assert.equal((await f.send(f.id)).status, 'busy')
+        if (event === 'close') await f.request('close', { id: f.id })
+        if (event === 'suspend') f.suspend()
+        if (event === 'abort') stop.abort()
+      } finally {
+        release()
+      }
+      const result = await passing
+      assert.equal(result.status === 'ok', event === 'conflict')
+      assert.equal(f.hosts[1].messages.length, event === 'conflict' ? 1 : 0)
+    })
   }
 })

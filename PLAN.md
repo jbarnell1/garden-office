@@ -16,6 +16,25 @@ When you come back, one amber desk needs a decision. Select it to see the questi
 
 **The acceptance test** is a complete day of agent work without opening a separate terminal, editor, Claude Desktop or Codex Desktop. A provider may require a browser for sign-in. Routine work happens inside Garden Office.
 
+## What the office means
+
+A person is who you come back to. A conversation is one stretch of work with that person. The provider badge tells you which native application and model are doing the current work. Ask for the same task to continue and the person should stay. Ask for a second opinion and a second person should appear.
+
+| In the office | In the project |
+| --- | --- |
+| Building | One project and its connected checkouts. A second project gets a separate building. |
+| Floor | A navigable group of people and rooms. Add space as the team grows. Floors have no bearing on access or Git branches. |
+| Character | A recognizable collaborator with a role and a current responsibility. A resident such as Iris can have a standing duty between conversations. An observed session can have a temporary character. |
+| Desk | A stable place to find the active conversation. Its folder is explicit. Several desks can use the same folder. A vacant desk can start a fresh conversation. |
+| Notebook | The task, constraints, evidence, unresolved decisions and next step that you choose to share. Each provider retains its own native thread. |
+| Planning board | The proposed agreement on outcome, owners, budget, isolation and acceptance checks. A draft becomes an assignment only after approval. |
+| Planning table, review room, GitHub and Teams areas | Where a person goes to show what they are doing. Entering a room never initiates a tool call or changes permissions. |
+| Lift and visits | A short account of collaboration. The message can arrive before the walk ends. |
+| Standup | One meaningful change or pending decision at a time, with a way back to its source. |
+| Break room, windows, radio and Marmalade | Ambient life and controls. A coffee break makes no claim about provider availability or a completed task. |
+
+These are design rules. Today, an ordinary native thread has its own character by default. A reviewed pass explicitly carries the person's look and task across threads. Matching names alone never merge people. Resident watches still have a separate, explicit link to a Recent conversation.
+
 ## What is true today
 
 The [3D studio](docs/GUIDE.md) now supports [conversations at a desk](docs/CONVERSATIONS.md), alongside [project watches](docs/DESKTOP.md), [Codex chat discovery](docs/CODEX.md), [Claude background invitations](docs/INVITE.md), helper signals, local notes, Git and PR checks, standups and [reviewed replays](docs/REHEARSAL.md). The [public conversation](https://jbarnell1.github.io/garden-office/#conversation) is scripted.
@@ -46,6 +65,8 @@ Both first attempts checked the screen before the new reply had arrived. The cor
 **Milestone 6 passed the controlled release-watch checks.** [Iris](docs/GUIDE.md#catch-up-with-iris) monitors one tool’s latest stable GitHub release within a schedule, daily budget and history limit. Optional topic hints, desk-only updates and follow-up flags are local. Anonymous reads verified all three feeds. The [fictional demo](https://jbarnell1.github.io/garden-office/#iris) includes two follow-up exchanges and a proposal preview.
 
 The controlled walkthrough covers duplicate and new releases, missed or failed reads in scheduler tests, a daily limit, standup, bookmarks, a planner draft, a reviewed question, explicitly linking and resuming the same simulated conversation across three restarts, a sourced catch-up, preservation of an existing draft, unlinking, pause, revision and retirement. Run `node scripts/check-resident.mjs --channel msedge` with Playwright and Edge installed. No live model was used for this check. On request, the local matcher compares a release with retained topics and project activity, then suggests a test and a reason to keep the current workflow. The [simulated workday](test/resident-day.test.mjs) exercised concurrent polling, sleep, a failed read, restarts, quiet hours and budget rollover. It used a controlled clock. A provider conversation is separate and requires user approval. The desk now supports a dedicated, user-selected provider thread. The [signed release worker](docs/IRIS-WORKER.md) also completed a live anonymous Codex release check, a separate local import, a budget check and a signed stop. The worker is optional. Its file transfer and hosting are up to your organization. General research synthesis, deployment on a second machine and a real elapsed workday remain unverified.
+
+**Provider continuity is in trial.** [Pass the desk](docs/CONTINUITY.md) transfers a reviewed note at a completed turn. A real isolated Claude Code turn continued a prepared Codex checkpoint and proposed six adversarial traces. All six passed against the dispatcher with simulated desk providers. The standalone trial is bounded and has no project write authority. Live account exhaustion and automatic migration of arbitrary conversations remain unverified.
 
 **Milestone 7 is in progress.** The [playable rehearsal](https://jbarnell1.github.io/garden-office/#iris) runs two Canopy experiments and independently checks their results. One passes and the other exposes a duplicate booking offer. Local projects support reversible decisions and a planning brief. The next step is to connect a reviewed plan to a specific isolated team assignment and verify the resulting revision and measurements before offering a private replay. Publishing remains separate.
 
@@ -165,6 +186,14 @@ For example, Iris watches Anthropic's research and release announcements. Click 
 **Local planning.** Let the user defer a release idea, keep the current approach or reopen a decision. Store only a small decision flag with the same release expiry. Provide an editable experiment brief with a baseline, a stop condition, isolation requirements and independent review. Planning never approves a team, creates a checkout or grants execution rights.
 
 **Acceptance test.** Rehearse two fictional findings. Accept one experiment after independent verification. Decline the other on evidence. Confirm that neither path can grant access, publish or start a second assignment on its own.
+
+### 7.1 Keep a person at their desk across providers
+
+Offer a reviewed provider change at a completed turn. Keep the person, seat, task label and physical checkout. Give the incoming provider a fresh native session and only the edited checkpoint. A provider change never grants the prior thread’s permissions. Fail closed on a changed turn, folder, executable, pending approval or uncertain send.
+
+For a bounded unattended rehearsal, let an explicitly selected second provider continue a prepared public assignment from a durable checkpoint even if the first host cannot run again. Limit time, inputs, allowed outputs and turns before starting. Separate provider suggestions from executable code. Verify progress with local deterministic checks. Stop on uncertainty and preserve the last good result. An external desktop chat can supply a checkpoint but cannot hand over its hidden state or live tools.
+
+**Pass when** the office changes providers once at a verified boundary, rejects stale and duplicate requests, and a real second provider continues an isolated sample using a measured baseline. A stopped or expired relay cannot dispatch another turn.
 
 ## Pixel Agents coverage
 

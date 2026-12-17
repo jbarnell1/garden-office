@@ -1,0 +1,43 @@
+# Same person, new provider
+
+Iris has spent the morning checking a change to your booking rules. You want a second provider to pick up that investigation. Iris can keep her desk, her name and the question she's working on while you decide exactly what goes into the new conversation.
+
+## Try it
+
+In the [fictional conversation](https://jbarnell1.github.io/garden-office/#conversation), answer the sample request and choose **Pass the desk → Try handover**. Watch the provider badge change. The checkpoint and the test result are scripted. This demo cannot contact a provider.
+
+In an approved local project, start a [conversation](CONVERSATIONS.md) with a supported provider.
+
+1. Wait for a finished reply. Send or clear any draft and resolve staged attachments. A team member stays with the provider and budget you approved for the assignment.
+2. Choose **Pass the desk** under the reply. Select a different installed provider. Edit the note. Review it for confidential information, including anything the previous agent quoted. The limit is 8,000 characters.
+3. Choose **Review handover**. Check the exact note, physical directory and native executable. The new provider starts a fresh session with its own defaults and permissions. Its project instructions, hooks and tools may run. Choose **Keep a local link in Recent** if you want a shortcut to the new thread.
+4. Confirm trust and choose **Pass and send**. You'll see the provider change at the same desk. Verify the first response before authorizing any additional action.
+
+A good handover might read like this.
+
+> Keep the window seat available at the exact end of a booking. The current branch has the proposed change. The adjacent booking test passed. The repeated cancellation case is unverified. Compare the two cases and report which still fails. Leave the files alone.
+
+The suggested note uses at most the last request and reply. A turn with an attachment or an oversized exchange can leave it blank. There is no automatic transcript upload. The original thread remains subject to its provider's retention policy. Existing Recent links still refer to their original threads. An Iris release watch linked to one of them keeps that exact link until you deliberately change it.
+
+## What can go wrong
+
+The preview lasts two minutes. A changed turn, checkout, application or project invalidates it. A failed startup leaves the original desk available when its provider is still connected. A lost acknowledgement after sending can mean work already started. Check the new provider before considering another request. The office does not resend it.
+
+A provider context window, a weekly account allowance and a network disconnect are different things. Garden Office cannot infer a weekly reset from context usage. The live desk needs a completed reply and explicit approval. Make a handoff before exhausting a provider. An external desktop app's private context, unfinished actions, authorizations and unsent drafts cannot be transferred.
+
+## A bounded unattended trial
+
+The developer trial tests one concrete assignment. A prepared Codex checkpoint asks Claude Code to propose event sequences that might break a desk transfer. The original side is a fixture. The receiving side uses the local Claude Code installation in an empty temporary directory. Each completed set becomes evidence for the next round. The runner exercises the actual conversation dispatcher with simulated providers, compares opens, deliveries and confirmations to independent expectations, and saves the sanitized traces. It never executes model output as code.
+
+This is an optional local experiment. It consumes provider usage. There is no need to enable it for ordinary handovers. Use an approved account and check the resolved native executable and your organization's policies first. From a reviewed checkout with Node.js 22, the following example runs up to two rounds one hour apart. Use a **new** private directory and an explicit UTC deadline within eight hours.
+
+```sh
+node scripts/iris-relay.mjs --out "/private/new-iris-trial" --claude "/absolute/path/to/claude" --turns 2 --until "YYYY-MM-DDTHH:MM:SSZ"
+```
+
+- The runner stays in the foreground and requires an awake computer. Stop it with Ctrl+C or create an empty file named `STOP` in the assignment directory. An already submitted request may still use capacity. There is no automatic installation or restart.
+- Each of at most eight rounds reserves a `claim-N.json` before sending. It has a two-minute limit and one text-only inference turn. The pinned native binary is rechecked each round. The runner uses safe and restricted modes, disables tools, MCP and session persistence and accepts only recognized event sequences. Managed policies and hooks can still apply. Provider-side retries are outside the office's control.
+- Check `baseline.json`, `result-N.json` and `outcome.json`. A claim without a result is unconfirmed. Never replay it blindly. The directory is single-use. No provider settings, project code or desktop history are included in the checkpoint.
+- Local tests run with `node --test test/iris-relay.test.mjs test/pass-scenarios.test.mjs test/claude-continuation.test.mjs`. They make no live provider calls.
+
+The runner has no permission to edit an application, approve its own changes, create a pull request or publish. A maintainer can review useful cases and add them to the regression suite separately.

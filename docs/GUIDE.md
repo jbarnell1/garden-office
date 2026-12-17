@@ -74,6 +74,10 @@ Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or 
 
 The [desktop app](DESKTOP.md) shows the folders you opened this run. The map shares the office’s 3D renderer. For legibility its miniatures show at most three storeys, while the detail below gives the actual floor count. The map follows reduced motion.
 
+## Keep the same person across providers
+
+After a completed reply, choose **Pass the desk**. Edit the proposed note, including what remains unverified. Check the new provider, checkout and application. **Pass and send** starts a fresh thread with the exact note. The original provider’s history, tokens and decisions stay behind. See [the handover guide](CONTINUITY.md) and [what each part of the office means](../PLAN.md#what-the-office-means).
+
 ## Check a work setup
 
 Open **New conversation → Check work tools**. Enter the executable names you use and choose **Check visibility**. The office only checks for files. See [work tools](WORK-TOOLS.md) for PATH differences, provider permissions and privacy.

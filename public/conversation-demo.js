@@ -1,5 +1,6 @@
 import { conversationPanel } from './conversation.js'
 import { reviewDesk } from './change-review.js'
+import { esc } from './studio-ui.js'
 
 const before = 'a.start === b.start'
 const after = 'a.start < b.end && b.start < a.end'
@@ -46,6 +47,8 @@ const turn = (type, text) => ({ type, text })
 export function conversationSample({ name, show, motion = true, schedule = setTimeout }) {
   const session = {
     id: 'window-seat',
+    session: 'sample-claude',
+    staged: 0,
     name,
     provider: 'claude',
     model: 'Scripted demo',
@@ -60,7 +63,13 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
     applied = false
   function paint() {
     if (!ended)
-      show({ ...session, git: applied && session.state === 'idle', messages: [...session.messages] })
+      show({
+        ...session,
+        git: !session.previousProvider && applied && session.state === 'idle',
+        hasReply:
+          !session.previousProvider && session.state === 'idle' && session.messages.at(-1)?.type === 'text',
+        messages: [...session.messages],
+      })
   }
   function review() {
     if (ended || !applied || session.state !== 'idle') return { status: 'unavailable' }
@@ -111,6 +120,10 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
   function start() {
     if (ended) return
     applied = false
+    session.id = 'window-seat'
+    session.session = 'sample-claude'
+    session.provider = 'claude'
+    delete session.previousProvider
     session.messages = [
       turn('user', 'Marmalade booked 9–10. How did I get her window seat at 9:15?'),
       turn('tool', 'Read · reservations.js'),
@@ -162,6 +175,7 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
     }
   }
   function send(id, text, files, token) {
+    if (session.previousProvider) return
     if (ended || id !== session.id || session.state !== 'idle' || files.length || token !== session.turn)
       return
     if (/^(?:start over|reset|replay)[.!]?$/i.test(text.trim())) return start()
@@ -195,6 +209,35 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
       )
     stream('This demo follows one double booking. ' + tip)
   }
+  // A fixed checkpoint carries the sample decision, never anything typed
+  // into the practice chat. The new visit begins with an empty history.
+  function checkpoint(id, token) {
+    if (
+      ended ||
+      session.id !== id ||
+      session.turn !== token ||
+      session.previousProvider ||
+      session.state !== 'idle' ||
+      session.messages.at(-1)?.type !== 'text'
+    )
+      return
+    return applied
+      ? 'I changed the window seat overlap rule. Check every pair of sample bookings without editing anything.'
+      : 'I left the window seat calendar unchanged. Compare the proposed overlap rule with the original. No edits.'
+  }
+  function transfer(id, token) {
+    const note = checkpoint(id, token)
+    if (!note) return
+    session.id = 'window-seat-codex'
+    session.session = 'sample-codex'
+    session.previousProvider = session.provider
+    session.provider = 'codex'
+    session.messages = [turn('user', note)]
+    const { total, fixed, original } = sampleCheck(true)
+    stream(
+      `I checked the window seat in both booking orders. The ${applied ? 'edited' : 'proposed'} rule passed ${total - fixed} of ${total} pairs. The original missed ${original}. I made no edits.`,
+    )
+  }
   function interrupt(id, token) {
     if (ended || session.id !== id || token !== session.turn || session.state !== 'working') return
     clearTimeout(timer)
@@ -209,7 +252,7 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
     session.messages = []
     session.prompts = []
   }
-  return { start, respond, interrupt, send, clear, review }
+  return { start, respond, interrupt, send, clear, review, checkpoint, transfer }
 }
 
 // Keep the live panel and its listeners intact. A scripted visit never
@@ -218,7 +261,47 @@ export function demoConversation({ root, profile, name, dismiss, motion, sheet, 
   const stage = root.cloneNode(false)
   const worker = profile.dataset.session
   root.replaceWith(stage)
-  const sample = conversationSample({ name, motion, show: (session) => panel.show(session) })
+  const sample = conversationSample({ name, motion, show })
+  function show(session) {
+    stage.toggleAttribute('data-demo-passed', !!session.previousProvider)
+    panel.show(session)
+    if (!session.previousProvider) return
+    const entry = stage.querySelector('.cv-entry')
+    if (session.state !== 'idle' || stage.querySelector('[data-demo-restart]')) return
+    const restart = document.createElement('button')
+    restart.type = 'button'
+    restart.dataset.demoRestart = ''
+    restart.textContent = 'Replay the example'
+    restart.onclick = () => {
+      if (!restart.isConnected) return
+      sample.start()
+      stage.querySelector('[data-chat=back]').focus({ preventScroll: true })
+    }
+    entry.after(restart)
+  }
+  function pass(source, current) {
+    const note = sample.checkpoint(source.id, source.turn)
+    if (!note || !current() || modal.open) return
+    sheet(
+      'Pass the desk',
+      `<section id="demo-pass" class="chat-setup">
+      <strong>${esc(name)} · Claude Code → Codex</strong>
+      <small>Same desk, fresh conversation. Only this fictional checkpoint carries over.</small>
+      <p data-demo-checkpoint>${esc(note)}</p>
+      <small>This rehearsal runs in your browser. Nothing is sent or saved.</small>
+      <div class="between"><button type="button" class="secondary" data-demo-back>Back</button>
+      <button type="button" class="primary" data-demo-pass>Try handover</button></div>
+    </section>`,
+    )
+    const card = modal.querySelector('#demo-pass')
+    card.querySelector('[data-demo-back]').onclick = () => modal.close()
+    card.querySelector('[data-demo-pass]').onclick = () => {
+      if (!card.isConnected || !modal.open || !current()) return
+      modal.close()
+      sample.transfer(source.id, source.turn)
+      stage.querySelector('.cv-log')?.focus({ preventScroll: true })
+    }
+  }
   function review(id) {
     let turn
     return reviewDesk({
@@ -242,7 +325,7 @@ export function demoConversation({ root, profile, name, dismiss, motion, sheet, 
       },
     })
   }
-  const panel = conversationPanel({ root: stage, ...sample, review, dismiss: leave, stop: leave })
+  const panel = conversationPanel({ root: stage, ...sample, pass, review, dismiss: leave, stop: leave })
   const selection = new MutationObserver(() => {
     if (profile.hidden || profile.dataset.session !== worker) clear()
   })
@@ -251,7 +334,7 @@ export function demoConversation({ root, profile, name, dismiss, motion, sheet, 
     selection.disconnect()
     window.removeEventListener('pagehide', clear)
     window.removeEventListener('hashchange', clear)
-    if (modal.open && modal.querySelector('#review-desk')) modal.close()
+    if (modal.open && modal.querySelector('#review-desk, #demo-pass')) modal.close()
     sample.clear()
     panel.clear()
     stage.replaceWith(root)

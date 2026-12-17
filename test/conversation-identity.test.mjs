@@ -291,3 +291,22 @@ test('review keeps no substitute reply when interrupted, denied or trimmed', () 
     }
   }
 })
+
+test('handover styling is inherited without making the previous thread a routing target', () => {
+  const previous = row('from')
+  const current = row('to', {
+    provider: 'claude',
+    previousCharacter: previous.character,
+    previousProvider: previous.provider,
+  })
+  const cast = { ['chat:' + previous.character]: style }
+  const [p] = people([current], { studio: { cast } })
+  assert.equal(p.worker, 'chat:' + current.character)
+  assert.equal(p.name, style.name)
+  assert.equal(p.sprite, style.sprite)
+  assert.equal(p.knit, style.knit)
+  assert.equal(p.role, style.role)
+  cast[p.worker] = { ...style, name: 'Linden' }
+  assert.equal(conversationName(current, cast), 'Linden')
+  assert.equal(conversationName(previous, cast), style.name)
+})

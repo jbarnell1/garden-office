@@ -31,13 +31,19 @@ flowchart TD
 
 | Question | Key and lifetime |
 | --- | --- |
-| Whose appearance? | A saved character key scoped to provider thread and physical folder, or a resident persona. A name, outfit or assigned bay is presentation. Cross-provider persona migration is outside this mapping. |
+| Whose appearance? | A saved character key scoped to provider thread and physical folder, or a resident persona. A name, outfit or assigned bay is presentation. A reviewed pass gives a new thread a fallback appearance key. Routing always uses its own verified identity. |
 | Who is visible? | A [presence](../public/contracts-presence.js) distinguishes observed activity, a live conversation visit and a resident assignment. A resident can use a chair without joining a Git checkout or triggering a turn-complete chime. |
 | Which conversation? | The office visit ID addresses an open desk. The opaque session ID joins provider signals. A provider thread can resume through a new visit. |
 | Which work? | A reviewed assignment scopes its workers and limits. A run or dispatch has a distinct reservation. A turn and pending decision can rotate without changing the character. |
 | Which result? | A reply refers to its exact turn. An edit or delivery also depends on its checkout, revision and reviewed content. |
 
 Keep one-way projections small. The desk signal contains activity kind, timing, provider and applicable checkout, model or request category. It omits raw messages, credentials and native approvals. The [turn contract](../public/contracts-turn.js) rejects stale standup links. [Conversation](../public/contracts-conversation.js) and [team](../public/contracts-team.js) rules are shared. Server checks still apply to direct requests.
+
+## Provider changes
+
+[Pass the desk](CONTINUITY.md) shares the normal executable preview, physical folder checks, native adapters and send path. [The transfer](../lib/conversation-pass.mjs) binds the note to a completed turn and a two-minute, single-use grant. The new host initializes offstage. A failed handshake leaves the old conversation available. Concurrent proposals cannot replace an in-progress pass. Project changes, suspension and cancellation invalidate pending transfers. Once the new host confirms its identity, the visible desk changes and the original grant is consumed. Delivery can still be uncertain. Never fall back to another send on timeout.
+
+The optional developer trial uses the same transfer with a synthetic source and a tightly restricted Claude turn. [The evaluator](../scripts/quality/pass-scenarios.mjs) computes expected effects from fixed events and separately inspects actual calls against the conversation service. Only event traces and measurements can inform another round. A claim is recorded before each attempt. A crash requires inspection. Monitoring account quota and extracting provider histories are outside the trial.
 
 ## From a finding to a draft
 

@@ -25,6 +25,8 @@ Try **Practice chat** in an empty office or open **Example** to rehearse with fi
 
 Pick an empty desk, choose Claude Code, Codex or the [GitHub Copilot CLI preview](docs/CONVERSATIONS.md#github-copilot-cli-preview) and start a conversation. Use **Ctrl/⌘+Shift+Y** to search conversations. While one worker fixes a bug, open a second conversation in the same folder to ask for a review. Switch between their desks, answer a permission request, or forward one reply after checking what you want to share.
 
+**[Pass the desk](docs/CONTINUITY.md)** to continue with another provider in the same checkout. Review the note, confirm the application and keep the same person at the desk. In the [interactive example](https://jbarnell1.github.io/garden-office/#conversation), answer Maya’s request and select **Pass the desk → Try handover**.
+
 Using a managed laptop? [Check work tools](docs/WORK-TOOLS.md) from **New conversation** to see which commands the office can find without running them. Your provider’s permissions and company access controls still apply.
 
 Select the branch icon to [review a change at the desk](docs/DELIVERY.md). Ask for a correction or tests, then review the result before requesting a commit, push or draft pull request. [See how two live agents fixed and retested a booking rule](docs/DELIVERY.md#live-local-delivery). In the [scripted demo](https://jbarnell1.github.io/garden-office/#conversation), allow or decline Maya’s edit, type **review**, then choose **Try every pair** and reply. June’s fictional Copilot review checks 441 booking pairs locally.
