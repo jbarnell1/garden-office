@@ -40,7 +40,7 @@ export function nextName(occupied, seat) {
 }
 
 export function conversationChooser({ sheet, modal, context, call, visit, background, opened, team }) {
-  const launch = async ({ seat: requested, from, card, formData, draft } = {}) => {
+  const launch = async ({ seat: requested, from, card, formData, draft, suggestedTopic } = {}) => {
     const ctx = context()
     if (!ctx.available) return
     sheet(
@@ -84,14 +84,14 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       ${card && ctx.name(card) !== card.name ? `<small>Saved character · ${esc(ctx.name(card))}. Restore the default look to use this desk name.</small>` : ''}
       <label>Desk name<input name="nickname" value="${esc(initialName)}" maxlength="${conversationLimits.name}" required spellcheck="false"></label>
       <label>Model<input name="model" placeholder="Provider default" value="${esc(formData?.model ?? card?.model ?? '')}" maxlength="${modelInputLength}" spellcheck="false"></label>
-      <details${card?.topic || formData?.topic ? ' open' : ''}><summary>Task label · optional</summary>
-      <label>Find this task later<input name="topic" placeholder="e.g. Calendar overlap" value="${esc(formData?.topic ?? card?.topic ?? '')}" maxlength="${conversationLimits.topic}"></label>
+      <details${card?.topic || formData?.topic || suggestedTopic ? ' open' : ''}><summary>Task label · optional</summary>
+      <label>Find this task later<input name="topic" placeholder="e.g. Calendar overlap" value="${esc(formData?.topic ?? card?.topic ?? suggestedTopic ?? '')}" maxlength="${conversationLimits.topic}"></label>
       <small>Only for your office. Use a label without sensitive details.</small></details>
       <label class="chat-save"><input type="checkbox" name="remember" ${(formData?.remember ?? !!card) ? 'checked' : ''}>Keep a local link in Recent</label>
       <small>${card ? 'Resume this thread with its provider history. Close it elsewhere first.' : 'A fresh thread in this folder. Other conversations keep running.'} A saved link includes the thread ID, name, label, model and checkout identity. The provider keeps its own history.</small>
       <small role="status"></small><button class="primary" data-preview>Review and connect</button>
       ${window.gardenDesktop?.signInCodex ? '<button type="button" data-signin>Sign in with ChatGPT</button>' : ''}
-      ${draft ? '<small>Your draft stays in this window until you send it from the new desk.</small>' : ''}
+      ${draft ? '<small>Your draft stays in this window until you send it from the conversation.</small>' : ''}
       ${!card && !from && !draft && background ? '<button type="button" data-background>Use a Claude background session</button>' : ''}
       </form>`
       const form = holder.querySelector('form')
@@ -206,7 +206,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         const result = await call({ action: 'open', confirm: preview.confirm, trusted: true }, job.signal)
         if (!holder.isConnected || !modal.open) return
         modal.close()
-        opened(result.id, data.resume ? undefined : draft)
+        opened(result.id, draft)
       } catch (e) {
         note.textContent = e.message
         prev.disabled = false

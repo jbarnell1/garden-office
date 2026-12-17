@@ -5,10 +5,14 @@ export const releaseRepos = Object.freeze({
   copilot: 'github/copilot-cli',
 })
 
+export function validReleaseTag(tag) {
+  return typeof tag === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,95}$/.test(tag)
+}
+
 export function releaseInfo(source, item) {
   if (typeof source !== 'string' || !Object.hasOwn(releaseRepos, source)) return
   const { tag, published } = item ?? {}
-  if (typeof tag !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,95}$/.test(tag)) return
+  if (!validReleaseTag(tag)) return
   if (!Number.isSafeInteger(published) || published <= 0 || published >= 8.64e15) return
   return {
     tag,
@@ -17,13 +21,15 @@ export function releaseInfo(source, item) {
   }
 }
 
+const required = ['budget', 'interval', 'keep', 'quiet', 'source']
+const flags = ['topics', 'quietDesk']
+
 export function validReleaseConfig(config) {
-  if (
-    !config ||
-    Object.getPrototypeOf(config) !== Object.prototype ||
-    Object.keys(config).sort().join(',') !== 'budget,interval,keep,quiet,source'
-  )
-    return false
+  if (!config || Object.getPrototypeOf(config) !== Object.prototype) return false
+  if (!required.every((key) => Object.hasOwn(config, key))) return false
+  for (const key of Object.keys(config)) {
+    if (!required.includes(key) && !(flags.includes(key) && typeof config[key] === 'boolean')) return false
+  }
   return (
     typeof config.source === 'string' &&
     Object.hasOwn(releaseSources, config.source) &&

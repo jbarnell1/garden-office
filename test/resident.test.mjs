@@ -38,10 +38,10 @@ async function fixture(t) {
     const desk = await resident(id, {
       now: () => f.at,
       async read(...args) {
-        assert.equal(args.length, 2)
-        const [source, signal] = args
+        const [source, signal, topics] = args
+        assert.equal(args.length, topics === true ? 3 : 2)
         assert.ok(signal instanceof AbortSignal)
-        reads.push({ source, signal })
+        reads.push({ source, signal, topics })
         return typeof f.result === 'function' ? f.result() : f.result
       },
     })
@@ -83,6 +83,15 @@ test('no activation, storage or network before a strict watch is approved', asyn
     { budget: 0 },
     { budget: 1.5 },
     { quiet: 1 },
+    { topics: 'true' },
+    { topics: 1 },
+    { topics: null },
+    { topics: ['tools'] },
+    { topics: true, notes: true },
+    { quietDesk: 1 },
+    { quietDesk: 'true' },
+    { quietDesk: null },
+    { quietDesk: true, topics: true, post: true },
     { keep: 3 },
     { token: 'secret' },
   ]) {
@@ -155,6 +164,74 @@ test('two servers reserve once, skip duplicates, keep only bounded release metad
   }
 })
 
+test('opting in enriches only an exact release on the next check, and opting out erases every topic', async (t) => {
+  const f = await fixture(t)
+  const { desk, reads, file } = f
+  f.result = { ...release(1), topics: ['tools'], body: 'Untrusted text' }
+  await start(desk)
+  await desk.tick()
+  const first = await settle(desk)
+  assert.deepEqual(first.items, [{ ...release(1), at: f.at, unread: true }])
+  const { watch: seen } = await act(desk, first, 'seen', { tag: release(1).tag })
+  const { watch: enabled } = await act(desk, seen, 'revise', { config: { ...config, topics: true } })
+  assert.equal(enabled.next, first.next)
+  assert.deepEqual(enabled.items, seen.items)
+  assert.equal(reads.length, 1)
+  f.at = local(10)
+  await desk.tick()
+  const enriched = await settle(desk)
+  assert.deepEqual(enriched.items, [{ ...seen.items[0], topics: ['tools'] }])
+  f.result = { ...release(1), published: release(2).published, topics: ['approvals'] }
+  await act(desk, enriched, 'run')
+  assert.deepEqual((await settle(desk)).items, enriched.items)
+  f.result = { ...release(2), topics: [], body: 'Untrusted text' }
+  f.at = local(11)
+  await desk.tick()
+  const latest = await settle(desk)
+  assert.deepEqual(latest.items, [{ ...release(2), at: f.at, unread: true, topics: [] }, ...enriched.items])
+  assert.doesNotMatch(await readFile(file, 'utf8'), /Untrusted|body/)
+  const other = await f.open()
+  assert.deepEqual(await status(other), latest)
+  const { watch: disabled } = await act(other, latest, 'revise', { config: { ...config, topics: false } })
+  assert.equal((await act(desk, latest, 'revise', { config: enabled.config })).status, 'changed')
+  assert.deepEqual(disabled.items, [{ ...release(2), at: f.at, unread: true }, ...seen.items])
+  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).watch.items, disabled.items)
+  f.at = local(12)
+  await desk.tick()
+  assert.deepEqual((await settle(desk)).items, disabled.items)
+  assert.deepEqual(
+    reads.map((r) => r.topics),
+    [undefined, true, true, true, undefined],
+  )
+})
+
+test('unknown, repeated or excessive IDs cannot enter findings or authorize checks from storage', async (t) => {
+  const f = await fixture(t)
+  const { desk, file } = f
+  await start(desk, { topics: true })
+  f.result = { ...release(1), topics: ['approvals', 'context', 'tools'] }
+  await desk.tick()
+  const first = await settle(desk)
+  assert.deepEqual(first.items[0].topics, f.result.topics)
+  const bad = ['tools', ['untrusted text'], ['tools', 'tools'], ['tools', 'review', 'context', 'approvals']]
+  for (const topics of bad) {
+    f.result = { ...release(2), topics }
+    await act(desk, await status(desk), 'run')
+    const failed = await settle(desk)
+    assert.equal(failed.failed, true)
+    assert.deepEqual(failed.items, first.items)
+  }
+  const original = JSON.parse(await readFile(file, 'utf8'))
+  for (const [enabled, topics] of [...bad.map((ids) => [true, ids]), [false, ['tools']]]) {
+    const data = structuredClone(original)
+    data.watch.config.topics = enabled
+    data.watch.items[0].topics = topics
+    await writeFile(file, JSON.stringify(data))
+    assert.deepEqual(await desk.tick(), { status: 'unavailable', watch: null })
+  }
+  assert.equal(f.reads.length, 5)
+})
+
 test('quiet hours, manual override, local midnight and missed intervals charge one attempt each', async (t) => {
   const f = await fixture(t)
   const { desk, reads } = f
@@ -220,6 +297,28 @@ test('failed and malformed reads preserve success and never expose upstream text
   assert.equal(f.reads.length, 3)
 })
 
+test('opting out after pausing cancels a pending match and discards its late IDs', async (t) => {
+  const f = await fixture(t)
+  const { desk } = f
+  const other = await f.open()
+  let finish
+  f.result = new Promise((resolve) => {
+    finish = resolve
+  })
+  await start(desk, { topics: true })
+  const { watch: checking } = await desk.tick()
+  assert.equal((await act(other, checking, 'revise', { config })).status, 'busy')
+  const { watch: paused } = await act(other, checking, 'pause')
+  const { watch: disabled } = await act(other, paused, 'revise', { config })
+  assert.equal(f.reads[0].signal.aborted, true)
+  finish({ ...release(1), topics: ['delegation'] })
+  await setImmediate()
+  assert.deepEqual(await status(desk), disabled)
+  assert.deepEqual(disabled.items, [])
+  assert.equal(disabled.used, 1)
+  assert.doesNotMatch(await readFile(f.file, 'utf8'), /topics|delegation/)
+})
+
 test('pause, retirement and shutdown cancel in-flight reads and discard late results', async (t) => {
   const f = await fixture(t)
   const { desk } = f
@@ -264,7 +363,43 @@ test('pause, retirement and shutdown cancel in-flight reads and discard late res
   assert.equal((await other.tick()).status, 'unavailable')
 })
 
-test('marking one release during a check preserves other unread releases and the pending attempt', async (t) => {
+test('a bookmark needs an explicit boolean and an exact retained tag on a fresh watch', async (t) => {
+  const f = await fixture(t)
+  const { desk, reads } = f
+  f.result = { ...release(1), follow: true }
+  await start(desk, { quietDesk: true, keep: 1 })
+  await desk.tick()
+  const watch = await settle(desk)
+  const { tag } = release(1)
+  assert.deepEqual(watch.items, [{ ...release(1), at: f.at, unread: true }])
+  for (const body of [
+    { tag },
+    { tag, follow: 1 },
+    { tag, follow: 'false' },
+    { tag: '../bad', follow: true },
+    { tag: [tag], follow: true },
+    { tag, follow: true, unread: false },
+  ])
+    assert.equal((await act(desk, watch, 'follow', body)).status, 'invalid')
+  assert.equal((await act(desk, watch, 'seen', { tag, follow: true })).status, 'invalid')
+  const mark = (w, follow) => act(desk, w, 'follow', { tag, follow })
+  assert.equal((await mark(watch, false)).status, 'changed')
+  assert.deepEqual(await status(desk), watch)
+  const { watch: saved } = await mark(watch, true)
+  assert.equal((await mark(watch, false)).status, 'changed')
+  assert.equal((await mark(saved, true)).status, 'changed')
+  assert.equal(reads.length, 1)
+  f.at = local(10)
+  f.result = release(2)
+  await desk.tick()
+  const latest = await settle(desk)
+  assert.deepEqual(latest.items, [{ ...release(2), at: f.at, unread: true }])
+  assert.equal((await mark(latest, true)).status, 'changed')
+  assert.deepEqual(await status(desk), latest)
+  assert.equal(reads.length, 2)
+})
+
+test('marking releases during a check preserves unrelated flags and the pending attempt', async (t) => {
   const f = await fixture(t)
   const { desk } = f
   await start(desk, { keep: 5 })
@@ -282,6 +417,8 @@ test('marking one release during a check preserves other unread releases and the
   const { watch: seen } = await act(desk, watch, 'seen', { tag: release(4).tag })
   assert.equal(seen.state, 'checking')
   assert.equal((await act(desk, watch, 'seen', { tag: release(3).tag })).status, 'changed')
+  const { watch: saved } = await act(desk, seen, 'follow', { tag: release(3).tag, follow: true })
+  assert.equal(saved.state, 'checking')
   finish(release(6))
   const result = await settle(desk)
   assert.deepEqual(
@@ -292,6 +429,12 @@ test('marking one release during a check preserves other unread releases and the
     result.items.map((i) => i.unread),
     [true, true, false, true, true],
   )
+  assert.deepEqual(
+    result.items.filter((i) => i.follow).map((i) => i.tag),
+    [release(3).tag],
+  )
+  const { watch: reduced } = await act(desk, result, 'revise', { config: { ...config, keep: 1 } })
+  assert.deepEqual(reduced.items, [result.items[0]])
 })
 
 test('revising a watch preserves the desk, daily debit, outcomes and retained read state', async (t) => {
@@ -511,6 +654,12 @@ test('restart preserves corrupted or foreign evidence without restoring authorit
     JSON.stringify({ ...data, project: digest('different') }),
     JSON.stringify({ ...data, used: -1 }),
     JSON.stringify({ ...data, watch: { ...data.watch, items: [{ ...release(1), unread: true }] } }),
+    ...[false, 1, 'true'].map((follow) =>
+      JSON.stringify({
+        ...data,
+        watch: { ...data.watch, items: [{ ...release(1), at: local(9), unread: true, follow }] },
+      }),
+    ),
     JSON.stringify({ ...data, watch: { ...data.watch, pending: digest('pending') } }),
     JSON.stringify({ ...data, watch: { ...data.watch, extra: 'unknown' } }),
   ]) {

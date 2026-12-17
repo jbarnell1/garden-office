@@ -11,7 +11,8 @@ import { startServer } from '../server.mjs'
 
 const { values } = parseArgs({ options: { channel: { type: 'string' }, shots: { type: 'string' } } })
 const root = await mkdtemp(join(await realpath(tmpdir()), 'resident-check-'))
-const sends = [],
+const sessions = [],
+  sends = [],
   reads = [],
   issues = []
 let app,
@@ -25,16 +26,18 @@ try {
   const launch = () =>
     startServer({
       projectPath,
-      async residentRead(source) {
+      async residentRead(source, signal, topics) {
+        assert.equal(topics, true)
         reads.push(source)
         if (reads.length > 3) throw Error('Offline')
         const v = reads.length < 3 ? 1 : 2
-        return { tag: 'v1.0.' + v, published: Date.UTC(2026, 1, v) }
+        return { tag: 'v1.0.' + v, published: Date.UTC(2026, 1, v), topics: ['delegation'] }
       },
       conversationAdapters: {
         find: async (name) => ({ file: 'sample-' + name, stamp: 'fixture' }),
-        async open(provider, { emit }) {
-          emit({ type: 'ready', hostId: randomUUID() })
+        async open(provider, { emit, resumeId }) {
+          sessions.push(resumeId || randomUUID())
+          emit({ type: 'ready', hostId: sessions.at(-1) })
           return {
             async send(text) {
               sends.push(text)
@@ -72,11 +75,16 @@ try {
   await click('#sheet [data-act=resident]')
   await page.selectOption('[name=source]', 'codex')
   await page.locator('[name=quiet]').uncheck()
+  assert.equal(await page.isChecked('[name=topics]'), false)
+  await page.check('[name=topics]')
   await shot('setup')
   assert.deepEqual(reads, [])
   phase = 'first release'
   await click('[data-resident-start]')
   await wait('[data-resident-tag]:text-is("v1.0.1")')
+  await wait('[data-resident-hint]:has-text("handoff")')
+  await click('[data-resident-follow]')
+  await wait('[data-resident-follow]:text-is("Remove follow-up")')
   await shot('release')
   await click('[data-resident-visit]')
   await wait('#profile [data-act=resident]')
@@ -121,6 +129,26 @@ try {
   await page.goto(app.url)
   await wait('#people .person:has-text("Iris")')
   assert.equal(reads.length, 3)
+  phase = 'proposal'
+  await click('#people .person:has-text("Iris")')
+  await click('[data-brief-question]')
+  await click('[data-period=follow]')
+  await wait('[data-brief-answer]:has-text("Codex v1.0.1")')
+  await click('[data-period=new]')
+  await wait('[data-brief-answer]:has-text("Codex v1.0.2")')
+  await wait('[data-brief-hint]:has-text("handoff")')
+  await click('[data-brief-plan]')
+  await wait('#sheet [name=goal]')
+  assert.match(await page.inputValue('#sheet [name=goal]'), /Codex v1\.0\.2.*handoff/)
+  assert.match(
+    await page.inputValue('#sheet [name=context]'),
+    /github.com\/openai\/codex\/releases\/tag\/v1\.0\.2/,
+  )
+  await page.fill('#sheet [name=goal]', 'Edited, still a draft')
+  await shot('proposal')
+  assert.deepEqual(sessions, [])
+  await close()
+  await click('#profile [data-act=dismiss]')
   phase = 'new conversation'
   await click('#people .person:has-text("Iris")')
   await click('#profile [data-act=resident]')
@@ -130,6 +158,8 @@ try {
   await click('[data-new-draft]')
   await click('label[data-provider=codex]')
   await page.fill('.chat-launch [name=nickname]', 'Rue')
+  assert.equal(await page.inputValue('.chat-launch [name=topic]'), 'Iris · Codex')
+  await page.check('.chat-launch [name=remember]')
   await click('[data-preview]')
   await click('[data-back]')
   await click('[data-preview]')
@@ -154,6 +184,26 @@ try {
   await wait('.cv-feed:has-text("Sample reply")')
   assert.deepEqual(sends, ['Discuss this sample only.\n' + url])
   await click('[data-chat=back]')
+  phase = 'resume with a draft'
+  await page.goto('about:blank')
+  await app.close()
+  app = await launch()
+  await page.goto(app.url)
+  await click('#people .person:has-text("Iris")')
+  await click('[data-brief-question]')
+  await click('[data-brief-ask]')
+  await click('[data-saved-draft] summary')
+  assert.match(await page.innerText('[data-saved-draft]'), /Rue.*Iris · Codex/)
+  await click('[data-resume-draft]')
+  await click('[data-preview]')
+  await click('[data-trust]')
+  await click('[data-open]')
+  await wait('.cv-entry textarea')
+  assert.ok((await page.inputValue('.cv-entry textarea')).endsWith(url))
+  assert.equal(sessions.length, 2)
+  assert.equal(sessions[1], sessions[0])
+  assert.equal(sends.length, 1)
+  await click('[data-chat=back]')
   phase = 'limit and failure'
   await click('#people .person:has-text("Iris")')
   await click('#profile [data-act=resident]')
@@ -167,6 +217,8 @@ try {
   phase = 'retirement'
   await click('[data-resident-history] summary')
   await click('[data-resident-edit]')
+  await page.check('[name=quietDesk]')
+  await page.uncheck('[name=topics]')
   await page.selectOption('[name=interval]', '12')
   await page.selectOption('[name=keep]', '1')
   await wait('[data-resident-removal]')
@@ -176,6 +228,8 @@ try {
   if (!(await page.isVisible('[data-resident-retire]'))) await click('[data-resident-history] summary')
   await wait('[data-resident-interval]:has-text("12")')
   assert.equal(await page.textContent('[data-resident-position]'), '1 of 1')
+  await wait('[data-resident-quiet-desk]:has-text("desk only")')
+  assert.equal(await page.isVisible('[data-resident-hint]'), false)
   await click('[data-resident-retire]')
   await click('[data-resident-confirm]')
   await wait('[data-resident-start]')

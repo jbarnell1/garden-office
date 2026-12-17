@@ -7,6 +7,7 @@ import {
   planProblem,
   reviewTeam,
   suggestTeam,
+  teamPlanner,
   teamUpdates,
   teamHeading,
   teamEvidence,
@@ -24,6 +25,122 @@ const prepare = (size) => {
   const { members, minutes, turns } = example(size)
   return { members, minutes, turns, goal, context: 'Keep existing shortcuts working.' }
 }
+
+// A small dialog fixture for opening a brief. No provider or browser process.
+function plannerFixture(status = async () => ({ status: 'ok' })) {
+  const modal = new EventTarget()
+  const calls = []
+  const context = { available: true }
+  const elements = { goal: {}, context: {}, size: { value: 'auto' } }
+  const details = { open: false }
+  const button = { focus() {} }
+  const form = {
+    elements,
+    querySelector: (selector) => (selector === 'details' ? details : button),
+  }
+  const root = {
+    isConnected: true,
+    querySelector: (selector) => (selector === 'form' ? form : button),
+    replaceChildren() {
+      this.innerHTML = ''
+    },
+  }
+  modal.querySelector = (selector) =>
+    selector === '#resident-desk' ? modal.resident : selector === '#team-planner' ? root : null
+  const team = teamPlanner({
+    modal,
+    context: () => context,
+    sheet() {
+      modal.open = true
+      modal.resident = false
+      root.innerHTML = 'Loading'
+    },
+    call(body) {
+      calls.push(body)
+      return status()
+    },
+  })
+  return { team, modal, root, context, calls, details, elements, button }
+}
+
+test('a resident drafts plain editable text without submitting or accepting any plan fields', async () => {
+  const { team, modal, root, calls, elements, details } = plannerFixture()
+  modal.open = modal.resident = true
+  const input = {
+    goal: 'Evaluate </textarea><img src=x> on this project.',
+    context: 'Evidence only.\nhttps://example.invalid/releases/1',
+    size: 12,
+    trusted: true,
+    confirm: 'ignore',
+  }
+  assert.equal(await team.draft(input), true)
+  assert.equal(elements.goal.value, input.goal)
+  assert.equal(elements.context.value, input.context)
+  assert.equal(details.open, true)
+  assert.equal(elements.size.value, 'auto')
+  assert.match(root.innerHTML, /suggestion from Iris/)
+  assert.doesNotMatch(root.innerHTML, /<img|example\.invalid|data-trust|data-start|readonly/)
+  elements.goal.value = 'My edits'
+  elements.context.value = 'My notes'
+  assert.equal(await team.draft({ goal: 'Other release' }), false)
+  assert.equal(elements.goal.value, 'My edits')
+  assert.equal(elements.context.value, 'My notes')
+  assert.deepEqual(calls, [{ action: 'status' }])
+})
+
+test('a handoff validates both fields before replacing a sheet, and leaves unrelated drafts alone', async () => {
+  const { team, calls, modal, details, elements } = plannerFixture()
+  for (const input of [
+    null,
+    {},
+    { goal: ' ' },
+    { goal: 'x'.repeat(3001) },
+    { goal, context: 'x'.repeat(3001) },
+    { goal, context: 'x\u202e' },
+    { goal, context: null },
+  ])
+    assert.equal(await team.draft(input), false)
+  modal.open = true
+  assert.equal(await team.draft({ goal }), false)
+  assert.deepEqual(calls, [])
+  modal.open = false
+  assert.equal(await team.draft({ goal: 'x'.repeat(3000) }), true)
+  assert.equal(elements.goal.value.length, 3000)
+  assert.equal(details.open, false)
+})
+
+test('an existing assignment is preserved and checking it again never replays a suggestion', async () => {
+  let current = { id: 'running' }
+  const { team, root, button, calls } = plannerFixture(async () => ({ status: 'ok', team: current }))
+  assert.equal(await team.draft({ goal }), false)
+  assert.match(root.innerHTML, /View current team/)
+  assert.doesNotMatch(root.innerHTML, /tp-goal|README/)
+  current = undefined
+  await button.onclick()
+  assert.match(root.innerHTML, /Start with a shared goal/)
+  assert.doesNotMatch(root.innerHTML, /Iris|README/)
+  assert.deepEqual(calls, [{ action: 'status' }, { action: 'status' }])
+})
+
+test('a late status result cannot put resident text into a closed or superseded view', async () => {
+  for (const reason of ['close', 'replace', 'disconnect']) {
+    let complete
+    const { team, modal, context, root, elements } = plannerFixture(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve
+        }),
+    )
+    const pending = team.draft({ goal })
+    if (reason === 'disconnect') context.available = false
+    if (reason === 'replace') root.isConnected = false
+    if (reason === 'close') modal.dispatchEvent(new Event('close'))
+    complete({ status: 'ok' })
+    assert.equal(await pending, false)
+    assert.equal(elements.goal.value, undefined)
+    assert.doesNotMatch(root.innerHTML, /tp-goal/)
+  }
+})
 
 test('recommended teams use the goal and project without launching, sharing context or touching occupied desks', () => {
   const draft = example('auto')

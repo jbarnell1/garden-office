@@ -36,10 +36,15 @@ async function fixture(t) {
     await close()
     app = await startServer({
       ...options,
-      async residentRead(source, signal) {
+      async residentRead(source, signal, topics) {
         reads.push(source)
         assert.ok(signal instanceof AbortSignal)
-        return { ...release, body: 'Private release body', url: 'https://outside.invalid/' }
+        return {
+          ...release,
+          body: 'Private release body',
+          url: 'https://outside.invalid/',
+          ...(topics === true && { topics: ['worktrees'] }),
+        }
       },
     })
     return app
@@ -148,6 +153,49 @@ test('one release reaches activity, survives reopening and retires only from a f
   assert.equal(await latest(), null)
   await open()
   assert.equal(await latest(), null)
+  assert.deepEqual(reads, [config.source])
+})
+
+test('an explicit opt-in reaches the bound reader and legacy settings remove topics from activity', async (t) => {
+  const { open, request, reads, latest } = await fixture(t)
+  await open()
+  assert.equal((await request({ action: 'start', config: { ...config, topics: true } })).status, 'ok')
+  const watch = await latest()
+  assert.deepEqual(watch.items, [{ ...release, at: watch.lastSuccess, unread: true, topics: ['worktrees'] }])
+  const disabled = await request({ ...act(watch, 'revise'), config })
+  assert.deepEqual(disabled.watch.items, [{ ...release, at: watch.lastSuccess, unread: true }])
+  assert.deepEqual(await latest(), disabled.watch)
+  assert.deepEqual(reads, [config.source])
+})
+
+test('quiet desk and local bookmarks survive restart without affecting reads or the schedule', async (t) => {
+  const { open, request, reads, latest } = await fixture(t)
+  await open()
+  await request({ action: 'start', config: { ...config, topics: true } })
+  const first = await latest()
+  const { watch: quiet } = await request({
+    ...act(first, 'revise'),
+    config: { ...first.config, quietDesk: true },
+  })
+  assert.deepEqual(quiet, { ...first, version: quiet.version, config: { ...first.config, quietDesk: true } })
+  const mark = (watch, follow) => request({ ...act(watch, 'follow'), tag: release.tag, follow })
+  const { watch: saved } = await mark(quiet, true)
+  assert.deepEqual(saved, { ...quiet, version: saved.version, items: [{ ...first.items[0], follow: true }] })
+  await open()
+  assert.deepEqual(await latest(), saved)
+  const { watch: seen } = await request({ ...act(saved, 'seen'), tag: release.tag })
+  assert.deepEqual(seen.items, [{ ...first.items[0], unread: false, follow: true }])
+  const { watch: restored } = await request({
+    ...act(seen, 'revise'),
+    config: { ...seen.config, quietDesk: false },
+  })
+  assert.deepEqual(restored.items, seen.items)
+  assert.equal((await mark(seen, false)).status, 'changed')
+  const { watch: cleared } = await mark(restored, false)
+  assert.deepEqual(cleared.items, [{ ...first.items[0], unread: false }])
+  assert.equal(cleared.next, first.next)
+  assert.equal(cleared.used, 1)
+  assert.deepEqual(await latest(), cleared)
   assert.deepEqual(reads, [config.source])
 })
 

@@ -44,6 +44,10 @@
   width: 17px;
   height: 17px;
 }
+#resident-desk .rd-quiet small {
+  display: block;
+  margin-top: 2px;
+}
 #resident-desk :is(p, small, dt) {
   color: #4f6558;
 }
@@ -101,6 +105,22 @@
 }
 #resident-desk button {
   padding: 5px 9px;
+}
+#resident-desk .rd-flags {
+  align-items: stretch;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+}
+#resident-desk .rd-flag {
+  background: transparent;
+  color: var(--green);
+  border-radius: 10px;
+  padding: 4px;
+  min-height: 38px;
+  font-size: 13px;
+  text-wrap: balance;
+}
+#resident-desk .rd-flag[aria-disabled='false']:hover {
+  background: var(--white);
 }
 #resident-desk summary {
   color: var(--green);
@@ -163,9 +183,49 @@
   min-height: 38px;
   margin-top: 6px;
 }
+#profile .iris-drafts {
+  display: flex;
+  gap: 6px;
+}
+#profile .iris-drafts button {
+  flex: 1;
+  width: auto;
+  padding: 6px;
+  line-height: 1.25;
+}
+#profile [data-brief-hint],
+#resident-desk [data-resident-hint] {
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+#profile [data-brief-hint] strong,
+#resident-desk [data-resident-hint] strong {
+  display: block;
+  color: var(--green);
+  font-size: inherit;
+  font-weight: 600;
+}
+#profile [data-brief-proposal] {
+  background: var(--tint);
+  color: var(--ink);
+  border-radius: 14px;
+  margin: 12px 0;
+  padding: 12px;
+}
+#profile [data-brief-proposal] p {
+  margin: 8px 0;
+}
+#profile [data-brief-proposal]:focus-visible {
+  outline: 3px solid #6fa885;
+}
 #profile [data-brief-period] {
   display: flex;
   gap: 3px;
+}
+#profile [data-brief-period]:has([data-period='follow']) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 #profile [data-brief-period] button {
   flex: auto;
@@ -208,7 +268,6 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-
 
 @media (max-width: 800px) {
   /* Keep the speaker in view while leaving room for a finding and its actions. */

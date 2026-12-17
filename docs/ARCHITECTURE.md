@@ -39,6 +39,12 @@ flowchart TD
 
 Keep one-way projections small. The desk signal contains activity kind, timing, provider and applicable checkout, model or request category. It omits raw messages, credentials and native approvals. The [turn contract](../public/contracts-turn.js) rejects stale standup links. [Conversation](../public/contracts-conversation.js) and [team](../public/contracts-team.js) rules are shared. Server checks still apply to direct requests.
 
+## From a finding to a draft
+
+The watch owns a bounded history of sightings. The [topic matcher](../public/contracts-finding.js) runs only by request. It reduces public notes to known subjects, each with a question written for the office. This is a heuristic. Verification belongs in a separately approved conversation or assignment.
+
+[Release office](../public/release-office.js) checks that the same finding is still visible after requesting current status. [Draft construction](../public/release-draft.js) matches the watch, version, source, tag and publication time. It builds the source URL from the trusted repository map. The team planner can prefill its existing form without acquiring a budget or starting work. Continuing a saved chat goes through the usual physical folder check, provider preview and confirmation. The watch has no access to message contents, saved thread IDs or tools.
+
 ## Recovery choices
 
 - Provider history stays with the provider. Optional [Recent links](../lib/conversation-history.mjs) contain identifiers and labels for deliberate reopening. Office drafts, staged attachments and active team execution are memory-only. Reloading a browser can reconnect to a live server. A server restart cannot silently renew grants or rerun a team.

@@ -365,7 +365,7 @@ function refreshProfile(panel, input) {
   panel.dataset.session = input.p.id
   const selection = focus?.name === 'line' ? [focus.selectionStart, focus.selectionEnd] : null
   const sample = !local && irisSample && input.p.name === 'Iris'
-  const brief = sample ? { example: true, watch: irisSample } : input.p.resident && iris.brief(input.p.id)
+  const brief = sample ? { example: true, watch: irisSample } : input.p.resident && iris.brief(input.p.id, panel)
   const prior = same && brief && panel.querySelector('[data-brief]')
   panel.innerHTML = profile({ ...input, exampleWatch: !!sample })
   if (brief) {
@@ -552,7 +552,8 @@ const iris = releaseOffice({
     if (playback.current || liveReplay) resume()
     if (selectedId !== id || overview) visitDesk(id)
   },
-  discuss: (text) => chats.discussRelease(text),
+  discuss: (text, topic) => chats.discussRelease(text, topic),
+  plan: (brief) => chats.team.draft(brief),
 })
 const pocket = pocketDesk({
   modal,

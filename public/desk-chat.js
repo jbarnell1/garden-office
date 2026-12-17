@@ -186,7 +186,7 @@ export function deskChat({
   async function send(id, text, attachments = [], turn) {
     await perform({ action: 'send', id, text, attachments, turn })
   }
-  function handoff(source, text) {
+  function handoff(source, text, suggestedTopic) {
     const targets = rows.filter((r) => r.id !== source && ['idle', 'error'].includes(r.state))
     const from = lookup(source)
     if (!from && source !== null) return
@@ -202,7 +202,8 @@ export function deskChat({
       <small>Review for private details. A new conversation opens with an unsent draft.</small>
       <small role="status"></small>
       ${targets.length ? '<button class="primary" data-forward>Send to desk</button>' : ''}
-      <button class="${targets.length ? 'secondary' : 'primary'}" data-new-draft>Draft in new conversation</button></div>`,
+      <button class="${targets.length ? 'secondary' : 'primary'}" data-new-draft>Draft in new conversation</button>
+      ${from ? '' : '<div data-saved-draft hidden></div>'}</div>`,
     )
     const form = modal.querySelector('#chat-forward')
     const line = form.querySelector('textarea'),
@@ -217,7 +218,40 @@ export function deskChat({
       return false
     }
     fresh.onclick = () => {
-      if (valid()) chooser.launch({ draft: line.value })
+      if (valid()) chooser.launch({ draft: line.value, suggestedTopic })
+    }
+    if (!from) {
+      const saved = form.querySelector('[data-saved-draft]')
+      // The watch has no thread of its own. Reuse the provider's saved
+      // conversation only after the regular folder and trust preview.
+      call({ action: 'catalog' })
+        .then(({ recent }) => {
+          if (!form.isConnected || !modal.open || !ctx().available) return
+          const links = recent.filter((r) => !r.open && !r.missing)
+          if (!links.length) return
+          const options = links.map((r, i) => {
+            const parts = [
+              ctx().name(r),
+              r.topic,
+              providerName(r.provider),
+              r.model,
+              ctx().folderLabel(r.tree),
+              new Date(r.at).toLocaleString(),
+            ]
+            return `<option value="${i}">${esc(parts.filter(Boolean).join(' · '))}</option>`
+          })
+          saved.innerHTML = `<details><summary>Continue a recent conversation</summary>
+          <label>Saved thread<select>${options.join('')}</select></label>
+          <button class="secondary" data-resume-draft>Review and resume with draft</button></details>`
+          saved.hidden = false
+          saved.querySelector('button').onclick = () => {
+            const card = links[+saved.querySelector('select').value]
+            if (!line.disabled && card && valid()) chooser.launch({ card, draft: line.value })
+          }
+        })
+        .catch(() => {
+          if (form.isConnected) note.textContent = 'Could not check Recent. Your draft is still here.'
+        })
     }
     if (!button) return
     button.onclick = async () => {
@@ -458,7 +492,7 @@ export function deskChat({
       return rows.filter((r) => r.state !== 'closed').length
     },
     team,
-    discussRelease: (text) => handoff(null, text),
+    discussRelease: (text, topic) => handoff(null, text, topic),
     launch: chooser.launch,
     list: chooser.list,
     merge: (history, trees) => applyPresence(history, rows, trees),

@@ -176,8 +176,8 @@ export function reviewTeam(data, locations, warnings = []) {
     <button class="primary" data-start disabled>Start lead</button></div>`
 }
 
-const briefForm = () => `<form autocomplete="off" class="tp-goal">
-    <div class="tp-heading">${icon('sprout', 21)} <span>Start with a shared goal</span></div>
+const briefForm = (suggested) => `<form autocomplete="off" class="tp-goal">
+    <h2 class="tp-heading" tabindex="-1">${icon('sprout', 21)} <span>${suggested ? 'Review a suggestion from Iris' : 'Start with a shared goal'}</span></h2>
     <label>What should the team accomplish?
       <textarea name="goal" rows="4" maxlength="${teamLimits.brief}" required spellcheck="false" placeholder="Find why bookings overlap, fix the issue and add a regression test."></textarea>
     </label>
@@ -232,9 +232,16 @@ function rosterForm(draft, ctx, catalog) {
   </form>`
 }
 
-function teamDraft({ root, ctx, active, call, catalog, plan, watch }) {
-  root.innerHTML = briefForm()
+function teamDraft({ root, ctx, active, call, catalog, plan, watch }, suggestion) {
+  root.innerHTML = briefForm(!!suggestion)
   const brief = root.querySelector('form')
+  if (suggestion) {
+    // A finding is editable text only. Leave size, roster and trust at their defaults.
+    brief.elements.goal.value = suggestion.goal
+    brief.elements.context.value = suggestion.context
+    brief.querySelector('details').open = !!suggestion.context
+    brief.querySelector('.tp-heading').focus({ preventScroll: true })
+  }
   const change = (section) => {
     for (const page of root.children) page.hidden = page !== section
     root.closest('dialog').scrollTop = 0
@@ -729,27 +736,54 @@ function teamStatus({ root, modal, team, active, call, visit, context }) {
 }
 
 export function teamPlanner({ sheet, modal, context, call, catalog, plan, visit }) {
-  return async function open() {
-    if (!context().available) return
+  async function show(suggestion) {
+    if (!context().available) return false
     sheet(
       'Team planner',
       '<section id="team-planner" class="chat-setup"><small role="status">Checking team status…</small></section>',
     )
     const root = modal.querySelector('#team-planner')
-    const active = () => root.isConnected && modal.open && context().available
-    modal.addEventListener('close', () => root.replaceChildren(), { once: true })
+    let closed = false
+    const active = () => !closed && root.isConnected && modal.open && context().available
+    modal.addEventListener(
+      'close',
+      () => {
+        closed = true
+        root.replaceChildren()
+      },
+      { once: true },
+    )
     const watch = (team) => {
       if (team) teamStatus({ root, modal, team, active, call, visit, context })
       else root.textContent = 'Reopen the team planner to check the current status.'
     }
     try {
       const result = await call({ action: 'status' })
-      if (!active()) return
-      if (result.team) return watch(result.team)
-      teamDraft({ root, ctx: context, active, call, catalog, plan, watch })
+      if (!active()) return false
+      if (result.team) {
+        if (!suggestion) return watch(result.team)
+        root.innerHTML = `<p>This project already has a team. Return to Iris after dismissing the team to draft a new plan.</p>
+          <button type="button" class="secondary" data-current-team>View current team</button>`
+        const current = root.querySelector('[data-current-team]')
+        current.onclick = () => active() && open()
+        current.focus()
+        return false
+      }
+      teamDraft({ root, ctx: context, active, call, catalog, plan, watch }, suggestion)
       modal.scrollTop = 0
+      return true
     } catch (error) {
       if (active()) root.textContent = error.message
+      return false
     }
   }
+  // The regular opener is also a click handler. Only this explicit path
+  // accepts text, and it cannot replace an existing planner or another editor.
+  const open = () => show()
+  open.draft = async (input) => {
+    const { goal, context = '' } = input ?? {}
+    if (briefProblem(goal, context) || (modal.open && !modal.querySelector('#resident-desk'))) return false
+    return show({ goal, context })
+  }
+  return open
 }

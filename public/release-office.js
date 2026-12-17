@@ -1,38 +1,65 @@
 import { residentPresence } from './contracts-presence.js'
 import { request } from './api.js'
 import { residentDesk, releaseStates } from './resident-desk.js'
-import { releaseInfo, releaseSources } from './release-info.js'
+import { releaseDraft } from './release-draft.js'
+import { releaseSources } from './release-info.js'
 
-export function releaseOffice({ available, modal, sheet, refresh, visit, discuss }) {
+export function releaseOffice({
+  available,
+  modal,
+  sheet,
+  refresh,
+  visit,
+  discuss,
+  plan,
+  transport = request,
+}) {
   let watch,
     revision = 0
-  function ask(item) {
-    if (
-      !available() ||
-      !watch ||
-      watch.config.source !== item.source ||
-      !watch.items.some((i) => i.tag === item.tag && i.published === item.published)
-    )
-      return
-    const info = releaseInfo(item.source, item)
-    if (!info) return
-    discuss(
-      `Could ${releaseSources[item.source]} ${info.tag} simplify anything in this project? Please cite the release and distinguish verified changes from suggestions. If you cannot read the release, say so. No edits or posts.\n\n${info.url}`,
-    )
+  async function read(body) {
+    if (!available()) throw Error()
+    const response = await transport('api/resident', {
+      method: 'POST',
+      headers: { 'X-Garden': 'resident', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    if (!response.ok || !available()) throw Error()
+    return response.json()
+  }
+  const announcement = () => (watch?.config.quietDesk ? undefined : watch?.items.find((i) => i.unread))
+  let pending = 0
+  async function prepare(item, proposal, origin) {
+    const job = ++pending
+    const here = () =>
+      pending === job &&
+      available() &&
+      origin?.isConnected &&
+      origin.dataset.finding === item.tag &&
+      (modal.contains(origin) ? modal.open : !modal.open)
+    if (!here()) return
+    let latest
+    try {
+      const result = await read({ action: 'status' })
+      if (result.status === 'ok') latest = result.watch
+    } catch {
+      // An unavailable project cannot vouch for this finding.
+    }
+    if (!here()) return
+    const draft = releaseDraft(watch, item) && releaseDraft(latest, item)
+    if (!draft) {
+      refresh()
+      return sheet(
+        'Release watch',
+        '<p>Could not verify this finding. Visit Iris for the latest release.</p>',
+      )
+    }
+    if (proposal) return plan(draft.proposal)
+    discuss(draft.text, draft.topic)
   }
   const desk = residentDesk({
     modal,
     sheet,
-    async request(body) {
-      if (!available()) throw Error()
-      const response = await request('api/resident', {
-        method: 'POST',
-        headers: { 'X-Garden': 'resident', 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      if (!response.ok || !available()) throw Error()
-      return response.json()
-    },
+    request: read,
     updated(next) {
       if (!available()) return
       ++revision
@@ -42,7 +69,8 @@ export function releaseOffice({ available, modal, sheet, refresh, visit, discuss
     visit() {
       if (watch && available()) visit(watch.id)
     },
-    ask,
+    ask: (item) => prepare(item, false, modal.querySelector('#resident-desk')),
+    plan: (item) => prepare(item, true, modal.querySelector('#resident-desk')),
   })
   return {
     // An activity request started before a local change must not roll back
@@ -57,35 +85,28 @@ export function releaseOffice({ available, modal, sheet, refresh, visit, discuss
     },
     open(row) {
       if (!available()) return
-      if (
-        row?.release &&
-        (row.personId !== watch?.id || row.release !== watch?.items.find((i) => i.unread)?.tag)
-      ) {
+      if (row?.release && (row.personId !== watch?.id || row.release !== announcement()?.tag)) {
         sheet('Release watch', '<p>This update has changed. Visit Iris for the latest release.</p>')
         return
       }
       desk.open(watch)
     },
-    brief(id) {
+    brief(id, panel) {
       if (available() && id === watch?.id) {
         const snapshot = watch
-        return {
-          watch,
-          ask: (item) => {
-            if (snapshot.id !== watch?.id || snapshot.version !== watch.version)
-              return sheet(
-                'Release watch',
-                '<p>The watch changed. Check the latest release before drafting.</p>',
-              )
-            ask(item)
-          },
-        }
+        const handoff = (item, proposal) =>
+          prepare(
+            { ...item, watchId: snapshot.id, watchVersion: snapshot.version },
+            proposal,
+            panel.querySelector('[data-brief]'),
+          )
+        return { watch, ask: (item) => handoff(item, false), plan: (item) => handoff(item, true) }
       }
     },
     person() {
       if (!watch) return
       const source = releaseSources[watch.config.source]
-      const item = watch.items.find((i) => i.unread)
+      const item = announcement()
       const state = releaseStates[watch.state]
       return {
         id: watch.id,
