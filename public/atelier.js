@@ -236,6 +236,17 @@ export function buildAtelier(
     left(ash, i === 1 ? finishSet.trim : stile, u + bayWidth / 2, 0.316, 0.24, bayWidth - 0.045, 0.488, 0.245)
     left(metal, brass, u + 0.325, 0.474, 0.375, 0.151, 0.015, 0.019)
   }
+  const hearth = cedar && !headquarters && !rooftop
+  if (hearth) {
+    left(metal, 0x384442, 1.225, 0.965, 0.374, 1.313, 0.771, 0.074)
+    left(metal, 0x272937, 1.225, 0.981, 0.416, 1.128, 0.58, 0.018)
+    for (let i = 0; i < 17; i++) {
+      const h = 0.057 + 0.185 * (0.5 + 0.5 * Math.sin(i * 7.4))
+      left(paper, i % 2 ? 0xffae57 : 0xf78244, 0.772 + i * 0.056, 0.728 + h / 2, 0.427, 0.052, h, 0.024)
+    }
+    for (const y of [0.723, 0.796]) left(ash, 0x84452e, 1.225, y, 0.452, 0.947, 0.058, 0.065)
+    left(ash, blonde, 1.225, 1.387, 0.29, 1.47, 0.094, 0.438)
+  }
   const shelves = [0.57, 1.04, 1.49, 1.95, 2.43, 2.89]
   for (const h of shelves) {
     left(ash, shelf, 1.225, h, 0.236, 1.997, 0.034, 0.285)
@@ -243,6 +254,7 @@ export function buildAtelier(
   }
   for (let level = 0; level < shelves.length - 1; level++) {
     for (let bay = 0; bay < 3; bay++) {
+      if (hearth && level < 2) continue
       const base = shelves[level] + 0.017
       const u = 0.275 + bay * bayWidth
       const variation = (level * 7 + bay * 3) % 5
@@ -530,7 +542,7 @@ export function buildAtelier(
   }
   for (const [mat, geometries] of batches) {
     const mesh = new THREE.Mesh(mergeGeometries(geometries), mat)
-    if (veranda && mat === clay) {
+    if (mat === clay) {
       const colors = mesh.geometry.attributes.color
       let start = 0
       for (const part of geometries) {
@@ -545,7 +557,11 @@ export function buildAtelier(
     root.add(mesh)
   }
   batches.clear()
+  const amber = new THREE.Color(0xffad72)
   function lighting(t) {
+    const reflection = THREE.MathUtils.smoothstep(t, 0.08, 0.94)
+    glass.color.setHex(finishSet.glass).lerp(amber, 0.68 * reflection)
+    glass.opacity = 0.108 + 0.049 * reflection
     paper.emissiveIntensity = 0.025 + THREE.MathUtils.clamp(t, 0, 1) * 1.85
   }
   lighting(0)

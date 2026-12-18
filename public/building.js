@@ -1,4 +1,5 @@
 import { finish, facadeKit, brackets, arcade } from './architecture.js'
+import { gardenBays } from './garden-bays.js'
 import { roofline } from './roof.js'
 import { windowShelf } from './window-shelf.js'
 import { windowActors, windowDesk } from './window-actors.js'
@@ -282,7 +283,26 @@ export function createBuilding(renderer, dispose) {
       const terrace = floors[row].plan.veranda
       if (terrace) veranda(model, kit, region, w, y, z)
       box(0x7f6a5b, 0, y + 1.7, -0.96, w - 0.16, 3.34, d - 2)
-      for (const side of [-1, 1]) sideWall(side, y, terrace)
+      for (const side of [-1, 1]) {
+        sideWall(side, y, terrace)
+        gardenBays(
+          { region, depth: d, floor: row, snow },
+          (kind, c, u, b, inset, width, height, depth, pitch = 0, turn = 0, roll = 0) =>
+            part(
+              kind,
+              c,
+              side * (x - inset),
+              y + b,
+              u - z,
+              width,
+              height,
+              depth,
+              pitch,
+              turn - (side * Math.PI) / 2,
+              -side * roll,
+            ),
+        )
+      }
     }
     windows = bays.map(({ x: a, y, span, level, index, seat }) => {
       const person = floors[level].people[index]

@@ -12,7 +12,9 @@ import { daylight } from './core.js'
 import { fitLens, aimLens } from './lens.js'
 import { createBuilding } from './building.js'
 import { createCampus } from './campus-scene.js'
-import { createAmbience } from './ambience.js'
+import { deskRhythm, passingGlance } from './desk-rhythm.js'
+import { stationProps, arrangeDesk } from './desk-objects.js'
+import { createAmbience, gust } from './ambience.js'
 import { scatteredLight } from './daylight.js'
 import { cleanDecor } from './decor.js'
 import { decorateRooms, decorSpots, decorView } from './decor-scene.js'
@@ -304,7 +306,7 @@ export function createStudio(canvas) {
   const indices = [0, 1, 2, 3, 4, 5]
   const cast = indices.map(createPerson)
   const finishes = studioFinishes()
-  const workstations = indices.map((i) => stamp(makeDesk(i % 4, finishes)))
+  const workstations = indices.map((i) => stationProps(makeDesk(i % 4, finishes), stamp))
   const photos = portraitStudio(renderer, cast, hemi, fill)
   const { portraits } = photos
   renderer.setClearColor(0x000000, 0)
@@ -536,7 +538,8 @@ export function createStudio(canvas) {
     shade(roomGroup, ...plan.nook, 3.28, 1.73, 0.6)
     nook.shadeWith(shade, catchCloud)
     plan.desks.forEach(([x, z]) => {
-      shade(roomGroup, x, z, 2.65, 1.61, 0.25)
+      shade(roomGroup, x, z, 2.62, 1.59, 0.28)
+      shade(roomGroup, x + 0.51, z + 0.04, 0.62, 0.95, 0.31)
       for (const k of [-1, 1])
         for (const h of [-1, 1]) shade(roomGroup, x + k * 0.75, z + h * 0.306, 0.34, 0.34, 0.46)
     })
@@ -849,6 +852,8 @@ export function createStudio(canvas) {
     ambientTime = now,
     minutes,
     observed,
+    evidence,
+    voice,
     bystanders,
     visitAge,
     guestAge,
@@ -906,6 +911,39 @@ export function createStudio(canvas) {
           : 1
     cab.visible = deploy > 0
     cab.scale.setScalar(deploy)
+    if (!quiet && !trip && !guest && (observed ? live : true)) {
+      deskRhythm(
+        plan,
+        frame.actors,
+        observed ?? bystanders,
+        observed ? ambientTime : t,
+        evidence,
+        occupied,
+        follow,
+        observed ? [] : frame.participants,
+      )
+      passingGlance(frame.actors, occupied)
+    }
+    const listener = voice && frame.actors[voice.seat]
+    if (
+      listener &&
+      !quiet &&
+      !listener.attention &&
+      !listener.walk &&
+      listener.sit === 1 &&
+      !listener.departing
+    ) {
+      const speaking = voice.kind === 'speaking'
+      Object.assign(listener, {
+        talk: speaking ? 0.78 : 0,
+        listen: speaking ? 0 : 0.85,
+        habit: undefined,
+        type: 0,
+        mouse: 0,
+        ponder: 0,
+        stretch: 0,
+      })
+    }
     const progress = destination ? frame.ride : 0
     if (progress) prepareLift(destination)
     const motion = progress ? ridePose(progress, trip, Math.min(level, destination.level)) : null
@@ -917,6 +955,7 @@ export function createStudio(canvas) {
       const pose = frame.actors[i],
         actor = actors[i]
       actor.root.visible = occupied ? !!occupied[i] || !!pose.departing : !observed || !!observed[i]
+      if (desks[i]) arrangeDesk(desks[i], actor.root.visible ? pose : {}, (plan.floor * 2 + i) % 4)
       actor.root.userData.departing = !!pose.departing
       const watching = !observed && !frame.participants.includes(i)
       footShade[i].visible = actor.root.visible
@@ -927,6 +966,7 @@ export function createStudio(canvas) {
         greeting && follow === i ? deskGreeting(pose, visitAge, desiredAz, desiredEl) : undefined
       actor.pose({
         ...pose,
+        draft: quiet ? 0 : gust(ambientTime) * Math.sin(1.38 * ambientTime + i * 0.32),
         visitor,
         still: quiet,
         time: trip || (watching && bystanders) ? ambientTime : now,
@@ -1051,6 +1091,9 @@ export function createStudio(canvas) {
         free: !reader && !trip && !decorFocus && !player?.focused,
         snack: sequenceData.snack,
         reply: reader?.catReply,
+        plan,
+        occupied,
+        flock: !outing && weather && !rain && !air?.snow && dusk < 0.8 && hillside,
       },
     )
     ambience.shafts(sun, air, dusk)
@@ -1062,6 +1105,7 @@ export function createStudio(canvas) {
       rain,
       quiet,
       seasonalPlanter: !decor.planter,
+      snow: air?.snow,
     }
     ambience.update({ ...conditions, actors: frame.actors })
     exterior.update(

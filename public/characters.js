@@ -1,6 +1,7 @@
 // Authored in metres, +Y up. The actor's forward direction is local +Z.
 import * as THREE from './three.js'
 import { outfit, faceOf } from './wardrobe.js'
+import { mugPoint } from './desk-rhythm.js'
 import { footfall } from './blocking.js'
 import { expression, speech } from './expression.js'
 
@@ -799,14 +800,14 @@ function makeBody(parent, p, theo) {
   }
   const inverse = new THREE.Quaternion(),
     point = v()
-  function drape(sit, crouch, walk) {
+  function drape(sit, crouch, walk, draft) {
     inverse.copy(chest.quaternion).invert()
     const lift = 0.105 * sit + 0.045 * crouch
     const step = 0.031 * walk * (1 - sit)
     for (const { i, x, y, z, anchor, rise } of rows) {
       const hem = step + lift * (0.5 + 0.5 * ease((z + 0.06) / 0.105))
       point
-        .set(x, y + hem * rise, z)
+        .set(x + 0.007 * draft * rise, y + hem * rise, z + 0.003 * draft * rise * Math.sin(24 * x))
         .sub(chest.position)
         .applyQuaternion(inverse)
       pos.setXYZ(i, blend(x, point.x, anchor), blend(y, point.y, anchor), blend(z, point.z, anchor))
@@ -1354,6 +1355,14 @@ export function createPerson(look = 0, { miniature = false } = {}) {
     settle = 0,
     pagePause = 0,
     softBlink = 0,
+    habit,
+    reach: reachWeight = 0,
+    handBeat = 0,
+    tilt = 0,
+    station = 0,
+    draft = 0,
+    document: notes = 0,
+    passing = 0,
     opacity = 1,
     attention = 0,
     nod = 0,
@@ -1392,6 +1401,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
     const across = sin(phase - 0.04) * walk,
       swing = cos(phase + 0.07) * walk
     const load = cos(2 * phase - 0.36)
+    look += passing
     const collect = coffee * (1 - (brew?.lift ?? 1))
     const lean = 0.116 * walk + 0.088 * drive + 0.012 * walk * load + 0.125 * collect + 0.052 * glance
     const crouch = 4 * sit * (1 - sit)
@@ -1440,7 +1450,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
         0.014 * sin(1.7 * t) +
         0.063 * rest * sin(t * 1.53),
     )
-    drape(sit, crouch, walk)
+    drape(sit, crouch, walk, draft)
     head.rotation.set(
       (visitor?.pitch ?? 0) +
         (contact?.pitch ?? 0) +
@@ -1609,6 +1619,43 @@ export function createPerson(look = 0, { miniature = false } = {}) {
         wrist.y += 0.047 * sin(Math.PI * cursor)
         wrist.z -= 0.024 * sin(Math.PI * cursor)
       }
+      if (notes) reach(notes, s * 0.136, 0.924, 0.331, -0.37, -0.1 * s, -0.72 * s)
+      if (habit === 'drink' && s < 0) {
+        const point = mugPoint(station, handBeat, tilt)
+        reach(reachWeight, point.x - 0.055, point.y + 0.049, point.z - 0.041, -0.23, -0.06, 1.44)
+      }
+      if (habit === 'water' && s > 0)
+        reach(
+          reachWeight,
+          0.476 - 0.048 * handBeat,
+          1.066 + 0.058 * handBeat,
+          0.411,
+          -0.13,
+          0.21,
+          -1.53 + handBeat * 0.7,
+        )
+      if (habit === 'tidy' && s > 0)
+        reach(reachWeight, 0.193 - 0.125 * handBeat, 0.827, 0.347, 0.19, 0.23, -0.12)
+      if (habit === 'glasses' && s > 0) {
+        const temple = target
+          .set(0.122, 0.005, 0.134)
+          .applyQuaternion(head.quaternion)
+          .add(head.position)
+          .applyQuaternion(chest.quaternion)
+          .add(chest.position)
+          .applyQuaternion(pelvis.quaternion)
+          .add(pelvis.position)
+        reach(
+          reachWeight,
+          temple.x + 0.073,
+          temple.y - 0.114 + 0.016 * tilt,
+          temple.z + 0.035,
+          -1.17,
+          -0.47,
+          -1.55,
+        )
+        wrist.x += 0.15 * sin(Math.PI * reachWeight)
+      }
       const prop = s > 0 ? thinking : 0
       if (prop) {
         // Follow the chin through the lean and breath, bringing the hand
@@ -1675,7 +1722,8 @@ export function createPerson(look = 0, { miniature = false } = {}) {
       wrist.x += s * 0.292 * arc
       wrist.z += 0.09 * arc
       const drink = s > 0 ? coffee : 0
-      hand.morphTargetInfluences[2] = max(drink, prop * 0.9)
+      const holdingHandle = (habit === 'drink' && s < 0) || (habit === 'water' && s > 0)
+      hand.morphTargetInfluences[2] = max(drink, prop * 0.9, holdingHandle ? reachWeight : 0)
       if (s > 0 && cup.visible) {
         const lip = target
           .set(0, -0.094, 0.146)

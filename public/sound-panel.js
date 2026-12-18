@@ -9,6 +9,7 @@ export function soundPanel({ $, label, modal, minutes, sheet, canvas, invalidate
   let air, view
   const active = () => !!(modal.open && view?.root.isConnected)
   const sounds = windowSounds(syncWindowSound)
+  window.addEventListener('garden-voice', ({ detail }) => sounds.duck(!!detail))
   const deck = recordSession(sounds)
   let announcedPlayer = false
   function syncWindowSound() {

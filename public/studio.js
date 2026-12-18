@@ -4,7 +4,7 @@ import { recordLink } from './record-session.js'
 import { soundPanel } from './sound-panel.js'
 import { frameRate, watchCanvas } from './frame-clock.js'
 import { nameTags } from './nametags.js'
-import { observedAction } from './ambient-action.js'
+import { observedAction, observedKind } from './ambient-action.js'
 import { displayControls, syncDisplayControls } from './display-controls.js'
 import { standupDue } from './standup-schedule.js'
 import { displayPrefs, localDay, motionEnabled } from './display.js'
@@ -157,6 +157,11 @@ let engine,
   camera
 // Setup may select a view before the scene and its first frame are ready.
 let invalidate = () => {}
+let voice
+window.addEventListener('garden-voice', ({ detail }) => {
+  voice = detail
+  invalidate()
+})
 let local = false,
   disconnected = false,
   sessions = [],
@@ -1625,9 +1630,17 @@ function draw(dt, dirty, reserve) {
     live: local && options.illustrate && !standup && !liveReplay && !disconnected,
     connections,
     observed: feed ? pair.map(observedType) : null,
+    evidence:
+      local && feed && !standup && !disconnected && options.illustrate && options.motion
+        ? pair.map((p) => p && observedKind(p, chats.activityRow(p.id)))
+        : undefined,
     bystanders: local && !feed ? pair.map(observedType) : null,
     visitAge: selectedId && !detail && ambient ? player.time - visitStarted : undefined,
     speaker: detail ? undefined : standup?.speaker,
+    voice:
+      local && feed && ambient && voice && !standup && !detail && !disconnected
+        ? { kind: voice.kind, seat: pair.findIndex((p) => p?.presence?.visit === voice.id) }
+        : null,
     occupied: pair,
     rain: landscape.air.rain,
     setting: options.setting,

@@ -131,7 +131,13 @@ The [Recent store](../lib/conversation-history.mjs) binds a draft copy to a veri
 
 The [inbox](../lib/project-inbox.mjs) separates the private server’s consent and review operations from an [operator process](../scripts/office-connector.mjs) with provider access. A physical folder stamp, source pairing and versioned local record govern changes. The connector consumes an approval before sending the minimal receipt and records acceptance if confirmed. Check [setup and limitations](PROJECT-MAIL.md).
 
+## Local voice
+
+Only the real desk controller enables voice. `voice-controls.js` owns input gestures, focus, interruption and disposal for the mounted composer. `local-speech.js` owns capability checks, one abortable operation and the original draft comparison. Starting, listening and finishing have separate lifetimes. A change of desk, session, turn, provider, prompt or editable text invalidates the operation. The adapter has no submit callback. The normal composer owns any resulting draft. Voice events contain only a desk ID and state for animation and volume ducking. See the [native contract](ELECTRON-BUILD.md) for the separate desktop trust boundary.
+
 ## Character motion
+
+`desk-rhythm.js` samples the room clock, skipping occupied hands, departures and decisions. `ambient-action.js` filters observed signals once through the same allowlist used for captions. Only activity categories reach the prop animation. A monitor can illustrate running tests without representing a result. `desk-objects.js` and the character rig share mug coordinates. The motion budget allows one incidental gesture per interval. `cat-trip.js` checks shared floor obstacles and chair footprints before adding a reversible detour. `garden-bays.js` emits details outside the walkable shell for both static room batches and instanced exterior geometry.
 
 The choreography samples both participants on one timeline. `shared-glance.js` uses their stage positions, body turns and seated heights to aim the eyes and head. A live receipt can borrow the same calculation for an identified partner on the same floor. A pose never creates a session event. The reader and cat share a timed cue, and the cat’s own outing or a direct pet takes priority. Reduced motion suppresses the new facial and posture beats.
 

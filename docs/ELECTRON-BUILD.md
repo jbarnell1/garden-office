@@ -1,6 +1,6 @@
 # Garden Office · downstream Electron build
 
-**Contract revision 1** · macOS · unsigned source ready · signed distribution and voice pending
+**Contract revision 2** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
 
 Garden Office is a local desktop workspace for conversations with installed coding assistants. The 3D office shows people, projects and requests for attention. Provider tools keep their credentials, permissions and execution. Each person runs an independent app.
 
@@ -20,7 +20,17 @@ Garden Office is a local desktop workspace for conversations with installed codi
 
 ## Next delivery · push-to-talk dictation
 
-**After the artwork update.** The current public app has no recording feature. Keep audio capture disabled in builds without voice. Upstream owns the interaction, cancellation, permission boundaries and provider-independent draft. Downstream owns the approved transcription implementation, signing, privacy strings, feature switch and tests on managed Macs. Agree on the transcription boundary before connecting a service.
+**Private integration required.** Upstream ships the hold gesture, cancellation and editable draft in the [composer](../public/voice-controls.js). The public demo never mounts these controls. The packaged app requires an explicit native adapter for microphone input. It never selects the standalone browser recognizer. Downstream owns the feature switch, approved on-device transcriber, consent, native lifecycle, signing and managed Mac tests.
+
+Expose an optional, frozen `window.gardenDesktop.dictation` via the trusted preload. Omit it when disabled. The [caller](../public/local-speech.js) expects `local: true` and three methods.
+
+| Method | Native responsibility |
+| --- | --- |
+| `start(token) → Promise<boolean>` | Bind one random UUID to the current trusted sender and window. Ask for consent on this action only. Return true once listening locally. Reject simultaneous owners, missing local models and revoked permission. |
+| `finish(token) → Promise<string>` | Stop capture immediately. Resolve once with final plain text, then discard the audio. The UI discards results after eight seconds. |
+| `cancel(token) → void or Promise<void>` | Idempotently stop, discard pending results and invalidate even a start still awaiting consent. A late permission grant cannot restart a cancelled request. |
+
+Validate the sender, main frame and ownership again on every call. A token alone grants no access. End capture on blur, navigation, suspension, close, renderer loss or a 60-second native timeout even if the renderer is unresponsive. Do not expose general IPC or any method that sends a message. Prefer native input so Electron media can stay denied. Run `node scripts/check-voice.mjs` with Playwright for the simulated composer, then repeat on the managed device with the production adapter.
 
 | When enabled | Downstream requirement |
 | --- | --- |

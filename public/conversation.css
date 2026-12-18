@@ -821,3 +821,25 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   overflow-y: auto;
 }
 #conversation .cv-intake button { background: var(--cv-wash); font-size: inherit; padding: 6px; }
+
+#conversation .cv-voice {
+  flex: none;
+  border-radius: 50%;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#conversation .cv-voice[aria-pressed='true'] {
+  color: white;
+  background: var(--green);
+}
+#conversation .cv-voice-note {
+  margin: 5px 0;
+  color: var(--cv-muted);
+  line-height: 1.35;
+}
+#conversation .cv-bar:has(.cv-voice:not([hidden])) {
+  flex-wrap: wrap;
+}
+#conversation .cv-bar:has(.cv-voice:not([hidden])) :is(.cv-help, .cv-usage) {
+  min-width: 48px;
+}

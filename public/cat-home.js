@@ -5,6 +5,7 @@ import { catTree, swingFish } from './cat-tree.js'
 import { walkingCat } from './cat-rig.js'
 import { sofa, perch, dishes } from './cat-sites.js'
 import { catTrip, napStart, napEnd, perchLanding, perchDeparture, tripLength, rugHeight } from './cat-trip.js'
+import { catVisit } from './cat-trip.js'
 import { pulse } from './gesture-beats.js'
 import { officeCat } from './contracts-cat.js'
 
@@ -25,6 +26,7 @@ export function catHome(root, id) {
   let walker,
     stroke = -Infinity,
     depart,
+    detour,
     food = false,
     ready = 75,
     shadow,
@@ -46,6 +48,7 @@ export function catHome(root, id) {
   function invite(time, snack = !food) {
     if (depart !== undefined || !Number.isFinite(time)) return false
     food = snack
+    detour = undefined
     depart = time
     return true
   }
@@ -105,16 +108,24 @@ export function catHome(root, id) {
     glance = 0,
     tail = 0,
     now = time,
-    { clip, free = false, snack = false, reply } = {},
+    { clip, free = false, snack = false, reply, plan, occupied, flock } = {},
   ) {
     if (quiet || clip !== undefined || time < depart) {
       ready = time + 75
       depart = undefined
-    } else if (free && time >= ready) invite(time)
+    } else if (free && time >= ready && invite(time)) {
+      if (plan) detour = catVisit(plan, occupied)
+    }
     // A longer nap on the tree outside the short directed example.
-    let t = clip
+    let t = clip,
+      visit
     if (depart !== undefined) {
-      const age = time - depart
+      let age = time - depart
+      if (detour && age >= 3.5) {
+        const elapsed = age - 3.5
+        if (elapsed < detour.end) visit = detour.sample(elapsed)
+        age -= Math.min(elapsed, detour.end)
+      }
       const pause = food ? 47 : 68
       t = age < napStart ? age : Math.max(napStart, age - pause)
       if (t >= tripLength) {
@@ -126,7 +137,7 @@ export function catHome(root, id) {
     const active = (!quiet || clip !== undefined) && t > 0 && t < tripLength
     const napping = active && t >= napStart && t <= napEnd
     if (quiet) stroke = -Infinity
-    const pose = active && !napping ? catTrip(t, clip === undefined ? food : snack) : null
+    const pose = active && !napping ? (visit ?? catTrip(t, clip === undefined ? food : snack)) : null
     const leaving = t >= perchDeparture
     swingFish(tree, pose ? t - (leaving ? perchDeparture : perchLanding) : 0, leaving ? -0.66 : 1)
     sleeper.root.visible = !pose
@@ -155,6 +166,7 @@ export function catHome(root, id) {
       napping ? 0 : tail,
       now,
       napping ? undefined : reply,
+      flock,
     )
     placeShadow(site)
     bowls.update(0)

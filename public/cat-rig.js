@@ -191,7 +191,7 @@ export function walkingCat(coat) {
     const notice = awake * (1 - rise)
     // Lead the route with the nose. Pause between sips to glance toward the
     // window before the body starts backing away from the bowl.
-    const watch = pulse(t, 12.96, 13.68, 13.93, 14.54)
+    const watch = f.watch ?? pulse(t, 12.96, 13.68, 13.93, 14.54)
     const listen = pulse(t, 12.97, 13.22, 13.49, 13.94)
     const look = 0.058 * sin(t * 2) + 0.025 * sway + 0.47 * f.bend - 0.34 * watch
     chin.set(
@@ -209,7 +209,11 @@ export function walkingCat(coat) {
     const blink = pulse(t, 5.6, 5.71, 5.74, 5.91) + pulse(t, 11.43, 11.55, 11.62, 11.82)
     head.pose({
       yaw: mix(PI / 2 + 0.15, look * (1 - dip), smooth(awake * 0.31 + 0.69 * rise, 0, 1)),
-      pitch: mix(0.05 - 0.2 * notice, 0.062 + 0.22 * f.pitch + 0.82 * dip + 0.065 * lap - 0.21 * watch, rise),
+      pitch: mix(
+        0.05 - 0.2 * notice,
+        0.062 + 0.22 * f.pitch + 0.82 * dip + 0.065 * lap - (f.watch !== undefined ? 0.69 : 0.21) * watch,
+        rise,
+      ),
       roll: -0.075 * (1 - rise) + 0.033 * f.roll + 0.17 * stroke + 0.105 * watch,
       open: awake * (1 - blink) * (1 - 0.56 * dip) * (1 - stroke),
       leftEar: 0.042 * sin(4 * t) * awake + 0.29 * stroke + 0.23 * listen,

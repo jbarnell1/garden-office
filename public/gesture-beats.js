@@ -58,6 +58,7 @@ export function coffeeBreak(actor, plan, t) {
   const [x, z] = plan.cafe
   const lift = pulse(t, 0.41, 0.99, 2.77, 3.4)
   actor.coffee = pulse(t, -0.05, 0.41, 3.4, 3.8)
+  actor.look = -0.46 * pulse(t, 2.22, 2.8, 3.34, 3.85)
   actor.brew = {
     ...localPoint(actor, x + 0.269, z + 0.212),
     yaw: bearing(plan.coffee, plan.cafe) - actor.yaw,

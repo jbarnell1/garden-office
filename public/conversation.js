@@ -1,3 +1,4 @@
+import { voiceControls } from './voice-controls.js'
 import { intakeGuide } from './contracts-intake.js'
 import { modeLabel } from './desk-options.js'
 import { checkpointDraft } from './handover-note.js'
@@ -171,6 +172,7 @@ export function conversationPanel({
   review,
   profile,
   savedDraft,
+  voice = false,
 }) {
   let view
   const current = (record) => view?.record === record
@@ -196,6 +198,7 @@ export function conversationPanel({
   root.setAttribute('aria-label', 'Desk conversation')
 
   function hide() {
+    view?.voice?.dispose()
     view?.checkpoint?.clear()
     view = undefined
     root.hidden = true
@@ -475,6 +478,7 @@ export function conversationPanel({
     }
     action.hidden = !slot
     v.entry.hidden = !!slot
+    v.voice?.update()
     set(v.skip, slot ? 'Skip to request' : 'Skip to message')
     v.end.disabled = !!record.pending
     if (slot) {
@@ -538,6 +542,7 @@ export function conversationPanel({
   }
 
   function mount(session, record) {
+    view?.voice?.dispose()
     const v = { session, record, checkpoint: checkpointDraft() }
     view = v
     root.innerHTML = layout(canAttach, newConversation, switchConversation, profile, configure)
@@ -627,6 +632,7 @@ export function conversationPanel({
       if (canDiscard(v)) confirmAction(v, 'discard')
     }
     v.field.value = record.text
+    if (voice) v.voice = voiceControls(v, messageLimit)
     if (savedDraft) {
       v.shelf = draftShelf(v, button, (action, payload, apply) =>
         run(record, action, async () => {
@@ -644,6 +650,7 @@ export function conversationPanel({
     v.field.onkeydown = onEnter
     v.entry.onsubmit = (event) => {
       event.preventDefault()
+      if (v.voice?.stop()) return
       if (view !== v || v.entry.hidden || v.submit.disabled || !ready(v.session)) return
       const text = record.text
       const turn = v.session.turn
@@ -681,6 +688,7 @@ export function conversationPanel({
   function show(session) {
     if (!session?.id) return hide()
     if (session.state === 'closed') {
+      view?.voice?.dispose()
       if (view?.session.id === session.id && view.closed) return
       clear(session.id)
       view = { session: { id: session.id }, closed: true }
@@ -777,6 +785,7 @@ export function conversationPanel({
     }
     if (event.key === 'Escape') {
       event.preventDefault()
+      if (view?.voice?.stop()) return
       if (view?.confirm) confirmAction(view, null)
       else closePanel(view)
     }

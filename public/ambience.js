@@ -1,3 +1,5 @@
+import { railMartin } from './rail-martin.js'
+import { mugPoint } from './desk-rhythm.js'
 import { windowLight } from './daylight.js'
 import { galleryEdge } from './architecture.js'
 import * as T from './three.js'
@@ -15,9 +17,10 @@ export function createAmbience(room, plan, inside) {
     const id = ((plan.floor || 0) * 2 + i) % 4
     return { x, z, id, task: id === 1 || id === 2 }
   })
-  const cups = desks.map(({ x, z, id }) =>
-    id === 1 ? [x - 0.501, 0.832, z - 0.248, 0.22] : [x - 0.538, 0.832, z - 0.168, 0.22],
-  )
+  const cups = desks.map(({ x, z, id }) => {
+    const p = mugPoint(id, 0, 0)
+    return [x + p.x, p.y + 0.084, z + p.z - 0.7, 0.22]
+  })
   if (plan.cafe) {
     const [x, z] = plan.cafe
     cups.push([x + 0.17, 1.044, z - 0.005, 0.38], [x + 0.135, 1.07, z + 0.352, 0.2])
@@ -27,6 +30,7 @@ export function createAmbience(room, plan, inside) {
   const vapour = steam(group, cups, clock)
   const glow = deskGlow(group, desks)
   const sway = breeze(inside)
+  const visit = plan.veranda ? railMartin(group, plan) : null
   const blooms = inside?.getObjectByName('Planter blooms')
   const seasons = ['Spring', 'Summer', 'Autumn', 'Winter'].map((name) => seasonal(group, plan, name))
   if (desks.length) keepsakes(group, desks)
@@ -36,6 +40,7 @@ export function createAmbience(room, plan, inside) {
     season = 'Spring',
     weather = true,
     rain = false,
+    snow = false,
     quiet = false,
     seasonalPlanter = true,
     actors,
@@ -44,6 +49,18 @@ export function createAmbience(room, plan, inside) {
     beads.value = weather ? clock.value : 0
     drops.visible = !!rain
     vapour.visible = !quiet
+    visit?.(time, weather && !quiet && !snow && !rain && dusk < 0.8)
+    const pos = vapour.geometry.attributes.position
+    for (let i = 0; i < desks.length; i++) {
+      const p = actors?.[i]
+      const lift = p?.habit === 'drink' ? p.handBeat : 0
+      const j = i * 4
+      if (!lift && pos.getY(j) < 0.834) continue
+      const pt = mugPoint(desks[i].id, lift, lift ? p.tilt : 0)
+      for (let k = 0; k < 4; k++)
+        pos.setXYZ(j + k, desks[i].x + pt.x, pt.y + 0.084 + (k >= 2 ? 0.22 : 0), desks[i].z + pt.z - 0.7)
+      pos.needsUpdate = true
+    }
     if (glow) {
       const { strength, glints } = glow.material.uniforms
       let visible = dusk > 0.002
@@ -217,7 +234,7 @@ function rainOnGlass(group, plan, clock) {
     new T.PlaneGeometry(w - end - 0.1, 2.71).translate((w + end - 0.1) / 2, 1.54, -d + 0.054),
     new T.PlaneGeometry(plan.depth - 2.32, 2.71).rotateY(PI / 2).translate(-w + 0.054, 1.54, 1.06),
   ]
-  if (plan.telescope) panes.splice(1,1)
+  if (plan.telescope) panes.splice(1, 1)
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -397,6 +414,9 @@ function deskGlow(group, desks) {
 
 // A leaf's first vertex is its attachment. The two orthogonal morph targets
 // keep that point fixed and use the same movement in the shadow pass.
+export function gust(t) {
+  return 0.6 + 0.22 * sin(t * 0.75) + 0.15 * cos(t * 0.43)
+}
 function breeze(inside) {
   const foliage = []
   inside?.traverse((obj) => {
@@ -431,7 +451,7 @@ function breeze(inside) {
     foliage.push(obj)
   })
   return (t, quiet) => {
-    const scale = quiet ? 0 : 0.6 + 0.22 * sin(t * 0.75) + 0.15 * cos(t * 0.43)
+    const scale = quiet ? 0 : gust(t)
     for (const mesh of foliage) {
       mesh.morphTargetInfluences[0] = scale * sin(1.38 * t)
       mesh.morphTargetInfluences[1] = scale * cos(1.38 * t)

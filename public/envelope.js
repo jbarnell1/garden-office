@@ -1,3 +1,4 @@
+import { gardenBays } from './garden-bays.js'
 import { buildVeranda } from './veranda.js'
 import * as THREE from './three.js'
 import {
@@ -171,7 +172,15 @@ export function buildEnvelope(plan, palette, kit) {
       if (turn) piece.rotateY(turn)
       if (roll) piece.rotateZ(back ? roll : -roll)
       if (!back) piece.rotateY(Math.PI / 2)
-      place(piece, clay, tint, -X + (back ? u : inset), y, -Z + (back ? inset : u))
+      const tone = kind === 'leaf' ? [tint, 0xc17a4c, 0x64847b, 0xdfedf0] : tint
+      place(
+        piece,
+        kind === 'lamp' ? (kit.paper ?? clay) : clay,
+        tone,
+        -X + (back ? u : inset),
+        y,
+        -Z + (back ? inset : u),
+      )
     }
   }
 
@@ -356,5 +365,6 @@ export function buildEnvelope(plan, palette, kit) {
   layFloor()
   if (plan.veranda) buildVeranda(plan, palette, kit)
   potGlazes()
+  gardenBays({ ...plan, region: coastal ? 'atlantic' : patio ? 'socal' : 'cascadia' }, detail(false))
   return { X, Z, galleryEnd, gallery, half, back: facade(true), left: facade(false) }
 }

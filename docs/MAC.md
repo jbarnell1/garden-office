@@ -6,7 +6,7 @@ Build the desktop app from an approved checkout of the 3D studio. The build uses
 
 Use **Node.js 22.12 or newer**, npm and a Mac with WebGL 2 support. On Apple silicon, check that `node -p process.arch` returns `arm64`. Use `x64` on an Intel Mac.
 
-For a managed Mac beta, follow the [versioned Electron build brief](ELECTRON-BUILD.md). It separates public packaging from the private signing, notarization, DMG and future voice work.
+For a managed Mac beta, follow the [versioned Electron build brief](ELECTRON-BUILD.md). It separates public packaging from the private signing, notarization, DMG and native voice adapter work.
 
 ## Build
 

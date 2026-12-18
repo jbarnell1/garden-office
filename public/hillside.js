@@ -46,6 +46,7 @@ const fragmentShader = `
  varying vec3 shade;
  varying float glass;
  uniform float dusk, gold, vapour, coverage;
+ uniform vec2 cloudBand;
  void main(){
    float distanceFog=smoothstep(10.,29.,length(world.xz));
    float low=smoothstep(.65,6.,-world.y);
@@ -54,7 +55,9 @@ const fragmentShader = `
    float range=distance(world,cameraPosition);
    float fog=smoothstep(14.,112.,range);
    float haze=.015+low*(.05+.17*vapour)+distanceFog*.14+fog*(.56+.21*vapour);
-   vec3 surface=shade;
+   float edge=world.x*.009+world.z*.003-cloudBand.x;
+   float cloud=cloudBand.y*(1.-smoothstep(.056,.14,abs(edge)));
+   vec3 surface=shade*(1.-cloud*vec3(.39,.32,.23));
    if(glass>.5){
      vec3 eye=normalize(world-cameraPosition);
      float sweep=fract((world.x+world.z)*.27-world.y*.115+eye.x*.6);
@@ -112,7 +115,7 @@ export function headland(scene, plan, season, region) {
         const hill = ((x - a + 0.37 * sin(z * 1.91)) / rx) ** 2 + ((z - b + 0.29 * cos(x * 1.51)) / rz) ** 2
         if (hill < 3) y = max(y, seaLevel + lift - (lift + 0.17) * hill + ripple * 0.44)
       }
-    return grade(x,z-d,y)
+    return grade(x, z - d, y)
   }
   let seed = 84352
   const rnd = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
@@ -467,6 +470,7 @@ export function headland(scene, plan, season, region) {
     clock: { value: 0 },
     coverage: { value: 1 },
     tide: { value: seaLevel },
+    cloudBand: { value: new T.Vector2() },
     vapour: { value: 0 },
     transmission: { value: 1 },
     dusk: { value: 0 },
@@ -679,6 +683,10 @@ export function headland(scene, plan, season, region) {
   sloop(add, seaLevel)
   const boat = flush('Moored sloop')
   boat.renderOrder = -1
+  const crossing = boat.clone()
+  crossing.name = 'Afternoon crossing'
+  crossing.scale.setScalar(1.19)
+  scene.add(crossing)
   // Stack whole facades below the occupied slab. Project floors share geometry.
   const tiers = []
   if (plan.headquarters) {
@@ -728,8 +736,11 @@ export function headland(scene, plan, season, region) {
     }
   }
   return (enabled, dusk, minutes, level = 0, air, clock = 0, motion) => {
+    uniforms.cloudBand.value.set(air?.offset ?? 0, air?.amount ?? 0)
     uniforms.clock.value = clock
     uniforms.vapour.value = air?.fog ?? 0
+    const leg = (clock + 42) % 174
+    crossing.visible = enabled && leg < 108 && !air?.snow && !air?.rain
     boat.visible = forest.visible = sea.visible = enabled
     mesh.visible = enabled
     const rise = floorRise(level)
@@ -746,6 +757,12 @@ export function headland(scene, plan, season, region) {
     if (!enabled) return
     sea.position.y = forest.position.y = mesh.position.y = -rise
     boat.position.set(-w - 5.5, -rise + 0.024 * sin(clock * 1.38), -1.7 + 0.32 * sin(clock * 0.25))
+    crossing.position.set(
+      -38 + 0.7 * leg,
+      -rise - 0.19 * seaLevel + 0.044 * sin(clock * 1.39),
+      -d - 16 + 1.65 * sin(clock * 0.046),
+    )
+    crossing.rotation.set(0.024 * sin(clock * 1.2), 0.06 * sin(clock * 0.29), 0.036 * cos(clock * 1.12))
     boat.rotation.y = -0.67 + 0.125 * sin(clock * 0.34)
     sunlight(uniforms.lightDir.value, minutes)
     uniforms.gold.value = max(

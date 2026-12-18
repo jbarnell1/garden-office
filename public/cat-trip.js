@@ -1,7 +1,7 @@
 // A small circuit in metres relative to the window seat. The couch and
 // the perch have the same resting orientation, so every joint can settle
 // before the long nap. No part of this clock depends on agent activity.
-import { mix, ramp, smooth, turn } from './blocking.js'
+import { mix, ramp, smooth, turn, clear, dist, bearing } from './blocking.js'
 import { pulse } from './gesture-beats.js'
 import { curledYaw as rest, sofa, perch, dishes } from './cat-sites.js'
 
@@ -225,4 +225,66 @@ export function catTrip(time, food = false) {
   else unfold(frame, sofa, home, (tripLength - t) / (tripLength - 27.15))
   frame.paws ??= limbs.map((limb) => anchor(frame, limb))
   return frame
+}
+
+// Optional detour between the couch landing and breakfast. Use the actual
+// occupied seats. A narrow aisle or a missing neighbour skips the detour.
+export function catVisit(plan, occupied) {
+  const [x, z] = plan.nook
+  const start = [x + rug.x, z + rug.z]
+  const chairs = plan.seats.map(([x, z]) => ({ x, z, w: 0.36, d: 0.35 }))
+  const obstacles = [...plan.blocks, ...chairs]
+  let best
+  for (const [i, seat] of plan.seats.entries()) {
+    if (!occupied?.[i]) continue
+    for (const side of [-1, 1, 0]) {
+      const to = side ? [seat[0] + 0.88 * side, seat[1] - 0.19] : [seat[0], seat[1] - 0.93]
+      const length = dist(start, to)
+      if (
+        to[1] < start[1] - 0.04 ||
+        length < 0.51 ||
+        length > 5 ||
+        length >= (best?.length ?? Infinity) ||
+        !clear(start, to, obstacles, 0.285)
+      )
+        continue
+      const outward = bearing(start, to)
+      const target = site(to[0] - x, rug.y, to[1] - z, bearing(to, seat))
+      const duration = length / 0.69
+      const end = 2 * duration + 6.7
+      const stops = [
+        [0, rug],
+        [0.86, { ...rug, yaw: outward }],
+        [0.86 + duration, { ...target, yaw: outward }],
+        [1.71 + duration, target],
+        [4.31 + duration, target],
+        [5.68 + duration, { ...target, yaw: outward + PI }],
+        [5.68 + 2 * duration, { ...rug, yaw: outward + PI }],
+        [end, rug],
+      ]
+      best = {
+        length,
+        end,
+        index: i,
+        sample(age) {
+          const t = Math.min(end, Math.max(age, 0))
+          const next = stops.findIndex(([at]) => at > t)
+          const n = next < 0 ? stops.length - 1 : next
+          const [a, from] = stops[n - 1],
+            [b, to] = stops[n]
+          const f = catTrip(3.5)
+          f.time = t + 3.5
+          f.watch = pulse(t, 1.5 + duration, 2.18 + duration, 3.86 + duration, 4.44 + duration)
+          f.stretch = pulse(t, 2.32 + duration, 2.85 + duration, 3.07 + duration, 3.59 + duration)
+          f.chest -= 0.054 * f.stretch
+          f.hip += 0.041 * f.stretch
+          footpath(f, t - a, b - a, n === 2 || n === 6 ? length / 0.354 : 1.35, (u) =>
+            between(from, to, smooth(u, 0, 1)),
+          )
+          return f
+        },
+      }
+    }
+  }
+  return best
 }

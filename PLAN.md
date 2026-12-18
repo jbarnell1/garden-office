@@ -339,9 +339,19 @@ Allow a brief, occasional activity caption for meaningful observable work. Use k
 
 **Character and wildlife pass implemented.** Coworkers meet each other’s gaze, pause at the keyboard and share a glance at their notes. The reader and cat exchange a slow blink. The flock crosses the open hillside and whole building view, staying inside the window openings in Studio. [Motion tests](test/shared-glance.test.mjs) check the actual head rigs, quiet mode, scrubbing, the keyboard pause and the flock’s elevation during a lift ride.
 
+**Living office implemented.** Gestures, desk objects, wildlife, soft room sounds and moving landscape shade share the existing scene clocks. Observed activity and requests take priority. See the [living office checks](test/living-office.test.mjs). The 90-second local film *Quiet Company* follows the fictional morning at HQ.
+
 ### 13.2. Voice beta and private Mac delivery
 
-**Next, after the artwork.** Hold to dictate an editable message. Release to review, cancel to discard and explicitly send from the original chat. Require microphone consent and an approved transcription path. Keep the public demo silent by default and free of recording. Follow the [Electron build brief](docs/ELECTRON-BUILD.md) for the private signing, distribution, permission tests and downstream receipt.
+**Upstream beta implemented.** Local browser support depends on on-device recognition and installed voices. Desktop recording still needs downstream integration and managed-device validation. [Simulated speech checks](test/local-speech.test.mjs) and the [browser exercise](scripts/check-voice.mjs) cover the interaction without using a microphone.
+
+Hold to dictate an editable message. Release to review, cancel to discard and explicitly send from the original chat. Require microphone consent and an approved transcription path. Keep the public demo silent by default and free of recording. Follow the [Electron build brief](docs/ELECTRON-BUILD.md) for the private signing, distribution, permission tests and downstream receipt.
+
+Voice playback must be opt-in and local. Stop on interruption, restore music volume and never read a tool result, approval or another conversation automatically. Keep dictation disabled without an explicitly enabled, local transcription adapter and microphone consent.
+
+### 13.3. Regional buildings
+
+**Implemented.** The [window gardens](public/garden-bays.js) use floor depth, floor index and region for timber rain gardens, tiled fountains, reading bays and copper conservatory arches. They preserve the existing desk layout, navigation and HQ lift. The extensions sit outside the walking routes.
 
 ## Pixel Agents coverage
 

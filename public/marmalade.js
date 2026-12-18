@@ -432,7 +432,7 @@ export function sleepingCat(id) {
 
   // Use the scene clock for reversible poses when scrubbing. A nearby reader
   // draws a sleepy turn of the head, with the chin settling back onto the paws.
-  function update(time, reader = 0, quiet = false, glance = 0, tailCurl = 0, now = time, reply) {
+  function update(time, reader = 0, quiet = false, glance = 0, tailCurl = 0, now = time, reply, flock) {
     const t = quiet ? 0 : time
     const notice = quiet ? 0 : glance
     const lift = quiet ? 0 : Math.max(reader, notice)
@@ -455,6 +455,17 @@ export function sleepingCat(id) {
     const freedom = (1 - Math.max(lift, farewell)) * (1 - pulse(age, 0, 0.36, 1.44, settle))
     const awake = knead(t, freedom)
     const watching = listen(t, freedom)
+    if (flock && freedom && !quiet && !watching && !awake) {
+      const pass = t % 62
+      const track = pulse(pass, 1.45, 2.31, 6.12, 7.08) * freedom
+      if (track) {
+        muzzle.position.y += 0.06 * track
+        muzzle.rotation.y += track * (0.93 * smoothstep(pass, 2, 6) - 0.54)
+        muzzle.rotation.x -= 0.48 * track
+        right.rotation.z -= 0.18 * track
+        eyes.morphTargetInfluences[0] = 0.91 * track
+      }
+    }
     body.morphTargetInfluences[1] += 0.35 * lift
     const curl = tail.morphTargetInfluences
     curl[0] = 0.28 * lift + 0.55 * farewell + 0.18 * awake

@@ -1,3 +1,4 @@
+import { roomTone } from './room-tone.js'
 import { records } from './score.js'
 import { fader, recordPlayer } from './turntable.js'
 
@@ -83,6 +84,8 @@ export function windowMix(ctx, air, volume) {
   const shore = layer(filter(filter(noise(ctx, 4.31, false), 'highpass', 75), 'lowpass', 1250), 0.11, 0.76)
   const rain = layer(filter(filter(airNoise, 'highpass', 820), 'lowpass', 4600), 0.051, 0.1)
   const drops = layer(filter(filter(noise(ctx, 5.71, true), 'highpass', 560), 'lowpass', 3700), 0.19, 0.28)
+  const terrace = layer(roomTone(ctx, true), 0.057, 0.18)
+  filter(roomTone(ctx, false), 'lowpass', 1410).connect(master)
   drift(shore.rate, 0.025, 0.024)
   drift(breeze.rate, 0.017, 0.034)
   drift(leaves.frequency, 0.043, 93)
@@ -95,6 +98,7 @@ export function windowMix(ctx, air, volume) {
       [shore.rate, p.swell],
       [rain.gain, p.rain],
       [drops.gain, p.drops],
+      [terrace.gain, air.rain || air.snow ? 0 : 0.74],
     ]) {
       param.setTargetAtTime(value, ctx.currentTime, 0.45)
     }
@@ -126,6 +130,13 @@ export function windowSounds(
     enabled = false,
     volume = 32,
     failed = false
+  let attenuation = 1
+  function duck(on) {
+    attenuation = on ? 0.45 : 1
+    if (!enabled) return
+    output.level(volume * attenuation)
+    if (station !== 'off') music?.level(musicVolume * attenuation)
+  }
   function close() {
     clearTimeout(timer)
     inBackground = false
@@ -159,7 +170,7 @@ export function windowSounds(
         music = player(ctx, ctx.destination)
         if (!isVisible && !inBackground) music.visible(false)
       }
-      music.play(region, musicVolume, reverse)
+      music.play(region, musicVolume * attenuation, reverse)
     } catch {
       music?.stop()
       inBackground = false
@@ -183,10 +194,10 @@ export function windowSounds(
       try {
         if (!ctx) {
           ctx = create()
-          output = mix(ctx, air, volume)
+          output = mix(ctx, air, volume * attenuation)
         } else {
           output.weather(air)
-          output.level(volume)
+          output.level(volume * attenuation)
         }
         enabled = true
         visible(isVisible)
@@ -199,6 +210,7 @@ export function windowSounds(
     changed()
   }
   return {
+    duck,
     toggle,
     visible,
     close,
@@ -242,7 +254,7 @@ export function windowSounds(
     setMusicVolume(value) {
       if (!Number.isFinite(value)) return
       musicVolume = Math.min(100, Math.max(1, value))
-      if (enabled && station !== 'off') music?.level(musicVolume)
+      if (enabled && station !== 'off') music?.level(musicVolume * attenuation)
     },
     weather(air) {
       if (enabled) {
@@ -253,7 +265,7 @@ export function windowSounds(
     setVolume(value) {
       if (!Number.isFinite(value)) return
       volume = Math.min(100, Math.max(0, value))
-      if (enabled) output.level(volume)
+      if (enabled) output.level(volume * attenuation)
     },
   }
 }

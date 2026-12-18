@@ -355,6 +355,7 @@ export function deskChat({
     return opening
   }
   const panel = conversationPanel({
+    voice: true,
     review,
     savedDraft: perform,
     departure: async (id) => (await call({ action: 'departure', id })).review,

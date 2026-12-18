@@ -244,6 +244,10 @@ A furnished postcard adds four digits for the gallery, planter, meeting rug and 
 
 ## How the landscape works
 
+Try the same office in all three regions. Look along the side windows for cedar rain gardens in Cascadia, tiled fountains in SoCal and cushioned library bays in New England. The bays expand with the depth of the floor. At HQ, look for copper arches. On a clear terrace a martin occasionally lands on the rail. **Listen** adds birds, soft wood sounds and coffee drips.
+
+A worker may pause for a sip, straighten papers or water a plant. A cat can stop by an occupied chair on a clear route to breakfast. These small scenes are illustrations. Your chat, activity labels and approval prompts carry the actual status. A test display means the office saw test activity. It says nothing about whether the tests passed.
+
 Hillside uses one perspective camera for the office, garden, inlet, islands and foothills. Drag up to look across the room at eye level or down to see the coastline from above. The distant coast uses [locally bundled artwork](LANDSCAPES.md) that moves with the camera and appears in the water reflections. Studio shows the same coast through the windows.
 
 **Auto** simulates regional weather from the local calendar, season and office clock. Cascadia favors mist and clouds, SoCal gets marine mornings, and New England can turn snowy. No location data or live forecasts are used. Choose a weather override to keep a particular sky. The local viewer saves your choices for this project on this device, even when the next launch uses a different port. Choose **Local time** or **Auto** to return to the clock, season or regional weather.
@@ -263,6 +267,16 @@ For a winter sunset, choose **Cascadia → Partly cloudy → Sunset → Winter**
 The passing cloud, indoor shadows and window light share the same timing. The renderer approximates atmospheric scattering by sampling toward the sun and tracing light through the window openings. The 8 AM to 5 PM clock reaches golden hour around 4:20 PM. Disable ambient motion to freeze the weather.
 
 ## Talk to your agents
+
+### Voice beta
+
+In a local conversation, hold the **microphone** with your pointer or focus it and hold **Space**. Allow microphone access when prompted. Wait for **Listening**, speak, then release. Edit the draft and send it yourself. **Escape** discards a recording. A new approval, typing, moving to another chat or leaving the window also cancels it. A recording stops after one minute. If the permission prompt interrupts your first attempt, hold again.
+
+The microphone appears only with a supported local recognizer. Standalone browsers on localhost need an installed language pack and [on-device recognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/processLocally). If your browser lacks the pack, install it through the browser or keep typing. The stock Electron packages keep capture disabled until a [private build supplies the adapter](ELECTRON-BUILD.md).
+
+When a matching [local voice](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService) is available, use the **speaker** to hear the latest completed reply. Long replies stop at 1,800 characters. Code fences are skipped. Tap again or press Escape to stop. Office audio fades down and returns to your previous levels. The public practice chat has neither voice control.
+
+### Review and reply
 
 In a Git project, select the **branch icon** in a conversation to [review work at the desk](DELIVERY.md). Switch between staged and unstaged changes. Ask for a revision or a test, then inspect the result. Each commit, push or draft PR request needs a separate review.
 

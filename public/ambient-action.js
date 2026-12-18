@@ -23,6 +23,13 @@ const phrases = new Map([
 ])
 
 export function observedAction(person, row, now = Date.now()) {
+  const kind = observedKind(person, row, now)
+  if (!kind) return
+  const [short, full] = phrases.get(kind)
+  return { short, full, at: person.at }
+}
+
+export function observedKind(person, row, now = Date.now()) {
   if (!person || person.resident || person.retired || person.dependency) return
   const signal = currentSignal(person)
   const { type, at, presence } = person
@@ -60,8 +67,7 @@ export function observedAction(person, row, now = Date.now()) {
     kind = signal.request
   if (!kind && ['read', 'write', 'test', 'plan', 'github', 'teams'].includes(type)) kind = type
   if (!kind || (type !== 'waiting' && now - at > 60000)) return
-  const [short, full] = phrases.get(kind)
-  return { short, full, at }
+  return kind
 }
 
 // One short aside, then ample silence. Live evidence gets one appearance
