@@ -3,6 +3,32 @@ import { pulse } from './gesture-beats.js'
 
 const clamp = (x, limit = 1) => Math.max(-limit, Math.min(limit, x))
 
+// The story borrows only the seated poses. Desk transforms and addresses
+// stay fixed. Live work and reduced motion never depend on this clock.
+export function seatTable(plan, actors, visit, age, quiet) {
+  if (!visit || plan.headquarters || visit.indices.some((i) => !actors[i] || actors[i].attention)) return false
+  const paired = visit.indices.length > 1
+  const [a, b] = visit.indices.map((i, side) => {
+    const pose = actors[i]
+    const talking = i === visit.speaker
+    actors[i] = {
+      position: plan.stools[side],
+      yaw: (side ? -1 : 1) * (paired ? Math.PI / 2 : 1.12),
+      chair: pose.chair,
+      swivel: 0,
+      meetingSlide: 0,
+      sit: 1,
+      talk: !quiet && talking ? 0.8 : 0,
+      listen: talking ? 0 : 1,
+      reading: paired ? 0 : 0.64,
+    }
+    return actors[i]
+  })
+  const first = visit.speaker === visit.indices[0]
+  if (b && !quiet) conversation('review', first ? a : b, first ? b : a, age)
+  return true
+}
+
 // The actor faces local +Z. Aim at the other person's eyes, accounting for
 // the chair and the turn already supplied by the path. Keep head turns small
 // when the partner is behind the actor (e.g. two distant desks).

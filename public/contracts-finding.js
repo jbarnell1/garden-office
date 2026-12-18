@@ -37,6 +37,12 @@ const topics = [
     label: 'Tools',
     question: 'Does a native tool cover a step this project currently automates?',
   },
+  {
+    id: 'evaluation',
+    test: /\b(agent evaluations?|agent benchmarks?)\b/i,
+    label: 'Agent evaluation',
+    question: 'Can we reproduce one useful result on an example from this project?',
+  },
 ]
 
 /** @param {unknown} body */

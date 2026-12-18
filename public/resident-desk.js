@@ -11,10 +11,10 @@ export const releaseStates = {
   stale: 'Worker · Status out of date',
   stopped: 'Worker stopped',
   expired: 'Worker expired',
-  checking: 'Checking GitHub',
+  checking: 'Checking the source',
   paused: 'Paused',
   overdue: 'Overdue',
-  offline: 'Couldn’t check GitHub',
+  offline: 'Source unavailable',
   limited: 'Daily limit reached',
 }
 const messages = {
@@ -47,8 +47,8 @@ function markup() {
   return `<section id="resident-desk">
     <div data-resident-note role="status"></div>
     <div data-resident-setup hidden>
-      <p data-resident-intro>While this project is open, Iris can check GitHub for the latest stable release of one tool.</p>
-      <p data-resident-editing hidden>Revise the schedule for this tool. Saving keeps today’s check count and does not run a check.</p>
+      <p data-resident-intro>While this project is open, Iris can watch one tool’s stable releases or look for agent research.</p>
+      <p data-resident-editing hidden>Revise the schedule for this source. Saving keeps today’s check count and does not run a check.</p>
       <form autocomplete="off">
         <label>Watch
           <select name="source">${Object.entries(releaseSources)
@@ -59,14 +59,15 @@ function markup() {
           <select name="interval">${[1, 6, 12, 24].map((n) => `<option value="${n}" ${n === 6 ? 'selected' : ''}>${every(n)}</option>`).join('')}</select>
         </label>
         <label>Checks per day<input name="budget" type="number" min="1" max="12" required value="4"></label>
-        <label>Keep locally<select name="keep"><option value="1">Latest only</option><option value="5" selected>5 releases</option><option value="10">10 releases</option></select></label>
+        <label>Keep locally<select name="keep"><option value="1">Latest only</option><option value="5" selected>5 findings</option><option value="10">10 findings</option></select></label>
         <label class="rd-quiet"><input type="checkbox" name="quiet" checked>Skip automatic checks from 10 PM to 8 AM local time</label>
         <label class="rd-quiet"><input type="checkbox" name="quietDesk">Keep new findings at Iris’s desk and skip standup announcements</label>
         <label class="rd-quiet"><input type="checkbox" name="topics">
-          <span>Suggest topics from future release notes
+          <span>Suggest topics and experiments for new findings
           <small>Iris matches keywords locally. Turn this off to clear saved topics.</small></span>
         </label>
       </form>
+      <small data-resident-research hidden>Iris looks for agent keywords among up to 20 papers from Hugging Face. She keeps the latest match’s arXiv ID and publication time. Enable topic suggestions to compare it with your project.</small>
       <small data-resident-privacy>Each check makes a public GitHub request without an account token or AI model. Settings, check times and release tags stay on this computer. No project files are sent.</small>
       ${button('start', 'Start release watch', 'primary')}
       ${pairControls}
@@ -89,9 +90,9 @@ function markup() {
         <div class="rd-heading">
           <strong data-resident-tag></strong>
           <div class="rd-pager">
-            <button type="button" data-resident-prev aria-label="Newer release">${icon('chevron-left')}</button>
+            <button type="button" data-resident-prev aria-label="Newer finding">${icon('chevron-left')}</button>
             <span data-resident-position></span>
-            <button type="button" data-resident-next aria-label="Older release">${icon('chevron-right')}</button>
+            <button type="button" data-resident-next aria-label="Older finding">${icon('chevron-right')}</button>
           </div>
         </div>
         <small data-resident-published></small>
@@ -105,10 +106,10 @@ function markup() {
           ${button('seen', 'Mark read', 'rd-flag')}
           <button type="button" class="rd-flag" data-resident-follow aria-describedby="rd-retention">Follow up</button>
         </div>
-        <small id="rd-retention" hidden>Follow-ups expire with the saved release.</small>
+        <small id="rd-retention" hidden>Follow-ups expire with the saved finding.</small>
         <details>
-          <summary>GitHub source</summary>
-          <textarea readonly spellcheck="false" rows="3" data-resident-url aria-label="Release URL"></textarea>
+          <summary data-resident-citation>GitHub source</summary>
+          <textarea readonly spellcheck="false" rows="3" data-resident-url aria-label="Source URL"></textarea>
           ${button('copy', icon('copy') + ' Copy source')}
         </details>
       </article>
@@ -134,7 +135,7 @@ function markup() {
           ${button('retire', 'Retire watch')}
         </div>
         <div data-resident-retirement hidden>
-          <p>Stop checking and remove this watch’s saved releases? Today’s check count stays until midnight.</p>
+          <p>Stop checking and remove this watch’s saved findings? Today’s check count stays until midnight.</p>
           <div class="rd-row">${button('cancel', 'Cancel')}${button('confirm', 'Retire watch', 'primary')}</div>
         </div>
       </details>
@@ -172,6 +173,8 @@ function progress(watch, latest) {
     )
   if (state === 'offline' || watch.failed) return budget + ' · Last check failed'
   if (state === 'waiting' && !lastAttempt) return budget + ' · First check pending'
+  if (config.source === 'papers' && lastSuccess && (!latest || latest.at < lastSuccess))
+    return budget + ' · No new matching paper at last check'
   if (state === 'waiting' && lastSuccess && latest?.at < lastSuccess)
     return budget + ' · No new release at last check'
   return budget
@@ -204,7 +207,7 @@ export function residentDesk({
   let refreshView
   const worker = workerLink({ available, request, updated, view: (watch) => refreshView?.(watch) })
   function open(initial) {
-    sheet('Iris · Release watch', markup() + trialMarkup)
+    sheet('Iris · Releases and research', markup() + trialMarkup)
     trialStory(modal, available)
     const root = modal.querySelector('#resident-desk')
     const active = () => modal.open && root.isConnected
@@ -215,6 +218,19 @@ export function residentDesk({
     const note = field('note')
     const renderWorker = worker.bind(root, active, act, (text) => (note.textContent = text))
     const localHelp = field('help').textContent
+    const releasePrivacy = field('privacy').textContent
+    function describeSource() {
+      const papers = form.elements.source.value === 'papers'
+      field('research').hidden = !papers
+      set(
+        field('privacy'),
+        papers
+          ? 'Each check makes one public request to Hugging Face without account tokens, project files or an AI model. Abstracts stay out of the record.'
+          : releasePrivacy,
+      )
+      set(field('start'), papers ? 'Start research watch' : 'Start release watch')
+    }
+    form.elements.source.onchange = describeSource
     const retirePrompt = field('retirement').querySelector('p')
     const localPrompt = retirePrompt.textContent
     const reload = field('reload')
@@ -232,19 +248,24 @@ export function residentDesk({
     function removedCount() {
       return editing ? Math.max(0, watch.items.length - Number(form.elements.keep.value)) : 0
     }
+    function removesMeasurements() {
+      return editing && !form.elements.topics.checked && watch.items.some((item) => item.trial)
+    }
     function updateRemoval() {
       const count = removedCount()
       const hasFollowUp = count && watch.items.slice(-count).some((item) => item.follow === true)
-      removal.hidden = !count
+      removal.hidden = !count && !removesMeasurements()
       truncate.checked = false
       removal.querySelector('p').textContent = count
         ? 'Saving will permanently remove ' +
           count +
           ' older ' +
-          (count === 1 ? 'release' : 'releases') +
+          (count === 1 ? 'finding' : 'findings') +
           ' from Iris’s local history.' +
-          (hasFollowUp ? ' This includes a release marked for follow-up.' : '')
+          (hasFollowUp ? ' This includes a finding marked for follow-up.' : '')
         : ''
+      if (removesMeasurements())
+        removal.querySelector('p').textContent += ' Turning off topics removes your experiment results.'
     }
     function editSchedule(value) {
       editing = value
@@ -300,7 +321,7 @@ export function residentDesk({
         blocked.add(field('edit'))
         blocked.add(field('save'))
       }
-      if (removedCount() && !truncate.checked) blocked.add(field('save'))
+      if ((removedCount() || removesMeasurements()) && !truncate.checked) blocked.add(field('save'))
       if (!entries[index]?.unread) blocked.add(field('seen'))
       if (index === 0) blocked.add(field('prev'))
       if (index + 1 >= entries.length) blocked.add(field('next'))
@@ -331,6 +352,7 @@ export function residentDesk({
       for (const key of ['start', 'privacy', 'intro']) field(key).hidden = editing
       for (const key of ['revision', 'editing']) field(key).hidden = !editing
       form.elements.source.disabled = editing
+      describeSource()
       if (!editing) removal.hidden = true
       renderWorker(watch, editing, when)
       field('run').parentElement.hidden = !!watch?.remote
@@ -350,6 +372,13 @@ export function residentDesk({
       )
       if (watch) {
         const { config, state } = watch
+        const research = config.source === 'papers'
+        set(field('citation'), research ? 'arXiv source' : 'GitHub source')
+        if (research)
+          set(
+            field('help'),
+            'While this project is open, each check samples up to 20 papers and saves the newest agent match. Run now uses one check even during quiet hours.',
+          )
         entries = findings(watch)
         index = Math.max(
           0,
@@ -365,7 +394,10 @@ export function residentDesk({
         set(field('quiet'), config.quiet ? '10 PM – 8 AM' : 'Off')
         set(field('quiet-desk'), config.quietDesk === true ? 'Iris’s desk only' : 'Desk and standup')
         set(field('topics'), config.topics === true ? 'On' : 'Off')
-        set(field('keep'), config.keep === 1 ? 'Latest only' : config.keep + ' releases')
+        set(
+          field('keep'),
+          config.keep === 1 ? 'Latest only' : config.keep + (research ? ' papers' : ' releases'),
+        )
         const paused = state === 'paused'
         toggle.toggleAttribute('data-resident-pause', !paused)
         toggle.toggleAttribute('data-resident-resume', paused)
@@ -411,7 +443,7 @@ export function residentDesk({
         }
         if (action === 'revise') {
           if (!editing || watch.state === 'checking' || !form.reportValidity()) return
-          if (removedCount() && !truncate.checked) return
+          if ((removedCount() || removesMeasurements()) && !truncate.checked) return
           body.config = { ...configFrom(form), source: watch.config.source }
         }
       }
@@ -467,7 +499,7 @@ export function residentDesk({
       }
     }
     form.onsubmit = (event) => event.preventDefault()
-    form.elements.keep.onchange = () => {
+    form.elements.keep.onchange = form.elements.topics.onchange = () => {
       updateRemoval()
       controls()
     }

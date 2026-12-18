@@ -424,6 +424,9 @@ async function exercise(touch) {
         buffer: Buffer.from('new text'),
       })
       await wait('.cv-files button:not([disabled]):has-text("fresh.txt")')
+      await click('.cv-inspect summary')
+      await wait('.cv-inspect pre:has-text("new text")')
+      await click('.cv-inspect summary')
       await send('After reload')
       await wait('.cv-feed:has-text("After reload")')
       assert.match(hosts[1].messages.at(-1), /new text/)

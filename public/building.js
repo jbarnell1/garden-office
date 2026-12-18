@@ -1,4 +1,6 @@
 import { hasArcades, hasSashes } from './climate.js'
+import { circulation } from './wing-plan.js'
+import { galleryFacade } from './gallery-facade.js'
 import { finish, facadeKit, brackets, arcade } from './architecture.js'
 import { gardenBays } from './garden-bays.js'
 import { roofline } from './roof.js'
@@ -79,21 +81,26 @@ function veranda(model, kit, region, width, y, z) {
 export function elevation(floors) {
   const width = Math.max(...floors.map((f) => f.plan.width))
   const depth = Math.max(...floors.map((f) => f.plan.depth))
+  const passage = circulation({ width, depth, form: floors[0].plan.form })
   const bays = floors.flatMap((f, level) =>
     f.people.map((p, index) => {
-      const span = (width - 0.64) / f.people.length
+      const east = (i) => !!passage && f.plan.stations[i][0] > f.plan.width / 2
+      const wing = east(index)
+      const slab = wing ? passage.wing : { width, x: 0 }
+      const row = f.people.map((_, i) => i).filter((i) => east(i) === wing)
+      const span = (slab.width - 0.64) / row.length
       return {
         level,
         index,
         seat: f.base + index + 1,
         span,
-        x: (index + 0.5) * span - (width - 0.64) / 2,
+        x: slab.x + (row.indexOf(index) + 0.5) * span - (slab.width - 0.64) / 2,
         y: level * step,
-        z: depth / 2,
+        z: wing ? slab.front : depth / 2,
       }
     }),
   )
-  return { width, depth, height: step * floors.length, bays }
+  return { width, depth, height: step * floors.length, bays, passage, extension: passage?.extension ?? 0 }
 }
 
 export function createBuilding(renderer, dispose) {
@@ -188,7 +195,7 @@ export function createBuilding(renderer, dispose) {
     const { width: w, depth: d, height: h, bays } = layout
     const z = d / 2,
       x = w / 2
-    const radius = Math.hypot(x + 1, z + 1, h / 2 + 3)
+    const radius = Math.hypot(x + layout.extension + 1, z + 1, h / 2 + 3)
     sun.target.position.set(0, h / 2, 0)
     Object.assign(sun.shadow.camera, {
       left: -radius,
@@ -311,7 +318,8 @@ export function createBuilding(renderer, dispose) {
         )
       }
     }
-    windows = bays.map(({ x: a, y, span, level, index, seat }) => {
+    if (layout.passage) galleryFacade(layout, floors.length, step, kit, facade, snow)
+    windows = bays.map(({ x: a, z, y, span, level, index, seat }) => {
       const person = floors[level].people[index]
       const edge = a - span / 2
       const back = new T.Mesh(plane.clone(), new T.MeshBasicMaterial({ map: bounce }))
@@ -344,7 +352,8 @@ export function createBuilding(renderer, dispose) {
       const rail = (lo, hi) => {
         if (hi > lo) box(iron, (lo + hi) / 2, y + 0.72, z + 0.27, hi - lo, 0.048, 0.055)
       }
-      const end = floors[level].plan.veranda ? Math.min(edge + span, bayCentre(w) - bayRadius) : edge + span
+      const end =
+        a < x && floors[level].plan.veranda ? Math.min(edge + span, bayCentre(w) - bayRadius) : edge + span
       if (level === 0) {
         rail(edge, Math.min(end, gate - 0.74))
         rail(Math.max(edge, gate + 0.74), end)
@@ -423,6 +432,8 @@ export function createBuilding(renderer, dispose) {
       season,
       ...floors.map(({ plan, people }) => [
         plan.width,
+        plan.form,
+        plan.bays,
         plan.depth,
         plan.veranda,
         plan.zones,
@@ -440,13 +451,13 @@ export function createBuilding(renderer, dispose) {
     const { width: w, depth: d, height: h } = layout
     const { clientWidth: W, clientHeight: H } = renderer.domElement
     const aspect = W / H
-    const target = V(offsetX, h * 0.5 + 0.28 + offsetY, 0)
+    const target = V(offsetX + layout.extension / 2, h * 0.5 + 0.28 + offsetY, 0)
     const focus = flight && windows.find((b) => floors[b.level].people[b.index]?.id === flight.id)
     const f = focus ? T.MathUtils.smoothstep(flight.progress, 0, 1) : 0
     const angle = az * (1 - 0.8 * f),
       tilt = el * (1 - 0.77 * f)
     const u = Math.cos(angle)
-    const lens = fitLens(aspect, angle, tilt, w + 1.5, d + 1.5, h + 1.7, h * 0.5 + 1.13)
+    const lens = fitLens(aspect, angle, tilt, w + layout.extension + 1.5, d + 1.5, h + 1.7, h * 0.5 + 1.13)
     const fullHalf = lens.distance * lens.tangent
     halfSpan = T.MathUtils.lerp(fullHalf / zoom, 2.075, f)
     if (focus) target.lerp(focus.hit.position, f)
@@ -514,7 +525,7 @@ export function createBuilding(renderer, dispose) {
       const spacing = ((point.y - probe.project(camera).y) * H) / 2
       return {
         left: ((1 + point.x) * W) / 2,
-        top: ((1 - point.y) * H) / 2 - clamp(14 - spacing * 0.1, 4, 10),
+        top: ((1 - point.y) * H) / 2 - Math.min(spacing * 0.14, clamp(14 - spacing * 0.1, 4, 10)),
         spacing,
         wide:
           tilt > 1.26
@@ -543,7 +554,8 @@ export function createBuilding(renderer, dispose) {
     },
     pan(dx, dy) {
       const scale = (2 * halfSpan) / renderer.domElement.clientHeight
-      offsetX = clamp(offsetX - dx * scale, -layout.width / 2, layout.width / 2)
+      const half = (layout.width + layout.extension) / 2
+      offsetX = clamp(offsetX - dx * scale, -half, half)
       offsetY = clamp(offsetY + dy * scale, -layout.height / 2, layout.height / 2)
     },
     get zoomLevel() {
@@ -557,7 +569,8 @@ export function createBuilding(renderer, dispose) {
         const dx = (((2 * point.x - w) / h) * scale) / Math.max(0.45, Math.cos(az))
         const dy =
           ((1 - (2 * point.y) / h) * scale + dx * Math.sin(az) * Math.sin(el)) / Math.max(0.55, Math.cos(el))
-        offsetX = clamp(offsetX + dx, -layout.width / 2, layout.width / 2)
+        const half = (layout.width + layout.extension) / 2
+        offsetX = clamp(offsetX + dx, -half, half)
         offsetY = clamp(offsetY + dy, -layout.height / 2, layout.height / 2)
         halfSpan *= zoom / next
       }

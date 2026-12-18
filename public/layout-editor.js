@@ -173,6 +173,8 @@ export function openLayout({
       local ? project.id : 'canopy',
       { ...readDraft(), floorNames: [] },
       local ? sessions : null,
+      Date.now(),
+      office.linkedWorkspace,
     )
     const total = draft.floors.length
     $('#estimate').textContent =

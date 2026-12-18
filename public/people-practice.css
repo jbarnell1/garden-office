@@ -142,3 +142,28 @@
 #people-practice details small {
   margin-top: 8px;
 }
+#people-practice .pp-history {
+  max-height: 12rem;
+  overflow: auto;
+}
+#contents #people-practice label[hidden] {
+  display: none;
+}
+#people-practice :is(textarea, [data-reason] select) {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #bccfc3;
+  border-radius: 12px;
+  background: var(--white);
+  color: inherit;
+  padding: 9px;
+  font: inherit;
+}
+#people-practice textarea {
+  min-height: 5rem;
+  margin-block: 10px;
+  resize: vertical;
+}
+#people-practice [data-bring-card] button {
+  margin-top: 12px;
+}

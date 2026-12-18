@@ -76,6 +76,14 @@ export function miniature({ plan, people }, offline = false) {
     sill = '#e5b68c'
   let art = `<g transform="translate(.25 .38)" opacity=".12">${block(0, 0, 2 * w, 2 * d, 0.25, '#725439', '#725439', '#725439', -0.25)}</g>`
   art += block(0, 0, 2 * w, 2 * d, 0.32, p.floor ? '#f7e0ca' : '#faedd7', sill, '#bf8c6d', -0.32)
+  if (p.passage?.wing) {
+    const { wing, bridges, court } = p.passage
+    for (const { x, z, width, depth } of [...bridges, wing])
+      art += block(x, z, width, depth, 0.32, '#f5debb', sill, '#bf8c6d', -0.32)
+    art += block(wing.x, -d, wing.width, 0.12, 2.12, sill, glass)
+    art += block(court.x, court.z, court.w * 2, court.d * 2, 0.16, '#8bc2b0', sill, '#bf8c6d', -0.32)
+    art += plant(court.x, court.z, 0.9)
+  }
   if (p.veranda) {
     const bay = verandaOutline('atlantic').map(([x,z])=>pt(bayCentre(p.width)+x,d+z))
     art += '<g transform="translate(0 .28)">' + face('#976950',...bay) + '</g>' + face('#dbb38d',...bay)
@@ -113,7 +121,7 @@ export function miniature({ plan, people }, offline = false) {
   art += block(...p.table, 1.35, 1.1, 0.82, '#fffcdf')
   art += plant(p.table[0], p.table[1] - 0.2, 0.38, 0.82)
   art += plant(-w + 0.72, d - 0.66) + plant(0.24, d - 0.29, 0.65)
-  return `<svg class="miniature" aria-hidden="true" viewBox="${-W} ${-H - 1} ${2 * W} ${2 * H}">${art}</svg>`
+  return `<svg class="miniature" aria-hidden="true" viewBox="${-W} ${-H - 1} ${2 * W + p.extension} ${2 * H + p.extension * 0.29}">${art}</svg>`
 }
 
 export function floorCards(floors, level, offline) {

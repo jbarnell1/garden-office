@@ -17,7 +17,10 @@ test('each window leads to the correct desk even across differently sized upper 
     for (const [i, b] of occupied.entries()) {
       assert.equal(b.seat, i + 1)
       assert.equal(floors[b.level].people[b.index].id, String(i + 1))
-      assert.ok(Math.abs(b.x) + b.span / 2 <= width / 2)
+      const room = floors[b.level].plan
+      const wing = room.stations[b.index][0] > room.width / 2
+      const slab = wing ? layout.passage.wing : { width, x: 0 }
+      assert.ok(Math.abs(b.x - slab.x) + b.span / 2 <= slab.width / 2)
       assert.ok(b.y >= 0 && b.y < layout.height)
     }
   }
@@ -73,7 +76,8 @@ test('projected labels pick their own 3D windows after orbit, seasonal changes a
   function check() {
     const view = building.render(params)
     for (const [i, { left, top }] of view.labels.entries()) {
-      assert.deepEqual(building.pick(left, top), { level: Math.floor(i / 4), index: i % 4 })
+      const { capacity } = params.office
+      assert.deepEqual(building.pick(left, top), { level: Math.floor(i / capacity), index: i % capacity })
     }
     return view.labels
   }
@@ -111,4 +115,13 @@ test('projected labels pick their own 3D windows after orbit, seasonal changes a
   zones[0] = zones[0] === 'studio' ? 'review' : 'studio'
   assert.deepEqual(check(), winter)
   assert.equal(retired.length, previous + 1, 'a new role updates its window without moving the desk')
+  for (const width of [14, 16.4]) {
+    params.office = buildOffice('fixture', { width, depth: 11, roles: Array(10).fill('studio') })
+    for (const viewport of [390, 1060]) {
+      renderer.domElement.clientWidth = viewport
+      check()
+      building.orbit(22, 10)
+      check()
+    }
+  }
 })

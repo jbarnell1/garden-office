@@ -478,6 +478,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
     ${card ? `<small>Saved thread · ${esc(card.name)}${card.topic ? ' · ' + esc(card.topic) : ''} · ${esc(new Date(card.at).toLocaleString())}</small>` : ''}
     ${card?.previousProvider ? `<small data-resume-origin>${esc(passLabel(card))} · Only the saved ${esc(provider)} thread will open.</small>` : ''}
     ${preview.observed ? '<small>Finish any pending requests and close the original chat first. Only this thread will open. No message will be sent.</small>' : ''}
+    ${preview.imported && data.provider === 'claude' ? '<small>Resume shows recent text from the verified local chat. The office keeps it in memory until you close this desk.</small>' : ''}
     ${card && !preview.imported ? '<small>Close this conversation elsewhere before resuming.</small>' : ''}
     ${card?.savedDraft ? '<small>Saved draft · Restore it after connecting.</small>' : ''}
     ${draft ? '<small>Your draft will open for review. Only Send shares it with the provider.</small>' : ''}

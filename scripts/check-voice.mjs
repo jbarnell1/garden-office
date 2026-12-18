@@ -50,6 +50,7 @@ try {
         localService: name !== 'remote',
       }))
     synth.speak = (u) => {
+      window.utterance = u
       window.reading = u.text
       window.selectedVoice = u.voice.voiceURI
     }
@@ -85,6 +86,12 @@ try {
   await picker.selectOption('alternate')
   await expand.click()
   await field.fill('Draft')
+  await page.evaluate(() => {
+    const room = document.createElement('button')
+    room.textContent = 'Office'
+    document.body.append(room)
+    room.focus()
+  })
   await page.keyboard.down('Control')
   await page.keyboard.down('Shift')
   await page.keyboard.down('KeyM')
@@ -104,6 +111,15 @@ try {
   await read.click()
   assert.equal(await page.evaluate(() => reading), 'Done')
   assert.equal(await page.evaluate(() => selectedVoice), 'alternate')
+  await page.keyboard.down('Control')
+  await page.keyboard.down('Shift')
+  await page.keyboard.down('KeyM')
+  await page.waitForSelector('.cv-voice[aria-pressed=true]')
+  assert.equal(await page.evaluate(() => reading), null)
+  for (const key of ['KeyM', 'Shift', 'Control']) await page.keyboard.up(key)
+  await page.evaluate(() => deliver('Wait'))
+  await page.waitForFunction(() => document.querySelector('.cv-entry textarea').value.endsWith('Wait'))
+  await read.click()
   await page.keyboard.press('Escape')
   assert.equal(await page.evaluate(() => reading), null)
   await mic.hover()
@@ -131,6 +147,27 @@ try {
   assert.equal(await page.evaluate(() => aborted.length), 2)
   assert.equal(await page.evaluate(() => sent), 0)
   await page.evaluate(() => panel.hide())
+  await page.evaluate(async () => {
+    const { morningRounds } = await import('./morning-rounds.js')
+    const story = document.createElement('section')
+    document.body.append(story)
+    const page = (html) => {
+      story.innerHTML = html
+    }
+    const cards = ['First', 'Second', 'Last'].map((title) => ({ title, text: 'Report', action: 'Visit' }))
+    await morningRounds({ story, page, active: () => true, project: 'Office' }, cards, () => {
+      sent++
+    })
+  })
+  await page.getByRole('button', { name: 'Read the round' }).click()
+  assert.equal(await page.evaluate(() => reading), 'First. Report')
+  await page.evaluate(() => utterance.onend())
+  assert.equal(await page.evaluate(() => reading), 'Second. Report')
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => utterance.onend())
+  assert.equal(await page.evaluate(() => reading), null)
+  assert.equal(await page.locator('section h3').textContent(), 'Second')
+  assert.equal(await page.evaluate(() => sent), 0)
   await page.goto(base + '#conversation')
   await page.waitForSelector('#conversation .cv-action')
   assert.equal(await page.locator('.cv-voice').count(), 0)

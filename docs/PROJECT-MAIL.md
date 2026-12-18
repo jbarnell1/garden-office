@@ -4,7 +4,7 @@ Project mail brings selected references to Maya. A separate operator process rea
 
 ## Try an offline morning
 
-Run `node --test test/project-inbox.test.mjs` with Node 22. For the clickable rehearsal with Playwright and Edge installed, run `node scripts/check-inbox.mjs --channel msedge`. It opens temporary projects, pairs a simulated relay and Jira source, combines two references, checks the roster without starting providers, releases a receipt to a mock transport and disconnects. No tenant or VM is needed.
+Run `node --test test/project-inbox.test.mjs` with Node 22. For the clickable rehearsal with Playwright and Edge installed, run `node scripts/check-inbox.mjs --channel msedge`. It opens temporary projects, pairs a simulated relay, Jira, Teams and Slack, combines four references, checks the roster without starting providers, releases a receipt to a mock transport and disconnects. No tenant or VM is needed. [Follow a morning with Maya](MAYA-DAY.md).
 
 ## Pair a source
 
@@ -19,7 +19,7 @@ For example, if the Jira source has been enabled, substitute the local folder an
 node scripts/office-connector.mjs pull --project "/work/calendar" --source jira --pair PAIR_ID --ref INV-4821
 ```
 
-5. Choose **Refresh** and inspect the excerpt. Use **Pair with another reference** to combine two signals such as a failing deployment and a Jira ticket. **Use both references** rechecks the mailbox revision and opens a blank goal with editable context. Remove private details and misleading instructions. Sharing with a provider still requires sending or approving an assignment.
+5. Choose **Refresh** and inspect the excerpt. Use **Add another reference** to combine up to four signals such as a failed test, Jira ticket, release announcement and colleague's observation. **Use selection** rechecks the mailbox revision and opens a blank goal with editable context. Remove private details and misleading instructions. Sharing with a provider still requires sending or approving an assignment.
 6. **Manage reference → Remove** removes an item. **Connections → Disconnect** clears the selected source, its references, duplicate history and pending receipts. An in-flight delivery can still arrive. Revoking a pairing cannot erase a copy already placed in a draft, provider history or external service. Manage those copies separately.
 
 ## Operator settings

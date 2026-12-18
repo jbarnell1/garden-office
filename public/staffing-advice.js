@@ -1,4 +1,13 @@
-import { practiceSignal } from './contracts-practice.js'
+import { practiceReasons, practiceSignal } from './contracts-practice.js'
+
+function recurringReason(history = [], rating) {
+  const counts = Object.entries(practiceReasons[rating]).map(([id, label]) => ({
+    label,
+    count: history.filter((entry) => entry.rating === rating && entry.reason === id).length,
+  }))
+  const [first] = counts.sort((a, b) => b.count - a.count)
+  return first.count > 1 ? ' You noted “' + first.label + '” ' + first.count + ' times.' : ''
+}
 
 // Only explicit private ratings count. Advice never changes a desk, a
 // provider preference or a team size. Avoid interpreting missing evidence.
@@ -15,7 +24,9 @@ export function advice(person) {
         duplicate +
         ' of ' +
         total +
-        ' contributions repeated work. Consider leaving this role off future plans. You can restore it at any time.',
+        ' contributions repeated work.' +
+        recurringReason(person.history, 'duplicate') +
+        ' You can restore this role at any time.',
     }
   if (signal === 'on-call')
     return {
@@ -25,7 +36,9 @@ export function advice(person) {
         duplicate +
         ' of ' +
         total +
-        ' contributions repeated work. Call them in for a separate task when one appears.',
+        ' contributions repeated work.' +
+        recurringReason(person.history, 'duplicate') +
+        ' Call them in for a separate task when one appears.',
     }
   if (signal === 'clarify')
     return {
@@ -35,14 +48,21 @@ export function advice(person) {
         rework +
         ' of ' +
         total +
-        ' contributions needed revision. Agree on a small example and a check before the next handoff.',
+        ' contributions needed revision.' +
+        recurringReason(person.history, 'rework') +
+        ' Agree on a small example and a check before the next handoff.',
     }
   if (signal === 'preferred')
     return {
       action: 'preferred',
       title: 'Invite this specialist again?',
       reason:
-        useful + ' of ' + total + ' contributions helped. Consider this person first when the role matches.',
+        useful +
+        ' of ' +
+        total +
+        ' contributions helped.' +
+        recurringReason(person.history, 'useful') +
+        ' Consider this person first when the role matches.',
     }
 }
 export function staffingMoment(profiles = []) {
@@ -62,7 +82,8 @@ export function residentMoment(person) {
   if (!person?.id || !person.resident?.tag) return
   return {
     kind: 'resident',
-    title: 'Iris has a release to show you',
+    title:
+      person.role === 'Research watcher' ? 'Iris has a paper to show you' : 'Iris has a release to show you',
     text: 'There’s a new item at the Observatory. Review the source before deciding whether it matters here.',
     action: 'Visit Iris',
     personId: person.id,

@@ -182,6 +182,7 @@ export function conversationDrafts({ attach, detach, refresh }) {
     record.error = ''
     const pending = batch.map((file) => {
       const item = { name: file.name, busy: true }
+      Object.defineProperty(item, 'source', { value: file })
       record.files.push(item)
       return upload(record, item, file)
     })

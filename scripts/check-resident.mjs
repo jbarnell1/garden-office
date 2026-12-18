@@ -32,6 +32,8 @@ try {
       async residentRead(source, signal, topics) {
         assert.equal(topics, true)
         reads.push(source)
+        if (source === 'papers')
+          return { tag: '2612.12345', published: Date.UTC(2026, 11, 8), topics: ['evaluation'] }
         if (reads.length > 3) throw Error('Offline')
         const v = reads.length < 3 ? 1 : 2
         return { tag: 'v1.0.' + v, published: Date.UTC(2026, 1, v), topics: ['delegation'] }
@@ -534,11 +536,42 @@ try {
   await click('[data-resident-retire]')
   await click('[data-resident-confirm]')
   await wait('[data-resident-note]:has-text("Disconnected")')
-  await close()
   assert.deepEqual(reads, Array(4).fill('codex'))
+  phase = 'review research and save matched measurements'
+  const before = sends.length
+  await page.selectOption('[name=source]', 'papers')
+  await wait('[data-resident-privacy]:has-text("Hugging Face")')
+  await page.locator('[name=quiet]').uncheck()
+  await page.fill('[name=budget]', '8')
+  await page.check('[name=topics]')
+  assert.equal(reads.length, 4)
+  await click('[data-resident-start]')
+  await wait('[data-resident-tag]:has-text("2612.12345")')
+  await click('[data-resident-fit]')
+  await click('[data-fit-sources] summary')
+  assert.equal(await page.inputValue('[data-fit-sources] textarea'), 'https://arxiv.org/abs/2612.12345')
+  await click('[data-fit-trial] summary')
+  for (const [field, value] of Object.entries({
+    cases: 3,
+    before: 2,
+    after: 3,
+    beforeCalls: 12,
+    afterCalls: 10,
+  })) {
+    await page.fill('[data-fit-trial] input[name=' + field + ']', String(value))
+  }
+  await click('[data-fit-trial] button[type=submit]')
+  await page.locator('#sheet').waitFor({ state: 'hidden' })
+  await click('#more')
+  await click('#sheet [data-act=resident]')
+  await click('[data-resident-fit]')
+  await wait('[data-fit-trial] summary:has-text("2/3 → 3/3")')
+  await close()
+  assert.equal(sends.length, before)
+  assert.deepEqual(reads, [...Array(4).fill('codex'), 'papers'])
   assert.deepEqual(issues, [])
   console.log(
-    'Resident passed. Four checks, standup, proposal, linked chat, catch-up, draft protection, three restarts and retirement.',
+    'Resident passed. Release checks, standup, proposal, linked chat, catch-up, draft protection, three restarts, retirement and research measurements.',
   )
 } catch (error) {
   console.error('Resident check failed during', phase, issues, error.message)

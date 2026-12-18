@@ -1,6 +1,8 @@
+import { patchLines } from './review-lines.js'
+export { patchLines }
 import { isOpaque } from './contracts-identity.js'
 import { icon } from './studio-ui.js'
-import { permissionText } from './conversation.js'
+import { permissionText } from './review-lines.js'
 import { messageLimit, messageOk } from './conversation-drafts.js'
 
 const statuses = {
@@ -15,51 +17,6 @@ const phases = ['staged', 'unstaged']
 const labels = { staged: 'Staged', unstaged: 'Unstaged' }
 const normalize = (text) => permissionText(text.replaceAll('\r\n', '\n'))
 const hashes = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
-
-// File markers and changed lines may both begin with +++ or ---. Only
-// interpret a prefix as an edit inside the range declared by a hunk.
-export function patchLines(patch) {
-  const rows = []
-  let oldLine,
-    newLine,
-    left = 0,
-    right = 0,
-    added = 0,
-    removed = 0
-  const text = normalize(patch)
-  for (const line of text ? text.replace(/\n$/, '').split('\n') : []) {
-    const hunk = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line)
-    const row = { text: line, kind: 'meta' }
-    if (line.startsWith('diff --git ')) {
-      left = right = 0
-      row.kind = 'file'
-    } else if (hunk) {
-      oldLine = Number(hunk[1])
-      newLine = Number(hunk[3])
-      left = Number(hunk[2] ?? 1)
-      right = Number(hunk[4] ?? 1)
-      row.kind = 'hunk'
-    } else if (line.startsWith('+') && right > 0) {
-      row.kind = 'add'
-      row.after = newLine++
-      right--
-      added++
-    } else if (line.startsWith('-') && left > 0) {
-      row.kind = 'remove'
-      row.before = oldLine++
-      left--
-      removed++
-    } else if (line.startsWith(' ') && left > 0 && right > 0) {
-      row.kind = 'context'
-      row.before = oldLine++
-      row.after = newLine++
-      left--
-      right--
-    }
-    rows.push(row)
-  }
-  return { rows, added, removed }
-}
 
 function put(parent, tag, text, cls) {
   const node = document.createElement(tag)

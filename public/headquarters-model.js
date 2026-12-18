@@ -150,10 +150,36 @@ function observatory({ box, part, trough }) {
   }
 }
 
+// On the island, echo the cutaway's glass lift and four brass galleries.
+// Move the two crabapples off the track to keep the vertical route visible.
+function glassLift({ box, lamp, part }) {
+  const x = 7.92, z = 0.41
+  box(night,x,0.18,z,1.49,0.39,1.55)
+  for (const side of [-1,1]) {
+    for (const edge of [-1,1]) box(jade,x+side*.63,5.72,z+edge*.68,.104,11.13,.104)
+    box(gold,x+side*.67,5.72,z+.71,.035,11.13,.052)
+  }
+  for (const [y,start] of [[.33,5.75],[planning,5.82],[library,5.46],[terrace,5.08]]) {
+    const end=x+.69, length=end-start
+    box(cream,start+length/2,y,z,length,.154,1.41)
+    for(const side of [-1,1]) {
+      const v=z+side*.66
+      box(jade,start+length/2,y-.092,v,length,.117,.123)
+      box(gold,start+length/2,y+.86,v,length,.07,.058)
+      for(let j=1;j<5;j++)box(jade,start+(x-.63-start)*j/5,y+.43,v,.05,.86,.045)
+    }
+  }
+  box(aqua,x,terrace+1.05,z,1.18,1.93,1.24)
+  for (const y of [terrace+.2,terrace+1.86,terrace+2.14])box(gold,x,y,z,1.38,.085,1.42)
+  box(jade,x,terrace+2.25,z,1.57,.147,1.61)
+  part('crown',jade,x,terrace+2.33,z,.77,.45,.78)
+  lamp(x,terrace+2.83,z,.14,.19,.14)
+}
+
 function orchard({ box, part, lamp }) {
   // A grove of flowering crabapples. Low plantings leave the entry and pier open.
   const blossom = [fern, sage, sage, rose, rose, 0xffc4ac, 0xffbeab, 0xffdfc7]
-  for (const [x, z, h] of [[-7.2, -2.3, 5.97], [7.36, -1.86, 5.25], [-7.54, 1.63, 3.93], [7.22, 1.84, 3.61]]) {
+  for (const [x, z, h] of [[-7.2, -2.3, 5.97], [6.93, -2.63, 5.25], [-7.54, 1.63, 3.93], [6.94, 2.94, 3.16]]) {
     box(cedar, x, h * 0.32, z, 0.21, 0.64 * h, 0.21)
     for (let i = 0; i < 8; i++) {
       const a = i * 2.4, radius = h * (0.115 + (i % 3) * 0.023)
@@ -220,5 +246,6 @@ export function headquarters(kit) {
   loft(kit)
   readingRoom(kit, arch)
   observatory(kit)
+  glassLift(kit)
   orchard(kit)
 }

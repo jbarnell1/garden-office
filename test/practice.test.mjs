@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { digest } from '../observer/events.mjs'
 import { practice } from '../lib/practice.mjs'
 import { practiceMatch, practiceRole, practiceSuggestion } from '../public/contracts-practice.js'
+import { specialistCard, readSpecialistCard } from '../public/contracts-specialist.js'
 
 const members = [
   { name: 'Alba', provider: 'claude', role: 'Lead · secret topic' },
@@ -178,4 +179,58 @@ test('a full record keeps the oldest ballot replay-proof until the user clears i
   assert.equal((await request(vote(state, team), { team })).status, 'full')
   assert.equal((await request(vote(state, first), { team: first })).status, 'changed')
   assert.equal((await request({ action: 'clear', version: state.version })).profiles.length, 0)
+})
+
+test('a named responsibility can travel on call without exporting local authority or attributed work', async (t) => {
+  const from = await fixture(t)
+  const to = await fixture(t)
+  let local = await from.request(status)
+  for (const [i, reason] of ['defect', 'clear', 'accepted'].entries()) {
+    const team = run(i)
+    const body = vote(local, team)
+    for (const bad of ['unclear', 'relay', null, 'secret', ['defect']])
+      assert.equal((await from.request({ ...body, reason: bad }, { team })).status, 'invalid')
+    local = await from.request({ ...body, reason }, { team })
+  }
+  local = await from.open()(status)
+  const [p] = local.profiles
+  assert.deepEqual(
+    p.history.map((event) => event.reason),
+    ['accepted', 'clear', 'defect'],
+  )
+  assert.equal(local.suggestion.preference, 'preferred')
+  const card = specialistCard(p)
+  assert.equal(card, 'Cleo · Technical writer · codex · 3 useful · 0 rework · 0 repeated')
+  const { version } = await to.request(status)
+  const bring = { action: 'bring', version, card }
+  for (const bad of [
+    null,
+    123,
+    card + ' extra',
+    card.replace('codex', 'unknown'),
+    card.replace('3 useful', '501 useful'),
+  ]) {
+    assert.equal(readSpecialistCard(bad), undefined)
+    assert.equal((await to.request({ ...bring, card: bad })).status, 'invalid')
+  }
+  assert.equal((await to.request({ ...bring, preference: 'preferred' })).status, 'invalid')
+  assert.equal((await to.request(bring)).status, 'ok')
+  assert.equal((await to.request(bring)).status, 'changed')
+  const moved = await to.open()(status)
+  const [q] = moved.profiles
+  assert.equal(q.preference, 'on-call')
+  assert.notEqual(q.id, p.id)
+  assert.equal(q.prior.useful, 3)
+  assert.equal(q.useful, 0)
+  assert.equal(moved.suggestion, undefined)
+  assert.equal(moved.week.useful, 0)
+  assert.deepEqual(q.history, [])
+  assert.equal((await to.request({ ...bring, version: moved.version })).status, 'duplicate')
+  const preferred = await to.request(set(moved, 'preferred'))
+  const team = run(1)
+  const result = await to.request({ ...vote(preferred, team, 1, 'rework'), reason: 'overhead' }, { team })
+  assert.equal(result.profiles.length, 1)
+  assert.equal(result.profiles[0].history[0].reason, 'overhead')
+  assert.match(specialistCard(result.profiles[0]), /0 useful · 1 rework/)
+  assert.doesNotMatch(await readFile(to.file, 'utf8'), /secret|defect|accepted/)
 })

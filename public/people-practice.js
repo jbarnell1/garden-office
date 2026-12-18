@@ -1,6 +1,7 @@
 import { advice } from './staffing-advice.js'
 import { request } from './api.js'
-import { practiceSuggestion } from './contracts-practice.js'
+import { practiceReasons, practiceSuggestion, validPracticeReason } from './contracts-practice.js'
+import { readSpecialistCard, specialistCard } from './contracts-specialist.js'
 import { providerName } from './desk-choice.js'
 import { esc, icon, validPortrait } from './studio-ui.js'
 
@@ -12,6 +13,9 @@ const counts = (row) =>
     .map(([key, label]) => row[key] + ' ' + label.toLowerCase())
     .join(' · ') || 'No ratings yet.'
 const empty = () => ({ useful: 0, rework: 0, duplicate: 0 })
+
+// The sample timeline is fixed for this visit, including when it is reset.
+const exampleEpoch = Date.now()
 
 // The example lives only in this page. No actual worker, plan or message enters it.
 export function practiceExample() {
@@ -31,6 +35,11 @@ export function practiceExample() {
       provider: 'claude',
       preference: 'normal',
       useful: 3,
+      history: ['defect', 'clear', 'accepted'].map((reason, i) => ({
+        rating: 'useful',
+        reason,
+        at: exampleEpoch - (i + 1) * 86400000,
+      })),
     },
     {
       ...empty(),
@@ -55,7 +64,13 @@ export function practiceExample() {
         for (const row of eligible) delete row.rating
       } else if (body.action === 'rate') {
         const row = eligible.find((r) => r.team === body.team && r.member === body.member)
-        if (!row || row.rating || !Object.hasOwn(ratings, body.rating)) return { status: 'invalid' }
+        if (
+          !row ||
+          row.rating ||
+          !Object.hasOwn(ratings, body.rating) ||
+          !validPracticeReason(body.rating, body.reason)
+        )
+          return { status: 'invalid' }
         const { id, name, provider, role } = row
         let profile = profiles.find((p) => p.id === id)
         if (!profile) {
@@ -66,6 +81,12 @@ export function practiceExample() {
         row.rating = body.rating
         week[row.rating]++
         profile[row.rating]++
+        ;(profile.history ??= []).unshift({ at: Date.now(), rating: row.rating, reason: body.reason })
+      } else if (body.action === 'bring') {
+        const card = readSpecialistCard(body.card)
+        if (!card) return { status: 'invalid' }
+        if (profiles.some((p) => samePerson(p, card))) return { status: 'duplicate' }
+        profiles.push({ ...empty(), ...card, id: 'demo-' + version, preference: 'on-call' })
       } else if (body.action === 'set') {
         const profile = profiles.find((p) => p.id === body.id)
         if (!profile?.name || !Object.hasOwn(preferences, body.preference)) return { status: 'invalid' }
@@ -157,9 +178,10 @@ function list(data, tab, portraits) {
             .join('')}</div>`
         : `<p>${work ? 'No team members have returned work yet.' : 'Rate a contribution to see its history here.'}</p>`
     }
+    ${work ? '' : '<button class="secondary" data-bring-specialist>Bring a specialist from another project</button>'}
     ${person ? `<button class="secondary" data-practice-week>${icon('notebook-pen')} Week in review</button>` : ''}
     <details><summary>Privacy and history</summary>
-      <small>Feedback stays in this project on this computer. It includes ratings, times, roles, providers and fingerprints for matching people and briefs. Saving a desk name is optional. Messages stay out of this record.</small>
+      <small>This project keeps ratings, reasons, times, roles, providers and fingerprints for matching people and briefs locally. Saving names and transferring a card with a summary are optional. Messages stay out of this record.</small>
       ${data.profiles.length ? '<button data-practice-clear>Clear practice history…</button>' : ''}
     </details>`
 }
@@ -177,6 +199,9 @@ function feedback(row, known, portraits) {
          )
          .join('')}
        </fieldset>
+       <label hidden data-reason>What stood out?
+         <select name="reason" aria-label="What stood out?"></select>
+       </label>
        ${row.member === 0 ? '<small>This lead rating can count toward a comparison of solo and team results.</small>' : ''}
        ${known ? '' : '<label><input type="checkbox" name="rememberName">Remember this name for suggestions</label>'}
        <small>One rating per contribution. Saved locally with the time and matching identifiers. Clear all feedback in Privacy and history.</small>
@@ -184,11 +209,42 @@ function feedback(row, known, portraits) {
     }`
 }
 
+function samePerson(a, b) {
+  return a.name?.toLowerCase() === b.name.toLowerCase() && a.role === b.role && a.provider === b.provider
+}
+
+function bringCard(example) {
+  return `<b>Keep someone on call</b>
+    <small>Open a named specialist in another project and copy their card. Previous ratings stay separate from local advice. No conversation or access moves with them.</small>
+    <form data-bring-card>
+      <textarea required maxlength="200" aria-label="Specialist card" placeholder="Paste a specialist card" ${example ? 'readonly' : ''}>${example ? 'Ren · Architect · claude · 3 useful · 1 rework · 0 repeated' : ''}</textarea>
+      <div data-preview aria-live="polite"></div>
+      <button disabled class="primary" type="submit">Keep on call</button>
+    </form>`
+}
+
+function history(person) {
+  const rows = person.history ?? []
+  if (!rows.length) return ''
+  const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  return `<details><summary>Review evidence · ${rows.length} local ratings</summary>
+    <div class="pp-history">${rows
+      .map(
+        ({ at, rating, reason }) =>
+          `<small>${esc(date.format(at))} · ${esc(ratings[rating])}${reason ? ' · ' + esc(practiceReasons[rating][reason]) : ''}</small>`,
+      )
+      .join('')}</div>
+    <small>These are your assessments of returned work. The original messages remain with the provider.</small>
+    </details>`
+}
+
 function specialist(person, portraits) {
   const insight = advice(person)
   return `<div class="pp-card">${badge(person, portraits)}</div>
     ${insight ? '<b>' + esc(insight.title) + '</b><small>' + esc(insight.reason) + '</small>' : ''}
-    <b>Your feedback · All time</b><small>${esc(counts(person))}</small>
+    <b>Your feedback · This project</b><small>${esc(counts(person))}</small>
+    ${history(person)}
+    ${person.prior ? `<small>From your card · ${esc(counts(person.prior))} · Excluded from local advice</small>` : ''}
     ${
       person.name
         ? `<b>For future suggestions</b>
@@ -198,7 +254,11 @@ function specialist(person, portraits) {
           ([key, label]) =>
             `<button data-preference="${key}" aria-pressed="${person.preference === key}">${key === 'normal' && person.preference !== key ? 'Restore' : label}</button>`,
         )
-        .join('')}</div>`
+        .join('')}</div>
+        <details><summary>Take a card to another project</summary>
+        <small>Only the name, responsibility, provider and this project’s rating totals travel. In the other office, open Specialists and choose Bring a specialist.</small>
+        <textarea readonly aria-label="Specialist card">${esc(specialistCard(person))}</textarea>
+        <button class="secondary" data-copy-card>Copy card</button></details>`
         : '<small>No name saved. These ratings stay out of staffing suggestions.</small>'
     }`
 }
@@ -261,6 +321,7 @@ export function peoplePractice({ sheet, back, example, portraits, profile }) {
       return render('<button data-practice-refresh class="secondary">Refresh</button>')
     }
     data = result
+    note.textContent = ''
     if (profile) {
       person = data.profiles.find((p) => p.id === profile)
       profile = undefined
@@ -272,8 +333,14 @@ export function peoplePractice({ sheet, back, example, portraits, profile }) {
   }
   body.onsubmit = (event) => {
     event.preventDefault()
+    if (event.target.matches('[data-bring-card]') && active()) {
+      const card = event.target.querySelector('textarea').value
+      if (readSpecialistCard(card))
+        run({ action: 'bring', card, version: data.version }, 'Specialist kept on call.')
+      return
+    }
     if (!member || !active()) return
-    const { rating, rememberName } = event.target.elements
+    const { rating, rememberName, reason } = event.target.elements
     run(
       {
         action: 'rate',
@@ -281,17 +348,64 @@ export function peoplePractice({ sheet, back, example, portraits, profile }) {
         team: member.team,
         member: member.member,
         rating: rating.value,
+        ...(reason.value && { reason: reason.value }),
         rememberName: !!rememberName?.checked,
       },
       'Feedback saved.',
     )
   }
+  body.onchange = ({ target }) => {
+    if (target.name !== 'rating') return
+    const group = body.querySelector('[data-reason]')
+    group.hidden = false
+    group
+      .querySelector('select')
+      .replaceChildren(
+        new Option('Optional', ''),
+        ...Object.entries(practiceReasons[target.value]).map(([key, label]) => new Option(label, key)),
+      )
+  }
+  function previewCard() {
+    const form = body.querySelector('[data-bring-card]')
+    if (!form) return
+    const value = form.querySelector('textarea').value
+    const card = readSpecialistCard(value)
+    const duplicate = card && data.profiles.some((p) => samePerson(p, card))
+    form.querySelector('button').disabled = !card || duplicate
+    form.querySelector('[data-preview]').innerHTML = !value
+      ? ''
+      : !card
+        ? '<small>Check the complete card and try again.</small>'
+        : duplicate
+          ? '<small>This specialist is already here.</small>'
+          : `<div class="pp-card">${badge(card)}</div><small>From this card · ${esc(counts(card.prior))}</small>`
+  }
+  body.oninput = previewCard
   body.onclick = (event) => {
     const button = event.target.closest('button')
     if (!button || !active() || body.inert) return
     const key = button.dataset
     note.textContent = ''
     if ('practiceRefresh' in key) return run({ action: 'status' })
+    if ('bringSpecialist' in key) {
+      render(bringCard(example), true, 'textarea')
+      return previewCard()
+    }
+    if ('copyCard' in key && person) {
+      const field = body.querySelector('textarea')
+      field.select()
+      Promise.resolve()
+        .then(() => navigator.clipboard.writeText(field.value))
+        .then(
+          () => {
+            if (field.isConnected) note.textContent = 'Specialist card copied.'
+          },
+          () => {
+            if (field.isConnected) note.textContent = 'Use Copy on the selected card.'
+          },
+        )
+      return
+    }
     if (key.practiceTab) {
       tab = key.practiceTab
       return home(`[data-practice-tab="${tab}"]`)

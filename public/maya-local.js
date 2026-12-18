@@ -3,7 +3,8 @@ import { briefVoice } from './brief-voice.js'
 import { intakeRequest } from './intake-prompt.js'
 import { esc } from './studio-ui.js'
 import { decisionLabel } from './contracts-turn.js'
-import { briefProblem, dependencyLabel, teamLimits } from './contracts-team.js'
+import { conversationLimits } from './contracts-conversation.js'
+import { dependencyLabel, teamLimits, validTeamText } from './contracts-team.js'
 import { morningRounds } from './morning-rounds.js'
 import { receptionMail } from './reception-mail.js'
 import { projectDutyDesk } from './project-duty.js'
@@ -75,8 +76,10 @@ export async function localIntake(ctx, resume) {
   function plan() {
     page(
       `<h3>What’s on your mind?</h3><label>Ticket, question or goal<textarea maxlength="${teamLimits.brief}" placeholder="Look into INV-4821 and compare the latest nightly run."></textarea></label>
-   ${reference ? '<label>Shared context<textarea data-reference maxlength="' + teamLimits.brief + '"></textarea></label>' : ''}
-   <small>Only include details you can share with the selected provider. Add a reference through Project mail or describe the task here.</small>
+   <details ${reference ? 'open' : ''}><summary>${reference ? 'Shared context' : 'Add a reference'}</summary>
+     <label>Source, date and excerpt<textarea data-reference placeholder="Include ticket IDs, failed checks or a note you have permission to share."></textarea></label>
+     <small>Check the sources and remove private details. Only share what the selected provider may see.</small>
+   </details>
    <button class="primary" data-discuss>Discuss with Maya</button>
    <button class="secondary" data-brief>Review a team plan</button>
    <small role="status"></small>`,
@@ -84,32 +87,42 @@ export async function localIntake(ctx, resume) {
     )
     const input = story.querySelector('textarea')
     const notes = story.querySelector('[data-reference]')
-    if (notes) notes.value = reference
+    notes.value = reference
+    const status = story.querySelector('[role=status]')
+    input.oninput = notes.oninput = () => {
+      status.textContent = ''
+    }
     input.value = entry
     input.focus({ preventScroll: true })
     function review(team) {
       entry = input.value
-      reference = notes?.value ?? ''
+      reference = notes.value
       const goal = entry.trim()
       const context = reference.trim()
-      if (briefProblem(goal, context)) {
-        story.querySelector('[role=status]').textContent = goal
+      const draft = intakeRequest(goal, context)
+      const over = team ? context.length - teamLimits.brief : draft.length - conversationLimits.message
+      if (over > 0) {
+        notes.closest('details').open = true
+        status.textContent =
+          'Shorten the references by ' +
+          over +
+          ' characters for ' +
+          (team ? 'a direct team plan.' : 'this message.')
+        notes.focus()
+        return
+      }
+      if (!validTeamText(goal) || (context && !validTeamText(context))) {
+        status.textContent = goal
           ? 'Remove hidden control characters before continuing.'
           : 'Enter a goal to get started.'
         input.focus()
         return
       }
       if (team) return chats.team.atReception(ctx.panel, { goal, context }, resumePlan)
-      discuss()
+      discuss(draft)
     }
   }
-  function discuss() {
-    const draft = intakeRequest(entry, reference)
-    if (draft.length > 3000) {
-      story.querySelector('[role=status]').textContent =
-        'Shorten your goal or context by ' + (draft.length - 3000) + ' characters to fit the message.'
-      return
-    }
+  function discuss(draft) {
     const field = story.querySelector('textarea')
     chats.askMaya({
       draft,

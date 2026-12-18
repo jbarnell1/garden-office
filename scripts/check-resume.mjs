@@ -19,6 +19,7 @@ async function check(phone) {
   await mkdir(sibling)
   const hostId = randomUUID()
   const launches = []
+  const queries = []
   const lookups = []
   const app = await startServer({
     projectPath,
@@ -31,7 +32,11 @@ async function check(phone) {
           ? []
           : [{ hostId, title: 'Willow', at: Date.now(), stamp: 'stable', readOnly: false }]
       },
-      async open(provider, { cwd, resumeId, emit, model, mode }) {
+      async open(provider, { cwd, resumeId, emit, model, mode, listOnly }) {
+        if (listOnly) {
+          queries.push({provider,cwd})
+          return [{cwd,id:hostId,ephemeral:false,source:'cli',updatedAt:Math.floor(Date.now()/1000),status:{type:'notLoaded'},name:'Rowan'}]
+        }
         const visit = { provider, cwd, resumeId, model, mode }
         launches.push(visit)
         emit({ type: 'ready', hostId: resumeId, model })
@@ -92,6 +97,13 @@ async function check(phone) {
     await wait('button.chat-card:has-text("Willow")')
     assert.deepEqual(lookups, [sibling])
     await click('[data-provider=codex]')
+    await click('[data-browse]')
+    await wait('[data-history-review]')
+    assert.equal(queries.length,0)
+    await click('[data-browse]')
+    await wait('button.chat-card:has-text("Rowan")')
+    assert.deepEqual(queries,[{provider:'codex',cwd:sibling}])
+    assert.equal(launches.length,0)
     assert.equal(await page.isVisible('[data-background]'), false)
     assert.equal(await page.isVisible('button.chat-card:has-text("Willow")'), false)
     await click('[data-provider=claude]')

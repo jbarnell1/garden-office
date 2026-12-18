@@ -1,3 +1,4 @@
+import { circulation, liftAxis } from './wing-plan.js'
 import { bayCentre } from './veranda-plan.js'
 import { dishes, perch } from './cat-sites.js'
 
@@ -6,7 +7,7 @@ import { dishes, perch } from './cat-sites.js'
 export const lobbyBoard = { x: -1.96, y: 1.795, w: 1.18, h: 0.84 }
 
 // All dimensions in metres, positions in floor (x,z) coordinates. +Z is forward.
-export const liftDock = (halfWidth) => [halfWidth + 0.68, 0.41]
+export const liftDock = (halfWidth) => [halfWidth + 0.68, liftAxis]
 export const mix = (a, b, t) => a + (b - a) * t
 export const ramp = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)))
 export const ease = (t) => t * t * (3 - 2 * t)
@@ -17,6 +18,7 @@ export const bearing = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1])
 export const turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t
 
 export function floorPlan({
+  form,
   headquarters = false,
   veranda = false,
   bed = [0, 0.79],
@@ -57,7 +59,9 @@ export function floorPlan({
     [0.02, -d + 1.27],
   ]
   const study = { x: w - 4.08, z: -d + 3.37 }
-  const blocks = []
+  const passage = circulation({ width, depth, form, headquarters })
+  const extension = passage?.extension ?? 0
+  const blocks = [...(passage?.voids ?? [])]
   function box(name, x, z, W, D) {
     blocks.push({ name, x, z, w: W / 2, d: D / 2 })
   }
@@ -83,6 +87,9 @@ export function floorPlan({
   box('back palm', w - 0.6, -d + 0.63, 0.6, 0.6)
   box('low garden', 0.24, d - 0.29, 1.92, 0.56)
   return {
+    form,
+    passage,
+    extension,
     width,
     veranda,
     headquarters,
@@ -93,7 +100,7 @@ export function floorPlan({
     guest,
     castStart,
     looks: seats.map((_, i) => looks?.[i] ?? (castStart + i) % 6),
-    lift: liftDock(w),
+    lift: liftDock(w + extension),
     floor,
     nook,
     board,
@@ -150,7 +157,8 @@ export function route(plan, from, to, obstacles = []) {
       for (const j of [-1, 1]) {
         const corner = [x + i * (w + 0.33), z + j * (d + 0.33)]
         if (
-          Math.abs(corner[0]) < plan.width / 2 - 0.27 &&
+          corner[0] > -plan.width / 2 + 0.27 &&
+          corner[0] < plan.width / 2 + (plan.extension ?? 0) - 0.27 &&
           Math.abs(corner[1]) < plan.depth / 2 - 0.27 &&
           clear(corner, corner, boxes)
         )
@@ -403,6 +411,38 @@ export function passage(plan, index, entering, full = false, from) {
         else pose.chair[1] += 0.68 * smooth(time, 1.94, 2.98)
       }
       return pose
+    },
+  }
+}
+
+// A visiting worker comes from the glass lift, never from an invented desk.
+// Reuse the normal planted feet and meeting-chair transfer on the way in.
+export function tableArrival(plan) {
+  const [a, b] = plan.stools[1]
+  const path = route(plan, plan.lift, plan.stools[1], [
+    ...plan.seats.map(seatBlock),
+    seatBlock(plan.stools[0], -1),
+    seatBlock([a + 0.62, b], -2),
+  ])
+  const speed = 1.31
+  const r = { ...path, speed, duration: path.length / speed + 0.36 }
+  return {
+    duration: r.duration + 1.62,
+    sample(seconds) {
+      const elapsed = Math.max(0, Math.min(seconds, r.duration))
+      const s = distanceAlong(r, elapsed)
+      const [x, z] = r.at(s)
+      const heading = bearing(r.at(s - 0.34), r.at(s + 0.34))
+      const yaw = turn(heading, -1.09, smooth(seconds, r.duration - 0.11, r.duration + 0.42))
+      const transfer = chairTransfer(1 - ramp(seconds - r.duration, 0.42, 1.62), 0.26)
+      return {
+        position: [x + transfer.setback, z],
+        yaw,
+        transfer,
+        sit: transfer.sit,
+        ...walking(r, false, elapsed, s, x, z, yaw),
+        meetingSlide: transfer.slide,
+      }
     },
   }
 }

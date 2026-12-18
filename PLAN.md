@@ -359,9 +359,13 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 
 **Evidence.** Exercise two projects with questions, recovery, a worktree conflict, handoffs and a restart. Record simulated and live coverage separately. A real full workday and private device validation require the corresponding environment.
 
-**Implemented with simulated acceptance checks.** A shared provider writer guard, external-session recheck, expandable conversations, selectable answers and question progress, direct Maya shortcut, staffing proposal review, individual local reading voices and spoken rounds are in place. The reception, resume, conversations, teams, voice and morning walkthroughs cover separate parts of a day. A continuous live shift and private Mac speech validation remain field tests.
+**Upstream implementation delivered December 18. Field validation remains open.** [Working-day evidence](docs/WORKDAY.md) updates the [original audit](docs/MILESTONE-AUDIT.md).
 
-**Scope correction.** The paragraph above describes the shipped subset. Track the original 14.1–14.5 proposals, evidence and remaining work in [the milestone audit](docs/MILESTONE-AUDIT.md). The two-project working-day gate is still open.
+- **14.1** A reviewed folder picker covers all three provider clients. Local services guard against competing writers. Claude Code and Codex passed live interruption and restart trials. Copilot policy prevented a successful live turn. A six-desk, two-project rehearsal uses simulated providers.
+- **14.2** Long replies, bounded syntax cues, exact copy, unified patch review, file previews and offline diagrams share the desk reader. Unsupported diagrams retain source.
+- **14.3** [Maya](docs/MAYA-DAY.md) can combine four reviewed references and revise the plan conversationally before launch. Real workplace sources still need authorized field validation.
+- **14.4** A guest at reception, a paired review and a result at the planning table reflect current requests and attributed reports. Acknowledgments survive restart.
+- **14.5** A visible desk accepts hold-to-dictate from the room. Saved threads retain local voice choices. Morning rounds support continuous optional playback. The managed Mac microphone and a real full shift remain unverified.
 
 ### 15. A living company
 
@@ -369,13 +373,13 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 
 **Evidence.** A useful contribution, a repeated correction and an unknown outcome should lead to different advice. No automatic reassignment, model launch, deletion or source access follows a suggestion.
 
-**Partially implemented.** Named People profiles use explicit ratings to recommend another invitation, a clearer brief, on-call status or retirement. Recommendations leave the current team and permissions intact. Reception can show a new Iris finding unless her watch is quiet. Selecting an item rechecks the resident or profile.
+**Implemented.** [Specialist memory and Iris](docs/LIVING-COMPANY.md) cover portable on-call profiles, project-local evidence for accepted findings, defects, handoffs and overhead, cross-repository change patterns and opt-in research. A person reviews any proposal and records matched trial results. The signed remote worker still monitors releases only.
 
 ### 16. Architectural expansion
 
 **Goal.** Give generated rooms a stronger silhouette, height and connection to the garden. Extend regional features into larger structures, with consistent room and whole-building views. Keep seat identities, passages, camera navigation, seasonal light and reduced motion intact.
 
-**Partially implemented.** Room and building share a width-sensitive corner wing. Its location keeps the entrance and meeting veranda clear. Cascadia gets a cedar lounge, SoCal a citrus fountain, New England a reading balcony and Headquarters a brass-ribbed conservatory. Selecting the corner garden uses the existing close camera. The wing is scenery. Desk capacity still comes from the usable inside floor and existing zoning rules.
+**Implemented.** [Room circulation](docs/ARCHITECTURE-16.md) puts working desks in a second pavilion across two step-free bridges. The plan drives the cottage, linked-folder allocation, courtyard, facade, cameras and navigation. HQ guests cross a suspended span from the lift. The numbered seats and original capacity thresholds remain stable.
 
 ### 17. Gardens around the world
 

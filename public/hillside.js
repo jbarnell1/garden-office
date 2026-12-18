@@ -1,3 +1,5 @@
+import { wingFoundation, wingBelow } from './wing-grounds.js'
+import { circulation } from './wing-plan.js'
 import { regionalGroves } from './regional-groves.js'
 import { hasArcades, hasSashes } from './climate.js'
 import { sloop } from './sloop.js'
@@ -89,6 +91,8 @@ const storey = 3.28
 export const floorRise = (level) => storey * min(5, max(0, level))
 
 export function headland(scene, plan, season, region) {
+  const route = circulation(plan)
+  const extra = route?.extension ?? 0
   const pacific = region === 'socal' && season !== 'Winter'
   const w = plan.width / 2,
     d = plan.depth / 2
@@ -103,8 +107,8 @@ export function headland(scene, plan, season, region) {
     [-w * 0.38, -d - 13.7, 1.65, 0.86, 0.38],
   ]
   const height = (x, z) => {
-    const r = Math.hypot(max(0, Math.abs(x) - w), max(0, Math.abs(z) - d))
-    const slope = terrainHeight(x, z, w, d)
+    const r = Math.hypot(max(0, Math.abs(x - extra / 2) - w - extra / 2), max(0, Math.abs(z) - d))
+    const slope = terrainHeight(x - extra / 2, z, w + extra / 2, d)
     const ripple =
       0.27 * sin(x * 0.49 + 0.3 * z) + 0.36 * cos(z * 0.85 - x * 0.27) + 0.14 * sin(x * 1.8) * sin(z * 0.94)
     const coastalDistance = min(x + w + 0.85 * sin(z * 0.71), z + d + 0.66 * cos(x * 0.86))
@@ -172,6 +176,7 @@ export function headland(scene, plan, season, region) {
     for (let i = 0; i < 4; i++) shadeSpots.push({ x: terrace - 1.5 + i, z: d + 0.58, r: 1.28 })
   const treeList = []
   function grove(x, z, h) {
+    if (x > w - 1) x += extra
     const y = height(x, z)
     treeList.push({ x, y, z, h })
     shadeSpots.push({ x, z, r: h * 0.25 })
@@ -205,7 +210,7 @@ export function headland(scene, plan, season, region) {
   const scatter = []
   for (let i = 0; i < 106; i++) {
     const along = i % 2
-    const x = along ? w + 0.42 + rnd() * 3 : (rnd() - 0.5) * (plan.width + 4)
+    const x = along ? w + extra + 0.42 + rnd() * 3 : (rnd() - 0.5) * (plan.width + 4)
     const z = along ? (rnd() - 0.5) * (plan.depth + 4) : d + 0.34 + rnd() * 3
     if ((along && Math.abs(z - 0.41) < 1.14) || clearPath(x, z)) continue
     const r = 0.05 + rnd() ** 2 * 0.29
@@ -214,13 +219,14 @@ export function headland(scene, plan, season, region) {
   }
   const groups = []
   for (let i = 0; i < 52; i++) {
-    const x = i % 2 ? w + 0.33 + rnd() * 1.64 : (rnd() - 0.5) * (plan.width + 0.5)
+    const x = i % 2 ? w + extra + 0.33 + rnd() * 1.64 : (rnd() - 0.5) * (plan.width + 0.5)
     const z = i % 2 ? (rnd() - 0.5) * (plan.depth + 0.6) : d + 0.34 + rnd() * 1.85
     if ((i % 2 && Math.abs(z - 0.41) < 1.08) || clearPath(x, z)) continue
     const size = 0.15 + 0.28 * rnd()
     groups.push({ x, z, size })
     shadeSpots.push({ x, z, r: size * 1.56 })
   }
+  wingFoundation(route, region, w, d, { box, add, height, rock, groups, shadeSpots, scatter })
   for (let j = 0; j < 14; j++) shadeSpots.push({ x: path(j * 0.38), z: d + j * 0.38, r: 0.82 })
   // Soft contact shadows are baked into the meadow, including under the eaves.
   // A coarser outer grid continues beyond the crest. The camera can look
@@ -243,7 +249,7 @@ export function headland(scene, plan, season, region) {
       const dx = height(x - 0.01, z) - height(x + 0.01, z),
         dz = height(x, z - 0.01) - height(x, z + 0.01)
       const n = vec(dx, 0.02, dz).normalize()
-      let shade = 0.75 * exp(-max(Math.abs(x) - w, Math.abs(z) - d, 0) * 3.8)
+      let shade = 0.75 * exp(-max(Math.abs(x - extra / 2) - w - extra / 2, Math.abs(z) - d, 0) * 3.8)
       if (Math.abs(x) < w + 6 && Math.abs(z) < d + 6)
         for (const p of shadeSpots) {
           if (Math.abs(x - p.x) > 2 * p.r || Math.abs(z - p.z) > 2 * p.r) continue
@@ -631,7 +637,7 @@ export function headland(scene, plan, season, region) {
     const r = 5.2 + Math.pow(rnd(), 1.45) * 17
     const cx = cos(a) * (w + r),
       cz = sin(a) * (d + r)
-    if (Math.abs(cx) < w + 4 && Math.abs(cz) < d + 4) continue
+    if (Math.abs(cx - extra / 2) < w + 4 + extra / 2 && Math.abs(cz) < d + 4) continue
     for (let k = 0; k < 4; k++) {
       const x = cx + 1.35 * (rnd() - 0.5),
         z = cz + 1.35 * (rnd() - 0.5)
@@ -735,6 +741,7 @@ export function headland(scene, plan, season, region) {
       const bands = arcade ? [-0.06, -0.81, -0.97] : [-0.03, -0.24, -0.81, -0.97]
       for (const y of bands) facade(0, y, 2 * span - 0.09, 0.038, 0.023, y < -0.9 ? trim : post)
     }
+    wingBelow(route, box, { trim, post, rail })
     const below = flush('Lower storey')
     const coverage = { value: 1 }
     below.material = mat.clone()

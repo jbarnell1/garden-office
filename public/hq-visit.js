@@ -49,8 +49,8 @@ export const departments = [
   {
     name: 'Observatory',
     host: 'Iris',
-    role: 'Release watch',
-    action: 'Visit release watch',
+    role: 'Releases and research',
+    action: 'Visit Iris’s watch',
     look: 2,
     zone: 'github',
     stations: [[-2.48, 1.25]],

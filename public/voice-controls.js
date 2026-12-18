@@ -2,7 +2,7 @@ import { localVoices, localRecorder, holdToDraft, lastReply, localVoice } from '
 import { icon } from './studio-ui.js'
 
 // Bound to one live desk. Visibility and lifecycle follow the existing composer.
-export function voiceControls(v, limit) {
+export function voiceControls(v, limit, saveVoice) {
   const { field, entry, help } = v
   const record = localRecorder(window)
   const synth = window.speechSynthesis
@@ -34,9 +34,16 @@ export function voiceControls(v, limit) {
   const picker = document.createElement('select')
   picker.className = 'cv-voice-picker'
   picker.setAttribute('aria-label', 'Local voice for this desk')
-  picker.onchange = () => {
+  v.record.voice ??= v.session.voice || ''
+  picker.onchange = async () => {
     stop()
-    v.record.voice = picker.value
+    const voice = picker.value
+    v.record.voice = voice
+    if (saveVoice) {
+      const result = await saveVoice({ action: 'voice', id: v.session.id, voice }).catch(() => null)
+      if (!signal.aborted && v.record.voice === voice && !result?.saved)
+        change('off', 'Voice set for this visit. Saved desks remember it next time.')
+    }
   }
   entry.append(picker)
   function loadVoices() {
@@ -105,10 +112,18 @@ export function voiceControls(v, limit) {
   if (record) {
     mic.setAttribute('aria-keyshortcuts', 'Control+Shift+M Meta+Shift+M')
     mic.title += ' · Ctrl/⌘ Shift M'
-    entry.addEventListener(
+    window.addEventListener(
       'keydown',
       (event) => {
         if (
+          !(event.target instanceof Node) ||
+          event.defaultPrevented ||
+          document.hidden ||
+          !entry.isConnected ||
+          !entry.getClientRects().length ||
+          document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])') ||
+          (!entry.contains(event.target) &&
+            event.target.closest?.('input, textarea, select, [contenteditable]')) ||
           event.isComposing ||
           event.code !== 'KeyM' ||
           !event.shiftKey ||
@@ -118,11 +133,12 @@ export function voiceControls(v, limit) {
           return
         event.preventDefault()
         if (!event.repeat && !capture.busy) {
+          if (!entry.contains(event.target)) field.focus({ preventScroll: true })
           keyboard = true
           start()
         }
       },
-      { signal },
+      { signal, capture: true },
     )
     window.addEventListener(
       'keyup',

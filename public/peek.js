@@ -69,7 +69,7 @@ export function peekFacts(input, now = Date.now()) {
   if (!local) return facts
 
   if (p.resident) {
-    if (!disconnected && p.resident.tag) facts.stage = 'New release · ' + p.resident.tag
+    if (!disconnected && p.resident.tag) facts.stage = 'New finding · ' + p.resident.tag
     return facts
   }
   facts.age = timeText(p.at, now)

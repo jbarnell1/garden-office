@@ -1,4 +1,6 @@
 import { esc } from './studio-ui.js'
+import { trialControls } from './research-trial.js'
+import { validTrial } from './contracts-trial.js'
 
 function decisionControls(decision) {
   const saved = decision === 'defer' || decision === 'keep'
@@ -11,7 +13,7 @@ function decisionControls(decision) {
       saved
         ? `<small>Reopening clears this decision. Your read and follow-up settings stay the same.</small>
            <button type="button" class="secondary" data-fit-reopen>Reopen</button>`
-        : `<small>Both choices mark this release as read. Defer saves it for follow-up. Keeping the current approach clears the follow-up.</small>
+        : `<small>Both choices mark this finding as read. Defer saves it for follow-up. Keeping the current approach clears the follow-up.</small>
            <div class="fit-choices">
              <button type="button" class="secondary" data-fit-defer>Defer</button>
              <button type="button" class="secondary" data-fit-keep>Keep current approach</button>
@@ -33,9 +35,9 @@ export function findingPanel({ modal, sheet, study, next, decide }) {
     <p>${esc(test)}</p>
     <p>${esc(stop)}</p></div>
     <details data-fit-sources>
-      <summary>${recurring === 1 ? 'Check the source' : 'Topic found in ' + recurring + ' saved releases'}</summary>
-      <p>Keyword matches can be misleading. Check the notes before drawing a conclusion.</p>
-      <small>I compared this with connected worktrees and up to seven days of visible ${esc(source)} signals. These can be incomplete.</small>
+      <summary>${recurring === 1 ? 'Check the source' : 'Topic found in ' + recurring + ' saved findings'}</summary>
+      <p>Keyword matches can be misleading. Check the original source before drawing a conclusion.</p>
+      <small>I compared this with connected worktrees and up to seven days of visible ${study.research ? 'provider' : esc(source)} signals. These can be incomplete.</small>
       ${sources
         .map(
           (
@@ -53,6 +55,7 @@ export function findingPanel({ modal, sheet, study, next, decide }) {
     </div>
     <button data-fit-experiment class="secondary" aria-describedby="fit-scope">Plan an experiment</button>
     <small id="fit-scope">Review an editable team brief. Nothing runs.</small>
+    ${decide && study.research ? trialControls(study.trial) : ''}
     ${decide ? decisionControls(study.decision) : ''}
   </section>`,
   )
@@ -74,15 +77,12 @@ export function findingPanel({ modal, sheet, study, next, decide }) {
     choices.ontoggle = () => {
       if (choices.open && active()) choices.scrollIntoView({ block: 'nearest' })
     }
-    choices.onclick = async (event) => {
-      const button = event.target.closest('button')
-      if (!button || saving || !active()) return
-      const key = ['defer', 'keep', 'reopen'].find((id) => button.hasAttribute('data-fit-' + id))
-      if (!key) return
+    async function save(change) {
+      if (saving || !active()) return
       saving = true
       for (const action of root.querySelectorAll('button')) action.setAttribute('aria-disabled', 'true')
       try {
-        await decide(key === 'reopen' ? null : key, root)
+        await decide(change, root)
       } catch {
         if (active()) status.textContent = 'Couldn’t confirm the decision. Check Iris’s desk.'
       } finally {
@@ -90,6 +90,25 @@ export function findingPanel({ modal, sheet, study, next, decide }) {
         for (const action of root.querySelectorAll('button')) action.removeAttribute('aria-disabled')
         if (active() && status.textContent) status.scrollIntoView({ block: 'nearest' })
       }
+    }
+    choices.onclick = (event) => {
+      const button = event.target.closest('button')
+      const key = button && ['defer', 'keep', 'reopen'].find((id) => button.hasAttribute('data-fit-' + id))
+      if (key) save({ action: 'decide', decision: key === 'reopen' ? null : key })
+    }
+    const form = root.querySelector('[data-fit-trial] form')
+    if (form) {
+      form.onsubmit = (event) => {
+        event.preventDefault()
+        const trial = Object.fromEntries(
+          Array.from(form.querySelectorAll('input'), (i) => [i.name, i.valueAsNumber]),
+        )
+        if (validTrial(trial)) return save({ action: 'measure', trial })
+        status.textContent = 'Check that passes do not exceed the number of cases.'
+        status.scrollIntoView({ block: 'nearest' })
+      }
+      const clear = form.querySelector('[data-clear-trial]')
+      if (clear) clear.onclick = () => save({ action: 'measure', trial: null })
     }
   }
   modal.scrollTop = 0

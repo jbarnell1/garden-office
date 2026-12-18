@@ -19,6 +19,8 @@ async function fixture(t, sharedThread) {
   const launches = [],
     messages = []
   let beforeFind, onSend
+  const responses = [],
+    interrupted = []
   const conversationAdapters = {
     async find(provider) {
       await beforeFind?.()
@@ -30,6 +32,15 @@ async function fixture(t, sharedThread) {
       emit({ type: 'ready', hostId })
       return {
         async close() {},
+        async respond(key, body) {
+          responses.push({ key, body })
+          emit({ type: 'text', text: 'Decision recorded' })
+          emit({ type: 'done' })
+        },
+        async interrupt() {
+          interrupted.push(hostId)
+          emit({ type: 'done' })
+        },
         async send(text) {
           messages.push(text)
           if (onSend) return onSend(text, emit)
@@ -82,6 +93,8 @@ async function fixture(t, sharedThread) {
     secondOffice,
     catalog,
     messages,
+    responses,
+    interrupted,
     launches,
     other,
     root,
@@ -410,4 +423,95 @@ test('two project offices sharing a folder cannot both resume the same provider 
   const again = await second({ ...plan, tree: null, resume: other.id, remember: true })
   assert.equal((await second({ action: 'open', confirm: again.confirm, trusted: true })).status, 'ok')
   assert.equal(f.launches.at(-1).resumeId, thread)
+})
+
+test('working day across six desks, two projects, a linked checkout and a service restart', async (t) => {
+  const f = await fixture(t)
+  const { id: service } = await f.choose(true)
+  const other = await f.secondOffice()
+  const roster = ['Orca', 'Worker One', 'Worker Two', 'Worker Three', 'Review', 'Side project'].map(
+    (name, i) => ({
+      name,
+      provider: ['claude', 'codex', 'copilot'][i % 3],
+      seat: i + 1,
+      tree: [1, 2, 4].includes(i) ? service : null,
+      remember: true,
+    }),
+  )
+  const view = async (post, id) => (await post({ action: 'status', id })).view
+  const connect = async (post, desk) => {
+    const { confirm } = await post({ action: 'preview', ...desk })
+    const result = await post({ action: 'open', confirm, trusted: true })
+    assert.equal(result.status, 'ok')
+    return result.id
+  }
+  f.onSend((text, emit) => {
+    if (text === 'Plan')
+      return emit({ type: 'question', key: 'scope', title: 'Which service?', choices: ['API', 'Web'] })
+    if (text === 'Check')
+      return emit({ type: 'approval', key: 'check', title: 'Run checks?', options: ['allow', 'deny'] })
+    if (text === 'Wait') return
+    emit({ type: 'text', text: 'Ready' })
+    emit({ type: 'done' })
+  })
+  const desks = []
+  for (const [i, desk] of roster.entries()) {
+    const post = i === 5 ? other : f.post
+    const id = await connect(post, desk)
+    const { turn, character } = await view(post, id)
+    const text = ['Plan', 'Build', 'Wait', 'Build', 'Check', 'Discuss'][i]
+    assert.equal((await post({ action: 'send', id, turn, text })).status, 'ok')
+    desks.push({ id, character })
+  }
+  const read = (i) => view(f.post, desks[i].id)
+  await until(async () => (await f.catalog()).recent.length === 5)
+  await until(async () => (await read(1)).draftKey === null)
+  const save = { id: desks[1].id, turn: (await read(1)).turn, draftKey: null }
+  assert.equal((await f.post({ ...save, action: 'saveDraft', text: 'Keep tests separate' })).status, 'ok')
+  assert.equal((await f.post({ action: 'voice', id: save.id, voice: 'local-2' })).saved, true)
+  assert.equal((await other({ action: 'catalog' })).rows[0].name, 'Side project')
+  assert.equal(
+    (await f.post({ action: 'interrupt', id: desks[2].id, turn: (await read(2)).turn })).status,
+    'ok',
+  )
+  assert.deepEqual(f.interrupted, [f.launches[2].hostId])
+  for (const i of [0, 4]) {
+    const prompt = (await read(i)).prompts[0]
+    const response = {
+      action: 'respond',
+      id: desks[i].id,
+      key: prompt.key,
+      ...(i ? { decision: 'deny' } : { answer: 'API' }),
+    }
+    assert.equal((await f.post(response)).status, 'ok')
+    assert.equal((await f.post(response)).status, 'changed')
+  }
+  assert.deepEqual(f.responses, [
+    { key: 'scope', body: { answer: 'API' } },
+    { key: 'check', body: { decision: 'deny' } },
+  ])
+  await f.restart()
+  const cards = (await f.catalog()).recent
+  for (const [i, desk] of roster.slice(0, 5).entries()) {
+    const card = cards.find((c) => c.name === desk.name)
+    assert.equal(card.tree, desk.tree)
+    const id = await connect(f.post, { ...desk, resume: card.id })
+    const reopened = await view(f.post, id)
+    assert.equal(reopened.character, desks[i].character)
+    assert.equal(f.launches.at(-1).hostId, f.launches[i].hostId)
+    assert.equal(f.launches.at(-1).cwd, f.launches[i].cwd)
+    assert.equal(reopened.prompts.length, 0)
+    if (i === 1) {
+      assert.equal(reopened.voice, 'local-2')
+      const restored = await f.post({
+        action: 'readDraft',
+        id,
+        turn: reopened.turn,
+        draftKey: reopened.draftKey,
+      })
+      assert.equal(restored.text, 'Keep tests separate')
+    } else assert.equal(reopened.voice, undefined)
+  }
+  assert.equal(f.messages.length, 6)
+  assert.equal((await view(other, desks[5].id)).character, desks[5].character)
 })

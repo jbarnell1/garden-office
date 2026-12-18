@@ -1,9 +1,11 @@
+import { capacityOf, formOf, wingSlots } from './wing-plan.js'
 import { conversation } from './shared-glance.js'
 import { roomName } from './floor-names.js'
 import { coffeeBreak, handoffBeat, readingBreak } from './gesture-beats.js'
 import { preferredDesk, preferredDesks } from './preferred-desks.js'
 import { dist, sequence, smooth, turn } from './blocking.js'
 import { tripLength } from './cat-trip.js'
+export { capacityOf }
 export const rideSeconds = 2.6
 export const zones = ['intake', 'review', 'studio', 'github', 'planning', 'teams']
 export const zoneNames = {
@@ -98,19 +100,14 @@ export function dimensions(key, level, capacity) {
     garden: true,
   }
 }
-export function capacityOf(width, depth) {
-  if (depth < 9.8 || width < 11) return 2
-  if (width < 12.4) return 3
-  if (depth < 11 || width < 14) return 4
-  return width < 16.4 ? 5 : 6
-}
-// The shared amenities, door opening and centre aisle reserve the right and
-// middle bays. The remaining frontage determines the number of workstations.
-export function generate(key, level, roles, config, prior = [], colleagues = []) {
+// Preserve placed desks first. On a new plan, linked-folder workers get
+// first choice across the court without carrying any checkout identifiers.
+export function generate(key, level, roles, config, prior = [], colleagues = [], offsite = []) {
   const { width, depth, deskShift } = config
+  const capacity = capacityOf(width, depth)
+  const form = formOf(capacity, config.linked)
   const w = width / 2,
     d = depth / 2
-  const capacity = capacityOf(width, depth)
   if (roles.length > capacity) throw Error('Choose a larger footprint for this team.')
   const rand = random(key + '/' + level)
   const offset = () => rand() * 0.18 - 0.09
@@ -124,6 +121,7 @@ export function generate(key, level, roles, config, prior = [], colleagues = [])
     [-w + 5.67 + offset(), rear + 0.46],
     [-w + 8.93 + offset(), front + offset()],
   ].slice(0, capacity)
+  wingSlots(slots, { form, width, depth })
   const priorities = {
     intake: [0, 3, 5],
     review: [1, 2, 4],
@@ -135,13 +133,17 @@ export function generate(key, level, roles, config, prior = [], colleagues = [])
   const bays = roles.map(() => -1),
     free = new Set(slots.keys())
   for (let i = 0; i < bays.length; i++) if (free.delete(prior[i])) bays[i] = prior[i]
-  const order = roles.map((_, i) => i).sort((a, b) => zones.indexOf(roles[a]) - zones.indexOf(roles[b]))
+  const visiting = (i) => Number(form === 'court' && !!offsite[i])
+  const order = roles
+    .map((_, i) => i)
+    .sort((a, b) => visiting(b) - visiting(a) || zones.indexOf(roles[a]) - zones.indexOf(roles[b]))
   for (const i of order) {
     if (bays[i] >= 0) continue
     let top = -Infinity
     for (const slot of free) {
       const rank = priorities[roles[i]].indexOf(slot)
       let score = (rank < 0 ? 0 : 9 - 2 * rank) + rand()
+      if (visiting(i) && slots[slot][0] > w) score += 12
       for (let j = 0; j < bays.length; j++) {
         if (i === j || bays[j] < 0) continue
         const linked = colleagues[i] === j || colleagues[j] === i
@@ -159,7 +161,17 @@ export function generate(key, level, roles, config, prior = [], colleagues = [])
   const floor = roles.includes('planning') ? 1 : roles.includes('intake') ? 0 : level % 2
   const glass = config.glass && bays.includes(1)
   const name = roomName(roles)
-  return { ...config, floor, name, glass, zones: roles, bays, stations: bays.map((i) => slots[i]), capacity }
+  return {
+    ...config,
+    form,
+    floor,
+    name,
+    glass,
+    zones: roles,
+    bays,
+    stations: bays.map((i) => slots[i]),
+    capacity,
+  }
 }
 
 function seatedCast(plan) {
@@ -219,7 +231,9 @@ export function choreography(plan, kind, first = 0, second = 1) {
       const reading =
         kind === 'read' ? { coffee: [plan.nook[0] - 0.55, plan.nook[1] + 0.97], cafe: plan.nook } : {}
       const lift =
-        kind === 'lift' || kind === 'returnLift' ? { coffee: plan.lift, cafe: [plan.width / 2, 0.41] } : {}
+        kind === 'lift' || kind === 'returnLift'
+          ? { coffee: plan.lift, cafe: [plan.lift[0] - 0.68, plan.lift[1]] }
+          : {}
       clip = sequence(
         {
           ...plan,
@@ -272,8 +286,7 @@ export function choreography(plan, kind, first = 0, second = 1) {
         kind === 'deliver' || kind === 'brief'
           ? handoffBeat(kind, actors[first], actors[second], since)
           : undefined
-      if (participants.length === 2)
-        conversation(kind, actors[first], actors[second], since)
+      if (participants.length === 2) conversation(kind, actors[first], actors[second], since)
       return { actors, stage: frame.stage, participants, ride, card }
     },
   }

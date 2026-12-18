@@ -74,7 +74,7 @@ export function discussionSheet({ modal, sheet, available, read, updated, chats,
           <button class="primary" data-discuss-open>${target.live ? 'Visit conversation' : 'Review and resume'}</button>`
             : '<p>The saved conversation or its folder is unavailable. Restore it or remove this shortcut.</p>') +
           '<button class="secondary" data-discuss-clear>Unlink conversation</button><small>Unlinking keeps Recent and provider history intact.</small>'
-        : `<p>Keep a conversation here for your ${esc(source)} release watch.</p>
+        : `<p>Keep a conversation here for your ${esc(source)} watch.</p>
           ${
             choices.length
               ? `<label>Saved conversation<select data-discuss-choice>

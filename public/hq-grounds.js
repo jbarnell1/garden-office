@@ -1,4 +1,5 @@
 import { liftDock } from './blocking.js'
+import { skywalk } from './wing-plan.js'
 import * as T from './three.js'
 
 // The same limestone, teal enamel and brass repeat from the approach to
@@ -10,7 +11,7 @@ const stone = 0xffebc9,
 const tau = Math.PI * 2
 
 export function forecourt({ w, d, path, height, box, add, winter }) {
-  const [liftX, liftZ] = liftDock(w)
+  const [liftX, liftZ] = liftDock(w + skywalk)
   box(liftX, -0.75, liftZ, 1.38, 1.07, 1.56, 0xa08c78, 0.046)
   box(liftX, -0.235, liftZ, 1.47, 0.066, 1.64, brass, 0.025)
   for (const t of [0.32, 2.05]) {
@@ -60,7 +61,16 @@ export function forecourt({ w, d, path, height, box, add, winter }) {
 
 export function conservatoryStorey(level, w, d, rise, { box, add }) {
   // The open lift runs on continuous rails all the way to its stone footing.
-  const [liftX, liftZ] = liftDock(w)
+  const [liftX, liftZ] = liftDock(w + skywalk)
+  const spanX = w + skywalk / 2
+  box(spanX, -rise + 0.056, liftZ, skywalk, 0.122, 1.56, stone)
+  for (const s of [-1, 1]) {
+    const z = liftZ + s * 0.74
+    box(spanX, -rise, z, skywalk, 0.15, 0.08, teal)
+    box(spanX, -rise + 1.11, z, skywalk, 0.054, 0.055, brass)
+    for (const fraction of [0.18, 0.5, 0.82])
+      box(w + fraction * skywalk, -rise / 2, z, 0.023, rise, 0.023, brass)
+  }
   for (const s of [-1, 1]) {
     const z = liftZ + s * 0.74
     for (const x of [liftX - 0.61, liftX + 0.66]) {

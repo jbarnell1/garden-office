@@ -11,7 +11,7 @@ export function projectSignals(source, events = [], trees = [], now = Date.now()
   if (folders.size > 1) seen.add('worktrees')
   for (const e of events) {
     if (
-      e.host !== source ||
+      (source === 'papers' ? !['claude', 'codex', 'copilot'].includes(e.host) : e.host !== source) ||
       !isOpaque(e.session) ||
       !Number.isSafeInteger(e.at) ||
       e.at < since ||
@@ -27,6 +27,10 @@ export function projectSignals(source, events = [], trees = [], now = Date.now()
 }
 
 const checks = {
+  evaluation: {
+    test: 'Choose a representative fixture and define a pass condition. Compare three matched runs of the current and proposed approaches. Count correct answers and tool calls.',
+    stop: 'Keep the current approach if accuracy drops, calls increase without a gain, or the claim cannot be reproduced.',
+  },
   approvals: {
     evidence: 'A permission request appeared in this project.',
     test: 'Compare a denied sample edit before and after the change. Verify that the file stays untouched.',
@@ -80,6 +84,7 @@ export function releaseFit(watch, tag, signals = new Set()) {
     ...(item.decision && { decision: item.decision }),
     test,
     stop,
+    ...(source === 'papers' && { research: true, trial: item.trial }),
     source: releaseSources[source],
     observation: supported ? evidence : undefined,
     recurring: others.length + 1,

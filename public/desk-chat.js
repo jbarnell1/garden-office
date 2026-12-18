@@ -356,11 +356,17 @@ export function deskChat({
   }
   const panel = conversationPanel({
     voice: true,
+    saveVoice: perform,
     review,
     savedDraft: perform,
     departure: async (id) => (await call({ action: 'departure', id })).review,
     root,
     send,
+    resumePlanning(id) {
+      if (detail?.id !== id || !isReception(detail)) return
+      planning.add(id)
+      display(detail)
+    },
     skipPlanning(id) {
       planning.delete(id)
       if (detail?.id === id) display(detail)

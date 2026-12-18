@@ -55,25 +55,21 @@ export function releaseOffice({
       releaseDraft(watch, item) && releaseDraft(latest, item, compare ? signals(item.source) : undefined)
     if (!draft) {
       refresh()
-      return sheet(
-        'Release watch',
-        '<p>Could not verify this finding. Visit Iris for the latest release.</p>',
-      )
+      return sheet('Iris’s watch', '<p>Could not verify this finding. Visit Iris to see what changed.</p>')
     }
     if (action === 'fit' || (previous && JSON.stringify(previous) !== JSON.stringify(draft.study))) {
       return findingPanel({
         modal,
         sheet,
         study: draft.study,
-        async decide(decision, root) {
+        async decide(change, root) {
           if (!available() || !root.isConnected || !modal.open) return
           const saving = ++pending
           const result = await read({
-            action: 'decide',
+            ...change,
             id: item.watchId,
             version: item.watchVersion,
             tag: item.tag,
-            decision,
           })
           if (saving !== pending || !available() || !modal.open || !root.isConnected) return
           if (result.status !== 'ok') {
@@ -149,7 +145,7 @@ export function releaseOffice({
     open(row) {
       if (!available()) return
       if (row?.release && (row.personId !== watch?.id || row.release !== announcement()?.tag)) {
-        sheet('Release watch', '<p>This update has changed. Visit Iris for the latest release.</p>')
+        sheet('Iris’s watch', '<p>This update has changed. Visit Iris for the latest finding.</p>')
         return
       }
       desk.open(watch)
@@ -180,7 +176,7 @@ export function releaseOffice({
         id: watch.id,
         presence: residentPresence(watch.id),
         name: 'Iris',
-        role: 'Release watcher',
+        role: watch.config.source === 'papers' ? 'Research watcher' : 'Release watcher',
         sprite: 2,
         invited: true,
         history: [],

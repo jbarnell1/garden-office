@@ -1,5 +1,6 @@
 import { proposedJobs } from './intake-prompt.js'
 import { icon } from './studio-ui.js'
+import { readCode } from './reply-code.js'
 import { prose } from './reply-markup.js'
 import { drawing } from './reply-drawing.js'
 
@@ -85,6 +86,7 @@ function body(text, report, streaming) {
     const bar = element('div', 'cv-code-bar')
     bar.append(element('span', '', language || 'Code'), copy(value, report))
     const code = element('pre', '', value)
+    if (!streaming) readCode(code, value, language, bar)
     code.tabIndex = 0
     const preview = previews && drawing(language, value)
     if (preview) {
@@ -125,7 +127,7 @@ function tools(row, existing) {
   return box
 }
 
-function bubble(row, report, forward, plan) {
+function bubble(row, report, forward, plan, refine) {
   const article = element('article', 'cv-' + row.type)
   if (row.type === 'user') {
     article.setAttribute('aria-label', 'You')
@@ -148,6 +150,7 @@ function bubble(row, report, forward, plan) {
     if (plan && !row.streaming) {
       const count = row.goal && proposedJobs(row.text)?.length
       const label = count ? 'Review ' + count + (count === 1 ? ' role' : ' roles') : 'Suggest team'
+      if (count && refine) controls.append(action('Adjust with Maya', 'messages-square', () => refine(row.goal)))
       controls.append(action(label, 'sprout', () => plan(row.text, row.goal)))
     }
     article.append(controls)
@@ -161,7 +164,7 @@ export function nearBottom({ scrollHeight, scrollTop, clientHeight }) {
 
 // Reconcile the changed tail only. In particular, expanded tool groups,
 // selections, and scroll anchors survive identical updates and new messages.
-export function streamLog(scroll, feed, jump, report, forward, plan) {
+export function streamLog(scroll, feed, jump, report, forward, plan, refine) {
   let previous = []
   let following = true
   let height
@@ -204,7 +207,7 @@ export function streamLog(scroll, feed, jump, report, forward, plan) {
         continue
       }
       changed = true
-      const next = row.type === 'tool' ? tools(row, group && old) : bubble(row, report, forward, plan)
+      const next = row.type === 'tool' ? tools(row, group && old) : bubble(row, report, forward, plan, refine)
       next.classList.toggle('cv-stream', !!row.streaming)
       if (!old) feed.append(next)
       else if (old !== next) old.replaceWith(next)

@@ -17,7 +17,7 @@
 
 <sub>The 3D office runs in your browser. Screenshots and the live demo use fictional teams.</sub>
 
-Try a [desk visit](https://jbarnell1.github.io/garden-office/) as the clouds move across the valley. Look for the martin on the terrace rail, the rain garden just outside the windows and Marmalade’s occasional trip past a desk. [Explore the three regions](docs/GUIDE.md#how-the-landscape-works).
+Try a [desk visit](https://jbarnell1.github.io/garden-office/) as the clouds move across the valley. Look for the martin on the terrace rail, the rain garden just outside the windows and Marmalade’s occasional trip past a desk. [Explore the six regions](docs/GUIDE.md#how-the-landscape-works).
 
 [![Maya at the reception desk in the four-floor glass conservatory](docs/screenshots/headquarters.webp)](https://jbarnell1.github.io/garden-office/#hq)
 
@@ -37,6 +37,10 @@ Pick an empty desk, choose Claude Code, Codex or the [GitHub Copilot CLI preview
 
 **[Pass the desk](docs/CONTINUITY.md)** to continue with another provider in the same checkout. Review the note, confirm the application and keep the same person at the desk. In the [interactive example](https://jbarnell1.github.io/garden-office/#conversation), answer Ada’s request and choose **Pass the desk → Simulate a limit → Recover checkpoint → Try handover**. The next provider checks all 441 booking pairs.
 
+[![A six-person Cascadia office with two occupied desks across the garden bridges](docs/screenshots/atrium-galleries.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.clear.920.84.58.2.7.irgspt)
+
+**[Visit the courtyard](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.clear.920.84.58.2.7.irgspt).** Follow a worker across the planted court, then zoom out to see both wings. [Bring a ticket to Maya](docs/MAYA-DAY.md), [keep a specialist on call](docs/LIVING-COMPANY.md) or [see what we verified with real conversations](docs/WORKDAY.md).
+
 **Find your work.** In the desktop app, press **Ctrl/⌘+Shift+P** and search for a project, person or task. Use **W** to see who shares a checkout. From conversation history, press **Ctrl/⌘+Shift+Space** to focus a waiting question or permission request.
 
 **Start with a request.** In Local sessions, choose **Talk to Maya**. Ask for a plan, review the proposed roles and decide whether to start. While the team works, [hover or tap a name](docs/GUIDE.md#glance-at-a-desk) to see its current activity.
@@ -45,7 +49,7 @@ Pick an empty desk, choose Claude Code, Codex or the [GitHub Copilot CLI preview
 
 [See a sample conversation and team proposal](docs/screenshots/maya-proposal.webp) · [How reception works](docs/HEADQUARTERS.md)
 
-**Returning to existing work?** In Local sessions, use **+ → Claude Code → Browse Claude Code history**. The desktop [workspace picker](docs/WORKSPACES.md) keeps related repositories in one office. Change the model and permissions from the [chat header](docs/CONVERSATIONS.md), or review a proposed assignment directly from Maya’s reply.
+**Returning to existing work?** In Local sessions, use **+**, choose Claude Code, Codex or Copilot and browse recent chats in the original folder. [Provider support varies](docs/CONVERSATIONS.md#browse-codex-and-copilot). The desktop [workspace picker](docs/WORKSPACES.md) keeps related repositories in one office. Change the model and permissions from the [chat header](docs/CONVERSATIONS.md), or review a proposed assignment directly from Maya’s reply.
 
 Using a managed laptop? [Check work tools](docs/WORK-TOOLS.md) from **+** to see which commands the office can find without running them. Your provider’s permissions and company access controls still apply.
 

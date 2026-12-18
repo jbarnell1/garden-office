@@ -24,7 +24,7 @@ export function showFindingHint(element, item) {
   if (element.firstChild?.textContent === title) return
   const heading = document.createElement('strong')
   heading.textContent = title
-  element.replaceChildren(heading, multiple ? 'Possible topics in the release notes.' : hint.question)
+  element.replaceChildren(heading, multiple ? 'Possible topics in the source.' : hint.question)
 }
 
 const date = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -107,7 +107,7 @@ export function releaseBrief(panel, { watch, ask, plan, fit, example = false }) 
     const count = items.length > 1 ? index + 1 + ' of ' + items.length + ' · ' : ''
     if (!item) {
       reply.textContent =
-        period === 'new' ? 'No unread releases in my notebook.' : 'I have no saved findings for that period.'
+        period === 'new' ? 'No unread findings in my notebook.' : 'I have no saved findings for that period.'
       evidence.replaceChildren()
       return
     }
@@ -125,10 +125,10 @@ export function releaseBrief(panel, { watch, ask, plan, fit, example = false }) 
       '.' +
       (example ? ' ' + item.summary : '')
     evidence.innerHTML =
-      `<summary>${example ? 'Example source' : 'GitHub source'} · ${esc(date(item.published))}</summary>` +
+      `<summary>${example ? 'Example source' : watch.config.source === 'papers' ? 'arXiv source' : 'GitHub source'} · ${esc(date(item.published))}</summary>` +
       (example
         ? `<p>${esc(item.note)}</p>`
-        : `<textarea rows="3" readonly aria-label="Release URL">${esc(release.url)}</textarea>`)
+        : `<textarea rows="3" readonly aria-label="Source URL">${esc(release.url)}</textarea>`)
   }
   question.onclick = () => {
     question.hidden = true
@@ -204,7 +204,7 @@ export function briefMarkup(example) {
       ${example ? '<details data-brief-why name="canopy-release"></details>' : ''}
       <section data-brief-proposal hidden tabindex="-1" aria-label="Sample proposal"></section>
       <details data-brief-source${example ? ' name="canopy-release"' : ''}></details>
-      <small>${example ? 'Fictional sample. Nothing is sent or saved.' : 'Saved sightings only. A check can miss releases between visits.'}</small>
+      <small>${example ? 'Fictional sample. Nothing is sent or saved.' : 'Saved sightings only. A check can miss findings between visits.'}</small>
       <div class="iris-drafts">
         <button class="${example ? 'primary' : 'secondary'}" data-brief-ask></button>
         ${example ? '<button class="primary" data-brief-more hidden></button>' : ''}

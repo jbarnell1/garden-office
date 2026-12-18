@@ -1,4 +1,9 @@
 // A fixed vocabulary keeps local repository paths and Git errors off the board.
+/** @param {{ areas: string[], days: number }} overlap */
+export function overlapNote({ areas, days }) {
+  return `${areas.join(' and ')} changed in separate folders on ${days} shared UTC days. Check whether they share a boundary before splitting the work.`
+}
+
 /** @param {{ status?: string, issue?: string, repositories?: {linked:number,included:number,skipped:number,root:boolean} }} summary */
 export function historyNote(summary) {
   const scope = summary.repositories

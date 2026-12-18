@@ -2,7 +2,7 @@ import { localVoice } from './local-speech.js'
 import { icon } from './studio-ui.js'
 
 // Only a visible, requested summary. Never speak attachments or raw requests.
-export function briefVoice(story, summary) {
+export function briefVoice(story, summary, next, continuing = false) {
   const synth = window.speechSynthesis
   if (!window.SpeechSynthesisUtterance || !localVoice(synth, navigator.language)) return
   const control = document.createElement('button')
@@ -11,8 +11,17 @@ export function briefVoice(story, summary) {
   const title = () => (control.innerHTML = icon('volume-2', 15) + ' Read this update')
   title()
   story.querySelector('p')?.after(control)
-  let current
-  control.onclick = () => {
+  let current, round
+  if (next) {
+    round = document.createElement('button')
+    round.type = 'button'
+    round.className = 'secondary'
+    round.textContent = 'Read the round'
+    control.after(round)
+    round.onclick = () => play(true)
+  }
+  control.onclick = () => play(false)
+  function play(all) {
     if (current) return current()
     const voice = localVoice(synth, navigator.language)
     if (!voice || synth.speaking || synth.pending || !control.isConnected || !document.hasFocus()) return
@@ -33,10 +42,15 @@ export function briefVoice(story, summary) {
       leave.disconnect()
       current = undefined
       title()
+      if (round) round.hidden = false
       window.dispatchEvent(new CustomEvent('garden-voice', { detail: null }))
       if (cancel) synth.cancel()
     }
     current = stop
+    if (round) round.hidden = true
+    window.addEventListener('garden-voice', (e) => {
+      if (e.detail && e.detail.kind !== 'briefing') stop()
+    }, {signal})
     control.textContent = 'Stop reading'
     window.addEventListener('blur', () => stop(), { signal })
     window.addEventListener('pagehide', () => stop(), { signal })
@@ -52,7 +66,12 @@ export function briefVoice(story, summary) {
       },
       { signal, capture: true },
     )
-    line.onend = line.onerror = () => stop(false)
+    line.onerror = () => stop(false)
+    line.onend = () => {
+      if (signal.aborted) return
+      stop(false)
+      if (all && next && control.isConnected && !document.hidden && document.hasFocus()) next()
+    }
     window.dispatchEvent(new CustomEvent('garden-voice', { detail: { kind: 'briefing' } }))
     try {
       synth.speak(line)
@@ -60,4 +79,5 @@ export function briefVoice(story, summary) {
       stop(false)
     }
   }
+  if (continuing) play(true)
 }

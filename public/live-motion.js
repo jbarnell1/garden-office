@@ -217,6 +217,7 @@ export function liveMotion() {
         (plan.glass !== previous.plan.glass ||
           plan.garden !== previous.plan.garden ||
           plan.veranda !== previous.plan.veranda ||
+          plan.form !== previous.plan.form ||
           plan.width !== previous.plan.width ||
           plan.depth !== previous.plan.depth ||
           plan.seats.length !== previous.plan.seats.length ||

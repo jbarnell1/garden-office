@@ -2,6 +2,7 @@ import { readingCircle } from './reading-circle.js'
 import { refractor } from './refractor.js'
 import { centerpiece } from './hq-collection.js'
 import { guestPose, guestView, hostPose } from './hq-guest.js'
+import { seatTable } from './shared-glance.js'
 import { createStereo, updateStereo, stereoView } from './stereo.js'
 import { recordSpots } from './stereo-picking.js'
 import { roomPicker } from './room-picking.js'
@@ -34,7 +35,7 @@ import { cornerPots } from './architecture.js'
 import { makeDesk, makeChair, makeCafe, studioFinishes } from './furniture.js'
 import { tableGarden } from './table-gardens.js'
 import { growInside, outdoors } from './garden.js'
-import { floorPlan, smooth, mix, dist } from './blocking.js'
+import { floorPlan, smooth, mix, dist, tableArrival } from './blocking.js'
 import { deskGreeting, greetingLength } from './gesture-beats.js'
 import { backgroundDesks, liveMotion, seated } from './live-motion.js'
 import { deliveryCard, invitation } from './delivery-card.js'
@@ -442,6 +443,7 @@ export function createStudio(canvas) {
     const key = JSON.stringify([
       plan.floor,
       plan.headquarters,
+      plan.form,
       plan.bed,
       plan.table,
       plan.veranda,
@@ -607,7 +609,7 @@ export function createStudio(canvas) {
     renderer.compileAsync(root, camera, scene)
   }
 
-  let grounds, groundPlan, projectPlan
+  let grounds, groundPlan, projectPlan, guestWalk
   function rebuild(options, climate, region, footprint) {
     landing = null
     groundPlan = footprint ?? options
@@ -616,6 +618,7 @@ export function createStudio(canvas) {
     }
     const prev = plan
     plan = floorPlan(options)
+    guestWalk = plan.headquarters && plan.guest !== undefined ? tableArrival(plan) : null
     if (
       prev?.floor !== plan.floor ||
       prev?.guest !== plan.guest ||
@@ -677,6 +680,7 @@ export function createStudio(canvas) {
       next,
       region,
       groundPlan.width,
+      groundPlan.form,
       groundPlan.depth,
       groundPlan.floor,
       groundPlan.veranda,
@@ -787,7 +791,8 @@ export function createStudio(canvas) {
       sn = Math.sin(tilt),
       cs = Math.cos(tilt)
     const focus = follow >= 0 ? poses[follow] : null
-    const extension = 1.66 * cab.scale.y
+    const extension =
+      1.66 * cab.scale.y + (ride ? mix(plan.extension, landing.next.extension, ride) : plan.extension)
     const centre = 1.52 - 0.93 * sn
     const apron = ride ? mix(+plan.veranda, +landing.next.veranda, ride) : +plan.veranda
     const lens = fitLens(
@@ -798,7 +803,7 @@ export function createStudio(canvas) {
       (ride ? mix(plan.depth, landing.next.depth, ride) : plan.depth) + apron * 1.28,
       3.36,
       centre,
-      hillside && w > 540 ? 0.82 : 0.91,
+      plan.headquarters ? 0.79 : hillside && w > 540 ? 0.82 : 0.91,
     )
     const span = lens.distance * lens.tangent
     const close = span / Math.max(1.36, 1.6 / lens.aspect)
@@ -820,7 +825,7 @@ export function createStudio(canvas) {
     else {
       // Pull back to take in the whole tower without losing the ground floor.
       const reveal = plan.headquarters ? 1 - smooth(zoom, 0.57, 1) : 0
-      offset.set(extension / 2, centre - reveal * plan.floor * 1.58, apron * 0.54)
+      offset.set(extension / 2 - (plan.headquarters ? 0.85 : 0), centre - reveal * plan.floor * 1.58, apron * 0.54)
     }
     if (!locked) {
       offset.addScaledVector(new T.Vector3(u, 0, -v), aim[0] * half)
@@ -874,6 +879,8 @@ export function createStudio(canvas) {
     level = 0,
     occupied,
     speaker = -1,
+    tableVisit,
+    tableAge,
     trip = 0,
     destination,
     instant = false,
@@ -897,11 +904,15 @@ export function createStudio(canvas) {
     if (observed)
       frame.actors = observed.map((state, i) => seated(plan.seats[i], state, now, i, i === speaker, quiet))
     else backgroundDesks(frame, bystanders, bystanders ? ambientTime : t, quiet)
+    const atTable = observed && seatTable(plan, frame.actors, tableVisit, tableAge, quiet)
     // The extra rig belongs to the meeting table, outside the desk array.
     // Preserve it when a break temporarily replaces the host's idle pose.
-    const guest = plan.headquarters && plan.guest !== undefined && guestPose(plan, guestAge, quiet)
+    const seatedAge = (guestAge ?? 0) - (guestWalk?.duration ?? 0)
+    const guest =
+      guestWalk &&
+      (quiet || seatedAge >= 0 ? guestPose(plan, seatedAge, quiet) : guestWalk.sample(guestAge ?? 0))
     if (guest) {
-      if (observed) frame.actors[0] = hostPose(frame.actors[0], guestAge, quiet)
+      if (observed && seatedAge >= 0) frame.actors[0] = hostPose(frame.actors[0], seatedAge, quiet)
       frame.actors.push(guest)
     }
     let dock = plan.headquarters ? 1 : 0
@@ -989,10 +1000,10 @@ export function createStudio(canvas) {
       card.scale.setScalar(scale)
     }
     for (let i = 0; i < 2; i++) {
-      const pose = frame.actors[sequenceData.ids[i]] ?? { meetingSlide: 0 }
+      const pose = guest && i === 1 ? guest : frame.actors[sequenceData.ids[i]] ?? { meetingSlide: 0 }
       const s = i ? 1 : -1
       stools[i].position.set(plan.stools[i][0] + s * 0.62 * pose.meetingSlide, 0, plan.stools[i][1])
-      stools[i].rotation.y = guest && i === 1 ? guest.yaw : (-s * Math.PI) / 2
+      stools[i].rotation.y = guest && i === 1 ? -1.09 : (-s * Math.PI) / 2
     }
     if (partition) {
       const [x, z] = (frame.actors[follow] ?? frame.actors[sequenceData.ids[0] ?? 0]).position
@@ -1052,6 +1063,10 @@ export function createStudio(canvas) {
         framing.at.lerp(new T.Vector3(dockX - 0.35, 1.04, plan.lift[1]), factor)
         framing.zoom = mix(framing.zoom, Math.min(2.54, canvas.clientWidth / 325 + 1), factor)
       }
+    }
+    if (atTable && !quiet && follow === speaker) {
+      const [x, z] = plan.table
+      framing = { at: new T.Vector3(x - (tableVisit.indices.length === 1 ? 0.46 : 0), 0.88, z), exchange: 1 }
     }
     if (guest && follow === 0) {
       const view = guestView(frame.actors[0].position, guest.position)

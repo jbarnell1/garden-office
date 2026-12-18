@@ -148,3 +148,21 @@ test('refresh joins an active scan and combines root and linked work without mer
   assert.equal(first.pairing, undefined)
   assert.match(historyNote(first), /this project and one linked folder/)
 })
+test('linked areas overlap across a repeated pair of folders only on distinct UTC days', () => {
+  const sample = (area, days) => ({
+    changes: days.map((day, i) => ({
+      id: area + day + '-' + i,
+      at: day * 86400 + i,
+      touched: new Set([area]),
+    })),
+  })
+  const api = sample('Services', [1, 2, 2])
+  const web = sample('Interface', [1, 2, 2])
+  const evidence = summarizeChanges([api, web])
+  assert.deepEqual(evidence.overlap, { areas: ['Interface', 'Services'], days: 2 })
+  assert.deepEqual(evidence, summarizeChanges([web, api]))
+  assert.equal(evidence.pairing, undefined)
+  assert.equal(summarizeChanges([api, web, web]).overlap, undefined)
+  assert.equal(summarizeChanges([api, sample('Interface', [2, 2])]).overlap, undefined)
+  assert.equal(summarizeChanges([api, sample('Interface', [1]), sample('Interface', [2])]).overlap, undefined)
+})

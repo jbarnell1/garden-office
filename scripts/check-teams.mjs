@@ -21,7 +21,10 @@ const { values } = parseArgs({
     workspace: { type: 'boolean' },
   },
 })
-assert.ok(!(values.worktrees && values.workspace), 'Choose automatic worktrees or manual workspace placement.')
+assert.ok(
+  !(values.worktrees && values.workspace),
+  'Choose automatic worktrees or manual workspace placement.',
+)
 const home = await mkdtemp(join(await realpath(tmpdir()), 'garden-planner-'))
 const typo = 'Fix the typo in the planner button label.'
 const hint = 'Keep the existing keyboard shortcut.'
@@ -157,7 +160,8 @@ async function exercise(browser, touch) {
   const tree = values.worktrees ? await checkout(folder) : undefined
   const workspace = values.workspace ? { linked: join(home, label + ' service') } : undefined
   const { hosts, solo, adapters, turn, approve } = fixture(folder, tree ?? workspace)
-  const launch = () => startServer({ projectPath: folder, native: !!workspace, conversationAdapters: adapters })
+  const launch = () =>
+    startServer({ projectPath: folder, native: !!workspace, conversationAdapters: adapters })
   let app = await launch()
   if (workspace) {
     await mkdir(workspace.linked)
@@ -260,7 +264,7 @@ async function exercise(browser, touch) {
     }
     await click('#hq-visit [data-purpose]')
     await click('#headquarters [data-plan]')
-    await find('#headquarters textarea').fill(typo + ' Then get an independent review.')
+    await find('#headquarters textarea:not([data-reference])').fill(typo + ' Then get an independent review.')
     await click('#headquarters [data-brief]')
     await wait('.hq-panel .tp-review')
     assert.deepEqual(actions, ['preview'])
@@ -270,8 +274,8 @@ async function exercise(browser, touch) {
     await click('.tp-roster [data-back]')
     await find('.tp-goal [name=goal]').fill(goal)
     await click('.tp-goal [data-back-draft]')
-    await wait('#headquarters textarea')
-    assert.equal(await find('#headquarters textarea').inputValue(), goal)
+    await wait('#headquarters textarea:not([data-reference])')
+    assert.equal(await find('#headquarters textarea:not([data-reference])').inputValue(), goal)
     await click('#headquarters [data-brief]')
     await wait('.hq-panel .tp-review')
     await click('.tp-review [data-back]')
@@ -350,7 +354,10 @@ async function exercise(browser, touch) {
     if (workspace) {
       const planned = previews.at(-1)
       assert.equal(planned[1].tree, workspace.id)
-      assert.deepEqual(planned.map((m) => !!m.workspace), [false, true, false])
+      assert.deepEqual(
+        planned.map((m) => !!m.workspace),
+        [false, true, false],
+      )
       assert.ok(planned.every((m) => !m.autoTree))
       assert.ok((await find('.tp-review').innerText()).includes(workspace.linked))
     }
@@ -382,7 +389,8 @@ async function exercise(browser, touch) {
     await click('.tp-review [data-start]')
     await wait('.hq-panel .tp-live')
     if (tree) assert.match(await find('.tp-members button').nth(1).innerText(), /Worktree 1/)
-    if (workspace) assert.ok((await find('.tp-members button').nth(1).innerText()).includes(label + ' service'))
+    if (workspace)
+      assert.ok((await find('.tp-members button').nth(1).innerText()).includes(label + ' service'))
     const lead = await turn(0, 1, [])
     assert.equal(hosts.length, 1)
     lead('I’ll ask for a boundary test.', { to: 1, text: testTask })
@@ -429,6 +437,7 @@ async function exercise(browser, touch) {
     await stage('practice')
     await click('[data-practice-member="1"]')
     await click('[name=rating][value=useful]')
+    await find('[name=reason]').selectOption('defect')
     assert.equal(await find('[name=rememberName]').isChecked(), false)
     await click('[name=rememberName]')
     await stage('feedback')
@@ -438,11 +447,24 @@ async function exercise(browser, touch) {
     const specialist = find('[data-practice-person="0"]')
     assert.ok((await specialist.innerText()).includes(names[1]))
     await click(specialist)
+    await click('#people-practice summary:has-text("Review evidence")')
+    await wait('#people-practice .pp-history:has-text("Defect caught")')
+    await click('#people-practice summary:has-text("Take a card")')
+    const localCard = await find('#people-practice textarea').inputValue()
+    assert.ok(localCard.includes(names[1]))
     await click('[data-preference=retired]')
     await wait('[data-practice-person="0"]:has-text("Retired")')
     await click(specialist)
     await click('[data-preference=normal]')
     await wait('[data-practice-person="0"]:has-text("Available")')
+    await click('[data-bring-specialist]')
+    await find('[data-bring-card] textarea').fill(localCard)
+    await wait('[data-preview]:has-text("already here")')
+    await find('[data-bring-card] textarea').fill(
+      'Ren · Architect · claude · 4 useful · 1 rework · 0 repeated',
+    )
+    await click('[data-bring-card] button')
+    await wait('[data-practice-person="1"]:has-text("On call")')
     await click('[data-practice-week]')
     await wait('#people-practice p:has-text("Too few")')
     await stage('retrospective')

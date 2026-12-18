@@ -5,6 +5,7 @@ import { mergeGeometries } from './merge.js'
 import { finish } from './architecture.js'
 import { buildEnvelope } from './envelope.js'
 import { buildGallery } from './gallery.js'
+import { buildWing } from './wing-interior.js'
 import { lobbyBoard } from './blocking.js'
 
 // Fine grain stays attached to the boards and stone as the sun moves.
@@ -50,6 +51,8 @@ export function atelierSurfaces() {
 
 export function buildAtelier(
   {
+    form,
+    passage,
     width = 10,
     depth = 7.6,
     glass: study = true,
@@ -172,6 +175,7 @@ export function buildAtelier(
   }
 
   const kit = { block, place, turned, wire, metal, ash, stone, glass, paper, clay }
+  buildWing({ form, width, depth, passage }, finishSet, kit)
   if (rooftop) skyTerrace(telescope, width, depth, kit)
   if (headquarters && floor === 2) archive([3.02, -Z + 0.21], kit)
   if (headquarters) {

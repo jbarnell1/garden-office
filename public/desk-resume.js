@@ -1,8 +1,9 @@
 import { workspaceLinks } from './workspace-links.js'
 import { esc, icon } from './studio-ui.js'
-import { conversationLimits, validName } from './contracts-conversation.js'
+import { conversationLimits, hosts, validName } from './contracts-conversation.js'
 
-const when = (at) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const when = (at) =>
+  !at ? '' : new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const shortName = (title = '') => title.slice(0, conversationLimits.name).trim()
 
 export function folderConversations(catalog, provider, tree) {
@@ -54,12 +55,15 @@ export function bindReturn({
     const currentLabel = folders?.find((f) => f.id === tree)?.label ?? ''
     manage.hidden = fresh.hidden = false
     workspaceLinks(manage, catalog.workspaces, active, folder, tree)
-    const canBrowse = provider === 'claude'
+    const host = hosts[provider]
+    const native = provider !== 'claude'
+    const canBrowse = !!host && (!native || catalog.installed?.includes(provider))
+    let confirmation
     panel.hidden = !known.length && !canBrowse && !linked.length
     panel.innerHTML = `<strong>${linked.length ? 'Continue a conversation' : 'Continue in this folder'}</strong>
       <input type="search" placeholder="Find a conversation" aria-label="Find a conversation" hidden>
       <div class="return-list"></div><small role="status"></small>
-      ${canBrowse ? `<button type="button" data-browse>${icon('search', 15)} Browse Claude Code history</button>` : ''}`
+      ${canBrowse ? `<button type="button" data-browse>${icon('search', 15)} Browse ${host} history</button>` : ''}`
     const list = panel.querySelector('.return-list')
     const search = panel.querySelector('input')
     const status = panel.querySelector('[role=status]')
@@ -110,9 +114,7 @@ export function bindReturn({
       for (const r of available)
         add(
           r.title || 'Untitled conversation',
-          [r.readOnly ? 'May be open · Save link only' : 'Continue here · Claude Code', when(r.at)].join(
-            ' · ',
-          ),
+          [r.readOnly ? 'May be open · Save link only' : 'Continue here · ' + host, when(r.at)].join(' · '),
           () => link(r),
         )
       if (linked.length && list.childElementCount) {
@@ -133,9 +135,9 @@ export function bindReturn({
       }
       list.hidden = !list.childElementCount
       status.textContent = loading
-        ? 'Checking Claude Code on this computer…'
+        ? 'Checking ' + host + ' on this computer…'
         : failed
-          ? 'Could not check Claude Code.'
+          ? 'Could not check ' + host + '. Check the installed version and sign-in.'
           : list.childElementCount
             ? ''
             : needle
@@ -148,10 +150,10 @@ export function bindReturn({
       if (loading) return
       invalidate()
       fresh.hidden = manage.hidden = true
-      panel.innerHTML = `<b>${esc(row.title || 'Claude Code')}</b><small>${esc(when(row.at))}</small>
+      panel.innerHTML = `<b>${esc(row.title || host)}</b><small>${esc(when(row.at))}</small>
       <label>Desk name<input data-alias maxlength="${conversationLimits.name}"></label>
       <label>Role or task · optional<input data-topic maxlength="${conversationLimits.topic}" placeholder="e.g. API review"></label>
-      <small>Save a private link in Recent. Claude Code keeps the transcript. ${row.readOnly ? 'This chat may still be open. Close it in Claude Code before resuming here.' : 'Resume only after closing the original chat.'}</small>
+      <small>Save a private link in Recent. ${host} keeps the transcript. ${row.readOnly ? 'This chat may still be open. Close it in ' + host + ' before resuming here.' : 'Resume only after closing the original chat.'}</small>
       <small role="status"></small>
       ${row.readOnly ? '' : '<button type="button" class="primary" data-continue>Save and review connection</button>'}
       <button type="button" class="secondary" data-link>Save to Recent</button>
@@ -185,7 +187,14 @@ export function bindReturn({
           note.textContent = 'Verifying this link…'
           try {
             const result = await call(
-              { action: 'rememberClaude', id: row.id, name, seat, topic, tree },
+              {
+                ...(native ? { action: 'rememberNative', provider } : { action: 'rememberClaude' }),
+                id: row.id,
+                name,
+                seat,
+                topic,
+                tree,
+              },
               signal,
             )
             const updated = await call({ action: 'catalog' }, signal)
@@ -220,7 +229,32 @@ export function bindReturn({
         available = []
         paint()
         try {
-          const { rows } = await call({ action: 'claudeHistory', tree }, signal)
+          if (native && !confirmation) {
+            const preview = await call({ action: 'previewHistory', provider, tree }, signal)
+            if (!current()) return
+            confirmation = preview.confirm
+            loading = browse.disabled = false
+            paint()
+            const info = document.createElement('small')
+            info.style.overflowWrap = 'anywhere'
+            info.textContent =
+              'Start ' +
+              preview.binary +
+              ' in ' +
+              preview.cwd +
+              ' to list recent titles. Project settings and hooks may run. No chat will open.'
+            info.dataset.historyReview = ''
+            browse.before(info)
+            browse.textContent = 'Trust and list ' + host + ' chats'
+            browse.focus()
+            return
+          }
+          const { rows } = await call(
+            native
+              ? { action: 'nativeHistory', provider, tree, confirm: confirmation, trusted: true }
+              : { action: 'claudeHistory', tree },
+            signal,
+          )
           if (!Array.isArray(rows)) throw Error()
           available = rows
         } catch {
@@ -229,7 +263,9 @@ export function bindReturn({
         if (!current()) return
         loading = browse.disabled = false
         browse.dataset.checked = 'true'
-        browse.textContent = 'Refresh Claude Code history'
+        confirmation = undefined
+        panel.querySelector('[data-history-review]')?.remove()
+        browse.textContent = 'Refresh ' + host + ' history'
         paint()
       }
   }

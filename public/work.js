@@ -16,7 +16,7 @@ const cast = [
   'Finn',
   ...names.filter((v) => !['Maya', 'Ada', 'Theo', 'Iris', 'Ben', 'Aya', 'Finn'].includes(v)),
 ]
-export function buildOffice(key, settings = {}, sessions = null, now = Date.now()) {
+export function buildOffice(key, settings = {}, sessions = null, now = Date.now(), linkedWorkspace = false) {
   const example = sessions === null
   const {
     width,
@@ -45,6 +45,7 @@ export function buildOffice(key, settings = {}, sessions = null, now = Date.now(
   for (let base = 0; base < size; base += capacity) {
     const level = floors.length
     const config = dimensions(key, level, capacity)
+    if (linkedWorkspace) config.linked = true
     if (width && depth) Object.assign(config, { width, depth })
     if (settings.veranda ?? (!width && example)) config.veranda = true
     Object.assign(config, { garden: garden ?? true, glass: glass ?? config.glass, deskShift })
@@ -68,7 +69,15 @@ export function buildOffice(key, settings = {}, sessions = null, now = Date.now(
       return inferred[k] ?? (i === 0 ? 'intake' : i === 1 ? 'review' : 'studio')
     })
     const linked = people.map((p) => assigned[p?.parent] - base - 1)
-    const plan = generate(key, level, zones, config, bays.slice(base, base + capacity), linked)
+    const plan = generate(
+      key,
+      level,
+      zones,
+      config,
+      bays.slice(base, base + capacity),
+      linked,
+      people.map((p) => Boolean(p?.linked)),
+    )
     plan.castStart = base % 6
     plan.looks = exampleLooks(base, people.length, example ? settings.costumes : undefined)
     plan.bays.forEach((v, i) => (bays[base + i] = v))
@@ -77,6 +86,7 @@ export function buildOffice(key, settings = {}, sessions = null, now = Date.now(
   nameFloors(floors, settings.floorNames)
   return {
     capacity,
+    linkedWorkspace,
     floors,
     assigned,
     occupied,
@@ -186,7 +196,7 @@ export function recap(office, updates, example, board = officeSeats(office)) {
             personId: p.id,
             name: p.name,
             at,
-            source: 'Release watch',
+            source: p.role === 'Research watcher' ? 'Research watch' : 'Release watch',
             release: tag,
             text: `I found ${source} ${tag}. The source is at my desk.`,
           },

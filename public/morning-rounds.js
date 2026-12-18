@@ -44,7 +44,7 @@ export async function morningRounds(ctx, local, visit) {
     : desktop
       ? 'Visited offices'
       : 'This project'
-  function show(i) {
+  function show(i, reading = false) {
     const card = cards[i]
     if (!card)
       return page(
@@ -66,7 +66,13 @@ export async function morningRounds(ctx, local, visit) {
         visit: () => (card.key ? other(card) : visit(card)),
       },
     )
-    briefVoice(story, card.title + '. ' + card.text)
+    const next =
+      i + 1 < cards.length
+        ? () => {
+            if (active()) show(i + 1, true)
+          }
+        : undefined
+    briefVoice(story, card.title + '. ' + card.text, next, reading)
     if (card.row) present(card.row, open)
   }
   async function other(card) {

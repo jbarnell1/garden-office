@@ -2,6 +2,7 @@ import { esc, icon, validPortrait } from './studio-ui.js'
 import { sameRecovery } from './contracts-turn.js'
 import { stamp } from './profile.js'
 import { insideMarkup } from './inside.js'
+import { tableVisit } from './return-table.js'
 
 // Carry a non-actionable reference through the tour. Permission text,
 // approval keys and private drafts are only available at the desk.
@@ -88,6 +89,8 @@ export function nextMoment(tour, locate, level, motion) {
   const target = row.personId && locate(row.personId)
   tour.level = motion && target ? target.level : level
   tour.speaker = target?.level === tour.level ? target.index : -1
+  tour.age = 0
+  tour.table = tableVisit(tour, locate)
   if (tour.inside) {
     if (tour.index === 0) tour.paused = !motion
     // Leave the last result in view until the viewer chooses what to try.
@@ -107,7 +110,7 @@ export function standupMarkup(
   { reviewed, motion, offline, now, canVisit, canOpenReview, saving, partial, portrait },
 ) {
   const row = tour.rows[tour.index]
-  const name = row.name || 'Desk ' + row.seat
+  const name = tour.table?.name || row.name || 'Desk ' + row.seat
   const face = validPortrait(portrait)
     ? `<img src="${portrait}" alt="" class="portrait" width="36" height="36">`
     : ''
@@ -118,10 +121,11 @@ export function standupMarkup(
   const decision = row.kind === 'decision'
   const withdrawn = (row.request || row.reply || row.recovery || row.release) && row.withdrawn
   const detail = [
+    tour.table?.place,
     row.worktreeLabel,
     row.ticket,
     withdrawn && row.release
-      ? 'Previous release'
+      ? 'Previous finding'
       : withdrawn
         ? row.recovery
           ? 'Previous checkpoint'
@@ -138,7 +142,7 @@ export function standupMarkup(
   const more = tour.index + 1 < count
   const text =
     withdrawn && row.release
-      ? 'That release has been read or the watch has changed.'
+      ? 'That finding has been read or the watch has changed.'
       : withdrawn
         ? row.reply || row.recovery
           ? 'This conversation moved on. Check Conversations for the latest.'
@@ -165,7 +169,7 @@ export function standupMarkup(
       ${row.request && !row.withdrawn && canVisit && !offline ? '<button data-act="openDecision">Open desk</button>' : ''}
       ${row.recovery && !withdrawn && canVisit && !offline ? '<button data-act="openCheckpoint">Visit desk</button>' : ''}
       ${row.reply && !row.withdrawn && canVisit && !offline ? `<button data-act="openReply">${row.reply.reviewedReply ? 'Review reply' : 'Read reply'}</button>` : ''}
-      ${row.release && !withdrawn && canVisit && !offline ? '<button data-act="resident">View release</button>' : ''}
+      ${row.release && !withdrawn && canVisit && !offline ? '<button data-act="resident">View finding</button>' : ''}
       ${!row.release && !row.request && !row.reply && !row.recovery && canVisit && !offline ? `<button data-visit="${esc(row.personId)}">Visit</button>` : ''}
       ${canOpenReview && !offline ? '<button data-act="reviewDesk">Review desk</button>' : ''}
       <button class="tour-next" data-act="advance">${more ? 'Next' : 'Done'} ${icon(more ? 'chevron-right' : 'check', 14)}</button>

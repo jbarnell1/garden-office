@@ -22,7 +22,8 @@ const label = (row) => (row.current ? 'Current worktree' : row.label)
 function deskState(p, zone, local, offline) {
   if (!local) return zoneNames[zone]
   if (offline) return 'Offline'
-  if (p.resident) return p.resident.tag ? 'New release' : p.resident.state
+  if (p.resident)
+    return p.resident.tag ? (p.role === 'Research watcher' ? 'New paper' : 'New release') : p.resident.state
   return p.type === 'waiting' ? 'Needs you' : activity[p.type]
 }
 

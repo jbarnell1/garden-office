@@ -1,5 +1,5 @@
 import { workShape } from './work-shape.js'
-import { historyNote } from './contracts-history.js'
+import { historyNote, overlapNote } from './contracts-history.js'
 import { esc, icon, validPortrait } from './studio-ui.js'
 import { teamLimits } from './contracts-team.js'
 
@@ -18,6 +18,7 @@ function evidence(project) {
   const lines = [`Room for ${suggested} ${suggested === 1 ? 'desk' : 'desks'} in the suggested layout.`]
   const context = historyNote(summary)
   if (context) lines.push(context)
+  if (summary.overlap) lines.push(overlapNote(summary.overlap))
   const primary = summary.areas?.[0]
   if (primary)
     lines.push(

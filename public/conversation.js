@@ -1,6 +1,10 @@
+import { permissionText } from './review-lines.js'
+export { permissionText }
+import { previewFile } from './reply-code.js'
 import { answerOptions } from './answer-options.js'
 import { voiceControls } from './voice-controls.js'
-import { intakeGuide } from './contracts-intake.js'
+import { intakeGuide, isReception } from './contracts-intake.js'
+import { intakeGoal } from './intake-prompt.js'
 import { modeLabel } from './desk-options.js'
 import { checkpointDraft } from './handover-note.js'
 import { intakeTopic } from './contracts-conversation.js'
@@ -56,13 +60,6 @@ export function decisions(prompt) {
   const options = prompt.options
   return Array.isArray(options) ? ['deny', 'allow'].filter((option) => options.includes(option)) : []
 }
-// Preserve the evidence in a permission request while making normally
-// invisible direction overrides and control characters explicit.
-export const permissionText = (value) =>
-  String(value).replace(
-    /[\p{Bidi_Control}\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b\ufeff]/gu,
-    (c) => '⟦U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0') + '⟧',
-  )
 function signature(prompt) {
   return JSON.stringify([
     prompt.key,
@@ -159,6 +156,7 @@ export function conversationPanel({
   root,
   send,
   skipPlanning,
+  resumePlanning,
   interrupt,
   respond,
   stop,
@@ -178,6 +176,7 @@ export function conversationPanel({
   profile,
   savedDraft,
   voice = false,
+  saveVoice,
 }) {
   let view
   const current = (record) => view?.record === record
@@ -261,6 +260,7 @@ export function conversationPanel({
         chip.innerHTML = `<span>${esc(item.name)}</span>${item.busy ? '…' : icon('x', 13)}`
         chip.onclick = () => removeFile(record, item)
         files.append(chip)
+        if (!chip.disabled && item.source) files.append(previewFile(item, item.source))
       })
     }
     help.classList.toggle('cv-over', over)
@@ -601,6 +601,25 @@ export function conversationPanel({
       planReply && session.topic === intakeTopic
         ? (text, goal) => run(record, 'forward', () => planReply(record.id, text, goal))
         : null,
+      resumePlanning && isReception(session)
+        ? (prompt) => {
+            // Preserve only this proposal's user goal. The prior reference,
+            // attachments and agent answer already belong to this session.
+            const goal = intakeGoal(prompt)
+            const draft = goal + '\n\nChange the plan to '
+            if (view !== v) return
+            if (!goal || draft.length >= messageLimit)
+              return issue(record, 'Write a short goal in a new message to revise the plan.')
+            if (v.session.state !== 'idle' || v.session.staged || !prepareDraft(record.id, draft))
+              return issue(record, 'Finish the current turn or draft before revising the plan.')
+            record.error = ''
+            resumePlanning(record.id)
+            v.field.value = draft
+            v.field.oninput()
+            v.field.focus()
+            v.field.setSelectionRange(draft.length, draft.length)
+          }
+        : null,
     )
     button('skipPlanning').onclick = () => {
       if (!record.pending) skipPlanning?.(record.id)
@@ -647,7 +666,7 @@ export function conversationPanel({
       if (canDiscard(v)) confirmAction(v, 'discard')
     }
     v.field.value = record.text
-    if (voice) v.voice = voiceControls(v, messageLimit)
+    if (voice) v.voice = voiceControls(v, messageLimit, saveVoice)
     if (savedDraft) {
       v.shelf = draftShelf(v, button, (action, payload, apply) =>
         run(record, action, async () => {

@@ -26,9 +26,23 @@ Choose **+ → Claude Code**, select the original working folder and choose **Br
 
 - **Save to Recent** keeps a private link. This works even if the original conversation is still active. It never sends a message.
 - **Save and review connection** prepares a resume. Close the original session in Claude Code first. If the office cannot confirm its status, keep the link, then try again from **Recent**.
-- Check the exact folder and application. Confirm that you closed the chat elsewhere, then select **Resume**. The provider restores its own context. Claude Code’s earlier transcript stays with Claude Code.
+- Check the exact folder and application. Confirm that you closed the chat elsewhere, then select **Resume**. The provider restores its own context. The resumed desk can display up to 12 recent text messages from the verified local log. If the excerpt is missing, the desk shows new messages as they arrive.
 
-The list is a bounded local view of sessions eligible for the provider’s [resume command](https://code.claude.com/docs/en/how-claude-code-works). It can omit older sessions, unsupported log formats, subagents and sessions from a different physical folder. The picker also groups known desks and Recent links from other available worktrees and linked folders. Search includes the folder label. Opening a saved link rechecks the original destination. Codex and Copilot show open desks and Garden Office links. External Claude history is only read on request in the chosen folder.
+The list is a bounded local view of sessions eligible for the provider’s [resume command](https://code.claude.com/docs/en/how-claude-code-works). It can omit older sessions, unsupported log formats, subagents and sessions from a different physical folder. The picker also groups known desks and Recent links from other available worktrees and linked folders. Search includes the folder label. Opening a saved link rechecks the original destination. External history requires a separate request in the chosen folder.
+
+## Browse Codex and Copilot
+
+Choose **+**, select the provider and original folder, then **Browse**. Review the executable and folder before choosing **Trust and list**. This launches the installed provider to ask for recent titles. Its normal startup settings and hooks can run. Browsing never opens a conversation or submits a prompt.
+
+- **Codex** checks recent non-archived CLI and editor threads for this exact checkout. Active entries are link-only. The app checks the selected thread again before resuming.
+- **Copilot** needs a CLI that advertises listing and loading via ACP and an account allowed to use it. A successful listing does not prove that a model turn is available. Some versions return only a first page.
+- The picker shows at most 100 results from the provider’s recent list. An untitled entry uses its date if available. Ineligible, ambiguous or older records can be missing. Verify the folder before continuing.
+
+**Save to Recent** stores a private pointer. Close other clients first and confirm that you released the conversation. The office checks the folder and provider again when you connect. Two Garden Office services sharing the same local data directory cannot hold the same native writer. An unrelated app cannot see this lock. Never continue typing there after transferring the chat.
+
+### Read and review
+
+Expand the conversation to inspect a table or diagram. Finished code fences have light syntax cues for common languages and unified patches show added and removed lines inside declared hunks. The copy action preserves the original text. A patch in a reply is a suggestion. Use the checkout’s change review to inspect real edits. Beside a staged attachment, choose **Preview** to inspect the local image or text before sending. The preview shows at most the first 24,000 bytes of text.
 
 ## Change settings and read replies
 
@@ -86,7 +100,7 @@ For a familiar face, select the person’s name, open **Edit character** and sav
 
 Choose **Conversations**, then search by person, task label, provider or folder. Active entries return to an open worker. A saved link reopens a particular provider thread after another folder and program check. Close that thread in other clients first. Two copies of the app cannot establish exclusive ownership across processes. A missing folder or failed resume needs attention. Start a fresh conversation explicitly if you want a clean slate.
 
-The local server retains a bounded view of each open conversation in memory, up to 180 entries and about 256,000 characters. Codex may supply a few recent messages when resuming. Claude Code restores its own context and shows new messages from this visit. Context remaining appears only when the provider supplies usable metrics. **Forget** removes a closed conversation’s local shortcut. It leaves the provider’s own history and files untouched. See [data flow and retention](DATA-FLOW.md).
+The local server retains a bounded view of each open conversation in memory, up to 180 entries and about 256,000 characters. Codex may supply a few recent messages when resuming. Claude Code restores its own context. A reviewed history import may also show recent local text. Context remaining appears only when the provider supplies usable metrics. **Forget** removes a closed conversation’s local shortcut. It leaves the provider’s own history and files untouched. See [data flow and retention](DATA-FLOW.md).
 
 ### Continue here
 

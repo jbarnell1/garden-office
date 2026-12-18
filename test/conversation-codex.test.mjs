@@ -206,7 +206,13 @@ async function fixture(mode, threadId) {
         notify('turn/completed', { turn: { id: 'turn', status: 'failed', error: actual } })
       } else if (mode === 'failed') completed('failed')
       else if (mode === 'malformed') process.stdout.write('{malformed\n')
-      else if (mode === 'interrupt') {
+      else if (mode === 'earlyStop') {
+        stage = 'beforeStart'
+        setTimeout(() => {
+          stage = 'interrupt'
+          notify('turn/started', { turn: { id: 'turn', status: 'inProgress' } })
+        }, 120)
+      } else if (mode === 'interrupt') {
         out({
           id: 10,
           method: 'item/fileChange/requestApproval',
@@ -420,6 +426,19 @@ test('Codex only recognizes typed limit errors on the current failed turn', asyn
   }
   assert.ok(!JSON.stringify(s.events).includes('PRIVATE'))
   await h.close()
+})
+
+test('a stop just after turn/start waits for native task registration', async (t) => {
+  const s = await setup(t)
+  if (!s) return
+  const h = await openCodex(s.opts, s.launch('earlyStop'))
+  try {
+    await h.send('start')
+    await h.interrupt()
+    await s.wait('done')
+  } finally {
+    await h.close()
+  }
 })
 
 test('Codex scopes approvals and interrupts only a verified turn', async (t) => {

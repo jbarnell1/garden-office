@@ -8,12 +8,15 @@ import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
 import { startServer } from '../server.mjs'
 import { intakeGuide } from '../public/contracts-intake.js'
+import { intakeRequest } from '../public/intake-prompt.js'
 
 const { values } = parseArgs({ options: { channel: { type: 'string' }, shots: { type: 'string' } } })
 const root = await mkdtemp(join(await realpath(tmpdir()), 'garden-reception-'))
 process.env.GARDEN_OFFICE_HOME = join(root, 'private')
 const browser = await chromium.launch({ channel: values.channel, headless: true })
 const goal = 'Help me plan the garden calendar.'
+const request = intakeRequest(goal, 'Sample ticket API-42 · Private excerpt for Maya')
+const revised = goal + '\n\nChange the plan to keep one owner.'
 const answer =
   'I’d split the calendar and the import.\n\n### Proposed team\n- Lead: Design the calendar\n- Helper: Import the planting dates\n- Reviewer: Verify seed dates'
 async function check(phone) {
@@ -35,7 +38,15 @@ async function check(phone) {
           async close() {},
           async send(text) {
             sends.push(text)
-            emit({ type: 'text', text: sends.length === 1 ? answer : 'Checking the calendar.' })
+            emit({
+              type: 'text',
+              text:
+                sends.length === 1
+                  ? answer
+                  : text === intakeGuide + revised
+                    ? 'One owner can cover both parts.\n\n### Proposed team\n- Lead: Plan the calendar and verify the import'
+                    : 'Checking the calendar.',
+            })
             emit({ type: 'done' })
           },
         }
@@ -101,17 +112,18 @@ async function check(phone) {
     await wait('.cv-intake summary')
     assert.equal(launches, 1)
     assert.deepEqual(sends, [])
-    await page.fill(field, goal)
+    await page.fill(field, request)
     await click('[data-chat=send]')
     const review = 'button:has-text("Review 3 roles")'
     await wait(review)
-    assert.deepEqual(sends, [intakeGuide + goal])
-    assert.equal(await page.innerText('.cv-user'), goal)
+    assert.deepEqual(sends, [intakeGuide + request])
+    assert.equal(await page.innerText('.cv-user'), request)
     await page.waitForSelector('.cv-intake', { state: 'hidden' })
     await shot('proposal')
     await click(review)
     await wait('.tp-review [data-start]:enabled')
     const summary = await page.innerText('.tp-review')
+    assert.doesNotMatch(summary, /Private excerpt/)
     assert.match(summary, /A team of 3/)
     assert.match(summary, /Roles proposed in chat/)
     for (const term of [goal, 'Design the calendar', 'Import the planting dates', 'Verify seed dates'])
@@ -124,10 +136,25 @@ async function check(phone) {
     assert.match(await page.inputValue('fieldset [name=role]'), /Design the calendar/)
     await page.keyboard.press('Escape')
     assert.equal(launches, 1)
+    const adjust = 'button:has-text("Adjust with Maya")'
+    await page.fill(field, 'Keep this draft')
+    await click(adjust)
+    assert.equal(await page.inputValue(field), 'Keep this draft')
+    await page.fill(field, '')
+    await click(adjust)
+    assert.equal(await page.inputValue(field), goal + '\n\nChange the plan to ')
+    await page.keyboard.type('keep one owner.')
+    await click('[data-chat=send]')
+    await click('button:has-text("Review 1 role")')
+    await wait('.tp-review [data-start]:enabled')
+    assert.match(await page.innerText('.tp-review'), /keep one owner/)
+    assert.match(await page.innerText('.tp-review'), /Plan the calendar and verify the import/)
+    await click('.tp-review [data-cancel-review]')
+    assert.equal(launches, 1)
     await page.fill(field, 'Anything else?')
     await click('[data-chat=send]')
     await wait('.cv-text:has-text("Checking the calendar.")')
-    assert.deepEqual(sends, [intakeGuide + goal, 'Anything else?'])
+    assert.deepEqual(sends, [intakeGuide + request, intakeGuide + revised, 'Anything else?'])
     await click('[data-chat=back]')
     await wait(ask)
     if (phone) await click(ask)
@@ -140,6 +167,12 @@ async function check(phone) {
     await wait('.cv-user:has-text("Thanks")')
     assert.equal(sends.at(-1), 'Thanks')
     assert.equal(launches, 1)
+    await click('button:has-text("Review 1 role")')
+    await click('.tp-review [data-start]:enabled')
+    await wait('.tp-live')
+    assert.equal(launches, 2)
+    assert.match(sends.at(-1), /keep one owner/)
+    assert.doesNotMatch(sends.at(-1), /Private excerpt/)
     assert.deepEqual(errors, [])
     console.log(phone ? 'Phone' : 'Laptop', 'verified')
   } catch (error) {

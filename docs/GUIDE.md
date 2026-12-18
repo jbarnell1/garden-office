@@ -2,17 +2,19 @@
 
 [Back to Garden Office](../README.md) · [Interactive demo](https://jbarnell1.github.io/garden-office/)
 
+[Try the courtyard wing](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.clear.920.84.58.2.7.irgspt) or use **Layout → Room templates → Atrium**. [See how the bridges, pavilion desks and HQ lift work](ARCHITECTURE-16.md). For a local introduction, follow the [six-desk working day](WORKDAY.md).
+
 **First visit.** On desktop, choose a project folder. In an empty local office open **A first visit with Maya**. Link related repositories individually if needed. The guide lists installed command-line tools. Each provider handles sign-in. Continue to Maya, choose **+** to start or resume, or try a fictional chat when practice is available. The introduction runs locally and sends nothing to a model. Skip it with **×** and reopen it under **Office tools → First visit**.
 
 See [How Garden Office works](ARCHITECTURE.md) for the relationship between a character, a conversation, a provider turn and a resident assignment. It includes the recovery rules and offline evaluation commands.
 
 ## Bring your existing work into the studio
 
-In **Local sessions**, use **+** to choose a provider and folder. Pick **Start fresh** or choose an open desk or saved link under **Continue in this folder**. For older Claude sessions, select **Browse Claude Code history**. Expand **Model & settings** to name a new desk or keep a link in **Recent**. Click the model below the worker’s name to change settings between turns. [Conversation guide](CONVERSATIONS.md)
+In **Local sessions**, use **+** to choose a provider and folder. Pick **Start fresh** or choose an open desk or saved link under **Continue in this folder**. For an older conversation, choose **Browse** under the selected provider. Codex and Copilot ask you to verify the application and folder before listing recent titles. Expand **Model & settings** to name a new desk or keep a link in **Recent**. Click the model below the worker’s name to change settings between turns. [Conversation guide](CONVERSATIONS.md)
 
 On desktop, open the project name → **Workspace folders**. Link each repository you want included in local suggestions. A parent folder can hold the office without being a Git repository. [Workspace guide](WORKSPACES.md)
 
-Choose **Talk to Maya** to continue an intake conversation or review a new connection. Describe what you need once. Open **Planning with Maya** to inspect or skip the planning instructions for the next message. A response with a proposed team offers a role count to review. **Suggest team** uses a local estimate if no proposal was recognized. Read who will do what and where, then choose **Approve and start** or **Edit plan**. [Team guide](TEAMS.md)
+Choose **Talk to Maya** to continue an intake conversation or review a new connection. Describe what you need once. Open **Planning with Maya** to inspect or skip the planning instructions for the next message. A response with a proposed team offers a role count to review. **Suggest team** uses a local estimate if no proposal was recognized. Read who will do what and where. Choose **Adjust with Maya** to change the scope in conversation, then review the revised plan before choosing **Approve and start**. [Walk through a morning with Maya](MAYA-DAY.md). [Team guide](TEAMS.md)
 
 ### Glance at a desk
 
@@ -136,7 +138,9 @@ Open **+ → Check work tools**. Enter the executable names you use and choose *
 
 In a trusted local project, open **Motion and display → Resident desk · Iris**. Pick Claude Code, Codex or Copilot CLI, a schedule, a daily cap and how many releases to keep. **Start release watch** authorizes a recurring anonymous read of that tool’s [latest stable GitHub release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release). No model runs for a check. The first sighting is new. Iris can miss releases that appear between checks.
 
-- **Suggest topics from future release notes** is optional. Iris can match keywords such as permissions or worktrees on this computer and suggest a question to check here. A match can be wrong. Verify it against the release. Turn the option off to remove saved topic hints.
+For a research watch, choose **Hugging Face Daily Papers** instead. [Familiar specialists and Iris’s research notebook](LIVING-COMPANY.md) covers the feed, matched experiment results, cross-project specialist cards and the evidence behind staffing advice.
+
+- **Suggest topics and experiments for new findings** is optional. Iris can match keywords such as permissions or worktrees on this computer and suggest a question to check here. A match can be wrong. Verify it against the source. Turn the option off to remove saved topic hints and any associated research measurements.
 - **Why this project?** appears for releases with topic hints. It compares the topics with the project’s connected worktrees and up to seven days of visible signals from the watched tool. Iris favors a local match, then topics that appear in more saved releases. When there’s no matching signal she says so. Expand the source section to check the selected tag and up to one related tag. **Draft a question** or **Draft a proposal** carries the suggested test, a reason to keep the current workflow and the source links. Check the wording before sending.
 - From **Why this project?**, choose **Record a local decision**. **Defer** marks the item read and saves it for follow-up. **Keep current approach** marks it read and clears its follow-up. **Reopen** clears the decision alone. Changing the follow-up manually clears the decision, and dropping the release from history removes both.
 - Choose **Plan an experiment** to edit a brief asking for a baseline, an isolated comparison, an independent check and a rollback plan. This opens the ordinary team planner. It does not create a checkout or authorize work. Review the budget and permissions there before starting any team.
@@ -144,7 +148,7 @@ In a trusted local project, open **Motion and display → Resident desk · Iris*
 - Choose **Follow up** on a release to find it in **Follow-ups** after restarting. The usual history limit still applies. **Keep new findings at Iris’s desk** skips standup announcements without marking anything read.
 - **Draft a question** includes the source. Review it and **Send to desk** for an active conversation. **Draft in new conversation** opens a composer after the folder and provider review. Keep the suggested task label and check **Keep a local link in Recent** if you want to return later. Once the thread is saved and closed, choose **Continue a recent conversation** from another finding. Confirm the folder, model and provider before resuming. Opening a new or saved desk leaves the draft unsent. The provider may need permission to read the URL.
 - **Draft a proposal** opens the team planner with an editable goal, source and a suggested check. An existing team stays intact. Review the proposed roster, folders and limits separately before authorizing any work.
-- **Release desk → Schedule and checks** shows attempts and successes separately. **Revise schedule** preserves today’s usage. Changing the frequency starts a new interval at save time. Reducing history requires confirmation when it removes saved releases. To change tools, retire the watch and start again.
+- **Iris’s desk → Schedule and checks** shows attempts and successes separately. **Revise schedule** preserves today’s usage. Changing the frequency starts a new interval at save time. Reducing history requires confirmation when it removes saved findings. To change sources, retire the watch and start again.
 - **Pause** stops checks. Starting or resuming makes a check due, subject to the daily cap and quiet hours. **Run now** can skip quiet hours while active. Failed attempts count toward the cap. **Retire watch** removes settings and saved releases. The daily count carries over until local midnight.
 
 For coverage on another machine, follow [the worker guide](IRIS-WORKER.md). Pair the signed file at an empty resident desk. A report is a snapshot. **Disconnect worker** removes the local copy. Stop the assignment separately on the worker machine.
@@ -279,7 +283,7 @@ Open **Conversations → Waiting for you** to find questions and approvals. [Ans
 
 ### Voice beta
 
-Where dictation is supported, hold **Ctrl+Shift+M** or **⌘⇧M** in the composer and release **M** to review your draft. An expanded conversation offers a voice picker when the device provides multiple local voices. The choice stays with the open desk. At reception or on morning rounds, **Read this update** speaks the current summary when a matching local voice is available.
+Where dictation is supported, hold **Ctrl+Shift+M** or **⌘⇧M** with a desk open and release **M** to review your draft. An expanded conversation offers a voice picker when the device provides multiple local voices. A saved conversation keeps the choice across restarts. Hold the shortcut while a reply plays to interrupt and dictate. Voice input always lands in an editable draft. At reception or on morning rounds, **Read this update** speaks one summary. **Read the round** continues through the remaining available summaries. Escape stops playback. No visit or decision is triggered.
 
 In a local conversation, hold the **microphone** with your pointer or focus it and hold **Space**. Allow microphone access when prompted. Wait for **Listening**, speak, then release. Edit the draft and send it yourself. **Escape** discards a recording. A new approval, typing, moving to another chat or leaving the window also cancels it. A recording stops after one minute. If the permission prompt interrupts your first attempt, hold again.
 
@@ -451,7 +455,7 @@ Observation is the default. [New conversation](CONVERSATIONS.md) lets you respon
 
 ### Find a chat across linked folders
 
-Choose **+** and a provider. Desks in the selected folder come first. Expand a folder underneath or search by name, folder or topic. Open a running desk to return to its current draft. **Continue here** on a saved link leads to the ordinary connection check. **In another office** means that office still holds the conversation. External Claude Code history requires a separate **Browse Claude Code history** action in the selected folder.
+Choose **+** and a provider. Desks in the selected folder come first. Expand a folder underneath or search by name, folder or topic. Open a running desk to return to its current draft. **Continue here** on a saved link leads to the ordinary connection check. **In another office** means that office still holds the conversation. Use **Browse** to request history in this folder. Close the original chat before resuming an imported conversation. [Check provider differences](CONVERSATIONS.md#browse-codex-and-copilot).
 
 Choose **Expand table** or **Expand diagram** under a reply to read it in the wider conversation view. Press **Esc** to return to the desk. The same transcript and draft stay open.
 
@@ -467,7 +471,7 @@ Choose **Headquarters** in **Explore the demos** or select its island on **Proje
 
 Choose **Morning rounds** for a guided look at visited offices on desktop. Select the visitor at Maya’s table to return to their desk. If the office closed during team work, open **Team planner** to check the [assignment summary](TEAMS.md). A new plan requires fresh approval.
 
-**Project mail** brings approved work references into a goal. [Pair a source](PROJECT-MAIL.md), review a reference and optionally combine it with a second one. The separate connector has simulated coverage. Check company policy before connecting real sources.
+**Project mail** brings approved work references into a goal. [Pair a source](PROJECT-MAIL.md), review each excerpt and combine up to four in one draft. The separate connector has simulated coverage. Check company policy before connecting real sources.
 
 In **People**, private ratings on named specialists can suggest inviting someone again, clarifying the brief, keeping them on call or retiring the role. Each suggestion explains the counts. Only a choice you make changes future preferences. The person’s open conversations continue. **Restore** makes a retired profile available again. A new release from Iris can also appear at reception after pending decisions. **Keep new findings at Iris’s desk** suppresses that announcement.
 

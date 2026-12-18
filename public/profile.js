@@ -165,7 +165,7 @@ export function profileFacts({ p, local, seat, zone, disconnected }) {
   if (local && p.resident)
     return {
       area,
-      host: 'Release watch',
+      host: p.role === 'Research watcher' ? 'Research watch' : 'Release watch',
       model: p.resident.source,
       state: disconnected ? 'Feed unavailable' : p.resident.state,
       timeline: [],
@@ -245,9 +245,9 @@ export function profile({
       </div>
       <section class="p-activity">
         <div class="p-state quiet"><b>${exampleWatch ? 'Canopy · Two saved findings' : esc(state)}</b></div>
-        ${p.resident?.tag && !disconnected ? `<p class="p-hint">New release · ${esc(p.resident.tag)}</p>` : ''}
+        ${p.resident?.tag && !disconnected ? `<p class="p-hint">New finding · ${esc(p.resident.tag)}</p>` : ''}
         ${!disconnected ? briefMarkup(exampleWatch) : ''}
-        ${exampleWatch ? '' : `<button class="secondary" data-act="irisTalk" aria-haspopup="dialog" ${disconnected ? 'disabled' : ''}>Conversation with Iris</button><button class="primary" data-act="resident" aria-haspopup="dialog" ${disconnected ? 'disabled' : ''}>Release desk</button>`}
+        ${exampleWatch ? '' : `<button class="secondary" data-act="irisTalk" aria-haspopup="dialog" ${disconnected ? 'disabled' : ''}>Conversation with Iris</button><button class="primary" data-act="resident" aria-haspopup="dialog" ${disconnected ? 'disabled' : ''}>Iris’s desk</button>`}
       </section>
     </div>`
   }

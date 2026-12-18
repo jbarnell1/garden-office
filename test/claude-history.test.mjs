@@ -145,3 +145,29 @@ test('bounded edge reads and physical identity reject truncated metadata, stale 
     [],
   )
 })
+
+test('only reviewed single-session excerpts include text, excluding meta, tools and thinking', async (t) => {
+  const { cwd, home, first, list, add } = await fixture(t)
+  const hostId = await add((id) => [
+    first(id),
+    { ...first(id), isMeta: true },
+    {
+      ...first(id),
+      type: 'assistant',
+      message: {
+        role: 'assistant',
+        content: [
+          { type: 'thinking', text: 'hidden' },
+          { type: 'tool_use', text: 'hidden' },
+          { type: 'text', text: 'Visible' },
+        ],
+      },
+    },
+  ])
+  assert.ok(!(await list())[0].messages)
+  const [row] = await claudeHistory(cwd, { home, hostId, excerpt: true, query: async () => [] })
+  assert.deepEqual(row.messages, [
+    { type: 'user', text: 'Private prompt' },
+    { type: 'text', text: 'Visible' },
+  ])
+})

@@ -76,7 +76,7 @@ import { returnWindow, watchAbsence } from './arrival.js'
 import { historyPanel } from './history-search.js'
 import { createChimes, chimeFor } from './chimes.js'
 import { returnStory } from './return-story.js'
-import { sameRecovery } from './contracts-turn.js'
+import { sameDecision, sameRecovery, sameReply } from './contracts-turn.js'
 import { liveStandup } from './standup.js'
 import { standupController, renderStandup } from './standup-controller.js'
 import { attentionRail, showBriefing } from './briefing.js'
@@ -624,6 +624,7 @@ const chats = deskChat({
   }),
   changed() {
     if (!driveAvailable() || !loaded) return
+    hq?.refreshVisitor()
     if (polling) polling.then(poll)
     else poll()
   },
@@ -791,6 +792,7 @@ function footprint(plan) {
   if (options.setting === 'studio') return plan
   return {
     floor: 0,
+    form: plan.form,
     width: Math.max(...office.floors.map((f) => f.plan.width)),
     veranda: office.floors.some((f) => f.plan.veranda),
     depth: Math.max(...office.floors.map((f) => f.plan.depth)),
@@ -820,7 +822,7 @@ function rebuild(reset = false) {
 }
 function sync(settings = config(), reset = false) {
   office = local
-    ? dress(buildOffice(project.id, settings, sessions), office)
+    ? dress(buildOffice(project.id, settings, sessions, Date.now(), worktrees.some((t) => t.workspace)), office)
     : buildOffice('canopy', settings, null)
   engine.preparePortraits(office.floors)
   const dest = locate(selectedId)
@@ -937,7 +939,7 @@ function updatePanel() {
     .map((p, i) => {
       if (!p) return ''
       const desc = p.resident
-        ? 'Release watch · ' + p.resident.state
+        ? 'Iris’s watch · ' + p.resident.state
         : [hosts[p.host], p.model, observedActivity(p)].filter(Boolean).join(' · ')
       return `<button title="${esc('Desk ' + (floor().base + i + 1) + ' · ' + (zoneNames[floor().plan.zones[i]] ?? 'Visitor') + ' · ' + desc)}" class="person ${observedType(p) === 'waiting' ? 'ask' : ''} ${camera.person === i ? 'on' : ''}" data-person="${i}"><img class="portrait" src="${engine.portraits[i]}" alt=""><span><b>${esc(labelAt(p))}</b><small class="${local ? 'hostInfo' : ''}" id="state${i}"></small></span><span class="pip"></span></button>`
     })
@@ -946,7 +948,9 @@ function updatePanel() {
   const box = $('#observations')
   if (standup) {
     const current = standup.rows[standup.index]
-    if (current.request && !chats.waiting().some((r) => r.attentionId === current.request.attentionId))
+    if (current.request && !chats.waiting().some((r) => sameDecision(current.request, r)))
+      current.withdrawn = true
+    if (current.reply && !chats.replies().some((r) => sameReply(current.reply, r)))
       current.withdrawn = true
     if (current.recovery && !chats.recoveries().some((r) => sameRecovery(current.recovery, r)))
       current.withdrawn = true
@@ -1433,7 +1437,9 @@ async function readActivity() {
           seen.add(key)
           if (seen.size > 300) seen.delete(seen.values().next().value)
           const building =
-            e.kind === 'deliver' && e.from ? before : (current ??= buildOffice(project.id, config(), rows))
+            e.kind === 'deliver' && e.from
+              ? before
+              : (current ??= buildOffice(project.id, config(), rows, Date.now(), office?.linkedWorkspace))
           rememberEvent(e, building)
         }
       }
@@ -1637,6 +1643,8 @@ function draw(dt, dirty, reserve) {
     bystanders: local && !feed ? pair.map(observedType) : null,
     visitAge: selectedId && !detail && ambient ? player.time - visitStarted : undefined,
     speaker: detail ? undefined : standup?.speaker,
+    tableVisit: detail || disconnected ? undefined : standup?.table,
+    tableAge: standup?.age,
     voice:
       local && feed && ambient && voice && !standup && !detail && !disconnected
         ? { kind: voice.kind, seat: pair.findIndex((p) => p?.presence?.visit === voice.id) }
@@ -1692,7 +1700,7 @@ function draw(dt, dirty, reserve) {
     const resident = pair[i]?.resident
     const state =
       local && resident && !disconnected
-        ? 'Release watch · ' + (resident.tag ? 'New release' : resident.state)
+        ? 'Iris’s watch · ' + (resident.tag ? 'New finding' : resident.state)
         : local
           ? [hosts[pair[i].host], pair[i].model].filter(Boolean).join(' · ') +
             ' · ' +
@@ -3096,7 +3104,7 @@ async function start() {
         import('./release-example.js').then(({ exampleWatch }) => {
           if (panel.isConnected && modal.open) releaseBrief(panel, { example: true, watch: exampleWatch() })
         }).catch(() => { panel.textContent = 'The example could not load. Try again from the terrace.' })
-      } else hq.panel('Observatory', '<p>Look for Iris in a connected project to set up release watch.</p>')
+      } else hq.panel('Observatory', '<p>Look for Iris in a connected project to set up a release or research watch.</p>')
       return
     }
     runCommand(department)

@@ -6,6 +6,10 @@ The office, building and campus share a WebGL canvas. [Gesture handling](../publ
 
 The [terrace outline](../public/veranda-plan.js) drives both the studio and facade. The room code reserves bit 4 for the terrace. Old codes retain their rectangular floors. Seasonal planting updates the existing vertex colors. [Window actors](../public/window-actors.js) reuse desk activity rules and the main studio reports provider state independently of animation.
 
+[Room circulation](ARCHITECTURE-16.md) shares one structural plan between pathfinding, terrain, the facade and the lift. [Reception](MAYA-DAY.md) and [specialist memory](LIVING-COMPANY.md) use attributed, reviewable evidence. Scene placement grants no authority.
+
+[Native history](../lib/native-history.mjs) separates a reviewed metadata lookup from a reviewed resume. Both reuse the ordinary adapters. The picker never supplies a thread identifier. A [writer lease](../lib/writer-lease.mjs) protects a provider thread across services sharing one local data directory. It is acquired before native resume and released after confirmed shutdown. An outside client does not participate. The user must still release it. The [working-day evidence](WORKDAY.md) distinguishes isolated tests from live runs.
+
 Garden Office is one local application. Its browser and desktop editions share a renderer and a Node server. The desktop shell selects projects, manages visits and handles native dialogs. Providers execute work. The office coordinates conversations and renders evidence from those providers. [What crosses the office door](DATA-FLOW.md) describes the privacy boundary.
 
 ```mermaid
@@ -68,6 +72,8 @@ The [trial reader](../public/relay-story.js) accepts only the finite result sche
 
 ## From a finding to a draft
 
+An opt-in [research watch](LIVING-COMPANY.md#ask-iris-to-watch-research) shares the scheduler and storage with tool releases. Only the local watch accepts the fixed paper feed. The signed worker contract still requires a known release repository. The reader filters for agent keywords, discards free text and distinguishes a successful empty sample from a failed read. Research citations use a validated numeric arXiv identifier. A [matched comparison](../public/contracts-trial.js) belongs to a single finding and revision. The user supplies the numbers after a separate experiment. Draft construction omits them. Capturing measurements never changes an assignment or approval.
+
 The watch owns a bounded history of sightings. The [topic matcher](../public/contracts-finding.js) runs only by request. It reduces public notes to known subjects, each with a question written for the office. This is a heuristic. Verification belongs in a separately approved conversation or assignment.
 
 [Local project review](../lib/project-duty.mjs) uses the same transaction boundary as the release watch, with a separate validated record. Activity polling triggers at most one scheduled attempt per minute per server. The duty reserves a check before reading Git and commits only against the same version and active visit. [The reader](../lib/project-duty-git.mjs) compares committed paths locally, keeping just counts and revisions. [The planning board](../public/planning-board.js) requests status on demand. Neither a timer nor a finding has a provider handle. [Details and limitations](RESIDENTS.md).
@@ -119,7 +125,9 @@ For releases, run the affected browser walkthroughs with synthetic fixtures, che
 
 ## Headquarters and feedback
 
-[Staffing advice](../public/staffing-advice.js) reads named profile totals only. Three explicit ratings are needed before advice appears. Predominantly duplicated work can suggest moving to on call. Retirement requires an on-call profile with at least five duplicate ratings accounting for at least four out of five ratings. Rework suggests clarifying the brief. Preferences remain explicit, reversible and subject to the existing revision check. The planner uses approved preferences. An unread release and a staffing review come after live requests in the reception queue. Neither opens a provider session.
+[Staffing advice](../public/staffing-advice.js) uses local profile totals and can explain a pattern of repeated reasons. Three explicit ratings are needed before advice appears. Predominantly duplicated work can suggest moving to on call. Retirement requires an on-call profile with at least five duplicate ratings accounting for at least four out of five ratings. Rework suggests clarifying the brief. Preferences remain explicit, reversible and subject to the existing revision check. The planner uses approved preferences. An unread finding and a staffing review come after live requests in the reception queue. Neither opens a provider session.
+
+An explicit [specialist card](../public/contracts-specialist.js) carries a responsibility across projects without granting either project read access to the other. Each destination scopes the profile to its own physical folder and starts it on call. Prior counts are user-provided context. Only local verified returns can add ratings, and exporting again includes only that office’s counts. Linked checkout history uses separate commit and day-level comparisons. A shared day can justify asking about an interface, but cannot establish a dependency or increase the proposed team size.
 
 [Headquarters](HEADQUARTERS.md) shares the studio renderer and keeps the current project mounted. The fictional and local intake controllers use separate data paths. Local intake prioritizes current evidence and hands editable text to the ordinary conversation chooser. The conversation desk verifies identity and turn again before placing a draft.
 

@@ -69,7 +69,7 @@ test('every generated desk reaches the board and the dock, with no cuts at guard
             assert.ok(Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) < 0.49)
             assert.ok(dist(old.position, pose.position) < 0.046)
             assert.ok(clear(old.position, pose.position, plan.blocks))
-            if (pose.position[0] >= plan.width / 2 && pose.opacity > 0) {
+            if (pose.position[0] >= plan.width / 2 + plan.extension && pose.opacity > 0) {
               assert.equal(pose.lift, 1)
               assert.ok(Math.abs(pose.position[1] - plan.lift[1]) < 0.45)
             }

@@ -1,5 +1,6 @@
 import { createTour, nextMoment, standupMarkup } from './standup.js'
 import { staleDecisions } from './decisions.js'
+import { tableExpired } from './return-table.js'
 
 /**
  * The standup is a disposable illustration of a snapshot. Only the studio
@@ -54,7 +55,9 @@ export function standupController({ motion, level, locate, present, finish, refr
     if (!current && !saved) return
     const retained = new Set([...history, ...notes].filter((e) => !e.branchChanged).map((e) => e.id))
     const expired = (tour) =>
-      staleDecisions(tour, notes, board) || tour?.rows.some((row) => row.ids?.some((id) => !retained.has(id)))
+      staleDecisions(tour, notes, board) ||
+      (tour && tableExpired(tour.rows, notes, board)) ||
+      tour?.rows.some((row) => row.ids?.some((id) => !retained.has(id)))
     if (expired(saved)) saved = null
     if (local && current && (current.story ? expired(current) : staleDecisions(current, notes, board)))
       finish()
@@ -138,7 +141,9 @@ export function standupController({ motion, level, locate, present, finish, refr
       refresh()
     },
     tick(dt) {
-      if (current && !current.paused && motion() && (current.delay -= dt) <= 0) advance()
+      if (!current || current.paused || !motion()) return
+      current.age += dt
+      if ((current.delay -= dt) <= 0) advance()
     },
     chapter(rows) {
       if (!current?.inside) return

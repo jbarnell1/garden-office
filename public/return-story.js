@@ -3,6 +3,7 @@ import { decisionCaption, openDecisions, ownerNote } from './decisions.js'
 import { minimumAbsence } from './arrival.js'
 import { hosts, nextSignal } from './core.js'
 import { stageLabel } from './review-stages.js'
+import { resultTable, reviewPair } from './return-table.js'
 
 export { stageLabel }
 
@@ -103,6 +104,7 @@ function stageReports(ctx, owner) {
       label,
       text: note.text && note.text !== label ? label + ' · ' + note.text : label,
     }
+    if (note.kind === 'checks' && note.result === 'pass') row.table = resultTable(row)
     if (person && !ctx.offline) stages.set(person.id, row)
     // Reports remain distinct from approvals and from the standup. A visit to
     // the office should never repeat the exact same list as a tour.
@@ -130,10 +132,16 @@ function conversations(ctx, owner) {
     if (ownerNote(note) || !Object.hasOwn(noteLabels, note.kind) || note.branchChanged) continue
     const pair = note.to ? [note.seat, note.to].sort((a, b) => a - b).join('/') : note.seat
     const key = seatKey(note, pair)
-    const previous = threads.get(key)?.rows.at(-1)
+    const thread = threads.get(key)
+    const previous = thread?.rows.at(-1)
     const reply = note.kind === 'reply' || note.kind === 'deliver'
     const rows = []
-    if (reply && previous?.to === note.seat && ['request', 'review', 'brief'].includes(previous.kind))
+    if (
+      reply &&
+      previous?.to === note.seat &&
+      previous.ticket === note.ticket &&
+      ['request', 'review', 'brief'].includes(previous.kind)
+    )
       rows.push(previous)
     if (ctx.fresh(note)) {
       const label = noteLabels[note.kind]
@@ -147,7 +155,13 @@ function conversations(ctx, owner) {
         text: note.text,
       })
     }
-    threads.set(key, { rows, rank: reply ? 4 : note.to ? 3 : 1, at: note.at })
+    const newest = rows.at(-1)
+    if (newest?.kind === 'deliver') newest.table = resultTable(newest)
+    if (rows.length === 2) {
+      const table = reviewPair(thread.note, note, owner)
+      if (table) for (const row of rows) row.table = table
+    }
+    threads.set(key, { rows, note, rank: reply ? 4 : note.to ? 3 : 1, at: note.at })
   }
   return [...threads.values()]
 }

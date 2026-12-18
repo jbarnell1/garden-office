@@ -74,6 +74,17 @@ try {
     assert.equal(await page.locator('.cv-text img, .cv-text a, .cv-text script, .cv-text iframe, .cv-drawing svg').count(), 0)
     assert.equal(await page.locator('.cv-drawing').count(), 3)
     assert.match(await page.locator('.cv-code pre').last().textContent(), /click A/)
+    const long = await page.evaluate(() => {
+      const code = 'const ticket = "<img src=x onerror=alert(1)>"'
+      const patch = '--- a/login.js\n+++ b/login.js\n@@ -2 +2 @@\n-return false\n+return true'
+      appendReply(['# Release review', ...Array.from({length:60}, (_, i) => '## Step '+ i +'\nReview status before continuing.\n'), '~~~js', code, '~~~', '~~~diff', patch, '~~~'].join('\n'))
+      const feed = document.querySelector('.cv-feed')
+      const result = Array.from(feed.querySelectorAll('.cv-code pre')).slice(-2)
+      return [result[0].textContent === code, result[1].textContent === patch,
+        !!feed.querySelector('.cv-syntax-keyword'), !!feed.querySelector('.cv-syntax-add'),
+        !!feed.querySelector('.cv-syntax-remove'), !feed.querySelector('img')]
+    })
+    assert.ok(long.every(Boolean), String(long))
     assert.deepEqual(issues, [])
     await page.close()
     console.log('Transcript rendering passed at ' + width + 'px')

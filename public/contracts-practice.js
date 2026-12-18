@@ -22,6 +22,29 @@ export const practiceRoles = Object.freeze([
   'Editor',
 ])
 
+// Local feedback is deliberately categorical. Never store a ticket, a diff or
+// the text of a handoff to explain why someone found a contribution useful.
+export const practiceReasons = Object.freeze({
+  useful: { accepted: 'Finding accepted', defect: 'Defect caught', clear: 'Clear handoff' },
+  rework: {
+    corrected: 'Correction needed',
+    unclear: 'Unclear handoff',
+    overhead: 'Coordination took too long',
+  },
+  duplicate: { overlap: 'Same work twice', relay: 'Unnecessary handoff' },
+})
+
+/** @param {string} rating @param {unknown} reason */
+export function validPracticeReason(rating, reason) {
+  return (
+    reason === undefined ||
+    (typeof reason === 'string' &&
+      Object.entries(practiceReasons).some(
+        ([key, reasons]) => key === rating && Object.hasOwn(reasons, reason),
+      ))
+  )
+}
+
 /** @typedef {{role:string, name:string, provider:string}} Member */
 /** @typedef {{role:string, name?:string, provider:string}} Identity */
 /** @typedef {Identity & {id:string, preference:string, useful:number, rework:number, duplicate:number}} Profile */
