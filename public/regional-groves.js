@@ -1,3 +1,4 @@
+import { leafSprays } from './leaf-sprays.js'
 import * as T from './three.js'
 const { PI, sin, cos } = Math
 // The headland shares one vertex buffer. Use the same seasonal pigments at
@@ -19,6 +20,7 @@ export function regionalGroves(region, season, add, vertex, index) {
         ? [0x396553, 0x609481, 0x84ae8f, 0xb9ba82]
         : maple
   ).map((hex) => new T.Color(hex))
+  const { leaf, bloom, rosette } = leafSprays(vertex, index, winter)
   const snow = new T.Color(0xfffcf2)
   const v = (x, y, z) => new T.Vector3(x, y, z)
   function branch(a, b, width) {
@@ -29,10 +31,88 @@ export function regionalGroves(region, season, add, vertex, index) {
   }
   function spray(x, y, z, w, h, seed, tint, near) {
     const cypress = region === 'venice'
-    const rows = near ? (cypress ? 16 : 6) : 5,
-      sides = near ? 11 : 7
+    const rows = 5,
+      sides = 7
     const col = palette[tint]
     const bright = palette[Math.min(tint + 1, palette.length - 1)]
+    if (near) {
+      if (region === 'cape') {
+        for (let i = 0; i < 5; i++) {
+          const a = seed + i * 2.4,
+            r = i ? 0.55 * w : 0
+          rosette(
+            x + r * cos(a),
+            y - h * 0.7,
+            z + r * sin(a),
+            w * (i ? 0.67 : 1.05),
+            i % 3 ? col : bright,
+            a,
+            12,
+          )
+        }
+        return
+      }
+      if (cypress) {
+        for (let j = 0; j < 18; j++) {
+          const t = j / 18
+          const r = w * (1.25 - t) * (0.8 + 0.22 * sin(j * 2.365))
+          for (let i = 0; i < 9; i++) {
+            const a = seed + j * 2.4 + i * 0.698
+            leaf(
+              x,
+              y - h * 0.91 + 1.8 * h * t,
+              z,
+              a,
+              r,
+              h * (0.18 + 0.3 * sin(a) ** 2) * (1 - 0.62 * t),
+              r * 0.39,
+              h * 0.039,
+              (i + j) % 4 ? col : bright,
+              0.81 + t * 0.48,
+            )
+          }
+        }
+        return
+      }
+      // Twig fans leave sky between the sprays. Branches fork inside
+      // each crown, with smaller blossoms carried at the outer nodes.
+      const blossom = season === 'Spring'
+      const fans = w < 0.45 ? 5 : 10
+      for (let j = 0; j < fans; j++) {
+        const a = seed + j * 2.4
+        const f = (j + 0.4) / fans,
+          tip = h * (1.06 - 1.55 * f + 0.16 * sin(j + seed))
+        const r = w * (0.21 + 0.66 * Math.sqrt(f)) * (1 + 0.13 * cos(j * 4))
+        const u = x + r * cos(a),
+          b = y + tip,
+          q = z + r * sin(a)
+        const origin = v(x, y - 0.19 * h, z)
+        const start = origin.clone().lerp(v(u, b, q), 0.39)
+        leaf(x, origin.y, z, a, r, tip + 0.19 * h, 0.034 * w, 0, new T.Color(0x734239))
+        for (let i = 0; i < 5; i++) {
+          const turn = a + (i % 2 ? 1 : -1) * (1.46 - 0.31 * i)
+          const l = w * (0.385 + 0.128 * sin(j * 1.7 + seed + i))
+          const f = 0.21 + i * 0.192
+          const px = start.x + (u - start.x) * f,
+            pz = start.z + (q - start.z) * f,
+            py = start.y + (b - start.y) * f
+          leaf(
+            px,
+            py,
+            pz,
+            turn,
+            l,
+            h * (0.18 + 0.48 * cos(i + seed)),
+            0.38 * l,
+            0.26 * l,
+            (i + j) % 3 ? col : bright,
+            0.84 + 0.2 * f,
+          )
+        }
+        if (blossom && j % 2 === 0) bloom(u, b, q, 0.21 * w, bright, a)
+      }
+      return
+    }
     let start
     for (let j = 0; j <= rows; j++) {
       const f = j / rows,
@@ -60,51 +140,6 @@ export function regionalGroves(region, season, add, vertex, index) {
           const next = start + ((i + 1) % sides)
           index(k - sides, k, next, next, next - sides, k - sides)
         }
-      }
-    }
-    if (!near) return
-    // Spiral around the silhouette. The raised centre of each paired blade
-    // catches the sun while the underside stays in the shade of the canopy.
-    const blossom = region === 'kyoto' && season === 'Spring'
-    const count = cypress ? 88 : blossom ? 36 : 43
-    for (let i = 0; i < count; i++) {
-      const a = i * 2.4 + seed,
-        up = 1 - (1.69 * i) / count
-      const r = Math.sqrt(1 - up * up) * (cypress ? 1.1 - 0.52 * up : 1)
-      const normal = v(cos(a) * r, up + 0.51, sin(a) * r).normalize()
-      const center = v(x + 0.774 * w * r * cos(a), y + h * up * 0.842, z + 0.774 * w * r * sin(a))
-      const length = w * ((blossom ? 0.421 : 0.481) + 0.112 * cos(7 * i + seed))
-      const side = v(-sin(a), 0, cos(a))
-      const dir = v(
-        cos(a),
-        cypress ? 2.07 : region === 'cape' ? 0.925 : up + 0.152 + 0.37 * sin(i),
-        sin(a),
-      ).multiplyScalar(length)
-      const base = winter && up > 0.5 ? snow : i % 3 ? bright : col
-      const point = (d, t, l, shade) => {
-        const p = center
-          .clone()
-          .addScaledVector(dir, d)
-          .addScaledVector(side, t * length)
-        return vertex(p.x, p.y + length * l, p.z, base.clone().multiplyScalar(shade), normal)
-      }
-      const b = point(0, 0, 0, 0.51),
-        m = point(0.62, 0, 0.203, 0.841)
-      if (blossom) {
-        // A rounded petal with a nick at the tip.
-        const notch = point(0.901, 0, 0.061, 1.04)
-        for (const s of [-1, 1]) {
-          const flank = point(0.537, 0.36 * s, 0.127, 0.84)
-          const edge = point(0.846, 0.351 * s, 0.088, 0.93)
-          const tip = point(1, 0.153 * s, 0.072, 1.07)
-          index(b, m, flank, flank, m, edge, edge, m, tip, tip, m, notch)
-        }
-        continue
-      }
-      for (const s of [-1, 1]) {
-        const edge = point(0.68, 0.334 * s, 0.094, 0.791)
-        const tip = point(1, 0.204 * s, 0, 1.14)
-        index(b, m, edge, edge, m, tip)
       }
     }
   }

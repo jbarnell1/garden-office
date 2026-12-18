@@ -401,6 +401,10 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 
 **Related design study.** The [browser handoff](docs/BROWSER-HANDOFF.md) keeps conversation and unpublished local changes at the desk. A matched GitHub.com PR can now open its files in the browser. Additional company destinations remain proposals. Never import browser credentials or accept arbitrary agent links as launch requests.
 
+### 17.3. Clear sightlines and natural detail
+
+**Implemented.** Nearby crowns and trunks fade together as the camera crosses a floor or terrace. Foliage now has folded leaves, branching sprays, flower petals and divided fronds. The birds use shaped profiles, wing feathers or flippers and a new bill and foot treatment on the original movement rigs. Compare the [low views and close-ups](docs/STUDIOS-17.md#down-at-the-railing). The proposed [division of work between Maya and specialists](docs/BROWSER-HANDOFF.md#who-gathers-the-evidence) changes no provider permissions.
+
 ## Pixel Agents coverage
 
 Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.

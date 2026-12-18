@@ -479,7 +479,7 @@ export function outdoors(plan, season, region) {
         moving && !climate?.rain && !climate?.snow && dusk < 0.8,
         floorRise(view?.level ?? 0),
       )
-      hillside?.(!!view, dusk, minutes, view?.level, climate, clock, view?.motion)
+      hillside?.(!!view, dusk, minutes, view?.level, climate, clock, view?.motion, view?.camera?.position)
       for (const child of nearbyTrees) child.visible = !view
       if (last !== dusk) {
         const hue = C(0xffffff).lerp(C(0x726a98), dusk)

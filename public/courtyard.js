@@ -1,3 +1,6 @@
+import { gardenFootprint } from './veranda-plan.js'
+export { gardenFootprint }
+import { blade } from './garden-craft.js'
 import { upperTerraces } from './upper-terraces.js'
 import { venice, cape } from './coastal-gardens.js'
 import { kyotoGarden } from './kyoto-garden.js'
@@ -13,15 +16,6 @@ const gold = 0xe8a350,
   iron = 0x375459,
   green = 0x416c51,
   wood = 0xb36f47
-// Grow outwards from the left corner. Keep both the curved stair and
-// right-hand meeting balcony clear, including on narrow generated floors.
-export function gardenFootprint(width, depth, floor = 0) {
-  const span = Math.min(4.75, 3.18 + Math.max(0, width - 9) * 0.32)
-  const right = Math.min(-3.36, -width / 2 + span - 0.47)
-  const length = 1.84 + 0.13 * (floor % 3)
-  return { span, length, x: right - span / 2, z: depth / 2 + length / 2 - 0.14 }
-}
-
 function craft() {
   const { add, bake } = atelierKit()
   const box = (c, x, y, z, w, h, d, p = 0, a = 0, r = 0) =>
@@ -31,7 +25,13 @@ function craft() {
   const pot = (c, x, y, z, r, b, h, n = 16) => add(new T.CylinderGeometry(r, b, h, n), c, x, y, z)
   function line(c, r, ...points) {
     const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)))
-    add(new T.TubeGeometry(curve, Math.max(8, points.length * 2), r, 7, false), c, 0, 0, 0)
+    add(
+      new T.TubeGeometry(curve, Math.max(3, (points.length - 1) * 2), r, r < 0.01 ? 5 : 7, false),
+      c,
+      0,
+      0,
+      0,
+    )
   }
   function ring(c, x, y, z, r, scale = 1) {
     add(new T.TorusGeometry(r, 0.008, 5, 28).scale(1, scale, 1), c, x, y, z, PI / 2)
@@ -41,15 +41,15 @@ function craft() {
     pot(ivory, x, y + 0.29 * s, z, 0.23 * s, 0.23 * s, 0.041 * s)
     for (let i = 0; i < 9; i++) {
       const a = i * 2.4
-      orb(
+      blade(
+        { add },
         i % 2 ? green : 0x75a470,
-        x + 0.124 * s * cos(a),
-        y + (0.47 + 0.05 * sin(i)) * s,
-        z + 0.13 * s * sin(a),
-        0.069 * s,
-        0.198 * s,
-        0.044 * s,
-        -0.66,
+        x,
+        y + 0.31 * s,
+        z,
+        0.061 * s,
+        (0.31 + 0.11 * sin(i)) * s,
+        0.19 + 0.103 * i,
         a,
       )
     }
@@ -98,7 +98,28 @@ function retreat(k, region, headquarters) {
       box(ivory, x, 0.748, -0.56, 0.187, 1.474, 0.196)
       planter(x, 0.05, 0.34, 1)
       line(wood, 0.042, [x, 0.37, 0.34], [x - 0.066, 0.81, 0.34], [x, 1.124, 0.34])
-      orb(green, x, 1.156, 0.34, 0.352, 0.44, 0.32)
+      for (let j = 0; j < 16; j++) {
+        const a = j * 2.4
+        const r = 0.28 - 0.012 * j
+        const u = x + r * cos(a),
+          v = 0.34 + r * sin(a),
+          h = 0.972 + 0.033 * j
+        line(wood, 0.012, [x, 0.807 + j * 0.016, 0.34], [u, h, v])
+        for (let n = 0; n < 7; n++) {
+          const len = 0.129 + 0.085 * sin(1.6 * n + j) ** 2
+          blade(
+            k,
+            [green, 0x589257, 0x89a947][n % 3],
+            u,
+            h,
+            v,
+            len * 0.293,
+            len,
+            0.48 + 0.213 * n,
+            n * 2.4 - a,
+          )
+        }
+      }
       for (let j = 0; j < 9; j++)
         orb(
           0xf49025,

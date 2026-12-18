@@ -1,3 +1,4 @@
+import { contour, feather } from './plumage.js'
 import * as T from './three.js'
 import { atelierKit } from './atelier-kit.js'
 import { bayCentre, bayDepth } from './veranda-plan.js'
@@ -13,21 +14,25 @@ export function railMartin(parent, plan) {
     blue = 0x415c75,
     breast = 0xffe6c9
   const { add, ovoid, cord, bake } = atelierKit()
-  const body = new T.LatheGeometry(
+  contour(
+    { add },
     [
-      [0, 0],
-      [0.042, 0.014],
-      [0.057, 0.05],
-      [0.05, 0.095],
-      [0.032, 0.13],
-      [0, 0.16],
-    ].map(([r, h]) => new T.Vector2(r, h)),
-    18,
+      [0.044, 0, 0, -0.032],
+      [0.053, 0.028, 0.056, -0.022],
+      [0.067, 0.043, 0.079, -0.019],
+      [0.085, 0.054, 0.085, -0.008],
+      [0.102, 0.056, 0.08, 0.007],
+      [0.117, 0.05, 0.064, 0.021],
+      [0.132, 0.048, 0.054, 0.036],
+      [0.151, 0.054, 0.056, 0.044],
+      [0.17, 0.05, 0.053, 0.045],
+      [0.189, 0.039, 0.04, 0.043],
+      [0.201, 0.023, 0.024, 0.042],
+      [0.204, 0, 0, 0.042],
+    ],
+    24,
+    (y, front) => (y > 0.145 ? ink : front > 0.24 ? (y > 0.114 ? 0xe79f72 : breast) : blue),
   )
-  add(body, blue, 0, 0.048, -0.079, 1.02)
-  ovoid(0.047, 0.041, 0.074, breast, 0, 0.082, -0.003, -0.47)
-  ovoid(0.058, 0.056, 0.058, ink, 0, 0.155, 0.046)
-  ovoid(0.044, 0.029, 0.033, 0xe79f72, 0, 0.132, 0.077)
   add(new T.ConeGeometry(0.017, 0.047, 6), 0xedac54, 0, 0.155, 0.114, Math.PI / 2)
   for (const side of [-1, 1]) {
     ovoid(0.01, 0.012, 0.011, 0x151523, 0.044 * side, 0.163, 0.078)
@@ -41,24 +46,35 @@ export function railMartin(parent, plan) {
       0.004,
       ink,
     )
-    ovoid(0.022, 0.011, 0.093, ink, 0.027 * side, 0.061, -0.132, -0.04, -side * 0.17)
+    for (let i = 0; i < 3; i++)
+      feather(
+        { add },
+        side * 0.012,
+        0.064,
+        -0.041,
+        0.117 + 0.037 * i,
+        0.014,
+        side * (0.045 + 0.103 * i),
+        0.085,
+        i === 1 ? blue : ink,
+      )
   }
   const shell = bake()
   root.add(shell)
   const wings = [-1, 1].map((side) => {
     const kit = atelierKit()
-    for (let i = 0; i < 5; i++) {
-      const len = 0.084 + 0.009 * i
-      kit.ovoid(
-        0.019,
-        0.012,
+    for (let i = 0; i < 8; i++) {
+      const len = 0.128 + 0.011 * i
+      feather(
+        kit,
+        side * (0.002 + 0.003 * i),
+        0.014 - 0.006 * i,
+        0.018,
         len,
-        i % 2 ? blue : ink,
-        side * (0.011 + i * 0.007),
-        0.006,
-        -len + 0.012,
-        0.07,
-        side * (0.17 - 0.066 * i),
+        0.018,
+        side * (0.24 - 0.044 * i),
+        0.026 - 0.021 * i,
+        i % 3 ? ink : blue,
       )
     }
     const wing = kit.bake()

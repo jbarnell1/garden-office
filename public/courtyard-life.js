@@ -1,3 +1,4 @@
+import { plumage } from './plumage.js'
 import { shore } from './garden-water.js'
 import { shoreRig, birdFace } from './shore-motion.js'
 import { loft } from './garden-craft.js'
@@ -148,90 +149,7 @@ function swimmer(i) {
 function shoreBird(south, i) {
   const kit = shoreRig(south),
     face = birdFace()
-  const feet = south ? 0x855353 : 0xf39a41
-  const soft = (k, c, x, y, z, w, h, d, a = 0, b = 0) =>
-    k.add(new T.SphereGeometry(1, 9, 6).scale(w, h, d), c, x, y, z, a, 0, b)
-  if (south) {
-    const body = loft(22, 26, (t, a) => {
-      const girth = Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) * (1.24 - 0.51 * t)
-      const front = -sin(a)
-      const bib = t > 0.583 - 0.105 * front && t < 0.702 - 0.122 * front
-      const white = front > 0.38 && t < 0.823 && !bib
-      return [
-        0.143 * girth * cos(a),
-        0.137 * girth * sin(a) - 0.047 * t,
-        0.032 + 0.436 * t,
-        new T.Color(white ? bone : ink),
-      ]
-    })
-    kit.add(body, ink, 0, 0, 0, -PI / 2)
-    for (const [x, y, z] of [
-      [-0.039, 0.176, 0.148],
-      [0.024, 0.152, 0.148],
-      [0.044, 0.174, 0.146],
-    ])
-      soft(kit, ink, x, y, z, 0.007, 0.008, 0.009)
-  } else {
-    soft(kit, bone, 0, 0.226, 0, 0.125, 0.111, 0.226, -0.23)
-    soft(kit, 0xe6e3d3, 0, 0.243, -0.18, 0.075, 0.023, 0.133, 0.305)
-  }
-  for (const s of [-1, 1]) {
-    kit.wing(s)
-    if (south) {
-      soft(kit, ink, 0.151 * s, 0.243, 0.004, 0.034, 0.144, 0.059, 0.312, s * 0.286)
-    } else {
-      soft(kit, 0x8b9eaf, 0.093 * s, 0.259, -0.062, 0.047, 0.078, 0.171, 0.233)
-      soft(kit, ink, 0.082 * s, 0.283, -0.197, 0.044, 0.037, 0.079, 0.29)
-      // Layer primary flight feathers behind the slate mantle.
-      for (let n = 0; n < 5; n++) {
-        kit.add(
-          new T.SphereGeometry(1, 6, 3).scale(0.012, 0.014, 0.132 - n * 0.009),
-          n === 4 ? bone : 0x425366,
-          (0.069 + n * 0.012) * s,
-          0.257 + n * 0.009,
-          -0.21 + n * 0.014,
-          0.185,
-        )
-      }
-      soft(kit, bone, 0.084 * s, 0.309, -0.24, 0.027, 0.018, 0.031)
-    }
-    kit.foot(s)
-    kit.add(new T.CylinderGeometry(0.012, 0.015, 0.153, 7), feet, s * 0.06, 0.084, 0)
-    soft(kit, feet, 0.06 * s, 0.017, 0.045, 0.048, 0.016, 0.077)
-  }
-  const plumage = south ? ink : 0xfff8e8
-  face.add(new T.SphereGeometry(1, 18, 12).scale(0.125, 0.118, 0.122), plumage, 0, 0.016, 0)
-  for (const s of [-1, 1]) {
-    if (south) {
-      const arc = [
-        [0.037, 0.115, 0.048],
-        [0.103, 0.078, 0.046],
-        [0.117, 0.002, 0.035],
-        [0.084, -0.05, 0.057],
-        [0.031, -0.079, 0.069],
-      ]
-      face.add(
-        new T.TubeGeometry(
-          new T.CatmullRomCurve3(arc.map(([x, y, z]) => new T.Vector3(x * s, y, z))),
-          13,
-          0.016,
-          6,
-        ),
-        bone,
-        0,
-        0,
-        0,
-      )
-      soft(face, 0xff9b89, 0.082 * s, 0.063, 0.079, 0.028, 0.021, 0.019)
-    }
-    face.lids(true)
-    soft(face, south ? 0xf3be8b : 0xe48c36, 0.073 * s, 0.041, 0.098, 0.025, 0.026, 0.022)
-    soft(face, 0x172029, 0.076 * s, 0.041, 0.104, 0.021, 0.023, 0.022)
-    soft(face, 0xffffff, 0.079 * s, 0.05, 0.122, 0.007, 0.007, 0.007)
-    face.lids(false)
-  }
-  soft(face, south ? 0x2d3240 : 0xf69e39, 0, 0.003, 0.146, 0.037, 0.025, 0.07, -0.064)
-  soft(face, south ? 0x685055 : 0xef7932, 0, -0.014, 0.145, 0.032, 0.017, 0.058, 0.051)
+  plumage(kit, face, south)
   const head = face.bake()
   const model = kit.bake(head)
   model.name = south ? 'Penguin' : 'Gull'

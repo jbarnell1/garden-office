@@ -1,3 +1,5 @@
+import { leafSprays } from './leaf-sprays.js'
+import { canopyView } from './canopy-view.js'
 import { wingFoundation, wingBelow } from './wing-grounds.js'
 import { circulation } from './wing-plan.js'
 import { regionalGroves } from './regional-groves.js'
@@ -19,12 +21,19 @@ const vertexShader = `
   varying vec3 shade;
   varying float glass;
   uniform float gold, dusk, transmission, clock;
+  #ifdef CANOPY
+    attribute float canopy;
+    varying float visibility;
+  #endif
   #ifdef BORDER
     attribute float sway;
   #endif
   uniform vec3 lightDir;
   void main(){
     vec3 local=position;
+    #ifdef CANOPY
+      visibility=canopy;
+    #endif
     #ifdef BORDER
       if(sway>0.){
         float breeze=sin(clock*1.56+position.z*1.2-position.x*.88);
@@ -51,7 +60,15 @@ const fragmentShader = `
  varying float glass;
  uniform float dusk, gold, vapour, coverage;
  uniform vec2 cloudBand;
+ #ifdef CANOPY
+   varying float visibility;
+ #endif
  void main(){
+   float alpha=coverage;
+   #ifdef CANOPY
+     if(visibility<.003) discard;
+     alpha*=visibility;
+   #endif
    float distanceFog=smoothstep(10.,29.,length(world.xz));
    float low=smoothstep(.65,6.,-world.y);
    vec3 mist=mix(vec3(.86,.93,1.),vec3(1.,.78,.63),gold);
@@ -69,7 +86,7 @@ const fragmentShader = `
      float glint=smoothstep(.68,.71,sweep)-smoothstep(.82,.85,sweep);
      surface+=vec3(.83,.9,.91)*(sky+.105*glint)*(1.-.83*dusk);
    }
-   gl_FragColor=vec4(mix(surface,mist,min(.96,haze)),coverage);
+   gl_FragColor=vec4(mix(surface,mist,min(.96,haze)),alpha);
    #include <colorspace_fragment>
  }
 `
@@ -193,7 +210,7 @@ export function headland(scene, plan, season, region) {
     [w + 1.32, -d - 0.36, 2.8],
     [w + 2.36, -d + 0.72, 3.6],
     [w + 1.88, -d + 1.38, 2.34],
-    [-w + 0.46, d + 1.62, 2.6],
+    [-w - 0.6, d + 2.07, 2.6],
     [-w + 1.24, d + 2.46, 2.87],
     [w + 1.95, d - 0.8, 2.3],
     [w + 2.92, d - 0.09, 3.3],
@@ -304,23 +321,43 @@ export function headland(scene, plan, season, region) {
 
   // Each whorl has an asymmetric hem, overlapping skirts and fine upturned tips.
   // Side normals are slanted, so the morning and evening light pick out new folds.
-  function fir({ x, y, z, h }) {
+  function fir({ x, y, z, h }, small = false) {
     const radius = h * (0.142 + rnd() * 0.087)
     const lean = (rnd() - 0.5) * 0.18
     const base = color(pine).lerp(color(0x314f5a), rnd() * 0.51)
     const lit = color(dormant ? 0xa6c2c7 : winter ? 0xfaffff : fall ? 0xb6b67f : 0xb1ce99)
     add(new T.CylinderGeometry(0.013 * h, 0.027 * h, h * 0.81, 7).translate(x, y + h * 0.33, z), 0x816252)
-    const whorls = h > 3 ? 10 : 8
+    const whorls = small ? 6 : h > 3 ? 10 : 8
     for (let k = 0; k < whorls; k++) {
       const t = k / whorls
       const r = radius * (1 - 0.76 * t) * (0.86 + rnd() * 0.26)
       const b = 0.12 + 0.81 * t
       const top = k === whorls - 1 ? 1 : min(1, b + 0.24 * (1 - 0.56 * t))
       const a0 = rnd() * PI
-      const count = k < whorls - 2 && h > 2.5 ? 30 : 18
-      const start = pos.length / 3
+      const count = small ? 12 : k < whorls - 2 && h > 2.5 ? 30 : 18
       const tone = base.clone().lerp(lit, ((winter ? 0.07 : 0.12) * k) / whorls)
       const jitter = Array.from({ length: count / 3 }, () => 0.74 + rnd() * 0.36)
+      if (h > 1.6) {
+        for (let i = 0; i < count; i += 3) {
+          const a = a0 + (2 * PI * (i + 1)) / count
+          const reach = r * jitter[i / 3]
+          for (const s of [-1, 0, 1]) {
+            const mid = reach * 0.51
+            leaf(
+              x + cos(a) * mid + lean * b,
+              y + h * (b + 0.062),
+              z + sin(a) * mid,
+              a + s * 0.43,
+              reach * (s ? 0.54 : 0.68),
+              -0.062 * h,
+              reach * 0.137,
+              0.011 * h,
+              tone.clone().lerp(lit, s ? 0.34 : 0.19),
+            )
+          }
+        }
+      }
+      const start = pos.length / 3
       for (let row = 0; row <= 4; row++) {
         for (let i = 0; i < count; i++) {
           const a = a0 + (2 * PI * i) / count
@@ -352,38 +389,40 @@ export function headland(scene, plan, season, region) {
     trunk.computeVertexNormals()
     add(trunk.translate(x, y + 0.422 * h, z), 0xb37b51)
     for (let i = 0; i < 9; i++) {
-      const leaf = new T.SphereGeometry(1, 9, 9)
-      const v = leaf.attributes.position
+      const frond = new T.SphereGeometry(1, 6, 9)
+      const v = frond.attributes.position
       const bend = i % 2 ? 0.36 : 0.24
       for (let j = 0; j < v.count; j++) {
         const t = (v.getY(j) + 1) / 2
-        v.setXYZ(j, h * (t * 0.258), h * (bend * t - 0.37 * t * t + 0.023 * v.getX(j)), h * 0.054 * v.getZ(j))
+        v.setXYZ(j, h * (t * 0.258), h * (bend * t - 0.37 * t * t + 0.023 * v.getX(j)), h * 0.014 * v.getZ(j))
       }
-      leaf.computeVertexNormals()
-      add(
-        leaf.rotateY(i * 2.4).translate(x + lean * h, y + h * 0.86, z),
-        [0x78974d, 0xa6b858, 0x64894e][i % 3],
-      )
+      frond.computeVertexNormals()
+      const tint = color([0x78974d, 0xa6b858, 0x64894e][i % 3])
+      add(frond.rotateY(i * 2.4).translate(x + lean * h, y + h * 0.86, z), tint)
+      const a = -i * 2.4
+      for (let j = 1; j <= 10; j++) {
+        const t = j / 11
+        const l = h * (0.021 + 0.057 * sin(PI * t))
+        for (const s of [-1, 1])
+          leaf(
+            x + lean * h + cos(a) * t * h * 0.258,
+            y + h * (0.86 + bend * t - 0.37 * t * t),
+            z + sin(a) * t * h * 0.258,
+            a + s * (1.29 - 0.62 * t),
+            l,
+            -l * (0.12 + 0.91 * t),
+            0.016 * h,
+            0.011 * h,
+            tint,
+            0.81 + 0.19 * sin(i + j),
+          )
+      }
     }
   }
   // Layered maples, lagoon cypress and the low silver foliage of the Cape.
+  const { leaf, rosette, bloom } = leafSprays(vertex, (...ids) => ind.push(...ids), winter)
   const regionalTree = regionalGroves(region, season, add, vertex, (...ids) => ind.push(...ids))
   const travel = ['kyoto', 'venice', 'cape'].includes(region)
-  for (const tree of treeList) {
-    if (tree.y < seaLevel + 0.15) continue
-    if (travel) regionalTree(tree, tree.h > 1.65)
-    else if (!pacific) fir(tree)
-    else if (tree.h > 3.2 && Math.abs(tree.x) > w * 0.55) palm({ ...tree, h: tree.h * 0.9 })
-    else
-      add(
-        new T.IcosahedronGeometry(Math.min(0.58, tree.h * 0.26), 1).translate(
-          tree.x,
-          tree.y + 0.16 * tree.h,
-          tree.z,
-        ),
-        0x7c9d6b,
-      )
-  }
   // Small alpine gardens sit at the two exposed edges of the slab.
   function stone(x, z, r, tone) {
     const g = new T.IcosahedronGeometry(r, 1)
@@ -441,19 +480,18 @@ export function headland(scene, plan, season, region) {
         v = z + size * 0.77 * sin(a)
       const h = height(u, v)
       const r = (0.24 + rnd() * 0.51) * size
-      add(
-        new T.IcosahedronGeometry(r, 1).scale(1, 1.24, 0.91).translate(u, h + r * 0.41, v),
-        winter ? pine : bush[j % 3],
-        true,
-      )
+      rosette(u, h, v, r, color(winter ? pine : bush[j % 3]), a, 14)
       if (!cold || j % 3 === 0)
         for (let n = 0; n < 3; n++) {
           const p = u + cos(n * 2) * r * 0.49,
             q = v + sin(n * 2) * r * 0.49
-          add(
-            new T.IcosahedronGeometry(0.021 + rnd() * 0.023, 0).translate(p, h + r * 1.57, q),
-            cold ? winterGarden.berry : flowers[i % 3],
-          )
+          const bud = 0.028 + rnd() * 0.029
+          const top = h + r * (1.57 + 0.18 * cos(n * 2 + a))
+          if (cold) add(new T.IcosahedronGeometry(bud, 0).translate(p, top, q), winterGarden.berry)
+          else {
+            leaf(u, h, v, n * 2, r * 0.49, top - h, r * 0.034, 0.014, color(bush[j % 3]))
+            bloom(p, top, q, bud * 1.28, color(flowers[i % 3]), a + n)
+          }
         }
     }
   }
@@ -508,6 +546,29 @@ export function headland(scene, plan, season, region) {
   mesh.material = mat.clone()
   mesh.material.uniforms = uniforms
   mesh.material.defines = { BORDER: 1 }
+  const crowns = []
+  for (const tree of treeList) {
+    if (tree.y < seaLevel + 0.15) continue
+    const start = pos.length / 3
+    if (travel) regionalTree(tree, tree.h > 1.65)
+    else if (!pacific) fir(tree)
+    else if (tree.h > 3.2 && Math.abs(tree.x) > w * 0.55) palm({ ...tree, h: tree.h * 0.9 })
+    else rosette(tree.x, tree.y, tree.z, Math.min(0.76, tree.h * 0.33), color(0x7c9d6b), tree.z, 26)
+    const end = pos.length / 3
+    let top = -Infinity,
+      radius = 0
+    for (let j = start * 3; j < end * 3; j += 3) {
+      top = max(top, pos[j + 1])
+      radius = max(radius, (pos[j] - tree.x) ** 2 + (pos[j + 2] - tree.z) ** 2)
+    }
+    crowns.push({ ...tree, top, radius: Math.sqrt(radius), start, end })
+  }
+  const canopy = flush('Near trees')
+  canopy.material = mat.clone()
+  canopy.material.uniforms = uniforms
+  canopy.material.defines = { CANOPY: 1 }
+  canopy.renderOrder = 0
+  const fadeTrees = canopyView(canopy, plan, crowns)
   function shadeGround(x, z, size) {
     // Shade the meadow around each crown without a second shadow map.
     const buffer = mesh.geometry.attributes
@@ -557,22 +618,10 @@ export function headland(scene, plan, season, region) {
       if (j % 6 === 0) {
         const bush = cold ? winterGarden.juniper : spring ? 0xf1a8a0 : fall ? 0xe18e4c : 0x91b76e
         for (let q = 0; q < 4; q++)
-          add(
-            new T.IcosahedronGeometry(0.13 + 0.09 * rnd(), 1).translate(
-              x + 0.18 * cos(q * 1.6),
-              y + 0.11,
-              z + 0.16 * sin(q * 1.6),
-            ),
-            bush,
-            true,
-          )
+          rosette(x + 0.18 * cos(q * 1.6), y, z + 0.16 * sin(q * 1.6), 0.13 + 0.09 * rnd(), color(bush), q, 8)
       } else if (pacific) {
         if (j % 5 === 0) palm({ x, y, z, h: size * 1.38 })
-        else
-          add(
-            new T.IcosahedronGeometry(size * 0.34, 1).translate(x, y, z),
-            [0x93ae64, 0xed8b75, 0x6c9656][j % 3],
-          )
+        else rosette(x, y, z, size * 0.35, color([0x93ae64, 0xed8b75, 0x6c9656][j % 3]), j, 9)
       } else {
         const tint = color(pine).lerp(color(0x365d57), rnd() * 0.61)
         add(new T.CylinderGeometry(0.022, 0.039, size * 0.65, 6).translate(x, y + size * 0.28, z), 0x956650)
@@ -653,43 +702,20 @@ export function headland(scene, plan, season, region) {
             ? [0xb86741, 0xc69450, 0x7d9059]
             : [0x699264, 0x86a468, 0x4b7e66]
       shadeGround(x, z, size)
-      if (travel && k % 2 === 0) regionalTree({ x, y, z, h: size * 2.05 })
-      else if (!pacific && k % 2 === 0) {
-        for (let layer = 0; layer < 4; layer++) {
-          const r = size * (1 - 0.17 * layer)
-          const cone = new T.LatheGeometry(
-            [
-              [0.03, -0.66],
-              [0.78, -0.67],
-              [0.94, -0.58],
-              [0.91, -0.48],
-              [0.5, 0.1],
-              [0.13, 0.83],
-              [0, 0.89],
-            ].map(([x, y]) => new T.Vector2(x * r, y * r)),
-            10,
-          )
-          add(
-            cone.translate(x, y + size * (0.69 + 0.65 * layer), z),
-            color(pine).multiplyScalar(0.66 + 0.18 * layer),
-            true,
-          )
-        }
+      if (travel && k === 0 && region !== 'cape') {
+        regionalTree({ x, y, z, h: size * 2.05 }, true)
+      } else if (!travel && !pacific && k % 2 === 0) {
+        // Keep detail changes independent of the placement sequence.
+        const saved = seed
+        fir({ x, y, z, h: size * 3.26 }, true)
+        seed = saved
       } else {
         for (let l = 0; l < 4; l++) {
           const r = size * (l ? 0.63 : 0.82)
           const v = l * 2.1
           const center = l ? 0.55 * size : 0
           const tone = color(tint[(i + k) % 3]).multiplyScalar(l ? 0.87 : 1.26)
-          add(
-            new T.IcosahedronGeometry(r, 1).translate(
-              x + center * cos(v),
-              y + (l ? 0.55 : 1.04) * size,
-              z + center * sin(v),
-            ),
-            tone,
-            true,
-          )
+          rosette(x + center * cos(v), y, z + center * sin(v), r, tone, v + x, 8)
         }
       }
     }
@@ -753,14 +779,14 @@ export function headland(scene, plan, season, region) {
       tiers.push(copy)
     }
   }
-  return (enabled, dusk, minutes, level = 0, air, clock = 0, motion) => {
+  return (enabled, dusk, minutes, level = 0, air, clock = 0, motion, eye) => {
     uniforms.cloudBand.value.set(air?.offset ?? 0, air?.amount ?? 0)
     uniforms.clock.value = clock
     uniforms.vapour.value = air?.fog ?? 0
     const leg = (clock + 42) % 174
     crossing.visible = enabled && leg < 108 && !air?.snow && !air?.rain
     boat.visible = forest.visible = sea.visible = enabled
-    mesh.visible = enabled
+    canopy.visible = mesh.visible = enabled
     const rise = floorRise(level)
     const height = rise + (motion?.base ?? 0)
     const coverage = motion?.coverage ?? 1
@@ -773,7 +799,8 @@ export function headland(scene, plan, season, region) {
       tier.scale.y = plan.headquarters ? 1 : part
     }
     if (!enabled) return
-    sea.position.y = forest.position.y = mesh.position.y = -rise
+    sea.position.y = forest.position.y = mesh.position.y = canopy.position.y = -rise
+    fadeTrees(eye, rise)
     boat.position.set(-w - 5.5, -rise + 0.024 * sin(clock * 1.38), -1.7 + 0.32 * sin(clock * 0.25))
     crossing.position.set(
       -38 + 0.7 * leg,

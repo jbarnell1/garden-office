@@ -12,6 +12,16 @@ In a local GitHub.com checkout, open **Changes → GitHub**, enter a PR number a
 
 The browser may already have the right account. It can also open another profile, require the company VPN or prompt for SSO. The OS chooses the browser and the browser chooses its window. A developer can paste the PR link into a work profile if needed. The CLI and browser can be signed in as different people. Verify the account and latest changes on GitHub before submitting a review. Opening a page records no decision in the office.
 
+## Who gathers the evidence?
+
+Proposed workflow for company integrations. Maya owns the conversation. A configured connector is a capability, so adding a platform does not create another resident agent.
+
+- **One fact.** For “Who has the Jira ticket?” use a direct authorized read. Independent lookups can run together without creating more conversations.
+- **One diagnosis.** For “Did this release cause the latency spike?” Maya can compare the deployment time with the dashboard and link both observations. If the investigation branches, a release specialist can examine rollout history while a reliability specialist checks the metric baseline and other possible causes.
+- **Recurring work.** Keep a specialist around when repeated work benefits from its expertise and its prior findings have been useful. Combine related platforms around a job. A release specialist might use both GitHub and Argo CD. A small team with complex deployments can benefit as much as a large one.
+
+An assignment should include the question, environment, time range, authorized scope and stopping condition. Return a short finding with source links, timestamps and uncertainty. Maya should preserve disagreements and identify inaccessible sources. Delegation never grants access, authorizes a production action or permits forwarding sensitive information between providers. Keep the specialist’s evidence available on demand.
+
 ## Choosing a surface
 
 | Task | Keep at the desk | Open in the browser |

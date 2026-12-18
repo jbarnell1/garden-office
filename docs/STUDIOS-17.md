@@ -21,9 +21,17 @@ These are visual judgments from the room and whole-building captures. The strong
 
 The new coastlines sit in the 3D scene between the office and painted horizon. Rotate to watch them move against the distance, then try dusk to see the lamps warm up. Inside, look for a miniature relief of a local landmark on the gallery wall. The shared desks and circulation still dominate a tightly cropped view. Venice and SoCal also share warm tile colors at a distance.
 
+## Down at the railing
+
+The same Kyoto corner before and after the camera correction. In the first view a trunk appears to go through the floor. The second keeps the open edge clear. Each tree returns as you move beyond it. The foliage uses folded leaves, separate petals and small sprays along the branches.
+
+![Kyoto from the side before and after the foreground fade](screenshots/kyoto-sightline.webp)
+
 ## At the water
 
 ![Penguin shifting weight and looking over the edge, and gull crouching, lifting, landing and folding its wings](screenshots/wildlife-17.webp)
+
+The cheek stripe follows the penguin’s head contour. Tapered flippers follow the shoulder joints, and the feet have a scalloped web. Layered feathers shape the gull and terrace martin.
 
 The penguin takes two short steps, looks down and backs away. The gull springs off the quay, banks and sets its feet down before folding its wings. The koi change the length of successive passes and turn with the pond edge. These are timed performances. The animals still repeat familiar paths. They do not independently choose a new habitat or navigate the office.
 
