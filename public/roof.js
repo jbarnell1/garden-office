@@ -1,11 +1,15 @@
 import { winterGarden } from './climate.js'
 import { finish, pediment, arcade, barrelTiles } from './architecture.js'
 
-// All three roofs share the same cornice line. The desk windows live below
+import { tiledEaves, palazzo, capeGables } from './travel-roofs.js'
+// All roofs share the same cornice line. The desk windows live below
 // it, so no decorative detail changes the picking or approach camera.
 export function roofline(region, layout, season, kit) {
   const { width: w, depth: d, height: h } = layout
   const params = { ...kit, w, d, h, z: d / 2, snow: season === 'Winter', season }
+  if (region === 'kyoto') return tiledEaves(params)
+  if (region === 'venice') return palazzo(params)
+  if (region === 'cape') return capeGables(params)
   if (region === 'atlantic') return shingleRoof(params)
   if (region === 'socal') return tileRoof(params)
   return plantedRoof(params)

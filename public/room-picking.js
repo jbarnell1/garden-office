@@ -1,3 +1,4 @@
+import { hasArcades, hasSashes } from './climate.js'
 import { Box3, Raycaster, Vector2, Vector3 } from './three.js'
 import { sofa } from './cat-sites.js'
 import { galleryEdge } from './architecture.js'
@@ -40,15 +41,26 @@ function galleryPoint(point, plan, region) {
     z = point.z + plan.depth / 2
   if (z < 0.13 || z > 0.34) return false
   if (plan.floor === 1) return Math.abs(x) < (w - 0.02) / 2 && Math.abs(y - 1.635) < 0.73
-  if (region === 'atlantic') return Math.hypot(x, y - 1.614) < Math.min(0.596, w * 0.328) + 0.05
-  if (region === 'socal')
+  if (hasSashes(region)) return Math.hypot(x, y - 1.614) < Math.min(0.596, w * 0.328) + 0.05
+  if (hasArcades(region))
     return y > 0.806 && Math.hypot(x, Math.max(y - 1.551, 0)) < Math.min(0.756, w * 0.385) + 0.05
   return Math.abs(x) < w * 0.438 + 0.05 && Math.abs(y - 1.574) < 0.646
 }
 
 // Bounds avoid a full scene raycast on every pointer move. Resolve the
 // nearest opaque surface before offering an action, even at low angles.
-export function roomPicker({ plan, exhibit, table, bar, nook, stereo, desks = [], actors = [], lift, doors = [] }) {
+export function roomPicker({
+  plan,
+  exhibit,
+  table,
+  bar,
+  nook,
+  stereo,
+  desks = [],
+  actors = [],
+  lift,
+  doors = [],
+}) {
   const collection = exhibit && target(exhibit, 0.08)
   const telescope = exhibit && exhibit.getObjectByName('refractor')
   const ray = new Raycaster()
@@ -86,6 +98,10 @@ export function roomPicker({ plan, exhibit, table, bar, nook, stereo, desks = []
   const stations = desks.map((desk) => target(desk, 0.35))
   // The cast can move to a neighbour's desk. Only the approximate bounds
   // move with them. The final hit uses their posed clothing and furniture.
+  const garden = new Box3(
+    new Vector3(-plan.width / 2 - 4, -0.37, plan.depth / 2 - 0.2),
+    new Vector3(-3, 2.46, plan.depth / 2 + 2.4),
+  )
   const person = new Box3()
   function nearPerson({ root }) {
     if (!root.visible) return false
@@ -103,6 +119,7 @@ export function roomPicker({ plan, exhibit, table, bar, nook, stereo, desks = []
     const sliding = doorway.some((box) => ray.ray.intersectsBox(box))
     if (
       !(collection && ray.ray.intersectsBox(collection)) &&
+      !ray.ray.intersectsBox(garden) &&
       !records &&
       !pet &&
       !dock &&
@@ -139,6 +156,7 @@ export function roomPicker({ plan, exhibit, table, bar, nook, stereo, desks = []
     if (telescope && inside(hit.object, telescope)) return 'telescope'
     if (exhibit && inside(hit.object, exhibit)) return 'exhibit'
     if (inside(hit.object, lift)) return 'lift'
+    if (structure.garden && inside(hit.object, structure.garden)) return 'garden'
     if (inside(hit.object, stereo)) return 'records'
     if (inside(hit.object, table)) return 'gather'
     if (inside(hit.object, bar)) return 'coffee'

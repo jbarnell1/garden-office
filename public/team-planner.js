@@ -14,6 +14,7 @@ import { esc, icon } from './studio-ui.js'
 import { folderChoices, folderPanel, withTeamFolder } from './team-folders.js'
 
 import { workShape, suggestedTurns } from './work-shape.js'
+import { advice } from './staffing-advice.js'
 import { practiceRole } from './contracts-practice.js'
 
 const rank = (i, n) => (!i ? 'Lead' : i === n - 1 ? 'Independent reviewer' : 'Specialist')
@@ -29,8 +30,7 @@ function projectFolders(ctx, catalog) {
     ? ctx.trees.filter((t) => !t.missing).map((t) => ({ id: t.current ? null : t.id, label: t.label }))
     : [{ id: null, label: ctx.folder }]
   for (const link of catalog?.workspaces ?? []) {
-    if (!link.missing)
-      folders.push({ id: link.id, label: link.label + ' · ' + link.path, workspace: true })
+    if (!link.missing) folders.push({ id: link.id, label: link.label + ' · ' + link.path, workspace: true })
   }
   return folders
 }
@@ -71,18 +71,21 @@ export function suggestTeam({ goal, size, jobs }, project, ctx, catalog, profile
   for (const p of profiles) {
     if (p.name && p.preference !== 'normal') names.set('reserved-' + p.id, { name: p.name })
   }
-  let preferred = 0
+  let preferred = 0,
+    caution
   const members = []
   for (let i = 0; i < count; i++) {
     const seat = seats[i]
-    const role = jobs?.length === count ? rank(i,count) + ' · ' + jobs[i] :
-      i === 0
-        ? count === 1
-          ? lead + ' · Complete the work and verify the result'
-          : lead + ' · Own the first task, integrate results and request review'
-        : i === count - 1
-          ? 'Independent reviewer · Check the result against the goal and report gaps'
-          : titles[i - 1] || 'Contributor ' + i
+    const role =
+      jobs?.length === count
+        ? rank(i, count) + ' · ' + jobs[i]
+        : i === 0
+          ? count === 1
+            ? lead + ' · Complete the work and verify the result'
+            : lead + ' · Own the first task, integrate results and request review'
+          : i === count - 1
+            ? 'Independent reviewer · Check the result against the goal and report gaps'
+            : titles[i - 1] || 'Contributor ' + i
     const family = practiceRole({ role }, i, count)
     const pick = profiles.find(
       (p) =>
@@ -94,22 +97,30 @@ export function suggestTeam({ goal, size, jobs }, project, ctx, catalog, profile
     )
     const name = pick?.name ?? nextName(names, seat)
     assigned.add(name.toLowerCase())
-    if (pick) preferred++
+    if (pick) {
+      preferred++
+      const hint = advice(pick)
+      if (hint && !caution) caution = pick.name + ' · ' + hint.reason
+    }
     const member = { seat, name, role, provider: pick?.provider ?? provider, tree: null }
     names.set(seat, member)
     members.push(member)
   }
   const turns = suggestedTurns(count)
-  const explanation = jobs?.length === count ? 'Roles proposed in conversation. Each person starts at a fresh desk.' :
-    size !== 'auto'
-      ? 'You chose the team size.'
-      : automatic > count
-        ? 'Fewer desks are free. The lead covers remaining tasks.'
-        : reason
+  const explanation =
+    jobs?.length === count
+      ? 'Roles proposed in conversation. Each person starts at a fresh desk.'
+      : size !== 'auto'
+        ? 'You chose the team size.'
+        : automatic > count
+          ? 'Fewer desks are free. The lead covers remaining tasks.'
+          : reason
   return {
     members,
     explanation:
-      explanation + (preferred ? ' Preferred specialists matched by role. Check their providers.' : ''),
+      explanation +
+      (preferred ? ' Preferred specialists matched by role. Check their providers.' : '') +
+      (caution ? ' ' + caution : ''),
     minutes: 30,
     turns,
   }
@@ -190,7 +201,7 @@ export function reviewTeam(data, locations, warnings = [], quick = false, origin
       )
       .join('')
     return `<h2 tabindex="-1">${count === 1 ? 'One owner' : 'A team of ' + count}</h2>
-      ${origin ? '<small>'+esc(origin)+' · Fresh desks</small>' : ''}
+      ${origin ? '<small>' + esc(origin) + ' · Fresh desks</small>' : ''}
       <p class="tp-request">${esc(data.goal)}</p>
       ${data.context ? '<details><summary>Shared context · ' + data.context.length + ' characters</summary><p class="tp-request">' + esc(data.context) + '</p></details>' : ''}
       ${people}
@@ -486,7 +497,11 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
   function approve(form, data, preview, warnings, direct) {
     const page = document.createElement('section')
     page.className = 'tp-review'
-    const origin = route?.jobs ? 'Roles proposed in chat' : route?.provider ? 'Office suggestion from your message' : ''
+    const origin = route?.jobs
+      ? 'Roles proposed in chat'
+      : route?.provider
+        ? 'Office suggestion from your message'
+        : ''
     page.innerHTML = reviewTeam(data, preview.locations, warnings, direct, origin)
     root.append(page)
     const trust = page.querySelector('[data-trust]')

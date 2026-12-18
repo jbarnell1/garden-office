@@ -52,6 +52,12 @@ Keep one-way projections small. The desk signal contains activity kind, timing, 
 
 Changing personal chat options reconnects the same thread between turns. A generation marker discards late events from the previous handle. The provider must acknowledge a requested restriction. [Rich replies](../public/reply-markup.js) use a locally bundled Marked lexer and an allowlist of text and formatting elements. A bounded diagram parser draws supported relationships locally. Source text remains available.
 
+### Ownership across open projects
+
+[Writer claims](../lib/conversation-writers.mjs) use provider and native thread ID in the local service process. A known ID is claimed before opening. A fresh thread claims its ID on the provider’s ready event. Only the owning conversation can release the claim after confirmed shutdown. A failed close keeps the claim. Provider discovery and physical folder validation still run independently. This map cannot lock another application or a separate service process.
+
+Question groups remain provider-owned. The adapter keeps the native group and emits one question at a time. The server bounds choice and progress metadata. The composer keeps a tentative selection and editable text. Submission follows the existing pending-request key and turn checks. The adapter releases the full result after the last question. An approval always follows the separate permission path.
+
 ## Provider changes
 
 [Pass the desk](CONTINUITY.md) shares the normal executable preview, physical folder checks, native adapters and send path. [The transfer](../lib/conversation-pass.mjs) binds the note to a completed turn and a two-minute, single-use grant. The new host initializes offstage. A failed handshake leaves the old conversation available. Concurrent proposals cannot replace an in-progress pass. Project changes, suspension and cancellation invalidate pending transfers. Once the new host confirms its identity, the visible desk changes and the original grant is consumed. Delivery can still be uncertain. Never fall back to another send on timeout.
@@ -113,6 +119,8 @@ For releases, run the affected browser walkthroughs with synthetic fixtures, che
 
 ## Headquarters and feedback
 
+[Staffing advice](../public/staffing-advice.js) reads named profile totals only. Three explicit ratings are needed before advice appears. Predominantly duplicated work can suggest moving to on call. Retirement requires an on-call profile with at least five duplicate ratings accounting for at least four out of five ratings. Rework suggests clarifying the brief. Preferences remain explicit, reversible and subject to the existing revision check. The planner uses approved preferences. An unread release and a staffing review come after live requests in the reception queue. Neither opens a provider session.
+
 [Headquarters](HEADQUARTERS.md) shares the studio renderer and keeps the current project mounted. The fictional and local intake controllers use separate data paths. Local intake prioritizes current evidence and hands editable text to the ordinary conversation chooser. The conversation desk verifies identity and turn again before placing a draft.
 
 [Reception](../public/office-reception.js) routes both local entry points through the existing conversation controller. The controller checks live identifiers before visiting and uses the normal trust preview for saved links and new connections. A visible, skippable [planning instruction](../public/contracts-intake.js) applies to a single personal intake send. The server checks the request and size again. The human’s message remains the source of the goal.
@@ -134,6 +142,12 @@ The [inbox](../lib/project-inbox.mjs) separates the private server’s consent a
 ## Local voice
 
 Only the real desk controller enables voice. `voice-controls.js` owns input gestures, focus, interruption and disposal for the mounted composer. `local-speech.js` owns capability checks, one abortable operation and the original draft comparison. Starting, listening and finishing have separate lifetimes. A change of desk, session, turn, provider, prompt or editable text invalidates the operation. The adapter has no submit callback. The normal composer owns any resulting draft. Voice events contain only a desk ID and state for animation and volume ducking. See the [native contract](ELECTRON-BUILD.md) for the separate desktop trust boundary.
+
+## Regional architecture
+
+The [region registry](../public/climate.js) controls accepted identifiers, season offset and shared window shapes. Each region has a local horizon, finish palette, roof, travel prints and a record. [Corner gardens](../public/courtyard.js) attach outside the walkable floor. Their extents depend on the room dimensions and level. This preserves route and seat identity when changing scenery. The building uses the same model with a still pose. The room samples animal motion from its existing clock and returns to a deterministic pose under reduced motion.
+
+Each sleeve has two arrangements. The deck keeps three physical jackets and swaps their artwork as a set. Hit targets come from the visible meshes, so the volume dial and power button retain their position. Changing a record while stopped does not request audio playback.
 
 ## Character motion
 

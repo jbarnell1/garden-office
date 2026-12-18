@@ -219,7 +219,7 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus, 
       hosted
         ? `<button class="officeCard campusCard" data-campus hidden>
       <img width="114" height="84" alt="" src="assets/office-campus.webp">
-      <span><b>Project campus</b><small>Visit HQ and three regional studios.</small></span>
+      <span><b>Project campus</b><small>Visit HQ and six regional studios.</small></span>
       ${icon('arrow-up-right', 16)}
     </button>`
         : ''

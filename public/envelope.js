@@ -258,6 +258,26 @@ export function buildEnvelope(plan, palette, kit) {
       for (let i = 0; i <= panes; i++) {
         const u = lo + (length * i) / panes
         if (i % 2) {
+          if (!plan.headquarters && plan.region === 'kyoto') {
+            // Ranma lattice across the transom, clear of the sight line.
+            for (let m = -4; m <= 4; m++) box(ash, post, u + (m * bay) / 9, 2.646, 0.129, 0.024, 0.467, 0.03)
+            box(ash, post, u, 2.643, 0.132, bay, 0.031, 0.035)
+            for (let j = 0; j < 3; j++) box(ash, rail, u, 0.245 + j * 0.128, 0.12, bay, 0.042, 0.061)
+          }
+          if (!plan.headquarters && plan.region === 'venice') {
+            part('rim', brass, u, 2.432, 0.248, bay * 0.178, bay * 0.178, 0.055)
+            part('pane', 0x589794, u, 2.432, 0.224, bay * 0.162, bay * 0.162, 0.024)
+            for (const s of [-1, 1])
+              part('arch', trim, u + s * bay * 0.237, 2.133, 0.229, bay * 0.49, 0.601, 0.066)
+          }
+          if (!plan.headquarters && plan.region === 'cape') {
+            for (const s of [-1, 1]) {
+              const x = u + s * bay * 0.433
+              box(ash, trim, x, 1.752, 0.135, bay * 0.117, 1.404, 0.053)
+              for (let j = 0; j < 11; j++)
+                box(ash, 0x608e77, x, 1.159 + j * 0.119, 0.17, bay * 0.105, 0.059, 0.034)
+            }
+          }
           if (plan.headquarters) {
             const h = 0.77
             part('arch', trim, u, 2.56, 0.198, bay, h, 0.107)
@@ -365,6 +385,6 @@ export function buildEnvelope(plan, palette, kit) {
   layFloor()
   if (plan.veranda) buildVeranda(plan, palette, kit)
   potGlazes()
-  gardenBays({ ...plan, region: coastal ? 'atlantic' : patio ? 'socal' : 'cascadia' }, detail(false))
+  gardenBays(plan, detail(false))
   return { X, Z, galleryEnd, gallery, half, back: facade(true), left: facade(false) }
 }

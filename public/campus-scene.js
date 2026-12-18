@@ -121,6 +121,37 @@ export function garden(kit, region, seed, snow) {
           0,
         )
       }
+    } else if (region === 'kyoto' && !snow) {
+      for (let j = 0; j < 6; j++) {
+        const a = j * 2.4
+        part(
+          'crown',
+          j % 2 ? 0xffc9bd : 0xe89a96,
+          x + h * 0.17 * Math.sin(a),
+          h * (0.53 + 0.048 * j),
+          z + h * 0.162 * Math.cos(a),
+          h * 0.232,
+          h * 0.194,
+          h * 0.234,
+        )
+      }
+    } else if (region === 'cape') {
+      for (let j = 0; j < 4; j++) {
+        const a = j * 2.4
+        part(
+          'crown',
+          j % 2 ? 0x6c9c81 : 0x89ab73,
+          x + 0.72 * Math.cos(a),
+          h * 0.283,
+          z + 0.82 * Math.sin(a),
+          1.02,
+          h * 0.265,
+          0.997,
+        )
+      }
+      part('crown', 0xec9585, x, h * 0.61, z, 0.5, h * 0.132, 0.5)
+    } else if (region === 'venice') {
+      part('crown', 0x386653, x, h * 0.638, z, h * 0.133, h * 0.561, h * 0.124)
     } else if (region === 'atlantic' && !snow) {
       part('crown', x > 0 ? 0xefab61 : 0xcdb366, x, h * 0.62, z, h * 0.27, h * 0.38, h * 0.27, z)
       part('crown', x > 0 ? 0xf5be76 : 0x95aa6f, x + 0.54, h * 0.64, z + 0.56, h * 0.2, h * 0.31, h * 0.22, x)
@@ -221,7 +252,7 @@ function house(parent, office, seed) {
       box(post, x, y + 1.7, 4, 0.08, 2.54, 0.095)
       box(post, x, y + 2.33, 4, 1.82, 0.088, 0.095)
       box(highlight, x - 1.09, y + 1.74, 3.97, 0.19, 3.16, 0.24)
-      if (region === 'socal') part('spandrel', wall, x, y + 2.69, 4, 2.22, 1.07, 0.3)
+      if (region === 'socal' || region === 'venice') part('spandrel', wall, x, y + 2.69, 4, 2.22, 1.07, 0.3)
       if (!entry && Math.abs(j) === 1) trough(x, y + 0.69, 4, 1.74)
     }
     for (const sign of [-1, 1])

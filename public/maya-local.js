@@ -1,3 +1,5 @@
+import { residentMoment, staffingMoment } from './staffing-advice.js'
+import { briefVoice } from './brief-voice.js'
 import { intakeRequest } from './intake-prompt.js'
 import { esc } from './studio-ui.js'
 import { decisionLabel } from './contracts-turn.js'
@@ -110,17 +112,22 @@ export async function localIntake(ctx, resume) {
     }
     const field = story.querySelector('textarea')
     chats.askMaya({
-      draft, goal:entry,
-      here: () => active() && field.isConnected && intakeRequest(field.value,story.querySelector('[data-reference]')?.value ?? '') === draft,
+      draft,
+      goal: entry,
+      here: () =>
+        active() &&
+        field.isConnected &&
+        intakeRequest(field.value, story.querySelector('[data-reference]')?.value ?? '') === draft,
       backToDraft: () => open({ entry, reference }),
     })
   }
   if (resume?.entry !== undefined) return plan()
   page('<p>Checking this office…</p>', {}, true)
-  const [team, duty, inbox] = await Promise.all([
+  const [team, duty, inbox, practice] = await Promise.all([
     request({ action: 'status' }, undefined, 'team').catch(() => null),
     git ? request({ action: 'status' }, undefined, 'project-duty').catch(() => null) : null,
     request({ action: 'status' }, undefined, 'inbox').catch(() => null),
+    request({ action: 'status' }, undefined, 'practice').catch(() => null),
   ])
   if (!active()) return
   const cards = localRound({
@@ -131,10 +138,14 @@ export async function localIntake(ctx, resume) {
     recovery: team?.recovery,
     duty: duty?.duty,
     mail: inbox?.count,
+    resident: ctx.resident?.(),
+    profiles: practice?.profiles,
   })
   const item = cards[0]
   const mail = () => receptionMail(ctx)
   async function visit(update) {
+    if (update.kind === 'practice') return ctx.people(update.profile)
+    if (update.kind === 'resident') return ctx.visitResident(update)
     if (update.kind === 'mail') return mail()
     if (update.kind === 'rowan') return projectDutyDesk({ sheet, team: chats.team, back: open })
     if (update.kind === 'team') return chats.team.atReception(ctx.panel)
@@ -160,7 +171,7 @@ export async function localIntake(ctx, resume) {
       plan,
       talk: () => {
         const button = story.querySelector('[data-talk]')
-        chats.askMaya({here:()=>active() && button.isConnected})
+        chats.askMaya({ here: () => active() && button.isConnected })
       },
       mail,
       find: ctx.findOffice,
@@ -168,10 +179,11 @@ export async function localIntake(ctx, resume) {
       rounds: () => morningRounds(ctx, cards, visit),
     },
   )
+  if (item) briefVoice(story, item.title + '. ' + item.text)
   if (item?.row) ctx.present(item.row, open)
 }
 
-export function localRound({ waiting, recoveries, replies, team, recovery, duty, mail }) {
+export function localRound({ waiting, recoveries, replies, team, recovery, duty, mail, resident, profiles }) {
   const cards = []
   const add = (rank, item) => {
     if (item) cards.push({ ...item, rank })
@@ -206,5 +218,7 @@ export function localRound({ waiting, recoveries, replies, team, recovery, duty,
   for (const row of [...replies].sort((a, b) => b.at - a.at)) {
     if (!seen.has(row.id)) add(7, firstUpdate({ replies: [row] }))
   }
+  add(8, residentMoment(resident))
+  add(9, staffingMoment(profiles))
   return cards.sort((a, b) => a.rank - b.rank)
 }

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -41,7 +42,7 @@ async function exercise(path, trace, observed) {
       if (cwd !== path || resumeId || team) clean = false
       if (provider === 'codex' && !source) {
         source = emit
-        emit({ type: 'ready', hostId: '00000000-0000-4000-8000-000000000001' })
+        emit({ type: 'ready', hostId: randomUUID() })
         return {
           async close() {},
           async send(text) {
@@ -56,7 +57,7 @@ async function exercise(path, trace, observed) {
       observed.opens++
       if (provider !== 'claude') clean = false
       if (fail) throw Error()
-      emit({ type: 'ready', hostId: '00000000-0000-4000-8000-000000000002' })
+      emit({ type: 'ready', hostId: randomUUID() })
       return {
         async close() {},
         async send(text, images) {

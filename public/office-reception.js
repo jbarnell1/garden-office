@@ -39,6 +39,8 @@ export function receptionDesk({ modal, sheet, catalog, launch, describe, visit, 
     const choices = [...desks, ...matches]
     async function choose(row) {
       if (!active()) return
+      if (row?.elsewhere)
+        return picker('That conversation is open in another project. Close it there before resuming.')
       if (!row?.state)
         return launch(row && !isReception(row) ? { card: row, draft, backToDraft } : { ...fresh, card: row })
       const ok = await visit(row, draft, active, isReception(row)).catch(() => false)

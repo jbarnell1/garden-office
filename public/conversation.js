@@ -1,3 +1,4 @@
+import { answerOptions } from './answer-options.js'
 import { voiceControls } from './voice-controls.js'
 import { intakeGuide } from './contracts-intake.js'
 import { modeLabel } from './desk-options.js'
@@ -70,6 +71,9 @@ function signature(prompt) {
     prompt.detail,
     prompt.options,
     prompt.choices,
+    prompt.multiSelect,
+    prompt.step,
+    prompt.total,
     prompt.scope,
   ])
 }
@@ -83,6 +87,7 @@ function layout(uploads, newConversation, switchConversation, profile, configure
     <div class="cv-who"><div>${worker}<span class="cv-state" role="status"></span></div>
       <small><span class="cv-provider"></span>${configure ? '<button type="button" class="cv-model" data-chat="options" aria-label="Model and permissions" aria-haspopup="dialog"></button>' : '<span class="cv-model"></span>'}</small>
       <small class="cv-previous" hidden></small></div>
+    ${control('focus', 'Expand conversation', 'expand')}
     ${newConversation ? `<button type="button" data-chat="new" title="New conversation in this folder" aria-label="New conversation" aria-keyshortcuts="Control+Shift+O Meta+Shift+O" aria-haspopup="dialog">${icon('plus', 17)}</button>` : ''}
     <button type="button" data-chat="end" title="End session" aria-label="End session">End</button>
   </div>
@@ -201,6 +206,7 @@ export function conversationPanel({
     view?.voice?.dispose()
     view?.checkpoint?.clear()
     view = undefined
+    root.classList.remove('cv-focus')
     root.hidden = true
     root.replaceChildren()
     root.classList.remove('cv-drag')
@@ -417,14 +423,14 @@ export function conversationPanel({
     const field = form.querySelector('textarea')
     field.setAttribute('aria-describedby', 'cv-request-title')
     field.setAttribute('aria-keyshortcuts', 'Control+Shift+Space Meta+Shift+Space')
+    const syncOptions = answerOptions(buttons, field, record, prompt, choices)
     field.value = record.question.text
     field.onkeydown = onEnter
     field.oninput = () => {
       if (record.question?.key !== prompt.key) return
       record.question.text = field.value
       fit(field)
-      for (const choice of buttons.children)
-        choice.setAttribute('aria-pressed', String(choice.textContent === field.value))
+      syncOptions()
       form.querySelector('small').textContent =
         field.value.length > messageLimit
           ? 'Limit ' + messageLimit.toLocaleString('en-US') + ' characters'
@@ -435,18 +441,6 @@ export function conversationPanel({
       event.preventDefault()
       if (messageOk(field.value)) submit({ answer: field.value })
     }
-    for (const choice of choices) {
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.textContent = choice
-      button.onclick = () => {
-        field.value = choice
-        field.oninput()
-        field.focus()
-      }
-      buttons.append(button)
-    }
-    if (!choices.length) buttons.hidden = true
     field.oninput()
   }
 
@@ -485,7 +479,15 @@ export function conversationPanel({
       v.pass.hidden = true
       root.classList.remove('cv-drag')
       const counter = action.querySelector('.cv-eyeline span')
-      if (counter) set(counter, waiting.length > 1 ? '1 of ' + waiting.length : '')
+      if (counter)
+        set(
+          counter,
+          v.prompt?.total
+            ? v.prompt.step + ' of ' + v.prompt.total
+            : waiting.length > 1
+              ? '1 of ' + waiting.length
+              : '',
+        )
       const pause = action.querySelector('.cv-pause')
       if (pause) pause.hidden = !activeTurn(session)
       // Keep the keyboard at this request as buttons are briefly disabled.
@@ -577,6 +579,19 @@ export function conversationPanel({
       discardButton: button('discard'),
       staged: get('.cv-staged'),
     })
+    const expand = button('focus')
+    v.expand = (on) => {
+      root.classList.toggle('cv-focus', on)
+      expand.setAttribute('aria-pressed', String(on))
+      expand.title = on ? 'Return to desk' : 'Expand conversation'
+      expand.setAttribute('aria-label', expand.title)
+      expand.innerHTML = icon(on ? 'shrink' : 'expand', 16)
+      requestAnimationFrame(() => {
+        if (view === v) fit(v.field)
+      })
+    }
+    expand.onclick = () => v.expand(!root.classList.contains('cv-focus'))
+    v.expand(root.classList.contains('cv-focus'))
     v.log = streamLog(
       get('.cv-log'),
       get('.cv-feed'),
@@ -787,6 +802,7 @@ export function conversationPanel({
       event.preventDefault()
       if (view?.voice?.stop()) return
       if (view?.confirm) confirmAction(view, null)
+      else if (view.expand && root.classList.contains('cv-focus')) view.expand(false)
       else closePanel(view)
     }
   })

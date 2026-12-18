@@ -224,7 +224,7 @@ export function panorama(scene, plan, season) {
   return function update(time, dusk, minutes = 720, az = 0.495, el = 0.51, view, climate, weather = true) {
     uniforms.painting.value = climate?.painting ?? null
     uniforms.region.value = climate?.painting
-      ? ({ cascadia: 1, socal: 2, atlantic: 3 }[climate.region] ?? 0)
+      ? ({ cascadia: 1, socal: 2, atlantic: 3, kyoto: 4, venice: 5, cape: 6 }[climate.region] ?? 0)
       : 0
     uniforms.offset.value = climate?.offset ?? 0
     uniforms.amount.value = climate?.amount ?? 0

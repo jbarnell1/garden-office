@@ -1,9 +1,9 @@
+import { stereoTargets } from './stereo.js'
 import * as T from './three.js'
-import { records } from './score.js'
 
 // Project real surfaces into the canvas. The close view uses DOM hit targets
 // here so a sleeve can be tapped, focused or announced by a screen reader.
-const parts = ['power', ...Object.keys(records), 'volume']
+const controls = 5
 const box = new T.Box3()
 const point = new T.Vector3()
 
@@ -30,7 +30,7 @@ function project(mesh, camera, width, height) {
 // the camera starts moving and all the touch targets overlap.
 export const touchSize = 44
 export function separated(spots) {
-  if (spots.length !== parts.length) return false
+  if (spots.length !== controls) return false
   for (let i = 1; i < spots.length; i++) {
     const a = spots[i]
     for (let j = 0; j < i; j++) {
@@ -43,5 +43,5 @@ export function separated(spots) {
 
 export function recordSpots(stereo, camera, width, height) {
   if (!stereo || !width || !height) return []
-  return parts.map((id) => ({ id, ...project(stereo.getObjectByName(id), camera, width, height) }))
+  return stereoTargets(stereo).map((mesh) => ({ id: mesh.name, ...project(mesh, camera, width, height) }))
 }

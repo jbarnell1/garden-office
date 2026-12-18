@@ -130,7 +130,14 @@ function warmer({ add }, { enamel, clay }) {
 // A lift preview and the live counter share the material visibility flag.
 export function espressoHousing(region) {
   const kit = atelierKit()
-  const build = { cascadia: boiler, socal: diner, atlantic: warmer }[region]
+  const build = {
+    cascadia: boiler,
+    socal: diner,
+    atlantic: warmer,
+    kyoto: warmer,
+    venice: boiler,
+    cape: diner,
+  }[region]
   build(kit, studios[region])
   const top = kit.bake()
   top.name = 'Espresso housing · ' + region

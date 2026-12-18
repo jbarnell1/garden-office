@@ -67,6 +67,9 @@ export const postcards = [
   { title: 'Rain garden', code: '1.cascadia.Spring.rain.535.64.52.2.7.ipsgrt' },
   { title: 'Sun terrace', code: '1.socal.Summer.clear.805.73.57.3.6.isgpr' },
   { title: 'Snow day', code: '1.atlantic.Winter.snow.960.55.50.1.7.psgr' },
+  { title: 'Koi garden', code: '1.kyoto.Spring.clear.920.64.52.2.7.irgspt' },
+  { title: 'Canal landing', code: '1.venice.Spring.clear.920.64.52.2.7.irgspt' },
+  { title: 'Penguin cove', code: '1.cape.Spring.clear.920.64.52.2.7.irgspt' },
 ].map(({ title, code }) => ({ title, link: base + prefix + code, ...readPostcard(prefix + code) }))
 
 export function postcardControls() {
@@ -94,6 +97,10 @@ export function bindPostcards(panel, { current, preview }) {
   const output = panel.querySelector('[role=status]')
   const field = panel.querySelector('input')
   const presets = panel.querySelectorAll('[data-preset]')
+  const grid = panel.querySelector('.postcard-row')
+  panel.ontoggle = () => {
+    if (panel.open) grid.scrollIntoView({ block: 'nearest' })
+  }
   let revision = 0
   function note(text) {
     output.textContent = text
@@ -114,6 +121,7 @@ export function bindPostcards(panel, { current, preview }) {
     field.parentElement.hidden = true
     for (const b of presets) b.setAttribute('aria-pressed', String(postcards[+b.dataset.preset] === card))
     preview(card)
+    grid.scrollIntoView({ block: 'nearest' })
     const { region, sky, minute } = card.light
     note(
       `${locations[region]} · ${skies[sky]} · ${timeLabel(minute)}. Choose Apply layout to use this design.`,

@@ -110,7 +110,14 @@ export function headquartersVisit({
     const anchor = document.createComment('project room')
     canvas.before(anchor)
     tag.before(canvas)
-    visit = { root, anchor, restore: engine.borrowRoom(), time: 0, tag, guestTag: root.querySelector('[data-hq-guest]') }
+    visit = {
+      root,
+      anchor,
+      restore: engine.borrowRoom(),
+      time: 0,
+      tag,
+      guestTag: root.querySelector('[data-hq-guest]'),
+    }
   }
   function dismiss() {
     const { root, previous, resumeOrbit } = visit
@@ -154,6 +161,12 @@ export function headquartersVisit({
   }
   modal.addEventListener('cancel', (e) => {
     if (!visit) return
+    if (visit.garden) {
+      e.preventDefault()
+      visit.garden = false
+      refresh()
+      return
+    }
     if (visit.close || visit.sky) {
       e.preventDefault()
       if (visit.close) dismiss()
@@ -164,7 +177,21 @@ export function headquartersVisit({
   // return the renderer without replacing the sheet or its unsent text.
   function suspend() {
     if (!visit) return
-    const { root, tag, floor, close, sky, blend, restoreOrbit, resumeOrbit, previous, guest, time, arrival, greet } = visit
+    const {
+      root,
+      tag,
+      floor,
+      close,
+      sky,
+      blend,
+      restoreOrbit,
+      resumeOrbit,
+      previous,
+      guest,
+      time,
+      arrival,
+      greet,
+    } = visit
     const resumeCamera = engine.saveView()
     stop()
     return () => {
@@ -261,6 +288,7 @@ export function headquartersVisit({
   }
   function twilight(enabled) {
     const wasFollowing = visit.close
+    visit.garden = false
     visit.sky = enabled
     visit.close = false
     visit.tag.hidden = enabled
@@ -279,6 +307,7 @@ export function headquartersVisit({
     refresh()
   }
   function focus() {
+    visit.garden = false
     if (visit.sky) twilight(false)
     if (visit.close) return
     visit.close = true
@@ -287,6 +316,7 @@ export function headquartersVisit({
     refresh()
   }
   function ride(next) {
+    visit.garden = false
     visit.root
       .querySelectorAll('nav [data-stop]')
       .forEach((button, i) => button.classList.toggle('bound', next === i && next !== visit.floor))
@@ -436,6 +466,11 @@ export function headquartersVisit({
     if (action === 'board') return use(1)
     if (action === 'exhibit') return use(visit.floor)
     if (action === 'records' || action === 'light') return visitUtility(action)
+    if (action === 'garden') {
+      visit.garden = !visit.garden
+      refresh()
+      return
+    }
     if (action === 'pet') engine.pet(visit.time, false)
     if (action === 'coffee' || action === 'windowSeat') {
       engine.setStory(action === 'coffee' ? 'coffee' : 'read')
@@ -466,6 +501,7 @@ export function headquartersVisit({
       t: walking ? age : 0,
       player,
       minutes: now + (Math.max(now, 1020) - now) * state.blend,
+      byWindow: state.garden ? 'garden' : false,
       stargazing: state.sky,
       air: { ...landscape.atmosphere(time), skyWatch: state.blend },
       level: state.floor,

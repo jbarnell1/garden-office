@@ -1,3 +1,4 @@
+import { hasArcades, hasSashes } from './climate.js'
 import { sloop } from './sloop.js'
 import { plantBorder } from './meadow.js'
 import { bend as path, gardenWalk, grade, trail } from './garden-walk.js'
@@ -358,9 +359,53 @@ export function headland(scene, plan, season, region) {
       )
     }
   }
+  // Layered maples, lagoon cypress and the low silver foliage of the Cape.
+  function regionalTree({ x, y, z, h }) {
+    if (region === 'venice') {
+      add(new T.CylinderGeometry(0.058, 0.091, h * 0.59, 8).translate(x, y + 0.29 * h, z), 0x704635)
+      add(
+        new T.IcosahedronGeometry(1, 2).scale(0.131 * h, 0.5 * h, 0.13 * h).translate(x, y + 0.633 * h, z),
+        winter ? 0x819991 : 0x446955,
+        true,
+      )
+    } else if (region === 'cape') {
+      for (let l = 0; l < 5; l++) {
+        const u = l * 2.4
+        add(
+          new T.IcosahedronGeometry(0.192 * h, 1)
+            .scale(1, 0.82, 0.89)
+            .translate(x + 0.18 * h * cos(u), y + 0.131 * h, z + 0.18 * h * sin(u)),
+          [0x82a689, 0x689789, 0xb9ba82][l % 3],
+          true,
+        )
+      }
+    } else {
+      const pink = fall
+        ? [0xc9532e, 0xe97442, 0xffad52]
+        : spring
+          ? [0xeea7a4, 0xffc6bf, 0xffdbcf]
+          : cold
+            ? [0xa7bbbb, 0xb9cbba, 0xf3ece7]
+            : [0x597b48, 0x84a554, 0xa5ba63]
+      add(new T.CylinderGeometry(0.054, 0.119, h * 0.74, 8).translate(x, y + h * 0.372, z), 0x6e4439)
+      for (let l = 0; l < 7; l++) {
+        const u = l * 2.4,
+          r = l === 6 ? 0 : 0.27 * h
+        add(
+          new T.IcosahedronGeometry(h * 0.266, 2)
+            .scale(1, 0.734, 1)
+            .translate(x + r * cos(u), y + h * (0.528 + 0.047 * l), z + r * sin(u)),
+          pink[Math.floor(l / 3)],
+          true,
+        )
+      }
+    }
+  }
+  const travel = ['kyoto', 'venice', 'cape'].includes(region)
   for (const tree of treeList) {
     if (tree.y < seaLevel + 0.15) continue
-    if (!pacific) fir(tree)
+    if (travel) regionalTree(tree)
+    else if (!pacific) fir(tree)
     else if (tree.h > 3.2 && Math.abs(tree.x) > w * 0.55) palm({ ...tree, h: tree.h * 0.9 })
     else
       add(
@@ -538,6 +583,10 @@ export function headland(scene, plan, season, region) {
       if (y < seaLevel + 0.13 || (i < 2 && Math.abs(x - a) < 0.88 && z > b - 0.53)) continue
       const size = (0.36 + 1.06 * rnd()) * min(1, h)
       shadeGround(x, z, size * 0.42)
+      if (travel) {
+        if (j % 3 === 0) regionalTree({ x, y, z, h: size })
+        continue
+      }
       if (j % 6 === 0) {
         const bush = cold ? winterGarden.juniper : spring ? 0xf1a8a0 : fall ? 0xe18e4c : 0x91b76e
         for (let q = 0; q < 4; q++)
@@ -567,7 +616,7 @@ export function headland(scene, plan, season, region) {
         }
       }
     }
-    if (i > 1) continue
+    if (i > 1 || region === 'cape') continue
     const y = height(a, b) + 0.02
     if (i === 1) {
       // A solitary lookout shelter across the channel from the cabin.
@@ -637,7 +686,8 @@ export function headland(scene, plan, season, region) {
             ? [0xb86741, 0xc69450, 0x7d9059]
             : [0x699264, 0x86a468, 0x4b7e66]
       shadeGround(x, z, size)
-      if (!pacific && k % 2 === 0) {
+      if (travel && k % 2 === 0) regionalTree({ x, y, z, h: size * 2.05 })
+      else if (!pacific && k % 2 === 0) {
         for (let layer = 0; layer < 4; layer++) {
           const r = size * (1 - 0.17 * layer)
           const cone = new T.LatheGeometry(
@@ -696,8 +746,8 @@ export function headland(scene, plan, season, region) {
     }
   } else {
     const { post, trim, highlight, rail } = finish(region)
-    const arcade = region === 'socal' && detailGeometry('spandrel')
-    const coastal = region === 'atlantic'
+    const arcade = hasArcades(region) && detailGeometry('spandrel')
+    const coastal = hasSashes(region)
     box(0, -0.51, 0, 2 * w - 0.16, 1, 2 * d - 0.16, 0x5a6662)
     for (const side of [false, true]) {
       const span = side ? d : w,

@@ -1,3 +1,4 @@
+import { hasArcades, hasSashes } from './climate.js'
 import { finish, facadeKit, brackets, arcade } from './architecture.js'
 import { gardenBays } from './garden-bays.js'
 import { roofline } from './roof.js'
@@ -7,6 +8,7 @@ import { bayCentre, bayRadius, verandaOutline } from './veranda-plan.js'
 import { fitLens, aimLens } from './lens.js'
 import * as T from './three.js'
 
+import { courtyard } from './courtyard.js'
 const step = 3.48
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const clamp = T.MathUtils.clamp
@@ -199,8 +201,8 @@ export function createBuilding(renderer, dispose) {
     sun.shadow.camera.updateProjectionMatrix()
     sunMinute = null
     const snow = season === 'Winter'
-    const coastal = region === 'atlantic'
-    const patio = region === 'socal'
+    const coastal = hasSashes(region)
+    const patio = hasArcades(region)
     const cedar = !coastal && !patio
     const facade = finish(region)
     model.name = facade.name
@@ -280,6 +282,11 @@ export function createBuilding(renderer, dispose) {
         d + extra + 0.06,
       )
       if (roof) break
+      {
+        const wing = courtyard({ ...floors[row].plan, width: w, depth: d, floor: row }, region, true).root
+        wing.position.y = y + 0.158
+        model.add(wing)
+      }
       const terrace = floors[row].plan.veranda
       if (terrace) veranda(model, kit, region, w, y, z)
       box(0x7f6a5b, 0, y + 1.7, -0.96, w - 0.16, 3.34, d - 2)

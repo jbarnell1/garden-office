@@ -1,3 +1,4 @@
+import { travel, travelBar } from './travel-records.js'
 import { reverseBar } from './b-sides.js'
 // Original instrumental arrangements. Each voicing is a bass note and
 // four upper voices in MIDI pitch. The common pulse lasts through changes
@@ -6,6 +7,7 @@ export const records = {
   cascadia: { title: 'Cedar Shade', bpm: 72, beats: 4 },
   socal: { title: 'Courtyard Air', bpm: 86, beats: 4 },
   atlantic: { title: 'Glass Floats', bpm: 78, beats: 3 },
+  ...travel,
 }
 
 // E flat · electric piano with a little space after the beat.
@@ -82,6 +84,7 @@ export function scoreBar(region, bar, reverse = false) {
   const verse = Math.floor(bar / 16)
   const i = paths[verse % paths.length][bar % 16]
   const phase = verse % 4
+  if (Object.hasOwn(travel, region)) return travelBar(region, i, bar, phase, reverse)
   if (reverse) return reverseBar(region, i, bar, phase)
   const notes = []
   const [root, ...upper] = { cascadia: cedar, socal: courtyard, atlantic: floats }[region][i]

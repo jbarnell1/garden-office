@@ -1,3 +1,4 @@
+import { hasArcades, hasSashes } from './climate.js'
 import { skyTerrace, archive } from './hq-architecture.js'
 import * as THREE from './three.js'
 import { mergeGeometries } from './merge.js'
@@ -75,8 +76,8 @@ export function buildAtelier(
         gallery: [0xfff0d9, 0xebbe8c],
       }
     : finish(region)
-  const coastal = !headquarters && region === 'atlantic'
-  const patio = !headquarters && region === 'socal'
+  const coastal = !headquarters && hasSashes(region)
+  const patio = !headquarters && hasArcades(region)
   const cedar = !coastal && !patio
   const root = new THREE.Group()
   const loft = floor === 1
@@ -154,7 +155,7 @@ export function buildAtelier(
   }
 
   const { X, Z, galleryEnd, gallery, half, back, left } = buildEnvelope(
-    { width, depth, study, loft, headquarters, floor, veranda },
+    { width, depth, study, loft, headquarters, floor, veranda, region },
     { finishSet, cedar, coastal, patio, oak, blonde, bronze, brass, cream },
     { block, place, turned, stone, ash, clay, metal, glass, paper },
   )
@@ -236,7 +237,7 @@ export function buildAtelier(
     left(ash, i === 1 ? finishSet.trim : stile, u + bayWidth / 2, 0.316, 0.24, bayWidth - 0.045, 0.488, 0.245)
     left(metal, brass, u + 0.325, 0.474, 0.375, 0.151, 0.015, 0.019)
   }
-  const hearth = cedar && !headquarters && !rooftop
+  const hearth = region === 'cascadia' && cedar && !headquarters && !rooftop
   if (hearth) {
     left(metal, 0x384442, 1.225, 0.965, 0.374, 1.313, 0.771, 0.074)
     left(metal, 0x272937, 1.225, 0.981, 0.416, 1.128, 0.58, 0.018)

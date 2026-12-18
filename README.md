@@ -80,7 +80,7 @@ Follow the hillside steps through Cascadia’s spring flowers. Zoom out to see p
 - **Give a lead a goal.** In the experimental [team planner](docs/TEAMS.md), mix providers across up to 12 desks. The planner separates writers into clean connected worktrees when available. See which teammates replied and whether more work followed the reviewer’s reply. Review the roster, shared context, folders and automatic delegation limits before starting. Your direct messages stay outside those limits on turns. Provider usage charges may apply.
 - **Plan the layout.** Choose 1–50 desks or get suggestions from local Git history and recent activity. Preview Cove, Loft or Atrium, name the rooms and reserve a review desk. Share the room shape and furniture with a short code. In your [local office](docs/GUIDE.md#frame-a-picture), put a favorite picture in the gallery for the day.
 - **Furnish a studio.** Open **Layout → Furnishings** to try a record player by the window or pick a new blanket for Marmalade. [Visit a furnished office](https://jbarnell1.github.io/garden-office/#postcard=2.cascadia.Spring.rain.535.64.52.2.3.ipsgrt.1323). **Office postcards** share the floor shape, reserved desk roles, furnishings and scenery.
-- **Walk the [project campus](https://jbarnell1.github.io/garden-office/#campus).** Choose a cedar pavilion in Cascadia, a sunlit SoCal courtyard or a shingled New England boathouse. On desktop, each recently opened project gets its own island.
+- **Walk the [project campus](https://jbarnell1.github.io/garden-office/#campus).** Visit six studios and Headquarters. Click the corner garden to watch koi in Kyoto, gulls on a Venice canal or penguins in Cape Town. On desktop, each recently opened project gets its own island.
 - **Change the view.** Select the framed landscape to watch a [winter sunset](docs/GUIDE.md) over Cascadia’s blue firs, try a sunny afternoon in SoCal or bring snow to New England. Visit the [turntable](https://jbarnell1.github.io/garden-office/#listen) on the back cabinet. Press power and choose an illustrated sleeve to hear [each coast’s original score](docs/LISTEN.md). The local viewer remembers each project’s scenery, motion, quiet hours and standup time.
 
 <p align="center">
@@ -99,6 +99,12 @@ Follow the hillside steps through Cascadia’s spring flowers. Zoom out to see p
 | [Rain garden](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt) | [Sun terrace](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.2.isgpr) | [Snow day](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr) |
 | --- | --- | --- |
 | [![Cascadia timber offices with a rooftop garden](public/card-cascadia.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt) | [![Terracotta roofs and arched windows in SoCal](public/card-socal.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.2.isgpr) | [![A snow-covered New England gable by the lighthouse](public/card-atlantic.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr) |
+
+| [Kyoto · Koi garden](https://jbarnell1.github.io/garden-office/#postcard=1.kyoto.Spring.clear.920.64.52.2.7.irgspt) | [Venice · Canal landing](https://jbarnell1.github.io/garden-office/#postcard=1.venice.Spring.clear.920.64.52.2.7.irgspt) | [Cape Town · Penguin cove](https://jbarnell1.github.io/garden-office/#postcard=1.cape.Spring.clear.920.64.52.2.7.irgspt) |
+| --- | --- | --- |
+| [![Koi garden in Kyoto](public/card-kyoto.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.kyoto.Spring.clear.920.64.52.2.7.irgspt) | [![Canal landing in Venice](public/card-venice.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.venice.Spring.clear.920.64.52.2.7.irgspt) | [![Penguin cove in Cape Town](public/card-cape.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.cape.Spring.clear.920.64.52.2.7.irgspt) |
+
+Select the garden beside the front steps for a closer look. Press **Esc** to return. Each studio has two [original tracks](docs/LISTEN.md). Press **R** to visit the player, switch on the power and tap the selected sleeve to flip it.
 
 ### Run Garden Office
 

@@ -2511,6 +2511,7 @@ function cycleTarget(action) {
 function commandAvailable(action) {
   if (action === 'findOffice')
     return !project.hosted && !project.simulation && !!window.gardenDesktop?.findOffice && !playback.current
+  if(action==='askMaya')return driveAvailable()&&!playback.current&&!liveReplay&&!quiet&&!flight&&!modal.open
   if (action === 'focusDecision')
     return driveAvailable() && !playback.current && !liveReplay && !!chats.requestTarget()
   if (action === 'invite' || action === 'conversations')
@@ -2561,6 +2562,10 @@ function runCommand(action, preview = false) {
     return
   }
   const target = captionTarget(playback.current, action)
+  if(action==='askMaya'){
+    const from=selectedId
+    return chats.askMaya({here:()=>commandAvailable('askMaya')&&selectedId===from})
+  }
   if (action === 'invite') return chats.launch({ from: chats.person(selectedId) })
   if (action === 'conversations') return chats.list(chats.person(selectedId))
   if (action === 'findOffice') return $('#projectSwitch')?.click()
@@ -2645,7 +2650,7 @@ function bind() {
       }
       const action = roomAction(hit)
       const title =
-        action === 'windowSeat' && camera.byWindow
+        (action === 'windowSeat'||action==='garden') && camera.byWindow
           ? 'Return to the room'
           : action === 'gather' && $('#gather').textContent
       hint(action, left, top, quiet || modal.open, title)
@@ -2827,6 +2832,7 @@ function bind() {
     if (decorEditor.active) return
     if (action === 'records' || action === 'light') return action
     if (action === 'board') return commandAvailable(action) ? action : undefined
+    if (action === 'garden')return !selectedId && !playback.current && !liveReplay?action:undefined
     if (action === 'windowSeat') return commandAvailable(action) ? action : undefined
     if (['food', 'water', 'marmalade'].includes(action))
       return options.motion && !playback.current && !liveReplay && !selectedId ? action : undefined
@@ -2836,6 +2842,7 @@ function bind() {
     return action
   }
   function useObject(action) {
+    if(action==='garden')return camera.toggleWindow('garden')
     if (action === 'pet') {
       if (engine.pet(performance.now() / 1000, !options.motion)) invalidate()
     } else if (['food', 'water', 'marmalade'].includes(action)) {
@@ -3074,6 +3081,7 @@ async function start() {
     if (department === 0) return headquartersDesk({
       sheet, modal, chats, example, available: driveAvailable, panel: hq.panel,
       project: project.name, git: !!project.git, portraits,
+      resident: () => iris.person(), visitResident: (card) => iris.open(card),
       request: conversationRequest, board, invite: guest.invite,
       desktop: commandAvailable('findOffice') ? window.gardenDesktop : null, beforeSwitch,
       findOffice: commandAvailable('findOffice') ? () => runCommand('findOffice') : null,

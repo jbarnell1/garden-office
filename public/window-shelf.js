@@ -49,7 +49,20 @@ export function windowShelf(kit, region, zone, { x, y, z, span, seat }) {
     block(cream, 0, 0.494, 0.08, 0.955, 0.787, 0.03)
     block(sky, 0, 0.494, 0.102, 0.838, 0.682, 0.024)
     at('crown', 0xffea98, 0.183, 0.634, 0.122, 0.122, 0.122, 0.012)
-    if (region === 'cascadia') {
+    if (region === 'kyoto') {
+      for (let i = 0; i < 3; i++) {
+        block(0xb54833, -0.115, 0.288 + i * 0.154, 0.134, 0.211, 0.143, 0.022)
+        at('gable', trim, -0.115, 0.394 + i * 0.154, 0.155, 0.586 - i * 0.08, 0.114, 0.022)
+      }
+    } else if (region === 'venice') {
+      block(0xdb694c, -0.117, 0.422, 0.13, 0.149, 0.439, 0.029)
+      at('gable', trim, -0.117, 0.709, 0.15, 0.188, 0.167, 0.022)
+      block(cream, 0.136, 0.328, 0.125, 0.251, 0.191, 0.022)
+      at('crown', 0x4d8884, 0.136, 0.436, 0.135, 0.133, 0.172, 0.019)
+    } else if (region === 'cape') {
+      block(0x58577a, -0.048, 0.408, 0.134, 0.349, 0.286, 0.022)
+      at('gable', trim, 0.174, 0.331, 0.157, 0.32, 0.343, 0.023)
+    } else if (region === 'cascadia') {
       at('gable', trim, -0.13, 0.476, 0.132, 0.569, 0.419, 0.018)
       at('gable', cream, -0.13, 0.633, 0.152, 0.147, 0.11, 0.014)
     } else if (region === 'atlantic') {

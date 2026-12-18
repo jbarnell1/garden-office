@@ -14,6 +14,7 @@ import { createBuilding } from './building.js'
 import { createCampus } from './campus-scene.js'
 import { deskRhythm, passingGlance } from './desk-rhythm.js'
 import { stationProps, arrangeDesk } from './desk-objects.js'
+import { courtyard } from './courtyard.js'
 import { createAmbience, gust } from './ambience.js'
 import { scatteredLight } from './daylight.js'
 import { cleanDecor } from './decor.js'
@@ -421,6 +422,10 @@ export function createStudio(canvas) {
       dispose(entry.tableGarden)
     }
     const next = buildAtelier(plan, region, surfaces)
+    const wing = courtyard(plan, next.region)
+    next.root.add(wing.root)
+    next.garden = wing.root
+    next.gardenPose = wing.pose
     entry.tableGarden = tableGarden(plan, next.region)
     entry.table.add(entry.tableGarden)
     catchCloud(entry.tableGarden)
@@ -1002,7 +1007,18 @@ export function createStudio(canvas) {
     let framing
     const outing = !observed && sequenceData.kind === 'marmalade'
     if (byWindow || (director && outing)) {
-      const view = byWindow ? windowSeat(plan) : catCamera(plan, t, sequenceData.snack)
+      const view =
+        byWindow === 'garden'
+          ? {
+              at: structure.garden.position.clone().setY(0.38),
+              az: 0.222,
+              el: structure.region === 'kyoto' ? 0.784 : 0.467,
+              halfWidth: 1.88 * structure.garden.scale.x,
+              halfHeight: 1.179,
+            }
+          : byWindow
+            ? windowSeat(plan)
+            : catCamera(plan, t, sequenceData.snack)
       framing = { at: view.at, detail: view, locked: true, reading: 1, closeUp: true }
     } else if (director && !observed) {
       const [, , arrive, leave] = sequenceData.chapters
@@ -1096,6 +1112,7 @@ export function createStudio(canvas) {
         flock: !outing && weather && !rain && !air?.snow && dusk < 0.8 && hillside,
       },
     )
+    structure.gardenPose(quiet ? 0 : ambientTime)
     ambience.shafts(sun, air, dusk)
     const conditions = {
       time: ambientTime,

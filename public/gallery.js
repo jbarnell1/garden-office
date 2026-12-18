@@ -1,3 +1,4 @@
+import { hasArcades, hasSashes } from './climate.js'
 import * as T from './three.js'
 import { finish } from './architecture.js'
 
@@ -8,8 +9,8 @@ export function buildGallery({ region, x, z, width, loft, vaseX }, kit) {
   const { block, place, turned, ash, stone, metal, clay, paper, glass } = kit
   const palette = finish(region)
   const { shade, trim, post, swatches } = palette
-  const coastal = region === 'atlantic'
-  const patio = region === 'socal'
+  const coastal = hasSashes(region)
+  const patio = hasArcades(region)
   const cedar = !coastal && !patio
   const cream = 0xfff2d8,
     brass = 0xc49658

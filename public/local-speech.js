@@ -173,9 +173,16 @@ export function lastReply(session) {
     .slice(0, 1800)
 }
 
+export function localVoices(synth) {
+  try {
+    return synth?.getVoices().filter((v) => v.localService === true) ?? []
+  } catch {
+    return []
+  }
+}
 export function localVoice(synth, language) {
   try {
-    const voices = synth?.getVoices().filter((v) => v.localService === true)
+    const voices = localVoices(synth)
     return (
       voices?.find((v) => v.lang === language) ??
       voices?.find((v) => v.lang.split('-')[0] === language.split('-')[0])

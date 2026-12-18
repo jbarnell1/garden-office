@@ -171,7 +171,11 @@ export function tableGarden(plan, region = 'cascadia') {
     0,
     0,
   )
-  const make = region === 'socal' ? desert : region === 'atlantic' ? schooner : highlands
+  const make = ['socal', 'cape'].includes(region)
+    ? desert
+    : ['atlantic', 'venice'].includes(region)
+      ? schooner
+      : highlands
   make(kit)
   const model = kit.bake()
   model.name = 'Table garden'

@@ -4,7 +4,7 @@
 
 This is the source of truth for product direction and build order. The [user guide](docs/GUIDE.md) describes shipping behavior. The [design notebook](PLAN-AHEAD.md) preserves earlier ideas. When priorities conflict, follow this plan.
 
-**Build sequence** [Conversation](#1-talk-to-one-agent) → [Continuity](#2-keep-your-people-and-conversations) → [Delegation](#3-let-a-lead-run-a-team) → [Delivery](#4-finish-work-inside-the-conversation) → [Office](#5-complete-the-office-experience) → [Engineering foundation](#55-engineering-foundation) → [Always-on agents](#6-always-on-agents) → [Experiments](#7-the-office-that-maintains-itself) → [Desk handoff](#71-keep-a-person-at-their-desk-across-providers) → [Continuity](#72-seamless-continuity) → [Everyday workspace](#8-the-everyday-workspace) → [Residents](#9-a-living-organization) → [Connections](#10-the-connected-office) → [Interactive office](#11-the-office-as-an-interface) → [Conversational office](#12-the-conversational-office) → [First visit](#13-a-first-visit-that-feels-like-arriving)
+**Build sequence** [Conversation](#1-talk-to-one-agent) → [Continuity](#2-keep-your-people-and-conversations) → [Delegation](#3-let-a-lead-run-a-team) → [Delivery](#4-finish-work-inside-the-conversation) → [Office](#5-complete-the-office-experience) → [Engineering foundation](#55-engineering-foundation) → [Always-on agents](#6-always-on-agents) → [Experiments](#7-the-office-that-maintains-itself) → [Desk handoff](#71-keep-a-person-at-their-desk-across-providers) → [Continuity](#72-seamless-continuity) → [Everyday workspace](#8-the-everyday-workspace) → [Residents](#9-a-living-organization) → [Connections](#10-the-connected-office) → [Interactive office](#11-the-office-as-an-interface) → [Conversational office](#12-the-conversational-office) → [First visit](#13-a-first-visit-that-feels-like-arriving) → [Working day](#14-the-uninterrupted-working-day) → [Living company](#15-a-living-company) → [Architecture](#16-architectural-expansion) → [World gardens](#17-gardens-around-the-world)
 
 ## The experience
 
@@ -352,6 +352,34 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 ### 13.3. Regional buildings
 
 **Implemented.** The [window gardens](public/garden-bays.js) use floor depth, floor index and region for timber rain gardens, tiled fountains, reading bays and copper conservatory arches. They preserve the existing desk layout, navigation and HQ lift. The extensions sit outside the walking routes.
+
+### 14. The uninterrupted working day
+
+**Goal.** Continue an existing conversation from the right folder without competing with a second writer. Offer a direct return to an owned desk and a clear transfer path for an external one. Keep provider prompts, multiple choices, free text, approvals and interruptions at the desk. Offer a spacious reading view and per-person local speech preferences. Let people reach Maya and return to decisions without starting another workflow. A new team still requires review.
+
+**Evidence.** Exercise two projects with questions, recovery, a worktree conflict, handoffs and a restart. Record simulated and live coverage separately. A real full workday and private device validation require the corresponding environment.
+
+**Implemented with simulated acceptance checks.** A shared provider writer guard, external-session recheck, expandable conversations, selectable answers and question progress, direct Maya shortcut, staffing proposal review, individual local reading voices and spoken rounds are in place. The reception, resume, conversations, teams, voice and morning walkthroughs cover separate parts of a day. A continuous live shift and private Mac speech validation remain field tests.
+
+### 15. A living company
+
+**Goal.** Keep familiar specialists available when they have no active model. Use reviewed past contributions to advise staffing and retirement. Surface the reason and a route back to evidence. Avoid daily rankings and unnecessary turns. Bring one useful resident finding to reception for review, with a path back to its source.
+
+**Evidence.** A useful contribution, a repeated correction and an unknown outcome should lead to different advice. No automatic reassignment, model launch, deletion or source access follows a suggestion.
+
+**Implemented.** Named People profiles use explicit ratings to recommend another invitation, a clearer brief, on-call status or retirement. Recommendations leave the current team and permissions intact. Reception can show a new Iris finding unless her watch is quiet. Selecting an item rechecks the resident or profile.
+
+### 16. Architectural expansion
+
+**Goal.** Give generated rooms a stronger silhouette, height and connection to the garden. Extend regional features into larger structures, with consistent room and whole-building views. Keep seat identities, passages, camera navigation, seasonal light and reduced motion intact.
+
+**Implemented.** Room and building share a width-sensitive corner wing. Its location keeps the entrance and meeting veranda clear. Cascadia gets a cedar lounge, SoCal a citrus fountain, New England a reading balcony and Headquarters a brass-ribbed conservatory. Selecting the corner garden uses the existing close camera. The wing is scenery. Desk capacity still comes from the usable inside floor and existing zoning rules.
+
+### 17. Gardens around the world
+
+**Goal.** Add Kyoto, Venice and Cape Town. Each needs a distinct horizon, material palette, architectural details, wildlife, climate and original soundtrack. Preserve old postcards and projects. Use the existing region selector and in-world music controls. Inspect each region from the desk and from outside.
+
+**Implemented.** Three new campus islands, postcard links, painted horizons, 3D roofs, planted terraces, garden wildlife and six original pieces on the in-room turntable. See [the landscape notes](docs/LANDSCAPES.md) and [listening guide](docs/LISTEN.md). The [garden walkthrough](scripts/check-gardens.mjs) checks each new room, garden camera and building, and checks all seven campus destinations at two screen sizes.
 
 ## Pixel Agents coverage
 

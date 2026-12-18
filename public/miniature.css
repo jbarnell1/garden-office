@@ -140,7 +140,11 @@
 :is(.postcard-row, .room-row) button:hover {
   background: var(--soft);
 }
+.postcard-row {
+  scroll-margin-block: 44px;
+}
 .postcard-row img {
+  max-height: 72px;
   aspect-ratio: 1.4;
   width: 100%;
   object-fit: cover;

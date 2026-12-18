@@ -439,11 +439,25 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         !isOpaque(preview.confirm)
       )
         throw Error('Check the original conversation and try again.')
-      review(preview, data, () => modal.close(), undefined, undefined, () =>
-        continueHere(person, seat, target, drive),
+      review(
+        preview,
+        data,
+        () => modal.close(),
+        undefined,
+        undefined,
+        () => continueHere(person, seat, target, drive),
       )
     } catch (error) {
-      if (active()) root.textContent = error.message
+      if (active()) {
+        root.textContent = error.message
+        if (error.cause === 'externalBusy') {
+          const retry = document.createElement('button')
+          retry.className = 'secondary'
+          retry.textContent = 'Check again after closing'
+          retry.onclick = () => active() && continueHere(person, seat, target, drive)
+          root.append(retry)
+        }
+      }
     }
   }
 

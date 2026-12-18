@@ -42,8 +42,17 @@ try {
     }
     window.SpeechSynthesisUtterance = Utterance
     const synth = new EventTarget()
-    synth.getVoices = () => [{ lang: navigator.language, localService: true }]
-    synth.speak = (u) => (window.reading = u.text)
+    synth.getVoices = () =>
+      ['default', 'alternate', 'remote'].map((name) => ({
+        name,
+        voiceURI: name,
+        lang: navigator.language,
+        localService: name !== 'remote',
+      }))
+    synth.speak = (u) => {
+      window.reading = u.text
+      window.selectedVoice = u.voice.voiceURI
+    }
     synth.cancel = () => (window.reading = null)
     Object.defineProperty(window, 'speechSynthesis', { value: synth })
     window.panel = conversationPanel({
@@ -68,6 +77,22 @@ try {
   const field = page.locator('.cv-entry textarea')
   const mic = page.locator('.cv-voice').first()
   const read = page.locator('.cv-voice').last()
+  const picker = page.locator('.cv-voice-picker')
+  assert.equal(await picker.locator('option').count(), 3)
+  const expand = page.locator('[data-chat=focus]')
+  assert.equal(await picker.isVisible(), false)
+  await expand.click()
+  await picker.selectOption('alternate')
+  await expand.click()
+  await field.fill('Draft')
+  await page.keyboard.down('Control')
+  await page.keyboard.down('Shift')
+  await page.keyboard.down('KeyM')
+  await page.waitForSelector('.cv-voice[aria-pressed=true]')
+  for (const key of ['KeyM', 'Shift', 'Control']) await page.keyboard.up(key)
+  await page.evaluate(() => deliver('only'))
+  await page.waitForFunction(() => document.querySelector('.cv-entry textarea').value === 'Draft only')
+  assert.equal(await page.evaluate(() => sent), 0)
   await field.fill('Hello')
   await mic.focus()
   await page.keyboard.down('Space')
@@ -78,6 +103,7 @@ try {
   assert.equal(await page.evaluate(() => sent), 0)
   await read.click()
   assert.equal(await page.evaluate(() => reading), 'Done')
+  assert.equal(await page.evaluate(() => selectedVoice), 'alternate')
   await page.keyboard.press('Escape')
   assert.equal(await page.evaluate(() => reading), null)
   await mic.hover()

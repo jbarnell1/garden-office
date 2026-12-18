@@ -1,3 +1,4 @@
+import { hasArcades, hasSashes } from './climate.js'
 import { barrelTiles } from './architecture.js'
 
 // Window gardens grow along the closed side of the shell, outside the
@@ -63,7 +64,7 @@ export function gardenBays({ region, depth, floor = 0, headquarters = false, sno
       box(brass, 0, 2.49, 0.89, 0.029, 0.438, 0.03)
       part('lamp', cream, mid, 2.216, -0.89, 0.188, 0.204, 0.167)
       planter(0, 0.312, 0.749, width - 0.02)
-    } else if (region === 'socal') {
+    } else if (hasArcades(region)) {
       // A tiny tiled courtyard, with a scalloped fountain and a clay canopy.
       for (const s of [-1, 1]) {
         box(cream, s * (half - 0.099), 1.203, 0.822, 0.206, 2.18, 0.21)
@@ -77,7 +78,7 @@ export function gardenBays({ region, depth, floor = 0, headquarters = false, sno
       box(0x71c3be, 0, 0.47, 0.554, 0.805, 0.025, 0.65)
       box(cream, 0, 0.58, 0.567, 0.13, 0.225, 0.131)
       box(0x6aacac, 0, 0.706, 0.567, 0.375, 0.064, 0.375)
-    } else if (region === 'atlantic') {
+    } else if (hasSashes(region)) {
       // Pitched reading bay with a cushion, books and a warm sconce.
       for (const s of [-1, 1]) {
         box(cream, s * (half - 0.062), 1.23, 0.853, 0.107, 2.24, 0.111)

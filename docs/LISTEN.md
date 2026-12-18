@@ -9,6 +9,9 @@
 | Cascadia | [Cedar Shade](https://jbarnell1.github.io/garden-office/#listen=cascadia) · 72 bpm | Brushed snare on beats two and four, a soft bass drum and electric piano through the rain. |
 | SoCal | [Courtyard Air](https://jbarnell1.github.io/garden-office/#listen=socal) · 86 bpm | A shaker alternates quick and slow strokes between the nylon guitar chords. |
 | New England | [Glass Floats](https://jbarnell1.github.io/garden-office/#listen=atlantic) · 78 bpm | A low drum, a brush and a soft shaker keep time in three under the felt piano. |
+| Kyoto | [Maple Shadows](https://jbarnell1.github.io/garden-office/#listen=kyoto) · 68 bpm | Spaced plucks and felt keys over a soft five-note pattern. |
+| Venice | [Across the Lagoon](https://jbarnell1.github.io/garden-office/#listen=venice) · 81 bpm | A rocking three-beat figure on nylon strings and reeds. |
+| Cape Town | [Sugarbush](https://jbarnell1.github.io/garden-office/#listen=cape) · 88 bpm | Offbeat guitar and a bass line that moves between the beats. |
 
 ### Side B
 
@@ -17,6 +20,9 @@
 | Cascadia | After the Rain · 69 bpm | A descending bass line leaves room for the electric piano to answer. |
 | SoCal | Apricot Shade · 82 bpm | A muted guitar picks out the notes above a quiet shaker. |
 | New England | Porch Light · 75 bpm | A felt piano settles into a slow three-beat sway. |
+| Kyoto | Paper Lanterns · 63 bpm | Felt keys answer a low plucked phrase. |
+| Venice | Last Vaporetto · 76 bpm | A slower pulse with piano taking the reed part. |
+| Cape Town | False Bay · 82 bpm | Soft reed chords and gently syncopated guitar. |
 
 These are original instrumental pieces. The timbres, including the piano and guitar, are synthesized locally. No samples to download, streaming service, microphone access or account. Garden Office starts silent.
 
@@ -25,7 +31,7 @@ These are original instrumental pieces. The timbres, including the piano and gui
 ## Mix it for the task
 
 - **Setting the level.** Drag the brass dial up or down for music volume. Click it for separate music and landscape sliders. Try leaving a little rain in the mix. Set Landscape to 0% for music alone.
-- **Visiting another coast.** The three song links open a rainy garden, a sun terrace or a snowy harbor for one visit. Your saved room stays as you left it. Changing a sleeve only changes the record. Click the dial and check **Follow region** to let the landscape choose the music again.
+- **Visiting another coast.** The six song links open their matching rooms for one visit. Three sleeves sit on the cabinet at a time. Click the brass dial and use **Record** to reach the whole collection. Your saved room stays as you left it. Changing a sleeve only changes the record. Click the dial and check **Follow region** to let the landscape choose the music again.
 - **Using the keyboard.** Press **R**, then **Tab** to reach power, each sleeve and the dial. Use **Enter** or **Space** to choose. Arrow keys turn the dial. **Esc** closes the mixer or takes you back to the office.
 - **Reading unfamiliar code.** Press **M** in the office to silence the player, or use the menu under the clock. Choose **Listen** under Weather for the landscape alone. If you start with the weather, turning the record player off leaves it playing. Local agent chimes have [their own settings](GUIDE.md#set-a-quiet-routine).
 - **Moving to another tab.** Playback normally pauses when you hide the office. While music is on, you can choose **Keep playing in other tabs**. This keeps the whole mix going. Your browser or OS can still suspend playback. Turning off the record player or muting the mix clears that permission. A fresh visit always starts silent.
@@ -41,6 +47,6 @@ The [study of rapid amplitude modulation](https://www.nature.com/articles/s42003
 
 ## For contributors
 
-[The score](../public/score.js) combines three harmonic paths with four accompaniment patterns. They line up after 192 bars, about 7½ to 10⅔ minutes depending on the piece. Each section meets at the same turnaround. [The player](../public/turntable.js) makes a small bank of tones once per listening session and schedules a few seconds ahead against the Web Audio clock. With background playback enabled, the player uses [note endings](https://developer.mozilla.org/en-US/docs/Web/API/AudioScheduledSourceNode/ended_event) to queue the next measure when a [hidden window delays timers](https://developer.chrome.com/blog/timer-throttling-in-chrome-88/). [Window sounds](../public/window-sounds.js) share the context with the player.
+[The score](../public/score.js) combines three harmonic paths with four accompaniment patterns. They line up after 192 bars, about 7 to 12 minutes depending on the piece. Each section meets at the same turnaround. [The player](../public/turntable.js) makes a small bank of tones once per listening session and schedules a few seconds ahead against the Web Audio clock. With background playback enabled, the player uses [note endings](https://developer.mozilla.org/en-US/docs/Web/API/AudioScheduledSourceNode/ended_event) to queue the next measure when a [hidden window delays timers](https://developer.chrome.com/blog/timer-throttling-in-chrome-88/). [Window sounds](../public/window-sounds.js) share the context with the player.
 
 Run `node --test test/score.test.mjs test/record-clock.test.mjs test/window-sounds.test.mjs test/record-session.test.mjs test/stereo.test.mjs` for timing, range and lifecycle checks. The [studio walkthrough](../scripts/check-studio.mjs) also renders weather, music and combined mixes into memory to check both stereo channels. Listen through the transition between verses and try switching regions rapidly before shipping a change.

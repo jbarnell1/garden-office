@@ -1,6 +1,30 @@
 // A tiny edition of travel prints for each studio. Artwork is drawn at
 // postcard scale and shared between the desks, swatch book and café.
 export const studios = {
+  kyoto: {
+    timber: '#9f6144',
+    lacquer: '#cd775a',
+    enamel: '#556e58',
+    clay: '#9e5241',
+    drinks: ['Uji matcha', 'Hojicha latte', 'Yuzu tea'],
+    skies: ['#f4cebd', '#9ebdb3', '#dca69a', '#daa055'],
+  },
+  venice: {
+    timber: '#ce8559',
+    lacquer: '#63a79e',
+    enamel: '#275958',
+    clay: '#d56c53',
+    drinks: ['Caffè lungo', 'Macchiato', 'Cioccolata'],
+    skies: ['#ebad99', '#74c5c6', '#ffca95', '#c796af'],
+  },
+  cape: {
+    timber: '#ce9c6c',
+    lacquer: '#43827d',
+    enamel: '#255f57',
+    clay: '#d96c78',
+    drinks: ['Red cappuccino', 'Flat white', 'Rooibos'],
+    skies: ['#92c5ce', '#e3b191', '#fac697', '#bfa7cc'],
+  },
   cascadia: {
     timber: '#c59168',
     lacquer: '#567c70',
@@ -189,6 +213,76 @@ function harbor(c, index) {
   polygon(c, '#be483c', [276, 68], [303, 45], [330, 68])
 }
 
+function teahouse(c, index) {
+  const x = index % 2 ? 237 : 118
+  for (let j = 0; j < 3; j++) {
+    const y = 126 - 36 * j,
+      w = 110 - j * 17
+    c.fillStyle = '#b8543f'
+    c.fillRect(x - 45, y, 90, 35)
+    polygon(
+      c,
+      '#343f47',
+      [x - w, y],
+      [x - 42, y - 10],
+      [x, y - 31],
+      [x + 42, y - 10],
+      [x + w, y],
+      [x + 51, y + 9],
+      [x - 51, y + 9],
+    )
+  }
+  polygon(c, '#476d57', [0, 150], [127, 175], [259, 143], [384, 166], [384, 208], [0, 183])
+  for (let j = 0; j < 30; j++) {
+    c.fillStyle = j % 2 ? '#f39593' : '#f9c9af'
+    c.beginPath()
+    c.arc((index % 2 ? 48 : 352) + 68 * Math.sin(j * 5), 70 + Math.cos(j * 7) * 77, 20, 0, 2 * Math.PI)
+    c.fill()
+  }
+}
+function canal(c, index) {
+  for (let i = 0; i < 8; i++) {
+    const x = i * 48,
+      y = 82 + 33 * Math.cos(i * 2 + index)
+    c.fillStyle = ['#ffc481', '#eb8561', '#f3deae'][i % 3]
+    c.fillRect(x, y, 48, 173 - y)
+    c.fillStyle = '#ab473a'
+    c.fillRect(x - 3, y, 54, 9)
+    c.fillStyle = '#376d68'
+    for (const k of [10, 29]) c.fillRect(x + k, y + 19, 11, 29)
+  }
+  polygon(c, '#244352', [84, 178], [143, 203], [288, 195], [311, 159], [302, 207], [163, 225], [111, 210])
+}
+function bay(c, index) {
+  polygon(
+    c,
+    '#665c7e',
+    [0, 162],
+    [81, 66],
+    [215, 67],
+    [254, 143],
+    [322, 82],
+    [384, 153],
+    [384, 166],
+    [0, 177],
+  )
+  polygon(
+    c,
+    '#418275',
+    [0, 119],
+    [97, 157],
+    [238, 159],
+    [384, 100],
+    [384, 162],
+    [303, 168],
+    [150, 165],
+    [0, 198],
+  )
+  for (let i = 0; i < 4; i++) {
+    const x = (index % 2 ? 315 : 57) + 19 * i
+    polygon(c, i % 2 ? '#f4a490' : '#ed6b74', [104, 272], [x - 30 * i, 171 + 14 * i], [x - 48 * i, 261])
+  }
+}
 export function drawPrint(c, region, index) {
   const palette = studios[region]
   c.save()
@@ -207,7 +301,8 @@ export function drawPrint(c, region, index) {
       c.fillStyle = i % 2 ? '#e3ebd0' : '#aaD9cb'
       c.fillRect((i * 83 + index * 36) % 370, 171 + ((i * 27) % 100), 25 + (i % 4) * 11, 3)
     }
-    const draw = region === 'socal' ? palms : region === 'atlantic' ? harbor : foothills
+    const draw =
+      { socal: palms, atlantic: harbor, kyoto: teahouse, venice: canal, cape: bay }[region] ?? foothills
     draw(c, index)
   }
   c.restore()

@@ -4,6 +4,7 @@ import { check, esc, icon } from './studio-ui.js'
 // actions local to the view. No shortcut may send a reply, approve or launch.
 const commands = [
   ['find', 'Find a desk', 'K', 'focus'],
+  ['askMaya', 'Talk to Maya', 'A', 'sprout'],
   ['attention', 'Visit a waiting desk', 'N', 'messages-square'],
   ['nextDesk', 'Next occupied desk', 'J', 'chevron-right'],
   ['prevDesk', 'Previous occupied desk', 'K', 'chevron-left'],

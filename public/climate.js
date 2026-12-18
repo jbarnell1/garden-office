@@ -4,7 +4,16 @@ export const locations = {
   cascadia: 'Cascadia',
   socal: 'SoCal',
   atlantic: 'New England',
+  kyoto: 'Kyoto',
+  venice: 'Venice',
+  cape: 'Cape Town',
 }
+
+// A studio can share window geometry, pick surfaces and shadow masks
+// with another building while keeping its own joinery, roof and colours.
+export const hasArcades = (id) => id === 'socal' || id === 'venice'
+export const hasSashes = (id) => id === 'atlantic' || id === 'cape'
+export const localMonth = (id, month) => (month + (id === 'cape' ? 6 : 0)) % 12
 
 // v1 postcards and saved project preferences originally used a city key.
 export function regionKey(value) {
@@ -59,7 +68,7 @@ export function climate({ region, sky, season, minutes, date = new Date() }) {
   const lowSun = Math.max(morning, evening * 0.82)
   const winter = season === 'Winter'
   const summer = season === 'Summer'
-  const marine = region === 'socal'
+  const marine = region === 'socal' || region === 'cape'
   const northwest = region === 'cascadia'
   const wetSeason = winter || season === 'Autumn'
   let clouds = clamp(
@@ -70,8 +79,11 @@ export function climate({ region, sky, season, minutes, date = new Date() }) {
   let fog = clamp(
     (northwest ? 0.21 : 0.035) + lowSun * (northwest ? 0.57 : marine ? 0.31 : 0.42) + clouds * 0.17,
   )
+  if (region === 'kyoto' && summer) clouds = clamp(clouds + 0.21)
+  if (region === 'venice' && wetSeason) fog = clamp(fog + morning * 0.37)
+  if (region === 'cape' && winter) clouds = clamp(clouds + 0.27)
   let wet = clouds > (northwest ? 0.88 : marine ? 0.86 : 0.63) && (!marine || wetSeason)
-  let snow = wet && winter && !marine && (!northwest || front > 0.88)
+  let snow = wet && winter && !marine && region !== 'venice' && (!northwest || front > 0.88)
   if (sky !== 'auto') {
     clouds = { clear: 0.04, partly: 0.46, cloudy: 0.81, mist: 0.62, rain: 0.96, snow: 0.92 }[sky]
     fog =

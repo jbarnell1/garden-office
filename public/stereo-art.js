@@ -33,7 +33,76 @@ function landscape(g, region) {
     g.fill()
   }
   const cream = '#ffefc3'
-  if (region === 'cascadia') {
+  if (region === 'kyoto') {
+    wash('#e89580', '#ffe0b4')
+    disc(cream, 168, 84, 54)
+    shape('#977588', 'M0 141L52 109L155 151L256 120V256H0Z')
+    shape('#405d5a', 'M0 128L102 165L256 133V256H0Z')
+    for (let i = 0; i < 3; i++) {
+      const y = 78 + 29 * i,
+        w = 40 + 14 * i
+      g.fillStyle = '#a54535'
+      g.fillRect(82, y, 40, 71)
+      shape(
+        '#2b3747',
+        'M' +
+          (102 - w) +
+          ' ' +
+          y +
+          'q' +
+          w +
+          ' 4 ' +
+          w +
+          ' -24q0 18 ' +
+          w +
+          ' 24q-' +
+          w +
+          ' 22 -' +
+          2 * w +
+          ' 0Z',
+      )
+    }
+    shape('#f7cfb7', 'M0 192Q76 169 148 193T256 173V256H0Z')
+    shape('#df4d36', 'M72 219Q115 189 148 221Q136 233 72 219L36 208L53 232Z')
+  } else if (region === 'venice') {
+    wash('#ef9d80', '#ffd994')
+    disc(cream, 72, 104, 46)
+    for (const [x, y, w] of [
+      [0, 132, 56],
+      [52, 152, 69],
+      [118, 96, 71],
+      [194, 61, 27],
+      [216, 127, 46],
+    ]) {
+      disc('#508484', x + w / 2, y, w / 2)
+      g.fillStyle = '#ffebc2'
+      g.fillRect(x, y, w, 96)
+      g.fillStyle = '#944939'
+      g.fillRect(x, y, w, 9)
+      for (let j = x + 5; j < x + w - 5; j += 13) g.fillRect(j, y + 18, 7, 23)
+    }
+    shape('#358890', 'M0 153H256V256H0Z')
+    shape('#243344', 'M30 158Q92 204 204 170L216 142L210 189Q66 232 30 158Z')
+    shape(cream, 'M33 216L144 212L87 220ZM136 228L213 218L189 231Z')
+  } else if (region === 'cape') {
+    wash('#7cc2cd', '#ffdd9b')
+    disc(cream, 198, 95, 42)
+    shape('#685b82', 'M0 121L54 57H151L191 128L227 80L256 121V256H0Z')
+    shape('#2b7676', 'M0 122Q87 178 256 116V256H0Z')
+    for (const sign of [-1, 1])
+      shape(
+        '#95b576',
+        sign === 1 ? 'M138 252Q176 164 249 175Q218 232 138 252' : 'M120 252Q51 237 14 153Q94 159 120 252',
+      )
+    for (let j = -3; j <= 3; j++) {
+      g.save()
+      g.translate(127, 221)
+      g.rotate(j * 0.32)
+      shape(j % 2 ? '#e95864' : '#f99891', 'M0 0Q-36 -34 0 -115Q34 -39 0 0Z')
+      g.restore()
+    }
+    disc(cream, 127, 196, 24)
+  } else if (region === 'cascadia') {
     wash('#78c39e', '#f9f2cd')
     disc('#ffe794', 72, 58, 32)
     shape('#639386', 'M0 132L76 94L94 98L158 38L179 48L207 77L216 77L256 123V256H0Z')

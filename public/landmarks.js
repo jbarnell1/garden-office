@@ -362,7 +362,8 @@ export function landmarks(root, region, season) {
     cascadia: [crossing, seattle],
     atlantic: [beacon, village],
     socal: [beach, bluff],
-  }[region] ?? [crossing, seattle]
+  }[region] ?? []
+  if (!left) return () => {}
   for (const [bearing, build] of [
     [1.008, left],
     [-0.025, right],

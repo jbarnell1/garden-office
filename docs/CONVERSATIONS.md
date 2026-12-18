@@ -62,6 +62,14 @@ The first person keeps working. The office assigns an open desk and adds a floor
 
 In a local Git project use the branch icon beside the message box to [review changes, request a correction or ask for one delivery step](DELIVERY.md). The ordinary composer keeps its draft and unsent files separate. You can try a fictional review in the public example after allowing the sample edit.
 
+## Answer a question
+
+When Claude Code asks a structured question or Codex requests user input, open the waiting desk. Select a suggestion, edit the reply or write your own. Claude questions that allow several answers have individual toggles. The field shows the exact text you will submit. Select the same choice again to remove it. For grouped questions, the counter shows which answer comes next. The provider receives the complete group after the last answer.
+
+Selecting a choice alone never sends it. Permission requests have their own approval controls. An ordinary question in a chat reply stays ordinary text, including in the Copilot CLI preview. Garden Office does not infer a permission or an interactive form from Markdown.
+
+Use **Expand conversation** to read a long reply or inspect a table. Press **Esc** to leave the expanded view. A pending confirmation or active voice session takes priority.
+
 ## Keep control
 
 - **Attach** up to four files per message. Drop or paste an image, or use **+** beside the message. PNG, JPEG, GIF and WebP have a 3 MiB limit each. UTF-8 text and source files have a 128 KiB limit each. Text files are included as named JSON data. Send a message of up to 16,000 characters with them. Provider limits may be lower.
@@ -71,6 +79,8 @@ In a local Git project use the branch icon beside the message box to [review cha
 - When switching projects on desktop, you can leave up to two other projects running in memory. Their windows and local APIs pause while active turns continue. Return to the original project for fresh permission requests. Your message draft and staged files survive. Partially entered answers to provider questions are cleared when the decision controls refresh. Ending a visit or confirming quit closes the affected conversations. External effects can outlive the window.
 
 ## Come back
+
+A conversation can have one writer in a running Garden Office service, even across its different projects. If a conversation is marked **In another office**, return to that project. Close it there and wait for the provider to stop before resuming elsewhere. A separate app or server can still hold the thread. If the external host is busy, close it there first, then choose **Check again after closing** when offered.
 
 For a familiar face, select the person’s name, open **Edit character** and save a look. Your name, role and outfit stay with that conversation even after someone else takes its desk. This saves a separate local appearance preference. Use **Restore default** to remove it. Keep a link in Recent if you want to resume after restart.
 

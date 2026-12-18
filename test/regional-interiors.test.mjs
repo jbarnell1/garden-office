@@ -71,7 +71,7 @@ test('swapping regions repaints the shared materials in place, even on a cloned 
   const machine = makeCafe(finishes).clone().getObjectByName('Espresso machine')
   const picture = makeDesk(0, finishes).clone().getObjectByName('Taped travel photo')
   const tops = machine.children.filter((part) => part.name.startsWith('Espresso housing'))
-  assert.equal(tops.length, 3)
+  assert.equal(tops.length, Object.keys(studios).length)
   const heights = new Set()
   for (const { geometry } of tops) {
     geometry.computeBoundingBox()
@@ -88,7 +88,7 @@ test('swapping regions repaints the shared materials in place, even on a cloned 
   const before = album.version
   finishes.change('cascadia')
   assert.equal(album.version, before)
-  for (const region of ['socal', 'atlantic', 'cascadia']) {
+  for (const region of ['socal', 'atlantic', 'kyoto', 'venice', 'cape', 'cascadia']) {
     finishes.change(region)
     assert.deepEqual(
       tops.filter((part) => part.material.visible).map((part) => part.name),
@@ -97,5 +97,5 @@ test('swapping regions repaints the shared materials in place, even on a cloned 
     assert.equal(finishes.album, album)
     assert.equal('#' + finishes.enamel.color.getHexString(), studios[region].enamel)
   }
-  assert.equal(album.version, before + 3)
+  assert.equal(album.version, before + 6)
 })

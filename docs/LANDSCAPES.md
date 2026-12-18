@@ -1,8 +1,16 @@
 # Garden Office landscapes
 
-Cascadia, SoCal and New England each use a painted horizon behind 3D coastal landmarks, foothills, clouds and water. Hillside and the whole building project part of the region’s artwork onto a cylinder 215 metres from the office. Its vertical position follows sea level. The edges blend together as the camera orbits, so parts of the image can repeat across a wide view. A second camera below the waterline renders the distant shore for the rippled reflections. Procedural ridges fill the distance while the artwork loads or if the file is unavailable.
+Cascadia, SoCal, New England, Kyoto, Venice and Cape Town each use a painted horizon behind 3D coastal landmarks, foothills, clouds and water. Hillside and the whole building project part of the region’s artwork onto a cylinder 215 metres from the office. Its vertical position follows sea level. The edges blend together as the camera orbits, so parts of the image can repeat across a wide view. A second camera below the waterline renders the distant shore for the rippled reflections. Procedural ridges fill the distance while the artwork loads or if the file is unavailable.
 
-Studio uses the original artwork through its windows. The location picker also uses these images as thumbnails. These original 1536 × 1024 backgrounds were made with the built-in image generation tool using [the building screenshot](building.png) as a style reference. They are encoded as WebP for local use. The light, passing clouds, weather and haze are rendered by the viewer. The scenes are imagined composites. Automatic skies follow stylized regional patterns using the calendar day, selected season and office clock. No coordinates, forecasts or network calls are needed.
+Studio uses the original artwork through its windows. The location picker also uses these images as thumbnails. The original three 1536 × 1024 backgrounds were made with the built-in image generation tool using [the building screenshot](building.png) as a style reference. They are encoded as WebP for local use. The light, passing clouds, weather and haze are rendered by the viewer. The scenes are imagined composites. Automatic skies follow stylized regional patterns using the calendar day, selected season and office clock. No coordinates, forecasts or network calls are needed.
+
+## Three garden studies
+
+The built-in image generation tool created the following original 1536 × 1024 horizons. The landscapes are fictional. Each room uses a real 3D foreground, a painted distance and its own horizon alignment.
+
+- [Kyoto](../public/kyoto.webp) pairs a pagoda and misty hills with dark tile courses, latticed transoms, maple trees and a stone lantern. Select the pond for a closer view of the koi.
+- [Venice](../public/venice.webp) looks toward a bell tower and domes. Low islands open up the lagoon. The office has paired arches, a rooftop terrace and a miniature gondola.
+- [Cape Town](../public/cape.webp) places the office above a bay framed by Table Mountain and Lion’s Head. Shutters, a white gable and a charcoal roof overlook a protea garden.
 
 ## Generation prompts
 

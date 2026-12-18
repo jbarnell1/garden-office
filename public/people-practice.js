@@ -1,3 +1,4 @@
+import { advice } from './staffing-advice.js'
 import { request } from './api.js'
 import { practiceSuggestion } from './contracts-practice.js'
 import { providerName } from './desk-choice.js'
@@ -184,7 +185,9 @@ function feedback(row, known, portraits) {
 }
 
 function specialist(person, portraits) {
+  const insight = advice(person)
   return `<div class="pp-card">${badge(person, portraits)}</div>
+    ${insight ? '<b>' + esc(insight.title) + '</b><small>' + esc(insight.reason) + '</small>' : ''}
     <b>Your feedback · All time</b><small>${esc(counts(person))}</small>
     ${
       person.name
@@ -200,7 +203,7 @@ function specialist(person, portraits) {
     }`
 }
 
-export function peoplePractice({ sheet, back, example, portraits }) {
+export function peoplePractice({ sheet, back, example, portraits, profile }) {
   sheet(
     'People & practice',
     `<section id="people-practice" class="drive-sheet">
@@ -258,6 +261,12 @@ export function peoplePractice({ sheet, back, example, portraits }) {
       return render('<button data-practice-refresh class="secondary">Refresh</button>')
     }
     data = result
+    if (profile) {
+      person = data.profiles.find((p) => p.id === profile)
+      profile = undefined
+      if (person) return render(specialist(person, faces), true)
+      saved = 'This specialist changed. Review the current list.'
+    }
     note.textContent = saved
     home()
   }

@@ -46,14 +46,28 @@ export function practiceMatch(profiles, member, index, size) {
   )
 }
 
+// A recommendation is evidence for the next human decision. Only a saved
+// preference is eligible to affect future staffing.
+/** @param {Profile} p */
+export function practiceSignal(p) {
+  if (!p?.name || p.preference === 'retired') return
+  const { useful, rework, duplicate } = p
+  if (![useful, rework, duplicate].every((n) => Number.isSafeInteger(n) && n >= 0)) return
+  const total = useful + rework + duplicate
+  if (total < 3) return
+  if (duplicate >= 5 && duplicate * 5 >= 4 * total && p.preference === 'on-call') return 'retired'
+  if (3 * duplicate >= 2 * total && p.preference !== 'on-call') return 'on-call'
+  if (rework * 2 >= total) return 'clarify'
+  if (4 * useful >= 3 * total && p.preference === 'normal') return 'preferred'
+}
+
 // An explicit choice always wins over a hint. A request for rework alone
 // cannot tell us whether the person should sit out the next assignment.
 /** @param {Profile[]} profiles */
 export function practiceSuggestion(profiles) {
   for (const p of [...profiles].sort((a, b) => Number(a.role === 'Lead') - Number(b.role === 'Lead'))) {
-    const total = p.useful + p.rework + p.duplicate
-    if (!p.name || p.preference !== 'normal' || total < 3) continue
-    if (4 * p.useful >= 3 * total) return { id: p.id, preference: 'preferred' }
-    if (3 * p.duplicate >= 2 * total) return { id: p.id, preference: 'on-call' }
+    if (p.preference !== 'normal') continue
+    const preference = practiceSignal(p)
+    if (preference === 'preferred' || preference === 'on-call') return { id: p.id, preference }
   }
 }

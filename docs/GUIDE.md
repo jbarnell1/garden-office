@@ -48,7 +48,7 @@ For a guided workflow across both hosts, run `npm run demo` and open the separat
 2. Drag to orbit, Shift-drag to pan, scroll or pinch to zoom, and press Escape to reset. With the canvas focused, use the arrow keys and + or −.
 3. Play **Desk visit**, **Coffee break** or **Reading break**. Pause, scrub the timeline, skip to the next part or compare motions at half speed.
 4. In **Layout**, choose a team size or use **Suggest team**. Assign each desk to reception, review, the studio, planning, GitHub or Teams. Resize the building, shift the front bay or change the planter and glass study. Applying a layout recalculates routes across the building. Open **Room templates** to preview Cove (2 desks per floor), Loft (4) or Atrium (6). **Copy code** shares just the floor shape and furnishings, including custom drafts. Use **Paste code** and **Preview** to try another room. Undo the preview or choose **Apply layout**. Your people, names, projects and scenery stay local.
-5. Open the clock for **Light & landscape**. Choose **Cascadia**, **SoCal** or **New England**. Try **Partly cloudy** around noon and watch the light cross the desks. Tilt down by dragging downward to explore the shoreline, or up to look across the bay. On clear days in **Hillside**, look for three martins banking above the roof and returning lower over the water. They also fly past **All floors**. Switch **Hillside** to **Studio** for a cutaway with the view confined to the windows. To hide the flock, turn off **Seasonal particles and birds** in **Motion and display**.
+5. Open the clock for **Light & landscape**. Choose **Cascadia**, **SoCal**, **New England**, **Kyoto**, **Venice** or **Cape Town**. Try **Partly cloudy** around noon and watch the light cross the desks. Tilt down by dragging downward to explore the shoreline, or up to look across the bay. On clear days in **Hillside**, look for three martins banking above the roof and returning lower over the water. They also fly past **All floors**. Switch **Hillside** to **Studio** for a cutaway with the view confined to the windows. To hide the flock, turn off **Seasonal particles and birds** in **Motion and display**.
 6. Try **Take the lift**. Ada visits Aya upstairs and rides back to her own desk. While she walks to the glass lift, the viewer prepares the next floor. Both rooms slide past the same cab as the camera follows it. Use the floor directory to explore the planning loft or start **Standup** to visit each occupied desk.
 
 7. Select **All floors** or zoom out again at 75%. The arrow beside **All floors** lists floors, headquarters and the project campus where available. Each window represents one desk. Select a window or use the floor directory to glide inside. Try Ivy upstairs, then follow the example handoff to Iris. With ambient motion disabled the jump is immediate.
@@ -96,9 +96,9 @@ At **All floors**, look for the planning boards, books and framed prints behind 
 
 [![The SoCal building with a rounded terrace and occupied windows](screenshots/socal-windows.webp)](https://jbarnell1.github.io/garden-office/#campus)
 
-Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or choose **Explore campus** from the project menu. Select a building or use the arrow keys between its name tags and press Enter. **Esc** returns to the room. The public map contains three fictional offices and Headquarters.
+Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or choose **Explore campus** from the project menu. Select a building or use the arrow keys between its name tags and press Enter. **Esc** returns to the room. The public map contains six fictional offices and Headquarters.
 
-[![Three regional offices and the four-storey Headquarters connected by footbridges](screenshots/campus.webp)](https://jbarnell1.github.io/garden-office/#campus)
+[![Six regional offices and the four-storey Headquarters connected by footbridges](screenshots/campus.webp)](https://jbarnell1.github.io/garden-office/#campus)
 
 The [desktop app](DESKTOP.md) shows the folders you opened this run. The map shares the office’s 3D renderer. For legibility its miniatures show at most three storeys, while the detail below gives the actual floor count. The map follows reduced motion.
 
@@ -197,6 +197,7 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 | **B** | Switch between your floor and the building. |
 | **[** and **]** | Move to the previous or next floor. |
 | **Z** | Toggle Quiet view. |
+| **A** | Talk to Maya in a connected local office. |
 | **L** | Choose the light, region and weather. |
 | **C** | Visit the window seat or return to the room. |
 | **R** | Visit the turntable. Press Tab to reach the power button. |
@@ -244,7 +245,11 @@ A furnished postcard adds four digits for the gallery, planter, meeting rug and 
 
 ## How the landscape works
 
-Try the same office in all three regions. Look along the side windows for cedar rain gardens in Cascadia, tiled fountains in SoCal and cushioned library bays in New England. The bays expand with the depth of the floor. At HQ, look for copper arches. On a clear terrace a martin occasionally lands on the rail. **Listen** adds birds, soft wood sounds and coffee drips.
+Click the garden to the left of the entry stairs to move closer. Click again or press **Esc** to return. In Kyoto, look for koi under the footbridge. In Venice, look for the mooring posts and gulls. In Cape Town, look for penguins and proteas. Choose **All floors** to see the roof. Automatic seasons in Cape Town are six months apart from the northern studios. Explicit seasons take precedence.
+
+[![Three koi beside the bonsai and bridge in the Kyoto garden](screenshots/koi-garden.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.kyoto.Spring.clear.920.64.52.2.7.irgspt)
+
+Try the same office in all six regions. Look along the side windows for cedar rain gardens in Cascadia, tiled fountains in SoCal and cushioned library bays in New England. The bays expand with the depth of the floor. At HQ, look for copper arches. On a clear terrace a martin occasionally lands on the rail. **Listen** adds birds, soft wood sounds and coffee drips.
 
 A worker may pause for a sip, straighten papers or water a plant. A cat can stop by an occupied chair on a clear route to breakfast. These small scenes are illustrations. Your chat, activity labels and approval prompts carry the actual status. A test display means the office saw test activity. It says nothing about whether the tests passed.
 
@@ -268,7 +273,11 @@ The passing cloud, indoor shadows and window light share the same timing. The re
 
 ## Talk to your agents
 
+Open **Conversations → Waiting for you** to find questions and approvals. [Answer a question](CONVERSATIONS.md#answer-a-question) at the desk. For long responses, use **Expand conversation**. Press **A** in the room to talk to Maya. You can review suggested roles from her reply before anyone starts.
+
 ### Voice beta
+
+Where dictation is supported, hold **Ctrl+Shift+M** or **⌘⇧M** in the composer and release **M** to review your draft. An expanded conversation offers a voice picker when the device provides multiple local voices. The choice stays with the open desk. At reception or on morning rounds, **Read this update** speaks the current summary when a matching local voice is available.
 
 In a local conversation, hold the **microphone** with your pointer or focus it and hold **Space**. Allow microphone access when prompted. Wait for **Listening**, speak, then release. Edit the draft and send it yourself. **Escape** discards a recording. A new approval, typing, moving to another chat or leaving the window also cancels it. A recording stops after one minute. If the permission prompt interrupts your first attempt, hold again.
 
@@ -451,6 +460,8 @@ Choose **Headquarters** in **Explore the demos** or select its island on **Proje
 Choose **Morning rounds** for a guided look at visited offices on desktop. Select the visitor at Maya’s table to return to their desk. If the office closed during team work, open **Team planner** to check the [assignment summary](TEAMS.md). A new plan requires fresh approval.
 
 **Project mail** brings approved work references into a goal. [Pair a source](PROJECT-MAIL.md), review a reference and optionally combine it with a second one. The separate connector has simulated coverage. Check company policy before connecting real sources.
+
+In **People**, private ratings on named specialists can suggest inviting someone again, clarifying the brief, keeping them on call or retiring the role. Each suggestion explains the counts. Only a choice you make changes future preferences. The person’s open conversations continue. **Restore** makes a retired profile available again. A new release from Iris can also appear at reception after pending decisions. **Keep new findings at Iris’s desk** suppresses that announcement.
 
 ## Who should take this?
 

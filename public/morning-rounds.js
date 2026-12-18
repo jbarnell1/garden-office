@@ -1,3 +1,4 @@
+import { briefVoice } from './brief-voice.js'
 import { officeLabel, officeReading, intakeReason } from './campus.js'
 import { esc } from './studio-ui.js'
 
@@ -65,6 +66,7 @@ export async function morningRounds(ctx, local, visit) {
         visit: () => (card.key ? other(card) : visit(card)),
       },
     )
+    briefVoice(story, card.title + '. ' + card.text)
     if (card.row) present(card.row, open)
   }
   async function other(card) {

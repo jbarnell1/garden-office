@@ -56,6 +56,45 @@ const finishes = {
     loft: [0xf0d4b7, 0xf3e0c9, 0xf4d6be, 0xf5dbc3, 0xf8e2ce],
   },
 }
+finishes.kyoto = {
+  ...finishes.cascadia,
+  name: 'Maple teahouse',
+  post: 0x955136,
+  trim: 0x33474a,
+  shade: 0x503530,
+  rail: 0x703e32,
+  highlight: 0xeab98a,
+  wall: 0xffeed2,
+  bookcase: [0x623b34, 0xb27652, 0xe8bd83],
+  swatches: [0xc54a37, 0xf7c9be, 0x82a774, 0x3b5961],
+  floor: [0xeace9f, 0xf0d8ac, 0xf4debc, 0xe6cda8, 0xefd6b3],
+}
+finishes.venice = {
+  ...finishes.socal,
+  name: 'Lagoon palazzo',
+  post: 0xffeed3,
+  trim: 0x437876,
+  rail: 0x2e6566,
+  shade: 0xab5444,
+  wall: 0xf3b29a,
+  glass: 0x9accc6,
+  highlight: 0xffe1ac,
+  swatches: [0xefad6c, 0xd47165, 0x68b1a5, 0x456779],
+  floor: [0xffe2c0, 0xf6d7ba, 0xecba9d, 0xf5c9b2, 0xffe8d5],
+}
+finishes.cape = {
+  ...finishes.atlantic,
+  name: 'Fynbos house',
+  post: 0xfff9e9,
+  trim: 0x346662,
+  rail: 0x265753,
+  shade: 0x495359,
+  wall: 0xfff4e0,
+  glass: 0x9bdada,
+  bookcase: [0x427669, 0xfef1d6, 0xe0a978],
+  swatches: [0xe87e8b, 0xfbd385, 0x6eaa8c, 0x225360],
+  floor: finishes.cascadia.floor,
+}
 export function finish(region) {
   return Object.hasOwn(finishes, region) ? finishes[region] : finishes.cascadia
 }

@@ -85,7 +85,7 @@ async function checkSound(page) {
       ['atlantic', 'clear'],
       ['cascadia', 'rain'],
       ['atlantic', 'snow'],
-      ...['cascadia', 'socal', 'atlantic'].flatMap((region) => [
+      ...['cascadia', 'socal', 'atlantic','kyoto','venice','cape'].flatMap((region) => [
         [region, 'clear', 'music'],
         [region, 'clear', 'reverse'],
         [region, 'rain', 'both'],
@@ -331,6 +331,16 @@ async function check(browser, url, touch) {
       assert.equal(await page.inputValue('#musicVolume'), touch ? '61' : '80')
       await page.locator('#windowVolume').press('Home')
       assert.equal(await page.isChecked('#followRegion'), false)
+      await page.selectOption('#collection','kyoto')
+      await press('#closeMix')
+      await wait('[data-stereo=kyoto][aria-pressed=true]:visible')
+      await press('[data-stereo=kyoto]')
+      assert.match(await read('#recordCaption'), /Paper Lanterns/)
+      await press('[data-stereo=venice]')
+      assert.match(await read('#recordCaption'), /Across the Lagoon/)
+      await press('[data-stereo=cape]')
+      assert.match(await read('#recordCaption'), /Sugarbush/)
+      await press(knob)
       await page.check('#followRegion')
       assert.equal(await page.getAttribute('[data-stereo=cascadia]', 'aria-pressed'), 'true')
       await page.check('#backgroundMusic')
@@ -821,7 +831,7 @@ async function check(browser, url, touch) {
     await page.keyboard.press('PageUp')
     await wait('[data-stop="1"][aria-current=location]')
     await press('[data-hq-campus]')
-    await press('#campus [data-site="3"]')
+    await press('#campus [data-site][title^="Headquarters"]')
     await wait('#hq-visit canvas')
     await wait('[data-stop="1"][aria-current=location]')
     await press('[data-hq-out]')

@@ -1,4 +1,4 @@
-import { localRecorder, holdToDraft, lastReply, localVoice } from './local-speech.js'
+import { localVoices, localRecorder, holdToDraft, lastReply, localVoice } from './local-speech.js'
 import { icon } from './studio-ui.js'
 
 // Bound to one live desk. Visibility and lifecycle follow the existing composer.
@@ -31,6 +31,31 @@ export function voiceControls(v, limit) {
   mic.style.touchAction = 'none'
   mic.hidden = !record
   const listen = button('Read latest reply aloud on device', icon('volume-2', 17))
+  const picker = document.createElement('select')
+  picker.className = 'cv-voice-picker'
+  picker.setAttribute('aria-label', 'Local voice for this desk')
+  picker.onchange = () => {
+    stop()
+    v.record.voice = picker.value
+  }
+  entry.append(picker)
+  function loadVoices() {
+    const voices = localVoices(synth)
+    picker.replaceChildren(
+      new Option('Voice · Device default', ''),
+      ...voices.map((voice) => new Option(voice.name + ' · ' + voice.lang, voice.voiceURI)),
+    )
+    picker.hidden = voices.length < 2
+    picker.value = v.record.voice || ''
+  }
+  loadVoices()
+  synth?.addEventListener('voiceschanged', loadVoices, { signal })
+  function preferred() {
+    return (
+      localVoices(synth).find((voice) => voice.voiceURI && voice.voiceURI === v.record.voice) ??
+      localVoice(synth, lang)
+    )
+  }
   let speaking,
     watchdog,
     pointer,
@@ -77,6 +102,39 @@ export function voiceControls(v, limit) {
     if (!record || field.readOnly || entry.hidden || v.record.pending) return
     capture.hold()
   }
+  if (record) {
+    mic.setAttribute('aria-keyshortcuts', 'Control+Shift+M Meta+Shift+M')
+    mic.title += ' · Ctrl/⌘ Shift M'
+    entry.addEventListener(
+      'keydown',
+      (event) => {
+        if (
+          event.isComposing ||
+          event.code !== 'KeyM' ||
+          !event.shiftKey ||
+          event.altKey ||
+          event.ctrlKey === event.metaKey
+        )
+          return
+        event.preventDefault()
+        if (!event.repeat && !capture.busy) {
+          keyboard = true
+          start()
+        }
+      },
+      { signal },
+    )
+    window.addEventListener(
+      'keyup',
+      (event) => {
+        if (keyboard && event.code === 'KeyM') {
+          keyboard = false
+          capture.release()
+        }
+      },
+      { signal },
+    )
+  }
   mic.oncontextmenu = (e) => e.preventDefault()
   mic.onpointerdown = (e) => {
     if (e.button !== 0 || !e.isPrimary || capture.busy) return
@@ -112,7 +170,7 @@ export function voiceControls(v, limit) {
   listen.onclick = () => {
     if (speaking) return stopSpeech()
     const text = lastReply(v.session)
-    const voice = localVoice(synth, lang)
+    const voice = preferred()
     if (!voice || !text || capture.busy || synth.speaking || synth.pending) return
     const reading = new SpeechSynthesisUtterance(text)
     reading.voice = voice
@@ -148,10 +206,7 @@ export function voiceControls(v, limit) {
     key = next
     mic.disabled = !!v.record.pending || field.readOnly
     listen.hidden =
-      !!v.record.pending ||
-      !lastReply(v.session) ||
-      !window.SpeechSynthesisUtterance ||
-      !localVoice(synth, lang)
+      !!v.record.pending || !lastReply(v.session) || !window.SpeechSynthesisUtterance || !preferred()
   }
   synth?.addEventListener('voiceschanged', update, { signal })
   for (const event of ['blur', 'pagehide']) window.addEventListener(event, stop, { signal })

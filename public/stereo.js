@@ -4,10 +4,15 @@ import { atelierKit } from './atelier-kit.js'
 import { RoundedBoxGeometry } from './merge.js'
 import { grooves, sleeve } from './stereo-art.js'
 
-const records = [
+const first = [
   ['cascadia', 0x319a7c],
   ['socal', 0xef6c44],
   ['atlantic', 0x357eb6],
+]
+const second = [
+  ['kyoto', 0xc36055],
+  ['venice', 0x356f76],
+  ['cape', 0xd58086],
 ]
 const brass = 0xd89548,
   gold = 0xffdc88,
@@ -231,9 +236,19 @@ export function createStereo(plan) {
     volume = volumeDial(),
     disc = label(),
     arm = tonearm()
-  const jackets = records.map(([region], i) => jacket(region, i))
+  const jackets = first.map(([region], i) => jacket(region, i))
   root.add(cabinet(), contact(), press, disc, arm, power, volume, ...jackets)
-  controls.set(root, { power, volume, disc, arm, jackets, time: 0, cue: 0, lifts: [1, 0, 0] })
+  controls.set(root, {
+    targets: [power, ...jackets, volume],
+    power,
+    volume,
+    disc,
+    arm,
+    jackets,
+    time: 0,
+    cue: 0,
+    lifts: [1, 0, 0],
+  })
   updateStereo(root, { motion: false })
   return root
 }
@@ -244,6 +259,7 @@ function approach(value, selected, step) {
   return T.MathUtils.clamp(value + (selected ? step : -step), 0, 1)
 }
 
+export const stereoTargets = (root) => controls.get(root)?.targets ?? []
 export function updateStereo(
   group,
   { power = false, record = 'cascadia', sideB = false, volume = 0.5, motion = true, time = 0 } = {},
@@ -261,11 +277,22 @@ export function updateStereo(
   if (changedRecord) {
     deck.record = record
     deck.sideB = sideB
+    const bank = second.some(([id]) => id === record) ? second : first
+    for (const [i, jacket] of deck.jackets.entries()) {
+      const id = bank[i][0]
+      if (jacket.name === id) continue
+      jacket.name = id
+      const paper = jacket.material
+      paper.map.dispose()
+      paper.map = paper.emissiveMap = sleeve(id)
+    }
     deck.selected = Math.max(
       0,
-      records.findIndex(([id]) => id === record),
+      bank.findIndex(([id]) => id === record),
     )
-    deck.disc.material.color.setHex(sideB ? [0xe0ac53,0x428f98,0xd87160][deck.selected] : records[deck.selected][1])
+    deck.disc.material.color.setHex(
+      sideB ? [0xe0ac53, 0x428f98, 0xd87160][deck.selected] : bank[deck.selected][1],
+    )
   }
   deck.volume.rotation.z = (0.5 - T.MathUtils.clamp(volume, 0, 1)) * 4.65
   if (deck.spinning && power && motion)

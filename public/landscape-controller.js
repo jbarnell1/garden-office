@@ -1,4 +1,4 @@
-import { locations, skies, climate, passingLight } from './climate.js'
+import { locations, skies, climate, passingLight, localMonth } from './climate.js'
 import { currentSeason, timeLabel } from './core.js'
 import { range, display } from './studio-ui.js'
 
@@ -45,7 +45,9 @@ export function landscapeController({
     return passingLight(air, options.motion ? elapsed : 0)
   }
   function season() {
-    return options.season === 'Auto' ? currentSeason(new Date().getMonth()) : options.season
+    return options.season === 'Auto'
+      ? currentSeason(localMonth(options.region, new Date().getMonth()))
+      : options.season
   }
   function minutes() {
     const d = new Date()

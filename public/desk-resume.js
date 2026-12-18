@@ -69,15 +69,33 @@ export function bindReturn({
       for (const r of known)
         add(
           displayName(r),
-          [r.state ? 'Visit' : 'Resume', r.topic, r.savedDraft && 'Saved draft', when(r.at)]
+          [
+            r.state
+              ? 'Visit · ' + (r.state === 'waiting' ? 'Needs you' : r.state)
+              : r.elsewhere
+                ? 'In another office'
+                : 'Resume',
+            r.topic,
+            r.savedDraft && 'Saved draft',
+            when(r.at),
+          ]
             .filter(Boolean)
             .join(' · '),
-          () => (r.state ? visit(r.id) : resume(r)),
+          () => {
+            if (r.elsewhere) {
+              status.textContent =
+                'Return to the project running this conversation. Close it there before resuming here.'
+              return
+            }
+            return r.state ? visit(r.id) : resume(r)
+          },
         )
       for (const r of available)
         add(
           r.title || 'Untitled conversation',
-          [r.readOnly ? 'Save link only' : 'Claude Code', when(r.at)].join(' · '),
+          [r.readOnly ? 'May be open · Save link only' : 'Continue here · Claude Code', when(r.at)].join(
+            ' · ',
+          ),
           () => link(r),
         )
       list.hidden = !list.childElementCount
@@ -104,6 +122,7 @@ export function bindReturn({
       <small role="status"></small>
       ${row.readOnly ? '' : '<button type="button" class="primary" data-continue>Save and review connection</button>'}
       <button type="button" class="secondary" data-link>Save to Recent</button>
+      ${row.readOnly ? '<button type="button" data-refresh-list>Check again after closing</button>' : ''}
       <button type="button" data-back-list>Back to conversations</button>`
       const alias = panel.querySelector('[data-alias]')
       alias.value = validName(shortName(row.title))
@@ -111,6 +130,14 @@ export function bindReturn({
         : controls.nickname.value || controls.nickname.placeholder
       alias.select()
       panel.querySelector('[data-back-list]').onclick = reset
+      const refresh = panel.querySelector('[data-refresh-list]')
+      if (refresh)
+        refresh.onclick = () => {
+          if (current()) {
+            reset()
+            panel.querySelector('[data-browse]')?.click()
+          }
+        }
       const note = panel.querySelector('[role=status]')
       for (const b of panel.querySelectorAll('[data-link],[data-continue]'))
         b.onclick = async () => {

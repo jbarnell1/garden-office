@@ -32,6 +32,9 @@ export function listeningView({ sounds, deck, air, sheet, canvas, modal, invalid
       <div class="mix-top"><b>Mix</b><button id="closeMix" aria-label="Close mix">${icon('x')}</button></div>
       ${fader('musicVolume', 'Music', sounds.musicVolume, 1)}
       ${fader('windowVolume', 'Landscape', sounds.volume, 0)}
+      <label>Record <select id="collection">${Object.keys(records)
+        .map((id) => '<option value="' + id + '">' + title(id) + '</option>')
+        .join('')}</select></label>
       <label><input type="checkbox" id="followRegion"> Follow region</label>
       <label id="keepMusic"><input type="checkbox" id="backgroundMusic"> Keep playing ${window.gardenDesktop ? 'when hidden' : 'in other tabs'}</label>
     </section>
@@ -79,7 +82,14 @@ export function listeningView({ sounds, deck, air, sheet, canvas, modal, invalid
             ' · Tap sleeve to flip'
     if (caption.textContent !== text) caption.textContent = text
   }
+  const collection = root.querySelector('#collection')
+  collection.onchange = () => {
+    deck.choose(collection.value, air())
+    sync()
+    invalidate()
+  }
   function sync() {
+    collection.value = deck.record(air())
     power.setAttribute('aria-pressed', String(deck.spinning()))
     for (const id of Object.keys(records)) {
       const selected = deck.record(air()) === id
@@ -193,7 +203,7 @@ export function listeningView({ sounds, deck, air, sheet, canvas, modal, invalid
       !e.ctrlKey &&
       !e.altKey &&
       !e.isComposing &&
-      !e.target.matches('input')
+      !e.target.matches('input,select')
     ) {
       e.preventDefault()
       deck.mute(air())
@@ -216,6 +226,7 @@ export function listeningView({ sounds, deck, air, sheet, canvas, modal, invalid
       root.style.cssText = bounds
       lastBounds = bounds
     }
+    for (const [name, b] of targets) b.hidden = !spots.some((spot) => spot.id === name)
     for (const { id, x, y, w, h } of spots) {
       const b = targets.get(id)
       const W = Math.max(touchSize, w * 0.94)

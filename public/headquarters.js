@@ -37,7 +37,14 @@ export function headquartersDesk(options) {
       root.closest('.hq-panel').scrollTop = 0
       if (!initial) story.focus({ preventScroll: true })
     }
-    const people = () => peoplePractice({ sheet: options.panel, back: open, example, portraits })
+    const people = (profile) =>
+      peoplePractice({
+        sheet: options.panel,
+        back: open,
+        example,
+        portraits,
+        profile: typeof profile === 'string' ? profile : undefined,
+      })
     root.querySelector('[data-hq-people]').onclick = people
     root.querySelector('[data-hq-board]').onclick = board
     root.querySelector('[data-home]').onclick = open

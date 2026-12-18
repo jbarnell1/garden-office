@@ -1,5 +1,6 @@
 // B sides keep the same instruments as their sleeves. Bass notes are
 // independent of the upper four voices to let the inner parts move slowly.
+import {travel} from './travel-records.js'
 const bSides = {
   cascadia: {
     title: 'After the Rain',
@@ -71,7 +72,7 @@ const bSides = {
     ],
   },
 }
-export const reverseTitle = (id) => bSides[id].title
+export const reverseTitle = (id) => travel[id]?.flip ?? bSides[id].title
 export function reverseBar(region, index, bar, phase) {
   const { bpm, beats, chords } = bSides[region]
   const beat = 60 / bpm,

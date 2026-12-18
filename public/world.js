@@ -151,7 +151,7 @@ function ranges(region, season, uniforms) {
   const bluff = pacific && season !== 'Winter'
   const sand = new T.Color(0xffdbac)
   const scrub = new T.Color(season === 'Spring' ? 0x748651 : 0xa49353)
-  const heightScale = north ? 1 : pacific ? 0.7 : 0.55
+  const heightScale = region === 'venice' ? 0.19 : region === 'cape' ? 0.31 : north ? 1 : pacific ? 0.7 : 0.55
   const snowLine = 31 - 23 * winterTint(season)
   const positions = [],
     colors = [],
@@ -178,6 +178,8 @@ function ranges(region, season, uniforms) {
         // Pin tree roots to the same sampled surface as the shoreline.
         if (
           k === 0 &&
+          region !== 'venice' &&
+          region !== 'cape' &&
           (!pacific || (bluff && sin(fold * 27) + cos(fold * 44 + t * 7) > 0.31)) &&
           j >= 7 &&
           j <= 16 &&
@@ -428,6 +430,9 @@ export function world(scene, region, season) {
   // Waterline, centre bearing, angular spread, vertical spread and the
   // horizontal interval containing the distant portion of each postcard.
   const framing = {
+    kyoto: [0.482, 0.48, 1.46, 0.68, 0.035, 0.97],
+    venice: [0.46, 0.5, 1.36, 0.628, 0.02, 0.985],
+    cape: [0.507, 0.5, 1.52, 0.683, 0.025, 0.978],
     cascadia: [0.501, 0.012, 1.8, 0.66, 0.015, 0.774],
     socal: [0.49, 0.48, 1.88, 1.03, 0.126, 0.858],
     atlantic: [0.518, 0.495, 2.64, 1.14, 0.227, 0.781],

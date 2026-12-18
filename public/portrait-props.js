@@ -1,3 +1,4 @@
+import { hasArcades, hasSashes } from './climate.js'
 import * as T from './three.js'
 import { RoundedBoxGeometry } from './merge.js'
 import { atelierKit } from './atelier-kit.js'
@@ -11,8 +12,8 @@ const top = 1.072
 // naturally into one corner, leaving the middle of the print for the sitter.
 function plant(region) {
   const { add, bake } = atelierKit()
-  const coastal = region === 'atlantic',
-    patio = region === 'socal'
+  const coastal = hasSashes(region),
+    patio = hasArcades(region)
   const glaze = patio ? 0xc96849 : coastal ? 0x477698 : 0xf1d6aa
   const paint = coastal || patio ? porcelain : 0x41827d
   const profile = [

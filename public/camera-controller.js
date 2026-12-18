@@ -43,11 +43,13 @@ export function cameraController({
     const invite = enabled && options.motion && options.keys
     canvas.setAttribute(
       'aria-label',
-      enabled
-        ? 'Window seat. ' +
+      enabled === 'garden'
+        ? 'Corner garden. Escape returns to the room.'
+        : enabled
+          ? 'Window seat. ' +
             (invite ? 'Press Enter to invite ' + officeCat(options.cat).name + '. ' : '') +
             'Escape returns to the room.'
-        : roomDescription,
+          : roomDescription,
     )
   }
   function direct(enabled) {
@@ -96,10 +98,10 @@ export function cameraController({
     camera.zoomBy(factor, point)
   }
 
-  function toggleWindow() {
+  function toggleWindow(view = true) {
     const enter = !byWindow
     direct(false)
-    if (enter) windowView(true)
+    if (enter) windowView(view)
     canvas.focus({ preventScroll: true })
   }
   function manual() {
@@ -125,7 +127,7 @@ export function cameraController({
     pick,
     toggleWindow,
     refreshHints() {
-      if (byWindow) windowView(true)
+      if (byWindow) windowView(byWindow)
     },
     bind({ modal, inviteCat, select }) {
       bindCameraInput(canvas, {
@@ -135,7 +137,7 @@ export function cameraController({
         invalidate,
         blocked: () => modal.open && !editing(),
         invite() {
-          if (!byWindow || !options.motion || !options.keys) return false
+          if (byWindow !== true || !options.motion || !options.keys) return false
           inviteCat()
           return true
         },

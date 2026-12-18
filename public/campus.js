@@ -27,6 +27,15 @@ export function demoCampus(hash) {
       snow: true,
       description: 'Visit a winter studio by the lighthouse.',
     },
+    ...postcards.slice(3).map(({ link, light, title }, i) => ({
+      name: title,
+      key: new URL(link).hash,
+      region: light.region,
+      floors: 2,
+      description: ['Watch the koi in Kyoto.', 'Visit a canal in Venice.', 'Meet the penguins in Cape Town.'][
+        i
+      ],
+    })),
   ].map((row) => ({ ...row, active: hash === row.key }))
 }
 

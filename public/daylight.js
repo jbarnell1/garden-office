@@ -1,3 +1,4 @@
+import { hasArcades, hasSashes } from './climate.js'
 import * as T from './three.js'
 import { archLight, galleryEdge } from './architecture.js'
 
@@ -81,8 +82,8 @@ export function windowLight(room, plan) {
   room.add(shafts)
   return (sun, air, dusk) => {
     const beam = 1 - scatteredLight(air)
-    uniforms.arcade.value = air?.region === 'socal'
-    uniforms.sash.value = air?.region === 'atlantic'
+    uniforms.arcade.value = hasArcades(air?.region)
+    uniforms.sash.value = hasSashes(air?.region)
     uniforms.direction.value.copy(sun.position).normalize()
     uniforms.band.value.set(air?.offset ?? 0, (air?.amount ?? 0) * beam)
     uniforms.tint.value.copy(sun.color)

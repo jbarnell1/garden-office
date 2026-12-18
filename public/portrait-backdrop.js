@@ -1,4 +1,5 @@
-// A second use for the studio's three local horizon paintings. The only
+import { hasArcades, hasSashes } from './climate.js'
+// A second use for the studio's local horizon paintings. The only
 // source accepted here is a packaged illustration, never a project URL.
 const windows = {
   cascadia: {
@@ -23,12 +24,30 @@ const windows = {
     sky: ['#9ecae2', '#f5ccb1', '#84cfcc'],
   },
 }
+windows.kyoto = {
+  ...windows.cascadia,
+  art: new URL('./kyoto.webp', import.meta.url),
+  trim: '#653831',
+  accent: '#dd7555',
+}
+windows.venice = {
+  ...windows.socal,
+  art: new URL('./venice.webp', import.meta.url),
+  trim: '#357b77',
+  accent: '#eda966',
+}
+windows.cape = {
+  ...windows.atlantic,
+  art: new URL('./cape.webp', import.meta.url),
+  trim: '#32655b',
+  accent: '#ffaca1',
+}
 export const portraitRegions = Object.freeze(Object.keys(windows))
 
 function aperture(region) {
   const path = new Path2D()
-  if (region === 'atlantic') path.arc(500, 512, 463, 0, Math.PI * 2)
-  else if (region === 'socal') {
+  if (hasSashes(region)) path.arc(500, 512, 463, 0, Math.PI * 2)
+  else if (hasArcades(region)) {
     path.moveTo(59, 1000)
     path.lineTo(59, 430)
     path.ellipse(500, 430, 441, 379, 0, Math.PI, 2 * Math.PI)
@@ -41,7 +60,7 @@ function aperture(region) {
 // Brass fasteners on the boathouse porthole, or a pair of inset glazed
 // tiles in the plaster spandrels of the coastal courtyard.
 function details(g, region) {
-  if (region === 'atlantic') {
+  if (hasSashes(region)) {
     for (let i = 0; i < 24; i++) {
       const a = (i * Math.PI) / 12
       const x = 500 + 454 * Math.cos(a),
@@ -55,7 +74,7 @@ function details(g, region) {
       g.arc(x - 1, y - 1, 3.5, 0, Math.PI * 2)
       g.fill()
     }
-  } else if (region === 'socal') {
+  } else if (hasArcades(region)) {
     for (const x of [93, 907]) {
       g.save()
       g.translate(x, 92)
@@ -100,7 +119,7 @@ export async function portraitBackdrop(region, size) {
     g.fillRect(0, 0, 1000, 1000)
   }
   wash(wall, [0, 0, 921, 889])
-  if (region === 'cascadia') {
+  if (region === 'cascadia' || region === 'kyoto') {
     g.fillStyle = '#86462729'
     for (let i = 0; i < 24; i++) g.fillRect(6 + i * 43, 0, 3, 1000)
   }
@@ -123,7 +142,7 @@ export async function portraitBackdrop(region, size) {
     // Keep the lighthouse and ridge inside the two sides of the frame.
     const y = 117,
       h = 738
-    const w = region === 'atlantic' ? 935 : 984
+    const w = hasSashes(region) ? 935 : 984
     const x = (1000 - w) / 2
     g.drawImage(image, 0, 0, image.width, 1, x, 0, w, y)
     g.drawImage(image, x, y, w, h)

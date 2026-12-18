@@ -510,7 +510,7 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   margin-bottom: 4px;
   color: var(--cv-muted);
 }
-#conversation .cv-draft [data-chat="draft"] {
+#conversation .cv-draft [data-chat='draft'] {
   min-height: 28px;
   padding: 3px 9px;
   border-radius: 14px;
@@ -810,7 +810,10 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   margin-bottom: 5px;
   color: var(--cv-accent);
 }
-#conversation .cv-intake summary { cursor: pointer; padding: 3px 4px; }
+#conversation .cv-intake summary {
+  cursor: pointer;
+  padding: 3px 4px;
+}
 #conversation .cv-intake small {
   display: block;
   color: var(--cv-muted);
@@ -820,7 +823,11 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   max-height: 18vh;
   overflow-y: auto;
 }
-#conversation .cv-intake button { background: var(--cv-wash); font-size: inherit; padding: 6px; }
+#conversation .cv-intake button {
+  background: var(--cv-wash);
+  font-size: inherit;
+  padding: 6px;
+}
 
 #conversation .cv-voice {
   flex: none;
@@ -842,4 +849,59 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
 }
 #conversation .cv-bar:has(.cv-voice:not([hidden])) :is(.cv-help, .cv-usage) {
   min-width: 48px;
+}
+
+/* One conversation and one scroll position, even when the desk widens. */
+main aside:has(> #conversation.cv-focus:not([hidden])) {
+  width: min(76vw, 990px);
+  transition: width 0.32s cubic-bezier(0.2, 0.7, 0.25, 1);
+}
+#conversation.cv-focus {
+  --cv-pad: clamp(18px, 4vw, 64px);
+  font-size: 16px;
+  line-height: 1.68;
+}
+#conversation.cv-focus .cv-feed {
+  max-width: 82ch;
+  margin: auto;
+}
+#conversation.cv-focus .cv-text {
+  font-size: inherit;
+  line-height: inherit;
+}
+#conversation .cv-question button[aria-pressed='true']::before {
+  content: '✓ ';
+}
+@media (max-width: 800px) {
+  main aside:has(> #conversation.cv-focus:not([hidden])) {
+    width: calc(100% - 12px);
+    height: calc(100% - 8px);
+  }
+  main:has(#conversation.cv-focus:not([hidden])) .location {
+    display: none;
+  }
+  #conversation .cv-head {
+    gap: 4px;
+  }
+  #conversation .cv-head button[data-chat] {
+    min-width: 32px;
+    padding-inline: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  main aside:has(> #conversation.cv-focus:not([hidden])) {
+    transition: none;
+  }
+}
+
+#conversation:not(.cv-focus) .cv-voice-picker {
+  display: none;
+}
+#conversation .cv-voice-picker {
+  margin: 5px 0;
+  max-width: 100%;
+  color: var(--cv-muted);
+  font-size: 0.83rem;
+  border: 0;
+  background: transparent;
 }
