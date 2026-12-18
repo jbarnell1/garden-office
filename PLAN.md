@@ -381,6 +381,8 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 
 **Implemented.** Three new campus islands, postcard links, painted horizons, 3D roofs, planted terraces, garden wildlife and six original pieces on the in-room turntable. See [the landscape notes](docs/LANDSCAPES.md) and [listening guide](docs/LISTEN.md). The [garden walkthrough](scripts/check-gardens.mjs) checks each new room, garden camera and building, and checks all seven campus destinations at two screen sizes.
 
+**Garden refinement.** Kyoto now has a branch-trained bonsai with individual leaves and swimming koi. Venice has a rocking gondola and Cape Town has a tidal pool. The Cape Town record is **Cape Light**. All three gardens use the existing motion controls and camera.
+
 ## Pixel Agents coverage
 
 Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.

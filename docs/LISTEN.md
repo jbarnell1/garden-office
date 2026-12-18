@@ -11,7 +11,7 @@
 | New England | [Glass Floats](https://jbarnell1.github.io/garden-office/#listen=atlantic) · 78 bpm | A low drum, a brush and a soft shaker keep time in three under the felt piano. |
 | Kyoto | [Maple Shadows](https://jbarnell1.github.io/garden-office/#listen=kyoto) · 68 bpm | Spaced plucks and felt keys over a soft five-note pattern. |
 | Venice | [Across the Lagoon](https://jbarnell1.github.io/garden-office/#listen=venice) · 81 bpm | A rocking three-beat figure on nylon strings and reeds. |
-| Cape Town | [Sugarbush](https://jbarnell1.github.io/garden-office/#listen=cape) · 88 bpm | Offbeat guitar and a bass line that moves between the beats. |
+| Cape Town | [Cape Light](https://jbarnell1.github.io/garden-office/#listen=cape) · 88 bpm | Offbeat guitar and a bass line that moves between the beats. |
 
 ### Side B
 

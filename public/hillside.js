@@ -1,3 +1,4 @@
+import { regionalGroves } from './regional-groves.js'
 import { hasArcades, hasSashes } from './climate.js'
 import { sloop } from './sloop.js'
 import { plantBorder } from './meadow.js'
@@ -360,51 +361,11 @@ export function headland(scene, plan, season, region) {
     }
   }
   // Layered maples, lagoon cypress and the low silver foliage of the Cape.
-  function regionalTree({ x, y, z, h }) {
-    if (region === 'venice') {
-      add(new T.CylinderGeometry(0.058, 0.091, h * 0.59, 8).translate(x, y + 0.29 * h, z), 0x704635)
-      add(
-        new T.IcosahedronGeometry(1, 2).scale(0.131 * h, 0.5 * h, 0.13 * h).translate(x, y + 0.633 * h, z),
-        winter ? 0x819991 : 0x446955,
-        true,
-      )
-    } else if (region === 'cape') {
-      for (let l = 0; l < 5; l++) {
-        const u = l * 2.4
-        add(
-          new T.IcosahedronGeometry(0.192 * h, 1)
-            .scale(1, 0.82, 0.89)
-            .translate(x + 0.18 * h * cos(u), y + 0.131 * h, z + 0.18 * h * sin(u)),
-          [0x82a689, 0x689789, 0xb9ba82][l % 3],
-          true,
-        )
-      }
-    } else {
-      const pink = fall
-        ? [0xc9532e, 0xe97442, 0xffad52]
-        : spring
-          ? [0xeea7a4, 0xffc6bf, 0xffdbcf]
-          : cold
-            ? [0xa7bbbb, 0xb9cbba, 0xf3ece7]
-            : [0x597b48, 0x84a554, 0xa5ba63]
-      add(new T.CylinderGeometry(0.054, 0.119, h * 0.74, 8).translate(x, y + h * 0.372, z), 0x6e4439)
-      for (let l = 0; l < 7; l++) {
-        const u = l * 2.4,
-          r = l === 6 ? 0 : 0.27 * h
-        add(
-          new T.IcosahedronGeometry(h * 0.266, 2)
-            .scale(1, 0.734, 1)
-            .translate(x + r * cos(u), y + h * (0.528 + 0.047 * l), z + r * sin(u)),
-          pink[Math.floor(l / 3)],
-          true,
-        )
-      }
-    }
-  }
+  const regionalTree = regionalGroves(region, season, add, vertex, (...ids) => ind.push(...ids))
   const travel = ['kyoto', 'venice', 'cape'].includes(region)
   for (const tree of treeList) {
     if (tree.y < seaLevel + 0.15) continue
-    if (travel) regionalTree(tree)
+    if (travel) regionalTree(tree, tree.h > 1.65)
     else if (!pacific) fir(tree)
     else if (tree.h > 3.2 && Math.abs(tree.x) > w * 0.55) palm({ ...tree, h: tree.h * 0.9 })
     else

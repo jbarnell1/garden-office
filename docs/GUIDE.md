@@ -245,7 +245,7 @@ A furnished postcard adds four digits for the gallery, planter, meeting rug and 
 
 ## How the landscape works
 
-Click the garden to the left of the entry stairs to move closer. Click again or press **Esc** to return. In Kyoto, look for koi under the footbridge. In Venice, look for the mooring posts and gulls. In Cape Town, look for penguins and proteas. Choose **All floors** to see the roof. Automatic seasons in Cape Town are six months apart from the northern studios. Explicit seasons take precedence.
+Click the garden to the left of the entry stairs to move closer. Click again or press **Esc** to return. In Kyoto, follow the koi past the bonsai and under the footbridge. In Venice, watch the gondola rock between striped posts. In Cape Town, look for two penguins by the tidal pool and try [Cape Light](https://jbarnell1.github.io/garden-office/#listen=cape) on the record player. Choose **All floors** to see the roof. Automatic seasons in Cape Town are six months apart from the northern studios. Explicit seasons take precedence.
 
 [![Three koi beside the bonsai and bridge in the Kyoto garden](screenshots/koi-garden.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.kyoto.Spring.clear.920.64.52.2.7.irgspt)
 

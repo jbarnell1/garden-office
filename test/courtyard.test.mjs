@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { courtyard, gardenFootprint } from '../public/courtyard.js'
 import { locations } from '../public/climate.js'
 import { bend } from '../public/garden-walk.js'
+import { waterLevel, shore } from '../public/garden-water.js'
+import { regionalGroves } from '../public/regional-groves.js'
 import { Box3 } from '../public/three.js'
 import { roofline } from '../public/roof.js'
 import { readPostcard, postcards } from '../public/postcards.js'
@@ -47,6 +49,10 @@ test('every postcard reaches a distinct studio with a finite, bounded roof and g
       triangles = 0
     root.traverse((o) => {
       if (o.geometry) {
+        for (const name of ['position', 'color', 'normal']) {
+          const attr = o.geometry.attributes[name]
+          if (attr) assert.ok(attr.array.every(Number.isFinite), region + ' ' + o.name + ' ' + name)
+        }
         draws++
         triangles += o.geometry.index.count / 3
       }
@@ -69,5 +75,67 @@ test('the headquarters atrium fits below the next floor and never duplicates wil
     const { root } = courtyard({ width: 12, depth: 10, floor: 1, headquarters }, 'kyoto')
     assert.equal(root.children.length, 1)
     assert.ok(new Box3().setFromObject(root).max.y < 3.18)
+  }
+})
+
+test('the bonsai has separate folded leaves and koi turn below the surface with synchronized wakes', () => {
+  const { root, pose } = courtyard({ width: 12.8, depth: 10.4 }, 'kyoto')
+  const leaves = root.getObjectByName('Bonsai leaves').geometry
+  assert.ok(leaves.attributes.position.count > 9000)
+  const fish = root.children.filter((m) => m.name === 'Koi')
+  assert.equal(fish.length, 3)
+  const water = root.getObjectByName('Garden water').material.uniforms
+  const tail = fish[0].geometry.attributes.position
+  const rest = tail.array.slice()
+  for (let frame = 0; frame < 240; frame++) {
+    const t = frame * 0.25
+    pose(t, 0.5)
+    assert.equal(water.clock.value, t)
+    for (const [i, f] of fish.entries()) {
+      const { x, y, z } = f.position
+      assert.ok(shore('kyoto', x, z) < 0.86 && y > 0 && y < waterLevel)
+      assert.deepEqual(water.shoal.value[i].toArray(), [x, z, f.rotation.y])
+      assert.ok(f.position.distanceTo(fish[(i + 1) % 3].position) > 0.25)
+    }
+  }
+  assert.notDeepEqual(tail.array, rest)
+  pose(0)
+  assert.deepEqual(tail.array, rest)
+})
+test('the gondola rocks on its mooring while shore birds keep their feet planted', () => {
+  const plan = { width: 12.8, depth: 10.4 }
+  for (const region of ['venice', 'cape']) {
+    const { root, pose } = courtyard(plan, region)
+    const bird = root.getObjectByName(region === 'venice' ? 'Gull' : 'Penguin')
+    const feet = bird.position.clone(),
+      head = bird.children[0].quaternion.clone()
+    pose(1.5)
+    assert.ok(feet.equals(bird.position))
+    assert.ok(!head.equals(bird.children[0].quaternion))
+    if (region === 'venice') {
+      const boat = root.getObjectByName('Gondola')
+      assert.ok(boat.position.y !== waterLevel && Math.abs(boat.position.y - waterLevel) < 0.01)
+    }
+    const upstairs = courtyard({ ...plan, floor: 1 }, region)
+    assert.equal(upstairs.root.children.length, 1)
+  }
+})
+test('regional crowns and branches have finite geometry at both distances', () => {
+  for (const region of ['kyoto', 'venice', 'cape']) {
+    let vertices = 0
+    const indices = []
+    const tree = regionalGroves(
+      region,
+      'Spring',
+      (g) => assert.ok(g.attributes.position.array.every(Number.isFinite)),
+      (x, y, z, c, n) => {
+        assert.ok([x, y, z, ...c.toArray(), ...n.toArray()].every(Number.isFinite))
+        return vertices++
+      },
+      (...ids) => indices.push(...ids),
+    )
+    for (const near of [false, true]) tree({ x: 4, y: -1, z: -3, h: 2.3 }, near)
+    assert.ok(vertices > 300)
+    assert.ok(indices.every((i) => i >= 0 && i < vertices))
   }
 })

@@ -3,7 +3,7 @@
 export const travel = {
   kyoto: { title: 'Maple Shadows', bpm: 68, beats: 4, flip: 'Paper Lanterns', slow: 63 },
   venice: { title: 'Across the Lagoon', bpm: 81, beats: 3, flip: 'Last Vaporetto', slow: 76 },
-  cape: { title: 'Sugarbush', bpm: 88, beats: 4, flip: 'False Bay', slow: 82 },
+  cape: { title: 'Cape Light', bpm: 88, beats: 4, flip: 'False Bay', slow: 82 },
 }
 const changes = {
   // D, E, G, A and C. Plucked pairs leave a long space for the decay.

@@ -8,9 +8,9 @@ Studio uses the original artwork through its windows. The location picker also u
 
 The built-in image generation tool created the following original 1536 × 1024 horizons. The landscapes are fictional. Each room uses a real 3D foreground, a painted distance and its own horizon alignment.
 
-- [Kyoto](../public/kyoto.webp) pairs a pagoda and misty hills with dark tile courses, latticed transoms, maple trees and a stone lantern. Select the pond for a closer view of the koi.
-- [Venice](../public/venice.webp) looks toward a bell tower and domes. Low islands open up the lagoon. The office has paired arches, a rooftop terrace and a miniature gondola.
-- [Cape Town](../public/cape.webp) places the office above a bay framed by Table Mountain and Lion’s Head. Shutters, a white gable and a charcoal roof overlook a protea garden.
+- [Kyoto](../public/kyoto.webp) pairs a pagoda and misty hills with dark tile courses, latticed transoms, maple trees and a stone lantern. Select the pond to see the bonsai above the red footbridge. Three koi swim past the lotus leaves, with small rings spreading from the bamboo spout.
+- [Venice](../public/venice.webp) looks toward a bell tower and domes. Low islands open up the lagoon. The office has paired arches, a rooftop terrace and a canal garden. A gondola rocks between striped mooring posts beside the geraniums.
+- [Cape Town](../public/cape.webp) places the office above a bay framed by Table Mountain and Lion’s Head. Shutters, a white gable and a charcoal roof overlook a sheltered tidal pool. Look for two penguins among the granite rocks and king proteas.
 
 ## Generation prompts
 

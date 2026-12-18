@@ -1,3 +1,4 @@
+import { leafBrush } from './leaf-shape.js'
 import { winterGarden } from './climate.js'
 import { cornerPots } from './architecture.js'
 import { rainfall, snowfall } from './snow.js'
@@ -59,49 +60,7 @@ function batch(root, exterior = false) {
   }
   const coords = [],
     colors = []
-  function blade(o, angle, length, lift, width, curl, color) {
-    const front = V(Math.cos(angle), 0, Math.sin(angle)),
-      side = V(-front.z, 0, front.x)
-    const tip = o
-      .clone()
-      .addScaledVector(front, length)
-      .add(V(0, lift, 0))
-    const mid = o
-      .clone()
-      .lerp(tip, 0.48)
-      .add(V(0, curl, 0))
-    const col = C(color)
-    function tri(a, b, c, brightness) {
-      for (const p of [a, b, c]) {
-        coords.push(p.x, p.y, p.z)
-        colors.push(col.r * brightness, col.g * brightness, col.b * brightness)
-      }
-    }
-    const n = exterior ? 4 : 8
-    let center = o,
-      left = o,
-      right = o
-    for (let i = 1; i <= n; i++) {
-      const t = i / n,
-        w = width * Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.77)
-      const point = o.clone().lerp(tip, t)
-      point.y += curl * 4 * t * (1 - t)
-      const L = point.clone().addScaledVector(side, w),
-        R = point.clone().addScaledVector(side, -w)
-      point.y += w * 0.27
-      if (i > 1) {
-        tri(left, center, L, 0.61 + t * 0.38)
-        tri(center, right, R, 0.68 + t * 0.39)
-      }
-      if (i < n) {
-        tri(center, point, L, 0.6 + t * 0.46)
-        tri(R, point, center, 0.65 + t * 0.5)
-      }
-      left = L
-      right = R
-      center = point
-    }
-  }
+  const blade = leafBrush(coords, colors, exterior ? 4 : 8)
   function finish() {
     if (coords.length) {
       const g = new T.BufferGeometry()
@@ -514,7 +473,12 @@ export function outdoors(plan, season, region) {
       }
       scene.fog = studioFog
       coast?.(clock, dusk, minutes, view, climate)
-      fly(clock, !!view, moving && !climate?.rain && !climate?.snow && dusk < 0.8, floorRise(view?.level ?? 0))
+      fly(
+        clock,
+        !!view,
+        moving && !climate?.rain && !climate?.snow && dusk < 0.8,
+        floorRise(view?.level ?? 0),
+      )
       hillside?.(!!view, dusk, minutes, view?.level, climate, clock, view?.motion)
       for (const child of nearbyTrees) child.visible = !view
       if (last !== dusk) {

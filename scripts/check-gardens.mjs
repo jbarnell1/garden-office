@@ -13,6 +13,10 @@ try {
   for (const { light, link } of postcards.slice(3)) {
     const { region } = light
     const { page, base, issues } = await fixturePage(browser, files, { width: 1440, height: 900 }, false)
+    page.on('console', (message) => {
+      if (message.type() === 'error' && /THREE\.|NaN|Shader Error/.test(message.text()))
+        issues.push(message.text())
+    })
     const capture = async (kind) => {
       if (values.shots) await page.screenshot({ path: join(values.shots, region + kind + '.png') })
     }

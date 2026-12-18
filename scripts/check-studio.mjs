@@ -339,7 +339,7 @@ async function check(browser, url, touch) {
       await press('[data-stereo=venice]')
       assert.match(await read('#recordCaption'), /Across the Lagoon/)
       await press('[data-stereo=cape]')
-      assert.match(await read('#recordCaption'), /Sugarbush/)
+      assert.match(await read('#recordCaption'), /Cape Light/)
       await press(knob)
       await page.check('#followRegion')
       assert.equal(await page.getAttribute('[data-stereo=cascadia]', 'aria-pressed'), 'true')

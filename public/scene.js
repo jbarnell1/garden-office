@@ -1112,7 +1112,7 @@ export function createStudio(canvas) {
         flock: !outing && weather && !rain && !air?.snow && dusk < 0.8 && hillside,
       },
     )
-    structure.gardenPose(quiet ? 0 : ambientTime)
+    structure.gardenPose(quiet ? 0 : ambientTime,dusk)
     ambience.shafts(sun, air, dusk)
     const conditions = {
       time: ambientTime,

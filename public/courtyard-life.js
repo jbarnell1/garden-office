@@ -1,3 +1,4 @@
+import { loft } from './garden-craft.js'
 import * as T from './three.js'
 import { atelierKit } from './atelier-kit.js'
 const { sin, cos, PI } = Math
@@ -5,125 +6,173 @@ const bone = 0xfff5db,
   ink = 0x252f3b
 // Each animal is baked by joint. Local +Z faces forward. A motionless
 // garden samples the same pose on every visit without a wall-clock timer.
+// A forked tail and a travelling wave from shoulder to tail. All markings
+// are in the skin's vertex colours so they stay attached during a turn.
 function swimmer(i) {
-  const { add, bake } = atelierKit()
-  const red = [0xef5934, 0xffad33, 0xed5828][i]
-  const outline = [
-    [0, -0.19],
-    [0.021, -0.14],
-    [0.045, -0.09],
-    [0.066, 0],
-    [0.057, 0.076],
-    [0.042, 0.117],
-    [0, 0.143],
-  ]
-  add(
-    new T.LatheGeometry(
-      outline.map((p) => new T.Vector2(...p)),
-      14,
-    ).scale(1, 1, 0.76),
-    i === 1 ? red : bone,
-    0,
-    0,
-    0,
-    PI / 2,
-  )
-  const detail = (x, y, z, w, h, d, c, a = 0) =>
-    add(new T.SphereGeometry(1, 10, 7).scale(w, h, d), c, x, y, z, 0, a)
-  detail(0, 0.031, 0.066, 0.048, 0.019, 0.046, i === 1 ? bone : red)
-  detail(0.012, 0.034, -0.033, 0.047, 0.017, 0.043, i === 2 ? ink : red)
-  for (const s of [-1, 1]) {
-    detail(0.039 * s, 0.019, 0.099, 0.01, 0.01, 0.01, ink)
-    detail(0.07 * s, 0, -0.012, 0.027, 0.009, 0.058, bone, -0.64 * s)
-  }
-  const fish = bake()
-  const fin = atelierKit()
-  for (const s of [-1, 1])
-    fin.add(
-      new T.SphereGeometry(1, 10, 6).scale(0.022, 0.009, 0.062),
-      red,
-      0.025 * s,
-      0.001,
-      -0.038,
+  const kit = atelierKit()
+  const red = new T.Color([0xef5823, 0xffa132, 0xe63c1c][i]),
+    white = new T.Color(bone),
+    black = new T.Color(ink)
+  const body = loft(23, 18, (u, a) => {
+    const z = 0.367 * u - 0.204
+    const w = 0.066 * Math.sin(PI * u) ** 0.394 * (0.18 + 1.045 * u)
+    const color = i === 1 ? red.clone().lerp(white, 0.58 * (1 - sin(a)) * 0.5) : white.clone()
+    const d = u + 0.042 * cos(3 * a + i)
+    if (i !== 1 && ((d > 0.736 && d < 0.925) || (d > 0.426 && d < 0.621) || d < 0.26) && sin(a) > -0.13)
+      color.copy(red)
+    if (i === 2 && ((d > 0.29 && d < 0.42) || (d > 0.607 && d < 0.694)) && sin(a) > 0.06) color.copy(black)
+    color.multiplyScalar(0.947 + 0.136 * cos(a * 5 + u * 17))
+    return [w * cos(a), w * sin(a) * 0.71, z, color]
+  })
+  kit.add(body, 0, 0, 0, 0)
+  for (const side of [-1, 1]) {
+    kit.add(new T.SphereGeometry(1, 8, 5).scale(0.01, 0.01, 0.011), ink, 0.042 * side, 0.017, 0.115)
+    kit.add(
+      new T.SphereGeometry(1, 7, 5).scale(0.027, 0.006, 0.068),
+      0xffe6cd,
+      0.073 * side,
+      0.002,
+      0.003,
       0,
-      -0.51 * s,
+      -side * 0.667,
     )
-  const tail = fin.bake()
-  tail.position.z = -0.147
-  fish.add(tail)
+    kit.add(
+      new T.SphereGeometry(1, 9, 5).scale(0.022, 0.006, 0.07),
+      i === 1 ? 0xfac364 : 0xffdec1,
+      0.024 * side,
+      0,
+      -0.223,
+      0,
+      -side * 0.422,
+    )
+  }
+  kit.add(
+    new T.SphereGeometry(1, 9, 5).scale(0.009, 0.013, 0.068),
+    i === 1 ? 0xffcc69 : bone,
+    0,
+    0.034,
+    0.009,
+  )
+  const fish = kit.bake()
+  fish.name = 'Koi'
+  fish.scale.setScalar([1, 0.874, 1.063][i])
+  const p = fish.geometry.attributes.position
+  const rest = p.array.slice()
+  // The three lanes share a mean pace. Offsets breathe so two koi can
+  // approach, but cannot overtake one another and occupy the same space.
+  function path(t, delta = 0) {
+    const a = 0.344 * t + 2.094 * i + 0.247 * sin(t * 0.4 + i) + delta
+    const r = 0.738 + 0.066 * sin(t * 0.36 + i)
+    return [0.126 + r * cos(a), 0.327 * sin(a) + 0.056 * cos(a * 2 + i)]
+  }
   return {
     model: fish,
     pose(t) {
-      const a = t * (0.39 + 0.061 * i) + i * 2.094
-      const r = 0.71 + i * 0.066
-      fish.position.set(0.16 + r * cos(a), 0.052 + 0.008 * sin(a * 3), 0.08 + 0.396 * sin(a))
-      fish.rotation.y = Math.atan2(-r * sin(a), 0.396 * cos(a)) + 0.086 * sin(5 * t + i)
-      tail.rotation.y = 0.52 * sin(5 * t + i - 0.9)
+      const [x, z] = path(t),
+        [u, v] = path(t, 0.013)
+      fish.position.set(x, 0.086 + 0.011 * sin(t * 0.81 + i), z)
+      fish.rotation.y = Math.atan2(u - x, v - z)
+      fish.rotation.z = 0.099 * sin(t * 1.42 + i)
+      for (let j = 0; j < p.count; j++) {
+        const f = Math.max(0, 0.113 - rest[j * 3 + 2]) / 0.399
+        p.setX(j, rest[j * 3] + 0.087 * f * f * sin(5.21 * t + i - f * 4.3))
+      }
+      p.needsUpdate = true
     },
   }
 }
 
 function shoreBird(south, i) {
-  const kit = atelierKit()
-  const plumage = south ? ink : 0xf8f5e7,
-    feet = south ? 0x8f6662 : 0xed9854
+  const kit = atelierKit(),
+    face = atelierKit()
+  const feet = south ? 0x855353 : 0xf39a41
   const soft = (k, c, x, y, z, w, h, d, a = 0, b = 0) =>
-    k.add(new T.SphereGeometry(1, 14, 10).scale(w, h, d), c, x, y, z, a, 0, b)
-  const tilt = south ? 0.13 : 1.17
-  soft(kit, plumage, 0, 0.24, 0, 0.133, 0.225, 0.127, tilt)
-  soft(kit, bone, 0, 0.215, 0.045, 0.115, 0.182, 0.11, tilt)
-  for (const side of [-1, 1]) {
-    soft(
-      kit,
-      south ? ink : 0x8795a1,
-      side * 0.129,
-      0.243,
-      -0.03,
-      0.034,
-      0.172,
-      0.058,
-      tilt + 0.13,
-      side * 0.16,
-    )
-    kit.add(new T.CylinderGeometry(0.013, 0.017, 0.13, 8), feet, 0.066 * side, 0.068, 0)
-    soft(kit, feet, 0.066 * side, 0.017, 0.04, 0.039, 0.016, 0.068)
+    k.add(new T.SphereGeometry(1, 9, 6).scale(w, h, d), c, x, y, z, a, 0, b)
+  if (south) {
+    const body = loft(22, 26, (t, a) => {
+      const girth = Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) * (1.24 - 0.51 * t)
+      const front = -sin(a)
+      const bib = t > 0.583 - 0.105 * front && t < 0.702 - 0.122 * front
+      const white = front > 0.38 && t < 0.823 && !bib
+      return [
+        0.143 * girth * cos(a),
+        0.137 * girth * sin(a) - 0.047 * t,
+        0.032 + 0.436 * t,
+        new T.Color(white ? bone : ink),
+      ]
+    })
+    kit.add(body, ink, 0, 0, 0, -PI / 2)
+    for (const [x, y, z] of [
+      [-0.039, 0.176, 0.148],
+      [0.024, 0.152, 0.148],
+      [0.044, 0.174, 0.146],
+    ])
+      soft(kit, ink, x, y, z, 0.007, 0.008, 0.009)
+  } else {
+    soft(kit, bone, 0, 0.226, 0, 0.125, 0.111, 0.226, -0.23)
+    soft(kit, 0xe6e3d3, 0, 0.243, -0.18, 0.075, 0.023, 0.133, 0.305)
   }
-  const model = kit.bake()
-  const face = atelierKit()
-  soft(face, plumage, 0, 0.016, 0, 0.117, 0.116, 0.122)
   for (const s of [-1, 1]) {
     if (south) {
-      soft(face, bone, 0.07 * s, 0.009, 0.033, 0.056, 0.093, 0.086)
-      soft(face, ink, 0.082 * s, 0.02, 0.045, 0.05, 0.066, 0.078)
+      soft(kit, ink, 0.151 * s, 0.243, 0.004, 0.034, 0.144, 0.059, 0.312, s * 0.286)
+    } else {
+      soft(kit, 0x8b9eaf, 0.093 * s, 0.259, -0.062, 0.047, 0.078, 0.171, 0.233)
+      soft(kit, ink, 0.082 * s, 0.283, -0.197, 0.044, 0.037, 0.079, 0.29)
+      soft(kit, bone, 0.084 * s, 0.309, -0.24, 0.027, 0.018, 0.031)
     }
-    soft(face, south ? 0xefb49d : ink, 0.095 * s, 0.04, 0.071, 0.022, 0.019, 0.021)
-    soft(face, ink, 0.098 * s, 0.039, 0.078, 0.016, 0.016, 0.018)
-    soft(face, 0xffffff, 0.106 * s, 0.046, 0.091, 0.005, 0.005, 0.005)
+    kit.add(new T.CylinderGeometry(0.012, 0.015, 0.153, 7), feet, s * 0.06, 0.084, 0)
+    soft(kit, feet, 0.06 * s, 0.017, 0.045, 0.048, 0.016, 0.077)
   }
-  face.add(
-    new T.ConeGeometry(0.043, south ? 0.105 : 0.138, 12),
-    south ? ink : 0xf5af49,
-    0,
-    -0.005,
-    0.149,
-    PI / 2,
-  )
+  const model = kit.bake()
+  const plumage = south ? ink : 0xfff8e8
+  face.add(new T.SphereGeometry(1, 18, 12).scale(0.125, 0.118, 0.122), plumage, 0, 0.016, 0)
+  for (const s of [-1, 1]) {
+    if (south) {
+      const arc = [
+        [0.037, 0.115, 0.048],
+        [0.103, 0.078, 0.046],
+        [0.117, 0.002, 0.035],
+        [0.084, -0.05, 0.057],
+        [0.031, -0.079, 0.069],
+      ]
+      face.add(
+        new T.TubeGeometry(
+          new T.CatmullRomCurve3(arc.map(([x, y, z]) => new T.Vector3(x * s, y, z))),
+          13,
+          0.016,
+          6,
+        ),
+        bone,
+        0,
+        0,
+        0,
+      )
+      soft(face, 0xff9b89, 0.082 * s, 0.063, 0.079, 0.028, 0.021, 0.019)
+    }
+    soft(face, south ? 0xf3be8b : 0xe48c36, 0.073 * s, 0.041, 0.098, 0.025, 0.026, 0.022)
+    soft(face, 0x172029, 0.076 * s, 0.041, 0.104, 0.021, 0.023, 0.022)
+    soft(face, 0xffffff, 0.079 * s, 0.05, 0.122, 0.007, 0.007, 0.007)
+  }
+  soft(face, south ? 0x2d3240 : 0xf69e39, 0, 0.003, 0.146, 0.037, 0.025, 0.07, -0.064)
+  soft(face, south ? 0x685055 : 0xef7932, 0, -0.014, 0.145, 0.032, 0.017, 0.058, 0.051)
   const head = face.bake()
+  model.name = south ? 'Penguin' : 'Gull'
   model.add(head)
-  head.position.set(0, south ? 0.43 : 0.343, south ? 0.047 : 0.139)
-  model.scale.setScalar(south ? 1.19 : 0.72)
+  head.position.set(0, south ? 0.438 : 0.355, south ? 0.062 : 0.139)
+  model.scale.setScalar(south ? (i ? 1.087 : 1.227) : 0.732)
+  const s = i ? 1 : -1
+  model.position.set(0.75 * s, south ? 0.317 : 0.246, south ? 0.31 : 0.7)
+  model.rotation.y = -s * (i ? 0.83 : 0.621)
   return {
     model,
     pose(t) {
       const a = t * 0.48 + i * 3.1
-      const step = Math.max(0, sin(a)) ** 3
-      const x = (i ? 0.75 : -0.76) + 0.16 * step
-      model.position.set(x, (south ? 0.18 : 0.119) + step * 0.016 * Math.abs(sin(10 * t)), south ? 0.31 : 0.7)
-      model.rotation.set(0.04, (i ? -1 : 1) * (0.6 + 0.23 * cos(a)), step * 0.105 * sin(10 * t))
+      // Keep the feet planted. A quick dip and tilt punctuate each long look.
+      model.rotation.x = 0.031 * sin(a)
       head.rotation.set(
-        0.11 + 0.27 * Math.max(0, sin(a * 1.8)) ** 5,
-        sin(a * 1.25) * 0.46 - (i ? -1 : 1) * 0.29,
-        0.074 * cos(a),
+        -0.092 + 0.39 * Math.max(0, sin(a * 1.8)) ** 5,
+        sin(a * 1.25) * 0.51 + s * 0.203,
+        0.113 * cos(a),
       )
     },
   }
@@ -131,7 +180,10 @@ function shoreBird(south, i) {
 export function gardenAnimals(root, region) {
   const animals =
     region === 'kyoto' ? [0, 1, 2].map(swimmer) : [0, 1].map((i) => shoreBird(region === 'cape', i))
-  for (const animal of animals) root.add(animal.model)
+  for (const { model } of animals) {
+    if (region !== 'kyoto') model.scale.x /= root.scale.x
+    root.add(model)
+  }
   return (time) => {
     for (const animal of animals) animal.pose(time)
   }
