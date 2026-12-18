@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { dressedLook } from '../public/wardrobe.js'
 import { Scene, OrthographicCamera } from '../public/three.js'
 import { windowActors, windowPose, windowDesk } from '../public/window-actors.js'
 
@@ -67,9 +68,9 @@ test('window rigs animate independently and reuse seats, including two workers w
   people[1].type = 'idle'
   cast.draw(floors, camera, 17, true)
   assert.ok(hand(right).y < still.y - 0.3)
-  looks[0] = 6
+  looks[0] = dressedLook(0, 'Rosehip')
   cast.sync(bays, floors)
-  assert.equal(scene.children[0], left)
+  assert.ok(scene.children[0] === left, 'changing only knitwear must reuse the seated rig')
   assert.notEqual(left.getObjectByName('Face').geometry, right.getObjectByName('Face').geometry)
   let disposed = 0,
     calls = 0,

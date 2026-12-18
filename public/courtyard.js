@@ -1,3 +1,4 @@
+import { upperTerraces } from './upper-terraces.js'
 import { venice, cape } from './coastal-gardens.js'
 import { kyotoGarden } from './kyoto-garden.js'
 import { gardenWater } from './garden-water.js'
@@ -90,7 +91,9 @@ function retreat(k, region, headquarters) {
     for (const s of [-1, 1]) box(gold, 0, 1.563, s * 0.789, 3.111, 0.049, 0.046)
     box(iron, 0, 2.21, 0, 3.119, 0.091, 0.092)
     for (let i = -2; i <= 2; i++) planter(i * 0.51, 0.074, 0.446, 0.94)
-  } else if (region === 'socal' || region === 'venice') {
+  } else if (Object.hasOwn(upperTerraces, region)) {
+    upperTerraces[region](k)
+  } else if (region === 'socal') {
     for (const x of [-1.368, 1.368]) {
       box(ivory, x, 0.748, -0.56, 0.187, 1.474, 0.196)
       planter(x, 0.05, 0.34, 1)
@@ -134,7 +137,7 @@ function retreat(k, region, headquarters) {
       )
     }
   } else {
-    const cedar = region === 'cascadia' || region === 'kyoto'
+    const cedar = region === 'cascadia'
     // Lowered lounge between two thick cedar cheeks, or a library window seat.
     for (const s of [-1, 1]) {
       const x = s * 1.084

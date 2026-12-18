@@ -249,6 +249,8 @@ Click the garden to the left of the entry stairs to move closer. Click again or 
 
 [![Three koi beside the bonsai and bridge in the Kyoto garden](screenshots/koi-garden.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.kyoto.Spring.clear.920.64.52.2.7.irgspt)
 
+Upstairs, click the terrace to visit Kyoto’s tea room, the Venice café or Cape Town’s shaded daybed. These are scenic spaces. They do not add seats.
+
 Try the same office in all six regions. Look along the side windows for cedar rain gardens in Cascadia, tiled fountains in SoCal and cushioned library bays in New England. The bays expand with the depth of the floor. At HQ, look for copper arches. On a clear terrace a martin occasionally lands on the rail. **Listen** adds birds, soft wood sounds and coffee drips.
 
 A worker may pause for a sip, straighten papers or water a plant. A cat can stop by an occupied chair on a clear route to breakfast. These small scenes are illustrations. Your chat, activity labels and approval prompts carry the actual status. A test display means the office saw test activity. It says nothing about whether the tests passed.
@@ -411,11 +413,11 @@ Open **Motion and display** beside the floor name. The local viewer remembers th
 
 ### Personalize a worker
 
-In the [morning demo](https://jbarnell1.github.io/garden-office/#morning), visit Finn upstairs and choose **Edit character**. Try Rosehip or Bluebell under **Knitwear**. The preview shows the sweater’s collar and seams. Choose **Save character** to see the new color at the desk, in portraits and through the windows in **Building**. Select **Original** to change just the sweater back. **Restore default** resets the whole character.
+In the [morning demo](https://jbarnell1.github.io/garden-office/#morning), visit Finn upstairs and choose **Edit character**. Try Rosehip or Bluebell under **Knitwear**. The preview shows the sweater’s collar and seams. Choose **Save look** to see the new color at the desk, in portraits and through the windows in **All floors**. Select **Original** to change just the sweater back. **Restore default** resets the whole character.
 
-![Finn previews a Rosehip sweater beside six character portraits and a row of knitwear colors](screenshots/knitwear.webp)
+![Four new wardrobe options with a ribbon, curls, silver hair and a knit cap](screenshots/wardrobe-portraits.webp)
 
-The public demo forgets changes when you reload. In the private viewer, the worker’s name, role, preferred appearance and sweater stay with this checkout. Automatic slots are reused by host and by parent or child role as sessions turn over. A stable numbered `GARDEN_SEAT` is best for recurring work. Each floor has six faces. If another worker is using the one you chose, your worker wears the selected sweater with an available face. Conversations, notes and return targets stay separate from appearance.
+The public demo can save example outfits in your browser. Postcard visits keep outfit changes only for the visit. In the private viewer, the worker’s name, role, preferred appearance and sweater stay with this checkout. Automatic slots are reused by host and by parent or child role as sessions turn over. A stable numbered `GARDEN_SEAT` is best for recurring work. Choose from ten appearances and seven knitwear options. Local workers can wear the same look. In the example, selecting a face already on that floor swaps the two faces and preserves each person’s sweater. Conversations, notes and return targets stay separate from appearance.
 
 ### How floors grow
 
@@ -446,6 +448,12 @@ Garden Office checks the local feed about every 2.4 seconds while visible. **His
 **Compatibility.** The hook adapters are experimental. The test suite invokes the generated commands with synthetic payloads. It does not sign in to your hosts. Client versions, trust settings and managed policies affect which events arrive. A waiting signal can be stale. Check the original app before acting. The local ID is a fingerprint, not a host resume command.
 
 Observation is the default. [New conversation](CONVERSATIONS.md) lets you respond to provider requests inside the office. [Background invitations](INVITE.md) offer a separate Claude Code workflow. For background or externally started sessions, use the original host for approvals. GitHub and Teams rooms can reflect recognized tool categories. There is no shared coworker presence or remote access.
+
+### Find a chat across linked folders
+
+Choose **+** and a provider. Desks in the selected folder come first. Expand a folder underneath or search by name, folder or topic. Open a running desk to return to its current draft. **Continue here** on a saved link leads to the ordinary connection check. **In another office** means that office still holds the conversation. External Claude Code history requires a separate **Browse Claude Code history** action in the selected folder.
+
+Choose **Expand table** or **Expand diagram** under a reply to read it in the wider conversation view. Press **Esc** to return to the desk. The same transcript and draft stay open.
 
 ## Run an assignment
 

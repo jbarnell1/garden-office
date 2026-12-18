@@ -25,6 +25,7 @@ import { readingNook, maquette, draftingTable } from './nook.js'
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
 import { portraitStudio } from './portrait-studio.js'
+import { faces } from './wardrobe.js'
 import { castRigs } from './cast-rigs.js'
 import { createPerson } from './characters.js'
 import { zoomAim } from './zoom-navigation.js'
@@ -1112,7 +1113,7 @@ export function createStudio(canvas) {
         flock: !outing && weather && !rain && !air?.snow && dusk < 0.8 && hillside,
       },
     )
-    structure.gardenPose(quiet ? 0 : ambientTime,dusk)
+    structure.gardenPose(quiet ? 0 : ambientTime, dusk)
     ambience.shafts(sun, air, dusk)
     const conditions = {
       time: ambientTime,
@@ -1233,6 +1234,10 @@ export function createStudio(canvas) {
   return {
     building,
     castPortraits: portraits,
+    wardrobePortraits() {
+      photos.prepare([{plan:{looks:Array.from({length:faces},(_,i)=>i)}}])
+      return portraits
+    },
     preparePortraits: photos.prepare,
     previewOutfit: photos.preview,
     async portraitPng(look, options) {

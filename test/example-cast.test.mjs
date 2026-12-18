@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { exampleLooks, changeCostume } from '../public/example-cast.js'
-import { dressedLook, faceOf, outfit } from '../public/wardrobe.js'
+import { dressedLook, faceOf, outfit, faces, swatches } from '../public/wardrobe.js'
 import { buildOffice } from '../public/work.js'
 import { postcards, readPostcard, postcardLink } from '../public/postcards.js'
 
@@ -32,7 +32,7 @@ test('a moved example cast fits each floor and a requested look always wins', ()
     const base = roll(2) * count
     const index = roll(count)
     const looks = exampleLooks(base, count, settings.costumes)
-    const choice = roll(42)
+    const choice = roll(faces * swatches.length)
     settings = changeCostume(settings, { base, plan: { looks } }, index, choice)
     const next = exampleLooks(base, count, settings.costumes)
     assert.equal(new Set(next.map(faceOf)).size, count)
@@ -40,5 +40,13 @@ test('a moved example cast fits each floor and a requested look always wins', ()
     next.forEach((look, i) => {
       if (i !== index) assert.equal(outfit(look), outfit(looks[i]))
     })
+  }
+})
+
+test('legacy browser costumes preserve their original six faces and colors through a wardrobe expansion', () => {
+  for (let n = 0; n < 42; n++) {
+    const [look] = exampleLooks(0, 1, { 1: n })
+    assert.equal(faceOf(look), n % 6)
+    assert.equal(outfit(look), swatches[Math.floor(n / 6)])
   }
 })

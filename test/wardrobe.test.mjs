@@ -67,3 +67,29 @@ test('outfits follow a worker across desks without changing a shared face', () =
   const reset = create({ 1: 'b', 2: 'a' }, moved)
   assert.deepEqual(reset.floors[0].plan.looks, [looks[1], faceOf(looks[0])])
 })
+
+test('new characters keep the same identity in the window, portrait, preferences and seated rig', () => {
+  const names = new Set()
+  for (let sprite = 0; sprite < faces; sprite++) {
+    const p = { name: 'Builder', role: 'Review', sprite, knit: 'Sage' }
+    const saved = filterPrefs({ studio: { cast: { codex1: p } } })
+    assert.deepEqual(saved.studio.cast.codex1, p)
+    const look = dressedLook(sprite, p.knit)
+    const actor = createPerson(look)
+    const small = createPerson(look, { miniature: true })
+    let vertices = 0
+    small.root.traverse((o) => {
+      if (o.isMesh) vertices += o.geometry.attributes.position.count
+    })
+    assert.ok(vertices <= 7500)
+    assert.equal(actor.root.name, small.root.name)
+    names.add(actor.root.name)
+    for (const rig of [actor, small]) {
+      rig.pose({ walk: 1, time: 1.4 })
+      rig.root.traverse((o) => {
+        if (o.geometry) assert.ok(o.geometry.attributes.position.array.every(Number.isFinite))
+      })
+    }
+  }
+  assert.equal(names.size, 10)
+})

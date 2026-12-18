@@ -280,7 +280,8 @@
 }
 #worker .cast-options {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 240px;
   margin: 0;
 }
 #worker .cast-options label {

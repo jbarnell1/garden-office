@@ -77,7 +77,7 @@ function gondola(k, root) {
   }
 }
 
-function geranium(k, x, z, s) {
+export function geranium(k, x, z, s) {
   const y = 0.243
   k.pot(0xb2583d, x, y + 0.125 * s, z, 0.173 * s, 0.115 * s, 0.25 * s)
   k.pot(0xe18c62, x, y + 0.236 * s, z, 0.188 * s, 0.188 * s, 0.054 * s)
@@ -147,7 +147,7 @@ export function venice(k, root, craft) {
 }
 
 const fynbos = [0x436c5e, 0x769b75, 0x8ea98e, 0x4d8778]
-function protea(k, x, z, h, r) {
+export function protea(k, x, z, h, r) {
   const base = 0.197
   k.line(0x556342, 0.018, [x - 0.046, base, z], [x + 0.02, (base + h) * 0.5, z], [x, h, z])
   for (let i = 0; i < 16; i++) {

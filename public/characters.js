@@ -1,5 +1,6 @@
 // Authored in metres, +Y up. The actor's forward direction is local +Z.
 import * as THREE from './three.js'
+import { newStyles } from './character-styles.js'
 import { outfit, faceOf } from './wardrobe.js'
 import { mugPoint } from './desk-rhythm.js'
 import { footfall } from './blocking.js'
@@ -116,6 +117,8 @@ palettes.push(
     accent: 0x3e7766,
   },
 )
+
+palettes.push(...newStyles)
 
 // Each moving part shares one indexed, vertex-colored mesh, including its trim.
 class Tailor {
@@ -282,6 +285,7 @@ function makeFace(head, p, theo) {
     add(head, new THREE.Mesh(windowHeads.get(p.name).clone(), cloth), 'Face')
     return fixedFeatures
   }
+  const glasses = p.frames ?? (p.name === 'Theo' || p.name === 'Finn' ? 0x392f32 : null)
   const ranges = []
   const f = new Tailor(p),
     eyes = p.miniature ? f : new Tailor(p),
@@ -364,13 +368,13 @@ function makeFace(head, p, theo) {
     )
     ranges.push({ start, iris, lash, brow, end: eyes.xyz.length / 3, side })
     f.round(0.012 * side, -0.059, 0.157, 0.0045, 0.002, 0.003, 0x72372a, 8)
-    if (p.name === 'Theo' || p.name === 'Finn') {
+    if (glasses) {
       const lens = Array.from({ length: 29 }, (_, i) => {
         const a = (i * TAU) / 28,
           power = (x) => Math.sign(x) * abs(x) ** 0.83
         return [x0 + 0.043 * power(sin(a)), -0.01 + 0.037 * power(cos(a)), 0.15 - 0.009 * side * sin(a)]
       })
-      f.cord(lens, 0.0043, 0x392f32, 7, 35)
+      f.cord(lens, 0.0043, glasses, 7, 35)
       f.cord(
         [
           [0.095 * side, 0.002, 0.141],
@@ -384,7 +388,7 @@ function makeFace(head, p, theo) {
       f.round(0.094 * side, 0.004, 0.144, 0.005, 0.004, 0.003, 0xe2bb76, 8)
     }
   }
-  if (p.name === 'Theo' || p.name === 'Finn') {
+  if (glasses) {
     f.cord(
       [
         [-0.01, -0.006, 0.156],
@@ -394,6 +398,8 @@ function makeFace(head, p, theo) {
       0.0038,
       0x463736,
     )
+  }
+  if (p.beard || p.name === 'Theo') {
     f.surface(
       42,
       10,
@@ -467,6 +473,7 @@ function makeHair(hair, p, theo) {
     const r = sqrt(max(0.0001, 1 - ((y - 0.016) / 0.174) ** 2))
     return [0.143 * r * sin(a), y, 0.148 * r * cos(a) - 0.01]
   })
+  if (p.coif) return p.coif(hair, p)
   if (p.name === 'Iris') {
     // Chin-length bob with a side part and neatly tucked ends.
     hair.surface(

@@ -566,6 +566,8 @@ async function check(browser, url, touch) {
     const before = await portrait()
     await press('#profile [data-act=worker]')
     await wait('#worker .fitting')
+    assert.equal(await page.locator('#worker input[name=look]').count(),10)
+    await press('#worker label:has(input[name=look][value="8"])')
     const sweater = '#worker label:has(input[value=Rosehip])'
     await press(sweater)
     assert.equal(await read('#worker output'), 'Rosehip')
@@ -573,6 +575,7 @@ async function check(browser, url, touch) {
     assert.ok(before && (await portrait()) !== before)
     await press('#profile [data-act=worker]')
     assert.ok(await page.isChecked('#worker input[value=Rosehip]'))
+    assert.ok(await page.isChecked('#worker input[name=look][value="8"]'))
     await press('#worker [type=reset]')
     assert.equal(await portrait(), before)
     await press('#profile .change-link')

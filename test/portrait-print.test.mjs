@@ -30,7 +30,7 @@ test('the print contract keeps only the outfit number, packaged region, pose and
 test('all faces fit inside the frame with matching sweater colors and isolated materials', () => {
   const v = new Vector3()
   for (let face = 0; face < faces; face++) {
-    const look = dressedLook(face, swatches[face + 1].name)
+    const look = dressedLook(face, swatches[1 + (face % (swatches.length - 1))].name)
     const active = createPerson(look)
     const garment = (actor) => actor.getObjectByName('Knit pullover')
     const clothes = garment(active.root)
@@ -40,7 +40,7 @@ test('all faces fit inside the frame with matching sweater colors and isolated m
     }
     clothes.material.addEventListener('dispose', mark)
     for (const [i, pose] of portraitPoses.entries()) {
-      const set = printSet(printOptions(look, { region: portraitRegions[(face + i) % 3], pose }))
+      const set = printSet(printOptions(look, { region: portraitRegions[(face + i) % portraitRegions.length], pose }))
       const { scene, camera } = set
       assert.notEqual(garment(scene).material, clothes.material)
       assert.notEqual(garment(scene).geometry, clothes.geometry)

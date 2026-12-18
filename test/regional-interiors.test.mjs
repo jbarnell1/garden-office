@@ -82,7 +82,7 @@ test('swapping regions repaints the shared materials in place, even on a cloned 
     heights.add(max.y)
     assert.ok((geometry.index?.count ?? geometry.attributes.position.count) / 3 < 3000)
   }
-  assert.equal(heights.size, 3)
+  assert.equal(heights.size, Object.keys(studios).length)
   assert.ok(machine.children.some((mesh) => mesh.material === finishes.enamel))
   assert.ok(picture.children.some((mesh) => mesh.material?.map === album))
   const before = album.version

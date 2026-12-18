@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { startServer } from '../server.mjs'
 import { digest } from '../observer/events.mjs'
 
-async function fixture(t) {
+async function fixture(t, sharedThread) {
   const base = await mkdtemp(join(await realpath(tmpdir()), 'garden-conversation-folders-'))
   const previous = process.env.GARDEN_OFFICE_HOME
   process.env.GARDEN_OFFICE_HOME = join(base, 'private')
@@ -25,7 +25,7 @@ async function fixture(t) {
       return { file: 'example-' + provider, stamp: 'fixture' }
     },
     async open(provider, { cwd, emit, resumeId, team }) {
-      const hostId = resumeId || randomUUID()
+      const hostId = resumeId || sharedThread || randomUUID()
       launches.push({ cwd, provider, hostId, team, resumeId })
       emit({ type: 'ready', hostId })
       return {
@@ -39,22 +39,29 @@ async function fixture(t) {
       }
     },
   }
+  const services = new Set()
   let app
   async function restart(native = true, projectPath = root) {
     await app?.close()
     app = await startServer({ projectPath, native, conversationAdapters })
   }
+  async function secondOffice() {
+    const service = await startServer({ projectPath: other, native: true, conversationAdapters })
+    services.add(service)
+    return (body) => post(body, 'conversations', 200, service)
+  }
   t.after(async () => {
     await app?.close()
+    for (const service of services) await service.close()
     if (previous === undefined) delete process.env.GARDEN_OFFICE_HOME
     else process.env.GARDEN_OFFICE_HOME = previous
     await rm(base, { recursive: true, force: true, maxRetries: 3 })
   })
   await restart()
-  async function post(body, route = 'conversations', status = 200) {
-    const response = await fetch(app.url + 'api/' + route, {
+  async function post(body, route = 'conversations', status = 200, service = app) {
+    const response = await fetch(service.url + 'api/' + route, {
       method: 'POST',
-      headers: { origin: new URL(app.url).origin, 'x-garden': route, 'content-type': 'application/json' },
+      headers: { origin: new URL(service.url).origin, 'x-garden': route, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     })
     assert.equal(response.status, status)
@@ -72,6 +79,7 @@ async function fixture(t) {
     preview,
     open,
     restart,
+    secondOffice,
     catalog,
     messages,
     launches,
@@ -363,4 +371,43 @@ test('Recent follows the verified folder across visits, never a bare link or a s
   assert.equal((await recent()).missing, true)
   assert.equal((await f.preview(replacement.id, resume)).status, 'changed')
   assert.equal(f.launches.length, 2)
+})
+
+test('two project offices sharing a folder cannot both resume the same provider thread, even with a stale preview', async (t) => {
+  // Record the same simulated native identity on two separate visits.
+  const thread = randomUUID()
+  const f = await fixture(t, thread)
+  const { id: tree } = await f.choose(true)
+  const first = await f.open((await f.preview(tree, { remember: true })).confirm)
+  const send = async (request, id, text) => {
+    const { view } = await request({ action: 'status', id })
+    assert.equal((await request({ action: 'send', id, turn: view.turn, text })).status, 'ok')
+  }
+  await send(f.post, first.id, 'First shift')
+  await f.restart()
+  const second = await f.secondOffice()
+  const preview = await second({ ...plan, tree: null, remember: true })
+  const actor = await second({ action: 'open', confirm: preview.confirm, trusted: true })
+  await send(second, actor.id, 'Second shift')
+  const catalog = async () => (await f.catalog()).recent[0]
+  const card = await catalog()
+  assert.equal(card.elsewhere, true)
+  const resume = { remember: true, resume: card.id }
+  assert.equal((await f.preview(tree, resume)).status, 'busy')
+  await second({ action: 'close', id: actor.id })
+  await until(async () => !(await catalog()).elsewhere)
+  const other = (await second({ action: 'catalog' })).recent[0]
+  const queued = await second({ ...plan, tree: null, resume: other.id, remember: true })
+  const next = await f.open((await f.preview(tree, resume)).confirm)
+  assert.equal(next.status, 'ok')
+  const competing = await second({ action: 'open', confirm: queued.confirm, trusted: true })
+  assert.equal(competing.status, 'busy')
+  assert.equal(f.launches.length, 3)
+  assert.equal(f.launches[2].resumeId, thread)
+  assert.deepEqual(f.messages, ['First shift', 'Second shift'])
+  await f.post({ action: 'close', id: next.id })
+  await until(async () => !(await second({ action: 'catalog' })).recent[0].elsewhere)
+  const again = await second({ ...plan, tree: null, resume: other.id, remember: true })
+  assert.equal((await second({ action: 'open', confirm: again.confirm, trusted: true })).status, 'ok')
+  assert.equal(f.launches.at(-1).resumeId, thread)
 })

@@ -61,7 +61,9 @@ test('every postcard reaches a distinct studio with a finite, bounded roof and g
     const poseAt = (t) => {
       pose(t)
       root.updateMatrixWorld()
-      return root.children.flatMap((m) => [...m.matrixWorld.elements])
+      const matrices = []
+      root.traverse((m) => matrices.push(...m.matrixWorld.elements))
+      return matrices
     }
     const still = poseAt(0)
     const playing = poseAt(2.52)
@@ -70,11 +72,20 @@ test('every postcard reaches a distinct studio with a finite, bounded roof and g
   }
   assert.equal(roofs.size, 6)
 })
-test('the headquarters atrium fits below the next floor and never duplicates wildlife upstairs', () => {
+test('upper gardens fit below the next floor and never duplicate wildlife upstairs', () => {
   for (const headquarters of [true, false]) {
-    const { root } = courtyard({ width: 12, depth: 10, floor: 1, headquarters }, 'kyoto')
-    assert.equal(root.children.length, 1)
-    assert.ok(new Box3().setFromObject(root).max.y < 3.18)
+    const counts = new Set()
+    for (const region of Object.keys(locations)) {
+      const { root } = courtyard({ width: 12, depth: 10, floor: 1, headquarters }, region)
+      assert.equal(root.children.length, 1)
+      const g = root.children[0].geometry
+      assert.ok(g.attributes.position.array.every(Number.isFinite))
+      const count = (g.index?.count ?? g.attributes.position.count) / 3
+      assert.ok(count < 35000)
+      counts.add(count)
+      assert.ok(new Box3().setFromObject(root).max.y < 3.18)
+    }
+    if (!headquarters) assert.equal(counts.size, 6)
   }
 })
 
@@ -107,11 +118,13 @@ test('the gondola rocks on its mooring while shore birds keep their feet planted
   for (const region of ['venice', 'cape']) {
     const { root, pose } = courtyard(plan, region)
     const bird = root.getObjectByName(region === 'venice' ? 'Gull' : 'Penguin')
-    const feet = bird.position.clone(),
-      head = bird.children[0].quaternion.clone()
+    const foot = bird.getObjectByName('Foot -1'),
+      neck = bird.getObjectByName('Head')
+    const feet = foot.position.clone(),
+      head = neck.quaternion.clone()
     pose(1.5)
-    assert.ok(feet.equals(bird.position))
-    assert.ok(!head.equals(bird.children[0].quaternion))
+    assert.ok(feet.equals(foot.position))
+    assert.ok(!head.equals(neck.quaternion))
     if (region === 'venice') {
       const boat = root.getObjectByName('Gondola')
       assert.ok(boat.position.y !== waterLevel && Math.abs(boat.position.y - waterLevel) < 0.01)
@@ -137,5 +150,61 @@ test('regional crowns and branches have finite geometry at both distances', () =
     for (const near of [false, true]) tree({ x: 4, y: -1, z: -3, h: 2.3 }, near)
     assert.ok(vertices > 300)
     assert.ok(indices.every((i) => i >= 0 && i < vertices))
+  }
+})
+
+test('shore birds stretch, blink and tuck one foot without moving the support foot or accumulating rotations', () => {
+  for (const region of ['cape', 'venice']) {
+    const { root, pose } = courtyard({ width: 12.8, depth: 10.4 }, region)
+    const bird = root.children.find((o) => o.isSkinnedMesh)
+    const wing = bird.getObjectByName('Wing 1')
+    const fixed = bird.getObjectByName('Foot 1'),
+      other = bird.getObjectByName('Foot -1'),
+      head = bird.getObjectByName('Head')
+    root.updateMatrixWorld(true)
+    const planted = fixed.matrixWorld.clone(),
+      start = wing.matrixWorld.clone()
+    const at = (t) => {
+      pose(t)
+      root.updateMatrixWorld(true)
+      assert.ok(planted.equals(fixed.matrixWorld))
+      assert.ok(bird.skeleton.bones.every((b) => b.matrixWorld.elements.every(Number.isFinite)))
+    }
+    at(1.14)
+    assert.equal(head.morphTargetInfluences[0], 1)
+    at(4)
+    assert.ok(wing.quaternion.angleTo(fixed.quaternion) > 0.65)
+    at(8)
+    assert.ok(other.position.y > 0.025)
+    at(13)
+    assert.ok(head.rotation.y < -1)
+    at(0)
+    assert.equal(other.position.y, 0)
+    assert.equal(head.morphTargetInfluences[0], 0)
+    assert.ok(start.equals(wing.matrixWorld))
+  }
+})
+test('koi bank into bends without elongating the spine or detaching their fins', () => {
+  const { root, pose } = courtyard({ width: 9, depth: 9 }, 'kyoto')
+  const fish = root.children.filter((o) => o.name === 'Koi')
+  // Follow the centroids of the 24 longitudinal rings of the body.
+  for (let i = 0; i < 100; i++) {
+    pose(i * 0.171)
+    for (const koi of fish) {
+      const p = koi.geometry.attributes.position
+      let length = 0,
+        last
+      for (let j = 0; j < 24; j++) {
+        const center = [0, 0]
+        for (let k = j * 18; k < (j + 1) * 18; k++) {
+          center[0] += p.getX(k) / 18
+          center[1] += p.getZ(k) / 18
+        }
+        if (last) length += Math.hypot(center[0] - last[0], center[1] - last[1])
+        last = center
+      }
+      assert.ok(Math.abs(length - 0.367) < 0.006)
+      assert.ok(p.array.every(Number.isFinite))
+    }
   }
 })

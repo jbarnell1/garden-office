@@ -126,6 +126,195 @@ function warmer({ add }, { enamel, clay }) {
   }
 }
 
+// The three garden cafés share the lower group head. Everything above
+// the gauge is one region-specific mesh, including the utensils.
+function tea({ add }, { enamel, clay }) {
+  const iron = 0x283d3a
+  add(round(0.584, 0.084, 0.403, 0.017), enamel, 0, 0.355, 0)
+  for (let i = -4; i <= 4; i++)
+    add(new T.BoxGeometry(0.061, 0.016, 0.398), i % 2 ? 0xcd9058 : 0xe3ae73, i * 0.064, 0.403, 0)
+  add(
+    turn(
+      [
+        [0, 0, iron],
+        [69, 0, iron],
+        [91, 17, iron],
+        [97, 44, iron],
+        [92, 67, iron],
+        [69, 88, iron],
+        [66, 89, brass],
+        [65, 96, iron],
+        [23, 103, iron],
+        [11, 106, brass],
+        [16, 117, brass],
+        [0, 119, brass],
+      ],
+      22,
+    ),
+    null,
+    -0.099,
+    0.411,
+    0,
+  )
+  add(
+    tube(
+      [
+        [-0.166, 0.481, 0],
+        [-0.158, 0.561, 0],
+        [-0.099, 0.596, 0],
+        [-0.039, 0.56, 0],
+        [-0.034, 0.48, 0],
+      ],
+      0.009,
+    ),
+    iron,
+    0,
+    0,
+    0,
+  )
+  add(
+    tube(
+      [
+        [-0.161, 0.445, 0],
+        [-0.204, 0.462, 0],
+        [-0.22, 0.491, 0],
+        [-0.244, 0.506, 0],
+      ],
+      0.018,
+    ),
+    iron,
+    0,
+    0,
+    0,
+  )
+  for (const s of [-1, 1]) {
+    add(
+      turn(
+        [
+          [0, 0, clay],
+          [33, 0, clay],
+          [34, 8, clay],
+          [51, 22, cream],
+          [56, 61, cream],
+          [53, 65, brass],
+          [48, 61, cream],
+          [45, 54, enamel],
+          [0, 54, 0x93a643],
+        ],
+        15,
+      ),
+      null,
+      0.119,
+      0.411,
+      s * 0.083,
+    )
+  }
+}
+function levers({ add }, { enamel, clay }) {
+  add(round(0.592, 0.121, 0.398, 0.032), clay, 0, 0.374, 0)
+  add(round(0.601, 0.023, 0.403, 0.01), brass, 0, 0.437, 0)
+  add(new T.CylinderGeometry(0.061, 0.061, 0.481, 20), enamel, 0, 0.461, -0.081, 0, 0, Math.PI / 2)
+  for (const s of [-1, 1]) {
+    add(new T.CylinderGeometry(0.064, 0.064, 0.019, 20), brass, 0.236 * s, 0.461, -0.081, 0, 0, Math.PI / 2)
+    add(
+      turn(
+        [
+          [0, 0, brass],
+          [57, 0, brass],
+          [57, 14, brass],
+          [46, 18, cream],
+          [46, 75, cream],
+          [49, 79, brass],
+          [49, 91, brass],
+          [0, 91, brass],
+        ],
+        16,
+      ),
+      null,
+      s * 0.129,
+      0.448,
+      0.081,
+    )
+    add(
+      tube(
+        [
+          [s * 0.129, 0.528, 0.081],
+          [s * 0.129, 0.558, 0.106],
+          [s * 0.167, 0.587, 0.198],
+        ],
+        0.011,
+      ),
+      brass,
+      0,
+      0,
+      0,
+    )
+    add(new T.CylinderGeometry(0.021, 0.016, 0.091, 10), walnut, s * 0.17, 0.59, 0.199, 1.27, 0, -s * 0.31)
+    for (let j = 0; j < 5; j++)
+      add(new T.BoxGeometry(0.096, 0.005, 0.009), cream, 0.184 * s, 0.342 + j * 0.014, 0.199)
+  }
+}
+function pourOver({ add }, { enamel, clay, lacquer }) {
+  add(round(0.588, 0.082, 0.394, 0.021), enamel, 0, 0.355, 0)
+  add(new T.BoxGeometry(0.58, 0.015, 0.384), 0xdc9955, 0, 0.401, 0)
+  for (const s of [-1, 1]) {
+    const tint = s < 0 ? clay : lacquer
+    const x = 0.124 * s
+    add(
+      turn(
+        [
+          [0, 0, tint],
+          [56, 0, tint],
+          [72, 16, tint],
+          [69, 47, tint],
+          [56, 72, cream],
+          [49, 82, cream],
+          [51, 92, brass],
+          [0, 92, brass],
+        ],
+        16,
+      ),
+      null,
+      x,
+      0.407,
+      0,
+    )
+    add(new T.TorusGeometry(0.033, 0.008, 5, 12), cream, x + s * 0.071, 0.449, 0)
+    add(
+      turn(
+        [
+          [0, 0, brass],
+          [67, 0, brass],
+          [67, 7, brass],
+          [35, 9, tint],
+          [99, 104, tint],
+          [98, 111, cream],
+          [89, 110, cream],
+          [49, 52, walnut],
+          [0, 51, walnut],
+        ],
+        18,
+      ),
+      null,
+      x,
+      0.499,
+      0,
+    )
+    for (let j = 0; j < 12; j++) {
+      const a = (j * Math.PI * 2) / 12
+      add(
+        new T.CylinderGeometry(0.004, 0.003, 0.106, 5),
+        cream,
+        x + 0.068 * Math.sin(a),
+        0.557,
+        0.068 * Math.cos(a),
+        0.578,
+        a,
+      )
+    }
+  }
+}
+
 // A single draw for all the fittings above the shared pressure gauge.
 // A lift preview and the live counter share the material visibility flag.
 export function espressoHousing(region) {
@@ -134,9 +323,9 @@ export function espressoHousing(region) {
     cascadia: boiler,
     socal: diner,
     atlantic: warmer,
-    kyoto: warmer,
-    venice: boiler,
-    cape: diner,
+    kyoto: tea,
+    venice: levers,
+    cape: pourOver,
   }[region]
   build(kit, studios[region])
   const top = kit.bake()

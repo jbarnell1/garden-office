@@ -1,3 +1,4 @@
+import { blade, stone } from './garden-craft.js'
 import * as T from './three.js'
 import { atelierKit, turn } from './atelier-kit.js'
 import { studios } from './regional-interiors.js'
@@ -144,6 +145,108 @@ function schooner({ add, spindle }) {
   add(flag, 0xdf4537, 0, 0.201, 0)
 }
 
+// Echo the garden downstairs in the little bowl on the planning table.
+function lantern({ add }) {
+  for (let i = 0; i < 7; i++) {
+    const a = 2.4 * i
+    stone(
+      { add },
+      0.071 * Math.cos(a),
+      0.048,
+      0.066 * Math.sin(a),
+      0.026,
+      0.015,
+      0.019,
+      i % 2 ? 0x869352 : 0x6d8253,
+      i,
+    )
+  }
+  const slate = 0x465553
+  add(
+    turn(
+      [
+        [0, 0, slate],
+        [44, 0, slate],
+        [37, 19, slate],
+        [21, 26, shell],
+        [18, 59, slate],
+        [43, 63, slate],
+        [43, 72, slate],
+        [27, 73, 0xffb947],
+        [27, 105, 0xffd479],
+        [56, 112, slate],
+        [59, 121, slate],
+        [21, 131, slate],
+        [7, 147, slate],
+        [0, 155, slate],
+      ],
+      8,
+    ),
+    null,
+    0,
+    0.04,
+    0,
+  )
+  for (let j = 0; j < 8; j++)
+    add(
+      new T.CylinderGeometry(0.003, 0.003, 0.038, 5),
+      slate,
+      0.027 * Math.sin((j * Math.PI) / 4),
+      0.13,
+      0.027 * Math.cos((j * Math.PI) / 4),
+    )
+}
+function lagoon({ add }) {
+  // A miniature campanile and two neighbours rising out of the canal.
+  const block = (x, z, w, d, h, color) => add(new T.BoxGeometry(w, h, d), color, x, 0.041 + h / 2, z)
+  for (const side of [-1, 1]) {
+    block(0.051 * side, 0.008, 0.048, 0.059, side < 0 ? 0.059 : 0.077, side < 0 ? 0xffc593 : 0xe39876)
+    add(
+      new T.ConeGeometry(0.046, 0.031, 4),
+      0xb65037,
+      side * 0.051,
+      side < 0 ? 0.114 : 0.132,
+      0.008,
+      0,
+      Math.PI / 4,
+    )
+    for (const dx of [-0.011, 0.011]) block(side * 0.051 + dx, 0.039, 0.009, 0.003, 0.039, 0x417673)
+  }
+  block(0, -0.031, 0.044, 0.046, 0.124, 0xb75536)
+  add(new T.BoxGeometry(0.052, 0.029, 0.052), shell, 0, 0.161, -0.031)
+  for (const x of [-0.014, 0, 0.014]) add(new T.BoxGeometry(0.007, 0.021, 0.004), 0x645448, x, 0.161, -0.004)
+  add(new T.ConeGeometry(0.04, 0.039, 4), 0x397977, 0, 0.194, -0.031, 0, Math.PI / 4)
+}
+function king(k) {
+  for (let i = 0; i < 18; i++)
+    blade(k, i % 2 ? 0x4c8473 : 0x7a9f7f, 0, 0.04, 0, 0.02, 0.095, 0.41 + i * 0.049, i * 2.4)
+  for (let i = 0; i < 36; i++) {
+    const ring = Math.floor(i / 12),
+      a = i * 2.4
+    blade(
+      k,
+      [0xc94458, 0xf48280, 0xffc2a9][ring],
+      0.031 * Math.sin(a),
+      0.093 + 0.014 * ring,
+      0.031 * Math.cos(a),
+      0.021,
+      0.082,
+      0.91 - ring * 0.317,
+      a,
+      -0.159,
+    )
+  }
+  k.add(new T.SphereGeometry(0.034, 12, 7), gold, 0, 0.155, 0)
+  for (let i = 0; i < 13; i++)
+    k.add(
+      new T.CylinderGeometry(0.003, 0.004, 0.033, 6),
+      shell,
+      0.023 * Math.sin(i),
+      0.184,
+      0.023 * Math.cos(i),
+    )
+}
+
 // The exhibit shares the table's existing pick target and takes just one
 // draw. On upper floors it sits behind the architect's model.
 export function tableGarden(plan, region = 'cascadia') {
@@ -171,11 +274,8 @@ export function tableGarden(plan, region = 'cascadia') {
     0,
     0,
   )
-  const make = ['socal', 'cape'].includes(region)
-    ? desert
-    : ['atlantic', 'venice'].includes(region)
-      ? schooner
-      : highlands
+  const make =
+    { socal: desert, atlantic: schooner, kyoto: lantern, venice: lagoon, cape: king }[region] ?? highlands
   make(kit)
   const model = kit.bake()
   model.name = 'Table garden'

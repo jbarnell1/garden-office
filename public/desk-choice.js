@@ -1,5 +1,5 @@
 import { driveProblem } from './drive-client.js'
-import { bindReturn } from './desk-resume.js'
+import { bindReturn,otherWriterNote } from './desk-resume.js'
 import { modeLabel, renderOptions } from './desk-options.js'
 import { passLabel, providerReading } from './continuity.js'
 import { chatMatches } from './contracts-search.js'
@@ -180,6 +180,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       const ctx = context()
       if (card) {
         card = currentCard(catalog, card)
+        if(card?.elsewhere){holder.textContent=otherWriterNote;return}
         if (!card) {
           holder.textContent = changedThread
           return
@@ -269,6 +270,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       const reset =
         form.querySelector('[data-return]') &&
         bindReturn({
+          folders:opts,
           form,
           catalog,
           call,
@@ -591,6 +593,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       const cards = new Map()
       async function open(row) {
         if (!active() || checking) return
+        if(row.elsewhere){note.textContent=otherWriterNote;return}
         if (!row.state) return launch({ card: row })
         const decision = decisionLabel(row)
         const recovery = sameRecovery(row, row)
@@ -639,7 +642,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
             r.model,
             path,
             'Desk ' + r.seat,
-            !decision && (providerReading(r)?.label || (r.state ?? 'Recent')),
+            !decision && (providerReading(r)?.label || (r.elsewhere ? 'In another office':r.state ?? 'Recent')),
             sameRecovery(r, r) && 'Recover checkpoint',
           ]
             .filter(Boolean)

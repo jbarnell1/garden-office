@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { conversationChooser } from '../public/desk-choice.js'
-import { folderConversations } from '../public/desk-resume.js'
+import { folderConversations, linkedConversations } from '../public/desk-resume.js'
 import { intakeTopic } from '../public/contracts-conversation.js'
 
 const card = {
@@ -383,4 +383,22 @@ test('a changed origin in a resume preview cannot reach the trust step', async (
   assert.doesNotMatch(ui.markup, /data-trust/)
   assert.equal(ui.requests.length, 2)
   assert.deepEqual(ui.opened, [])
+})
+
+test('the plus picker groups only available linked folders without crossing provider boundaries', () => {
+  const folders = [
+    { id: null, label: 'Project' },
+    { id: 'web', label: 'Web' },
+    { id: 'ops', label: 'Ops', missing: true },
+  ]
+  const open = { ...card, id: 'active', state: 'idle', tree: 'web' }
+  const other = { ...card, tree: 'web', elsewhere: true }
+  const catalog = {
+    rows: [open, { ...open, provider: 'claude' }],
+    recent: [card, other, { ...other, tree: 'ops' }, { ...other, tree: 'external' }],
+  }
+  assert.deepEqual(linkedConversations(catalog, 'codex', null, folders), [
+    { ...folders[1], rows: [open, other] },
+  ])
+  assert.deepEqual(linkedConversations(catalog, 'codex', 'web', folders), [{ ...folders[0], rows: [card] }])
 })

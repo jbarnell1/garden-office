@@ -507,3 +507,14 @@
     padding-block: 8px;
   }
 }
+
+.chat-setup .linked-chats summary,
+.chat-setup .return-list > small {
+  display: list-item;
+  padding: 9px 6px;
+  font-size: 13px;
+  color: var(--green);
+  overflow-wrap: anywhere;
+}
+.chat-setup .linked-chats summary { cursor: pointer; }
+.chat-setup .return-list > small { display: block; }

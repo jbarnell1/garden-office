@@ -91,7 +91,7 @@ async function exercise(touch) {
           if (key === 2) emit({ type: 'question', key: 3, title: 'Which coast?' })
           if (key === 3) {
             if (provider === 'copilot') emit({ type: 'usage', tokens: 88, limit: 100 })
-            emit({ type: 'text', text: 'The coast is clear.' })
+            emit({ type: 'text', text: 'The coast is clear.\n\n|Coast|Status|\n|---|---|\n|West|Ready|\n\n~~~mermaid\nflowchart TD\nA[Check] --> B[Ready]\n~~~' })
             emit({ type: 'done' })
           }
         },
@@ -254,6 +254,12 @@ async function exercise(touch) {
     }
     await click('.cv-action button:text-is("Reply")')
     await wait('.cv-feed:has-text("coast is clear")')
+    for(const kind of ['table','diagram']){
+      await click('.cv-open-sheet:text-is("Expand '+kind+'")')
+      await wait('#conversation.cv-focus '+(kind==='table'?'.cv-table':'.cv-drawing')+':focus')
+      await p.keyboard.press('Escape')
+      await wait('#conversation:not(.cv-focus) .cv-entry textarea')
+    }
     assert.match(hosts[0].messages[0], /daybreak/)
     assert.deepEqual(hosts[0].decisions, [
       [1, { decision: 'deny' }],

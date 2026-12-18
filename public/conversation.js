@@ -770,6 +770,21 @@ export function conversationPanel({
     }
   }
 
+  // Read a particular table or diagram in the existing conversation.
+  // Re-anchor after the side panel's width transition changes line wrapping.
+  root.addEventListener('garden-expand-reply',({target})=>{
+    const v=view
+    if(!v?.expand || !target.matches('.cv-table,.cv-drawing') || !root.contains(target))return
+    v.expand(true)
+    target.focus({preventScroll:true})
+    const reveal=()=>{
+      if(view===v && document.activeElement===target && root.classList.contains('cv-focus'))
+        target.scrollIntoView({block:'nearest',inline:'nearest'})
+    }
+    requestAnimationFrame(reveal)
+    const panel=root.closest('aside')
+    if(panel)Promise.allSettled(panel.getAnimations().map(m=>m.finished)).then(reveal)
+  })
   root.addEventListener('click', (event) => event.stopPropagation())
   root.addEventListener('keydown', (event) => {
     if (!view) return

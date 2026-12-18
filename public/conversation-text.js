@@ -133,6 +133,15 @@ function bubble(row, report, forward, plan) {
   } else if (row.type === 'text') {
     article.setAttribute('aria-label', 'Agent')
     article.append(body(row.text, report, row.streaming))
+    for(const sheet of article.querySelectorAll('.cv-table,.cv-drawing')){
+      const table=sheet.classList.contains('cv-table')
+      const button=action(table?'Expand table':'Expand diagram','expand',()=>{
+        sheet.dispatchEvent(new CustomEvent('garden-expand-reply',{bubbles:true}))
+      })
+      button.className='cv-open-sheet'
+      if(table)sheet.before(button)
+      else sheet.previousElementSibling.append(button)
+    }
     const controls = element('div', 'cv-reply-tools')
     controls.append(copy(row.text, report))
     if (forward) controls.append(action('Forward', 'arrow-up-right', () => forward(row.text)))

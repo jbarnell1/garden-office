@@ -1,3 +1,4 @@
+import { namedLook } from './wardrobe.js'
 import { shortcut } from './shortcuts.js'
 import { departmentLift } from './hq-lift.js'
 import { guestAt } from './hq-guest.js'
@@ -26,7 +27,7 @@ export const departments = [
     host: 'Ellis',
     role: 'Planning',
     action: 'Open planning board',
-    look: 13,
+    look: namedLook('Ellis'),
     zone: 'planning',
     stations: [[2.96, -2.19]],
     bed: [0.33, -0.6],
@@ -38,7 +39,7 @@ export const departments = [
     host: 'Nell',
     role: 'Librarian',
     action: 'Review specialists',
-    look: 22,
+    look: namedLook('Nell'),
     zone: 'review',
     stations: [[-2.43, -0.77]],
     bed: [0.41, 1.56],

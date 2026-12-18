@@ -13,7 +13,19 @@ export function folderConversations(catalog, provider, tree) {
     .sort((a, b) => b.at - a.at)
 }
 
+export const otherWriterNote =
+  'Return to the project running this conversation. Close it there before resuming here.'
+
+// Only the existing catalog and the folders offered in the picker. Never
+// look up provider history for a folder the user hasn't chosen to browse.
+export function linkedConversations(catalog, provider, tree, folders = []) {
+  return folders
+    .filter((f) => f.id !== tree && !f.missing)
+    .map((f) => ({ ...f, rows: folderConversations(catalog, provider, f.id) }))
+    .filter((f) => f.rows.length)
+}
 export function bindReturn({
+  folders,
   form,
   catalog,
   call,
@@ -38,11 +50,13 @@ export function bindReturn({
     const tree = selected()
     const provider = controls.provider.value
     const known = folderConversations(catalog, provider, tree)
+    const linked = linkedConversations(catalog, provider, tree, folders)
+    const currentLabel = folders?.find((f) => f.id === tree)?.label ?? ''
     manage.hidden = fresh.hidden = false
     workspaceLinks(manage, catalog.workspaces, active, folder, tree)
     const canBrowse = provider === 'claude'
-    panel.hidden = !known.length && !canBrowse
-    panel.innerHTML = `<strong>Continue in this folder</strong>
+    panel.hidden = !known.length && !canBrowse && !linked.length
+    panel.innerHTML = `<strong>${linked.length ? 'Continue a conversation' : 'Continue in this folder'}</strong>
       <input type="search" placeholder="Find a conversation" aria-label="Find a conversation" hidden>
       <div class="return-list"></div><small role="status"></small>
       ${canBrowse ? `<button type="button" data-browse>${icon('search', 15)} Browse Claude Code history</button>` : ''}`
@@ -55,18 +69,18 @@ export function bindReturn({
       failed = false
     function paint() {
       list.replaceChildren()
-      search.hidden = known.length + available.length <= 3 && !search.value
+      search.hidden = !linked.length && known.length + available.length <= 3 && !search.value
       const needle = search.value.toLowerCase().trim()
-      function add(title, detail, action) {
-        if (!(title + ' ' + detail).toLowerCase().includes(needle)) return
+      function add(title, detail, action, group = list, label = currentLabel) {
+        if (!(title + ' ' + detail + ' ' + label).toLowerCase().includes(needle)) return
         const button = document.createElement('button')
         button.type = 'button'
         button.className = 'chat-card'
         button.innerHTML = `<strong>${esc(title)}</strong><small>${esc(detail)}</small>${icon('chevron-right', 15)}`
         button.onclick = () => current() && action()
-        list.append(button)
+        group.append(button)
       }
-      for (const r of known)
+      function desk(r, group, label) {
         add(
           displayName(r),
           [
@@ -74,7 +88,7 @@ export function bindReturn({
               ? 'Visit · ' + (r.state === 'waiting' ? 'Needs you' : r.state)
               : r.elsewhere
                 ? 'In another office'
-                : 'Resume',
+                : 'Continue here',
             r.topic,
             r.savedDraft && 'Saved draft',
             when(r.at),
@@ -83,13 +97,16 @@ export function bindReturn({
             .join(' · '),
           () => {
             if (r.elsewhere) {
-              status.textContent =
-                'Return to the project running this conversation. Close it there before resuming here.'
+              status.textContent = otherWriterNote
               return
             }
             return r.state ? visit(r.id) : resume(r)
           },
+          group,
+          label,
         )
+      }
+      for (const r of known) desk(r)
       for (const r of available)
         add(
           r.title || 'Untitled conversation',
@@ -98,6 +115,22 @@ export function bindReturn({
           ),
           () => link(r),
         )
+      if (linked.length && list.childElementCount) {
+        const title = document.createElement('small')
+        title.textContent = currentLabel
+        list.prepend(title)
+      }
+      for (const link of linked) {
+        const group = document.createElement('details')
+        group.className = 'linked-chats'
+        for (const r of link.rows) desk(r, group, link.label)
+        if (!group.childElementCount) continue
+        const summary = document.createElement('summary')
+        summary.textContent = link.label + ' · ' + group.childElementCount
+        group.prepend(summary)
+        group.open = !!needle
+        list.append(group)
+      }
       list.hidden = !list.childElementCount
       status.textContent = loading
         ? 'Checking Claude Code on this computer…'
@@ -173,7 +206,7 @@ export function bindReturn({
     search.onkeydown = (event) => {
       if (event.key === 'Enter') {
         event.preventDefault()
-        list.querySelector('button')?.focus()
+        list.querySelector(':scope > button,details[open] button,details:not([open]) summary')?.focus()
       }
     }
     paint()

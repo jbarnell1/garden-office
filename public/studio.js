@@ -2026,7 +2026,7 @@ function editWorker() {
       'Wardrobe',
       `<form id="worker">
         <p>Dress ${esc(p.name)} for this example. Picking a face in use swaps the two faces on this floor.</p>
-        ${outfitPicker(style, engine.castPortraits)}
+        ${outfitPicker(style, engine.wardrobePortraits())}
         <small>${postcardView ? 'Changes last until you leave this example.' : 'Saved in this browser. Postcards keep the original cast.'}</small>
         <div class="wardrobe-actions"><button type="reset" class="secondary">Restore default</button><button type="submit" class="primary">Save look</button></div>
        </form>`,
@@ -2059,7 +2059,7 @@ function editWorker() {
   <p>${esc([p.worktreeLabel, labelText].filter(Boolean).join(' · '))} · ${chat ? 'Edits follow the next handover. Earlier conversations keep their own look.' : 'This look stays with the worker in this checkout.'}</p>
   <label>Name<input type="text" name="nickname" maxlength="${chat ? 32 : 20}" value="${esc(p.name)}" required></label>
   <label>Role<input type="text" name="role" maxlength="34" placeholder="${esc(p.role)}" value="${esc(current?.role || '')}"></label>
-  ${outfitPicker(p, engine.castPortraits)}
+  ${outfitPicker(p, engine.wardrobePortraits())}
   <small>This look stays with your character even if someone else on the floor shares it.</small>
   <div class="wardrobe-actions"><button type="reset" class="secondary">${p.inheritedLook ? 'Cancel' : restore}</button><button type="submit" class="primary">Save character</button></div></form>`,
   )

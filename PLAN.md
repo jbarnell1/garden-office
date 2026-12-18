@@ -361,19 +361,21 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 
 **Implemented with simulated acceptance checks.** A shared provider writer guard, external-session recheck, expandable conversations, selectable answers and question progress, direct Maya shortcut, staffing proposal review, individual local reading voices and spoken rounds are in place. The reception, resume, conversations, teams, voice and morning walkthroughs cover separate parts of a day. A continuous live shift and private Mac speech validation remain field tests.
 
+**Scope correction.** The paragraph above describes the shipped subset. Track the original 14.1–14.5 proposals, evidence and remaining work in [the milestone audit](docs/MILESTONE-AUDIT.md). The two-project working-day gate is still open.
+
 ### 15. A living company
 
 **Goal.** Keep familiar specialists available when they have no active model. Use reviewed past contributions to advise staffing and retirement. Surface the reason and a route back to evidence. Avoid daily rankings and unnecessary turns. Bring one useful resident finding to reception for review, with a path back to its source.
 
 **Evidence.** A useful contribution, a repeated correction and an unknown outcome should lead to different advice. No automatic reassignment, model launch, deletion or source access follows a suggestion.
 
-**Implemented.** Named People profiles use explicit ratings to recommend another invitation, a clearer brief, on-call status or retirement. Recommendations leave the current team and permissions intact. Reception can show a new Iris finding unless her watch is quiet. Selecting an item rechecks the resident or profile.
+**Partially implemented.** Named People profiles use explicit ratings to recommend another invitation, a clearer brief, on-call status or retirement. Recommendations leave the current team and permissions intact. Reception can show a new Iris finding unless her watch is quiet. Selecting an item rechecks the resident or profile.
 
 ### 16. Architectural expansion
 
 **Goal.** Give generated rooms a stronger silhouette, height and connection to the garden. Extend regional features into larger structures, with consistent room and whole-building views. Keep seat identities, passages, camera navigation, seasonal light and reduced motion intact.
 
-**Implemented.** Room and building share a width-sensitive corner wing. Its location keeps the entrance and meeting veranda clear. Cascadia gets a cedar lounge, SoCal a citrus fountain, New England a reading balcony and Headquarters a brass-ribbed conservatory. Selecting the corner garden uses the existing close camera. The wing is scenery. Desk capacity still comes from the usable inside floor and existing zoning rules.
+**Partially implemented.** Room and building share a width-sensitive corner wing. Its location keeps the entrance and meeting veranda clear. Cascadia gets a cedar lounge, SoCal a citrus fountain, New England a reading balcony and Headquarters a brass-ribbed conservatory. Selecting the corner garden uses the existing close camera. The wing is scenery. Desk capacity still comes from the usable inside floor and existing zoning rules.
 
 ### 17. Gardens around the world
 
@@ -382,6 +384,10 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 **Implemented.** Three new campus islands, postcard links, painted horizons, 3D roofs, planted terraces, garden wildlife and six original pieces on the in-room turntable. See [the landscape notes](docs/LANDSCAPES.md) and [listening guide](docs/LISTEN.md). The [garden walkthrough](scripts/check-gardens.mjs) checks each new room, garden camera and building, and checks all seven campus destinations at two screen sizes.
 
 **Garden refinement.** Kyoto now has a branch-trained bonsai with individual leaves and swimming koi. Venice has a rocking gondola and Cape Town has a tidal pool. The Cape Town record is **Cape Light**. All three gardens use the existing motion controls and camera.
+
+### 17.1. People and places up close
+
+**Implemented.** Four additional looks join the original six across desks, portraits and windows. Kyoto, Venice and Cape Town each have their own café equipment, planning table miniature and upper terrace. Shore birds can shift their weight, preen, blink and stretch. Koi bend along a segmented spine. See the [motion and wardrobe notes](docs/ARCHITECTURE.md#from-hillside-to-campus) and [comparative review](docs/MILESTONE-AUDIT.md). Independent walking and habitat selection remain open. No change to provider authority.
 
 ## Pixel Agents coverage
 

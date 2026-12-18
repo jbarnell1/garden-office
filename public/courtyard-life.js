@@ -1,3 +1,4 @@
+import { shoreRig, birdFace } from './shore-motion.js'
 import { loft } from './garden-craft.js'
 import * as T from './three.js'
 import { atelierKit } from './atelier-kit.js'
@@ -57,7 +58,25 @@ function swimmer(i) {
   fish.name = 'Koi'
   fish.scale.setScalar([1, 0.874, 1.063][i])
   const p = fish.geometry.attributes.position
-  const rest = p.array.slice()
+  const normals = fish.geometry.attributes.normal
+  const rest = p.array.slice(),
+    directions = normals.array.slice()
+  // Twelve short spine spans from the gills to the fork. Integrating unit
+  // tangents keeps the tail from stretching as the fish rounds a tight bank.
+  const spans = 12,
+    start = 0.082,
+    step = 0.385 / spans
+  const spine = Array.from({ length: spans + 1 }, () => ({ x: 0, z: start, s: 0, c: 1 }))
+  const joints = Array.from({ length: p.count }, (_, j) => {
+    const x = p.getX(j),
+      z = p.getZ(j)
+    const offset = Math.max(0, (start - z) / step)
+    const index = Math.min(spans - 1, Math.floor(offset))
+    const fin = Math.abs(z) < 0.069 ? T.MathUtils.smoothstep(Math.abs(x), 0.054, 0.113) : 0
+    return { index, mix: offset - index, fin }
+  })
+  fish.geometry.boundingSphere = new T.Sphere(new T.Vector3(), 0.36)
+  let last
   // The three lanes share a mean pace. Offsets breathe so two koi can
   // approach, but cannot overtake one another and occupy the same space.
   function path(t, delta = 0) {
@@ -68,23 +87,59 @@ function swimmer(i) {
   return {
     model: fish,
     pose(t) {
+      if (last === t) return
+      last = t
       const [x, z] = path(t),
         [u, v] = path(t, 0.013)
       fish.position.set(x, 0.086 + 0.011 * sin(t * 0.81 + i), z)
       fish.rotation.y = Math.atan2(u - x, v - z)
       fish.rotation.z = 0.099 * sin(t * 1.42 + i)
-      for (let j = 0; j < p.count; j++) {
-        const f = Math.max(0, 0.113 - rest[j * 3 + 2]) / 0.399
-        p.setX(j, rest[j * 3] + 0.087 * f * f * sin(5.21 * t + i - f * 4.3))
+      const [backX, backZ] = path(t, -0.29)
+      const turn = fish.rotation.y - Math.atan2(x - backX, z - backZ)
+      const phase = 4.67 * t + i + 1.23 * sin(t * 0.91 + i)
+      const pace = 0.264 + 0.271 * T.MathUtils.smoothstep(Math.hypot(u - x, v - z), 0.0035, 0.01)
+      for (let k = 1; k <= spans; k++) {
+        const f = k / spans,
+          here = spine[k],
+          prev = spine[k - 1]
+        const angle = f * (pace * sin(phase - f * 4.3) - 1.43 * sin(turn))
+        here.s = sin(angle)
+        here.c = cos(angle)
+        here.x = prev.x - step * (here.s + prev.s) * 0.5
+        here.z = prev.z - step * (here.c + prev.c) * 0.5
       }
+      for (let j = 0; j < p.count; j++) {
+        const { index, mix, fin } = joints[j]
+        if (!index && !mix) continue
+        const a = spine[index],
+          b = spine[index + 1]
+        const c = a.c + mix * (b.c - a.c),
+          s = a.s + mix * (b.s - a.s)
+        const n = j * 3,
+          x0 = rest[n],
+          stroke = fin * sin(phase + Math.sign(x0) * 0.31)
+        p.setXYZ(
+          j,
+          a.x + mix * (b.x - a.x) + x0 * c,
+          rest[n + 1] + 0.019 * stroke,
+          a.z + mix * (b.z - a.z) - x0 * s + 0.008 * stroke,
+        )
+        normals.setXYZ(
+          j,
+          c * directions[n] + s * directions[n + 2],
+          directions[n + 1],
+          c * directions[n + 2] - s * directions[n],
+        )
+      }
+      normals.needsUpdate = true
       p.needsUpdate = true
     },
   }
 }
 
 function shoreBird(south, i) {
-  const kit = atelierKit(),
-    face = atelierKit()
+  const kit = shoreRig(south),
+    face = birdFace()
   const feet = south ? 0x855353 : 0xf39a41
   const soft = (k, c, x, y, z, w, h, d, a = 0, b = 0) =>
     k.add(new T.SphereGeometry(1, 9, 6).scale(w, h, d), c, x, y, z, a, 0, b)
@@ -113,6 +168,7 @@ function shoreBird(south, i) {
     soft(kit, 0xe6e3d3, 0, 0.243, -0.18, 0.075, 0.023, 0.133, 0.305)
   }
   for (const s of [-1, 1]) {
+    kit.wing(s)
     if (south) {
       soft(kit, ink, 0.151 * s, 0.243, 0.004, 0.034, 0.144, 0.059, 0.312, s * 0.286)
     } else {
@@ -120,10 +176,10 @@ function shoreBird(south, i) {
       soft(kit, ink, 0.082 * s, 0.283, -0.197, 0.044, 0.037, 0.079, 0.29)
       soft(kit, bone, 0.084 * s, 0.309, -0.24, 0.027, 0.018, 0.031)
     }
+    kit.foot(s)
     kit.add(new T.CylinderGeometry(0.012, 0.015, 0.153, 7), feet, s * 0.06, 0.084, 0)
     soft(kit, feet, 0.06 * s, 0.017, 0.045, 0.048, 0.016, 0.077)
   }
-  const model = kit.bake()
   const plumage = south ? ink : 0xfff8e8
   face.add(new T.SphereGeometry(1, 18, 12).scale(0.125, 0.118, 0.122), plumage, 0, 0.016, 0)
   for (const s of [-1, 1]) {
@@ -149,16 +205,17 @@ function shoreBird(south, i) {
       )
       soft(face, 0xff9b89, 0.082 * s, 0.063, 0.079, 0.028, 0.021, 0.019)
     }
+    face.lids(true)
     soft(face, south ? 0xf3be8b : 0xe48c36, 0.073 * s, 0.041, 0.098, 0.025, 0.026, 0.022)
     soft(face, 0x172029, 0.076 * s, 0.041, 0.104, 0.021, 0.023, 0.022)
     soft(face, 0xffffff, 0.079 * s, 0.05, 0.122, 0.007, 0.007, 0.007)
+    face.lids(false)
   }
   soft(face, south ? 0x2d3240 : 0xf69e39, 0, 0.003, 0.146, 0.037, 0.025, 0.07, -0.064)
   soft(face, south ? 0x685055 : 0xef7932, 0, -0.014, 0.145, 0.032, 0.017, 0.058, 0.051)
   const head = face.bake()
+  const model = kit.bake(head)
   model.name = south ? 'Penguin' : 'Gull'
-  model.add(head)
-  head.position.set(0, south ? 0.438 : 0.355, south ? 0.062 : 0.139)
   model.scale.setScalar(south ? (i ? 1.087 : 1.227) : 0.732)
   const s = i ? 1 : -1
   model.position.set(0.75 * s, south ? 0.317 : 0.246, south ? 0.31 : 0.7)
@@ -166,14 +223,7 @@ function shoreBird(south, i) {
   return {
     model,
     pose(t) {
-      const a = t * 0.48 + i * 3.1
-      // Keep the feet planted. A quick dip and tilt punctuate each long look.
-      model.rotation.x = 0.031 * sin(a)
-      head.rotation.set(
-        -0.092 + 0.39 * Math.max(0, sin(a * 1.8)) ** 5,
-        sin(a * 1.25) * 0.51 + s * 0.203,
-        0.113 * cos(a),
-      )
+      kit.pose(head, i, t)
     },
   }
 }

@@ -28,7 +28,7 @@ Choose **+ → Claude Code**, select the original working folder and choose **Br
 - **Save and review connection** prepares a resume. Close the original session in Claude Code first. If the office cannot confirm its status, keep the link, then try again from **Recent**.
 - Check the exact folder and application. Confirm that you closed the chat elsewhere, then select **Resume**. The provider restores its own context. Claude Code’s earlier transcript stays with Claude Code.
 
-The list is a bounded local view of sessions eligible for the provider’s [resume command](https://code.claude.com/docs/en/how-claude-code-works). It can omit older sessions, unsupported log formats, subagents and sessions from a different physical folder. Codex and Copilot show open desks and Garden Office links for the chosen folder.
+The list is a bounded local view of sessions eligible for the provider’s [resume command](https://code.claude.com/docs/en/how-claude-code-works). It can omit older sessions, unsupported log formats, subagents and sessions from a different physical folder. The picker also groups known desks and Recent links from other available worktrees and linked folders. Search includes the folder label. Opening a saved link rechecks the original destination. Codex and Copilot show open desks and Garden Office links. External Claude history is only read on request in the chosen folder.
 
 ## Change settings and read replies
 
@@ -36,7 +36,7 @@ The startup menu offers suggested models. In a personal chat, select the model b
 
 Claude Code offers **Plan first** and Codex offers a **Read-only sandbox** alongside the provider default. The office requires confirmation from the adapter for these restrictions. Copilot keeps its configured permissions. Team assignments keep their own reviewed scope. This menu never enables permission bypass.
 
-Agent replies support Markdown headings, lists, tables, inline code, fenced code and a limited set of Mermaid flowcharts, class and sequence diagrams and PlantUML class and sequence diagrams. Use **View source** or copy the code. Unsupported syntax stays as text. HTML, images and links in replies cannot run scripts or load external content.
+Agent replies support Markdown headings, lists, tables, inline code, fenced code and a limited set of Mermaid flowcharts, class and sequence diagrams and PlantUML class and sequence diagrams. Use **Expand table** or **Expand diagram** to widen the conversation and focus the selected content. Press **Esc** to return. Use **View source** or copy the code. Unsupported syntax stays as text. HTML, images and links in replies cannot run scripts or load external content.
 
 ## GitHub Copilot CLI preview
 
