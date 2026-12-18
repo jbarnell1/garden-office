@@ -393,6 +393,14 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 
 **Implemented.** Four additional looks join the original six across desks, portraits and windows. Kyoto, Venice and Cape Town each have their own café equipment, planning table miniature and upper terrace. Shore birds can shift their weight, preen, blink and stretch. Koi bend along a segmented spine. See the [motion and wardrobe notes](docs/ARCHITECTURE.md#from-hillside-to-campus) and [comparative review](docs/MILESTONE-AUDIT.md). Independent walking and habitat selection remain open. No change to provider authority.
 
+### 17.2. Regional character and motion
+
+**Goal.** Give the three newer studios a distinctive rhythm inside the work floor. Fit wildlife movement to the actual habitat, keeping feet planted through a waddle and a gull landing and making the koi respond to the bank. Expand faces and body types while preserving saved clothes, seated reach and movement. Check all six rooms, the gallery, still mode and phone layouts.
+
+**Implemented.** [Compare all six studios](docs/STUDIOS-17.md). Three pairs of 3D landmarks, regional joinery, gallery reliefs, shore travel and four more appearances use the existing room, clock and wardrobe. Wildlife paths remain scripted.
+
+**Related design study.** The [browser handoff](docs/BROWSER-HANDOFF.md) keeps conversation and unpublished local changes at the desk. A matched GitHub.com PR can now open its files in the browser. Additional company destinations remain proposals. Never import browser credentials or accept arbitrary agent links as launch requests.
+
 ## Pixel Agents coverage
 
 Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.

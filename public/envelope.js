@@ -1,3 +1,4 @@
+import { fanlight, transom, border } from './regional-joinery.js'
 import { gardenBays } from './garden-bays.js'
 import { buildVeranda } from './veranda.js'
 import * as THREE from './three.js'
@@ -85,7 +86,9 @@ export function buildEnvelope(plan, palette, kit) {
 
     // The open edges show cross sections of the deck and the sill beneath.
     // Decorative clay inlays follow that border, flush with the walking plane.
-    if (patio) {
+    if (!plan.headquarters && ['kyoto', 'venice'].includes(plan.region))
+      border(kit, X, Z, plan.region === 'kyoto')
+    else if (patio) {
       for (const front of [true, false]) {
         const span = front ? width - 0.35 : depth - 0.52
         const count = Math.round(span / 0.238)
@@ -234,7 +237,17 @@ export function buildEnvelope(plan, palette, kit) {
     } else if (coastal) {
       cap(ash, post, 3.124, 0.111, 0.058, 0.124, 0.396)
       cap(ash, trim, 3.204, 0.111, 0.092, 0.052, 0.472)
-      if (back) pediment(part, X + gallery, 3.235, 0.23, 2 * half + 0.25, 0.765, 0.355)
+      if (back && plan.region === 'cape') {
+        const x = X + gallery,
+          w = 2 * half + 0.25
+        for (let j = -10; j <= 10; j++) {
+          const h =
+            0.13 + 0.31 * (1 + Math.cos((j * Math.PI) / 10)) + 0.073 * Math.cos((j * 3 * Math.PI) / 10)
+          box(stone, post, x + (j * w) / 21, 3.225 + h / 2, 0.093, w / 21 + 0.002, h, 0.243)
+        }
+        part('pane', trim, x, 3.594, 0.227, 0.277, 0.277, 0.032)
+        part('rim', highlight, x, 3.594, 0.251, 0.293, 0.293, 0.036)
+      } else if (back) pediment(part, X + gallery, 3.235, 0.23, 2 * half + 0.25, 0.765, 0.355)
     } else {
       cap(stone, highlight, 3.142, 0.074, 0.051, 0.116, 0.466)
       const start = back ? -0.227 : 0.329
@@ -260,8 +273,7 @@ export function buildEnvelope(plan, palette, kit) {
         if (i % 2) {
           if (!plan.headquarters && plan.region === 'kyoto') {
             // Ranma lattice across the transom, clear of the sight line.
-            for (let m = -4; m <= 4; m++) box(ash, post, u + (m * bay) / 9, 2.646, 0.129, 0.024, 0.467, 0.03)
-            box(ash, post, u, 2.643, 0.132, bay, 0.031, 0.035)
+            transom(part, u, 2.646, 0.135, bay, 0.468, post)
             for (let j = 0; j < 3; j++) box(ash, rail, u, 0.245 + j * 0.128, 0.12, bay, 0.042, 0.061)
           }
           if (!plan.headquarters && plan.region === 'venice') {
@@ -271,6 +283,8 @@ export function buildEnvelope(plan, palette, kit) {
               part('arch', trim, u + s * bay * 0.237, 2.133, 0.229, bay * 0.49, 0.601, 0.066)
           }
           if (!plan.headquarters && plan.region === 'cape') {
+            fanlight(part, u, 2.43, 0.14, bay, 0.445, trim)
+            box(ash, trim, u, 1.018, 0.143, bay, 0.105, 0.164)
             for (const s of [-1, 1]) {
               const x = u + s * bay * 0.433
               box(ash, trim, x, 1.752, 0.135, bay * 0.117, 1.404, 0.053)
@@ -308,12 +322,12 @@ export function buildEnvelope(plan, palette, kit) {
             }
             continue
           }
-          if (cedar) brackets(part, u, 2.943, 0.162, bay, post)
-          if (coastal) {
+          if (cedar && plan.region !== 'kyoto') brackets(part, u, 2.943, 0.162, bay, post)
+          if (coastal && plan.region !== 'cape') {
             for (const side of [-1, 1])
               box(ash, highlight, u + (side * bay) / 4, 2.65, 0.09, 0.032, 0.48, 0.042)
           }
-          if (patio) arcade(part, u, archLight.spring, 0.119, bay, archLight.height, 0.255)
+          if (patio) arcade(part, u, archLight.spring, 0.119, bay, archLight.height, 0.255, plan.region)
           else box(metal, sash, u, 1.54, 0.071, coastal ? 0.047 : 0.034, 2.76, 0.065)
           continue
         }
@@ -377,7 +391,17 @@ export function buildEnvelope(plan, palette, kit) {
       // Folding shutters kept at the outer piers, clear of the coffee bar.
       const u = end - 0.37
       box(ash, trim, u, 1.53, 0.185, 0.554, 2.836, 0.073)
-      for (let i = 0; i < 27; i++) box(ash, 0x7295ae, u, 0.241 + i * 0.099, 0.233, 0.416, 0.071, 0.037)
+      for (let i = 0; i < 27; i++)
+        box(
+          ash,
+          plan.region === 'cape' ? 0x5f8e7e : 0x7295ae,
+          u,
+          0.241 + i * 0.099,
+          0.233,
+          0.416,
+          0.071,
+          0.037,
+        )
       for (const y of [0.189, 1.532, 2.88]) box(ash, trim, u, y, 0.249, 0.543, 0.083, 0.032)
     }
     return box

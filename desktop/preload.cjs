@@ -16,7 +16,8 @@ ipcRenderer.on('garden:resting', (_event, on, page) => {
   for (const notify of listeners) notify(on)
 })
 
-let approach, pendingApproach = false
+let approach,
+  pendingApproach = false
 ipcRenderer.on('garden:approach', () => {
   if (resting) return
   if (approach) approach()
@@ -76,6 +77,7 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
     pendingApproach = false
   },
   forgetProject: (key) => ipcRenderer.invoke('garden:forget', key),
+  openPullFiles: (ticket) => ipcRenderer.invoke('garden:pull-files', ticket),
   returnChat: (session) => ipcRenderer.invoke('garden:return-chat', session),
 })
 

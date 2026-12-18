@@ -1,3 +1,4 @@
+import { shorelines } from './shorelines.js'
 import { winterGarden } from './climate.js'
 import * as T from './three.js'
 import { RoundedBoxGeometry, mergeGeometries } from './merge.js'
@@ -362,10 +363,11 @@ export function landmarks(root, region, season) {
     cascadia: [crossing, seattle],
     atlantic: [beacon, village],
     socal: [beach, bluff],
+    ...shorelines({ island, block, stack, oval, beam, pine, wharf, cottage, glow, winter, season }),
   }[region] ?? []
   if (!left) return () => {}
   for (const [bearing, build] of [
-    [1.008, left],
+    [['kyoto', 'cape', 'venice'].includes(region) ? 0.963 : 1.008, left],
     [-0.025, right],
   ]) {
     const frame = miniature(root, bearing, lamps)

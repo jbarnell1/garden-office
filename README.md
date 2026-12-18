@@ -17,7 +17,7 @@
 
 <sub>The 3D office runs in your browser. Screenshots and the live demo use fictional teams.</sub>
 
-Try a [desk visit](https://jbarnell1.github.io/garden-office/) as the clouds move across the valley. Look for the martin on the terrace rail, the rain garden just outside the windows and Marmalade’s occasional trip past a desk. [Explore the six regions](docs/GUIDE.md#how-the-landscape-works).
+Try a [desk visit](https://jbarnell1.github.io/garden-office/) as the clouds move across the valley. Look for the martin on the terrace rail, the rain garden just outside the windows and Marmalade’s occasional trip past a desk. [Explore the six regions](docs/GUIDE.md#how-the-landscape-works) or [compare the rooms, wildlife and new faces](docs/STUDIOS-17.md).
 
 [![Maya at the reception desk in the four-floor glass conservatory](docs/screenshots/headquarters.webp)](https://jbarnell1.github.io/garden-office/#hq)
 
@@ -44,6 +44,8 @@ Pick an empty desk, choose Claude Code, Codex or the [GitHub Copilot CLI preview
 **Find your work.** In the desktop app, press **Ctrl/⌘+Shift+P** and search for a project, person or task. Use **W** to see who shares a checkout. From conversation history, press **Ctrl/⌘+Shift+Space** to focus a waiting question or permission request.
 
 **Start with a request.** In Local sessions, choose **Talk to Maya**. Ask for a plan, review the proposed roles and decide whether to start. While the team works, [hover or tap a name](docs/GUIDE.md#glance-at-a-desk) to see its current activity.
+
+**[Review a pull request](docs/BROWSER-HANDOFF.md).** Inspect local changes at the desk. When a GitHub.com PR matches the checkout, open its files in your usual browser to comment or approve.
 
 **[Voice beta](docs/GUIDE.md#voice-beta).** On supported local browsers, hold the microphone to dictate, release to edit, then send when ready. Use the speaker for a completed reply when your device has a matching local voice. Desktop capture requires a [private adapter](docs/ELECTRON-BUILD.md). The hosted demo never records.
 

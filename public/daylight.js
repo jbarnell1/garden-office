@@ -17,6 +17,7 @@ export function windowLight(room, plan) {
     extent: { value: new T.Vector2(plan.width / 2, plan.depth / 2) },
     terrace: { value: !!plan.telescope },
     wallEnd: { value: galleryEdge(plan.width, plan.glass) },
+    lagoon: { value: false },
     arcade: { value: false },
     sash: { value: false },
     direction: { value: new T.Vector3() },
@@ -43,7 +44,7 @@ export function windowLight(room, plan) {
     uniform vec2 extent,band;
     uniform vec3 direction,tint;
     uniform float density,wallEnd;
-    uniform bool arcade, sash, terrace;
+    uniform bool arcade, sash, terrace, lagoon;
     float pane(float q,float lo,float hi,float y){
       float u=q-lo,w=hi-lo;
       float bay=w/max(1.,floor(w*.5+.5));
@@ -53,6 +54,7 @@ export function windowLight(room, plan) {
         // Project the curve of the actual stucco opening into the light volume.
         float r=edge/(bay*${archLight.radius});
         float crown=${archLight.spring}+${archLight.height * archLight.rise}*sqrt(max(0.,1.-r*r));
+        if(lagoon) crown=${archLight.spring}+${archLight.height}*(.87-.42*r-.45*pow(max(r,0.),6.));
         return aperture*(1.-smoothstep(crown-.08,crown+.02,y));
       }
       if(sash){
@@ -82,6 +84,7 @@ export function windowLight(room, plan) {
   room.add(shafts)
   return (sun, air, dusk) => {
     const beam = 1 - scatteredLight(air)
+    uniforms.lagoon.value = air?.region === 'venice'
     uniforms.arcade.value = hasArcades(air?.region)
     uniforms.sash.value = hasSashes(air?.region)
     uniforms.direction.value.copy(sun.position).normalize()

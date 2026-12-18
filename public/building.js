@@ -1,5 +1,6 @@
 import { hasArcades, hasSashes } from './climate.js'
 import { circulation } from './wing-plan.js'
+import { fanlight, transom } from './regional-joinery.js'
 import { galleryFacade } from './gallery-facade.js'
 import { finish, facadeKit, brackets, arcade } from './architecture.js'
 import { gardenBays } from './garden-bays.js'
@@ -238,7 +239,7 @@ export function createBuilding(renderer, dispose) {
         for (let k = 0; k <= 12; k++) at(trim, 0.26, 0.48, d * (k / 12 - 0.5), 0.026, 0.71, 0.032)
         for (let i = 0; i < 3; i++) at(0x39545b, 0.085, 1.5, ((i - 1) * 2 * d) / 5, 0.06, 3.14, 0.048)
       } else {
-        if (coastal) {
+        if (coastal && region !== 'cape') {
           for (let i = 0; i < 17; i++) at(0x7797aa, 0.051, 0.254 + i * 0.184, 0, 0.031, 0.032, d)
           for (const sign of [-1, 1]) at(wood, 0.093, 1.74, sign * (z - 0.084), 0.122, 3.216, 0.164)
         }
@@ -257,12 +258,13 @@ export function createBuilding(renderer, dispose) {
             for (const dir of [-1, 1]) {
               const s = u + dir * (wide / 2 + 0.19)
               at(trim, 0.094, 1.73, s, 0.079, 2.088, 0.246)
-              for (let j = 0; j < 10; j++) at(0x507691, 0.142, 0.821 + j * 0.196, s, 0.033, 0.114, 0.188)
+              for (let j = 0; j < 10; j++)
+                at(region === 'cape' ? 0x5b927c : 0x507691, 0.142, 0.821 + j * 0.196, s, 0.033, 0.114, 0.188)
             }
           } else {
             const pier = (kind, c, q, v, b, ...sizes) =>
               part(kind, c, side * (x + b), v, q, ...sizes, 0, (side * Math.PI) / 2)
-            arcade(pier, u, y + 2.123, 0.155, wide + 0.156, 0.811, 0.129)
+            arcade(pier, u, y + 2.123, 0.155, wide + 0.156, 0.811, 0.129, region)
           }
           at(coastal ? wood : bronze, 0.16, 0.669, u, 0.302, 0.126, wide + 0.231)
         }
@@ -333,7 +335,7 @@ export function createBuilding(renderer, dispose) {
       box(highlight, edge - 0.039, y + 1.74, z + 0.184, 0.018, 3.29, 0.024)
       box(cedar ? 0x835b44 : wood, a, y + 3.23, z + 0.11, span, 0.17, 0.55)
       if (patio) {
-        arcade(part, a, y + 2.292, z + 0.043, span, 0.949, 0.308)
+        arcade(part, a, y + 2.292, z + 0.043, span, 0.949, 0.308, region)
         for (const side of [-1, 1]) {
           const post = a + (side * span) / 2
           box(highlight, post, y + 2.286, z + 0.125, 0.298, 0.119, 0.263)
@@ -342,7 +344,12 @@ export function createBuilding(renderer, dispose) {
       } else {
         box(cedar ? trim : wood, a, y + 2.83, z, span, 0.075, 0.11)
         box(coastal ? 0x91afbb : 0x638186, a, y + 3.04, z - 0.08, span, 0.35, 0.06)
-        if (coastal) {
+        if (region === 'cape') {
+          fanlight(part, a, y + 2.87, z + 0.075, span, 0.292, trim)
+          box(trim, a, y + 2.812, z + 0.062, span, 0.06, 0.098)
+        } else if (region === 'kyoto') {
+          transom(part, a, y + 3.027, z + 0.066, span, 0.31, wood)
+        } else if (coastal) {
           const panes = Math.round(span / 0.49)
           for (let j = 1; j < panes; j++) box(wood, edge + (span * j) / panes, y + 3, z, 0.046, 0.29, 0.084)
         } else brackets(part, a, y + 3.174, z + 0.131, span, wood)

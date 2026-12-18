@@ -72,7 +72,7 @@ export function deskRhythm(plan, actors, states, time, work, occupied, selected 
     const rest =
       idle && turn === 2
         ? 'water'
-        : (face === 1 || face === 5) && turn === 1
+        : (face === 1 || face === 5 || face === 8 || face === 11) && turn === 1
           ? 'glasses'
           : turn === 0
             ? 'drink'

@@ -375,7 +375,9 @@ Try the [morning demo](https://jbarnell1.github.io/garden-office/#morning). Sele
 
 From a worker’s profile, choose **Changes → GitHub**. Check the repository shown, enter the pull request number and select **Check PR**. The desk lamp reflects check results. The separate **Review** line shows the current review decision. Passing checks do not imply approval.
 
-After a match, desktop users can choose **Copy PR link** and paste it into their usual review channel. The app rechecks the local checkout and accepts matches under a minute old. It copies only the GitHub.com pull request URL. That URL includes the repository name. Choose the audience accordingly. This action makes no new GitHub request and sends no message.
+After a match, choose **Review files on GitHub**. The desktop app asks you to confirm the repository and PR number before opening your default browser. The local web viewer opens a separate tab or window. Check the account and latest revision there before approving. Return to the office and check again or follow the PR for updates. See [browser handoff](BROWSER-HANDOFF.md) for sign-in and deployment details.
+
+Desktop users can also choose **Copy PR link** and paste it into their usual review channel. The app rechecks the local checkout and accepts matches under a minute old. It copies only the GitHub.com pull request URL. That URL includes the repository name. Choose the audience accordingly. This action makes no new GitHub request and sends no message.
 
 If you follow a PR and return after at least five minutes away, a fresh check can add one short result to your next standup. Garden Office compares the last check before you left with the first verified one within two minutes of your return. A change in the review decision, a check that needs attention or a clean run can fill an empty slot. Host updates keep priority. **Review desk** takes you to the current watch while the same result is still available. No PR update is saved to your activity history.
 
@@ -421,7 +423,7 @@ In the [morning demo](https://jbarnell1.github.io/garden-office/#morning), visit
 
 ![Four new wardrobe options with a ribbon, curls, silver hair and a knit cap](screenshots/wardrobe-portraits.webp)
 
-The public demo can save example outfits in your browser. Postcard visits keep outfit changes only for the visit. In the private viewer, the worker’s name, role, preferred appearance and sweater stay with this checkout. Automatic slots are reused by host and by parent or child role as sessions turn over. A stable numbered `GARDEN_SEAT` is best for recurring work. Choose from ten appearances and seven knitwear options. Local workers can wear the same look. In the example, selecting a face already on that floor swaps the two faces and preserves each person’s sweater. Conversations, notes and return targets stay separate from appearance.
+The public demo can save example outfits in your browser. Postcard visits keep outfit changes only for the visit. In the private viewer, the worker’s name, role, preferred appearance and sweater stay with this checkout. Automatic slots are reused by host and by parent or child role as sessions turn over. A stable numbered `GARDEN_SEAT` is best for recurring work. Choose from fourteen appearances and seven knitwear options. Local workers can wear the same look. In the example, selecting a face already on that floor swaps the two faces and preserves each person’s sweater. Conversations, notes and return targets stay separate from appearance.
 
 ### How floors grow
 

@@ -118,6 +118,29 @@ function extrude(shape, curveSegments = 14) {
 export function detailGeometry(kind) {
   const shape = new T.Shape()
   switch (kind) {
+    case 'ogee':
+    case 'lagoon': {
+      // Match the moulding to the cusped opening in the plaster.
+      const arch = (r, h) => {
+        shape.moveTo(-r, -0.5)
+        shape.bezierCurveTo(-r, h * 0.79 - 0.5, -r * 0.26, h * 0.54 - 0.5, 0, h - 0.5)
+        shape.bezierCurveTo(r * 0.26, h * 0.54 - 0.5, r, h * 0.79 - 0.5, r, -0.5)
+      }
+      if (kind === 'lagoon') {
+        arch(0.451, 0.903)
+        shape.lineTo(0.5, -0.5)
+        shape.lineTo(0.5, 0.5)
+        shape.lineTo(-0.5, 0.5)
+        shape.lineTo(-0.5, -0.5)
+      } else {
+        arch(0.49, 0.988)
+        shape.lineTo(0.445, -0.5)
+        shape.bezierCurveTo(0.445, 0.187, 0.116, -0.03, 0, 0.37)
+        shape.bezierCurveTo(-0.116, -0.03, -0.445, 0.187, -0.445, -0.5)
+      }
+      shape.closePath()
+      return extrude(shape, 10)
+    }
     case 'spandrel':
       shape.moveTo(-0.5, 0.5)
       shape.lineTo(-0.5, -0.5)
@@ -219,7 +242,18 @@ export function brackets(part, x, top, z, width, timber) {
   }
 }
 
-export function arcade(part, x, spring, z, width, height, depth) {
+export function arcade(part, x, spring, z, width, height, depth, region) {
+  if (region === 'venice') {
+    const mid = spring + height / 2
+    part('lagoon', 0xe69580, x, mid, z, width, height, depth)
+    part('ogee', 0xffefce, x, mid, z + depth / 2, width, height, 0.076)
+    for (const side of [-1, 1]) {
+      const u = x + side * width * 0.356
+      part('rim', 0xffefd3, u, spring + height * 0.766, z + depth / 2 + 0.012, 0.181, 0.181, 0.032)
+      part('pane', 0x518986, u, spring + height * 0.766, z + depth / 2 + 0.011, 0.136, 0.136, 0.022)
+    }
+    return
+  }
   const { wall, highlight } = finishes.socal
   part('spandrel', wall, x, spring + height / 2, z, width, height, depth)
   part('arch', highlight, x, spring + height / 2, z + depth / 2, width, height, 0.066)

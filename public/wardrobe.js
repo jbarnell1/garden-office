@@ -1,5 +1,5 @@
 // A look selects a face and a colourway, shared by the desk, portrait and windows.
-export const faces = 10
+export const faces = 14
 export const swatches = [
   { name: 'Original' },
   { name: 'Rosehip', knit: 0xd67478, rib: 0xac515c, seam: 0xffc4ac },
@@ -24,6 +24,10 @@ export const dressedLook = (face, knit) =>
 // display names to match workers, saved preferences or provider sessions.
 const defaults = new Map(
   Object.entries({
+    zuri: 10,
+    hugo: 11,
+    lina: 12,
+    rowan: 13,
     mei: 6,
     samir: 7,
     alba: 8,

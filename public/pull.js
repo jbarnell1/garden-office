@@ -182,10 +182,10 @@ function showResult(slot, data, target) {
   if (!href) return
   if (!window.gardenDesktop) {
     const link = document.createElement('a')
-    link.href = href
+    link.href = href + '/files'
     link.rel = 'noopener noreferrer'
     link.target = '_blank'
-    link.innerHTML = 'View on GitHub ' + icon('arrow-up-right', 15)
+    link.innerHTML = 'Review files on GitHub ' + icon('arrow-up-right', 15)
     slot.append(link)
     return
   }
@@ -195,6 +195,23 @@ function showResult(slot, data, target) {
   button.title = href
   button.setAttribute('aria-label', 'Copy PR link for ' + target.repo + ' #' + target.number)
   const note = document.createElement('small')
+  if (data.ticket && window.gardenDesktop.openPullFiles) {
+    const files = document.createElement('button')
+    files.type = 'button'
+    files.innerHTML = 'Review files on GitHub ' + icon('arrow-up-right', 15)
+    files.title = 'Open in your default browser'
+    files.onclick = async () => {
+      if (files.disabled) return
+      files.disabled = true
+      const opened = await window.gardenDesktop.openPullFiles(data.ticket).catch(() => false)
+      if (!files.isConnected) return
+      files.disabled = opened
+      note.textContent = opened
+        ? 'Opened in your browser. Refresh to check for changes.'
+        : 'No review opened. Refresh the PR if the check expired.'
+    }
+    slot.append(files)
+  }
   slot.append(button, note)
   button.onclick = async () => {
     button.disabled = true

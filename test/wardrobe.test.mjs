@@ -91,5 +91,5 @@ test('new characters keep the same identity in the window, portrait, preferences
       })
     }
   }
-  assert.equal(names.size, 10)
+  assert.equal(names.size, 14)
 })

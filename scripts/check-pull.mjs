@@ -91,6 +91,13 @@ async function verify(touch, demo) {
     await click('#pull-review button.primary')
     await wait('[data-follow]')
     assert.ok(await page.locator('#sheet').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+    const review = page.getByRole('link', { name: 'Review files on GitHub' })
+    assert.equal(await review.count(), demo ? 0 : 1)
+    if (!demo) {
+      assert.equal(await review.getAttribute('href'), 'https://github.com/canopy/calendar/pull/42/files')
+      assert.equal(await review.getAttribute('target'), '_blank')
+      assert.equal(await review.getAttribute('rel'), 'noopener noreferrer')
+    }
     await picture('offer')
     assert.equal(checks.length, 1)
     await click('[data-follow]')

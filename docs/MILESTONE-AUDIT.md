@@ -2,7 +2,7 @@
 
 17 December 2026 · [Product plan](../PLAN.md) · [Working-day trial](EVERYDAY.md)
 
-**Historical assessment before the December 18 implementation.** See the [updated evidence and outstanding field checks](WORKDAY.md).
+**Historical assessment before the December 18 implementation.** See the [updated evidence and outstanding field checks](WORKDAY.md) and [December 18 studio comparison](STUDIOS-17.md).
 
 **At the time of this review, milestones 14.1–16 remained open against the original proposal.** The first implementation of the plan condensed several commitments. This review restores the broader acceptance criteria. Ratings are design judgments out of ten, based on inspecting behavior and evidence. A passing automated check establishes only what it exercises.
 

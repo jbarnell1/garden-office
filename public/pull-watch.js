@@ -1,3 +1,5 @@
+import { pullLink } from './contracts-pull.js'
+export { pullLink }
 import { reviewChanges } from './review-beat.js'
 
 // One opt-in per project window. No persistence, host hooks or timers until
@@ -16,24 +18,6 @@ function fresh(data, target, now) {
     data.at <= now + 2000 &&
     now - data.at < minute
   )
-}
-
-// A matched result contains no URL. Build a link only to the reviewed
-// GitHub.com slug. Re-reading {tree} consults local Git, never the CLI API.
-export function pullLink(target, result) {
-  const { demo, repo, number } = target
-  if (
-    demo !== false ||
-    result?.status !== 'matched' ||
-    result.number !== number ||
-    !Number.isInteger(number) ||
-    number < 1 ||
-    number > 999999999 ||
-    typeof repo !== 'string' ||
-    !/^[a-z0-9][a-z0-9-]{0,38}\/(?!\.+$)[\w.-]{1,100}$/i.test(repo)
-  )
-    return
-  return 'https://github.com/' + repo + '/pull/' + number
 }
 
 export async function copyPull(target, result, { read, active, write, now = Date.now }) {

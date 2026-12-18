@@ -1,6 +1,6 @@
 # Garden Office · downstream Electron build
 
-**Contract revision 2** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
+**Contract revision 3** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
 
 Garden Office is a local desktop workspace for conversations with installed coding assistants. The 3D office shows people, projects and requests for attention. Provider tools keep their credentials, permissions and execution. Each person runs an independent app.
 
@@ -17,6 +17,10 @@ Garden Office is a local desktop workspace for conversations with installed codi
 - Follow [Mac builds](MAC.md) with native Node 22.12+ per target architecture. Run `npm run mac:check`, `npm run mac:build` and the unsigned app checks before signing. Keep the original digest for that step. Test a fresh install and an upgrade separately, including stored project choices, CLI discovery from Finder, hooks at the final install path and a fictional conversation.
 - For direct DMG distribution, confirm access to a **Developer ID Application** identity and Apple notarization for the chosen team. Check any profile requirements against actual restricted capabilities. Sign nested components and the app with an Electron-aware signing tool, hardened runtime and secure timestamps. Inspect final entitlements individually. Use only the runtime exceptions needed by the pinned Electron build. Package and sign the DMG, submit for notarization, review the result and staple the ticket. See [Electron signing](https://www.electronjs.org/docs/latest/tutorial/code-signing) and [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 - Verify the installed app with `codesign --verify --deep --strict --verbose=2` and `spctl --assess --type execute --verbose=4` followed by the app path. Run `xcrun stapler validate` on the DMG. Test a downloaded copy on a clean managed Mac. Record the final DMG SHA-256 separately from the unsigned checks. Retain the previous approved DMG for rollback.
+
+## Revision 3 · external review
+
+The [review handoff](BROWSER-HANDOFF.md) adds one user-confirmed GitHub.com files destination in the default browser. Keep the server receipt check, focused-window guard and explicit confirmation. This adds no signing entitlement, embedded browser login or credential import. On a managed Mac, verify the intended work profile, cancellation, an expired check, a switched checkout and return to the same conversation. If policy prohibits GitHub.com, disable this destination in the private build. A private enterprise host requires its own reviewed resolver and tests. Record the result separately from voice readiness.
 
 ## Next delivery · push-to-talk dictation
 

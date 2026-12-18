@@ -259,6 +259,46 @@ ipcMain.handle('garden:visit', async (event, key, approach) => {
     active.win.webContents.send('garden:approach')
   return changed
 })
+ipcMain.handle('garden:pull-files', async (event, ticket) => {
+  if (!trusted(event) || !isOpaque(ticket) || choosing || returning) return false
+  const source = active
+  const current = () => active === source && trusted(event) && source.win.isFocused()
+  if (!source.resolvePullFiles || !current()) return false
+  returning = true
+  try {
+    const destination = await source.resolvePullFiles(
+      ticket,
+      async (repo, number) => {
+        const result = await dialog.showMessageBox(source.win, {
+          type: 'question',
+          message: 'Review ' + repo + ' #' + number + ' on GitHub?',
+          detail:
+            'Open the current files in your default browser. Check the latest revision there before approving. Garden Office stays open.',
+          buttons: ['Cancel', 'Open github.com'],
+          defaultId: 0,
+          cancelId: 0,
+          noLink: true,
+        })
+        return result.response === 1
+      },
+      current,
+    )
+    if (
+      !destination ||
+      !current() ||
+      !/^https:\/\/github\.com\/[a-z0-9][a-z0-9-]{0,38}\/(?!\.+\/)[\w.-]{1,100}\/pull\/[1-9]\d{0,8}\/files$/i.test(
+        destination,
+      )
+    )
+      return false
+    await shell.openExternal(destination)
+    return true
+  } catch {
+    return false
+  } finally {
+    returning = false
+  }
+})
 ipcMain.handle('garden:return-chat', async (event, session) => {
   if (!trusted(event) || quitting || choosing || returning) return 'unavailable'
   const source = active
@@ -525,6 +565,7 @@ async function openProject(options, folder, startWatch = false, switching = fals
       allows,
       workspaces: server.workspaces,
       resolveChat: server.resolveChat,
+      resolvePullFiles: server.resolvePullFiles,
       saveGlass: server.saveGlass,
       readGlass: server.readGlass,
       setResting: server.setResting,

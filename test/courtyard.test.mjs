@@ -208,3 +208,63 @@ test('koi bank into bends without elongating the spine or detaching their fins',
     }
   }
 })
+
+test('both penguins approach the tide line without skating and settle on their original marks', () => {
+  const { root, pose } = courtyard({ width: 12.8, depth: 10.4 }, 'cape')
+  const birds = root.children.filter((o) => o.name === 'Penguin')
+  assert.equal(birds.length, 2)
+  for (const [i, bird] of birds.entries()) {
+    const feet = [-1, 1].map((s) => bird.getObjectByName('Foot ' + s))
+    const at = (t) => {
+      pose(t - i * 8.29)
+      root.updateMatrixWorld(true)
+      return feet.map((f) => f.matrixWorld.clone())
+    }
+    const start = at(15.4)
+    let prev = start
+    for (let k = 0; k < 330; k++) {
+      const next = at(15.4 + k / 60)
+      assert.ok(next.some((m, j) => m.equals(prev[j]) && m.elements[13] === start[j].elements[13]))
+      prev = next
+    }
+    const close = at(17.7)
+    assert.ok(close.every((m, j) => Math.abs(m.elements[12] - start[j].elements[12]) > 0.07))
+    assert.deepEqual(at(21), start)
+  }
+})
+
+test('the gull tucks its feet, flares, lands on the original quay and folds its wings', () => {
+  const { root, pose } = courtyard({ width: 12.8, depth: 10.4 }, 'venice')
+  const gull = root.getObjectByName('Gull')
+  const foot = gull.getObjectByName('Foot 1')
+  const wing = gull.getObjectByName('Wing 1')
+  const home = gull.position.clone()
+  const folded = wing.quaternion.clone()
+  pose(16.95)
+  assert.ok(gull.position.y > 1 && gull.position.z > 2 && foot.position.y > 0.08)
+  assert.ok(wing.quaternion.angleTo(folded) > 1)
+  pose(18.49)
+  assert.ok(home.distanceTo(gull.position) < 1e-8)
+  assert.equal(foot.position.y, 0)
+  assert.ok(wing.quaternion.angleTo(folded) > 1)
+  pose(19.09)
+  assert.ok(wing.quaternion.angleTo(folded) < 0.001)
+  pose(0)
+  assert.deepEqual(gull.position, home)
+})
+test('koi come up to inspect the bank then turn back into deeper water', () => {
+  const { root, pose } = courtyard({ width: 12.8, depth: 10.4 }, 'kyoto')
+  for (const fish of root.children.filter((m) => m.name === 'Koi')) {
+    let near = 0,
+      far = 0
+    for (let k = 0; k < 300; k++) {
+      pose(k * 0.22)
+      const { x, y, z } = fish.position
+      const bank = shore('kyoto', x, z)
+      if (bank > 0.7 && y > 0.089) near++
+      if (bank < 0.55 && y < 0.084) far++
+      assert.ok(bank < 0.86)
+    }
+    assert.ok(near > 0 && far > 0)
+  }
+})

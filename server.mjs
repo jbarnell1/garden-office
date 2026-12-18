@@ -29,6 +29,7 @@ import { practice } from './lib/practice.mjs'
 import { projectDuty } from './lib/project-duty.mjs'
 import { projectVisit } from './lib/project-visit.mjs'
 import { conversations } from './lib/conversations.mjs'
+import { pullFiles } from './lib/pull-files.mjs'
 import { readPull } from './lib/github.mjs'
 import { readChanges } from './lib/changes.mjs'
 import { readWorktreeOverview } from './lib/worktree-overview.mjs'
@@ -96,6 +97,7 @@ export async function startServer({
   const memory = workflowMemory(local.id)
   const review = checkIn(local.id)
   const connections = worktrees(root, local.id, !!rehearsal)
+  const reviews = native && local.git ? pullFiles((body) => readPull(connections, body)) : undefined
   const drive = explicit && !rehearsal ? createDrive(connections) : undefined
   const workspaces = native && drive ? workspaceFolders({ root, project: local.id }) : undefined
   const chats =
@@ -135,16 +137,22 @@ export async function startServer({
   }
   const visit = native && chats ? await projectVisit(root, { chats, reader, drive }) : undefined
   const shutdown = new AbortController()
-  const personnel = chats && practice(root,local.id)
+  const personnel = chats && practice(root, local.id)
   const duty = local.git && chats ? projectDuty(root, local.id) : undefined
   // A read of the active office drives the clock. No resident timers run
   // after the window closes. Never stall the activity feed on a Git read.
-  let nextTick = 0, ticking = false
+  let nextTick = 0,
+    ticking = false
   function pollDuty(signal) {
     if (!duty || ticking || signal.aborted || Date.now() < nextTick) return
     nextTick = Date.now() + 60000
     ticking = true
-    duty.request({ action: 'tick' }, signal).catch(() => {}).finally(() => { ticking = false })
+    duty
+      .request({ action: 'tick' }, signal)
+      .catch(() => {})
+      .finally(() => {
+        ticking = false
+      })
   }
   let iris
   const history = workflowHistory(root, workspaces)
@@ -212,8 +220,8 @@ export async function startServer({
         const body = await jsonBody(req, 1024)
         if (res.destroyed) return
         const signal = epoch ?? shutdown.signal
-        const current = await team.request({action:'status'},signal)
-        return json(await personnel.request(body,{team:current.team,signal}))
+        const current = await team.request({ action: 'status' }, signal)
+        return json(await personnel.request(body, { team: current.team, signal }))
       }
       if (file === 'api/project-duty') {
         if (!duty || !allows('project-duty') || query !== undefined) return send(403, 'Denied')
@@ -227,7 +235,7 @@ export async function startServer({
         const bulletin = file === 'api/bulletin'
         const body = await jsonBody(req, bulletin ? 40000 : 1024)
         if (res.destroyed) return
-        if (bulletin !== ['pair','syncWorker'].includes(body?.action)) return send(400,'Invalid request')
+        if (bulletin !== ['pair', 'syncWorker'].includes(body?.action)) return send(400, 'Invalid request')
         return json(iris ? await iris.request(body) : { status: 'unavailable', watch: null })
       }
       if (file === 'api/memory') {
@@ -275,7 +283,12 @@ export async function startServer({
         const cancel = () => job.abort()
         res.once('close', cancel)
         try {
-          return json(await readPull(connections, body, undefined, job.signal))
+          const result = await readPull(connections, body, undefined, job.signal)
+          if (reviews && result.status === 'matched' && !job.signal.aborted) {
+            const origin = await readPull(connections, { tree: body.tree }, undefined, job.signal)
+            return json(reviews.offer(body, result, origin))
+          }
+          return json(result)
         } finally {
           res.off('close', cancel)
           checkingPull = false
@@ -494,6 +507,7 @@ export async function startServer({
     url: 'http://127.0.0.1:' + server.address().port + prefix,
     ...(visit && {
       setResting: (on) => {
+        if (on) reviews?.clear()
         if (on) team.suspend()
         return visit.setResting(on)
       },
@@ -501,6 +515,7 @@ export async function startServer({
     ...(reader &&
       native && { resolveChat: (...args) => (visit?.signal.aborted ? undefined : reader.link(...args)) }),
     ...(native && {
+      resolvePullFiles: reviews?.resolve,
       ...(workspaces && {
         workspaces: {
           connect: workspaces.connect,
@@ -525,7 +540,12 @@ export async function startServer({
       visit?.setResting(true)
       drive?.close()
       reader?.close()
-      await Promise.all([teamClosed, iris?.close(), chats?.close(), new Promise((done) => server.close(done))])
+      await Promise.all([
+        teamClosed,
+        iris?.close(),
+        chats?.close(),
+        new Promise((done) => server.close(done)),
+      ])
       await prefs.flush()
     },
   }

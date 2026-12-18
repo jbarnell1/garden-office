@@ -163,7 +163,13 @@ Each sleeve has two arrangements. The deck keeps three physical jackets and swap
 
 The choreography samples both participants on one timeline. `shared-glance.js` uses their stage positions, body turns and seated heights to aim the eyes and head. A live receipt can borrow the same calculation for an identified partner on the same floor. A pose never creates a session event. The reader and cat share a timed cue, and the cat’s own outing or a direct pet takes priority. Reduced motion suppresses the new facial and posture beats.
 
+## Verified browser destinations
+
+The [browser boundary](BROWSER-HANDOFF.md) keeps remote sessions and approval surfaces outside the renderer. A GitHub.com PR match can issue a short-lived, one-use [receipt](../lib/pull-files.mjs) scoped to the project server. The focused desktop window confirms the destination, checks the checkout again and dispatches an exact files URL to the system browser. A successful launch carries no review authority. The browser viewer builds a link from the same [matched PR contract](../public/contracts-pull.js).
+
 ## From hillside to campus
+
+All six regions now use two [batched landmarks](../public/landmarks.js) with separate dusk lamps and a shared reflection pass. The [new shores](../public/shorelines.js) use the same construction kit. [Regional joinery](../public/regional-joinery.js) and gallery reliefs are baked into existing surfaces. [Wildlife paths](../public/shore-travel.js) define foot placement separately from pelvis movement and use the existing pose clock. See the [six-room comparison](STUDIOS-17.md).
 
 The garden walk and terrain share a curve and landing height. Seasonal foliage joins the hillside mesh with a per-vertex sway weight. A single clock drives the breeze, and reduced motion holds it still. The building derives window dressing from the same work areas and rug palette as the room. The cache key includes the work areas so a role change can refresh the windows while the picking coordinates remain stable.
 

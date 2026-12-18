@@ -1,5 +1,6 @@
 // Authored in metres, +Y up. The actor's forward direction is local +Z.
 import * as THREE from './three.js'
+import { collection } from './portrait-collection.js'
 import { newStyles } from './character-styles.js'
 import { outfit, faceOf } from './wardrobe.js'
 import { mugPoint } from './desk-rhythm.js'
@@ -118,7 +119,7 @@ palettes.push(
   },
 )
 
-palettes.push(...newStyles)
+palettes.push(...newStyles, ...collection)
 
 // Each moving part shares one indexed, vertex-colored mesh, including its trim.
 class Tailor {
@@ -307,7 +308,7 @@ function makeFace(head, p, theo) {
   for (const side of both) {
     f.round(0.133 * side, -0.035, 0.001, 0.024, 0.038, 0.019, p.skin, 14, side * -0.25)
     f.round(0.141 * side, -0.035, 0.015, 0.011, 0.021, 0.006, p.blush, 12, side * -0.22)
-    if (p.name === 'Iris') {
+    if (p.name === 'Iris' || p.freckles) {
       for (const [x, y] of [
         [0.04, -0.043],
         [0.053, -0.047],
@@ -795,6 +796,7 @@ function makeBody(parent, p, theo) {
   const chest = b.attach(parent, 'Knit pullover')
   // Anchor the bottom of the knit to the pelvis and let the shoulders twist.
   // Compress the lower rows during a squat so the hem rides above the thighs.
+  if (p.fit) chest.geometry.scale(p.fit, 1, 1 + (p.fit - 1) * 0.44)
   const pos = chest.geometry.attributes.position
   pos.setUsage(THREE.DynamicDrawUsage)
   const rows = []
@@ -1309,7 +1311,8 @@ export function createPerson(look = 0, { miniature = false } = {}) {
   const { chest, drape } = makeBody(pelvis, p, theo)
   const head = add(chest, new THREE.Bone(), 'Head')
   head.position.set(0, 0.683, 0.015)
-  head.scale.setScalar(0.94)
+  const [width, height] = p.shape ?? [1, 1]
+  head.scale.set(0.94 * width, 0.94 * height, 0.94)
   const { gaze, speak } = makeFace(head, p, theo)
   const cup = miniature ? new THREE.Group() : makeCup(root, p)
   const book = miniature ? new THREE.Group() : makeBook(root, index)
@@ -1570,7 +1573,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
       leg(hip, foot, pole.set(0.087 * s, 0, 1), sit)
 
       shoulder
-        .set((theo ? 0.181 : 0.168) * s, 0.419, 0)
+        .set((theo ? 0.181 : 0.168) * s * (p.fit ?? 1), 0.419, 0)
         .applyQuaternion(chest.quaternion)
         .add(chest.position)
         .applyQuaternion(pelvis.quaternion)
@@ -1581,7 +1584,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
       const pendulum = -s * cos(phase - 0.27) * walk
       const carry = max(0, pendulum)
       wrist.set(
-        s * (0.236 + 0.012 * walk - 0.033 * carry) + 0.031 * across,
+        s * (0.236 * (p.fit ?? 1) + 0.012 * walk - 0.033 * carry) + 0.031 * across,
         shoulder.y - 0.538 + 0.038 * pendulum ** 2 + 0.076 * carry ** 2,
         blend(0.082, shoulder.z + 0.052, walk) + 0.219 * pendulum,
       )
@@ -1733,7 +1736,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
       hand.morphTargetInfluences[2] = max(drink, prop * 0.9, holdingHandle ? reachWeight : 0)
       if (s > 0 && cup.visible) {
         const lip = target
-          .set(0, -0.094, 0.146)
+          .set(0, -0.094 * height, 0.146)
           .applyQuaternion(head.quaternion)
           .add(head.position)
           .applyQuaternion(chest.quaternion)

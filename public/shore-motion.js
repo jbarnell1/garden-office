@@ -1,3 +1,4 @@
+import { waddle, gullFlight } from './shore-travel.js'
 import * as T from './three.js'
 import { atelierKit } from './atelier-kit.js'
 
@@ -58,9 +59,15 @@ export function shoreRig(penguin) {
     model.bind(new T.Skeleton(bones))
     return model
   }
-  function pose(head, i, time) {
+  function pose(head, i, time, model) {
     const s = i ? 1 : -1
     const t = (time + i * 8.29) % (penguin ? 22.3 : 19.1)
+    const walk = penguin && t > 15.45 && t < 20.7 ? waddle(t, s) : null
+    const flight = penguin ? null : gullFlight(t, s)
+    if (flight) {
+      model.position.set(0.75 * s + flight.x, 0.246 + flight.y, 0.7 + flight.z)
+      model.rotation.set(0, -s * (i ? 0.83 : 0.621) + flight.yaw, flight.bank, 'YXZ')
+    }
     const breath = sin(time * 2.18 + i * 2)
     const stretch = beat(t, 2.5, 3.6, 4.21, 5.46)
     const groom = beat(t, 11.3, 12.41, 14.07, 15.32)
@@ -80,16 +87,39 @@ export function shoreRig(penguin) {
       s * (0.126 * groom - 0.074 * follow),
       s * (0.068 * balance - 0.071 * groom),
     )
+    if (walk) {
+      breast.position.x += walk.x
+      breast.position.y += walk.y
+      breast.position.z += walk.z
+      breast.rotation.z += walk.roll
+      breast.rotation.x += walk.pitch
+    } else if (flight) {
+      breast.rotation.x += flight.pitch
+      breast.position.y += flight.sink
+    }
     for (let j = 0; j < 2; j++) {
       const side = sides[j],
         free = side === s
       feet[j].position.set(side * 0.06, free ? 0.031 * lift : 0, free ? 0.028 * lift : 0)
       feet[j].rotation.x = free ? -0.22 * lift : 0
-      const unfurl = stretch * (0.94 + 0.06 * side * sin(3 * t)) + (free ? 0.25 * groom : 0.093 * balance)
+      if (walk) {
+        const [x, y, z, angle] = walk.feet[j]
+        feet[j].position.set(side * 0.06 + x, y, z)
+        feet[j].rotation.x = angle
+      } else if (flight) {
+        feet[j].position.y += 0.085 * flight.tuck
+        feet[j].position.z -= 0.106 * flight.tuck
+        feet[j].rotation.x += 0.78 * flight.tuck
+      }
+      const unfurl =
+        (walk?.spread ?? 0) +
+        stretch * (0.94 + 0.06 * side * sin(3 * t)) +
+        (free ? 0.25 * groom : 0.093 * balance)
       wings[j].rotation.set(
         -0.143 * unfurl,
-        (penguin ? -0.17 : -0.97) * side * unfurl,
-        (penguin ? 0.812 : 0.4) * side * unfurl,
+        (penguin ? -0.17 : -0.97) * side * unfurl - side * 1.47 * (flight?.spread ?? 0),
+        (penguin ? 0.812 : 0.4) * side * unfurl + side * (flight?.stroke ?? 0),
+        'ZYX',
       )
     }
     const a = 0.473 * time + 3.1 * i
@@ -99,6 +129,11 @@ export function shoreRig(penguin) {
       (1 - groom) * (0.428 * sin(a * 1.22) + s * 0.218) - s * 0.516 * follow + s * 1.475 * groom,
       0.081 * cos(a) + s * (0.22 * groom - 0.088 * balance),
     )
+    if (walk) head.rotation.x += walk.nod
+    if (flight) {
+      head.rotation.z -= flight.bank
+      head.rotation.y *= 1 - flight.spread
+    }
     const blink = (time + 1.87 * i) % (4.36 + i * 0.45)
     head.morphTargetInfluences[0] = beat(blink, 1.05, 1.136, 1.153, 1.269)
   }

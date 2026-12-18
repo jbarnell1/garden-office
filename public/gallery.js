@@ -1,3 +1,4 @@
+import { landscape } from './gallery-panels.js'
 import { hasArcades, hasSashes } from './climate.js'
 import * as T from './three.js'
 import { finish } from './architecture.js'
@@ -15,6 +16,7 @@ export function buildGallery({ region, x, z, width, loft, vaseX }, kit) {
   const cream = 0xfff2d8,
     brass = 0xc49658
   const cabinet = width - 0.215
+  const localArt = ['kyoto', 'venice', 'cape'].includes(region)
   const panel = (mat, tint, a, y, d, w, h, thickness) => block(mat, tint, x + a, y, z + d, w, h, thickness)
   const relief = (mat, tint, a, y, d, geometry) => place(geometry, mat, tint, x + a, y, z + d)
   const disk = (mat, tint, a, y, d, r) => relief(mat, tint, a, y, d, new T.CircleGeometry(r, 32))
@@ -64,7 +66,7 @@ export function buildGallery({ region, x, z, width, loft, vaseX }, kit) {
         ),
       )
     }
-    if (!loft) ridges()
+    if (!loft && !localArt) ridges()
   } else {
     panel(patio ? stone : ash, post, 0, 0.261, 0.244, cabinet, 0.4, 0.264)
     const size = cabinet / 3
@@ -78,12 +80,13 @@ export function buildGallery({ region, x, z, width, loft, vaseX }, kit) {
       const boards = Math.round(cabinet / 0.102)
       for (let j = 0; j <= boards; j++)
         panel(ash, 0x597e94, (j / boards - 0.5) * cabinet, 1.515, 0.139, 0.012, 1.985, 0.005)
-      if (!loft) harbour()
+      if (!loft && !localArt) harbour()
     } else {
       mosaic()
-      if (!loft) courtyard()
+      if (!loft && !localArt) courtyard()
     }
   }
+  if (!loft && localArt) landscape(region, cabinet, { panel, cut, disk, ash, clay, metal, paper })
   return cabinet
 
   function ridges() {

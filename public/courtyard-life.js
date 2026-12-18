@@ -1,3 +1,4 @@
+import { shore } from './garden-water.js'
 import { shoreRig, birdFace } from './shore-motion.js'
 import { loft } from './garden-craft.js'
 import * as T from './three.js'
@@ -80,24 +81,31 @@ function swimmer(i) {
   // The three lanes share a mean pace. Offsets breathe so two koi can
   // approach, but cannot overtake one another and occupy the same space.
   function path(t, delta = 0) {
-    const a = 0.344 * t + 2.094 * i + 0.247 * sin(t * 0.4 + i) + delta
-    const r = 0.738 + 0.066 * sin(t * 0.36 + i)
-    return [0.126 + r * cos(a), 0.327 * sin(a) + 0.056 * cos(a * 2 + i)]
+    const now = t + delta
+    const phase = 0.344 * now + 2.094 * i + 0.247 * sin(now * 0.4 + i)
+    // Slow around each end, ranging farther on alternate circuits.
+    const a = phase - 0.148 * sin(2 * phase)
+    const r = 0.758 + 0.107 * sin(now * 0.36 + i) + 0.101 * cos(phase * 0.5 + i)
+    const x = 0.126 + r * cos(a),
+      z = 0.347 * sin(a) + 0.056 * cos(a * 2 + i)
+    const bank = shore('kyoto', x, z)
+    const retreat = T.MathUtils.smoothstep(bank, 0.68, 0.93)
+    return [x * (1 - 0.137 * retreat), z * (1 - 0.12 * retreat), retreat]
   }
   return {
     model: fish,
     pose(t) {
       if (last === t) return
       last = t
-      const [x, z] = path(t),
+      const [x, z, retreat] = path(t),
         [u, v] = path(t, 0.013)
-      fish.position.set(x, 0.086 + 0.011 * sin(t * 0.81 + i), z)
+      fish.position.set(x, 0.086 + 0.016 * retreat + 0.011 * sin(t * 0.81 + i), z)
       fish.rotation.y = Math.atan2(u - x, v - z)
       fish.rotation.z = 0.099 * sin(t * 1.42 + i)
-      const [backX, backZ] = path(t, -0.29)
+      const [backX, backZ] = path(t, -0.53)
       const turn = fish.rotation.y - Math.atan2(x - backX, z - backZ)
       const phase = 4.67 * t + i + 1.23 * sin(t * 0.91 + i)
-      const pace = 0.264 + 0.271 * T.MathUtils.smoothstep(Math.hypot(u - x, v - z), 0.0035, 0.01)
+      const pace = 0.264 + 0.271 * T.MathUtils.smoothstep(Math.hypot(u - x, v - z), 0.0013, 0.0048)
       for (let k = 1; k <= spans; k++) {
         const f = k / spans,
           here = spine[k],
@@ -174,6 +182,17 @@ function shoreBird(south, i) {
     } else {
       soft(kit, 0x8b9eaf, 0.093 * s, 0.259, -0.062, 0.047, 0.078, 0.171, 0.233)
       soft(kit, ink, 0.082 * s, 0.283, -0.197, 0.044, 0.037, 0.079, 0.29)
+      // Layer primary flight feathers behind the slate mantle.
+      for (let n = 0; n < 5; n++) {
+        kit.add(
+          new T.SphereGeometry(1, 6, 3).scale(0.012, 0.014, 0.132 - n * 0.009),
+          n === 4 ? bone : 0x425366,
+          (0.069 + n * 0.012) * s,
+          0.257 + n * 0.009,
+          -0.21 + n * 0.014,
+          0.185,
+        )
+      }
       soft(kit, bone, 0.084 * s, 0.309, -0.24, 0.027, 0.018, 0.031)
     }
     kit.foot(s)
@@ -223,7 +242,7 @@ function shoreBird(south, i) {
   return {
     model,
     pose(t) {
-      kit.pose(head, i, t)
+      kit.pose(head, i, t, model)
     },
   }
 }
