@@ -12,6 +12,7 @@ const colors = {
   github: [0xb7c5d6, 0x465e70],
   teams: [0xd7c8df, 0x88618a],
 }
+export const deskLinen = (zone) => colors[zone] ?? colors.studio
 const oak = 0xe3b07a,
   birch = 0xf4d3a2,
   walnut = 0x965e42,
@@ -99,7 +100,7 @@ export function furnishZones(room, plan, album) {
     )
   }
   function rug(zone) {
-    const [field, edge] = colors[zone]
+    const [field, edge] = deskLinen(zone)
     const round = zone === 'teams' || zone === 'intake'
     const radius = round ? 0.78 : zone === 'review' ? 0.12 : 0.29
     const layer = (color, inset, y) => {
@@ -107,9 +108,25 @@ export function furnishZones(room, plan, album) {
       put(new T.ShapeGeometry(shape, 6).rotateX(-Math.PI / 2), color, 0, y, -0.3, textile)
     }
     layer(field, 0, 0.003)
-    layer(ivory, 0.039, 0.005)
-    layer(edge, 0.054, 0.007)
-    layer(field, 0.066, 0.009)
+    layer(edge, 0.022, 0.005)
+    layer(ivory, 0.05, 0.007)
+    layer(field, 0.08, 0.009)
+    // Short woven repeats across the exposed ends of the runner. A single
+    // flat chevron avoids overlapping layers or changing the picking mesh.
+    for (const s of [-1, 1]) {
+      for (let i = -2; i <= 2; i++) {
+        const motif = new T.Shape()
+        motif.moveTo(-0.069, 0)
+        motif.lineTo(0, 0.056)
+        motif.lineTo(0.069, 0)
+        motif.lineTo(0.069, -0.038)
+        motif.lineTo(0, 0.019)
+        motif.lineTo(-0.069, -0.038)
+        motif.closePath()
+        const thread = new T.ShapeGeometry(motif).rotateX(-Math.PI / 2).rotateY(s < 0 ? Math.PI : 0)
+        put(thread, i % 2 ? ivory : edge, i * 0.169, 0.011, -0.3 + s * 0.862, textile)
+      }
+    }
     // Woven diamond lozenges running along the two selvedges.
     for (const s of [-1, 1])
       for (let i = -3; i <= 3; i++) {

@@ -1,5 +1,6 @@
 import { finish, facadeKit, brackets, arcade } from './architecture.js'
 import { roofline } from './roof.js'
+import { windowShelf } from './window-shelf.js'
 import { windowActors, windowDesk } from './window-actors.js'
 import { bayCentre, bayRadius, verandaOutline } from './veranda-plan.js'
 import { fitLens, aimLens } from './lens.js'
@@ -206,7 +207,7 @@ export function createBuilding(renderer, dispose) {
     const sand = 0xffda99,
       cream = 0xffedce
     const kit = facadeKit(region, season)
-    const { box, part, trough, leaf, lamp } = kit
+    const { box, part, trough, lamp } = kit
     lighting = kit.lighting
     panelling(region)
     function sideWall(side, y, terrace) {
@@ -351,17 +352,7 @@ export function createBuilding(renderer, dispose) {
         } else part('tile', bronze, hook, y + 2.544, inset, 0.492, 0.19, 0.355)
         lamp(hook, y + 2.417, inset, 0.248, 0.121, 0.25)
       }
-      box(wood, a - 0.25 * span, y + 1.63, z - 1.52, 0.92, 0.07, 0.34)
-      for (let j = 0; j < 5; j++)
-        box(
-          [trim, cream, 0xb25643, leaf, wood][j],
-          a - 0.25 * span - 0.33 + j * 0.119,
-          y + 1.8,
-          z - 1.53,
-          0.104,
-          0.32 + 0.12 * Math.sin(j),
-          0.185,
-        )
+      windowShelf(kit, region, floors[level].plan.zones[index], { x: a, y, z, span, seat })
       const station = person && windowDesk(kit, { x: a, y, z, span, seat })
       const hit = new T.Mesh(plane, hitMaterial)
       hit.scale.set(span, 3.26, 1)
@@ -407,6 +398,7 @@ export function createBuilding(renderer, dispose) {
         plan.width,
         plan.depth,
         plan.veranda,
+        plan.zones,
         plan.looks,
         people.map(Boolean),
       ]),
@@ -535,9 +527,9 @@ export function createBuilding(renderer, dispose) {
       if (point && layout && next !== zoom) {
         const { clientWidth: w, clientHeight: h } = renderer.domElement
         const scale = halfSpan * (1 - zoom / next)
-        const dx = ((2 * point.x - w) / h) * scale / Math.max(0.45, Math.cos(az))
-        const dy = ((1 - 2 * point.y / h) * scale + dx * Math.sin(az) * Math.sin(el)) /
-          Math.max(0.55, Math.cos(el))
+        const dx = (((2 * point.x - w) / h) * scale) / Math.max(0.45, Math.cos(az))
+        const dy =
+          ((1 - (2 * point.y) / h) * scale + dx * Math.sin(az) * Math.sin(el)) / Math.max(0.55, Math.cos(el))
         offsetX = clamp(offsetX + dx, -layout.width / 2, layout.width / 2)
         offsetY = clamp(offsetY + dy, -layout.height / 2, layout.height / 2)
         halfSpan *= zoom / next

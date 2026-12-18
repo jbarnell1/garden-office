@@ -1104,6 +1104,9 @@ summary {
   transform-origin: top;
   transform: rotate(var(--angle, 0rad));
 }
+#labels .label.beside::after {
+  top: 0;
+}
 #labels .label > small:empty {
   display: none;
 }

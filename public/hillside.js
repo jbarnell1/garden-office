@@ -1,3 +1,6 @@
+import { sloop } from './sloop.js'
+import { plantBorder } from './meadow.js'
+import { bend as path, gardenWalk, grade, trail } from './garden-walk.js'
 import { bayCentre, bayDepth, bayRadius } from './veranda-plan.js'
 import { conservatoryStorey, forecourt } from './hq-grounds.js'
 import { inlet, seaLevel } from './inlet.js'
@@ -11,10 +14,20 @@ const vertexShader = `
   varying vec3 world;
   varying vec3 shade;
   varying float glass;
-  uniform float gold, dusk, transmission;
+  uniform float gold, dusk, transmission, clock;
+  #ifdef BORDER
+    attribute float sway;
+  #endif
   uniform vec3 lightDir;
   void main(){
-    world=(modelMatrix*vec4(position,1.)).xyz;
+    vec3 local=position;
+    #ifdef BORDER
+      if(sway>0.){
+        float breeze=sin(clock*1.56+position.z*1.2-position.x*.88);
+        local.xz+=sway*vec2(.097,.034)*breeze;
+      }
+    #endif
+    world=(modelMatrix*vec4(local,1.)).xyz;
     vec3 n=normalize(normal);
     float light=max(0.,dot(n,lightDir));
     float up=n.y*.5+.5;
@@ -25,7 +38,7 @@ const vertexShader = `
     if(color.r>1.5) shade=vec3(1.6,.86,.32);
     glass=step(1.5,color.b);
     if(glass>.5) shade=mix(vec3(.18,.38,.42),vec3(1.,.48,.14),gold*.19+dusk*.72);
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(local,1.);
   }
 `
 const fragmentShader = `
@@ -84,7 +97,6 @@ export function headland(scene, plan, season, region) {
     [w + 4.9, -d - 9.57, 3.62, 2.68, 1.76],
     [-w * 0.38, -d - 13.7, 1.65, 0.86, 0.38],
   ]
-  const path = (t) => -1.59 - 0.19 * t * t
   const height = (x, z) => {
     const r = Math.hypot(max(0, Math.abs(x) - w), max(0, Math.abs(z) - d))
     const slope = terrainHeight(x, z, w, d)
@@ -100,11 +112,7 @@ export function headland(scene, plan, season, region) {
         const hill = ((x - a + 0.37 * sin(z * 1.91)) / rx) ** 2 + ((z - b + 0.29 * cos(x * 1.51)) / rz) ** 2
         if (hill < 3) y = max(y, seaLevel + lift - (lift + 0.17) * hill + ripple * 0.44)
       }
-    const t = z - d
-    if (t <= 0) return y
-    const edge = Math.abs(x - path(t)) / Math.sqrt(1 + (0.38 * t) ** 2)
-    const blend = (1 - T.MathUtils.smoothstep(edge, 0.56, 1.53)) * (1 - T.MathUtils.smoothstep(t, 3.4, 4.75))
-    return y + (min(-0.58, -0.22 - 0.53 * t) - y) * blend
+    return grade(x,z-d,y)
   }
   let seed = 84352
   const rnd = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
@@ -153,7 +161,7 @@ export function headland(scene, plan, season, region) {
   const shadeSpots = []
   const terrace = bayCentre(plan.width)
   const clearPath = (x, z) =>
-    (z > d - 0.31 && Math.abs(x - path(z - d)) < 1.12 + 0.109 * (z - d)) ||
+    (z > d - 0.31 && z < d + 5.75 && Math.abs(x - path(z - d)) < 1.12 + 0.109 * (z - d)) ||
     (plan.veranda && Math.abs(x - terrace) < bayRadius + 0.16 && z > d - 0.2 && z < d + bayDepth + 0.03)
   if (plan.veranda)
     for (let i = 0; i < 4; i++) shadeSpots.push({ x: terrace - 1.5 + i, z: d + 0.58, r: 1.28 })
@@ -195,7 +203,7 @@ export function headland(scene, plan, season, region) {
     const x = along ? w + 0.42 + rnd() * 3 : (rnd() - 0.5) * (plan.width + 4)
     const z = along ? (rnd() - 0.5) * (plan.depth + 4) : d + 0.34 + rnd() * 3
     if ((along && Math.abs(z - 0.41) < 1.14) || clearPath(x, z)) continue
-    const r = 0.048 + rnd() ** 2 * 0.38
+    const r = 0.05 + rnd() ** 2 * 0.29
     scatter.push({ x, z, r, tone: [rock, 0xbfb6a7, 0x9fa8a4][i % 3] })
     shadeSpots.push({ x, z, r: r * 1.32 + 0.08 })
   }
@@ -208,7 +216,7 @@ export function headland(scene, plan, season, region) {
     groups.push({ x, z, size })
     shadeSpots.push({ x, z, r: size * 1.56 })
   }
-  for (let j = 0; j < 10; j++) shadeSpots.push({ x: path(j * 0.38), z: d + j * 0.38, r: 0.82 })
+  for (let j = 0; j < 14; j++) shadeSpots.push({ x: path(j * 0.38), z: d + j * 0.38, r: 0.82 })
   // Soft contact shadows are baked into the meadow, including under the eaves.
   // A coarser outer grid continues beyond the crest. The camera can look
   // vertically down and pan without falling off the edge of the meadow.
@@ -243,14 +251,15 @@ export function headland(scene, plan, season, region) {
         .lerp(color(shadow), shade)
       const beach = 1 - T.MathUtils.smoothstep(y, seaLevel + 0.08, seaLevel + (pacific ? 0.84 : 0.33))
       if (beach > 0) c.lerp(color(pacific ? 0xf2d5a5 : 0xb7afa5), beach * 0.86)
-      const lane = z - d - 3.39 + 1.36 * Math.sin(0.26 * (x + 3.85))
-      if (x < -3.4)
+      const lane = z - d - trail(x)
+      if (x < -5.6)
         c.lerp(
           color(winter ? 0xcac8bf : 0xd8b389),
-          (1 - T.MathUtils.smoothstep(Math.abs(lane), 0.3, 0.91)) * T.MathUtils.smoothstep(-x, 3.4, 4.35),
+          (1 - T.MathUtils.smoothstep(Math.abs(lane), 0.3, 0.91)) * T.MathUtils.smoothstep(-x, 5.6, 6.65),
         )
       c.multiplyScalar(
-        (1 - 0.16 * shade) *
+        (1 - 0.2 * shade) *
+          (1 + 0.022 * sin(17 * x + cos(9 * z)) * sin(18 * z + sin(11 * x))) *
           (1 +
             T.MathUtils.smoothstep(-y, 1.8, 5) *
               (0.054 * cos(x * 0.86 + z) + 0.08 * sin(z * 0.56 - x * 0.39))),
@@ -363,16 +372,20 @@ export function headland(scene, plan, season, region) {
   // Small alpine gardens sit at the two exposed edges of the slab.
   function stone(x, z, r, tone) {
     const g = new T.IcosahedronGeometry(r, 1)
-    g.scale(1, 0.58 + rnd() * 0.38, 0.74 + rnd() * 0.44).rotateY(rnd() * PI)
+    g.scale(1.12, 0.48 + rnd() * 0.37, 0.71 + rnd() * 0.44).rotateY(rnd() * PI)
 
     add(g.translate(x, height(x, z) + r * 0.04, z), tone, true)
   }
   for (const { x, z, r, tone } of scatter) stone(x, z, r, tone)
-  const flowers = spring
-    ? [0xffe2ea, 0xe88fba, 0xffffff]
-    : fall
-      ? [0xffbe62, 0xe58548, 0xffffb7]
-      : [0xe1c5f9, 0xfff5cf, 0xf9abac]
+  const flowers = pacific
+    ? [0xffa24c, 0xff8473, 0xffefaa]
+    : region === 'atlantic' && !fall
+      ? [0x9eaef4, 0xbad7ff, 0xffc5bc]
+      : spring
+        ? [0xffe2ea, 0xe88fba, 0xffffff]
+        : fall
+          ? [0xffbe62, 0xe58548, 0xffffb7]
+          : [0xe1c5f9, 0xfff5cf, 0xf9abac]
   // Bent oat grass in the breaks between the winter shrubs. Use folded
   // ribbons in the terrain batch so the stems catch low light on both sides.
   function tussock(x, z, size, angle) {
@@ -429,40 +442,8 @@ export function headland(scene, plan, season, region) {
         }
     }
   }
-  // Curved sandstone steps to the garden, with low brass path lights.
-  // Warp the two ends of each tread onto the same cross sections as
-  // its neighbours. The inside of the bend has the shorter run.
-  function tread(i, y, thickness, width, tone) {
-    const stone = new RoundedBoxGeometry(width, thickness, 0.326, 1, 0.018)
-    const p = stone.attributes.position
-    for (let j = 0; j < p.count; j++) {
-      const u = p.getX(j),
-        t = i * 0.32 + 0.16 + p.getZ(j),
-        a = Math.atan(0.38 * t)
-      p.setXYZ(j, path(t) + u * cos(a), y + p.getY(j), d + t + u * sin(a))
-    }
-    stone.computeVertexNormals()
-    add(stone, tone)
-  }
-  for (let i = 0; i < 11; i++) {
-    const y = -0.153 * (i + 1)
-    tread(i, y - 0.252, 0.49, 1.23, 0x948675)
-    tread(i, y, 0.076, 1.32, i % 2 ? 0xd9c2a3 : 0xe1cdb4)
-  }
+  gardenWalk({ add, box, region, d, winter, headquarters: plan.headquarters })
   if (plan.headquarters) forecourt({ w, d, path, height, box, add, winter })
-  else
-    for (const t of [0.35, 1.81, 2.97]) {
-      const a = Math.atan(0.38 * t)
-      for (const side of [-1, 1]) {
-        const x = path(t) + side * 0.83 * cos(a),
-          z = d + t + side * 0.83 * sin(a)
-        const y = height(x, z)
-        box(x, y + 0.148, z, 0.104, 0.46, 0.104, 0x466158, 0.014)
-        box(x, y + 0.425, z, 0.116, 0.143, 0.116, 'light', 0.017)
-
-        box(x, y + 0.52, z, 0.162, 0.05, 0.162, 0xa97c4a, 0.018)
-      }
-    }
   function flush(name) {
     const geo = new T.BufferGeometry()
     for (const [attr, array] of [
@@ -502,7 +483,15 @@ export function headland(scene, plan, season, region) {
     side: T.DoubleSide,
   })
   const sea = inlet(scene, seabed, shoreline, uniforms, region)
+  const firstBlade = pos.length / 3
+  const weights = plantBorder({ region, season, height, vertex, ind, stones: scatter, clearPath })
   const mesh = flush('Alpine headland')
+  const sway = new Float32Array(mesh.geometry.attributes.position.count)
+  sway.set(weights, firstBlade)
+  mesh.geometry.setAttribute('sway', new T.BufferAttribute(sway, 1))
+  mesh.material = mat.clone()
+  mesh.material.uniforms = uniforms
+  mesh.material.defines = { BORDER: 1 }
   function shadeGround(x, z, size) {
     // Shade the meadow around each crown without a second shadow map.
     const buffer = mesh.geometry.attributes
@@ -632,7 +621,7 @@ export function headland(scene, plan, season, region) {
     for (let k = 0; k < 4; k++) {
       const x = cx + 1.35 * (rnd() - 0.5),
         z = cz + 1.35 * (rnd() - 0.5)
-      if (x < -3.4 && Math.abs(z - d - 3.39 + 1.36 * sin(0.26 * (x + 3.85))) < 1.15) continue
+      if ((x < -5.6 && Math.abs(z - d - trail(x)) < 1.15) || clearPath(x, z)) continue
       const y = height(x, z),
         size = 0.37 + 0.54 * rnd()
       if (y < seaLevel + 0.6 || x < -w - 2 || z < -d - 2) continue
@@ -687,35 +676,7 @@ export function headland(scene, plan, season, region) {
   const forest = flush('Foothill groves')
   forest.renderOrder = -1
   mesh.renderOrder = -2
-  // One moored sloop. Build the hull along its keel, taper both ends and
-  // billow the two sails away from the mast.
-  const hull = new T.SphereGeometry(1, 22, 12)
-  hull.scale(0.69, 0.166, 0.212).translate(0, seaLevel + 0.029, 0)
-  add(hull, 0xb6402f)
-  add(
-    new T.CylinderGeometry(1, 1, 0.045, 22).scale(0.597, 1, 0.186).translate(0, seaLevel + 0.128, 0),
-    0xfff3ce,
-  )
-  box(-0.09, seaLevel + 0.219, 0, 0.335, 0.14, 0.206, 0xf8dbc0)
-  box(-0.09, seaLevel + 0.24, 0.106, 0.223, 0.062, 0.013, 0x386779)
-  box(0.055, seaLevel + 0.76, 0, 0.022, 1.35, 0.018, 0x815748)
-  for (const dir of [-1, 1]) {
-    const sail = new T.PlaneGeometry(1, 1, 9, 11),
-      v = sail.attributes.position
-    for (let j = 0; j < v.count; j++) {
-      const u = v.getX(j) + 0.5,
-        t = v.getY(j) + 0.5
-      const h = dir < 0 ? 1.06 : 0.89
-      v.setXYZ(
-        j,
-        0.052 + dir * (0.03 + (0.024 + 0.51 * (1 - t)) * u),
-        seaLevel + 0.293 + t * h + 0.024 * u,
-        0.14 * sin(PI * u) * (1 - t),
-      )
-    }
-    sail.computeVertexNormals()
-    add(sail, dir < 0 ? 0xfffcde : 0xffb677)
-  }
+  sloop(add, seaLevel)
   const boat = flush('Moored sloop')
   boat.renderOrder = -1
   // Stack whole facades below the occupied slab. Project floors share geometry.

@@ -52,28 +52,51 @@ export function placeTags(rows, { width, top, bottom }) {
     const natural = { x: clamp(anchor, margin, width - margin - w), y: Math.max(top, base), w, h }
     const blockers = [...placed, ...faces]
     let best,
+      obscuresFace,
       cost = Infinity
-    function consider(x, y) {
-      if (y < top || y > natural.y || x < margin || x + w > width - margin) return
+    function consider(x, y, beside = false) {
+      if (y < top || y + h > bottom || (!beside && y > natural.y) || x < margin || x + w > width - margin)
+        return
       const candidate = { x, y, w, h }
       if (placed.some((r) => overlaps(candidate, r))) return
-      const penalty =
-        (x - anchor) ** 2 * 1.35 +
-        (y - base) ** 2 +
-        (faces.some((face) => overlaps(candidate, face)) ? 2600 : 0)
-      if (penalty < cost) {
+      const covers = faces.some((face) => overlaps(candidate, face))
+      const crosses = y < base - h && faces.some(
+        (face) => face.y < row.top && face.y > y + h && Math.abs(face.x + 12 - left) < 12,
+      )
+      const penalty = (x - anchor) ** 2 * 1.35 + (y - base) ** 2 + (crosses ? h * h * 6 : 0)
+      // Resolve a stack sideways before drawing through a face. Retain a
+      // fallback for very dense groups where every slot overlaps a person.
+      if (!best || (obscuresFace && !covers) || (covers === obscuresFace && penalty < cost)) {
+        obscuresFace = covers
         best = candidate
         cost = penalty
       }
     }
     consider(natural.x, natural.y)
-    if (!best || cost >= 2600) {
+    if (!best || obscuresFace) {
       for (const box of blockers) {
         if (!overlaps(natural, box)) continue
         consider(box.x - w - margin, natural.y)
         consider(box.x + box.w + margin, natural.y)
       }
-      for (const box of placed) consider(natural.x, box.y - h - margin)
+      for (const box of placed) {
+        consider(natural.x, box.y - h - margin)
+        if (box.y <= natural.y && box.y >= base - h - margin) {
+          consider(box.x - w - margin, box.y)
+          consider(box.x + box.w + margin, box.y)
+        }
+      }
+      // On a foreshortened floor the nearest clear spot can be beside
+      // the front worker. Avoid a long leader through the person behind.
+      if (h <= 30) {
+        for (const face of faces) {
+          if (face.y >= row.top || face.y + face.h + margin < base) continue
+          const y = face.y + face.h + margin
+          if (y > row.top + 14) continue
+          consider(Math.ceil(left + 12 + margin), y, true)
+          consider(Math.floor(left - 12 - margin - w), y, true)
+        }
+      }
       // If two faces line up with a caption, lift it above both.
       for (const face of faces) if (face.y < base + h) consider(natural.x, face.y - h - margin)
     }
@@ -207,8 +230,10 @@ export function nameTags(root, redraw) {
       if (!box) continue
       button.style.opacity = String(opacity)
       button.style.transform = `translate(${box.x.toFixed(1)}px,${box.y.toFixed(1)}px)`
+      const beside = box.y + box.h > top + 8
+      button.classList.toggle('beside', beside)
       const dx = left - box.x - box.w / 2,
-        dy = top - box.y - box.h
+        dy = top - box.y - (beside ? 0 : box.h)
       const length = Math.hypot(dx, dy)
       button.style.setProperty('--stem', length > 14 ? (length - 4).toFixed(1) + 'px' : '0px')
       button.style.setProperty('--angle', Math.atan2(-dx, dy).toFixed(3) + 'rad')

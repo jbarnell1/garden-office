@@ -87,6 +87,10 @@ test('the hillside and coast descend together upstairs and leave Studio glazing 
   const sea = scene.getObjectByName('Tidal inlet')
   const boat = scene.getObjectByName('Moored sloop')
   assert.ok(garden.visible && coast.visible && sky.visible && !lake.visible && !facade.visible)
+  const { sway, position } = garden.geometry.attributes
+  assert.equal(sway.count, position.count)
+  assert.ok(sway.array.some((amount) => amount > 0))
+  assert.equal(garden.material.uniforms.clock.value, 7)
   assert.equal(sea.material.uniforms.clock.value, 7)
   assert.equal(coast.position.y, seaLevel)
   assert.equal(sky.geometry.type, 'SphereGeometry')
@@ -100,6 +104,7 @@ test('the hillside and coast descend together upstairs and leave Studio glazing 
   camera.position.set(2, 5, 20)
   render(2, true)
   assert.ok(facade.visible && garden.position.y < 0 && sky.position.equals(camera.position))
+  assert.equal(garden.material.uniforms.clock.value, 0)
   assert.equal(sea.material.uniforms.clock.value, 0)
   assert.equal(sea.position.y, garden.position.y)
   assert.equal(coast.position.y, seaLevel + garden.position.y)

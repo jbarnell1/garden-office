@@ -146,6 +146,11 @@ function ranges(region, season, uniforms) {
   const radius = [85, 137, 215]
   const shore = season === 'Dormant' ? 0x647e88 : season === 'Winter' ? 0x849aa6 : 0x508577
   const tones = pacific ? [0xcb9c75, 0xb98385, 0x847faa] : [shore, 0x577595, 0x726e9c]
+  // Pale sandstone at the tide line, tawny grass above, with pockets of
+  // coastal sage following folds rather than a flat band of distant brown.
+  const bluff = pacific && season !== 'Winter'
+  const sand = new T.Color(0xffdbac)
+  const scrub = new T.Color(season === 'Spring' ? 0x748651 : 0xa49353)
   const heightScale = north ? 1 : pacific ? 0.7 : 0.55
   const snowLine = 31 - 23 * winterTint(season)
   const positions = [],
@@ -173,7 +178,7 @@ function ranges(region, season, uniforms) {
         // Pin tree roots to the same sampled surface as the shoreline.
         if (
           k === 0 &&
-          !pacific &&
+          (!pacific || (bluff && sin(fold * 27) + cos(fold * 44 + t * 7) > 0.31)) &&
           j >= 7 &&
           j <= 16 &&
           sin((i * 107 + j * 153) ** 2) > 0.33 &&
@@ -186,6 +191,14 @@ function ranges(region, season, uniforms) {
         positions.push(-r * sin(a), y, -r * cos(a))
         const line = snowLine + 1.9 * sin(fold * 62) + 2.7 * sin(fold * 33) + 2 * cos(fold * 15)
         tint.copy(base).lerp(snow, T.MathUtils.smoothstep(y, line - 1.8, line + 1.2))
+        if (k === 0 && bluff) {
+          const shelf = y + 0.28 * sin(fold * 36) + 0.15 * cos(fold * 81)
+          const foldLight = 0.94 + 0.15 * sin(fold * 61 + 2 * t) + 0.08 * cos(fold * 137 - t)
+          tint
+            .lerp(sand, 1 - T.MathUtils.smoothstep(shelf, 0.13, 0.97))
+            .lerp(scrub, T.MathUtils.smoothstep(shelf, 0.86, 1.59))
+            .multiplyScalar(foldLight)
+        }
         colors.push(tint.r, tint.g, tint.b)
         if (i && j)
           indices.push(
@@ -212,7 +225,28 @@ function ranges(region, season, uniforms) {
           ? 0xaa8260
           : 0x366964,
   )
+  if (bluff) forest.set(0x556849)
   for (const [x, y, z, h] of groves) {
+    // A low rounded scrub canopy, leaving the bridge visible beyond it.
+    if (bluff) {
+      const start = positions.length / 3
+      for (let layer = 0; layer < 2; layer++) {
+        for (let i = 0; i < 6; i++) {
+          const angle = (i * PI) / 3
+          const r = h * (layer ? 0.52 : 0.89)
+          positions.push(x + r * cos(angle), y + (layer ? 0.36 * h : -0.39), z + r * sin(angle))
+          const value = layer ? 1.13 : 0.56
+          colors.push(forest.r * value, forest.g * value, forest.b * value)
+          if (!layer) continue
+          const a = start + i,
+            b = start + ((i + 1) % 6)
+          indices.push(a, a + 6, b, b, a + 6, b + 6, a + 6, start + 12, b + 6)
+        }
+      }
+      positions.push(x, y + 0.49 * h, z)
+      colors.push(forest.r * 1.74, forest.g * 1.68, forest.b * 1.4)
+      continue
+    }
     const start = positions.length / 3
     const r = h * 0.41
     for (let i = 0; i < 5; i++) {

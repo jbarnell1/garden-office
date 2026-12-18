@@ -2,6 +2,7 @@ import * as T from './three.js'
 import { facadeKit, finish } from './architecture.js'
 import { roofline } from './roof.js'
 import { headquarters } from './headquarters-model.js'
+import { campusSloop } from './sloop.js'
 import { campusPlan } from './campus.js'
 
 const tau = Math.PI * 2
@@ -153,6 +154,43 @@ export function garden(kit, region, seed, snow) {
         )
     }
   }
+  // Little granite breakwaters sit across the sand/water seam.
+  for (const angle of [0.61, 2.45, 3.92, 5.36]) {
+    for (let i = 0; i < 7; i++) {
+      const a = angle + (i - 3) * 0.062
+      const r = radius(a, seed) * (1.027 + 0.058 * Math.sin(i * 17 + seed))
+      const size = (0.41 + 0.27 * Math.sin(i * 5 + angle) ** 2) * (1 - 0.18 * Math.abs(i - 3))
+      const x = 10.9 * r * Math.cos(a),
+        z = 8.9 * r * Math.sin(a)
+      kit.part(
+        'crown',
+        region === 'socal' ? [0xb77c5c, 0xd3a175, 0xe4b481][i % 3] : [0x66767a, 0x869393, 0xae9b87][i % 3],
+        x,
+        -1.416,
+        z,
+        size * 1.31,
+        size,
+        size,
+        0,
+        i,
+        0.23,
+      )
+      if (snow)
+        kit.part(
+          'crown',
+          0xf5fbff,
+          x,
+          -1.416 + 0.57 * size,
+          z,
+          size * 1.06,
+          size * 0.56,
+          size * 0.86,
+          0,
+          i,
+          0.23,
+        )
+    }
+  }
   for (let j = 0; j < 6; j++) box(0xe6c49e, 0, 0.27 - j * 0.046, 4.45 + j * 0.47, 2.38, 0.13, 0.46)
   for (const sign of [-1, 1]) {
     box(0x3f6960, sign * 1.5, 0.54, 6.1, 0.12, 1.16, 0.12)
@@ -204,21 +242,46 @@ function house(parent, office, seed) {
 function pier(kit, a, b) {
   const theta = Math.atan2(b.x - a.x, b.z - a.z)
   const length = Math.hypot(b.x - a.x, b.z - a.z)
-  const count = Math.ceil((length - 15) / 0.54)
+  const count = 4 * Math.ceil((length - 15) / 2.16)
   const span = (length - 15) / count
+  const deck = (i) => 0.36 * Math.sin((Math.PI * i) / count) + 0.04
+  const rope = (i) => deck(i) + 0.823 - 0.29 * Math.sin((Math.PI * (i % 4)) / 4)
   for (let i = 0; i <= count; i++) {
     const t = (7.5 + span * i) / length
     const x = a.x + (b.x - a.x) * t,
       z = a.z + (b.z - a.z) * t
-    const y = 0.36 * Math.sin((Math.PI * i) / count) + 0.04
+    const y = deck(i)
     kit.box(i % 3 === 0 ? 0xc58a5b : 0xe4b37d, x, y, z, 1.8, 0.18, span - 0.014, 0, theta)
-    if (i % 4 === 0)
-      for (const sign of [-1, 1]) {
-        const dx = 0.8 * sign * Math.cos(theta),
-          dz = -0.8 * sign * Math.sin(theta)
-        kit.box(0x8d6852, x + dx, y - 0.7, z + dz, 0.17, 2.9, 0.17)
-        kit.box(0xffedc8, x + dx, y + 0.8, z + dz, 0.22, 0.17, 0.22)
+    for (const sign of [-1, 1]) {
+      const u = x + sign * 0.8 * Math.cos(theta)
+      const v = z - sign * 0.8 * Math.sin(theta)
+      if (i < count) {
+        const dy = rope(i + 1) - rope(i)
+        const dx = span * Math.sin(theta),
+          dz = span * Math.cos(theta)
+        const length = Math.hypot(span, dy)
+        kit.box(
+          0x915938,
+          u + dx / 2,
+          rope(i) + dy / 2,
+          v + dz / 2,
+          0.065,
+          0.065,
+          length + 0.014,
+          Math.atan2(-dy, dz),
+          Math.asin(dx / length),
+        )
       }
+      if (i % 4) continue
+      kit.box(0x845947, u, y - 0.71, v, 0.183, 3.27, 0.183)
+      kit.box(0xffebc1, u, y + 0.79, v, 0.215, 0.14, 0.215)
+      kit.box(0x34615e, u, y + 0.969, v, 0.284, 0.108, 0.284)
+      if (i % 8 === 0 || i === count) {
+        kit.lamp(u, y + 1.168, v, 0.246, 0.313, 0.246)
+        kit.box(0x35635c, u, y + 1.355, v, 0.353, 0.099, 0.353)
+        kit.part('crown', 0xe7a84f, u, y + 1.467, v, 0.088, 0.095, 0.088)
+      }
+    }
   }
 }
 
@@ -228,6 +291,7 @@ export function inlet() {
   const material = new T.ShaderMaterial({
     uniforms: {
       clock: { value: 0 },
+      mooring: { value: new T.Vector2(-400, -400) },
       tide: { value: Array.from({ length: 7 }, () => new T.Vector2(-400, -400)) },
     },
     vertexShader: `varying vec3 p;
@@ -237,7 +301,7 @@ export function inlet() {
    }`,
     fragmentShader: `varying vec3 p;
    uniform float clock;
-   uniform vec2 tide[7];
+   uniform vec2 tide[7],mooring;
    void main(){
      vec2 q=p.xz;
      float d=150.;
@@ -247,10 +311,19 @@ export function inlet() {
      float s=sin(q.y*6.2+sin(q.x*.95)*2.3+t);
      float foam=sin(d*3.3-t*1.55+r*.38);
      vec3 deep=mix(vec3(.23,.55,.62),vec3(.43,.74,.72),.54+.39*sin(.18*q.x+sin(q.y*.23)));
-     vec3 c=mix(vec3(.51,.83,.72),deep,smoothstep(8.,17.,d+r*.4));
+     vec3 c=mix(vec3(.39,.79,.67),deep,smoothstep(9.,17.,d+r*.48));
+     float inlet=smoothstep(7.6,11.9,d+r*.18);
+     c*=mix(vec3(.42,.66,.74),vec3(1.),inlet);
      c=mix(c,vec3(.96,.97,.85),smoothstep(.83,1.,foam)*.55*(1.-smoothstep(9.,14.,d)));
      c=mix(c,vec3(1.,.96,.84),smoothstep(2.24,2.65,s+r)*.64);
      c+=r*.012;
+     vec2 local=q-mooring;
+     local.y-=.26*local.x;
+     float radius=length(local*vec2(.51,1.25));
+     float shade=exp(-.54*radius*radius);
+     float foamline=(1.-smoothstep(.035,.11,abs(radius-1.38-.1*r)))*smoothstep(-.5,1.4,s+r);
+     c=mix(c,vec3(.045,.29,.35),shade*.61);
+     c=mix(c,vec3(.95,.98,.88),foamline*.72);
      c=mix(c,vec3(.96,.91,.81),(1.-smoothstep(-48.,-6.,q.y))*.74);
      gl_FragColor=vec4(c,1.);
      #include <colorspace_fragment>
@@ -262,17 +335,30 @@ export function inlet() {
   return plane
 }
 
-function sailboat() {
-  const boat = new T.Group()
-  const kit = facadeKit('atlantic')
-  kit.part('crown', 0xb5654f, 0, 0.18, 0, 1.78, 0.45, 0.68)
-  kit.part('crown', 0xfff1cb, 0, 0.37, 0, 1.72, 0.28, 0.63)
-  kit.box(0x8e5235, 0.13, 2.07, 0, 0.065, 3.5, 0.065)
-  kit.part('gable', 0xfff5e4, -0.52, 2.02, 0, 1.55, 2.97, 0.13, 0, 0, -0.31)
-  kit.part('gable', 0xf2ae7d, 0.79, 1.63, 0, 1.08, 2.22, 0.14, 0, 0, 0.32)
-  kit.box(0xde6645, 0.44, 3.68, 0, 0.62, 0.29, 0.1)
-  kit.finish(boat)
-  return boat
+// Look for open water with room for the boat to swing on its mooring.
+// Work in the same world coordinates as the house footprints and piers.
+export function anchorage(sites, width, depth) {
+  const zmin = Math.min(...sites.map((s) => s.z))
+  const zmax = Math.max(...sites.map((s) => s.z))
+  const mid = (zmin + zmax) / 2
+  const port = Math.min(Math.max(0, width / 2 - 6), Math.max(...sites.map((s) => Math.abs(s.x))) + 18)
+  const roomBelow = (zmax - mid + 19) * 0.6 + 17 < depth / 2
+  const candidates = [
+    ...(roomBelow ? [[-width * 0.223, zmax + 19]] : []),
+    [-port, mid + 1],
+    [port, mid + 4],
+    [-port, zmax + 4],
+    [port, zmin - 3],
+    [width * 0.23, zmin - 19],
+  ]
+  return candidates.find(
+    ([x, z]) =>
+      Math.abs(z - mid) * 0.6 + 6 < depth / 2 &&
+      sites.every((site) => Math.hypot((site.x - x) / 15, (site.z - z) / 17) > 1) &&
+      (Math.abs(x) > Math.max(...sites.map((site) => Math.abs(site.x))) + 4 ||
+        z > zmax + 12 ||
+        z < zmin - 12),
+  )
 }
 
 export function createCampus(renderer, resize, offices) {
@@ -306,9 +392,9 @@ export function createCampus(renderer, resize, offices) {
     scene.add(group)
     return group
   })
-  const boat = sailboat()
+  const boat = campusSloop()
   scene.add(boat)
-  let bridges, size, plan, scale, w, h, aim
+  let bridges, berth, w, h
   const positions = []
   function clear(group) {
     if (!group) return
@@ -323,12 +409,11 @@ export function createCampus(renderer, resize, offices) {
     w = width
     h = height
     const n = offices.length
-    plan = campusPlan(n, w / h, offices.at(-1).headquarters)
+    const plan = campusPlan(n, w / h, offices.at(-1).headquarters)
     const { sites, links, cols } = plan
     // The dome rises above a project roof. Let it clear the label on the
     // preceding island even when two columns share a phone's width.
-    if (offices.at(-1).headquarters && plan.rows > 1)
-      sites.at(-1).z += Math.max(0, 4 - w / (cols * 100))
+    if (offices.at(-1).headquarters && plan.rows > 1) sites.at(-1).z += Math.max(0, 4 - w / (cols * 100))
     clear(bridges)
     const kit = facadeKit('cascadia')
     for (const [a, b] of links) pier(kit, sites[a], sites[b])
@@ -342,12 +427,13 @@ export function createCampus(renderer, resize, offices) {
     // the readout. Keep the last island's label clear of that dock.
     const stacked = h > 502 && w <= 650
     const reserve = h <= 502 ? 108 : stacked ? 246 : 175
-    scale = Math.min((w - 18) / horizontal, Math.max(120, h - reserve) / heightSpan)
+    const scale = Math.min((w - 18) / horizontal, Math.max(120, h - reserve) / heightSpan)
     const ww = w / scale,
       hh = h / scale
-    size = ww
+    berth = anchorage(sites, ww, hh)
+    boat.visible = !!berth
     Object.assign(camera, { left: -ww / 2, right: ww / 2, top: hh / 2, bottom: -hh / 2 })
-    aim = v(0, 2.55 - (stacked ? 32 / scale : 0), (zmin + zmax) / 2)
+    const aim = v(0, 2.55 - (stacked ? 32 / scale : 0), (zmin + zmax) / 2)
     camera.position.copy(aim).add(v(0, 90, 120))
     camera.lookAt(aim)
     camera.updateProjectionMatrix()
@@ -373,13 +459,20 @@ export function createCampus(renderer, resize, offices) {
     if (!rect) return []
     if (w !== rect.w || h !== rect.h) layout(rect.w, rect.h)
     water.material.uniforms.clock.value = time
-    boat.position.set(
-      -size * 0.39 + Math.sin(time * 0.072) * 2,
-      -1.69 + 0.05 * Math.cos(time * 1.3),
-      Math.max(...plan.sites.map((s) => s.z)) + 6.7,
-    )
-    boat.rotation.set(0.06 * Math.sin(time * 1.5), -0.26, 0.03 * Math.cos(time))
-    boat.visible = w > 620 && plan.rows === 1 && islands.length === 3
+    const mooring = water.material.uniforms.mooring.value
+    if (berth) {
+      boat.position.set(
+        berth[0] + 1.04 * Math.sin(time * 0.14),
+        -1.74 + 0.046 * Math.cos(time * 1.3),
+        berth[1] + 0.22 * Math.sin(time * 0.34),
+      )
+      boat.rotation.set(
+        0.06 * Math.sin(time * 1.5),
+        -0.26 + 0.046 * Math.sin(time * 0.29),
+        0.03 * Math.cos(time),
+      )
+      mooring.set(boat.position.x, boat.position.z)
+    } else mooring.set(-400, -400)
     renderer.clear()
     renderer.render(scene, camera)
     return positions

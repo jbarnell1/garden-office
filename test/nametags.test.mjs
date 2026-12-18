@@ -60,6 +60,23 @@ test('do not leave interactive captions at the controls or after a person fades 
   assert.deepEqual([...placeTags(rows, bounds)], [[4, { x: 242, y: 164, w: 72, h: 26 }]])
 })
 
+test('a label moves clear of the face behind it when two people line up', () => {
+  const rows = [tag(0, 160, 140), tag(1, 160, 176)]
+  const { x, w } = placeTags(rows, bounds).get(1)
+  assert.ok(x + w <= 142 || x >= 178)
+})
+
+test('a front worker keeps a short leader when the back row lines up on a phone', () => {
+  const rows = [[107, 217], [151, 226], [192, 196], [156, 192], [289, 202]].map(([x, y], i) =>
+    tag(i, x, y, { w: 38, h: 21 }),
+  )
+  const layout = placeTags(rows, { ...bounds, width: 390 })
+  assert.equal(layout.size, rows.length)
+  const front = layout.get(1)
+  assert.ok(front.x >= 169 && front.y >= 232 && front.y < 242)
+  assert.ok(layout.get(3).y + 21 <= 192)
+})
+
 test('fit six mixed names and handoffs as people approach one another', () => {
   for (const width of [320, 390, 940]) {
     for (let step = 0; step <= 12; step++) {

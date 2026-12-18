@@ -335,6 +335,8 @@ Allow a brief, occasional activity caption for meaningful observable work. Use k
 
 **Evidence.** The offline walkthroughs in [check-reception](scripts/check-reception.mjs), [check-terrace](scripts/check-terrace.mjs) and [check-zoom](scripts/check-zoom.mjs) cover the local introduction, all three coasts and a trip across campus into a second building. These use fictional data and test both desktop and phone layouts. Native Mac signing and permission testing remain downstream.
 
+**Garden walk implemented.** The hillside path follows the terrain through regional flowers and winter grasses. Window furnishings reflect the work area, and a shared sailboat appears off the coast and on campus. [Garden tests](test/garden-walk.test.mjs) cover the landing, seasonal planting, mooring and wake. [Label tests](test/nametags.test.mjs) cover workers who line up on narrow screens. The zoom and terrace walkthroughs above exercise the route.
+
 ### 13.2. Voice beta and private Mac delivery
 
 **Next, after the artwork.** Hold to dictate an editable message. Release to review, cancel to discard and explicitly send from the original chat. Require microphone consent and an approved transcription path. Keep the public demo silent by default and free of recording. Follow the [Electron build brief](docs/ELECTRON-BUILD.md) for the private signing, distribution, permission tests and downstream receipt.

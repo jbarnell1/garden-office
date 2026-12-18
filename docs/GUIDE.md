@@ -88,6 +88,8 @@ In a connected office she wanders on her own every few minutes. Tapping a bowl i
 
 Pull back with the wheel or pinch inward over a room. Pause at **All floors** and keep pulling back to reach campus in the demo or a connected desktop project. Zoom in over a building, then over the window of the floor you want. The camera aims toward your pointer or the midpoint of a pinch. Scrolling over open water stays on campus. For a direct visit, click the island or use the view picker. HQ has its own wide view and lift.
 
+At **All floors**, look for the planning boards, books and framed prints behind the desks. The rug colours follow the work areas inside. Try switching regions in spring to see purple flower spikes in Cascadia, golden poppies in SoCal and blue blooms in New England. In winter the garden goes quiet and snow settles on the rails. The letterbox and sailboat are scenery. Turn off ambient motion to still the grasses and the boat.
+
 [![The SoCal building with a rounded terrace and occupied windows](screenshots/socal-windows.webp)](https://jbarnell1.github.io/garden-office/#campus)
 
 Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or choose **Explore campus** from the project menu. Select a building or use the arrow keys between its name tags and press Enter. **Esc** returns to the room. The public map contains three fictional offices and Headquarters.

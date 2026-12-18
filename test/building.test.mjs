@@ -105,5 +105,10 @@ test('projected labels pick their own 3D windows after orbit, seasonal changes a
   params.season = 'Dormant'
   check()
   params.season = 'Winter'
-  check()
+  const winter = check()
+  const previous = retired.length
+  const { zones } = params.office.floors[0].plan
+  zones[0] = zones[0] === 'studio' ? 'review' : 'studio'
+  assert.deepEqual(check(), winter)
+  assert.equal(retired.length, previous + 1, 'a new role updates its window without moving the desk')
 })

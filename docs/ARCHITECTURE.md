@@ -131,6 +131,12 @@ The [Recent store](../lib/conversation-history.mjs) binds a draft copy to a veri
 
 The [inbox](../lib/project-inbox.mjs) separates the private server’s consent and review operations from an [operator process](../scripts/office-connector.mjs) with provider access. A physical folder stamp, source pairing and versioned local record govern changes. The connector consumes an approval before sending the minimal receipt and records acceptance if confirmed. Check [setup and limitations](PROJECT-MAIL.md).
 
+## From hillside to campus
+
+The garden walk and terrain share a curve and landing height. Seasonal foliage joins the hillside mesh with a per-vertex sway weight. A single clock drives the breeze, and reduced motion holds it still. The building derives window dressing from the same work areas and rug palette as the room. The cache key includes the work areas so a role change can refresh the windows while the picking coordinates remain stable.
+
+The coast and campus share a hull and sail model. Campus batches the boat separately so it can rock at anchor. The water shader reads that position for the wake. Resize chooses open water outside the islands and bridges, hiding the boat when space runs out. Only the existing island targets participate in navigation.
+
 ## Visiting Headquarters
 
 HQ borrows the studio renderer, camera and character rigs for a four-floor visit. A room snapshot restores the project camera, actor selection, cast and choreography on departure. A layout change during polling briefly returns the renderer to the project before reattaching the same visit. The briefing form stays mounted so an unsent message survives the update. Each lift transition uses a temporary capture of the outgoing WebGL frame, then releases it after the incoming room paints. Reduced motion skips the capture.
