@@ -432,7 +432,7 @@ export function sleepingCat(id) {
 
   // Use the scene clock for reversible poses when scrubbing. A nearby reader
   // draws a sleepy turn of the head, with the chin settling back onto the paws.
-  function update(time, reader = 0, quiet = false, glance = 0, tailCurl = 0, now = time) {
+  function update(time, reader = 0, quiet = false, glance = 0, tailCurl = 0, now = time, reply) {
     const t = quiet ? 0 : time
     const notice = quiet ? 0 : glance
     const lift = quiet ? 0 : Math.max(reader, notice)
@@ -459,6 +459,14 @@ export function sleepingCat(id) {
     const curl = tail.morphTargetInfluences
     curl[0] = 0.28 * lift + 0.55 * farewell + 0.18 * awake
     curl[1] = 0.07 * (1 - cos(0.85 * t)) + 0.67 * farewell + 0.31 * awake + 0.53 * watching
+    if (reply && (reply.ear || reply.peek || reply.lean) && !quiet && tapped === undefined) {
+      right.rotation.z -= 0.28 * reply.ear
+      muzzle.rotation.x -= 0.24 * reply.lean
+      muzzle.rotation.y -= 0.21 * reply.lean
+      muzzle.position.y += 0.032 * reply.lean
+      eyes.morphTargetInfluences[0] = 0.85 * reply.peek
+      curl[0] += 0.34 * reply.lean
+    }
     if (tapped === undefined) return false
     // One ear turns first. Lean a cheek into the stroke with eyes shut,
     // then lower the chin and let the tail unfurl a beat later. Defer

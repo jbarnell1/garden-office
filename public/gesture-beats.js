@@ -72,6 +72,16 @@ export function readingBreak(actor, t, untilLeave) {
   const finish = pulse(-untilLeave, -1.06, -0.56, -0.14, 0.18)
   actor.reading = smooth(t, -0.22, 0.72) * smooth(untilLeave, 0.24, 1.24)
   actor.coffee = 0
+  // A pause midway down the page. The reader tips the book down and
+  // blinks first. The cat turns an ear and returns the blink a beat later.
+  const pause = pulse(t, 0.71, 1.27, 2.16, 2.81)
+  actor.pagePause = pause
+  actor.softBlink = pulse(t, 1.31, 1.53, 1.66, 1.94)
+  actor.catReply = {
+    ear: pulse(t, 1.08, 1.32, 1.49, 1.91),
+    peek: pulse(t, 1.12, 1.57, 2.46, 2.87) * (1 - pulse(t, 1.76, 2.1, 2.25, 2.66)),
+    lean: pulse(t, 1.32, 1.94, 2.34, 2.92),
+  }
   actor.glance = finish
   actor.look = -0.36 * finish
   actor.tail = pulse(-untilLeave, -0.72, -0.22, 0.36, 0.91)

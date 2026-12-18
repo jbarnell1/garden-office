@@ -131,9 +131,15 @@ The [Recent store](../lib/conversation-history.mjs) binds a draft copy to a veri
 
 The [inbox](../lib/project-inbox.mjs) separates the private server’s consent and review operations from an [operator process](../scripts/office-connector.mjs) with provider access. A physical folder stamp, source pairing and versioned local record govern changes. The connector consumes an approval before sending the minimal receipt and records acceptance if confirmed. Check [setup and limitations](PROJECT-MAIL.md).
 
+## Character motion
+
+The choreography samples both participants on one timeline. `shared-glance.js` uses their stage positions, body turns and seated heights to aim the eyes and head. A live receipt can borrow the same calculation for an identified partner on the same floor. A pose never creates a session event. The reader and cat share a timed cue, and the cat’s own outing or a direct pet takes priority. Reduced motion suppresses the new facial and posture beats.
+
 ## From hillside to campus
 
 The garden walk and terrain share a curve and landing height. Seasonal foliage joins the hillside mesh with a per-vertex sway weight. A single clock drives the breeze, and reduced motion holds it still. The building derives window dressing from the same work areas and rug palette as the room. The cache key includes the work areas so a role change can refresh the windows while the picking coordinates remain stable.
+
+The flock belongs to the exterior pass. One mesh follows the same terrain offset as the shore during a lift ride. Studio mode clips it to the panorama. Hillside and building views use exterior depth and the subsequent interior render to occlude it. Keeping it outside the room also avoids duplicate birds when both floors are captured.
 
 The coast and campus share a hull and sail model. Campus batches the boat separately so it can rock at anchor. The water shader reads that position for the wake. Resize chooses open water outside the islands and bridges, hiding the boat when space runs out. Only the existing island targets participate in navigation.
 

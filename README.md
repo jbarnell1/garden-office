@@ -13,7 +13,7 @@
 
 **[Explore the office](https://jbarnell1.github.io/garden-office/)** &nbsp; · &nbsp; **[Visit the campus](https://jbarnell1.github.io/garden-office/#campus)** &nbsp; · &nbsp; [Try a conversation](https://jbarnell1.github.io/garden-office/#conversation) &nbsp; · &nbsp; [Run it locally](#quick-start)
 
-<a href="https://jbarnell1.github.io/garden-office/"><img src="docs/screenshots/hero.webp" alt="Four workers in the 3D garden studio overlooking Cascadia, with a desk visit in progress" width="960"></a>
+<a href="https://jbarnell1.github.io/garden-office/"><img src="docs/screenshots/hero.webp" alt="Three martins above the Cascadia studio as Ada visits Theo’s desk" width="960"></a>
 
 <sub>The 3D office runs in your browser. All screenshots and the live demo use the fictional Canopy team.</sub>
 

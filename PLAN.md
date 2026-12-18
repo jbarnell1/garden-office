@@ -337,6 +337,8 @@ Allow a brief, occasional activity caption for meaningful observable work. Use k
 
 **Garden walk implemented.** The hillside path follows the terrain through regional flowers and winter grasses. Window furnishings reflect the work area, and a shared sailboat appears off the coast and on campus. [Garden tests](test/garden-walk.test.mjs) cover the landing, seasonal planting, mooring and wake. [Label tests](test/nametags.test.mjs) cover workers who line up on narrow screens. The zoom and terrace walkthroughs above exercise the route.
 
+**Character and wildlife pass implemented.** Coworkers meet each other’s gaze, pause at the keyboard and share a glance at their notes. The reader and cat exchange a slow blink. The flock crosses the open hillside and whole building view, staying inside the window openings in Studio. [Motion tests](test/shared-glance.test.mjs) check the actual head rigs, quiet mode, scrubbing, the keyboard pause and the flock’s elevation during a lift ride.
+
 ### 13.2. Voice beta and private Mac delivery
 
 **Next, after the artwork.** Hold to dictate an editable message. Release to review, cancel to discard and explicitly send from the original chat. Require microphone consent and an approved transcription path. Keep the public demo silent by default and free of recording. Follow the [Electron build brief](docs/ELECTRON-BUILD.md) for the private signing, distribution, permission tests and downstream receipt.

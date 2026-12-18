@@ -2,7 +2,8 @@ import { winterGarden } from './climate.js'
 import { cornerPots } from './architecture.js'
 import { rainfall, snowfall } from './snow.js'
 import { world } from './world.js'
-import { headland } from './hillside.js'
+import { martins } from './martins.js'
+import { floorRise, headland } from './hillside.js'
 import { panorama } from './vista.js'
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
@@ -358,6 +359,7 @@ export function outdoors(plan, season, region) {
   const cold = snow || season === 'Dormant'
   const { geo, bough, stick, blade, finish } = batch(root, true)
   const landscape = panorama(scene, plan, season)
+  const fly = martins(scene, plan)
   let hillside, coast
   const leaves = {
     Spring: [0xe6a8c3, 0xffdfdb, 0xfff4e6, 0xbbcd76],
@@ -512,6 +514,7 @@ export function outdoors(plan, season, region) {
       }
       scene.fog = studioFog
       coast?.(clock, dusk, minutes, view, climate)
+      fly(clock, !!view, moving && !climate?.rain && !climate?.snow && dusk < 0.8, floorRise(view?.level ?? 0))
       hillside?.(!!view, dusk, minutes, view?.level, climate, clock, view?.motion)
       for (const child of nearbyTrees) child.visible = !view
       if (last !== dusk) {

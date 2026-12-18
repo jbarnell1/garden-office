@@ -767,8 +767,9 @@ export function createStudio(canvas) {
     // A still view can then stop scheduling frames, even on slow displays.
     const approach = (from, to) => (Math.abs(from - to) < 0.0001 || f === 1 ? to : mix(from, to, f))
     const locked = framing?.locked
-    const goalAz = locked ? framing.detail.az : mix(desiredAz, 0.88, reading)
-    const goalEl = locked ? framing.detail.el : mix(desiredEl, 0.76, reading)
+    const exchange = framing?.exchange ?? 0
+    const goalAz = locked ? framing.detail.az : mix(mix(desiredAz, 0.16, exchange), 1.235, reading)
+    const goalEl = locked ? framing.detail.el : mix(mix(desiredEl, 0.32, exchange), 0.49, reading)
     az = approach(az, goalAz)
     el = approach(el, goalEl)
     const v = Math.sin(az),
@@ -797,7 +798,9 @@ export function createStudio(canvas) {
       ? (span * (locked ? 1 : decorScale)) / Math.max(detail.halfHeight, detail.halfWidth / lens.aspect)
       : reading
         ? close ** reading
-        : (framing?.zoom ?? desiredZoom)
+        : exchange
+          ? (span / Math.max(1.59, 2.04 / lens.aspect)) ** exchange
+          : (framing?.zoom ?? desiredZoom)
     // For a tabletop detail ease the width of the view along with its
     // centre. Linear zoom would magnify a desk before the pan reached it.
     zoom = crossing || locked || zoom > 4.25 ? 1 / approach(1 / zoom, 1 / goalZoom) : approach(zoom, goalZoom)
@@ -980,6 +983,7 @@ export function createStudio(canvas) {
       framing = {
         at,
         reading: reading ? factor : 0,
+        exchange: !trip && ['visit', 'review', 'brief', 'deliver'].includes(sequenceData.kind) ? factor : 0,
         zoom: mix(1, Math.min(2.54, canvas.clientWidth / 325 + 1), factor),
       }
     }
@@ -1046,6 +1050,7 @@ export function createStudio(canvas) {
         clip: outing ? t : undefined,
         free: !reader && !trip && !decorFocus && !player?.focused,
         snack: sequenceData.snack,
+        reply: reader?.catReply,
       },
     )
     ambience.shafts(sun, air, dusk)
@@ -1272,7 +1277,13 @@ export function createStudio(canvas) {
       if (decorFocus) decorScale = T.MathUtils.clamp(decorScale * s, 0.55, 1.7)
       else {
         const next = T.MathUtils.clamp(desiredZoom * s, plan.headquarters ? 0.55 : 0.75, 4.25)
-        aim = zoomAim(aim, next / desiredZoom, point, camera.view?.enabled ? camera.view.fullWidth : width, height)
+        aim = zoomAim(
+          aim,
+          next / desiredZoom,
+          point,
+          camera.view?.enabled ? camera.view.fullWidth : width,
+          height,
+        )
         desiredZoom = next
       }
     },

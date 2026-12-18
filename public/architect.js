@@ -1,3 +1,4 @@
+import { conversation } from './shared-glance.js'
 import { roomName } from './floor-names.js'
 import { coffeeBreak, handoffBeat, readingBreak } from './gesture-beats.js'
 import { preferredDesk, preferredDesks } from './preferred-desks.js'
@@ -271,6 +272,8 @@ export function choreography(plan, kind, first = 0, second = 1) {
         kind === 'deliver' || kind === 'brief'
           ? handoffBeat(kind, actors[first], actors[second], since)
           : undefined
+      if (participants.length === 2)
+        conversation(kind, actors[first], actors[second], since)
       return { actors, stage: frame.stage, participants, ride, card }
     },
   }

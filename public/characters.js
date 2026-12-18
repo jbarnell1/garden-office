@@ -1350,6 +1350,10 @@ export function createPerson(look = 0, { miniature = false } = {}) {
     time = 0,
     still = false,
     visitor,
+    contact: targetGaze,
+    settle = 0,
+    pagePause = 0,
+    softBlink = 0,
     opacity = 1,
     attention = 0,
     nod = 0,
@@ -1397,14 +1401,19 @@ export function createPerson(look = 0, { miniature = false } = {}) {
     const keys = clamp(type + thinking)
     const pointing = mouse * type * sit * (1 - (visitor?.eyes ?? 0))
     const read = clamp(reading) * (1 - coffee)
+    const contact = still || visitor || attention || wave ? undefined : targetGaze
+    const pause = still ? 0 : pagePause * read
+    const shift = still || visitor || contact ? 0 : settle * type * sit
+    const releaseBack = abs(shift)
+    const engaged = contact?.listen ?? 0
     const sip = brew?.sip ?? coffee * ease((sin(t * 1.69 - 0.65) + 0.45) * 0.85)
     pelvis.position.set(
-      0.038 * across + 0.016 * drive,
+      0.038 * across + 0.016 * drive + 0.023 * shift,
       blend(0.912 - walk * (0.012 + 0.012 * load) - 0.009 * drive, 0.565, sit),
       0.053 * fold - 0.02 * sit + 0.017 * walk + 0.021 * drive,
     )
     pelvis.rotation.set(0.083 * fold, -0.119 * swing, 0.044 * across)
-    chest.position.y = 0.0025 * breath
+    chest.position.y = 0.0025 * breath + 0.011 * releaseBack
     chest.rotation.set(
       0.02 +
         lean +
@@ -1412,19 +1421,30 @@ export function createPerson(look = 0, { miniature = false } = {}) {
         0.064 * keys +
         0.071 * thinking +
         0.37 * fold +
-        0.031 * listen -
+        0.031 * listen +
+        0.062 * engaged +
+        0.107 * pause -
+        0.125 * releaseBack -
         0.14 * rest,
       0.119 * swing +
         0.122 * walk * cos(phase - 0.12) +
         0.19 * look +
+        0.052 * shift -
+        0.059 * pause +
         0.046 * sin(3 * t) * talk +
         0.51 * (brew?.lift ?? 0) -
         0.106 * pointing,
-      -0.079 * across - 0.046 * thinking + 0.014 * sin(1.7 * t) + 0.063 * rest * sin(t * 1.53),
+      -0.066 * shift -
+        0.079 * across -
+        0.046 * thinking +
+        0.014 * sin(1.7 * t) +
+        0.063 * rest * sin(t * 1.53),
     )
     drape(sit, crouch, walk)
     head.rotation.set(
-      (visitor?.pitch ?? 0) -
+      (visitor?.pitch ?? 0) +
+        (contact?.pitch ?? 0) +
+        0.051 * releaseBack -
         0.075 -
         0.21 * attention +
         0.22 * nod -
@@ -1435,7 +1455,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
         0.032 * thinking -
         0.29 * fold -
         0.025 * sit +
-        0.116 * listen * sin(5 * t) +
+        (contact ? 0 : 0.046 * listen * sin(3 * t)) +
         0.044 * talk * sin(4 * t) -
         0.087 * sip -
         0.095 * rest +
@@ -1443,6 +1463,9 @@ export function createPerson(look = 0, { miniature = false } = {}) {
         0.31 * collect +
         max(0.65 * glance, read * (0.72 + 0.027 * sin(t * 1.84))),
       (visitor?.yaw ?? 0) +
+        (contact?.yaw ?? 0) -
+        0.238 * pause -
+        0.071 * shift +
         look * 0.81 -
         0.106 * walk * cos(phase - 0.22) +
         0.044 * sin(1.23 * t) +
@@ -1450,12 +1473,31 @@ export function createPerson(look = 0, { miniature = false } = {}) {
         0.15 * (brew?.lift ?? 0) +
         0.073 * pointing -
         0.48 * glance * type,
-      0.028 * sin(1.8 * t) - 0.103 * thinking + 0.073 * listen + 0.071 * wave,
+      0.028 * sin(1.8 * t) -
+        0.103 * thinking +
+        (contact?.tilt ?? 0.073 * listen) +
+        0.071 * wave +
+        0.092 * pause +
+        0.142 * shift,
       'YXZ',
     )
-    const keysActive = type * (1 - (visitor?.eyes ?? 0))
-    gaze(t, { look, attention, listen, talk, thinking, rest, read, typing: keysActive, still, visitor })
-    speak(t, talk)
+    const keysActive = type * (1 - (visitor?.eyes ?? 0)) * (1 - releaseBack)
+    gaze(t, {
+      look,
+      attention,
+      listen,
+      talk,
+      thinking,
+      rest,
+      read,
+      typing: keysActive,
+      still,
+      visitor,
+      contact,
+      pause,
+      softBlink,
+    })
+    speak(t, talk, max(pause, contact?.smile ?? 0))
     cup.visible = !!brew || coffee > 0.025
     if (!cup.visible) cup.position.copy(pelvis.position)
     book.visible = read > 0.27
@@ -1464,10 +1506,14 @@ export function createPerson(look = 0, { miniature = false } = {}) {
       book.scale.setScalar(ease((read - 0.27) / 0.36))
       book.position.set(
         0.008 * sin(t),
-        pelvis.position.y + 0.071 + 0.3 * lift + 0.007 * breath,
+        pelvis.position.y + 0.071 + 0.3 * lift + 0.007 * breath - 0.097 * pause,
         0.312 + 0.072 * lift,
       )
-      book.rotation.set(0.28 + 0.26 * lift + 0.02 * breath, 0.04 * sin(t * 0.78), 0.03 * sin(t * 1.1))
+      book.rotation.set(
+        0.28 + 0.26 * lift + 0.02 * breath + 0.19 * pause,
+        0.04 * sin(t * 0.78),
+        0.03 * sin(t * 1.1),
+      )
     } else book.position.copy(pelvis.position)
     for (const { side: s, leg, arm, hand, shoe, hold } of sides) {
       const step = feet ? feet[s > 0 ? 1 : 0] : footfall(phase, s)

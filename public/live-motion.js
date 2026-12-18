@@ -1,3 +1,4 @@
+import { sightline } from './shared-glance.js'
 import { faceOf } from './wardrobe.js'
 import { boardVisit, dist, mix, passage, smooth } from './blocking.js'
 import { mouseBeat, pulse } from './gesture-beats.js'
@@ -50,6 +51,9 @@ export function seated(position, state, now, i, speaking, quiet) {
     stretch: !quiet && resting ? pulse(beat, 5, 6.2, 7.4, 8.65) : 0,
     look: waiting ? 0.31 : reading && !quiet ? Math.sin(1.8 * now + i) * 0.12 : turn - check * 0.09,
     type: focus && !speaking ? 1 - check - ponder : 0,
+    // Fingers pause on the keys as the shoulders ease back. Offset the
+    // weight transfer across seats, including the little window figures.
+    settle: breakTime ? pulse(phase, 16.91, 17.95, 18.76, 20.15) * (i % 2 ? -1 : 1) : 0,
     mouse: reach?.mouse ?? 0,
     glance: (reach?.glance ?? 0) * 0.38,
     ponder,
@@ -108,6 +112,11 @@ function acknowledge(pose, id, event, people, seats, i, wall) {
   const turn = gesture * side * (peer < 0 ? 0.23 : 0.52)
   pose.yaw = pose.swivel = turn * 0.63
   pose.look = turn
+  if (peer >= 0 && seats[peer]) {
+    const target = { position: seats[peer], sit: 1 }
+    pose.contact = sightline(pose, target, gesture, pulse(time, 0, 0.24, 1.44, gestureEnd))
+    pose.contact.smile = 0.6 * gesture
+  }
   pose.type *= 1 - gesture
   pose.stretch *= 1 - gesture
   if (pose.ponder) pose.ponder *= 1 - gesture
@@ -120,7 +129,19 @@ function acknowledge(pose, id, event, people, seats, i, wall) {
 
 // Ease the wrist and gaze targets before the rig solves the elbows. Keep
 // attention, route and chair timing independent of the gesture blend.
-const gestures = ['type', 'look', 'listen', 'wave', 'stretch', 'ponder', 'offer', 'nod', 'mouse', 'glance']
+const gestures = [
+  'type',
+  'look',
+  'listen',
+  'wave',
+  'stretch',
+  'ponder',
+  'offer',
+  'nod',
+  'mouse',
+  'glance',
+  'settle',
+]
 export function deskActivity(person) {
   return person?.type === 'idle' && person.dependency ? 'dependency' : person?.type
 }

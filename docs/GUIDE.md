@@ -48,7 +48,7 @@ For a guided workflow across both hosts, run `npm run demo` and open the separat
 2. Drag to orbit, Shift-drag to pan, scroll or pinch to zoom, and press Escape to reset. With the canvas focused, use the arrow keys and + or −.
 3. Play **Desk visit**, **Coffee break** or **Reading break**. Pause, scrub the timeline, skip to the next part or compare motions at half speed.
 4. In **Layout**, choose a team size or use **Suggest team**. Assign each desk to reception, review, the studio, planning, GitHub or Teams. Resize the building, shift the front bay or change the planter and glass study. Applying a layout recalculates routes across the building. Open **Room templates** to preview Cove (2 desks per floor), Loft (4) or Atrium (6). **Copy code** shares just the floor shape and furnishings, including custom drafts. Use **Paste code** and **Preview** to try another room. Undo the preview or choose **Apply layout**. Your people, names, projects and scenery stay local.
-5. Open the clock for **Light & landscape**. Choose **Cascadia**, **SoCal** or **New England**. Try **Partly cloudy** around noon and watch the light cross the desks. Tilt down by dragging downward to explore the shoreline, or up to look across the bay. Switch **Hillside** to **Studio** for a cutaway with the view confined to the windows.
+5. Open the clock for **Light & landscape**. Choose **Cascadia**, **SoCal** or **New England**. Try **Partly cloudy** around noon and watch the light cross the desks. Tilt down by dragging downward to explore the shoreline, or up to look across the bay. On clear days in **Hillside**, look for three martins banking above the roof and returning lower over the water. They also fly past **All floors**. Switch **Hillside** to **Studio** for a cutaway with the view confined to the windows. To hide the flock, turn off **Seasonal particles and birds** in **Motion and display**.
 6. Try **Take the lift**. Ada visits Aya upstairs and rides back to her own desk. While she walks to the glass lift, the viewer prepares the next floor. Both rooms slide past the same cab as the camera follows it. Use the floor directory to explore the planning loft or start **Standup** to visit each occupied desk.
 
 7. Select **All floors** or zoom out again at 75%. The arrow beside **All floors** lists floors, headquarters and the project campus where available. Each window represents one desk. Select a window or use the floor directory to glide inside. Try Ivy upstairs, then follow the example handoff to Iris. With ambient motion disabled the jump is immediate.
@@ -65,7 +65,11 @@ Pause the pointer on a piece to discover what it does, or tap it directly. Dragg
 - Select the round table to start a standup. In [Morning return](https://jbarnell1.github.io/garden-office/#morning), a blue envelope on the table invites you to catch up. It clears when the standup ends. Hover over the table to see how many updates are waiting.
 - In the animated example, the coffee counter plays a coffee break.
 
-For a quieter moment, choose **Reading break** with **Follow the scene** on. The camera settles beside Ada as she opens her book. Look for Marmalade’s ears to twitch as the tabby stirs on the window seat. The camera returns to your original angle as Ada leaves. Once the cat settles, tap her and watch her lean into your hand. Turn off ambient motion to let Marmalade sleep through the visit.
+Choose **Follow the scene** and play **Desk visit** or **Peer review**. The camera moves in as the two workers meet. Watch the listener lean forward or both workers glance at their notes. These gestures illustrate the scene and carry no approval or completion status.
+
+For a quieter moment, try **Reading break**. Ada lowers her book and gives Marmalade a slow blink. Watch the tabby turn an ear, lift her chin and blink back. The camera returns to your original angle as Ada leaves. Once the cat settles, tap her and watch her lean into your hand. Turn off ambient motion to let Marmalade sleep through the visit.
+
+![Ada and Marmalade by the library window](screenshots/reading-break.webp)
 
 Choose **Motion and display → Office cat** for Marmalade, Juniper, Poppy or Harbor. Their coats follow them to the portrait studio. Your companion stays the same when you switch regions.
 

@@ -105,7 +105,7 @@ export function catHome(root, id) {
     glance = 0,
     tail = 0,
     now = time,
-    { clip, free = false, snack = false } = {},
+    { clip, free = false, snack = false, reply } = {},
   ) {
     if (quiet || clip !== undefined || time < depart) {
       ready = time + 75
@@ -147,7 +147,15 @@ export function catHome(root, id) {
     if (walker) walker.root.visible = false
     const site = napping ? perch : sofa
     sleeper.root.position.copy(site)
-    const tapped = sleeper.update(clip ?? time, napping ? 0 : reader, quiet, glance, tail, now)
+    const tapped = sleeper.update(
+      clip ?? time,
+      napping ? 0 : reader,
+      quiet,
+      napping ? 0 : glance,
+      napping ? 0 : tail,
+      now,
+      napping ? undefined : reply,
+    )
     placeShadow(site)
     bowls.update(0)
     return tapped

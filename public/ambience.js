@@ -27,7 +27,6 @@ export function createAmbience(room, plan, inside) {
   const vapour = steam(group, cups, clock)
   const glow = deskGlow(group, desks)
   const sway = breeze(inside)
-  const fly = flock(group, plan)
   const blooms = inside?.getObjectByName('Planter blooms')
   const seasons = ['Spring', 'Summer', 'Autumn', 'Winter'].map((name) => seasonal(group, plan, name))
   if (desks.length) keepsakes(group, desks)
@@ -60,7 +59,6 @@ export function createAmbience(room, plan, inside) {
     if (blooms) blooms.visible = seasonalPlanter && (season === 'Spring' || season === 'Summer')
     for (const mesh of seasons) mesh.visible = seasonalPlanter && mesh.name === keepsake
     sway(time, quiet)
-    fly(time, weather && !rain && !quiet && dusk < 0.8)
   }
   update()
   return { update, shafts }
@@ -438,62 +436,5 @@ function breeze(inside) {
       mesh.morphTargetInfluences[0] = scale * sin(1.38 * t)
       mesh.morphTargetInfluences[1] = scale * cos(1.38 * t)
     }
-  }
-}
-
-// Three house martins alternate brief wingbeats with longer glides. Use the
-// landscape stencil so no bird can cross the cutaway edge of the room.
-function flock(group, plan) {
-  const g = new T.BufferGeometry()
-  const triangles = []
-  for (let j = 0; j < 3; j++) {
-    const i = j * 12
-    for (const n of [0, 1, 2, 0, 2, 3, 2, 1, 4, 2, 3, 5, 1, 6, 7, 1, 7, 8, 3, 9, 10, 3, 10, 11])
-      triangles.push(i + n)
-  }
-  const positions = new T.BufferAttribute(new Float32Array(36 * 3), 3)
-  positions.setUsage(T.DynamicDrawUsage)
-  g.setIndex(triangles)
-  g.setAttribute('position', positions)
-  const birds = place(
-    group,
-    'Martins over the lake',
-    g,
-    new T.MeshBasicMaterial({
-      color: 0x475965,
-      side: T.DoubleSide,
-      stencilWrite: true,
-      stencilRef: 1,
-      stencilFunc: T.EqualStencilFunc,
-      stencilWriteMask: 0,
-    }),
-  )
-  birds.frustumCulled = false
-  return (t, visible) => {
-    const pass = (t + 1) % 37
-    birds.visible = visible && pass < 12
-    if (!birds.visible) return
-    for (let i = 0; i < 3; i++) {
-      const u = t + i * 1.2
-      const x = (pass / 12 - 0.5) * (plan.width + 8) - i * 0.43
-      const y = 1.14 + 0.21 * sin(u * 0.88) + 0.07 * i
-      const z = -plan.depth / 2 - 1.25 + 0.21 * cos(u) + 0.23 * i
-      const flap = 0.16 + 0.65 * sin(u * 21) * Math.max(0, sin(u * 2.2))
-      const bank = 0.23 * sin(u * 2.1)
-      const put = (k, a, b, c) => positions.setXYZ(i * 12 + k, x + a, y + b, z + c)
-      put(0, 0.1, 0.015, 0)
-      put(1, 0, 0, 0.027)
-      put(2, -0.084, 0, 0)
-      put(3, 0, 0, -0.027)
-      for (const side of [-1, 1]) {
-        put(side === 1 ? 4 : 5, -0.137, 0.016, side * 0.046)
-        const k = side === 1 ? 6 : 9
-        const tilt = flap + side * bank
-        put(k, 0.036, 0.046 + 0.07 * sin(tilt), side * 0.105)
-        put(k + 1, -0.067, 0.046 + 0.2 * sin(tilt), side * (0.105 + 0.119 * cos(tilt)))
-        put(k + 2, -0.055, 0.008 + 0.08 * sin(tilt), side * 0.067)
-      }
-    }
-    positions.needsUpdate = true
   }
 }
