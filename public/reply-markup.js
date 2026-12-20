@@ -1,13 +1,14 @@
+import { webAddress } from './web-address.js'
 import { lexer } from './marked.js'
 
 // Use Marked's GFM tokenizer only. A reply can contain arbitrary HTML,
-// image URLs and model-invented protocols. None become elements or links.
+// image URLs and model-invented protocols. Only web links get a preview button.
 // Cap the source before lexing, including possible expansion of sparse
 // tables, and check the resulting tree before spending a DOM node budget.
 export function replyTokens(text, budget = { remaining: 640 }) {
   if (!text || text.length > 16384 || budget.remaining <= 0) return
   const lines = text.split('\n')
-  if (lines.length > 350 || lines.some(line => line.length > 2048 || line.split('|').length > 34)) return
+  if (lines.length > 350 || lines.some((line) => line.length > 2048 || line.split('|').length > 34)) return
   function allow(tokens, depth) {
     if (depth > 12) return false
     for (const token of tokens) {
@@ -36,6 +37,41 @@ export function prose(text, budget, code) {
     parent.append(el)
     return el
   }
+  function link(parent, href, label, raw) {
+    const target = webAddress(href)
+    if (!target) return parent.append(raw)
+    const el = add(parent, 'button', label || target.host)
+    el.type = 'button'
+    el.className = 'ws-link'
+    el.title = target.href
+    el.dataset.webLink = target.href
+    el.setAttribute('aria-label', (label || target.host) + ' · ' + target.host)
+    el.setAttribute('aria-haspopup', 'dialog')
+  }
+  function implicitAddress(name) {
+    return (/^(?:localhost:|127\.0\.0\.1:)/i.test(name) ? 'http://' : 'https://') + name
+  }
+  const bare =
+    /(?:^|[\s(])((?:https?:\/\/\[[0-9a-f:]+\]|(?:localhost|127\.0\.0\.1)(?=:\d)|(?:[a-z0-9-]+\.)+(?:[a-z]{2,}(?=\/|:\d)|(?:com|org|net|dev|io|app|cloud|ai|co|edu|gov|uk|de|jp|us|ca|au|me|info|tech|xyz)(?=$|[\s,;!?)\]]|\.(?:\s|$))))(?::\d{1,5})?(?:[/?#][^\s<>"\x60]*)?)/gi
+  function labelText(token) {
+    if (token.tokens) return token.tokens.map(labelText).join('')
+    return token.text || token.raw
+  }
+  function plain(parent, text) {
+    // GFM already covers protocol links and www. Also accept bare site paths
+    // and explicit ports from dev servers, without guessing at local filenames.
+
+    let last = 0
+    for (const match of text.matchAll(bare)) {
+      if (budget.remaining-- <= 0) break
+      const name = match[1].replace(/[.,;:!?)\]]+$/, '')
+      const i = match.index + match[0].length - match[1].length
+      parent.append(text.slice(last, i))
+      link(parent, /^https?:/i.test(name) ? name : implicitAddress(name), name, name)
+      last = i + name.length
+    }
+    parent.append(text.slice(last))
+  }
   function table(parent, token) {
     const scroll = add(parent, 'div')
     scroll.className = 'cv-table'
@@ -61,8 +97,18 @@ export function prose(text, budget, code) {
           break
         case 'text':
           if (token.tokens) render(parent, token.tokens)
-          else parent.append(token.text)
+          else plain(parent, token.text)
           break
+        case 'link': {
+          const href = /^www\./i.test(token.raw)
+            ? 'https://' + token.text
+            : token.href.startsWith('//')
+              ? 'https:' + token.href
+              : token.href
+          const implicit = href.match(bare)?.[0] === href && !/^https?:/i.test(href)
+          link(parent, implicit ? implicitAddress(href) : href, labelText(token), token.raw)
+          break
+        }
         case 'heading':
           render(add(parent, 'h' + Math.min(6, token.depth + 2)), token.tokens)
           break
@@ -105,7 +151,7 @@ export function prose(text, budget, code) {
           parent.append(token.text)
           break
         default:
-          // Preserve source even for autolinks, references and raw HTML.
+          // Preserve images and raw HTML without fetching or interpreting them.
           parent.append(token.raw)
       }
     }

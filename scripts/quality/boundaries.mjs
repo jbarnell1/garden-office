@@ -12,6 +12,7 @@ const shared = new Set(
     'core',
     'signal-health',
     'codex-link',
+    'web-address',
     'delivery-request',
     'host-files',
     'display',

@@ -6,11 +6,9 @@ A developer asks Maya about a failing build. Maya can describe the check, show t
 
 In a local GitHub.com checkout, open **Changes → GitHub**, enter a PR number and choose **Check PR**. The existing status check uses local Git and the configured GitHub CLI. When the PR head matches the local commit, the desk offers **Review files on GitHub**.
 
-- In the desktop app, confirm the repository and PR number. The operating system opens the HTTPS destination in its usual browser. **Copy PR link** is still available.
-- In the local browser viewer, a direct link opens a new browsing context with no opener or referrer. This uses the browser displaying the office. It does not repeat the desktop checkout check at click time.
-- Hosted examples stay fictional. Private GitHub Enterprise Server hosts and other tools are outside this first implementation.
-
-The browser may already have the right account. It can also open another profile, require the company VPN or prompt for SSO. The OS chooses the browser and the browser chooses its window. A developer can paste the PR link into a work profile if needed. The CLI and browser can be signed in as different people. Verify the account and latest changes on GitHub before submitting a review. Opening a page records no decision in the office.
+- On desktop, check the host and path. **Open here** expands the review inside the office. The checkout is checked again. **Copy PR link** remains available. Verify the account and latest revision on GitHub before submitting anything.
+- Agent replies support Markdown and ordinary web addresses, including links in tables. The preview displays the destination before making a request. A chat link has no verified checkout. File paths, application handlers, credentials in URLs, code and raw markup stay inert.
+- The local browser viewer opens a matched PR directly in a separate tab. Reply links in the browser and the hosted demo get the same preview with **Open in browser**. Public examples are fictional.
 
 ## Who gathers the evidence?
 
@@ -24,7 +22,7 @@ An assignment should include the question, environment, time range, authorized s
 
 ## Choosing a surface
 
-| Task | Keep at the desk | Open in the browser |
+| Task | Keep at the desk | Use the site |
 | --- | --- | --- |
 | Local changes | Unpublished patch, file context, follow-up to the author | A remote review once the commit is published and matched |
 | GitHub | Check summary and review state | [Files changed, comments and approval](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews) |
@@ -34,16 +32,16 @@ An assignment should include the question, environment, time range, authorized s
 
 A single contextual action should sit beside the evidence. Keep the current conversation and draft in place. Refresh through an existing authorized read or an explicit user check when the person returns. Never treat a browser visit as approval, a completed deployment or resolution of an incident.
 
-## Why the browser
+## Inside the office
 
-[Electron sessions](https://www.electronjs.org/docs/latest/api/session) have their own cookie stores. Loading a site in the desktop window would introduce a separate login surface. [Opening a system handler](https://www.electronjs.org/docs/latest/api/shell#shellopenexternalurl-options) lets the browser use its own session without sharing its credentials with the app. This follows the [external user agent model](https://www.rfc-editor.org/rfc/rfc8252.html#section-4).
+A [WebContentsView](https://www.electronjs.org/docs/latest/api/web-contents-view) runs the original site in its own sandbox, with the office controls around it. Garden Office does not restyle the page, collect its contents or send it to an agent. Use the small minimize control to return to chat without losing the page. Close the page when done. Only one page can be open.
 
-An iframe depends on the destination permitting framing and on its authentication working in that context. [Argo CD](https://argo-cd.readthedocs.io/en/latest/operator-manual/server-commands/argocd-server/) defaults to same-origin framing. [Grafana](https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/#allow_embedding) normally denies embedding. Leave those protections intact. Consider an isolated read-only embed only if the provider and company explicitly support the use case and a developer needs a live comparison alongside the conversation. It should have no access to the office preload or project APIs.
+The default session lasts for this visit. GitHub.com also offers two separate remembered [sessions](https://www.electronjs.org/docs/latest/api/session) shared across local projects. **Forget sign-in** clears the selected local profile. Your CLI, usual browser and office may each have a different identity.
+
+## When to use the browser
+
+The office blocks pop-ups, downloads, permission requests, subframes and navigation to a different origin. A site relying on an external login or additional assets may need your browser. Use the arrow to open the original address after checking it. The browser can use its own work profile and authentication. The desktop app never imports its cookies. A company can require a managed browser even if password login works in the app.
 
 ## Boundary for future integrations
 
-The current desktop renderer passes a short-lived opaque receipt to a single operation. [The resolver](../lib/pull-files.mjs) binds that receipt to a matched checkout, project server, repository and PR number. It rechecks local Git after confirmation and consumes a successful receipt once. The main process checks the active frame, focus and exact HTTPS path before opening it. The PR can advance between a check and the browser loading. The destination always shows GitHub's current revision.
-
-Keep the same narrow model downstream. For each tool, configure an approved HTTPS origin and base path privately. Resolve a validated object identifier against that configuration. Use typed, bounded time parameters for dashboards. Test host confusion, redirects under company control, stale identities and cross-environment mistakes. Never pass an agent-supplied URL, arbitrary query, credentials or token to an external handler. [Electron's security guidance](https://www.electronjs.org/docs/latest/tutorial/security#15-do-not-use-shellopenexternal-with-untrusted-content) applies even to links that look familiar.
-
-On a managed machine, test an authenticated work profile, a signed-out profile, cancellation, an expired match, a changed checkout and a PR updated while open. Verify return to the desk and confirm the next verified read reflects the remote change. This check needs the actual company configuration.
+GitHub Enterprise Server, Jira, Argo CD and Grafana can appear as ordinary web links. A verified integration needs private origin configuration, approved routing and scoped object identifiers. Keep production separate from test. Preserve certificate checks and [Electron isolation](https://www.electronjs.org/docs/latest/tutorial/security). Neither a redirect nor a message can request an external application launch. See [managed Mac checks](ELECTRON-BUILD.md).

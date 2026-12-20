@@ -1,3 +1,4 @@
+import { showWorkspace } from './workspace.js'
 import { copyPull, createPullWatch, followMinutes, openPull, pullLink } from './pull-watch.js'
 import { request } from './api.js'
 import { reviewDesk } from './miniature.js'
@@ -195,21 +196,11 @@ function showResult(slot, data, target) {
   button.title = href
   button.setAttribute('aria-label', 'Copy PR link for ' + target.repo + ' #' + target.number)
   const note = document.createElement('small')
-  if (data.ticket && window.gardenDesktop.openPullFiles) {
+  if (data.ticket && window.gardenDesktop.surface) {
     const files = document.createElement('button')
     files.type = 'button'
-    files.innerHTML = 'Review files on GitHub ' + icon('arrow-up-right', 15)
-    files.title = 'Open in your default browser'
-    files.onclick = async () => {
-      if (files.disabled) return
-      files.disabled = true
-      const opened = await window.gardenDesktop.openPullFiles(data.ticket).catch(() => false)
-      if (!files.isConnected) return
-      files.disabled = opened
-      note.textContent = opened
-        ? 'Opened in your browser. Refresh to check for changes.'
-        : 'No review opened. Refresh the PR if the check expired.'
-    }
+    files.innerHTML = 'Review files on GitHub ' + icon('expand', 15)
+    files.onclick = () => showWorkspace(files, href + '/files', data.ticket)
     slot.append(files)
   }
   slot.append(button, note)

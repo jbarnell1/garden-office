@@ -399,11 +399,21 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 
 **Implemented.** [Compare all six studios](docs/STUDIOS-17.md). Three pairs of 3D landmarks, regional joinery, gallery reliefs, shore travel and four more appearances use the existing room, clock and wardrobe. Wildlife paths remain scripted.
 
-**Related design study.** The [browser handoff](docs/BROWSER-HANDOFF.md) keeps conversation and unpublished local changes at the desk. A matched GitHub.com PR can now open its files in the browser. Additional company destinations remain proposals. Never import browser credentials or accept arbitrary agent links as launch requests.
+**Related design study.** The [browser handoff](docs/BROWSER-HANDOFF.md) keeps conversation and unpublished local changes at the desk. Milestone 18 adds the desktop workspace for a matched GitHub.com review. Additional company destinations remain proposals. Never import browser credentials or accept arbitrary agent links as launch requests.
 
 ### 17.3. Clear sightlines and natural detail
 
 **Implemented.** Nearby crowns and trunks fade together as the camera crosses a floor or terrace. Foliage now has folded leaves, branching sprays, flower petals and divided fronds. The birds use shaped profiles, wing feathers or flippers and a new bill and foot treatment on the original movement rigs. Compare the [low views and close-ups](docs/STUDIOS-17.md#down-at-the-railing). The proposed [division of work between Maya and specialists](docs/BROWSER-HANDOFF.md#who-gathers-the-evidence) changes no provider permissions.
+
+### 18. Workspace windows
+
+**Implemented upstream.** The [desktop workspace](docs/GUIDE.md#open-a-link-without-losing-the-conversation) opens one real page, lets you set it aside and returns to the same draft. GitHub.com supports two opt-in remembered sessions. Other web links open in temporary sessions. The [fictional walkthrough](https://jbarnell1.github.io/garden-office/#conversation) demonstrates the preview and browser route. Managed Mac and private sign-in validation remain with the downstream maintainer.
+
+**Goal.** Open a matched GitHub review and links from an agent’s reply inside a familiar, softly animated frame. Keep the real site, its identity and the conversation distinct. Support a wider review, a quick return to the draft, keyboard navigation and reduced motion. Keep the browser available when a site needs it.
+
+**Authority.** No request until a person chooses a link. Recheck matched reviews. Keep GitHub sign-in in its own sandboxed desktop session, with a way to forget it. Give other web origins temporary sessions. Preserve untrusted source as text where launching would invoke code, local files or another application. Never give a website office IPC, CLI access or a way to approve an agent turn. Keep public examples fictional.
+
+**Acceptance.** Exercise links in prose and tables, misleading destinations, interrupted loads, close, return, checkout changes, native isolation and the public demo. Verify company sign-in and policy separately on a managed Mac using the [downstream contract](docs/ELECTRON-BUILD.md).
 
 ## Pixel Agents coverage
 

@@ -103,8 +103,8 @@ async function welcomeCheck(page) {
   assert.equal(menuItem('reader').enabled, false)
   assert.equal(menuItem('codexSignIn').enabled, false)
   assert.equal(await run('window.gardenDesktop.signInCodex()'), false)
-  assert.equal(await run('window.gardenDesktop.openPullFiles("https://github.com/sample/repo/pull/1/files")'), false)
-  assert.equal(await run('window.gardenDesktop.openPullFiles("a".repeat(24))'), false)
+  assert.equal(await run('window.gardenDesktop.surface({action:"open",url:"file:///sample"})'), false)
+  assert.equal(await run('window.gardenDesktop.surface({action:"external",url:"javascript:void(0)"})'), false)
   assert.ok(menuItem('node').enabled)
   if (process.platform === 'darwin') {
     assert.ok(menuItem('glass'))

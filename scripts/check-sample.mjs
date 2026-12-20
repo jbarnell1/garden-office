@@ -65,6 +65,15 @@ async function check(browser, touch) {
     await fit('#conversation')
     await click('.cv-action button:text-is("Allow once")')
     await page.waitForSelector('.cv-feed:has-text("start over")')
+    await page.fill('.cv-entry textarea', 'Keep my place')
+    await click('.cv-feed .ws-link')
+    await page.waitForSelector('#workspace[open]')
+    assert.equal(await page.innerText('#ws-origin'), 'github.com')
+    await fit('#workspace')
+    await page.keyboard.press('Escape')
+    await page.locator('#workspace').waitFor({ state: 'detached' })
+    assert.equal(await page.inputValue('.cv-entry textarea'), 'Keep my place')
+    await page.fill('.cv-entry textarea', '')
     await click('[data-chat=review]')
     await page.waitForSelector('#cr-patch:has-text("reservations.js")')
     await fit('#review-desk')
@@ -173,6 +182,7 @@ async function localCheck(browser, startServer, path, touch) {
 
     practicing = false
     await click('[data-act=invite]')
+    await wait('.chat-launch [data-preferences] summary')
     if (await page.isVisible('.chat-launch [data-preferences]:not([open]) summary'))
       await page.click('.chat-launch [data-preferences] summary')
     await page.fill('.chat-launch [name=nickname]', 'Fern')

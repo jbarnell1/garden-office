@@ -371,11 +371,19 @@ Try the [morning demo](https://jbarnell1.github.io/garden-office/#morning). Sele
 
 ![A Git status summary with a comparison of two connected worktrees](screenshots/changes.webp)
 
+### Open a link without losing the conversation
+
+Select an underlined web link in an agent reply to preview its destination. Check the actual host and address, even if the label looks familiar. Nothing loads from the site until you open it. Try [Practice chat](https://jbarnell1.github.io/garden-office/#conversation), choose **Allow once** in the fictional example, then **How reviews work**.
+
+On desktop, choose **Open here**. Expand for a wide diff or use **Return to desk and keep page open** to continue chatting. The **Return to…** button brings the same page back. One page can stay open. Close it with **×** or **Escape** before opening a different one. Save work on the site before switching projects or leaving the office.
+
+**This visit** starts fresh. For GitHub.com, choose **Work** or **Personal** to keep a separate sign-in across projects on this device. To clear one, preview a GitHub link, select that profile and choose **Forget sign-in**. Check which account is active. Browser, CLI and office sessions are independent. If sign-in needs another site or the page looks incomplete, the arrow opens the original link in your browser after confirmation. The web demo and browser viewer use a new tab.
+
 ### Check a pull request
 
 From a worker’s profile, choose **Changes → GitHub**. Check the repository shown, enter the pull request number and select **Check PR**. The desk lamp reflects check results. The separate **Review** line shows the current review decision. Passing checks do not imply approval.
 
-After a match, choose **Review files on GitHub**. The desktop app asks you to confirm the repository and PR number before opening your default browser. The local web viewer opens a separate tab or window. Check the account and latest revision there before approving. Return to the office and check again or follow the PR for updates. See [browser handoff](BROWSER-HANDOFF.md) for sign-in and deployment details.
+After a match, choose **Review files on GitHub**. On desktop, check the address, choose a session and select **Open here** within a minute. The office rechecks the checkout. If the match expired, check the PR again. Verify the latest revision and account on GitHub before commenting or approving. The local web viewer opens a separate tab. Back in the office, check again or follow the PR for updates.
 
 Desktop users can also choose **Copy PR link** and paste it into their usual review channel. The app rechecks the local checkout and accepts matches under a minute old. It copies only the GitHub.com pull request URL. That URL includes the repository name. Choose the audience accordingly. This action makes no new GitHub request and sends no message.
 
@@ -387,7 +395,7 @@ To try it immediately in the [morning demo](https://jbarnell1.github.io/garden-o
 
 In the [morning demo](https://jbarnell1.github.io/garden-office/#morning), use **Ctrl+K** or **⌘K** to visit Theo. Choose **Changes → GitHub → Try example**. Finn’s example has one pending check and June’s has a failure. Change any suggested number to see how the desk handles a different commit. These examples stay in the tab.
 
-For a real project, use an explicit checkout with a commit, a direct GitHub.com `origin` (HTTPS or SSH) and [GitHub CLI](https://cli.github.com/manual/gh_pr_view) signed in. The first tab reads local Git status. Selecting GitHub reads the local origin and HEAD. Press **Check PR** or **Check again** to contact GitHub through `gh`. The CLI looks up the displayed repository and pull number. Your uncommitted edits stay local. The office does not retain check names, URLs, comments, logs or credentials.
+For a real project, use an explicit checkout with a commit, a direct GitHub.com `origin` (HTTPS or SSH) and [GitHub CLI](https://cli.github.com/manual/gh_pr_view) signed in. The first tab reads local Git status. Selecting GitHub reads the local origin and HEAD. Press **Check PR** or **Check again** to contact GitHub through `gh`. The CLI looks up the displayed repository and pull number. Your uncommitted edits stay local. The PR watcher does not retain check names, URLs, comments, logs or credentials. Remembered sessions have their own site storage.
 
 Choose **Follow** after a match for a small indicator in the profile. Only one open PR can be followed per window. Garden Office checks about once a minute for up to 30 minutes. Switching away pauses the checks without extending the deadline. A temporary network failure can delay retries by two minutes, then four. Switching projects, losing the feed or leaving the page clears the watch. Select **Stop** to end it sooner. In the fictional example, use **Follow example → Next example update** to move time forward without contacting GitHub.
 

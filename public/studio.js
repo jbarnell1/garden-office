@@ -1,3 +1,4 @@
+import { bindWorkspace } from './workspace.js'
 import { roomHints } from './room-hints.js'
 import { officeCat } from './contracts-cat.js'
 import { recordLink } from './record-session.js'
@@ -2937,6 +2938,7 @@ function bind() {
     )
 }
 async function start() {
+  bindWorkspace(() => options.motion)
   $$('[data-i]').forEach((b) => (b.innerHTML = icon(b.dataset.i)))
   const [mod, p, config] = await Promise.all([import('./scene.js'), api('project'), api('preferences')])
   project = p

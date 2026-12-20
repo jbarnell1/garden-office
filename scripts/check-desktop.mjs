@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import electron from '../desktop/node_modules/electron/index.js'
 import { isolatedProfile } from './desktop-profile.mjs'
 
+const workspace = process.argv.includes('--workspace')
 const home = realpathSync(mkdtempSync(join(tmpdir(), 'garden-desktop-')))
 try {
   for (const name of ['Juniper Studio', 'Orchard']) mkdirSync(join(home, name))
@@ -21,16 +22,25 @@ try {
       if (process.env[key]) env[key] = process.env[key]
   }
   if (process.env.GARDEN_DESKTOP_PICTURES) env.GARDEN_DESKTOP_PICTURES = process.env.GARDEN_DESKTOP_PICTURES
-  const result = spawnSync(electron, ['desktop/check.mjs', '--user-data-dir=' + join(home, 'profile')], {
-    env: { ...env, GARDEN_CHECK_HOME: home, npm_node_execpath: process.execPath },
-    stdio: 'inherit',
-    windowsHide: true,
-    timeout: 90000,
-  })
+  const result = spawnSync(
+    electron,
+    [
+      workspace ? 'desktop/check-workspace.mjs' : 'desktop/check.mjs',
+      '--user-data-dir=' + join(home, 'profile'),
+    ],
+    {
+      env: { ...env, GARDEN_CHECK_HOME: home, npm_node_execpath: process.execPath },
+      stdio: 'inherit',
+      windowsHide: true,
+      timeout: 90000,
+    },
+  )
   if (result.error) throw result.error
   if (result.status !== 0 || !existsSync(join(home, 'passed'))) throw Error('Desktop check did not finish.')
   console.log(
-    'Desktop passed: WebGL, companion and pin, request visit, hook preview, canceled picker, project and reload isolation, quit.',
+    workspace
+      ? 'Workspace view passed.'
+      : 'Desktop passed: WebGL, companion and pin, request visit, hook preview, canceled picker, project and reload isolation, quit.',
   )
 } finally {
   rmSync(home, { recursive: true, force: true, maxRetries: 5 })

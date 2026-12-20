@@ -165,7 +165,9 @@ The choreography samples both participants on one timeline. `shared-glance.js` u
 
 ## Verified browser destinations
 
-The [browser boundary](BROWSER-HANDOFF.md) keeps remote sessions and approval surfaces outside the renderer. A GitHub.com PR match can issue a short-lived, one-use [receipt](../lib/pull-files.mjs) scoped to the project server. The focused desktop window confirms the destination, checks the checkout again and dispatches an exact files URL to the system browser. A successful launch carries no review authority. The browser viewer builds a link from the same [matched PR contract](../public/contracts-pull.js).
+The [workspace](../public/workspace.js) owns a local preview, motion, focus and a single parked page. Agent Markdown becomes text and preview buttons. Both processes validate [web addresses](../public/web-address.js). An address in a message has no authority over Git or a provider. Matched reviews still consume a short-lived, single-use [receipt](../lib/pull-files.mjs) after a focused window rechecks the repository and exact files URL.
+
+[Electron](../desktop/workspace.mjs) places a sandboxed WebContentsView over the settled page area. The remote page has no preload or access to the office session. The trusted frame stays visible. [Policy](../desktop/workspace-policy.mjs) limits navigation to the original origin and allows selected GitHub asset hosts for subresources. Other sites may render incompletely. The fallback opens only the original HTTP(S) address after native confirmation. No redirect can trigger it. GitHub profiles are opt-in partitions across projects. Temporary visits use fresh in-memory partitions. Hiding keeps a muted page alive. Closing, reloading or leaving the office disposes of the view. There is no page scraping, credential exchange or inferred approval. See [boundaries and deployment](BROWSER-HANDOFF.md).
 
 ## From hillside to campus
 

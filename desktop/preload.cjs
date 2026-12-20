@@ -77,7 +77,15 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
     pendingApproach = false
   },
   forgetProject: (key) => ipcRenderer.invoke('garden:forget', key),
-  openPullFiles: (ticket) => ipcRenderer.invoke('garden:pull-files', ticket),
+  surface: (cmd) => {
+    if (['open', 'external', 'forget'].includes(cmd?.action) && !navigator.userActivation.isActive)
+      return Promise.resolve(false)
+    return ipcRenderer.invoke('garden:surface', cmd)
+  },
+  onSurface: (callback) => {
+    if (typeof callback === 'function')
+      ipcRenderer.on('garden:surface-state', (_event, id, state) => callback(id, state))
+  },
   returnChat: (session) => ipcRenderer.invoke('garden:return-chat', session),
 })
 

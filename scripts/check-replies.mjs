@@ -85,6 +85,30 @@ try {
         !!feed.querySelector('.cv-syntax-remove'), !feed.querySelector('img')]
     })
     assert.ok(long.every(Boolean), String(long))
+    await page.evaluate(async () => {
+      const { bindWorkspace } = await import('./workspace.js')
+      bindWorkspace()
+      window.appendReply(
+        'See [patch](https://github.com/a/b/pull/12/files), https://example.org/q?a=1&b=2. Or docs.example.org/help and localhost:8080.\n\n|File|\n|---|\n|[see](https://example.org/file)|\n\n`https://hidden.invalid` [run](javascript:alert(1))\n\n[**Docs**](docs.example.org/path) www.example.org example.com http://[::1]:3000 [github.com](https://other.example.org) [file](file:///local)\n\n[guide][1]\n\n[1]: https://example.org/guide',
+      )
+    })
+    const links = page.locator('.cv-text .ws-link')
+    assert.equal(await links.count(), 11)
+    assert.equal(await links.nth(5).innerText(), 'Docs')
+    assert.equal(await links.nth(5).getAttribute('data-web-link'), 'https://docs.example.org/path')
+    assert.equal(await links.nth(9).getAttribute('data-web-link'), 'https://other.example.org/')
+    assert.equal(await links.nth(1).getAttribute('data-web-link'), 'https://example.org/q?a=1&b=2')
+    await links.first().click()
+    await page.waitForSelector('#workspace[open]')
+    assert.equal(await page.locator('#ws-origin').innerText(), 'github.com')
+    assert.equal(
+      await page.locator('#workspace a').getAttribute('href'),
+      'https://github.com/a/b/pull/12/files',
+    )
+    assert.ok(await page.locator('#workspace').evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('#workspace', { state: 'detached' })
+    assert.ok(await links.first().evaluate((el) => el === document.activeElement))
     assert.deepEqual(issues, [])
     await page.close()
     console.log('Transcript rendering passed at ' + width + 'px')

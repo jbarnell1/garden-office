@@ -1,6 +1,6 @@
 # Garden Office · downstream Electron build
 
-**Contract revision 3** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
+**Contract revision 4** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
 
 Garden Office is a local desktop workspace for conversations with installed coding assistants. The 3D office shows people, projects and requests for attention. Provider tools keep their credentials, permissions and execution. Each person runs an independent app.
 
@@ -18,9 +18,15 @@ Garden Office is a local desktop workspace for conversations with installed codi
 - For direct DMG distribution, confirm access to a **Developer ID Application** identity and Apple notarization for the chosen team. Check any profile requirements against actual restricted capabilities. Sign nested components and the app with an Electron-aware signing tool, hardened runtime and secure timestamps. Inspect final entitlements individually. Use only the runtime exceptions needed by the pinned Electron build. Package and sign the DMG, submit for notarization, review the result and staple the ticket. See [Electron signing](https://www.electronjs.org/docs/latest/tutorial/code-signing) and [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 - Verify the installed app with `codesign --verify --deep --strict --verbose=2` and `spctl --assess --type execute --verbose=4` followed by the app path. Run `xcrun stapler validate` on the DMG. Test a downloaded copy on a clean managed Mac. Record the final DMG SHA-256 separately from the unsigned checks. Retain the previous approved DMG for rollback.
 
-## Revision 3 · external review
+## Revision 4 · GitHub and links on a managed Mac
 
-The [review handoff](BROWSER-HANDOFF.md) adds one user-confirmed GitHub.com files destination in the default browser. Keep the server receipt check, focused-window guard and explicit confirmation. This adds no signing entitlement, embedded browser login or credential import. On a managed Mac, verify the intended work profile, cancellation, an expired check, a switched checkout and return to the same conversation. If policy prohibits GitHub.com, disable this destination in the private build. A private enterprise host requires its own reviewed resolver and tests. Record the result separately from voice readiness.
+The [workspace window](BROWSER-HANDOFF.md) introduces a separate sandboxed web session inside the desktop window. No additional Apple capability is requested. Review network policy and site storage separately from signing and voice. Never import browser cookies, CLI tokens or provider credentials.
+
+1. Run `node scripts/check-desktop.mjs --workspace` with desktop dependencies installed. This uses a disposable profile and simulated GitHub. Verify the packaged app includes both desktop workspace modules, the public link modules and styles. Repeat the interactive checks from Finder after a clean install and an upgrade.
+2. Use an approved test repo. Choose **Changes → GitHub → Check PR → Review files on GitHub**. Verify the host, exact repository, number and account. Cancel once. Try again after a minute, after switching checkout and after a fresh check. A stale match must require another check. No review submission is required.
+3. Preview a reply link with an unsent draft. Expand, resize, move between Retina and external displays, set aside, resume and close with Escape. Verify focus, draft, reduced motion and VoiceOver. Test project switch, companion mode, reload and quit. No page should cover another office or receive office commands.
+4. Check **This visit** first. With approved test identities verify **Work** and **Personal** remain separate after restart. Check **Forget sign-in** for one, restart and confirm the other still works. Check cancellation, VPN offline, TLS failure, blocked pop-ups, Entra MFA and managed browser fallback. Verify camera, microphone, downloads and unapproved destinations stay blocked. Keep private URLs, screenshots, credentials and page contents out of upstream receipts.
+5. The upstream persistent profiles and matched PR resolver cover GitHub.com only. Test private web links as temporary sessions only where permitted. If external sites are prohibited, disable them in the private build at the main-process boundary. For enterprise review, privately maintain exact approved HTTPS origins, separate partitions per origin and identity, the corresponding Git/CLI resolver and any narrowly reviewed sign-in redirects. Keep the displayed origin accurate throughout. Test redirects back, cancellation and cross-environment isolation. Never relax certificate checks, enable Node or grant provider access. Use the managed browser when sign-in policy requires it.
 
 ## Next delivery · push-to-talk dictation
 
@@ -52,6 +58,7 @@ Test allow, deny, revoke, unavailable hardware, interrupted recording, closing a
 Contract revision and imported upstream commit
 Private build reference and architecture (keep internal)
 Signed DMG / notarization / clean install / upgrade / rollback
+Workspace isolation / PR checks / sign-in and forget / browser fallback / display and keyboard
 Voice disabled or enabled, transcription path, permission and cancellation tests
 Passed / blocked / deferred for each requirement, with evidence held privately
 Generic deviation, proposed upstream change and expected compatibility

@@ -27,6 +27,7 @@ import { sprout } from './sprout.mjs'
 import { chooseNode, finderEnvironment, loginItem, windowsEnvironment } from './finder.mjs'
 import { projectOptions } from '../lib/launch.mjs'
 import { isOpaque } from '../public/contracts-identity.js'
+import { workspaceController } from './workspace.mjs'
 import { localPath } from '../observer/hook-file.mjs'
 import {
   confirmLeaving,
@@ -48,6 +49,7 @@ const titleStyle = isMac ? readFileSync(new URL('./title.css', import.meta.url),
 const pendingClose = new Set()
 const projects = projectShelf()
 const visits = retainedVisits()
+const workspace = workspaceController()
 const claude = claudeCampus()
 let startup
 let configureReader
@@ -259,45 +261,15 @@ ipcMain.handle('garden:visit', async (event, key, approach) => {
     active.win.webContents.send('garden:approach')
   return changed
 })
-ipcMain.handle('garden:pull-files', async (event, ticket) => {
-  if (!trusted(event) || !isOpaque(ticket) || choosing || returning) return false
+ipcMain.handle('garden:surface', (event, cmd) => {
+  if (!trusted(event)) return false
   const source = active
-  const current = () => active === source && trusted(event) && source.win.isFocused()
-  if (!source.resolvePullFiles || !current()) return false
-  returning = true
-  try {
-    const destination = await source.resolvePullFiles(
-      ticket,
-      async (repo, number) => {
-        const result = await dialog.showMessageBox(source.win, {
-          type: 'question',
-          message: 'Review ' + repo + ' #' + number + ' on GitHub?',
-          detail:
-            'Open the current files in your default browser. Check the latest revision there before approving. Garden Office stays open.',
-          buttons: ['Cancel', 'Open github.com'],
-          defaultId: 0,
-          cancelId: 0,
-          noLink: true,
-        })
-        return result.response === 1
-      },
-      current,
-    )
-    if (
-      !destination ||
-      !current() ||
-      !/^https:\/\/github\.com\/[a-z0-9][a-z0-9-]{0,38}\/(?!\.+\/)[\w.-]{1,100}\/pull\/[1-9]\d{0,8}\/files$/i.test(
-        destination,
-      )
-    )
-      return false
-    await shell.openExternal(destination)
-    return true
-  } catch {
-    return false
-  } finally {
-    returning = false
-  }
+  const transition = () => choosing || returning
+  return workspace.handle(
+    source,
+    () => active === source && trusted(event) && (cmd?.action === 'close' || !transition()),
+    cmd,
+  )
 })
 ipcMain.handle('garden:return-chat', async (event, session) => {
   if (!trusted(event) || quitting || choosing || returning) return 'unavailable'
@@ -362,6 +334,7 @@ function closeServer(server) {
 function beginQuit() {
   if (quitting) return true
   if (!confirmLeaving(active, dialog, false, visits.count())) return false
+  workspace.close()
   quitting = true
   signing?.abort()
   visits.closeAll()
@@ -375,6 +348,7 @@ async function activate(visit, glass, departure) {
   // revoking its native routes and showing the next trusted document.
   visits.remove(visit)
   if (previous) {
+    workspace.close()
     leaveStudio()
     companion.reset()
     if (departure === 'keep') visits.keep(previous)
@@ -482,7 +456,10 @@ async function openProject(options, folder, startWatch = false, switching = fals
       }
     })
     win.once('closed', () => {
-      if (active?.win === win) active = undefined
+      if (active?.win === win) {
+        workspace.close()
+        active = undefined
+      }
       visits.remove(visit)
       closeServer(server)
     })
@@ -514,6 +491,7 @@ async function openProject(options, folder, startWatch = false, switching = fals
       applyGlass()
     }
     page.on('did-start-navigation', (details) => {
+      if (active?.win === win && details.isMainFrame && !details.isSameDocument) workspace.close()
       if (
         active?.win === win &&
         details.isMainFrame &&
@@ -525,6 +503,7 @@ async function openProject(options, folder, startWatch = false, switching = fals
       }
     })
     page.on('render-process-gone', () => {
+      if (active?.win === win) workspace.close()
       if (visits.owns(visit)) {
         win.destroy()
         if (!quitting)

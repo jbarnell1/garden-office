@@ -172,7 +172,7 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
         turn('tool', 'Checked · 3 sample bookings'),
       )
       stream(
-        'All three checks pass. Marmalade keeps her morning nap, and the seat is yours at 10. Open the branch icon below to review the change. ' +
+        'All three checks pass. Marmalade keeps her morning nap, and the seat is yours at 10. Open the branch icon below to review the change. [How reviews work](https://github.com/jbarnell1/garden-office/blob/main/docs/GUIDE.md#check-a-pull-request)\n\n' +
           tip,
       )
     } else {
