@@ -3,7 +3,7 @@ import test from 'node:test'
 import { conversationSample } from '../public/conversation-demo.js'
 import { assembleSite } from '../scripts/site.mjs'
 
-function fixture(motion = true) {
+function fixture(motion = true, release = false) {
   let view
   const queue = []
   const sample = conversationSample({
@@ -19,7 +19,7 @@ function fixture(motion = true) {
   const flush = () => {
     while (queue.length) queue.shift()()
   }
-  sample.start()
+  sample.start(release)
   return {
     sample,
     flush,
@@ -35,21 +35,39 @@ function fixture(motion = true) {
   }
 }
 
-test('Pages keeps the fictional conversation behind its dedicated fragment', async () => {
+test('Pages keeps the fictional conversation behind the two dedicated practice fragments', async () => {
   const files = await assembleSite()
   assert.match(
     files.get('api.js').toString(),
-    /if \(location.hash === '#conversation'\) \{\s+request.demoConversation = \(await import\('\.\/conversation-demo.js'\)/,
+    /if \(location.hash === '#conversation' \|\| location.hash === '#release'\) \{\s+request.demoConversation = \(await import\('\.\/conversation-demo.js'\)/,
   )
   const sample = files.get('conversation-demo.js').toString()
   assert.match(sample, /from '\.\/conversation.js'/)
   assert.doesNotMatch(
-    sample,
+    sample + files.get('workspace-example.js').toString(),
     /fetch\s*\(|localStorage|sessionStorage|indexedDB|WebSocket|\.sendBeacon|\/api\/|FileReader/,
   )
   const rehearsal = await assembleSite(new Set(['public/studio.js']))
   assert.ok(!rehearsal.has('conversation-demo.js'))
   assert.doesNotMatch(rehearsal.get('api.js').toString(), /conversation-demo/)
+})
+
+test('the release starts with four fictional references and no pending approvals', () => {
+  const f = fixture(false, true)
+  f.flush()
+  assert.equal(f.view.state, 'idle')
+  assert.deepEqual(f.view.prompts, [])
+  const urls = Array.from(f.last.matchAll(/\]\((https:\/\/[^)]+)\)/g), (match) => new URL(match[1]))
+  assert.deepEqual(urls.map((url) => url.hostname), [
+    'issues.canopy.invalid',
+    'code.canopy.invalid',
+    'deploy.canopy.invalid',
+    'metrics.canopy.invalid',
+  ])
+  assert.equal(urls[3].searchParams.get('from'), 'now-6h')
+  f.sample.start()
+  f.flush()
+  assert.equal(f.view.state, 'waiting')
 })
 
 test('the scripted booking streams in fragments and one example approval opens follow-ups', () => {
