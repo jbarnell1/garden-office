@@ -33,7 +33,7 @@ const tours = [
   {
     key: '#conversation',
     name: 'Practice chat',
-    detail: 'Review a booking fix with a fictional agent.',
+    detail: 'Review a fix or ask about the release.',
     art: 5,
   },
   {
@@ -52,6 +52,7 @@ const tours = [
 const photos = ['studio', 'dawn', 'coast', 'visit', 'inside', 'conversation', 'iris', 'headquarters']
 export function demoOffices(hash) {
   if (chapterFor(hash)) hash = '#inside'
+  if (hash === '#release') hash = '#conversation'
   const selected = tours.find((t) => t.key === hash) ?? tours[0]
   return tours.map((t) => ({ ...t, active: t === selected }))
 }

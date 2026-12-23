@@ -1,3 +1,4 @@
+import { siteFor } from '../public/contracts-sites.js'
 import { webAddress } from '../public/web-address.js'
 
 // A company build can review additional exact GitHub and identity origins
@@ -10,7 +11,9 @@ export function allowedRequest(target, raw, type) {
   const link = webAddress(type === 'webSocket' ? raw.replace(/^wss:/, 'https:') : raw)
   if (!link) return false
   if (link.origin === target.origin) return true
-  if (type === 'mainFrame' || !target.github || !link.secure) return false
+  if (type === 'mainFrame' || !link.secure) return false
+  if (target.site?.assets.includes(link.origin)) return true
+  if (!target.github) return false
   return (
     link.host === 'api.github.com' ||
     link.host === 'alive.github.com' ||
@@ -25,8 +28,10 @@ export function boundsForView(rect, width, height, zoom = 1) {
   return { x, y, width: w, height: h }
 }
 
-export function workspaceTarget(raw, profile) {
+export function workspaceTarget(raw, profile, rules = []) {
   const link = webAddress(raw)
-  if (!link || (profile !== 'temporary' && (!link.github || !profileNames.includes(profile)))) return
-  return link
+  if (!link) return
+  const site = siteFor(link, rules)
+  if (profile !== 'temporary' && (site?.mode !== 'remember' || !profileNames.includes(profile))) return
+  return { ...link, site }
 }

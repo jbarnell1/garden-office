@@ -27,6 +27,7 @@ import { sprout } from './sprout.mjs'
 import { chooseNode, finderEnvironment, loginItem, windowsEnvironment } from './finder.mjs'
 import { projectOptions } from '../lib/launch.mjs'
 import { isOpaque } from '../public/contracts-identity.js'
+import { sites } from './sites.mjs'
 import { workspaceController } from './workspace.mjs'
 import { localPath } from '../observer/hook-file.mjs'
 import {
@@ -261,6 +262,7 @@ ipcMain.handle('garden:visit', async (event, key, approach) => {
     active.win.webContents.send('garden:approach')
   return changed
 })
+ipcMain.handle('garden:sites', (event, page) => (liveStudio(event, page) ? sites : []))
 ipcMain.handle('garden:surface', (event, cmd) => {
   if (!trusted(event)) return false
   const source = active

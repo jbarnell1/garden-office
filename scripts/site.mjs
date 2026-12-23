@@ -51,7 +51,7 @@ export const request=await createDemo(async size=>{
 },['#tour','#morning','#firstday'].includes(location.hash),['#morning','#firstday'].includes(location.hash),!!chapterFor(location.hash))
 ` +
       (files.has('conversation-demo.js')
-        ? `if (location.hash === '#conversation') {
+        ? `if (location.hash === '#conversation' || location.hash === '#release') {
   request.demoConversation = (await import('./conversation-demo.js')).demoConversation
 }
 `

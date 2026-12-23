@@ -1,18 +1,21 @@
 import { webAddress } from './web-address.js'
 import { icon } from './studio-ui.js'
 
-let current,
-  motion = () => true
+import { setSites, siteDetails, siteIcon } from './connected-sites.js'
+import { samplePage } from './workspace-example.js'
+import { environmentName, pageLimit } from './contracts-sites.js'
+import * as shelf from './workspace-shelf.js'
+
+let motion = () => true
 const native = () => window.gardenDesktop?.surface
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches || !motion()
 const control = (key, title, symbol) =>
   `<button type="button" data-ws="${key}" title="${title}" aria-label="${title}">${icon(symbol, 17)}</button>`
 
-export function bindWorkspace(enabled = () => true) {
+export async function bindWorkspace(enabled = () => true) {
   motion = enabled
-  window.gardenDesktop?.onSurface?.((id, state) => {
-    if (current?.id === id) current.receive(state)
-  })
+  window.addEventListener('garden-desk', shelf.deskChanged)
+  window.gardenDesktop?.onSurface?.(shelf.surfaceEvent)
   document.addEventListener(
     'click',
     (event) => {
@@ -25,20 +28,24 @@ export function bindWorkspace(enabled = () => true) {
     true,
   )
   for (const event of ['garden-companion-change', 'pagehide'])
-    window.addEventListener(event, () => current?.close(true))
+    window.addEventListener(event, shelf.closePages)
   window.gardenDesktop?.onResting?.((on) => {
-    if (on) current?.close(true)
+    if (on) shelf.closePages()
   })
+  if (window.gardenDesktop?.sites) setSites(await window.gardenDesktop.sites())
 }
 
 export function showWorkspace(anchor, url, ticket) {
   const target = webAddress(url)
   if (!target) return
-  if (current) {
-    if (current.url === target.href) current.resume()
-    else current.remind()
-    return
-  }
+  if (shelf.showing()) return
+  const previous = shelf.existing(target.href)
+  if (previous && !ticket) return previous.resume()
+  const sample = anchor?.closest('[data-practice=true]') && samplePage(target.href)
+  const info = siteDetails(target)
+  if (sample) Object.assign(info, { ...sample, configured: true })
+  const environment = environmentName(info.environment)
+  const browserOnly = info.mode === 'browser'
   const id = crypto.randomUUID()
   const dialog = document.createElement('dialog')
   dialog.id = 'workspace'
@@ -46,11 +53,17 @@ export function showWorkspace(anchor, url, ticket) {
   dialog.setAttribute('aria-labelledby', 'ws-origin')
   const desktop = !!native()
   const host = target.host
-  const heading = ticket ? 'Review files' : target.github ? 'Visit GitHub' : 'Open a link'
+  const heading = ticket
+    ? 'Review files'
+    : info.name
+      ? (info.configured ? 'Visit ' : 'Check ') + info.name
+      : 'Open a link'
+  const pageName = info.subject ? [info.name, info.subject].join(' · ') : host
+  dialog.dataset.platform = info.service ?? ''
   const label = target.secure ? host : target.origin
   dialog.innerHTML = `<div class="ws-bar">
-    <div class="ws-mark">${icon('sprout', 21)}</div>
-    <div class="ws-title"><small></small><strong id="ws-origin" dir="ltr"></strong></div>
+    <div class="ws-mark">${siteIcon(info.service, 21)}</div>
+    <div class="ws-title"><small></small><strong id="ws-origin" dir="ltr"></strong><span class="ws-environment" hidden></span></div>
     <div class="ws-tools">
     ${control('back', 'Previous page', 'arrow-left')}${control('reload', 'Reload', 'refresh-cw')}
     ${control('copy', 'Copy original link', 'copy')}${control('browser', 'Open original link in browser', 'arrow-up-right')}
@@ -61,7 +74,7 @@ export function showWorkspace(anchor, url, ticket) {
         <div class="ws-illustration"><img alt="" src="mark.svg"></div>
         <h2></h2><p class="ws-detail"></p>
         <div class="ws-address" dir="ltr" tabindex="0"></div>
-        <div class="ws-profile"><label>GitHub session <select aria-label="GitHub session">
+        <div class="ws-profile"><label>Session <select aria-label="Site session">
           <option value="temporary">This visit</option><option value="work">Work · remember</option>
           <option value="personal">Personal · remember</option></select></label>
           <button type="button" data-ws="forget">Forget sign-in</button></div>
@@ -72,10 +85,12 @@ export function showWorkspace(anchor, url, ticket) {
     </div><div class="ws-note" role="status"></div>`
   const find = (q) => dialog.querySelector(q)
   const btn = (k) => find('[data-ws="' + k + '"]')
+  btn('park').append('Set aside')
   const page = find('.ws-page'),
     note = find('.ws-note'),
     profile = find('select')
-  const send = (action, extra = {}) => native()?.({ action, id, ...extra }).catch(() => false)
+  const send = (action, extra = {}) =>
+    sample ? Promise.resolve(true) : native()?.({ action, id, ...extra }).catch(() => false)
   const notify = (text) => {
     note.textContent = text
   }
@@ -83,7 +98,13 @@ export function showWorkspace(anchor, url, ticket) {
   find('strong').textContent = label
   find('h2').textContent = heading
   find('.ws-address').textContent = target.href
-  find('.ws-profile').hidden = !target.github || !desktop
+  profile.setAttribute('aria-label', (info.name || 'Site') + ' session')
+  find('.ws-profile').hidden = info.mode !== 'remember' || !desktop || !!sample
+  if (info.subject) find('.ws-title small').textContent = pageName
+  const badge = find('.ws-environment')
+  badge.hidden = !environment
+  badge.dataset.env = info.environment
+  badge.textContent = environment
   find('.ws-detail').textContent = !desktop
     ? 'The office will keep your place while you visit this site.'
     : !target.secure
@@ -93,11 +114,35 @@ export function showWorkspace(anchor, url, ticket) {
         : target.github
           ? 'Use GitHub directly. Your conversation stays at your desk.'
           : 'This page will open in a temporary session, separate from your office.'
-  btn('open').hidden = !desktop
-  btn('browser').hidden = !desktop
+  if (target.secure && info.name && !info.configured)
+    find('.ws-detail').textContent =
+      'The path looks like ' + info.name + '. Check the unverified host before opening.'
+  if (info.mode === 'remember' && desktop && !target.github)
+    find('.ws-detail').textContent =
+      'Keep this visit temporary or remember a separate sign-in on this device.'
+  if (browserOnly)
+    find('.ws-detail').textContent = 'Your site policy opens this address in the default browser.'
+  if (environment === 'Production')
+    find('.ws-detail').textContent =
+      'Production site. Check the account and target before making any changes.'
+  if (sample)
+    find('.ws-detail').textContent = 'Explore fictional release evidence. No connection or sign-in needed.'
+  btn('open').hidden = !desktop && !sample
+  btn('open').textContent = sample
+    ? 'Explore example'
+    : browserOnly
+      ? 'Open in browser'
+      : environment === 'Production'
+        ? 'Open production'
+        : 'Open here'
+  btn('browser').hidden = !desktop || !!sample || browserOnly
   const browser = find('a')
-  browser.hidden = desktop
-  if (!desktop) browser.href = target.href
+  browser.hidden = desktop || !!sample
+  if (!browser.hidden) browser.href = target.href
+  if (shelf.full() && !browserOnly && (desktop || sample)) {
+    btn('open').disabled = true
+    notify('All ' + pageLimit + ' pages are in use. Close one from your desk first.')
+  }
   const tools = ['back', 'reload', 'size', 'park']
   for (const name of tools) btn(name).hidden = true
   profile.onchange = () => {
@@ -110,14 +155,7 @@ export function showWorkspace(anchor, url, ticket) {
     closing = false,
     settled = false,
     timer
-  const active = () => current?.id === id && !closing
-  const trigger = document.createElement('button')
-  trigger.type = 'button'
-  trigger.className = reduced() ? 'ws-return ws-still' : 'ws-return'
-  trigger.popover = 'manual'
-  trigger.innerHTML = icon('sprout', 17)
-  trigger.append('Return to ' + host)
-  trigger.title = 'Resume this page or close it before opening another'
+  const active = () => shelf.owns(id) && !closing
   function position() {
     if (!active() || !ready || !dialog.open || parked || !settled) return
     const { x, y, width, height } = page.getBoundingClientRect()
@@ -144,15 +182,13 @@ export function showWorkspace(anchor, url, ticket) {
     observer.disconnect()
     window.removeEventListener('resize', position)
     clearTimeout(timer)
-    parentDialog?.removeEventListener('close', leaveParent)
-    trigger.remove()
     send('close')
-    current = undefined
     dialog.classList.add('ws-leaving')
     dialog.inert = true
     function finish() {
       dialog.close()
       dialog.remove()
+      shelf.release(id)
       if (!immediate && anchor?.isConnected) anchor.focus({ preventScroll: true })
     }
     if (immediate || parked || reduced()) finish()
@@ -160,12 +196,16 @@ export function showWorkspace(anchor, url, ticket) {
   }
   function resume() {
     if (!parked || !active()) return
+    if (shelf.showing()) return
     parked = false
-    parentDialog?.removeEventListener('close', leaveParent)
-    trigger.hidePopover()
-    document.body.append(trigger)
+    shelf.activate(id)
+    document.body.append(dialog)
     dialog.showModal()
-    send('resume')
+    btn('close').focus()
+    send('resume')?.then((ok) => {
+      if (!ok && active() && !parked)
+        notify('Could not bring this page back. Close it and try opening the link again.')
+    })
     reveal()
   }
   function receive(state) {
@@ -178,8 +218,8 @@ export function showWorkspace(anchor, url, ticket) {
         profile.value === 'temporary'
           ? 'Private to this visit'
           : profile.value === 'work'
-            ? 'Work GitHub session'
-            : 'Personal GitHub session',
+            ? 'Work session'
+            : 'Personal session',
       )
       position()
     } else if (state === 'blocked')
@@ -190,38 +230,25 @@ export function showWorkspace(anchor, url, ticket) {
       find('h2').textContent = 'Page unavailable'
     }
   }
-  current = {
+  shelf.register({
     id,
+    example: !!sample,
     url: target.href,
     receive,
     resume,
     close,
-    remind() {
-      if (parked) {
-        resume()
-        notify('Finish or close this page to open another link.')
-      }
-    },
-  }
-  let parentDialog
-  function leaveParent() {
-    if (!active() || !parked) return
-    document.body.append(trigger)
-    trigger.showPopover()
-  }
+    info,
+    host,
+    label: pageName,
+  })
   btn('park').onclick = () => {
     parked = true
     send('hide')
     dialog.close()
-    parentDialog = Array.from(document.querySelectorAll('dialog:modal')).at(-1)
-    if (parentDialog) {
-      parentDialog.append(trigger)
-      parentDialog.addEventListener('close', leaveParent, { once: true })
-    }
-    trigger.showPopover()
+    dialog.remove()
+    shelf.release(id, true)
     if (anchor?.isConnected) anchor.focus({ preventScroll: true })
   }
-  trigger.onclick = resume
   btn('copy').onclick = async () => {
     try {
       await navigator.clipboard.writeText(target.href)
@@ -242,7 +269,8 @@ export function showWorkspace(anchor, url, ticket) {
   }
   btn('forget').onclick = async () => {
     const name = profile.value
-    if (await send('forget', { profile: name })) notify('Cleared the ' + name + ' GitHub sign-in.')
+    if (await send('forget', { profile: name, url: target.href })) notify('Cleared the ' + name + ' sign-in.')
+    else notify('Sign-in unchanged. Close any pages using this profile before clearing it.')
   }
   btn('size').onclick = () => {
     const wide = dialog.classList.toggle('ws-wide')
@@ -261,6 +289,7 @@ export function showWorkspace(anchor, url, ticket) {
   dialog.addEventListener('keydown', (e) => e.stopPropagation())
   btn('open').onclick = async () => {
     if (launched || !active()) return
+    if (browserOnly) return btn('browser').onclick()
     launched = true
     btn('open').disabled = profile.disabled = btn('browser').disabled = btn('forget').disabled = true
     const ok = await send('open', { url: target.href, profile: profile.value, ticket })
@@ -283,12 +312,16 @@ export function showWorkspace(anchor, url, ticket) {
     find('h2').textContent = 'Opening ' + host + '…'
     find('.ws-detail').textContent = ''
     if (!ready) notify('Connecting…')
-    for (const name of tools) btn(name).hidden = false
+    for (const name of tools) btn(name).hidden = !!sample && ['reload', 'back'].includes(name)
+    if (sample) {
+      sample.render(page)
+      notify('Fictional example · Set aside to compare the other pages.')
+    }
     dialog.classList.add('ws-live')
     btn('close').focus()
     reveal()
   }
-  document.body.append(dialog, trigger)
+  document.body.append(dialog)
   dialog.showModal()
   btn('close').focus({ preventScroll: true })
 }

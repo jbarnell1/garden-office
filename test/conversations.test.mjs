@@ -153,6 +153,16 @@ test('planning guidance is explicit, scoped to reception and absent from the hum
   assert.equal((await plan(intake, true)).status, 'ok')
   assert.equal(hosts[1].messages[0].text, intakeGuide + 'Plan')
   assert.equal((await status(intake)).messages.at(-1).text, 'Plan')
+  const goal = 'Check the release'
+  const sendRelease = async (id, planning) =>
+    request('send', { id, turn: (await status(id)).turn, text: goal, ...(planning ? { intake: true } : {}) })
+  assert.equal((await sendRelease(id, false)).status, 'ok')
+  assert.equal(hosts[0].messages[0].text, goal)
+  hosts[1].emit({ type: 'done' })
+  hosts[1].reportServices = async () => ['Grafana']
+  assert.equal((await sendRelease(intake, true)).status, 'ok')
+  assert.match(hosts[1].messages[1].text, /Session MCP hints: Grafana\./)
+  assert.equal((await status(intake)).messages.at(-1).text, goal)
 })
 
 test('separate chats in one folder cannot reuse a turn, interrupt or an approval', async (t) => {

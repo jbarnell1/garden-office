@@ -45,6 +45,8 @@ Pick an empty desk, choose Claude Code, Codex or the [GitHub Copilot CLI preview
 
 **Start with a request.** In Local sessions, choose **Talk to Maya**. Ask for a plan, review the proposed roles and decide whether to start. While the team works, [hover or tap a name](docs/GUIDE.md#glance-at-a-desk) to see its current activity.
 
+**[Is it ready to release?](https://jbarnell1.github.io/garden-office/#release)** Follow a fictional booking fix through Jira, GitHub, Argo CD and Grafana. [Set pages aside](docs/CONNECTED-WORKSPACES.md) and compare staging with production without losing your draft.
+
 **[Review a pull request](docs/BROWSER-HANDOFF.md).** Open a matched GitHub review or an agent’s web link in a desktop workspace. Set it aside, keep chatting and return to the same page. [Try the link preview](https://jbarnell1.github.io/garden-office/#conversation) by choosing **Allow once → How reviews work** in the fictional practice chat.
 
 **[Voice beta](docs/GUIDE.md#voice-beta).** On supported local browsers, hold the microphone to dictate, release to edit, then send when ready. Use the speaker for a completed reply when your device has a matching local voice. Desktop capture requires a [private adapter](docs/ELECTRON-BUILD.md). The hosted demo never records.

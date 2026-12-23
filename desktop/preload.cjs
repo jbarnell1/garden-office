@@ -77,6 +77,7 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
     pendingApproach = false
   },
   forgetProject: (key) => ipcRenderer.invoke('garden:forget', key),
+  sites: async () => ipcRenderer.invoke('garden:sites', await active),
   surface: (cmd) => {
     if (['open', 'external', 'forget'].includes(cmd?.action) && !navigator.userActivation.isActive)
       return Promise.resolve(false)

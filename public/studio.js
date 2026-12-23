@@ -2130,6 +2130,7 @@ function showSample(start, backToProject = false) {
     modal,
     root: $('#conversation'),
     profile: $('#profile'),
+    release: project.hosted && location.hash === '#release',
     name: labelAt(pair[index]),
     dismiss: backToProject ? () => source(true) : dismiss,
     motion: options.motion,
@@ -2938,7 +2939,7 @@ function bind() {
     )
 }
 async function start() {
-  bindWorkspace(() => options.motion)
+  await bindWorkspace(() => options.motion)
   $$('[data-i]').forEach((b) => (b.innerHTML = icon(b.dataset.i)))
   const [mod, p, config] = await Promise.all([import('./scene.js'), api('project'), api('preferences')])
   project = p
@@ -2979,7 +2980,7 @@ async function start() {
         chapterFor(location.hash) ||
         readPostcard(location.hash) ||
         recordLink(location.hash) ||
-        ['#hq', '#observatory', '#crew', '#campus', '#iris', '#portrait', '#marmalade', '#conversation'].includes(location.hash)
+        ['#hq', '#observatory', '#crew', '#campus', '#iris', '#portrait', '#marmalade', '#conversation', '#release'].includes(location.hash)
       )
         location.reload()
     })

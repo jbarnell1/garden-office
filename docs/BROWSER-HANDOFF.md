@@ -26,17 +26,17 @@ An assignment should include the question, environment, time range, authorized s
 | --- | --- | --- |
 | Local changes | Unpublished patch, file context, follow-up to the author | A remote review once the commit is published and matched |
 | GitHub | Check summary and review state | [Files changed, comments and approval](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews) |
-| Jira, proposed | Issue key, title and why Maya brought it up | The issue, transitions, attachments and discussion |
-| Argo CD, proposed | Application, environment and last verified health | The resource tree, logs, sync and rollback |
-| Grafana, proposed | The observed change and exact time interval | Dashboard or panel with the relevant time range |
+| Jira | Issue key, title and why Maya brought it up | The issue, transitions, attachments and discussion |
+| Argo CD | Application, environment and last verified health | The resource tree, logs, sync and rollback |
+| Grafana | The observed change and exact time interval | Dashboard or panel with the relevant time range |
 
 A single contextual action should sit beside the evidence. Keep the current conversation and draft in place. Refresh through an existing authorized read or an explicit user check when the person returns. Never treat a browser visit as approval, a completed deployment or resolution of an incident.
 
 ## Inside the office
 
-A [WebContentsView](https://www.electronjs.org/docs/latest/api/web-contents-view) runs the original site in its own sandbox, with the office controls around it. Garden Office does not restyle the page, collect its contents or send it to an agent. Use the small minimize control to return to chat without losing the page. Close the page when done. Only one page can be open.
+A [WebContentsView](https://www.electronjs.org/docs/latest/api/web-contents-view) runs the original site in its own sandbox, with the office controls around it. Garden Office does not restyle the page, collect its contents or send it to an agent. Use the small minimize control to return to chat without losing the page. Close the page when done. The [page stack](CONNECTED-WORKSPACES.md) keeps up to four pages alive. Only the selected page can appear over the office.
 
-The default session lasts for this visit. GitHub.com also offers two separate remembered [sessions](https://www.electronjs.org/docs/latest/api/session) shared across local projects. **Forget sign-in** clears the selected local profile. Your CLI, usual browser and office may each have a different identity.
+The default session lasts for this visit. GitHub.com and approved sites in remember mode offer two separate remembered [sessions](https://www.electronjs.org/docs/latest/api/session) shared across local projects. **Forget sign-in** clears the selected local profile. Your CLI, usual browser and office may each have a different identity.
 
 ## When to use the browser
 
@@ -44,4 +44,4 @@ The office blocks pop-ups, downloads, permission requests, subframes and navigat
 
 ## Boundary for future integrations
 
-GitHub Enterprise Server, Jira, Argo CD and Grafana can appear as ordinary web links. A verified integration needs private origin configuration, approved routing and scoped object identifiers. Keep production separate from test. Preserve certificate checks and [Electron isolation](https://www.electronjs.org/docs/latest/tutorial/security). Neither a redirect nor a message can request an external application launch. See [managed Mac checks](ELECTRON-BUILD.md).
+Jira, GitHub, Argo CD and Grafana have distinct link treatments. Recognizing a path is a display hint only. Private origin rules enable short references, environment labels and remembered sign-in. Status reads and actions still belong to authorized tools and the original site. Keep production separate from test. Preserve certificate checks and [Electron isolation](https://www.electronjs.org/docs/latest/tutorial/security). Neither a redirect nor a message can request an external application launch. See [managed Mac checks](ELECTRON-BUILD.md).

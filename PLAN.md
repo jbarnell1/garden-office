@@ -407,13 +407,26 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 
 ### 18. Workspace windows
 
-**Implemented upstream.** The [desktop workspace](docs/GUIDE.md#open-a-link-without-losing-the-conversation) opens one real page, lets you set it aside and returns to the same draft. GitHub.com supports two opt-in remembered sessions. Other web links open in temporary sessions. The [fictional walkthrough](https://jbarnell1.github.io/garden-office/#conversation) demonstrates the preview and browser route. Managed Mac and private sign-in validation remain with the downstream maintainer.
+**Implemented upstream.** The [desktop workspace](docs/GUIDE.md#open-a-link-without-losing-the-conversation) opens a real site, lets you set it aside and returns to the same draft. Milestone 19 extends this to four pages. GitHub.com supports two opt-in remembered sessions. Other web links open in temporary sessions. The [fictional walkthrough](https://jbarnell1.github.io/garden-office/#conversation) demonstrates the preview and browser route. Managed Mac and private sign-in validation remain with the downstream maintainer.
 
 **Goal.** Open a matched GitHub review and links from an agent’s reply inside a familiar, softly animated frame. Keep the real site, its identity and the conversation distinct. Support a wider review, a quick return to the draft, keyboard navigation and reduced motion. Keep the browser available when a site needs it.
 
 **Authority.** No request until a person chooses a link. Recheck matched reviews. Keep GitHub sign-in in its own sandboxed desktop session, with a way to forget it. Give other web origins temporary sessions. Preserve untrusted source as text where launching would invoke code, local files or another application. Never give a website office IPC, CLI access or a way to approve an agent turn. Keep public examples fictional.
 
 **Acceptance.** Exercise links in prose and tables, misleading destinations, interrupted loads, close, return, checkout changes, native isolation and the public demo. Verify company sign-in and policy separately on a managed Mac using the [downstream contract](docs/ELECTRON-BUILD.md).
+
+### 19. Connected workspaces
+
+**Implemented upstream.** [Follow the fictional release](https://jbarnell1.github.io/garden-office/#release) or read the [walkthrough](docs/CONNECTED-WORKSPACES.md). Desktop supports four live pages, per-origin policy, environment labels and intake hints from PATH and a supported Codex session. Tested with simulated provider and site data. Private host configuration, SSO and managed Mac acceptance remain downstream under contract revision 5.
+
+**Goal.** Let a conversation carry the evidence for a release. Keep the original tools, provider permissions and the office’s visual language.
+
+1. **19.1 · Platform intelligence.** Recognize Jira issues, GitHub reviews, Argo CD applications and Grafana dashboard links. Resolve short references only when unambiguous. Show the real destination before visiting it.
+2. **19.2 · Continuity.** Keep several related pages at a desk. Preserve the live page, draft and keyboard focus. Never silently discard a page or share it with another project.
+3. **19.3 · Enterprise configuration.** Accept reviewed, exact origins, account policies and environment mappings from a private desktop build. Keep login data separate. Support managed-browser-only sites.
+4. **19.4 · Agent awareness.** Give Maya a small, current account of available provider tools. Separate installation, authorized access and observed evidence. No implicit tool calls or new permissions.
+5. **19.5 · Environments.** Keep production visible when following operational evidence. Avoid guessing from an agent’s wording. Make the intended destination and risk clear.
+6. **19.6 · Downstream validation.** Exercise a fictional release across all four surfaces, isolation, navigation, failures, keyboard and reduced motion. Supply private setup and managed Mac acceptance checks in the [build contract](docs/ELECTRON-BUILD.md).
 
 ## Pixel Agents coverage
 

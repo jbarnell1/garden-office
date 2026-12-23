@@ -1,6 +1,6 @@
 # Garden Office · downstream Electron build
 
-**Contract revision 4** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
+**Contract revision 5** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
 
 Garden Office is a local desktop workspace for conversations with installed coding assistants. The 3D office shows people, projects and requests for attention. Provider tools keep their credentials, permissions and execution. Each person runs an independent app.
 
@@ -18,6 +18,45 @@ Garden Office is a local desktop workspace for conversations with installed codi
 - For direct DMG distribution, confirm access to a **Developer ID Application** identity and Apple notarization for the chosen team. Check any profile requirements against actual restricted capabilities. Sign nested components and the app with an Electron-aware signing tool, hardened runtime and secure timestamps. Inspect final entitlements individually. Use only the runtime exceptions needed by the pinned Electron build. Package and sign the DMG, submit for notarization, review the result and staple the ticket. See [Electron signing](https://www.electronjs.org/docs/latest/tutorial/code-signing) and [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 - Verify the installed app with `codesign --verify --deep --strict --verbose=2` and `spctl --assess --type execute --verbose=4` followed by the app path. Run `xcrun stapler validate` on the DMG. Test a downloaded copy on a clean managed Mac. Record the final DMG SHA-256 separately from the unsigned checks. Retain the previous approved DMG for rollback.
 
+## Revision 5 · connected workspaces on a managed Mac
+
+This extends revision 4. Keep its GitHub checks and add this matrix. No new Apple entitlement is requested. The public build has no company configuration. **Do not copy the private configuration or test receipts upstream.**
+
+### Private build input
+
+In the reviewed private import, replace the empty array in [desktop/sites.mjs](../desktop/sites.mjs) before staging and signing. The array below illustrates the shape with reserved, fictional origins. Keep the list in the private build process. Do not load it from a project, chat, page or runtime download. Anyone with the installed package can read these settings. Include no credentials.
+
+```js
+export const sites = siteRules([
+  { origin: 'https://issues.example.invalid', service: 'jira', projects: ['SEAT'], mode: 'browser' },
+  { origin: 'https://code.example.invalid', service: 'github', repositories: ['canopy/bookings'], mode: 'remember' },
+  { origin: 'https://stage.example.invalid', service: 'argo', environment: 'staging', mode: 'temporary' },
+  { origin: 'https://metrics.example.invalid', service: 'grafana', environment: 'production',
+    mode: 'remember', assets: ['https://static.example.invalid'] }
+])
+```
+
+- Start with **browser** (the default for a configured site) until embedding is approved. This requests the operating system’s default browser after confirmation. Check that it opens an approved work profile. **temporary** permits an isolated visit. **remember** also offers Work and Personal profiles partitioned by origin. GitHub.com retains its original default. Unlisted sites still have temporary visits. This configuration is **not** a global network allowlist. Enforce wider restrictions through the private main-process policy and managed network.
+- Use unique canonical HTTPS origins, including nonstandard ports where needed. No paths, wildcards or trailing slash. Up to 32 sites and 32 entries per list. Use environment only for a dedicated origin, one of `production`, `staging`, `development`, `test`. Omit it on shared hosts. Use project keys and repository slugs only for sites with root-level standard routes. Duplicate mappings leave short references unresolved. Use full links for other deployments. GitHub Enterprise reference routing does not change the GitHub.com CLI status resolver.
+- Each extra asset origin allows subresource requests, including scripts and APIs, within that site's session. Review it as trusted code. It cannot grant top-level navigation. Do not list identity providers as assets. For Entra, MFA, embedded-login restrictions, subframes, pop-ups or redirects to another origin, keep **browser** unless an independently reviewed private implementation supports the full flow. Never collect browser cookies or disable certificate, sandbox or host checks.
+- Confirm that [the staged payload](../scripts/desktop-payload.mjs) includes the site policy, workspace modules and intake tool helper. Run `node --test test/connected-sites.test.mjs desktop/workspace.test.mjs test/conversation-codex.test.mjs`, `node scripts/check-desktop.mjs --workspace`, `npm run check:quality` and the Mac packaging checks above. The smoke test replaces the rules in its disposable process. Invalid private configuration should fail the private build. Import `desktop/sites.mjs` in private CI before packaging and assert the expected policy without printing its contents.
+
+### Finder test matrix
+
+Use the signed app, approved accounts and disposable work items. Repeat on a clean install and an upgrade. Compare the [fictional walkthrough](CONNECTED-WORKSPACES.md) with private results. Do not submit a review, transition an issue, sync a deployment or edit a dashboard during these checks.
+
+| Test | Required result |
+| --- | --- |
+| Jira | A mapped issue opens the expected host and ticket. An unknown or ambiguous key stays text. Check SSO, cancel and browser fallback. |
+| GitHub | Confirm enterprise short references independently of the GitHub.com checkout match. Verify the PR files and revision. |
+| Argo CD | Test a staging app and a production link side by side. A query or link label cannot override the origin badge. Verify namespace and cluster on the site. |
+| Grafana | Check dashboard UID, variables, panel, relative and absolute times. Ensure the intended data and styles load. Use the browser if required. |
+| Continuity | Park four pages, check the fifth cannot replace one, move between desks and return to a scrolled page. Verify drafts, pointer and keyboard controls, reduced motion, display scaling and VoiceOver. Switch projects and confirm all views close. |
+| Session separation | Test two sites and two profiles, restart, clear one with all its pages closed, verify unaffected profiles separately. Check VPN loss, SSO expiry, TLS failure and host lookalikes. |
+| Maya | Use a planning request and an ordinary chat. Check CLI hints against Finder PATH. Verify Codex metadata with a supported provider and with MCP unavailable. No secrets, automatic actions or permissions inferred. Validate any approved private CLI or MCP adapters within their provider. |
+
+Report pass, blocked or deferred per row in the private receipt. For a blocked site, fall back to browser mode, rebuild, retest and report only the generic capability gap. Roll back to the previous approved package if isolation or signed launch fails.
+
 ## Revision 4 · GitHub and links on a managed Mac
 
 The [workspace window](BROWSER-HANDOFF.md) introduces a separate sandboxed web session inside the desktop window. No additional Apple capability is requested. Review network policy and site storage separately from signing and voice. Never import browser cookies, CLI tokens or provider credentials.
@@ -26,7 +65,7 @@ The [workspace window](BROWSER-HANDOFF.md) introduces a separate sandboxed web s
 2. Use an approved test repo. Choose **Changes → GitHub → Check PR → Review files on GitHub**. Verify the host, exact repository, number and account. Cancel once. Try again after a minute, after switching checkout and after a fresh check. A stale match must require another check. No review submission is required.
 3. Preview a reply link with an unsent draft. Expand, resize, move between Retina and external displays, set aside, resume and close with Escape. Verify focus, draft, reduced motion and VoiceOver. Test project switch, companion mode, reload and quit. No page should cover another office or receive office commands.
 4. Check **This visit** first. With approved test identities verify **Work** and **Personal** remain separate after restart. Check **Forget sign-in** for one, restart and confirm the other still works. Check cancellation, VPN offline, TLS failure, blocked pop-ups, Entra MFA and managed browser fallback. Verify camera, microphone, downloads and unapproved destinations stay blocked. Keep private URLs, screenshots, credentials and page contents out of upstream receipts.
-5. The upstream persistent profiles and matched PR resolver cover GitHub.com only. Test private web links as temporary sessions only where permitted. If external sites are prohibited, disable them in the private build at the main-process boundary. For enterprise review, privately maintain exact approved HTTPS origins, separate partitions per origin and identity, the corresponding Git/CLI resolver and any narrowly reviewed sign-in redirects. Keep the displayed origin accurate throughout. Test redirects back, cancellation and cross-environment isolation. Never relax certificate checks, enable Node or grant provider access. Use the managed browser when sign-in policy requires it.
+5. Revision 5 extends persistent profiles to approved origins. The matched PR resolver covers GitHub.com only. Test private web links as temporary sessions only where permitted. If external sites are prohibited, disable them in the private build at the main-process boundary. For enterprise review, privately maintain exact approved HTTPS origins, separate partitions per origin and identity, the corresponding Git/CLI resolver and any narrowly reviewed sign-in redirects. Keep the displayed origin accurate throughout. Test redirects back, cancellation and cross-environment isolation. Never relax certificate checks, enable Node or grant provider access. Use the managed browser when sign-in policy requires it.
 
 ## Next delivery · push-to-talk dictation
 
@@ -58,6 +97,7 @@ Test allow, deny, revoke, unavailable hardware, interrupted recording, closing a
 Contract revision and imported upstream commit
 Private build reference and architecture (keep internal)
 Signed DMG / notarization / clean install / upgrade / rollback
+Connected workspaces by service / environment accuracy / four-page return / Maya evidence
 Workspace isolation / PR checks / sign-in and forget / browser fallback / display and keyboard
 Voice disabled or enabled, transcription path, permission and cancellation tests
 Passed / blocked / deferred for each requirement, with evidence held privately

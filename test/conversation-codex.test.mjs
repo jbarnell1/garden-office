@@ -105,6 +105,10 @@ async function fixture(mode, threadId) {
       const sandbox = { type: mode === 'ignoredRestriction' ? 'workspaceWrite' : 'readOnly' }
       reply({ thread, cwd: process.cwd(), model: 'custom', sandbox })
       stage = 'turn'
+    } else if (method === 'mcpServerStatus/list') {
+      assert.deepEqual(params, { threadId, limit: 64, detail: 'toolsAndAuthOnly' })
+      if (mode === 'silentMenu') continue
+      reply({ data: [{ name: 'jira', tools: { read: { description: 'private name' } } }] })
     } else if (method === 'model/list') {
       assert.deepEqual(params, { limit: 64, includeHidden: false })
       if (mode === 'silentMenu') continue
@@ -337,8 +341,10 @@ test('Codex reports a filtered model menu asynchronously and never waits for a m
     hostId: threadId,
     models: ['gpt-test', 'legacy'],
   })
+  assert.deepEqual(await chat.reportServices(), ['Jira'])
   await chat.close()
   const silent = await openCodex(s.opts, s.launch('silentMenu'))
+  assert.deepEqual(await silent.reportServices(), [])
   await silent.close()
   assert.equal(s.events.filter((e) => e.models).length, 1)
 })

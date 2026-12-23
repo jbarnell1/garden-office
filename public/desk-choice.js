@@ -54,7 +54,7 @@ const toolsPanel = `<details data-tools>
   <summary>Check work tools</summary>
   <form autocomplete="off">
     <label>Command names
-      <input data-tool-names value="gh argo argocd kubectl" autocomplete="off" autocapitalize="off"
+      <input data-tool-names value="gh jira acli argocd grafana kubectl" autocomplete="off" autocapitalize="off"
         spellcheck="false" maxlength="${(toolLimits.length + 2) * toolLimits.count}" aria-describedby="tool-hint">
     </label>
     <small id="tool-hint">Up to ${toolLimits.count} names, separated by spaces or commas. Leave out paths, arguments and secrets.</small>

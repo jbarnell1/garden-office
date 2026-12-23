@@ -6,6 +6,16 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pullFiles } from '../lib/pull-files.mjs'
 
+import { sites } from './sites.mjs'
+import { siteRules } from '../public/site-policy.js'
+sites.splice(
+  0,
+  sites.length,
+  ...siteRules([
+    { origin: 'https://issues.example.invalid', service: 'jira', projects: ['SEAT'], mode: 'remember' },
+    { origin: 'https://app.example.invalid', service: 'argo', mode: 'browser', environment: 'production' },
+  ]),
+)
 const home = process.env.GARDEN_CHECK_HOME
 const profile = join(home, 'profile')
 mkdirSync(profile, { recursive: true })
@@ -22,7 +32,7 @@ const fail = (e) => {
 process.on('unhandledRejection', fail)
 dialog.showErrorBox = () => fail('Startup failed')
 dialog.showMessageBox = async (_, options) => {
-  assert.match(options.message, /Forget the work GitHub/)
+  assert.match(options.message, /Forget the work sign-in for github/)
   return { response: 1 }
 }
 shell.openExternal = () => fail('Unexpected external navigation')
@@ -106,6 +116,48 @@ async function verify(win) {
   assert.ok(view.getBounds().width >= width)
   await click('park')
   await until(() => !view.getVisible(), 'parked')
+  const openLink = (url) =>
+    run(
+      "import('./workspace.js').then(({showWorkspace})=>showWorkspace(document.querySelector('button'),'" +
+        url +
+        "'))",
+    )
+  await openLink('https://app.example.invalid/applications/booking')
+  assert.equal(await run("document.querySelector('[data-ws=open]').textContent"), 'Open in browser')
+  assert.equal(await run("document.querySelector('#workspace .ws-environment').textContent"), 'Production')
+  assert.equal(
+    await run(
+      "gardenDesktop.surface({action:'open',id:crypto.randomUUID(),url:'https://app.example.invalid/applications/booking',profile:'temporary'})",
+    ),
+    false,
+  )
+  await click('close')
+  await until(() => run("!document.querySelector('#workspace')"), 'browser-only dismissed')
+  app.once('session-created', (site) =>
+    site.protocol.handle('https', () => new Response('<title>Ticket</title>')),
+  )
+  assert.equal(
+    await run(`import('./reply-markup.js').then(({prose})=>{
+    const fragment=prose('SEAT-42 and UNKNOWN-7',{remaining:80})
+    const buttons=fragment.querySelectorAll('button')
+    return buttons.length===1&&buttons[0].dataset.webLink
+  })`),
+    'https://issues.example.invalid/browse/SEAT-42',
+  )
+  await openLink('https://issues.example.invalid/browse/SEAT-42')
+  await run("document.querySelector('#workspace select').value='work'")
+  await click('open')
+  const other = () =>
+    win.contentView.children.find((o) => o.webContents && o.webContents !== win.webContents && o !== view)
+  await until(() => other()?.getVisible(), 'second site')
+  assert.notEqual(other().webContents.session, guest.session)
+  assert.ok(!view.getVisible())
+  await click('park')
+  await run("document.querySelector('.ws-return').click()")
+  await run("document.querySelector('.ws-stack [data-platform=jira]').click()")
+  await until(() => other()?.getVisible(), 'restore second site')
+  await click('close')
+  await until(() => !other() && run("!document.querySelector('#workspace')"), 'close just one guest')
   await run("document.querySelector('.ws-return').click()")
   await until(() => view.getVisible(), 'resumed')
   assert.equal(child(), view)

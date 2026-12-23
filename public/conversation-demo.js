@@ -1,3 +1,5 @@
+import { closeExamples } from './workspace-shelf.js'
+import { releaseReply } from './workspace-example.js'
 import { conversationPanel } from './conversation.js'
 import { reviewDesk } from './change-review.js'
 import { esc } from './studio-ui.js'
@@ -10,7 +12,7 @@ const prompt = {
   detail: 'reservations.js\n− ' + before + '\n+ ' + after,
   options: ['allow', 'deny'],
 }
-const tip = 'Try “review”, “tests”, “show the diff” or “start over”.'
+const tip = 'Try “release”, “review”, “tests”, “show the diff” or “start over”.'
 const reviewQuestion = {
   type: 'question',
   title: 'Which check should June try?',
@@ -122,7 +124,7 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
     }
     timer = schedule(step, motion ? 380 : 0)
   }
-  function start() {
+  function start(release = false) {
     if (ended) return
     clearLimit()
     applied = false
@@ -130,6 +132,11 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
     session.session = 'sample-claude'
     session.provider = 'claude'
     delete session.previousProvider
+    if (release === true) {
+      applied = true
+      session.messages = [turn('user', 'Is the window seat booking fix ready to release?')]
+      return stream(releaseReply)
+    }
     session.messages = [
       turn('user', 'Marmalade booked 9–10. How did I get her window seat at 9:15?'),
       turn('tool', 'Read · reservations.js'),
@@ -194,6 +201,12 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
     if (/^(?:start over|reset|replay)[.!]?$/i.test(text.trim())) return start()
     session.messages = session.messages.slice(-6)
     session.messages.push(turn('user', text))
+    if (/\brelease\b/i.test(text))
+      return stream(
+        applied
+          ? releaseReply
+          : 'The edit was declined, so there is no new release. Try “start over” to review it again.',
+      )
     if (/^(?:review|copilot|ask june|ask copilot)[.!]?$/i.test(text.trim())) {
       session.messages.push(turn('note', 'Scripted handoff · ' + session.name + ' → June · Copilot'))
       return stream('June can check whether the order of the bookings changes the answer.', reviewQuestion)
@@ -279,7 +292,7 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
 
 // Keep the live panel and its listeners intact. A scripted visit never
 // receives the live transport, session, file picker or persisted drafts.
-export function demoConversation({ root, profile, name, dismiss, motion, sheet, modal, focusBack }) {
+export function demoConversation({ root, profile, name, dismiss, motion, sheet, modal, focusBack, release }) {
   const stage = root.cloneNode(false)
   const worker = profile.dataset.session
   root.replaceWith(stage)
@@ -360,6 +373,7 @@ export function demoConversation({ root, profile, name, dismiss, motion, sheet, 
   })
   selection.observe(profile, { attributes: true, attributeFilter: ['hidden', 'data-session'] })
   function clear() {
+    closeExamples()
     selection.disconnect()
     window.removeEventListener('pagehide', clear)
     window.removeEventListener('hashchange', clear)
@@ -376,6 +390,6 @@ export function demoConversation({ root, profile, name, dismiss, motion, sheet, 
   }
   window.addEventListener('pagehide', clear)
   window.addEventListener('hashchange', clear)
-  sample.start()
+  sample.start(release)
   if (focusBack) stage.querySelector('[data-chat=back]')?.focus({ preventScroll: true })
 }

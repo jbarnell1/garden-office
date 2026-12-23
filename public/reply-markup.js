@@ -1,3 +1,4 @@
+import { decorateLink, referenceUrl } from './connected-sites.js'
 import { webAddress } from './web-address.js'
 import { lexer } from './marked.js'
 
@@ -47,6 +48,7 @@ export function prose(text, budget, code) {
     el.dataset.webLink = target.href
     el.setAttribute('aria-label', (label || target.host) + ' · ' + target.host)
     el.setAttribute('aria-haspopup', 'dialog')
+    decorateLink(el, target)
   }
   function implicitAddress(name) {
     return (/^(?:localhost:|127\.0\.0\.1:)/i.test(name) ? 'http://' : 'https://') + name
@@ -57,6 +59,22 @@ export function prose(text, budget, code) {
     if (token.tokens) return token.tokens.map(labelText).join('')
     return token.text || token.raw
   }
+  function references(parent, text) {
+    let last = 0
+    for (const match of text.matchAll(
+      /(?:^|[\s(])([A-Z][A-Z0-9]{1,15}-[1-9]\d{0,8}|[a-zA-Z0-9-]{1,39}\/[a-zA-Z0-9_.-]{1,100}#[1-9]\d{0,8})(?=$|[\s,.;:!?)\]])/g,
+    )) {
+      const name = match[1],
+        href = referenceUrl(name)
+      if (!href) continue
+      if (budget.remaining-- <= 0) break
+      const i = match.index + match[0].length - name.length
+      parent.append(text.slice(last, i))
+      link(parent, href, name, name)
+      last = i + name.length
+    }
+    parent.append(text.slice(last))
+  }
   function plain(parent, text) {
     // GFM already covers protocol links and www. Also accept bare site paths
     // and explicit ports from dev servers, without guessing at local filenames.
@@ -66,11 +84,11 @@ export function prose(text, budget, code) {
       if (budget.remaining-- <= 0) break
       const name = match[1].replace(/[.,;:!?)\]]+$/, '')
       const i = match.index + match[0].length - match[1].length
-      parent.append(text.slice(last, i))
+      references(parent, text.slice(last, i))
       link(parent, /^https?:/i.test(name) ? name : implicitAddress(name), name, name)
       last = i + name.length
     }
-    parent.append(text.slice(last))
+    references(parent, text.slice(last))
   }
   function table(parent, token) {
     const scroll = add(parent, 'div')

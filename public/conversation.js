@@ -109,6 +109,7 @@ function layout(uploads, newConversation, switchConversation, profile, configure
     <form class="cv-entry" autocomplete="off">
       <details class="cv-intake" hidden>
         <summary>Planning with Maya · next message</summary>
+        <small>For release or platform questions, Maya checks local command names and available provider tool metadata. Only matching tool names are shared. Sign-in and permissions stay with the provider.</small>
         <small>${esc(intakeGuide.trim())}</small>
         <button type="button" data-chat="skipPlanning">Skip planning instructions</button>
       </details>
@@ -204,6 +205,7 @@ export function conversationPanel({
   function hide() {
     view?.voice?.dispose()
     view?.checkpoint?.clear()
+    if (view) window.dispatchEvent(new CustomEvent('garden-desk'))
     view = undefined
     root.classList.remove('cv-focus')
     root.hidden = true
@@ -547,8 +549,11 @@ export function conversationPanel({
     view?.voice?.dispose()
     const v = { session, record, checkpoint: checkpointDraft() }
     view = v
+    root.dataset.practice = String(session.id === 'window-seat')
     root.innerHTML = layout(canAttach, newConversation, switchConversation, profile, configure)
     root.hidden = false
+    const detail = { id: session.id, name: session.name, head: root.querySelector('.cv-head') }
+    window.dispatchEvent(new CustomEvent('garden-desk', { detail }))
     const get = (selector) => root.querySelector(selector)
     const button = (key) => get('[data-chat="' + key + '"]')
     Object.assign(v, {
