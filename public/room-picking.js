@@ -98,10 +98,12 @@ export function roomPicker({
   const stations = desks.map((desk) => target(desk, 0.35))
   // The cast can move to a neighbour's desk. Only the approximate bounds
   // move with them. The final hit uses their posed clothing and furniture.
-  const garden = new Box3(
-    new Vector3(-plan.width / 2 - 4, -0.37, plan.depth / 2 - 0.2),
-    new Vector3(-3, 2.46, plan.depth / 2 + 2.4),
+  const garden = new Box3()
+  const hearth = new Box3().setFromCenterAndSize(
+    new Vector3(-plan.width / 2 + 0.48, 0.83, -plan.depth / 2 + 1.225),
+    new Vector3(0.64, 1.01, 1.25),
   )
+  let lastGarden
   const person = new Box3()
   function nearPerson({ root }) {
     if (!root.visible) return false
@@ -113,6 +115,10 @@ export function roomPicker({
   return (root, structure, camera, width, height, x, y) => {
     if (!width || !height) return
     ray.setFromCamera(point.set((2 * x) / width - 1, 1 - (2 * y) / height), camera)
+    if (structure.garden && structure.garden !== lastGarden) {
+      lastGarden = structure.garden
+      garden.setFromObject(lastGarden).expandByScalar(0.12)
+    }
     const records = ray.ray.intersectsBox(player)
     const pet = cat && ray.ray.intersectsBox(cat)
     const dock = lift?.visible && ray.ray.intersectsBox(cab.setFromCenterAndSize(lift.position, cabSize))
@@ -120,6 +126,7 @@ export function roomPicker({
     if (
       !(collection && ray.ray.intersectsBox(collection)) &&
       !ray.ray.intersectsBox(garden) &&
+      !(structure.hearthPose && ray.ray.intersectsBox(hearth)) &&
       !records &&
       !pet &&
       !dock &&
@@ -156,7 +163,23 @@ export function roomPicker({
     if (telescope && inside(hit.object, telescope)) return 'telescope'
     if (exhibit && inside(hit.object, exhibit)) return 'exhibit'
     if (inside(hit.object, lift)) return 'lift'
-    if (structure.garden && inside(hit.object, structure.garden)) return 'garden'
+    if (structure.garden && inside(hit.object, structure.garden)) {
+      if (!plan.headquarters && !(plan.storey ?? plan.floor)) {
+        const p = structure.garden.worldToLocal(hit.point.clone())
+        if (structure.region === 'cascadia' && Math.hypot(p.x, p.z - 0.14) < 0.55) return 'bowl'
+        // The transparent water never claims hits through a bridge or boat.
+        // Only the exposed pond bed and submerged fish have this height.
+        if (
+          ['kyoto', 'venice', 'cape'].includes(structure.region) &&
+          p.y > 0 &&
+          p.y < 0.16 &&
+          Math.abs(p.z) < 0.81 &&
+          Math.abs(p.x) < 1.51
+        )
+          return 'pond'
+      }
+      return 'garden'
+    }
     if (inside(hit.object, stereo)) return 'records'
     if (inside(hit.object, table)) return 'gather'
     if (inside(hit.object, bar)) return 'coffee'
@@ -167,6 +190,7 @@ export function roomPicker({
     if (pet && inside(hit.object, nook.root) && !nook.away?.()) return 'pet'
     if (tree && inside(hit.object, nook.root) && hit.point.y > 0.2) return 'windowSeat'
     if (!inside(hit.object, structure.root)) return door()
+    if (structure.hearthPose && hearth.containsPoint(hit.point)) return 'tend'
     if (
       !plan.floor &&
       Math.abs(hit.point.x - lobbyBoard.x) <= lobbyBoard.w / 2 + 0.032 &&

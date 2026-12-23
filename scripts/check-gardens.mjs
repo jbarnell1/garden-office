@@ -10,7 +10,7 @@ const { values } = parseArgs({ options: { channel: { type: 'string' }, shots: { 
 const browser = await chromium.launch({ channel: values.channel })
 const files = await assembleSite()
 try {
-  for (const { light, link } of postcards.slice(3)) {
+  for (const { light, link } of postcards) {
     const { region } = light
     const { page, base, issues } = await fixturePage(browser, files, { width: 1440, height: 900 }, false)
     page.on('console', (message) => {
@@ -21,18 +21,39 @@ try {
       if (values.shots) await page.screenshot({ path: join(values.shots, region + kind + '.png') })
     }
     try {
-      await page.goto(base + new URL(link).hash)
+      const hash = new URL(link).hash
+      // The original rain postcard keeps the exterior bowl out.
+      await page.goto(base + (region === 'cascadia' ? hash.replace('.rain.535.', '.partly.966.') : hash))
       await page.waitForSelector('#labels .label')
       await page.waitForTimeout(1550)
       await capture('')
       const canvas = page.locator('#scene')
       const frame = await canvas.boundingBox()
       const garden = page.locator('#scene[aria-label^="Corner garden"]')
-      await page.mouse.click(frame.x + frame.width * 0.151, frame.y + frame.height * 0.627)
+      if (['atlantic', 'socal'].includes(region)) await page.keyboard.press('v')
+      else await page.mouse.click(frame.x + frame.width * 0.151, frame.y + frame.height * 0.627)
       await garden.waitFor()
       await page.mouse.move(1, 1)
       await page.waitForTimeout(1420)
       await capture('-detail')
+      if (['kyoto', 'cascadia'].includes(region)) {
+        const x = frame.x + frame.width * (region === 'kyoto' ? 0.59 : 0.5)
+        const y = frame.y + frame.height * (region === 'kyoto' ? 0.55 : 0.61)
+        await page.mouse.move(x, y)
+        await page.locator('#scene[data-hover=tend]').waitFor({ timeout: 4000 })
+        await page.mouse.click(x, y)
+        await page.mouse.move(1, 1)
+        await page.waitForTimeout(500)
+        await page.mouse.move(x, y)
+        await page.locator('#scene[data-hover=tend]').waitFor({ timeout: 4000 })
+        assert.match(
+          await page.locator('#roomHint').textContent(),
+          region === 'kyoto' ? /Watching the koi/ : /Light the fire bowl/,
+        )
+        await garden.waitFor()
+        await page.keyboard.press('f')
+        await page.mouse.move(1, 1)
+      }
       await page.keyboard.press('Escape')
       await garden.waitFor({ state: 'detached' })
       await page.waitForTimeout(800)

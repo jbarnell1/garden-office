@@ -45,6 +45,7 @@ import { projectSignals } from './release-fit.js'
 import { releaseOffice } from './release-office.js'
 import { pocketDesk } from './pocket-desk.js'
 import { pocketCounts } from './pocket-link.js'
+import { terraceVisit } from './terrace-visit.js'
 import { postcards, readPostcard } from './postcards.js'
 import { assignDesks } from './desk-assignments.js'
 import { showChanges } from './changes.js'
@@ -497,7 +498,10 @@ function showContext() {
   })
 }
 function drawBuilding(dt) {
-  if (!modal.open && options.motion) elapsed += dt
+  if (!modal.open && options.motion) {
+    elapsed += dt
+    terraceTime += dt
+  }
   if (flight) {
     if (modal.open || !locate(flight.id)) flight = null
     else if (!options.motion || (flight.progress += dt / 0.58) >= 1) {
@@ -512,6 +516,8 @@ function drawBuilding(dt) {
     office,
     minutes: landscape.minutes(),
     time: elapsed,
+    ...terrace.frame(terraceTime, options.region),
+    terraceTime,
     weather: options.weather,
     air: landscape.atmosphere(elapsed),
     quiet: !options.motion,
@@ -747,6 +753,14 @@ function refreshFloors() {
   if (focused) list.children[Math.min(+focused, list.children.length - 1)]?.focus({ preventScroll: true })
 }
 let introduction
+const terrace = terraceVisit()
+let terraceTime = 0
+function tendPlace() {
+  return terrace.action(
+    { region: options.region, level, byWindow: camera.byWindow, rain: landscape.air.rain, motion: options.motion },
+    terraceTime,
+  )
+}
 let postcardView = false
 function remember(field) {
   if (postcardView || (project.hosted && location.hash === '#campus')) return
@@ -1624,11 +1638,15 @@ function draw(dt, dirty, reserve) {
     }
   }
   if (options.motion && (active || (feed && ambient))) elapsed += dt * (feed ? 1 : speed)
+  const visiting = camera.byWindow === 'garden'
+  if (ambient && (visiting || feed || active)) terraceTime += dt
   const result = engine.render({
     t,
     dt,
     now: feed ? elapsed : t,
     ambientTime: elapsed,
+    ...terrace.frame(terraceTime, options.region),
+    terraceTime,
     minutes: landscape.minutes(),
     player,
     invited: !!(local && !standup && !liveReplay && !selectedId && !quiet && !detail && offerStory()),
@@ -1684,7 +1702,7 @@ function draw(dt, dirty, reserve) {
     result.greeting ||
     (!feed && playing) ||
     (ambient && (standup || result.actors.some((p) => p.walk > 0 || p.departing)))
-  const hz = frameRate({ focused, reserve, quiet, moving: !modal.open && moving, animated: feed && ambient })
+  const hz = frameRate({ focused, reserve, quiet, moving: !modal.open && moving, animated: (feed || visiting) && ambient })
   // Leave hidden name tags, playback and desk text alone. Exiting quiet
   // view schedules a fresh frame, also when ambient motion is off.
   invitations.position(
@@ -2538,6 +2556,9 @@ function commandAvailable(action) {
   if (action === 'hq') return !flight && !quiet && !disconnected
   if (liveReplay || flight) return false
   if (action === 'board') return (!overview || hq.active) && !quiet && !disconnected
+  if (action === 'garden' || action === 'tend')
+    return !overview && !selectedId && !hq.active && !decorEditor.active &&
+      (action === 'garden' || !!tendPlace())
   if (action === 'windowSeat') return !overview && !selectedId
   if (action === 'nextDesk' || action === 'prevDesk') return !!cycleTarget(action)
   if (action === 'worktreeOverview') return canInspectGit({})
@@ -2606,6 +2627,19 @@ function runCommand(action, preview = false) {
   if (action === 'light') return landscape.open()
   if (action === 'mute') return sound.mute()
   if (action === 'records') return sound.open()
+  if (action === 'garden') {
+    camera.toggleWindow('garden')
+    const gesture = tendPlace()
+    $('#terrace-status').textContent = camera.byWindow === 'garden' && gesture && options.keys
+      ? gesture.title + ' with F.'
+      : ''
+    return
+  }
+  if (action === 'tend') {
+    $('#terrace-status').textContent = tendPlace()?.use() ?? ''
+    invalidate()
+    return
+  }
   if (action === 'windowSeat') {
     camera.toggleWindow()
     return
@@ -2662,6 +2696,7 @@ function bind() {
       const title =
         (action === 'windowSeat'||action==='garden') && camera.byWindow
           ? 'Return to the room'
+          : action === 'tend' ? tendPlace()?.title
           : action === 'gather' && $('#gather').textContent
       hint(action, left, top, quiet || modal.open, title)
       if (
@@ -2842,7 +2877,11 @@ function bind() {
     if (decorEditor.active) return
     if (action === 'records' || action === 'light') return action
     if (action === 'board') return commandAvailable(action) ? action : undefined
-    if (action === 'garden')return !selectedId && !playback.current && !liveReplay?action:undefined
+    if (action === 'bowl' || action === 'pond') {
+      if (!commandAvailable('garden')) return
+      return camera.byWindow === 'garden' && commandAvailable('tend') ? 'tend' : 'garden'
+    }
+    if (action === 'garden' || action === 'tend') return commandAvailable(action) ? action : undefined
     if (action === 'windowSeat') return commandAvailable(action) ? action : undefined
     if (['food', 'water', 'marmalade'].includes(action))
       return options.motion && !playback.current && !liveReplay && !selectedId ? action : undefined
@@ -2852,7 +2891,6 @@ function bind() {
     return action
   }
   function useObject(action) {
-    if(action==='garden')return camera.toggleWindow('garden')
     if (action === 'pet') {
       if (engine.pet(performance.now() / 1000, !options.motion)) invalidate()
     } else if (['food', 'water', 'marmalade'].includes(action)) {

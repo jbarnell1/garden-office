@@ -99,7 +99,7 @@ export function cameraController({
   }
 
   function toggleWindow(view = true) {
-    const enter = !byWindow
+    const enter = byWindow !== view
     direct(false)
     if (enter) windowView(view)
     canvas.focus({ preventScroll: true })

@@ -1,6 +1,6 @@
 import { pulse } from './gesture-beats.js'
 import { mix, smooth, dist } from './blocking.js'
-import { faceOf } from './wardrobe.js'
+import { faceOf, glassesOf } from './wardrobe.js'
 
 // Choose one quiet beat per shared interval. Seats can be empty. A given
 // character keeps a preferred gesture across layout changes and replays.
@@ -70,13 +70,7 @@ export function deskRhythm(plan, actors, states, time, work, occupied, selected 
     const free = pulse(age, 0.45, 1.27, 5.17, 6.27)
     if (!free) continue
     const rest =
-      idle && turn === 2
-        ? 'water'
-        : (face === 1 || face === 5 || face === 8 || face === 11) && turn === 1
-          ? 'glasses'
-          : turn === 0
-            ? 'drink'
-            : 'tidy'
+      idle && turn === 2 ? 'water' : glassesOf(face) && turn === 1 ? 'glasses' : turn === 0 ? 'drink' : 'tidy'
     p.type *= 1 - free
     p.mouse = (p.mouse ?? 0) * (1 - free)
     p.ponder = (p.ponder ?? 0) * (1 - free)

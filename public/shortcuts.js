@@ -19,6 +19,8 @@ const commands = [
   ['quiet', 'Quiet view', 'Z', 'leaf'],
   ['light', 'Light and landscape', 'L', 'sunrise'],
   ['records', 'Visit the turntable', 'R', 'music'],
+  ['garden', 'Visit the corner garden', 'V', 'leaf'],
+  ['tend', 'Tend the fire or touch the water', 'F', 'sprout'],
   ['windowSeat', 'Visit the window seat', 'C', 'heart'],
   ['mute', 'Mute music and landscape', 'M', 'volume-x'],
   ['reset', 'Reset camera', '0', 'scan'],
@@ -107,7 +109,7 @@ export function shortcutGuide({ mac, desktop, keys, available, tour, conversatio
   const modifier = mac ? '⌘' : 'Ctrl + '
   const key = (name) => '<kbd>' + esc(name) + '</kbd>'
   const rows = commandsFor(tour)
-    .filter(([id]) => id !== 'guide')
+    .filter(([id]) => id !== 'guide' && (id !== 'tend' || available(id)))
     .map(
       ([id, label, k, symbol]) =>
         `<button data-command="${id}" ${available(id) ? '' : 'disabled'}>${icon(symbol)}<span>${label}</span>${key(id === 'find' ? modifier + k : k)}</button>`,
@@ -156,6 +158,8 @@ const synonyms = {
   light: 'landscape region weather season clock time rain surf sound',
   records: 'music vinyl radio record player album listen audio soundtrack mix volume',
   mute: 'silence stop player sound audio',
+  garden: 'terrace courtyard veranda hearth pond porch',
+  tend: 'flame fireplace fish pond',
   windowSeat: 'cat marmalade couch sofa bowls food water perch',
   quiet: 'hide controls',
 }

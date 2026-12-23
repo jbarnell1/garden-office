@@ -104,15 +104,17 @@ Follow the hillside steps through Cascadia’s spring flowers. Zoom out to see p
 
 [Follow Marmalade](https://jbarnell1.github.io/garden-office/#marmalade) from the sofa to her water bowl and up to the window perch. Tap the terracotta bowl for a snack, or choose **Reading break** to see her with Ada. Tap the leaf beside the zoom controls or press **Z** to fill the window with the garden. An amber button still lets you know if someone needs you. Press **Esc** to bring the controls back.
 
-| [Rain garden](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt) | [Sun terrace](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.2.isgpr) | [Snow day](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr) |
+| [Rain garden](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.7.ipsgrt) | [Sun terrace](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.6.isgpr) | [Snow day](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.7.psgr) |
 | --- | --- | --- |
-| [![Cascadia timber offices with a rooftop garden](public/card-cascadia.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.3.ipsgrt) | [![Terracotta roofs and arched windows in SoCal](public/card-socal.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.2.isgpr) | [![A snow-covered New England gable by the lighthouse](public/card-atlantic.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.3.psgr) |
+| [![The covered cedar lounge in Cascadia](public/card-cascadia.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.7.ipsgrt) | [![SoCal fountain and citrus trees](public/card-socal.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.6.isgpr) | [![The New England reading porch in winter](public/card-atlantic.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.7.psgr) |
 
 | [Kyoto · Koi garden](https://jbarnell1.github.io/garden-office/#postcard=1.kyoto.Spring.clear.920.64.52.2.7.irgspt) | [Venice · Canal landing](https://jbarnell1.github.io/garden-office/#postcard=1.venice.Spring.clear.920.64.52.2.7.irgspt) | [Cape Town · Penguin cove](https://jbarnell1.github.io/garden-office/#postcard=1.cape.Spring.clear.920.64.52.2.7.irgspt) |
 | --- | --- | --- |
 | [![Koi garden in Kyoto](public/card-kyoto.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.kyoto.Spring.clear.920.64.52.2.7.irgspt) | [![Canal landing in Venice](public/card-venice.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.venice.Spring.clear.920.64.52.2.7.irgspt) | [![Penguin cove in Cape Town](public/card-cape.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.cape.Spring.clear.920.64.52.2.7.irgspt) |
 
-Select the garden beside the front steps for a closer look. Press **Esc** to return. Each studio has two [original tracks](docs/LISTEN.md). Press **R** to visit the player, switch on the power and tap the selected sleeve to flip it.
+**Visit the terrace** beside the front steps or press **V**. Try [Cascadia at dusk](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.partly.966.64.52.2.7.ipsgrt) and click the fire bowl, or touch the water in Kyoto to call the koi. **F** does the same from the keyboard. Press **Esc** to return. [Tour all six terraces](docs/TERRACES.md).
+
+Each studio has two [original tracks](docs/LISTEN.md). Press **R** to visit the player, switch on the power and tap the selected sleeve to flip it.
 
 ### Run Garden Office
 

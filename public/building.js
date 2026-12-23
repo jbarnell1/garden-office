@@ -173,6 +173,7 @@ export function createBuilding(renderer, dispose) {
   }
   const hitMaterial = new T.MeshBasicMaterial({ visible: false })
   let halfSpan = 1
+  let gardenPose
   let key, model, layout, windows, az, el, zoom, offsetX, offsetY
   function reset() {
     az = 0.335
@@ -292,9 +293,10 @@ export function createBuilding(renderer, dispose) {
       )
       if (roof) break
       {
-        const wing = courtyard({ ...floors[row].plan, width: w, depth: d, floor: row }, region, true).root
-        wing.position.y = y + 0.158
-        model.add(wing)
+        const wing = courtyard({ ...floors[row].plan, width: w, depth: d, storey: row }, region, true)
+        wing.root.position.y += y + 0.158
+        if (!row) gardenPose=wing.pose
+        model.add(wing.root)
       }
       const terrace = floors[row].plan.veranda
       if (terrace) veranda(model, kit, region, w, y, z)
@@ -426,6 +428,9 @@ export function createBuilding(renderer, dispose) {
     minutes,
     time,
     weather,
+    bowlLit,
+    rippleAge,
+    terraceTime = time,
     quiet,
     flight,
     disconnected,
@@ -482,6 +487,7 @@ export function createBuilding(renderer, dispose) {
       sun.shadow.needsUpdate = true
     }
     lighting(dusk)
+    gardenPose(quiet ? 0 : terraceTime, dusk, { season, lit: bowlLit, rain: air?.rain }, quiet ? undefined : rippleAge)
     const { offices } = finish(region)
     for (const { level, index, back } of windows) {
       const p = floors[level].people[index]

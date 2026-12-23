@@ -2,9 +2,10 @@
 import * as THREE from './three.js'
 import { collection } from './portrait-collection.js'
 import { newStyles } from './character-styles.js'
-import { outfit, faceOf } from './wardrobe.js'
+import { outfit, faceOf, glassesOf } from './wardrobe.js'
 import { mugPoint } from './desk-rhythm.js'
 import { footfall } from './blocking.js'
+import { pulse } from './gesture-beats.js'
 import { expression, speech } from './expression.js'
 
 const TAU = Math.PI * 2
@@ -286,7 +287,7 @@ function makeFace(head, p, theo) {
     add(head, new THREE.Mesh(windowHeads.get(p.name).clone(), cloth), 'Face')
     return fixedFeatures
   }
-  const glasses = p.frames ?? (p.name === 'Theo' || p.name === 'Finn' ? 0x392f32 : null)
+  const glasses = p.frames
   const ranges = []
   const f = new Tailor(p),
     eyes = p.miniature ? f : new Tailor(p),
@@ -730,7 +731,9 @@ function makeBody(parent, p, theo) {
     },
     72,
   )
-  if (p.name === 'Iris') {
+  if (p.trim) {
+    p.trim(b, p)
+  } else if (p.name === 'Iris') {
     // A jacquard yoke made of cream diamonds.
     b.surface(96, 8, p.seam, (u, t) => {
       const a = TAU * u,
@@ -1303,7 +1306,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
   const index = faceOf(look)
   const theo = index % 2 === 1
   const original = palettes[index]
-  const p = { ...original, miniature }
+  const p = { ...original, miniature, frames: glassesOf(look) }
   for (const key of ['knit', 'seam', 'rib']) p[key] = { base: original[key], yarn: key }
   const root = new THREE.Group()
   root.name = p.name
@@ -1425,14 +1428,30 @@ export function createPerson(look = 0, { miniature = false } = {}) {
     const pause = still ? 0 : pagePause * read
     const shift = still || visitor || contact ? 0 : settle * type * sit
     const releaseBack = abs(shift)
+    // In a quiet moment, transfer weight onto one leg, then release the
+    // opposite heel. Keep the pelvis on the cushion when seated. Props,
+    // directed attention and choreographed steps own their contact points.
+    let balance = 0,
+      heel = 0
+    if (!(still || feet || transfer || visitor || contact || habit || handoff || brew)) {
+      const task = max(walk, abs(drive), crouch, keys, read, rest, coffee, abs(offer), reachWeight, notes)
+      const free = 1 - clamp(max(task, wave, attention, talk, listen, abs(look), glance))
+      if (free) {
+        const cycle = t % 25
+        balance = free * (pulse(cycle, 2, 3.27, 5.35, 6.8) - pulse(cycle, 15, 16.56, 19.14, 20.31))
+        heel = free * (pulse(cycle, 2.73, 3.54, 5.21, 6.01) - pulse(cycle, 15.83, 16.76, 18.99, 19.72))
+      }
+    }
+    const stand = balance * (1 - sit)
+    const recline = balance * sit
     const engaged = contact?.listen ?? 0
     const sip = brew?.sip ?? coffee * ease((sin(t * 1.69 - 0.65) + 0.45) * 0.85)
     pelvis.position.set(
-      0.038 * across + 0.016 * drive + 0.023 * shift,
-      blend(0.912 - walk * (0.012 + 0.012 * load) - 0.009 * drive, 0.565, sit),
+      0.038 * across + 0.016 * drive + 0.023 * shift + 0.045 * stand + 0.012 * recline,
+      blend(0.912 - walk * (0.012 + 0.012 * load) - 0.009 * drive - 0.009 * abs(stand), 0.565, sit),
       0.053 * fold - 0.02 * sit + 0.017 * walk + 0.021 * drive,
     )
-    pelvis.rotation.set(0.083 * fold, -0.119 * swing, 0.044 * across)
+    pelvis.rotation.set(0.083 * fold, -0.119 * swing, 0.044 * across + 0.055 * stand)
     chest.position.y = 0.0025 * breath + 0.011 * releaseBack
     chest.rotation.set(
       0.02 +
@@ -1444,17 +1463,21 @@ export function createPerson(look = 0, { miniature = false } = {}) {
         0.031 * listen +
         0.062 * engaged +
         0.107 * pause -
+        0.083 * abs(recline) -
         0.125 * releaseBack -
         0.14 * rest,
       0.119 * swing +
         0.122 * walk * cos(phase - 0.12) +
         0.19 * look +
         0.052 * shift -
+        0.056 * balance -
         0.059 * pause +
         0.046 * sin(3 * t) * talk +
         0.51 * (brew?.lift ?? 0) -
         0.106 * pointing,
       -0.066 * shift -
+        0.086 * stand -
+        0.06 * recline -
         0.079 * across -
         0.046 * thinking +
         0.014 * sin(1.7 * t) +
@@ -1465,6 +1488,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
       (visitor?.pitch ?? 0) +
         (contact?.pitch ?? 0) +
         0.051 * releaseBack -
+        0.018 * abs(recline) -
         0.075 -
         0.21 * attention +
         0.22 * nod -
@@ -1484,6 +1508,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
         max(0.65 * glance, read * (0.72 + 0.027 * sin(t * 1.84))),
       (visitor?.yaw ?? 0) +
         (contact?.yaw ?? 0) -
+        0.097 * balance -
         0.238 * pause -
         0.071 * shift +
         look * 0.81 -
@@ -1494,6 +1519,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
         0.073 * pointing -
         0.48 * glance * type,
       0.028 * sin(1.8 * t) -
+        0.04 * balance -
         0.103 * thinking +
         (contact?.tilt ?? 0.073 * listen) +
         0.071 * wave +
@@ -1538,7 +1564,8 @@ export function createPerson(look = 0, { miniature = false } = {}) {
     for (const { side: s, leg, arm, hand, shoe, hold } of sides) {
       const step = feet ? feet[s > 0 ? 1 : 0] : footfall(phase, s)
       const weight = feet ? 1 : walk
-      const pitchFoot = step.pitch * weight
+      const pitchFoot = step.pitch * weight + max(0, -s * heel) * (0.094 + 0.059 * sit)
+      const shoeYaw = step.yaw * weight + s * (0.085 * (1 - walk) + 0.105 * sit)
       const toe = pitchFoot > 0
       // Contact rolls from the sole's flat edge to its rounded outer lip.
       // Keep that pivot fixed in the world throughout the weight transfer.
@@ -1550,12 +1577,13 @@ export function createPerson(look = 0, { miniature = false } = {}) {
       const rollFoot = 0.086 * z + edge * (1 - y)
       const foot = shoe.position
       foot.set(
-        blend(0.098 * s, step.x + rollFoot * sin(step.yaw), weight) + s * 0.026 * sit,
+        blend(0.098 * s, step.x, weight) + rollFoot * sin(shoeYaw) + s * 0.026 * sit,
         ankleHeight + step.lift * weight,
-        blend(blend(0.03 * s, step.z + rollFoot * cos(step.yaw), weight), 0.421 + 0.052 * s, sit) +
+        blend(blend(0.03 * s, step.z, weight), 0.421 + 0.052 * s, sit) +
+          rollFoot * cos(shoeYaw) +
           0.128 * crouch,
       )
-      shoe.rotation.set(pitchFoot, step.yaw * weight + s * (0.085 * (1 - walk) + 0.105 * sit), 0, 'YXZ')
+      shoe.rotation.set(pitchFoot, shoeYaw, 0, 'YXZ')
       if (transfer && transfer.phase < 1) {
         // Set one foot and then the other before the hips leave the seat.
         // Subtract the chair's displacement in world space, including when
@@ -1584,7 +1612,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
       const pendulum = -s * cos(phase - 0.27) * walk
       const carry = max(0, pendulum)
       wrist.set(
-        s * (0.236 * (p.fit ?? 1) + 0.012 * walk - 0.033 * carry) + 0.031 * across,
+        s * (0.236 * (p.fit ?? 1) + 0.012 * walk - 0.033 * carry) + 0.031 * across + 0.05 * stand,
         shoulder.y - 0.538 + 0.038 * pendulum ** 2 + 0.076 * carry ** 2,
         blend(0.082, shoulder.z + 0.052, walk) + 0.219 * pendulum,
       )

@@ -1,3 +1,4 @@
+import {canalArcade,graniteWalk} from './waterside.js'
 import * as T from './three.js'
 import { loft, stone, clump, blade, flower } from './garden-craft.js'
 import { waterLevel, shore } from './garden-water.js'
@@ -82,8 +83,8 @@ export function geranium(k, x, z, s) {
   k.pot(0xb2583d, x, y + 0.125 * s, z, 0.173 * s, 0.115 * s, 0.25 * s)
   k.pot(0xe18c62, x, y + 0.236 * s, z, 0.188 * s, 0.188 * s, 0.054 * s)
   k.pot(ivory, x, y + 0.183 * s, z, 0.16 * s, 0.16 * s, 0.018 * s)
-  clump(k, x, y + 0.23 * s, z, 0.293 * s, 22)
-  for (let j = 0; j < 9; j++) {
+  clump(k, x, y + 0.23 * s, z, 0.293 * s, 17)
+  for (let j = 0; j < 8; j++) {
     const a = j * 2.4,
       radius = 0.18 * s * sin(j)
     const u = x + cos(a) * radius,
@@ -95,6 +96,7 @@ export function geranium(k, x, z, s) {
 }
 
 export function venice(k, root, craft) {
+  canalArcade(k)
   const { box, pot, orb, line } = k
   for (const s of [-1, 1]) {
     for (let j = 0; j < 10; j++) {
@@ -121,7 +123,6 @@ export function venice(k, root, craft) {
     line(0xd9995c, 0.013, [x, 0.667, z], [u, 0.361, 0.217], [u, 0.404, 0.665])
     geranium(k, s * 1.272, -0.669, 0.98)
     geranium(k, s * 0.915, -0.684, 0.748)
-    orb(0xc19c74, s * 0.75, 0.245, 0.709, 0.139, 0.006, 0.082)
   }
   // Venetian lantern, rose glass, gilt flared crown and finial.
   const x = -0.574,
@@ -184,9 +185,9 @@ export function protea(k, x, z, h, r) {
     }
   }
   k.pot(0xf8b787, x, h + 0.791 * r, z, r * 0.476, r * 0.249, r * 1.097)
-  for (let j = 0; j < 16; j++) {
+  for (let j = 0; j < 13; j++) {
     const a = j * 2.4,
-      d = Math.sqrt(j / 16) * 0.411 * r
+      d = Math.sqrt(j / 13) * 0.411 * r
     k.pot(
       j % 3 ? ivory : brass,
       x + d * sin(a),
@@ -200,6 +201,7 @@ export function protea(k, x, z, h, r) {
   }
 }
 export function cape(k) {
+  graniteWalk(k)
   const granite = [0xb59988, 0xddb894, 0xe7ceb1, 0xbaac9d, 0xf1ddc4]
   for (const s of [-1, 1]) {
     const x = 0.75 * s
@@ -218,7 +220,7 @@ export function cape(k) {
         z = -0.389 + 0.215 * sin(a)
       const size = 0.268 + 0.112 * cos(i * 4 + s)
       stone(k, x, 0.2, z, size, size * (0.91 - 0.34 * sin(a)), 0.792 * size, granite[i % 5], i * s)
-      clump(k, x - 0.139 * s, 0.287, z + 0.163, size * 1.351, 11, fynbos)
+      clump(k, x - 0.139 * s, 0.287, z + 0.163, size * 1.351, 9, fynbos)
     }
     for (const [x, z, r] of [
       [1.398, 0.317, 0.31],
@@ -226,7 +228,7 @@ export function cape(k) {
       [0.459, 0.025, 0.242],
       [1.419, 0.601, 0.193],
     ]) {
-      clump(k, s * x, 0.198, z, r, 17, fynbos)
+      clump(k, s * x, 0.198, z, r, 13, fynbos)
     }
   }
   for (const coords of [

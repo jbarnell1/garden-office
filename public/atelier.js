@@ -6,6 +6,7 @@ import { finish } from './architecture.js'
 import { buildEnvelope } from './envelope.js'
 import { buildGallery } from './gallery.js'
 import { buildWing } from './wing-interior.js'
+import { libraryHearth } from './hearth-library.js'
 import { lobbyBoard } from './blocking.js'
 
 // Fine grain stays attached to the boards and stone as the sun moves.
@@ -234,26 +235,22 @@ export function buildAtelier(
   // The library is recessed into the opaque end of the side wall.
   left(ash, lining, 1.165, 1.48, 0.07, 2.04, 2.96, 0.08)
   const bayWidth = 0.65
+  const hearth = region === 'cascadia' && cedar && !headquarters && !rooftop
+  const hearthPose = hearth ? libraryHearth(kit, X, Z) : undefined
   for (let i = 0; i < 4; i++) {
     const u = 0.25 + i * bayWidth
+    if (hearth) {
+      left(ash, stile, u, 2.215, 0.219, 0.04, 1.45, 0.28)
+      continue
+    }
     left(ash, stile, u, 1.47, 0.219, 0.04, 2.94, 0.28)
     if (i === 3) break
     left(ash, i === 1 ? finishSet.trim : stile, u + bayWidth / 2, 0.316, 0.24, bayWidth - 0.045, 0.488, 0.245)
     left(metal, brass, u + 0.325, 0.474, 0.375, 0.151, 0.015, 0.019)
   }
-  const hearth = region === 'cascadia' && cedar && !headquarters && !rooftop
-  if (hearth) {
-    left(metal, 0x384442, 1.225, 0.965, 0.374, 1.313, 0.771, 0.074)
-    left(metal, 0x272937, 1.225, 0.981, 0.416, 1.128, 0.58, 0.018)
-    for (let i = 0; i < 17; i++) {
-      const h = 0.057 + 0.185 * (0.5 + 0.5 * Math.sin(i * 7.4))
-      left(paper, i % 2 ? 0xffae57 : 0xf78244, 0.772 + i * 0.056, 0.728 + h / 2, 0.427, 0.052, h, 0.024)
-    }
-    for (const y of [0.723, 0.796]) left(ash, 0x84452e, 1.225, y, 0.452, 0.947, 0.058, 0.065)
-    left(ash, blonde, 1.225, 1.387, 0.29, 1.47, 0.094, 0.438)
-  }
   const shelves = [0.57, 1.04, 1.49, 1.95, 2.43, 2.89]
   for (const h of shelves) {
+    if (hearth && h < 1.49) continue
     left(ash, shelf, 1.225, h, 0.236, 1.997, 0.034, 0.285)
     left(paper, cream, 1.225, h - 0.024, 0.334, 1.94, 0.013, 0.016)
   }
@@ -548,6 +545,7 @@ export function buildAtelier(
   for (const [mat, geometries] of batches) {
     const mesh = new THREE.Mesh(mergeGeometries(geometries), mat)
     if (mat === clay) {
+      hearthPose?.attach(mesh)
       const colors = mesh.geometry.attributes.color
       let start = 0
       for (const part of geometries) {
@@ -570,5 +568,5 @@ export function buildAtelier(
     paper.emissiveIntensity = 0.025 + THREE.MathUtils.clamp(t, 0, 1) * 1.85
   }
   lighting(0)
-  return { root, lighting, planting, region }
+  return { root, lighting, planting, region, hearthPose }
 }

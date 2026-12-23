@@ -142,9 +142,138 @@ function tousled(h, p) {
     }
   }
 }
+// Part the hair at the crown, draw it behind the ears and cross three
+// tapered strands around each other. Keep the tips clear of the shoulders.
+function braids(h, p) {
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 10; i++) {
+      const z = 0.098 - i * 0.023
+      h.cord(
+        [
+          [0, 0.185 - 4.8 * z * z, z],
+          [s * 0.069, 0.17 - 3.6 * z * z, z + 0.021],
+          [s * 0.129, 0.106 - i * 0.006, z * 0.84],
+          [s * 0.138, 0.041, z * 0.43 - 0.035],
+          [s * 0.123, 0.009, -0.077],
+        ],
+        sweep(0.022),
+        i % 3 ? p.curl : p.hair,
+        7,
+        12,
+      )
+    }
+    for (let i = 0; i < 3; i++) {
+      const points = Array.from({ length: 25 }, (_, j) => {
+        const t = j / 24
+        const a = PI * (4 * t + (i * 2) / 3)
+        return [
+          s * (0.124 + 0.022 * sin(a) + 0.027 * t),
+          0.034 - 0.205 * t,
+          -0.077 + 0.08 * t + 0.012 * sin(2 * a),
+        ]
+      })
+      h.cord(points, (t) => 0.023 - t * 0.008, i ? p.hair : p.curl, 7, 32)
+    }
+    h.round(s * 0.151, -0.172, 0.004, 0.03, 0.013, 0.026, p.accent)
+    h.cord(
+      [
+        [s * 0.151, -0.17, 0.004],
+        [s * 0.158, -0.19, 0.012],
+        [s * 0.147, -0.218, 0.027],
+      ],
+      sweep(0.02),
+      p.curl,
+    )
+    h.round(s * 0.128, -0.055, 0.03, 0.009, 0.01, 0.009, 0xffdfaf)
+  }
+}
+
+function part(h, p) {
+  for (let i = 0; i < 15; i++) {
+    const z = 0.096 - 0.015 * i
+    const crown = 0.193 - 6.8 * z * z
+    for (const s of [-1, 1]) {
+      const lifted = s === 1 ? 0.018 : 0
+      h.cord(
+        [
+          [-0.063, crown - 0.04, z],
+          [-0.053 + s * 0.038, crown + lifted, z + 0.014],
+          [s * 0.105, crown * 0.65 + lifted, z + 0.032],
+          [s * 0.141, 0.071, 0.65 * z],
+          [s * 0.119, -0.024, 0.55 * z - 0.05],
+        ],
+        sweep(0.02),
+        i % 8 === 2 ? p.highlight : i % 2 ? p.hair : p.curl,
+        7,
+        14,
+      )
+    }
+  }
+}
+
+// These details share the pullover mesh and its fabric swatches. Keep the
+// placket above the rows that compress against the lap while sitting.
+function collar(b, p) {
+  for (const s of [-1, 1]) {
+    b.surface(
+      10,
+      8,
+      0xffe8c3,
+      (u, t) => {
+        const v = s > 0 ? 1 - u : u
+        const x = 0.007 + v * 0.078 + 0.02 * t
+        const y = 0.484 + 0.008 * v - (0.034 + 0.047 * Math.sin(PI * v)) * t
+        return [s * x, y, 0.104 + 0.045 * t - 0.034 * v ** 2, 0.86 + 0.14 * v]
+      },
+      false,
+    )
+  }
+  b.cord(
+    [
+      [0, 0.365, 0.144],
+      [0, 0.423, 0.128],
+      [0, 0.478, 0.098],
+    ],
+    0.014,
+    p.rib,
+  )
+  for (const [y, z] of [
+    [0.38, 0.155],
+    [0.42, 0.142],
+  ])
+    b.round(0, y, z, 0.008, 0.008, 0.005, p.accent)
+}
+
+function shawl(b, p) {
+  b.pattern(
+    [
+      [0.463, 0.099, 0.119],
+      [0.489, 0.141, 0.138],
+      [0.518, 0.117, 0.111],
+      [0.529, 0.086, 0.089],
+      [0.524, 0.061, 0.061],
+    ],
+    p.seam,
+    (x, y, z, a, t) => [
+      x,
+      y - 0.052 * (1 - t) * Math.max(0, cos(a)) * (1 + 0.42 * sin(a)),
+      z,
+      0.88 + 0.09 * sin(28 * a),
+    ],
+    72,
+  )
+  // A small enamel blossom, pinned at the fold.
+  for (let i = 0; i < 5; i++) {
+    const a = PI * 0.4 * i
+    b.round(0.082 + 0.014 * cos(a), 0.413 + 0.014 * sin(a), 0.119, 0.014, 0.008, 0.008, 0xffeac4, 8, a)
+  }
+  b.round(0.082, 0.413, 0.126, 0.011, 0.011, 0.007, p.accent)
+}
+
 export const collection = [
   {
     name: 'Zuri',
+    trim: shawl,
     coif: coils,
     shape: [1.049, 0.974],
     fit: 1.103,
@@ -165,10 +294,10 @@ export const collection = [
   },
   {
     name: 'Hugo',
+    trim: collar,
     coif: brushed,
     shape: [1.083, 1.018],
     fit: 1.123,
-    frames: 0x364951,
     beard: 0x92867c,
     skin: 0xda9c72,
     blush: 0xbd7657,
@@ -225,5 +354,47 @@ export const collection = [
     sock: 0xeaa16f,
     shoes: 0x6e4733,
     accent: 0xf4b360,
+  },
+  {
+    name: 'Leila',
+    trim: shawl,
+    coif: braids,
+    shape: [1.04, 0.974],
+    fit: 1.05,
+    skin: 0x915239,
+    blush: 0xa95446,
+    lip: 0x682738,
+    hair: 0x331d29,
+    curl: 0x502d37,
+    knit: 0xb65868,
+    rib: 0x953e54,
+    seam: 0xffb6a7,
+    pants: 0x49425b,
+    hem: 0x39344c,
+    sock: 0xebb458,
+    shoes: 0xe4c1a0,
+    accent: 0xecaa50,
+  },
+  {
+    name: 'Ravi',
+    trim: collar,
+    coif: part,
+    shape: [0.98, 1.07],
+    fit: 1.08,
+    beard: 0x41303a,
+    skin: 0xb3714c,
+    blush: 0xa55648,
+    lip: 0x833b39,
+    hair: 0x211f2b,
+    curl: 0x34303e,
+    highlight: 0x4b4048,
+    knit: 0x376483,
+    rib: 0x264456,
+    seam: 0x79a5b1,
+    pants: 0xb89a75,
+    hem: 0x997c5e,
+    sock: 0xcb8337,
+    shoes: 0x704438,
+    accent: 0xe7ad69,
   },
 ]

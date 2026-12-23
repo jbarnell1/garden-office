@@ -68,6 +68,21 @@ test('either bowl leaves a straight backing step and a clear launch toward the p
   }
 })
 
+test('the cat sights each landing before jumping, then looks ahead again', () => {
+  const rig = walkingCat(sleepingCat().body)
+  const gaze = rig.root.getObjectByName('Cat gaze')
+  const pitch = (t) => {
+    rig.pose(catTrip(t))
+    return gaze.rotation.x
+  }
+  const down = pitch(2.46)
+  assert.ok(down > 0.2)
+  assert.ok(pitch(15.83) < -0.05)
+  assert.ok(pitch(26) > 0.2)
+  assert.ok(pitch(3.5) < 0.1)
+  assert.equal(pitch(2.46), down)
+})
+
 test('jumps gather through the hips, travel under gravity and load the front before the rear', () => {
   for (const [start, end] of [
     [2.65, 3.054],

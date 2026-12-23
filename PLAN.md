@@ -428,6 +428,19 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 5. **19.5 · Environments.** Keep production visible when following operational evidence. Avoid guessing from an agent’s wording. Make the intended destination and risk clear.
 6. **19.6 · Downstream validation.** Exercise a fictional release across all four surfaces, isolation, navigation, failures, keyboard and reduced motion. Supply private setup and managed Mac acceptance checks in the [build contract](docs/ELECTRON-BUILD.md).
 
+### 20. Architecture, atmosphere and life
+
+**Implemented.** [Tour all six terraces and review the measurements](docs/TERRACES.md). Cascadia and Kyoto set the direction for SoCal, New England, Venice and Cape Town. Each visit uses the existing office camera and preserves the working floor plan. The outdoor seats are scenic. New agents and assignments still go through the existing desk and planning controls.
+
+1. **20.1 · Floor plans.** Give regional spaces their own footprints, landings, transitions, structural supports and clear circulation. Keep generated rooms, user layouts, stairs, upper floors and picking in agreement.
+2. **20.2 · Cascadia.** Rebuild the indoor hearth and sheltered cedar lounge. Shape the stonework, upholstery, logs and changing firelight. Let a person tend the fire.
+3. **20.3 · Kyoto.** Make the pond part of a garden with a timber veranda, a crossing that leads somewhere, layered banks, water and living koi.
+4. **20.4 · Regional architecture.** Distinguish a sun terrace, coastal reading room, Venetian loggia and granite cove. Carry materials into the rooms and outer views.
+5. **20.5 · Materials and light.** Share edge treatments, grain, soft textiles, contact shading and weather-aware lighting within measured render budgets.
+6. **20.6 · Interaction.** Make places useful through direct gestures, including a seat, an empty desk, the planning board, fire and water. Preserve keyboard access and provider authority. A visit never creates work or slows a reply.
+7. **20.7 · People and wildlife.** Refine weight, contact, seated and idle motion, clothing, appearance variety and animal behavior. Fit movement to the surroundings.
+8. **20.8 · Acceptance.** Compare normal, close, low and whole-building views, daylight and dusk, seasons, narrow and populated plans, navigation, reduced motion and performance. Publish the demo, evidence, limitations and guide.
+
 ## Pixel Agents coverage
 
 Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.

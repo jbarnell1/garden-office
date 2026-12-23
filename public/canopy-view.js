@@ -1,16 +1,12 @@
 import { MathUtils, Uint8BufferAttribute, DynamicDrawUsage } from './three.js'
-import { bayCentre, bayDepth, bayRadius, gardenFootprint } from './veranda-plan.js'
+import { bayCentre, bayDepth, bayRadius, terracePlan } from './veranda-plan.js'
 import { circulation } from './wing-plan.js'
 
 const smooth = MathUtils.smoothstep
-export function floorEdges(plan) {
+export function floorEdges(plan, region) {
   const { width, depth } = plan
-  const { span, length, x, z } = gardenFootprint(width, depth, plan.floor)
   const route = circulation(plan)
-  const slabs = [
-    { width, depth, x: 0, z: 0 },
-    { width: span, depth: length, x, z },
-  ]
+  const slabs = [{ width, depth, x: 0, z: 0 }, terracePlan(plan, region).bounds]
   if (plan.veranda)
     slabs.push({ width: 2 * bayRadius, depth: bayDepth, x: bayCentre(width), z: (depth + bayDepth) / 2 })
   if (route) slabs.push(...route.bridges)
@@ -53,8 +49,8 @@ export function crownOpacity(tree, slabs, eye, rise = 0) {
 
 // One canopy draw, one byte per vertex. Only update changed ranges while
 // moving. Every twig and its trunk fade together even with motion disabled.
-export function canopyView(mesh, plan, trees) {
-  const slabs = floorEdges(plan)
+export function canopyView(mesh, plan, trees, region) {
+  const slabs = floorEdges(plan, region)
   const attr = new Uint8BufferAttribute(
     new Uint8Array(mesh.geometry.attributes.position.count).fill(255),
     1,

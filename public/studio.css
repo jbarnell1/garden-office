@@ -10,6 +10,13 @@
   font-weight: 500;
   font-display: swap;
 }
+#terrace-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 :root {
   font:
     15px DM,

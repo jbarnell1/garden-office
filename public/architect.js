@@ -164,7 +164,9 @@ export function generate(key, level, roles, config, prior = [], colleagues = [],
   return {
     ...config,
     form,
+    // "floor" selects the room layout. A planning room can be at street level.
     floor,
+    storey: level,
     name,
     glass,
     zones: roles,

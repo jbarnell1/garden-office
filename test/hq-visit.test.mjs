@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from '../public/three.js'
+import { faces, swatches } from '../public/wardrobe.js'
 import { departmentPlan, departments } from '../public/hq-visit.js'
 import { guestAt, guestPose, guestView, hostPose } from '../public/hq-guest.js'
 import { receptionGuest } from '../public/reception-guest.js'
@@ -28,7 +29,9 @@ test('a guest keeps their project look without borrowing the host identity or ex
   assert.deepEqual(guestAt(candidate, 0), { id: 'a', name: 'Alba', look: 0, title: 'Follow Alba' })
   assert.equal(guestAt(candidate, 1), undefined)
   assert.equal(guestAt(undefined, 0), undefined)
-  for (const invalid of [{ id: '' }, { name: '' }, { look: 1.3 }, { look: -1 }, { look: 99 }])
+  const limit = faces * swatches.length
+  assert.equal(guestAt({ ...candidate, look: limit - 1 }, 0).look, limit - 1)
+  for (const invalid of [{ id: '' }, { name: '' }, { look: 1.3 }, { look: -1 }, { look: limit }])
     assert.equal(guestAt({ ...candidate, ...invalid }, 0), undefined)
 })
 

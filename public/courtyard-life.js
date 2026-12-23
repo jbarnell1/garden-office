@@ -9,8 +9,51 @@ const bone = 0xfff5db,
   ink = 0x252f3b
 // Each animal is baked by joint. Local +Z faces forward. A motionless
 // garden samples the same pose on every visit without a wall-clock timer.
-// A forked tail and a travelling wave from shoulder to tail. All markings
-// are in the skin's vertex colours so they stay attached during a turn.
+
+// Ease into a bend under the bridge, then fan out along the eastern bank.
+// Keep the same angular ordering while a visitor draws all three koi toward
+// the tea veranda. Fix the turn number at the start so the seam of the
+// circle never jumps a fish to a different slot in the middle of a visit.
+export function koiPath(i, now, age = -1) {
+  const phase = 0.331 * now + (2 * PI * i) / 3
+
+  const smooth = T.MathUtils.smoothstep
+  const interest = age > 0 && age < 18 ? sin((age * PI) / 18) ** 2 : 0
+  const angle = (p) => p - 0.253 * sin(2 * p) + 0.141 * sin(p)
+  let a = angle(phase)
+  if (interest > 0) {
+    // Monotone quartic Bezier in each half. Limit the entry tangent
+    // for the fish already at the veranda, so it never swims backwards.
+    const end = age > 9
+    const heading = phase + 0.331 * (9 - age)
+    const center = 1.502 + 2 * PI * Math.round((heading - 1.502) / (2 * PI))
+    const goal = center + 0.333 * (heading - center)
+    const sign = end ? 1 : -1
+    const p = heading + sign * 0.331 * 9
+    const edge = angle(p)
+    const u = Math.abs(age - 9) / 9
+    const v = 1 - u
+    const p1 = goal + sign * 0.083
+    const p2 =
+      edge -
+      sign *
+        Math.min(0.22 * Math.abs(edge - goal), ((0.331 * 9) / 4) * (1 - 0.506 * cos(2 * p) + 0.141 * cos(p)))
+    a =
+      goal * v ** 4 +
+      4 * p1 * v ** 3 * u +
+      3 * (p1 + p2) * v * v * u * u +
+      4 * p2 * v * u ** 3 +
+      edge * u ** 4
+  }
+  const r = 0.788 + 0.057 * sin(a * 1.1 + i) + 0.068 * cos(a * 0.5 + i)
+  const x = 0.124 + r * cos(a),
+    z = 0.4 * sin(a) + 0.014 * cos(a * 2 + i)
+  const bank = shore('kyoto', x, z)
+  const retreat = smooth(bank, 0.68, 0.93)
+  return [x * (1 - 0.137 * retreat), z * (1 - 0.12 * retreat), retreat, interest]
+}
+
+// Markings stay attached to the skin through the travelling wave.
 function swimmer(i) {
   const kit = atelierKit()
   const red = new T.Color([0xef5823, 0xffa132, 0xe63c1c][i]),
@@ -29,7 +72,8 @@ function swimmer(i) {
   })
   kit.add(body, 0, 0, 0, 0)
   for (const side of [-1, 1]) {
-    kit.add(new T.SphereGeometry(1, 8, 5).scale(0.01, 0.01, 0.011), ink, 0.042 * side, 0.017, 0.115)
+    kit.add(new T.SphereGeometry(1, 8, 5).scale(0.011, 0.011, 0.012), ink, 0.046 * side, 0.022, 0.11)
+    kit.add(new T.SphereGeometry(0.0042, 6, 4), 0xfff9de, 0.051 * side, 0.029, 0.116)
     kit.add(
       new T.SphereGeometry(1, 7, 5).scale(0.027, 0.006, 0.068),
       0xffe6cd,
@@ -56,6 +100,7 @@ function swimmer(i) {
     0.034,
     0.009,
   )
+  kit.add(new T.TorusGeometry(0.013, 0.004, 5, 10).scale(1, 0.62, 1), 0xad6550, 0, 0.001, 0.163)
   const fish = kit.bake()
   fish.name = 'Koi'
   fish.scale.setScalar([1, 0.874, 1.063][i])
@@ -78,32 +123,23 @@ function swimmer(i) {
     return { index, mix: offset - index, fin }
   })
   fish.geometry.boundingSphere = new T.Sphere(new T.Vector3(), 0.36)
-  let last
-  // The three lanes share a mean pace. Offsets breathe so two koi can
-  // approach, but cannot overtake one another and occupy the same space.
-  function path(t, delta = 0) {
-    const now = t + delta
-    const phase = 0.344 * now + 2.094 * i + 0.247 * sin(now * 0.4 + i)
-    // Slow around each end, ranging farther on alternate circuits.
-    const a = phase - 0.148 * sin(2 * phase)
-    const r = 0.758 + 0.107 * sin(now * 0.36 + i) + 0.101 * cos(phase * 0.5 + i)
-    const x = 0.126 + r * cos(a),
-      z = 0.347 * sin(a) + 0.056 * cos(a * 2 + i)
-    const bank = shore('kyoto', x, z)
-    const retreat = T.MathUtils.smoothstep(bank, 0.68, 0.93)
-    return [x * (1 - 0.137 * retreat), z * (1 - 0.12 * retreat), retreat]
-  }
+  let last, previousAge
   return {
     model: fish,
-    pose(t) {
-      if (last === t) return
+    pose(t, age = -1) {
+      if (last === t && previousAge === age) return
       last = t
-      const [x, z, retreat] = path(t),
-        [u, v] = path(t, 0.013)
-      fish.position.set(x, 0.086 + 0.016 * retreat + 0.011 * sin(t * 0.81 + i), z)
+      previousAge = age
+      const [x, z, retreat, interest] = koiPath(i, t, age),
+        [u, v] = koiPath(i, t + 0.013, age + 0.013)
+      const rise =
+        interest * (0.76 + 0.24 * sin(t * 3 + i)) + (1 - interest) * T.MathUtils.smoothstep(x, 0.666, 0.982)
+      fish.position.set(x, 0.082 + 0.027 * rise + 0.013 * retreat + 0.009 * sin(t * 0.81 + i), z)
+      fish.rotation.order = 'YXZ'
       fish.rotation.y = Math.atan2(u - x, v - z)
       fish.rotation.z = 0.099 * sin(t * 1.42 + i)
-      const [backX, backZ] = path(t, -0.53)
+      fish.rotation.x = -0.133 * rise
+      const [backX, backZ] = koiPath(i, t - 0.53, age - 0.53)
       const turn = fish.rotation.y - Math.atan2(x - backX, z - backZ)
       const phase = 4.67 * t + i + 1.23 * sin(t * 0.91 + i)
       const pace = 0.264 + 0.271 * T.MathUtils.smoothstep(Math.hypot(u - x, v - z), 0.0013, 0.0048)
@@ -159,8 +195,20 @@ function shoreBird(south, i) {
   model.rotation.y = -s * (i ? 0.83 : 0.621)
   return {
     model,
-    pose(t) {
+    pose(t, age = -1, weather) {
       kit.pose(head, i, t, model)
+      // Eyes follow the other bird only while standing on the quay or rock.
+      // A visitor's ripple briefly draws both birds down to the water.
+      const smooth = T.MathUtils.smoothstep
+      const cycle = (t + i * 8.29) % (south ? 22.3 : 19.1)
+      const atRest = smooth(cycle, 0, 0.48) * (1 - smooth(cycle, 14.15, 14.95))
+      const glance = smooth(age, 0.12 + i * 0.31, 0.65 + i * 0.31) * (1 - smooth(age, 1.86, 3.31))
+      const other = (t + (1 - i) * 8.29) % (south ? 22.3 : 19.1)
+      const pass = smooth(other, 15.43, 16.61) * (1 - smooth(other, 17.19, 18.93))
+      const look = atRest * (glance + (1 - glance) * pass)
+      head.rotation.x += look * ((south ? 0.39 : -0.49) * (1 - glance) + 0.41 * glance)
+      head.rotation.y += (-s * (south ? 0.44 : 0.89) - head.rotation.y) * look
+      if (weather?.rain || weather?.sky === 'rain') head.rotation.z += s * 0.081 * atRest
     },
   }
 }
@@ -171,7 +219,7 @@ export function gardenAnimals(root, region) {
     if (region !== 'kyoto') model.scale.x /= root.scale.x
     root.add(model)
   }
-  return (time) => {
-    for (const animal of animals) animal.pose(time)
+  return (time, dusk, weather, visitAge) => {
+    for (const animal of animals) animal.pose(time, visitAge, weather)
   }
 }

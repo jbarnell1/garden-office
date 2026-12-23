@@ -138,6 +138,10 @@ function leap(frame, t, duration, a, b) {
   Object.assign(frame, between(a, b, along))
   const flight = 4.905 * duration * duration * u * (1 - u)
   const high = b.y > a.y
+  // Sight the landing before springing. Track the target as it drops
+  // below the eyes, then release the gaze after the front paws arrive.
+  const track = pulse(t, -0.435, -0.19, end + 0.027, end + 0.339)
+  frame.sight = track * Math.atan2(frame.y + 0.23 - b.y, 0.26 + Math.hypot(frame.x - b.x, frame.z - b.z))
   frame.y = mix(a.y, b.y, u) + flight
   const gather = pulse(t, -0.41, -0.154, -0.114, 0.007)
   const front = pulse(t, end - 0.032, end + 0.086, end + 0.115, end + 0.405)
@@ -191,6 +195,7 @@ export function catTrip(time, food = false) {
     chest: 0,
     pitch: 0,
     air: 0,
+    sight: 0,
     roll: 0,
     sway: 0,
     bend: 0,

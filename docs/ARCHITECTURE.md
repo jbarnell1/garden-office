@@ -4,6 +4,10 @@
 
 The office, building and campus share a WebGL canvas. [Gesture handling](../public/zoom-navigation.js) normalizes wheel units and pinch distances, then gates transitions by direction and target. Camera navigation uses the existing visit and folder verification paths. Only a presentation hint crosses the desktop bridge for a zoom arrival. A campus check still requires its own action. The hosted demo uses predefined fictional routes.
 
+A room’s `floor` selects its furniture arrangement. The new `storey` records its physical level. A planner at street level still has the koi pond, and an intake desk upstairs still has a tea room. The [terrace plan](../public/veranda-plan.js) derives the shared threshold, local scale, drop and outer bounds for the scene, building, hill and tree fade. The room cache keys on both values. Old plans without a storey fall back to the layout number.
+
+[Terrace gestures](../public/terrace-visit.js) have a local animation clock and no provider dependency. Picking tests a cached world bound, then resolves the visible surface. A submerged fish or the bed below the clear water can receive a ripple. The bridge and boat occlude the water. [Regional checks](TERRACES.md) cover actual scene visits and mesh budgets.
+
 The [terrace outline](../public/veranda-plan.js) drives both the studio and facade. The room code reserves bit 4 for the terrace. Old codes retain their rectangular floors. Seasonal planting updates the existing vertex colors. [Window actors](../public/window-actors.js) reuse desk activity rules and the main studio reports provider state independently of animation.
 
 [Room circulation](ARCHITECTURE-16.md) shares one structural plan between pathfinding, terrain, the facade and the lift. [Reception](MAYA-DAY.md) and [specialist memory](LIVING-COMPANY.md) use attributed, reviewable evidence. Scene placement grants no authority.

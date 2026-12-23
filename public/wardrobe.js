@@ -1,5 +1,5 @@
 // A look selects a face and a colourway, shared by the desk, portrait and windows.
-export const faces = 14
+export const faces = 16
 export const swatches = [
   { name: 'Original' },
   { name: 'Rosehip', knit: 0xd67478, rib: 0xac515c, seam: 0xffc4ac },
@@ -11,6 +11,15 @@ export const swatches = [
 ]
 export const validKnit = (key) => swatches.some((s, i) => i > 0 && s.name === key)
 export const faceOf = (look) => look % faces
+// The desk gesture and the face rig must agree on who wears glasses.
+const frames = {
+  1: 0x392f32,
+  5: 0x392f32,
+  8: 0x924137,
+  11: 0x364951,
+  15: 0x6e3928,
+}
+export const glassesOf = (look) => frames[faceOf(look)]
 export const outfit = (look) => swatches[Math.floor(look / faces)] ?? swatches[0]
 export const dressedLook = (face, knit) =>
   faceOf(face) +
@@ -24,6 +33,8 @@ export const dressedLook = (face, knit) =>
 // display names to match workers, saved preferences or provider sessions.
 const defaults = new Map(
   Object.entries({
+    leila: 14,
+    ravi: 15,
     zuri: 10,
     hugo: 11,
     lina: 12,

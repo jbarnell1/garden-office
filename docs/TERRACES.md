@@ -1,0 +1,44 @@
+# Six terraces in Garden Office
+
+Choose a picture below, then press **V** or select the terrace beside the front steps. Press **Esc** to return to your room. Each link opens a fictional team. These views work without connecting an agent.
+
+[![A cedar lounge at sunset, with a fire bowl between two window seats](screenshots/cedar-lounge.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.partly.966.64.52.2.7.ipsgrt)
+
+**Cascadia.** From the room, click the arched green tile fireplace in the library. On the terrace, click the copper-rimmed bowl. **F** operates whichever fire is in view. The outside flame goes out in [rain](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.rain.535.64.52.2.7.ipsgrt). Visit the floor above for tea under the lights.
+
+[![Koi beside the timber veranda, footbridge and stone lantern](screenshots/koi-garden.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.kyoto.Spring.clear.920.64.52.2.7.irgspt)
+
+**Kyoto.** Watch for the bamboo spout tipping. Tap the open water or press **F** to call the koi. They turn, gather near the crossing, then find their way back. Another tap during the 18-second visit lets them finish their turn.
+
+| [SoCal](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.6.isgpr) | [New England](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.7.psgr) |
+| --- | --- |
+| [![Citrus trees in the sun court](../public/card-socal.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.socal.Summer.clear.805.73.57.3.6.isgpr) | [![A book and lamp on the reading porch](../public/card-atlantic.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.atlantic.Winter.snow.960.55.50.1.7.psgr) |
+| Follow the tiled arcade out to the citrus trees and fountain. | Find the model schooner, open book and hydrangeas beside the Adirondack chair. |
+
+| [Venice](https://jbarnell1.github.io/garden-office/#postcard=1.venice.Spring.clear.920.64.52.2.7.irgspt) | [Cape Town](https://jbarnell1.github.io/garden-office/#postcard=1.cape.Spring.clear.920.64.52.2.7.irgspt) |
+| --- | --- |
+| [![Gondola below the canal arcade](../public/card-venice.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.venice.Spring.clear.920.64.52.2.7.irgspt) | [![Penguins at the tidal pool](../public/card-cape.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.cape.Spring.clear.920.64.52.2.7.irgspt) |
+| Touch the canal or press **F** to send ripples past the gondola. Watch the gulls on the quay. | Try the same gesture from the timber lookout while the penguins rest on the granite. |
+
+## Design review
+
+The first comparison caught a ground-floor planning studio showing an upstairs book nook. The room arrangement now stays independent of the physical storey. The office and whole-building model use the same regional geometry. The hill supplies the piers and contact shadows. Each entry keeps the existing desk coordinates, including custom layouts. The terrace furniture is scenic. Agents continue using their assigned desks and existing indoor routes.
+
+The [visit controls](../public/terrace-visit.js) live in memory. They send no messages and start no work. Reduced motion holds the wildlife and water still. The fireplace and bowl can still be switched on and off. Water reflections and glow are stylized effects. No extra scene camera or dynamic point light is required.
+
+### Repeating the checks
+
+Run `node --test test/terrace.test.mjs test/courtyard.test.mjs test/hearth.test.mjs test/garden-visit.test.mjs` for model geometry, landing alignment, weather and interaction checks. Run `node scripts/check-gardens.mjs --channel msedge` with Playwright and Edge installed for the fictional browser walkthrough. Pass `--shots` with an existing directory to capture the room, close view, building and campus.
+
+The review included all six regions at normal, low, close and building views, a 390-pixel reduced-motion visit, spring rain, late afternoon and winter snow. Ground-floor terrace measurements below include animals and water. They exclude the surrounding office. The test limit is seven meshes and fewer than 35,000 triangles each.
+
+| Studio | Meshes | Triangles |
+| --- | ---: | ---: |
+| Cascadia | 2 | 16,186 |
+| Kyoto | 7 | 33,286 |
+| SoCal | 1 | 19,348 |
+| New England | 1 | 22,156 |
+| Venice | 7 | 34,182 |
+| Cape Town | 6 | 33,870 |
+
+[User guide](GUIDE.md#how-the-landscape-works) · [Architecture](ARCHITECTURE.md) · [Milestone 20](../PLAN.md#20-architecture-atmosphere-and-life)

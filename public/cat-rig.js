@@ -35,7 +35,7 @@ function poseLeg({ leg, front, side }, foot, f) {
   const dx = foot.x - f.x,
     dz = foot.z - f.z
   const x = dx * cos(f.yaw) - dz * sin(f.yaw)
-  const z = dz * cos(f.yaw) + dx * sin(f.yaw) + (front ? 0.078 : -0.018) * stretch
+  const z = dz * cos(f.yaw) + dx * sin(f.yaw)
   const h = foot.y - f.y
   const flex = foot.flex ?? 0
   const sweep = front ? 0.018 - 0.032 * flex : 0.042 + 0.014 * flex
@@ -43,7 +43,9 @@ function poseLeg({ leg, front, side }, foot, f) {
   ankle.set(x - sweep * sin(yaw), h + (front ? 0.082 : 0.116), z - sweep * cos(yaw))
   // Sliding shoulder blades add reach. Shift the hip a little as the
   // opposite paw recovers, keeping the trunk over the supporting feet.
-  const baseZ = front ? 0.129 : -0.139
+  // Rock back over planted pads during a play bow. Follow the matching
+  // shift of the spine so elbows unfold as weight goes onto the haunches.
+  const baseZ = (front ? 0.129 : -0.139) - 0.057 * stretch
   const height = (front ? 0.294 + f.chest : 0.303 + f.hip) - sin(f.pitch) * baseZ
   const swing = (z - baseZ) * (front ? 0.39 : 0.19)
   const shift = front ? f.sway : f.roll
@@ -102,7 +104,7 @@ function poseBody(spine, f) {
     bone.position.set(
       r * (0.011 * shift + 0.034 * f.bend * (1 - arch)),
       mix(0.094, y + 0.007 * bob * (1 - 2 * shoulder) - z * sin(pitch), r),
-      z * mix(1, 1.04 * cos(pitch), r),
+      z * mix(1, 1.04 * cos(pitch), r) - 0.057 * f.stretch * r,
     )
     bone.rotation.set(pitch * r, r * (0.29 * f.bend * (2 * u - 1) + 0.05 * (sway - roll)), 0.065 * shift * r)
     const breath = 0.016 * arch * sin(time * 2.37)
@@ -175,6 +177,7 @@ export function walkingCat(coat) {
   root.name = officeCat(coat.userData.catId).name + ' · out and about'
   const { mesh, spine, neck, paws, tail } = catSkin(coat)
   const head = tabbyHead(catFur(coat.userData.catId))
+  head.root.name = 'Cat gaze'
   const swing = tailMotion(tail)
   const tip = tongue()
   head.root.add(tip)
@@ -192,7 +195,8 @@ export function walkingCat(coat) {
     // Lead the route with the nose. Pause between sips to glance toward the
     // window before the body starts backing away from the bowl.
     const watch = f.watch ?? pulse(t, 12.96, 13.68, 13.93, 14.54)
-    const listen = pulse(t, 12.97, 13.22, 13.49, 13.94)
+    const listen = f.watch === undefined ? pulse(t, 12.97, 13.22, 13.49, 13.94) : watch
+    const sight = f.sight ?? 0
     const look = 0.058 * sin(t * 2) + 0.025 * sway + 0.47 * f.bend - 0.34 * watch
     chin.set(
       0.009 * sway + 0.044 * f.bend,
@@ -201,7 +205,7 @@ export function walkingCat(coat) {
         (f.food ? 0.185 : 0.2) - 0.012 * lap,
         dip,
       ),
-      0.254 + 0.022 * air + 0.042 * stretch + 0.026 * dip,
+      0.254 + 0.022 * air - 0.024 * stretch + 0.026 * dip,
     )
     head.root.position.set(0.065, 0.134 + 0.081 * notice, 0.137).lerp(chin, rise)
     tip.visible = !f.food && lap > 0.18
@@ -211,7 +215,12 @@ export function walkingCat(coat) {
       yaw: mix(PI / 2 + 0.15, look * (1 - dip), smooth(awake * 0.31 + 0.69 * rise, 0, 1)),
       pitch: mix(
         0.05 - 0.2 * notice,
-        0.062 + 0.22 * f.pitch + 0.82 * dip + 0.065 * lap - (f.watch !== undefined ? 0.69 : 0.21) * watch,
+        0.062 +
+          0.22 * f.pitch +
+          0.39 * sight +
+          0.82 * dip +
+          0.065 * lap -
+          (f.watch !== undefined ? 0.69 : 0.21) * watch,
         rise,
       ),
       roll: -0.075 * (1 - rise) + 0.033 * f.roll + 0.17 * stroke + 0.105 * watch,
@@ -219,6 +228,9 @@ export function walkingCat(coat) {
       leftEar: 0.042 * sin(4 * t) * awake + 0.29 * stroke + 0.23 * listen,
       rightEar: -0.04 * sin(t * 3.4) * awake - 0.13 * watch,
     })
+    // Swivel the leading ear into a turn and fold both back in flight.
+    head.left.rotation.y = -0.37 + 0.31 * Math.min(0, f.bend) - 0.26 * air
+    head.right.rotation.y = 0.37 + 0.31 * Math.max(0, f.bend) + 0.26 * air
     for (const [i, bone] of neck.entries()) {
       bone.position.lerpVectors(spine[6].position, head.root.position, i / 3)
       bone.scale.setScalar(rise)

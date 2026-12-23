@@ -442,6 +442,7 @@ export function createStudio(canvas) {
   function roomFor(plan, region, warm = false) {
     const key = JSON.stringify([
       plan.floor,
+      plan.storey,
       plan.headquarters,
       plan.form,
       plan.bed,
@@ -861,6 +862,10 @@ export function createStudio(canvas) {
     dt,
     now,
     ambientTime = now,
+    libraryLit = true,
+    bowlLit = true,
+    rippleAge,
+    terraceTime = ambientTime,
     minutes,
     observed,
     evidence,
@@ -1022,11 +1027,15 @@ export function createStudio(canvas) {
       const view =
         byWindow === 'garden'
           ? {
-              at: structure.garden.position.clone().setY(0.38),
+              at: new T.Vector3(
+                structure.garden.userData.bounds.x,
+                structure.region === 'kyoto' ? 0.21 : structure.region === 'socal' ? 0.61 : 0.38,
+                structure.garden.userData.bounds.z,
+              ),
               az: 0.222,
               el: structure.region === 'kyoto' ? 0.784 : 0.467,
-              halfWidth: 1.88 * structure.garden.scale.x,
-              halfHeight: 1.179,
+              halfWidth: 0.706 * structure.garden.userData.bounds.width,
+              halfHeight: 1.42,
             }
           : byWindow
             ? windowSeat(plan)
@@ -1128,7 +1137,6 @@ export function createStudio(canvas) {
         flock: !outing && weather && !rain && !air?.snow && dusk < 0.8 && hillside,
       },
     )
-    structure.gardenPose(quiet ? 0 : ambientTime, dusk)
     ambience.shafts(sun, air, dusk)
     const conditions = {
       time: ambientTime,
@@ -1140,6 +1148,9 @@ export function createStudio(canvas) {
       seasonalPlanter: !decor.planter,
       snow: air?.snow,
     }
+    const gardenTime = quiet ? 0 : terraceTime
+    structure.hearthPose?.(gardenTime, dusk, libraryLit)
+    structure.gardenPose(gardenTime, dusk, { ...conditions, lit: bowlLit }, quiet ? undefined : rippleAge)
     ambience.update({ ...conditions, actors: frame.actors })
     exterior.update(
       ambientTime,
@@ -1172,6 +1183,8 @@ export function createStudio(canvas) {
         for (const actor of seated) actor.pose({ sit: 1, type: 1, time: ambientTime })
         entry.structure.lighting(interiorLight)
         entry.structure.planting(season)
+        entry.structure.hearthPose?.(gardenTime, dusk, libraryLit)
+        entry.structure.gardenPose(gardenTime, dusk, { ...conditions, lit: bowlLit })
         entry.nook.update(ambientTime, 0, quiet)
         entry.ambience.shafts(sun, air, dusk)
         entry.ambience.update(conditions)

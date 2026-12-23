@@ -249,7 +249,16 @@ A furnished postcard adds four digits for the gallery, planter, meeting rug and 
 
 ## How the landscape works
 
-Click the garden to the left of the entry stairs to move closer. Click again or press **Esc** to return. In Kyoto, follow the koi past the bonsai and under the footbridge. In Venice, watch the gondola rock between striped posts. In Cape Town, look for two penguins by the tidal pool and try [Cape Light](https://jbarnell1.github.io/garden-office/#listen=cape) on the record player. Choose **All floors** to see the roof. Automatic seasons in Cape Town are six months apart from the northern studios. Explicit seasons take precedence.
+[Take the six-terrace tour](TERRACES.md) with a fictional office.
+
+Select the terrace left of the entry stairs or press **V**. Click the deck or press **Esc** to return. **F** acts on the place you’re looking at. With keyboard shortcuts off, click the object itself. These gestures affect the scene only.
+
+- In [Cascadia at dusk](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.partly.966.64.52.2.7.ipsgrt), click the arched library hearth from the room. Visit the cedar lounge to tend the fire bowl separately. Rain puts the bowl out. Upstairs, the benches surround a tea table.
+- In [Kyoto](https://jbarnell1.github.io/garden-office/#postcard=1.kyoto.Spring.clear.920.64.52.2.7.irgspt), tap open water. The koi gather near the bridge, then drift back over about 18 seconds. Follow the bamboo spout as it fills and tips.
+- At the Venice landing and Cape Town lookout, touch the water to send ripples toward the gulls or penguins. Reduced motion keeps the scene still. Try [Cape Light](https://jbarnell1.github.io/garden-office/#listen=cape) on the record player.
+- Take a closer look at SoCal’s citrus trees, tiled fountain and sunlit arch, or the open book, model sailboat and hydrangeas on New England’s porch.
+
+Choose **All floors** to see how the terraces fit the building. Automatic seasons in Cape Town run six months apart from the northern studios. Explicit seasons take precedence.
 
 [![Three koi beside the bonsai and bridge in the Kyoto garden](screenshots/koi-garden.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.kyoto.Spring.clear.920.64.52.2.7.irgspt)
 
@@ -431,7 +440,7 @@ In the [morning demo](https://jbarnell1.github.io/garden-office/#morning), visit
 
 ![Four new wardrobe options with a ribbon, curls, silver hair and a knit cap](screenshots/wardrobe-portraits.webp)
 
-The public demo can save example outfits in your browser. Postcard visits keep outfit changes only for the visit. In the private viewer, the worker’s name, role, preferred appearance and sweater stay with this checkout. Automatic slots are reused by host and by parent or child role as sessions turn over. A stable numbered `GARDEN_SEAT` is best for recurring work. Choose from fourteen appearances and seven knitwear options. Local workers can wear the same look. In the example, selecting a face already on that floor swaps the two faces and preserves each person’s sweater. Conversations, notes and return targets stay separate from appearance.
+The public demo can save example outfits in your browser. Postcard visits keep outfit changes only for the visit. In the private viewer, the worker’s name, role, preferred appearance and sweater stay with this checkout. Automatic slots are reused by host and by parent or child role as sessions turn over. A stable numbered `GARDEN_SEAT` is best for recurring work. Choose from sixteen appearances and seven knitwear options. Local workers can wear the same look. In the example, selecting a face already on that floor swaps the two faces and preserves each person’s sweater. Conversations, notes and return targets stay separate from appearance.
 
 ### How floors grow
 

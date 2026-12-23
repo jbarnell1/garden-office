@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPerson } from '../public/characters.js'
-import { dressedLook, faces, faceOf, outfit, swatches } from '../public/wardrobe.js'
+import { dressedLook, faces, faceOf, glassesOf, namedLook, outfit, swatches } from '../public/wardrobe.js'
 import { roster, dress } from '../public/roster.js'
 import { buildOffice } from '../public/work.js'
 import { filterPrefs } from '../lib/preferences.mjs'
@@ -68,6 +68,20 @@ test('outfits follow a worker across desks without changing a shared face', () =
   assert.deepEqual(reset.floors[0].plan.looks, [looks[1], faceOf(looks[0])])
 })
 
+test('new portraits follow the existing cast without renumbering faces or losing props', () => {
+  for (const [name, face] of [
+    ['Maya', 0],
+    ['Rowan', 13],
+    ['Leila', 14],
+    ['Ravi', 15],
+  ]) {
+    assert.equal(namedLook(name), face)
+    const look = dressedLook(face, 'Lagoon')
+    assert.equal(createPerson(look).root.name, name)
+    assert.equal(Boolean(glassesOf(look)), name === 'Ravi')
+  }
+})
+
 test('new characters keep the same identity in the window, portrait, preferences and seated rig', () => {
   const names = new Set()
   for (let sprite = 0; sprite < faces; sprite++) {
@@ -91,5 +105,5 @@ test('new characters keep the same identity in the window, portrait, preferences
       })
     }
   }
-  assert.equal(names.size, 14)
+  assert.equal(names.size, faces)
 })

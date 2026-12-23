@@ -13,6 +13,7 @@ const titles = {
   coffee: 'Watch a coffee break',
   pet: 'Say hello to {cat}',
   marmalade: 'Visit the cat tree',
+  tend: 'Tend the garden',
   garden: 'Visit the corner garden',
   windowSeat: 'Visit the window seat',
   food: 'Invite {cat} for a snack',

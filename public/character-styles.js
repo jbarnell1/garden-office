@@ -189,7 +189,6 @@ export const newStyles = [
   {
     name: 'Alba',
     coif: silver,
-    frames: 0x924137,
     skin: 0xc38360,
     blush: 0xae6554,
     lip: 0x893343,

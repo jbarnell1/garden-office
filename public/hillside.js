@@ -7,7 +7,7 @@ import { hasArcades, hasSashes } from './climate.js'
 import { sloop } from './sloop.js'
 import { plantBorder } from './meadow.js'
 import { bend as path, gardenWalk, grade, trail } from './garden-walk.js'
-import { bayCentre, bayDepth, bayRadius } from './veranda-plan.js'
+import { bayCentre, bayDepth, bayRadius, terracePlan } from './veranda-plan.js'
 import { conservatoryStorey, forecourt } from './hq-grounds.js'
 import { inlet, seaLevel } from './inlet.js'
 import { finish, detailGeometry } from './architecture.js'
@@ -186,7 +186,12 @@ export function headland(scene, plan, season, region) {
   }
   const shadeSpots = []
   const terrace = bayCentre(plan.width)
+  const deck = terracePlan({ ...plan, storey: 0 }, region)
+  const garden = deck.bounds
+  for (let i = -1; i <= 1; i++)
+    shadeSpots.push({ x: garden.x + i * garden.width * .33, z: garden.z, r: garden.depth * .62 })
   const clearPath = (x, z) =>
+    (Math.abs(x - garden.x) < garden.width / 2 + .09 && Math.abs(z - garden.z) < garden.depth / 2 + .18) ||
     (z > d - 0.31 && z < d + 5.75 && Math.abs(x - path(z - d)) < 1.12 + 0.109 * (z - d)) ||
     (plan.veranda && Math.abs(x - terrace) < bayRadius + 0.16 && z > d - 0.2 && z < d + bayDepth + 0.03)
   if (plan.veranda)
@@ -297,6 +302,20 @@ export function headland(scene, plan, season, region) {
     }
   const seabed = pos.slice(),
     shoreline = ind.slice()
+  // The projecting joists rest on the hill. Sink each pier separately
+  // through its slope, particularly where the outer end meets a cliff.
+  const fascia = finish(region)
+  const beamZ = d + .94
+  const beamTop = deck.y - .155
+  box(deck.x, beamTop - .122, beamZ, deck.sx * 2.97, .244, .214, fascia.shade)
+  for (const side of [-1, 1]) {
+    const x = deck.x + side * deck.sx * 1.19
+    const base = Math.min(beamTop - .26, height(x, beamZ))
+    box(x, (base + beamTop) / 2 - .14, beamZ, .182, beamTop - base + .22, .189, fascia.trim)
+    box(x, beamTop - .29, beamZ, .254, .101, .255, fascia.post)
+    box(x, base - .071, beamZ, .336, .49, .331, 0x8b7e73)
+    box(x, base + .18, beamZ, .349, .067, .342, 0xc0a995)
+  }
   // A stone plinth with a recessed timber shadow line follows the footprint.
   box(0, -0.58, 0, 2 * w - 0.16, 0.68, 2 * d - 0.16, 0x998675)
   box(0, -0.271, 0, 2 * w - 0.045, 0.06, 2 * d - 0.045, 0x785e4d)
@@ -568,7 +587,7 @@ export function headland(scene, plan, season, region) {
   canopy.material.uniforms = uniforms
   canopy.material.defines = { CANOPY: 1 }
   canopy.renderOrder = 0
-  const fadeTrees = canopyView(canopy, plan, crowns)
+  const fadeTrees = canopyView(canopy, plan, crowns, region)
   function shadeGround(x, z, size) {
     // Shade the meadow around each crown without a second shadow map.
     const buffer = mesh.geometry.attributes

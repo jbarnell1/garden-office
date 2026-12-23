@@ -12,6 +12,42 @@ export function gardenFootprint(width, depth, floor = 0) {
   return { span, length, x: right - span / 2, z: depth / 2 + length / 2 - 0.14 }
 }
 
+// Garden pieces use local metres. Extend away from the shared threshold
+// so that the stair clearance stays constant even on a narrow floor.
+const groundProfiles = {
+  cascadia: { drop: 0.17, landing: 0.4, front: 1.06 },
+  kyoto: { drop: 0.2, landing: 0.54, left: -2.06, front: 1.4, pond: true },
+  socal: { landing: 0.28, front: 1.29 },
+  atlantic: { landing: 0.34, front: 1.04 },
+  venice: { drop: 0.2, landing: 0.5, left: -2, front: 0.98, pond: true },
+  cape: { drop: 0.2, landing: 0.51, left: -2.02, front: 1.12, pond: true },
+}
+
+export function terracePlan(plan, region) {
+  const storey = plan.storey ?? plan.floor
+  const base = gardenFootprint(plan.width, plan.depth, storey)
+  const regular = plan.headquarters || (storey && groundProfiles[region]?.pond)
+  const {
+    drop = 0,
+    landing = 0,
+    left = -1.6,
+    front = 0.9,
+    pond = false,
+  } = (!regular && groundProfiles[region]) || {}
+  const sx = base.span / 3.2,
+    sz = base.length / 1.8
+  const x = base.x,
+    z = base.z + landing * sz
+  const rear = -0.9 - landing
+  const bounds = {
+    x: x + ((left + 1.6) * sx) / 2,
+    z: z + ((front + rear) * sz) / 2,
+    width: (1.6 - left) * sx,
+    depth: (front - rear) * sz,
+  }
+  return { x, y: -drop, z, sx, sz, rear, front, left, pond, bounds }
+}
+
 export function verandaOutline(region) {
   const r = bayRadius
   if (region === 'socal') {

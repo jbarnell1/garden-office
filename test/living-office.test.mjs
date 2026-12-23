@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group } from '../public/three.js'
+import { Group, Vector3 } from '../public/three.js'
+import { walkingCat } from '../public/cat-rig.js'
+import { sleepingCat } from '../public/marmalade.js'
 import { floorPlan } from '../public/blocking.js'
 import { seated } from '../public/live-motion.js'
 import { catVisit } from '../public/cat-trip.js'
@@ -50,6 +52,8 @@ test('a glance needs a real, nearby occupied seat', () => {
 test('the cat takes a reversible, planted detour only to an accessible occupied desk', () => {
   assert.equal(catVisit(plan, []), undefined)
   const visit = catVisit(plan, [0, 0, 1])
+  const cat = walkingCat(sleepingCat().body)
+  const pad = cat.root.getObjectByName('Fore L 8')
   assert.equal(visit.index, 2)
   const first = visit.sample(0),
     last = visit.sample(visit.end)
@@ -61,6 +65,12 @@ test('the cat takes a reversible, planted detour only to an accessible occupied 
     assert.ok(Number.isFinite(pose.x + pose.y + pose.z))
     watching ||= pose.watch > 0.95
     stretching ||= pose.stretch > 0.95
+    if (pose.stretch > 0) {
+      cat.pose(pose)
+      const foot = pad.getWorldPosition(new Vector3())
+      const target = pose.paws[1]
+      assert.ok(Math.hypot(foot.x - target.x, foot.z - target.z) < 1e-6)
+    }
   }
   assert.ok(watching && stretching)
   assert.equal(catVisit({ ...plan, blocks: [{ x: -3, z: -2, w: 6, d: 6 }] }, [0, 0, 1]), undefined)
@@ -78,6 +88,26 @@ test('the rail visitor leaves and respects weather and reduced motion', () => {
   assert.equal(bird.visible, false)
   tick(38, true)
   assert.equal(bird.visible, false)
+})
+test('a terrace bird tracks movement independently and keeps its grip until the hop', () => {
+  const group = new Group()
+  const tick = railMartin(group, plan)
+  const feet = group.getObjectByName('Martin feet')
+  const head = group.getObjectByName('Martin gaze')
+  const at = (t) => {
+    tick(t - 1, true)
+    return feet.localToWorld(new Vector3(0.018, -0.057, 0.008))
+  }
+  const start = at(16.85)
+  assert.equal(head.rotation.y, 0)
+  assert.ok(at(17.37).distanceTo(start) < 1e-6)
+  assert.ok(head.rotation.y > 0.6)
+  assert.ok(at(18.58).y > start.y + 0.08)
+  const landing = at(19.12)
+  assert.ok(landing.x > start.x + 0.09)
+  assert.ok(landing.distanceTo(at(19.91)) < 1e-6)
+  assert.ok(head.rotation.x > 0.4)
+  assert.ok(at(16.85).distanceTo(start) < 1e-6)
 })
 test('the external bays adapt to depth without taking up any walking space', () => {
   const profile = (region, depth, headquarters = false) => {

@@ -13,6 +13,36 @@ function apply(actor, pose) {
   actor.root.updateMatrixWorld(true)
 }
 
+test('an idle weight shift frees the opposite heel without sliding either toe', () => {
+  for (const miniature of [false, true]) {
+    const actor = createPerson(0, { miniature })
+    const shoes = pair(actor, 'Shoe')
+    const toe = (foot) => new Vector3(0, -0.086, 0.159).applyMatrix4(foot.matrixWorld)
+    const hips = actor.root.getObjectByName('Pelvis')
+    for (const sit of [0, 1]) {
+      apply(actor, { sit, time: 0 })
+      const planted = shoes.map(toe)
+      const height = hips.position.y
+      for (const [time, lifted] of [
+        [4, 0],
+        [17, 1],
+        [4, 0],
+      ]) {
+        apply(actor, { sit, time })
+        assert.ok(hips.position.x * (lifted ? -1 : 1) > 0.01)
+        if (sit) assert.equal(hips.position.y, height)
+        assert.ok(shoes[lifted].rotation.x > 0.09)
+        assert.equal(shoes[1 - lifted].rotation.x, 0)
+        shoes.forEach((shoe, i) => assert.ok(toe(shoe).distanceTo(planted[i]) < 1e-6))
+      }
+      for (const gesture of [{ still: true }, { type: 1 }, { attention: 1 }, { reading: 1 }]) {
+        apply(actor, { sit, time: 4, ...gesture })
+        assert.ok(shoes.every((foot) => foot.rotation.x === 0))
+      }
+    }
+  }
+})
+
 test('the feet plant and the head comes forward before the hips leave the chair', () => {
   const actor = createPerson(0)
   const story = sequence(floorPlan(), 'visit')
