@@ -1,0 +1,92 @@
+/* Your folders, and who works in each. Quiet by default. Only a real request is amber. */
+.folder-round {
+  display: grid;
+  gap: 16px;
+  margin: 14px 0;
+}
+.round-folder {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.round-folder h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  font:
+    500 17px/1.25 Fraunces,
+    Georgia,
+    serif;
+}
+#briefing .round-folder small,
+.round-folder .round-git {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #57675e;
+  text-align: left;
+}
+.round-git span {
+  overflow-wrap: anywhere;
+}
+.round-folder button.round-git {
+  justify-self: start;
+  min-height: 30px;
+  color: var(--green);
+  font-weight: 550;
+}
+.round-folder ul {
+  display: grid;
+  gap: 5px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.round-person {
+  width: 100%;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 14px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 11px;
+  text-align: left;
+  color: var(--ink);
+  background: #f6f3ea;
+  border-radius: 12px;
+}
+.round-person:hover,
+.round-person:focus-visible {
+  background: #edf2e7;
+}
+.round-person.ask {
+  background: #fdf0d8;
+}
+.round-person b {
+  font-weight: 600;
+}
+.round-person em {
+  margin-left: 7px;
+  font-style: normal;
+  color: #57675e;
+  overflow-wrap: anywhere;
+}
+#briefing .round-person small {
+  white-space: nowrap;
+}
+.round-more {
+  justify-self: start;
+  padding: 7px 0;
+  font-size: 13px;
+  color: var(--green);
+}
+@media (max-width: 420px) {
+  .round-person em {
+    display: block;
+    margin: 2px 0 0;
+  }
+}

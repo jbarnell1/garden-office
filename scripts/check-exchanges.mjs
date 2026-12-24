@@ -46,6 +46,12 @@ async function office(name, scene, seats = [1, 2]) {
       return route.abort()
     })
     await page.goto(app.url)
+    // Nobody takes a notebook out in the rain, so don't leave the sky to the clock.
+    await page.evaluate(async () => {
+      const { id } = await (await fetch('api/project')).json()
+      localStorage.setItem('atelier:' + id, JSON.stringify({ sky: 'clear' }))
+    })
+    await page.reload()
     await page.waitForFunction(() => document.querySelectorAll('#labels .label:not([hidden])').length >= 1)
     await page.waitForTimeout(1800)
     await scene({ page, hook, note })

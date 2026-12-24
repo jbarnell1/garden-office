@@ -203,6 +203,7 @@ export function deskChat({
       ...data,
       planning: planning.has(data.id) && isReception(data),
       git: office.git && !data.workspace,
+      patch: data.workspace ? desks.allows(data.tree, 'git') : office.git,
       name: office.name(data),
       folderLabel: data.workspace ?? office.folderLabel(data.tree),
     })
@@ -343,7 +344,9 @@ export function deskChat({
   function review(id, snapshot) {
     const row = requireRow(id)
     const office = ctx()
-    if (!office.git || row.workspace) return
+    // An added folder shows its patch once Git is agreed there. Commits and
+    // branches stay with the main project.
+    if (row.workspace ? !desks.allows(row.tree, 'git') : !office.git) return
     const binding = (action) => {
       let turn
       return {
@@ -368,10 +371,11 @@ export function deskChat({
       sheet,
       modal,
       name,
-      folder: office.folderLabel(row.tree),
+      folder: row.workspace ?? office.folderLabel(row.tree),
       showExchange: !!snapshot,
       ...binding('review'),
     })
+    if (row.workspace) return opening
     const root = document.createElement('div')
     modal.querySelector('#review-desk').append(root)
     mountDelivery({ root, name, ...binding('delivery') })
@@ -628,7 +632,8 @@ export function deskChat({
       )
         return false
       let snapshot
-      if (row.reviewedReply && ctx().git) {
+      const current = lookup(row.id)
+      if (row.reviewedReply && (current?.workspace ? desks.allows(current.tree, 'git') : ctx().git)) {
         snapshot = await call({ action: 'review', id: row.id })
         if (
           !stillHere() ||

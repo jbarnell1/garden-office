@@ -18,6 +18,7 @@ function frontDoor({ invite, face, desktop, beforeSwitch, visitExample }) {
   invite.classList.add('front-door')
   invite.innerHTML = `<div>${face}<h2>Where are you working today?</h2></div>
     <p>Open the folder you work in. The chats you’ve already started can take a desk there, and nothing begins until you say so.</p>
+    <div class="front-offices" role="group" aria-label="Your offices" hidden></div>
     <button type="button" class="primary" data-arrival="folder">${icon('folder-open', 16)}Open a folder…</button>
     <small role="status"></small>
     <button type="button" data-arrival="example">Look around the example office${icon('chevron-right', 14)}</button>`
@@ -36,6 +37,40 @@ function frontDoor({ invite, face, desktop, beforeSwitch, visitExample }) {
       choose.disabled = false
     }
   }
+  // Offices with a name on the door come before a folder picker.
+  const shelf = async () => {
+    // The first window can finish drawing before the app has settled on it.
+    await desktop.office?.()
+    return (await desktop.projects?.()) ?? []
+  }
+  shelf()
+    .then((rows) => {
+      const named = rows.filter((row) => row.named)
+      if (!named.length) return
+      const list = invite.querySelector('.front-offices')
+      list.replaceChildren(
+        ...named.map((row) => {
+          const button = document.createElement('button')
+          button.type = 'button'
+          button.dataset.office = row.key
+          button.innerHTML = `<span><b dir="auto">${esc(row.name)}</b><small dir="auto">${esc(row.folder)}</small></span>${icon('chevron-right', 15)}`
+          button.onclick = async () => {
+            button.disabled = true
+            await beforeSwitch()
+            await desktop.visitProject(row.key).catch(() => {
+              status.textContent = 'Couldn’t open that office. Try again.'
+            })
+            button.disabled = false
+          }
+          return button
+        }),
+      )
+      list.hidden = false
+      choose.classList.replace('primary', 'secondary')
+      choose.lastChild.textContent = 'Open another folder…'
+      invite.querySelector('p').textContent = 'Your people and folders are where you left them.'
+    })
+    .catch(() => {})
   choose.onclick = open
   invite.querySelector('[data-arrival=example]').onclick = visitExample
   return {

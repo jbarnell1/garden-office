@@ -31,7 +31,7 @@ At [Reception](docs/HEADQUARTERS.md), Maya can walk through waiting desks across
 
 ## What it is
 
-The desktop app returns to the office you last used. Rest on an empty desk to bring in a chat you’ve already started, or choose **A first visit with Maya** for a guided tour. Try **Practice chat** or **Office tools → Visit the example** to rehearse with fictional agents. No account or model usage is needed for practice.
+The desktop app returns to the office you last used. [Name an office](docs/WORKSPACES.md#put-a-name-on-the-door) to keep its folders and people together. Rest on an empty desk to bring in a chat you’ve already started, or choose **A first visit with Maya** for a guided tour. Try **Practice chat** or **Office tools → Visit the example** to rehearse with fictional agents. No account or model usage is needed for practice.
 
 Pick an empty desk, choose Claude Code, Codex or the [GitHub Copilot CLI preview](docs/CONVERSATIONS.md#github-copilot-cli-preview) and start a conversation. Use **Ctrl/⌘+Shift+Y** to search conversations. While one worker fixes a bug, open a second conversation in the same folder to ask for a review. Switch between their desks, answer a permission request, or forward one reply after checking what you want to share.
 

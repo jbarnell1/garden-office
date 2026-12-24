@@ -84,6 +84,7 @@ import { sameDecision, sameRecovery, sameReply } from './contracts-turn.js'
 import { liveStandup } from './standup.js'
 import { standupController, renderStandup } from './standup-controller.js'
 import { attentionRail, showBriefing } from './briefing.js'
+import { byFolder, officeRound, quietFolders, roundMarkup } from './folder-round.js'
 import { worktreePicker } from './worktree-picker.js'
 import { activity, hosts } from './core.js'
 import { arrive as arriveView } from './zoom-navigation.js'
@@ -729,7 +730,12 @@ function deskNote(empty) {
     const shown = names.length > 3 ? [...names.slice(0, 2), names.length - 2 + ' others'] : names
     return new Intl.ListFormat('en').format(shown) + (names.length === 1 ? ' is' : ' are') + ' away. Visit their ' + (names.length === 1 ? 'desk' : 'desks') + ' to welcome them back.'
   }
-  return empty ? 'Every desk is free. Rest on one to bring someone in.' : ''
+  if (empty) return 'Every desk is free. Rest on one to bring someone in.'
+  // Work from several folders is worth one line, and a way to see all of it.
+  const busy = workRound().filter((f) => f.here.length).map((f) => f.title)
+  return busy.length && chats.desks.folders().length > 1
+    ? 'People are in from ' + new Intl.ListFormat('en').format(busy) + '.'
+    : ''
 }
 // Empty desks on this floor, with whoever is away from them. Only a real
 // office offers a desk, only once it knows who is already here, and never in
@@ -986,7 +992,7 @@ function updatePanel() {
   const settled = worksHere()
   $('.choices').hidden = settled && local
   $('#example').hidden = settled
-  if (settled) label('#local', project.explicit ? 'Back to ' + project.name : 'Back to your office')
+  if (settled) label('#local', project.explicit ? 'Back to ' + (project.title || project.name) : 'Back to your office')
   $('#add-chat').hidden = !driveAvailable() || !!standup || !!liveReplay
   $('#player').hidden = feed
   $('button[data-act=director]').hidden = feed
@@ -1004,7 +1010,8 @@ function updatePanel() {
         ? 'Resume standup'
         : 'Standup · ' + story.moments.length + (story.moments.length === 1 ? ' update' : ' updates')
       : 'Standup')
-  label('#projectTitle', project.hosted ? project.name + ' · Demo' : atDoor() ? 'No project open' : local ? project.name : 'Canopy')
+  label('#projectTitle', project.hosted ? project.name + ' · Demo' : atDoor() ? 'No project open' : local ? project.title || project.name : 'Canopy')
+  if (project.title && $('#projectSwitch')) $('#projectSwitch').title = 'Switch office · ' + project.name
   const need = story?.needs?.[0]
   const learning = practice?.display({
     active: local && arrival.morning && !standup && !disconnected,
@@ -1109,7 +1116,7 @@ function updatePanel() {
     const markup = liveReplay
       ? `<h2>Illustration · ${actions[kind][0]}</h2><p>${esc(liveReplay.source)} · ${clockText(liveReplay.at)}. Movements are staged.</p>${liveReplay.trip ? '<p>' + esc(liveReplay.a.name) + ' · Floor ' + (liveReplay.a.level + 1) + ' → ' + esc(liveReplay.b.name) + ' · Floor ' + (liveReplay.b.level + 1) + '</p>' : ''}${secondary('feed', local ? 'Return to live view' : 'End visit')}`
       : `<h2${reception && empty ? ' hidden' : ''}>${disconnected ? 'Feed unavailable' : empty ? 'No one at a desk' : office.occupied.size + ' seated · ' + sessions.length + ' recent'}</h2>
-   ${deskNote(empty && reception) ? `<p class="desk-note">${esc(deskNote(empty && reception))}</p>` : ''}
+   ${deskNote(empty && reception) ? `<p class="desk-note">${esc(deskNote(empty && reception))}${reception && chats.desks.folders().length > 1 ? ' <button data-act="briefing">See your folders</button>' : ''}</p>` : ''}
    ${chats.ended ? `<p role="status">${esc(chats.ended)}</p>${secondary('acknowledgeChat', 'Dismiss', 'x')}` : ''}
    ${actionsMarkup}
    ${link ? secondary('follow', 'Follow ' + esc(link.a.name) + ' → ' + esc(link.b.name) + ' · F' + (link.b.level + 1), 'layers') : ''}
@@ -1669,12 +1676,14 @@ function tour(highlights = false, inside = false) {
     ? behindTheBuild(office, location.hash)
     : highlights
       ? (playback.saved?.rows ?? story.moments)
-      : liveStandup(
+      : byFolder(liveStandup(
           recap(office, updates, !local, board),
           local ? chats.waiting() : [],
           local ? chats.replies() : [],
           local ? chats.recoveries() : [],
-        )
+        ))
+  const quietly = !inside && !highlights && rows.length && quietFolders(workRound())
+  if (quietly) rows.push(quietly)
   if (!rows.length || playback.current) return
   if (modal.open) modal.close()
   const restore = { level, overview, selectedId, visitOrigin, view: engine.saveView() }
@@ -2035,7 +2044,54 @@ let historyLog = [],
   journalView = 'all',
   savingReview = false
 
+// The folders this office holds and who works in each one. Git is read when
+// someone opens the sheet, never by the poll that keeps it current.
+let gitRound = { rows: [], at: 0 }
+const workRound = () =>
+  driveAvailable() && loaded
+    ? officeRound({
+        folders: chats.desks.folders().map((f) => ({
+          ...f,
+          title: f.id === null ? project.name : f.title,
+          checks: f.id === null || !f.path ? !!project.git : chats.desks.allows(f.id, 'git'),
+        })),
+        people: sessions
+          .filter((p) => projectWorker(p) && !p.parent)
+          .map((p) => ({
+            id: p.id,
+            name: labelAt(p),
+            topic: chats.person(p.id)?.topic,
+            type: p.type,
+            at: p.at,
+            tree: !p.linked ? null : p.worktree,
+          })),
+        away: chats.desks.saved(),
+        git: gitRound.rows,
+        nameOf: chats.nameOf,
+      })
+    : []
+async function lookRound() {
+  if (gitRound.looking || Date.now() - gitRound.at < 20000 || !workRound().some((f) => f.checks)) return
+  gitRound = { ...gitRound, looking: true }
+  let rows = []
+  try {
+    const response = await request('api/folder-round', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Garden': 'folder-round' },
+      body: '{}',
+    })
+    if (response.ok) rows = (await response.json()).rows
+  } catch {
+    // The people are still worth showing without a Git reading.
+  }
+  gitRound = { rows, at: Date.now() }
+  if (modal.open && $('#briefing')) briefing(true)
+}
 function briefing(refresh = false) {
+  if (!refresh && local) {
+    chats.desks.load()
+    lookRound()
+  }
   showBriefing(
     sheet,
     story,
@@ -2049,6 +2105,10 @@ function briefing(refresh = false) {
       canTour:
         !playback.current && !liveReplay && !disconnected && !!(story.moments.length || playback.saved),
       savedTour: playback.saved,
+      round: roundMarkup(workRound(), {
+        looking: gitRound.looking,
+        changes: (f) => f.checks && (f.id === null || !!f.path || worktrees.some((t) => t.id === f.id)),
+      }),
     },
     refresh,
   )
@@ -2928,6 +2988,20 @@ function bind() {
         )
     }
     if (data.return) returnHost(data.return)
+    if (data.roundCard) {
+      const card = chats.desks.saved().find((row) => row.id === data.roundCard)
+      if (card) chats.launch({ card })
+      return
+    }
+    if (data.roundChanges !== undefined) {
+      const folder = chats.desks.folders().find((f) => (f.id ?? '') === data.roundChanges)
+      if (folder) showChanges({
+        sheet, practice, demo: false, trees: folder.path ? [] : worktrees, workers: workersAtDesks(),
+        local: !!folder.path,
+        person: { worktree: folder.id ?? worktrees.find((t) => t.current)?.id, worktreeLabel: folder.title },
+      })
+      return
+    }
     if (data.visit) {
       modal.close()
       visitRequest(data.visit, !e.detail)
@@ -3286,6 +3360,17 @@ async function start() {
     campus: canVisitCampus ? campus.visit : undefined,
   })
   bindProjects({ project, sheet, catalog: () => conversationRequest({ action: 'catalog' }), title: $('#projectTitle'), beforeSwitch, showCampus: campus.open, showHQ: visitHeadquarters })
+  if (project.explicit && !project.simulation && window.gardenDesktop?.office) {
+    const named = (name) => {
+      project.title = name
+      document.title = name ? name + ' · Garden Office' : 'Garden Office'
+      if (loaded) updatePanel()
+      else label('#projectTitle', name || project.name)
+    }
+    // The bridge answers once this window is the open office. Don't wait for it.
+    window.gardenDesktop.office().then((office) => office?.name && named(office.name)).catch(() => {})
+    window.addEventListener('garden-office-named', ({ detail }) => named(detail.name))
+  }
   if (!project.hosted && !project.simulation && (project.explicit || window.gardenDesktop?.chooseProject)) {
     introduction = arrivalGuide({
       invite: $('#arrival-invite'), project, portrait: engine.castPortraits[0],

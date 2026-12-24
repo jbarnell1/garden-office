@@ -276,6 +276,13 @@
 .label.free:not(:focus-visible) {
   opacity: 0;
 }
+.desk-note button {
+  padding: 2px 0;
+  color: var(--green);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .desk-note {
   margin: 10px 0 12px;
   line-height: 1.5;

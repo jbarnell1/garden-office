@@ -1,6 +1,7 @@
 import { workspaceEditor } from './workspace-links.js'
 import { esc, icon } from './studio-ui.js'
 import { chapterFor } from './inside.js'
+import { mountOfficeName } from './office-name.js'
 
 // Only fixed demo routes are navigable. Native project keys are ephemeral and
 // are never put into a URL, browser history or storage.
@@ -58,15 +59,19 @@ export function demoOffices(hash) {
 }
 export function projectCards(rows, hosted = false) {
   return rows
-    .map(({ name, number, duplicate, art, key, detail, active, match }) => {
+    .map(({ name, number, duplicate, art, key, detail, active, match, named, folder }) => {
       const title = duplicate ? name + ' · ' + number : name
       const subtitle = hosted
         ? detail
         : active
-          ? 'Current project'
-          : duplicate
-            ? 'Confirm location to open'
-            : 'Open project'
+          ? named
+            ? 'You’re here · ' + folder
+            : 'You’re here'
+          : named
+            ? folder
+            : duplicate
+              ? 'Confirm location to open'
+              : 'Visited today'
       const hint = match === 'live' ? 'Live desk' : match === 'recent' ? 'Saved in Recent' : ''
       const body = `<img width="114" height="84" alt="" src="assets/office-${photos[art] || photos[0]}.webp"/>
       <span><b dir="auto">${esc(title)}</b><small>${esc(hint ? hint + ' · ' + subtitle : subtitle)}</small></span>
@@ -77,11 +82,15 @@ export function projectCards(rows, hosted = false) {
          ? `<div aria-current="page" class="officeCard">${body}</div>`
          : `<button class="officeCard" data-office="${esc(key)}">${body}</button>`
      }
-     ${active || hosted ? '' : `<button data-forget="${esc(key)}" aria-label="Forget ${esc(title)}" title="Forget shortcut">${icon('x', 15)}</button>`}
+     ${active || hosted ? '' : `<button data-forget="${esc(key)}" ${named ? 'data-named' : ''} aria-label="Forget ${esc(title)}" title="${named ? 'Take the name down' : 'Forget shortcut'}">${icon('x', 15)}</button>`}
    </div>`
     })
     .join('')
 }
+
+// The office someone is in comes with its door. Naming it keeps it.
+const doorPlate = (row) =>
+  `<div class="door-plate"><button type="button" data-name-office>${icon('pencil-ruler', 14)}${row.named ? 'Change the name' : 'Name this office to keep it'}</button></div>`
 
 export const readerShortcut = (platform) => (platform === 'darwin' ? '⌘⇧K' : 'Ctrl+Shift+K')
 
@@ -107,7 +116,7 @@ function officeSearch(root, desktop) {
         .map((row) => ({ ...row, match: matches.get(row.key) }))
       list.innerHTML = projectCards(found)
       status.textContent = !found.length
-        ? 'No matching office. Try a project name, desk name or task label.'
+        ? 'No matching office. Try an office name, desk name or task label.'
         : found.some((row) => row.match !== 'project')
           ? 'Choose the office, then open Conversations to see the matching desk.'
           : found.length + (found.length === 1 ? ' matching office.' : ' matching offices.')
@@ -209,9 +218,9 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus, 
   }
   trigger.onclick = async () => {
     sheet(
-      hosted ? 'Explore the demos' : 'Project offices',
+      hosted ? 'Explore the demos' : 'Your offices',
       `<section id="projectShelf" ${hosted ? 'data-demos' : ''}>
-    ${searchable ? '<input hidden data-find-office type="search" aria-label="Find a project, desk name or task label" placeholder="Project, person or task" maxlength="160" autocomplete="off" spellcheck="false">' : ''}
+    ${searchable ? '<input hidden data-find-office type="search" aria-label="Find an office, desk name or task label" placeholder="Office, person or task" maxlength="160" autocomplete="off" spellcheck="false">' : ''}
     ${hosted ? '' : `<button hidden class="campus-link" data-campus>${icon('building-2')} <span>Explore campus</span>${icon('arrow-up-right')}</button>`}
     ${!hosted && !project.simulation && showCampus && desktop?.claudeCampus ? `<button class="campus-link" data-claude-campus>${icon('eye')} <span>Claude across folders…</span>${icon('arrow-up-right')}</button>` : ''}
     ${!hosted && !project.simulation && desktop?.chooseWorkspace && catalog ? `<button class="campus-link" data-workspaces>${icon('folder-open')} <span>Workspace folders</span>${icon('chevron-right')}</button>` : ''}
@@ -225,7 +234,7 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus, 
     </button>`
         : ''
     }
-    ${hosted ? '' : `<button class="primary" data-folder>${icon('folder-open')} Choose a folder</button>`}
+    ${hosted ? '' : `<button class="primary" data-folder>${icon('folder-open')} Open a folder…</button>`}
     <p role="status"></p>
    </section>`,
     )
@@ -243,10 +252,14 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus, 
         : project.codex
           ? 'Switching disconnects Codex. Use File → Codex reader to reconnect.'
           : items.length
-            ? `Shortcuts clear when you quit. Use ${readerShortcut(desktop.platform)} to connect Codex for this visit.`
-            : 'Choose a project to see its local sessions. Recent folders stay here until you quit.'
+            ? items.some((row) => !row.named)
+              ? 'Named offices stay here. Other folders are here until you quit.'
+              : 'Named offices stay here, with their folders and people.'
+            : 'Open the folder you work in. Name the office to find it here next time.'
       if (resetSearch) resetSearch(items)
       else list.innerHTML = projectCards(items, hosted)
+      const here = !hosted && desktop.nameOffice && items.find((row) => row.active)
+      if (here) list.querySelector('[aria-current]')?.closest('.officeRow').insertAdjacentHTML('afterend', doorPlate(here))
     }
     try {
       await refresh()
@@ -262,6 +275,23 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus, 
       if (hosted) {
         if (office === '#hq' && showHQ) return showHQ()
         if (tours.some((t) => t.key === office)) location.hash = office
+        return
+      }
+      if (button.closest('.office-name')) return
+      if (button.hasAttribute('data-name-office')) {
+        const here = (await desktop.office())
+        if (!here || !button.isConnected) return
+        const again = async () => {
+          await refresh()
+          root.querySelector('[data-name-office]')?.focus()
+        }
+        return mountOfficeName(button.closest('.door-plate'), { desktop, office: here, done: again, cancel: again })
+      }
+      if (button.hasAttribute('data-named') && !button.dataset.sure) {
+        button.dataset.sure = 'true'
+        button.classList.add('sure')
+        button.textContent = 'Forget?'
+        status.textContent = 'This takes the name down. Folders, chats and desks stay on this computer.'
         return
       }
       busy = true

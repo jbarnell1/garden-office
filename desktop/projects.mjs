@@ -7,9 +7,11 @@ import { chatMatches, normalize } from '../public/contracts-search.js'
 import { conversationLook } from '../public/contracts-identity.js'
 import { preferences } from '../lib/preferences.mjs'
 import { conversationHistory } from '../lib/conversation-history.mjs'
+import { selectedWorktrees } from '../lib/worktrees.mjs'
 import { rememberCheckouts, checkOffices } from './campus.mjs'
 
-// Session-only addresses. No history file, directory watching or background reads.
+// Visited folders are session-only addresses. Only an office the person named
+// outlives the app. No directory watching or background reads.
 export async function identifyFolder(path) {
   const root = await realpath(path)
   const info = await stat(root, { bigint: true })
@@ -21,9 +23,20 @@ export const sameFolder = (a, b) => a.root === b.root && a.device === b.device &
 export const folderAddress = ({ root }) => (process.platform === 'win32' ? root.toLowerCase() : root)
 const commonName = (name) => name.normalize('NFC').toLowerCase()
 const savedLinks = (project) => conversationHistory(project).list()
-export function projectShelf() {
+const noRegister = {
+  list: () => [],
+  find() {},
+  name: async () => 'unavailable',
+  async resolve() {},
+  design() {},
+  left() {},
+  forget: () => false,
+}
+export function projectShelf(register = noRegister) {
   let entries = [],
     next = 0
+  // Addresses for named offices nobody has opened since the app started.
+  const doors = new Map()
   let scope,
     revision = 0
   function visit(folder, now = Date.now(), retained = []) {
@@ -32,7 +45,10 @@ export function projectShelf() {
     const current = entries[0]
     // Commit only after the new window loads. Canceled and failed switches
     // must leave the current visit intact.
-    if (current) current.departure = scope && current !== previous ? { scope, at: now } : undefined
+    if (current) {
+      current.departure = scope && current !== previous ? { scope, at: now } : undefined
+      register.left(current.folder.root, current.departure)
+    }
     scope = undefined
     const name =
       basename(folder.root)
@@ -42,8 +58,12 @@ export function projectShelf() {
     const others = entries.filter((e) => commonName(e.name) === commonName(name))
     let number = 1
     while (others.some((e) => e.number === number)) number++
-    const entry = previous ?? { key: randomUUID(), name, number, folder, art: next++ % 3 }
+    const door = doors.get(folder.root)
+    doors.delete(folder.root)
+    const entry = previous ?? { key: door?.key ?? randomUUID(), name, number, folder, art: door?.art ?? next++ % 3 }
     delete entry.checkouts
+    // A named office remembers when it was left, even across a restart.
+    if (!previous) entry.departure = register.find(folder.root)?.left
     entries = [entry, ...entries]
     // A hidden studio needs an address for both Return and Forget.
     if (entries.length > 6) {
@@ -69,27 +89,72 @@ export function projectShelf() {
     }
     if (scope && departure?.scope === scope) return departure.at
   }
-  function list() {
-    return entries.map(({ key, name, number, art }, i) => ({
-      key,
-      name,
-      number,
-      art,
-      active: i === 0,
-      duplicate: entries.some((e) => e.key !== key && commonName(e.name) === commonName(name)),
+  function unopened() {
+    return register
+      .list()
+      .filter((row) => !entries.some((e) => e.folder.root === row.root))
+      .map((row) => {
+        if (!doors.has(row.root)) doors.set(row.root, { key: randomUUID(), art: next++ % 3 })
+        return { ...doors.get(row.root), root: row.root, title: row.name, design: row }
+      })
+  }
+  const folderName = (root) => basename(root).replace(/[\p{Cc}\p{Cf}]/gu, '').trim()
+  // An office's own name replaces its folder on the shelf. The folder stays
+  // beside it, so two contexts are never confused by a friendly label.
+  function rows() {
+    const visited = entries.map(({ key, name, number, art, folder, design }, i) => {
+      const title = register.find(folder.root)?.name
+      const plain = !title && entries.some(
+        (e) => e.key !== key && !register.find(e.folder.root) && commonName(e.name) === commonName(name),
+      )
+      return {
+        row: {
+          key,
+          name: title ?? name,
+          number,
+          art,
+          active: i === 0,
+          duplicate: plain,
+          ...(title && { named: true, folder: name }),
+        },
+        design: design ?? register.find(folder.root),
+      }
+    })
+    const saved = unopened().map(({ key, art, title, root, design }) => ({
+      row: { key, name: title, number: 1, art, active: false, duplicate: false, named: true, folder: folderName(root) },
+      design,
     }))
+    return [...visited, ...saved]
+  }
+  const list = () => rows().map(({ row }) => row)
+  function leaving(now = Date.now()) {
+    if (entries[0] && scope) register.left(entries[0].folder.root, { scope, at: now })
   }
   function design({ region, floors } = {}) {
     const current = entries[0]
     const key = regionKey(region)
     if (!current || !key || !Number.isInteger(floors) || floors < 1 || floors > 50) return false
     current.design = { region: key, floors }
+    register.design(current.folder.root, current.design)
     return true
   }
+  // The campus has room for six buildings. Offices visited today come first.
   function campus() {
-    return list().map((row, i) => ({ ...row, ...entries[i].design }))
+    return rows()
+      .slice(0, 6)
+      .map(({ row, design }) => ({ ...row, ...(design && { region: design.region, floors: design.floors }) }))
   }
-  // Search the six shortcuts on demand. A match is a hint about the office,
+  async function name(value, current = () => true) {
+    const entry = entries[0]
+    if (!entry) return 'invalid'
+    const result = await register.name(entry.folder, value, () => entries[0] === entry && current())
+    if (result === 'ok') {
+      revision++
+      if (value && entry.design) register.design(entry.folder.root, entry.design)
+    }
+    return result
+  }
+  // Search the shelf on demand. A match is a hint about the office,
   // never a path, a thread address or permission to resume a conversation.
   let searchId = 0
   async function search(query, live, recent = savedLinks) {
@@ -99,10 +164,20 @@ export function projectShelf() {
     if (typeof query !== 'string' || query.length > 160 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(query)) return []
     const term = normalize(query.trim())
     if (!term) return []
+    const shelf = [
+      ...entries.map(({ key, folder, name }) => ({
+        key,
+        folder,
+        name: [register.find(folder.root)?.name, name].filter(Boolean).join(' '),
+      })),
+      ...unopened().map(({ key, root, title }) => ({ key, root, name: title + ' ' + folderName(root) })),
+    ]
     const hits = await Promise.all(
-      entries.map(async ({ key, folder, name }) => {
+      shelf.map(async ({ key, folder, root, name }) => {
         if (chatMatches(name, term)) return { key, match: 'project' }
         if (term.length < 2) return
+        if (!folder) folder = await register.resolve(root).catch(() => undefined)
+        if (!folder) return
         const valid = async () => sameFolder(folder, await identifyFolder(folder.root)) && current()
         try {
           if (!(await valid())) return
@@ -134,10 +209,19 @@ export function projectShelf() {
   }
   // Never let a caller supply a path. Discard a late reading if a directory
   // changed identity or the user forgot or switched the project in between.
-  function glance(read, desks) {
+  async function glance(read, desks) {
     const start = revision
+    const saved = await Promise.all(
+      unopened().map(async ({ key, root }) => {
+        const folder = await register.resolve(root).catch(() => undefined)
+        if (!folder) return
+        // Linked worktrees need this office open to be verified again.
+        const linked = (await selectedWorktrees(digest(root)).catch(() => [''])).length
+        return { key, folder, ...(linked && { checkouts: Promise.resolve({}) }) }
+      }),
+    )
     return checkOffices(
-      entries.slice(),
+      [...entries, ...saved.filter(Boolean)],
       read,
       () => revision === start,
       async (folder) => sameFolder(folder, await identifyFolder(folder.root)),
@@ -145,16 +229,30 @@ export function projectShelf() {
     )
   }
   function forget(key) {
+    const door = unopened().find((e) => e.key === key)
+    if (door) {
+      revision++
+      doors.delete(door.root)
+      return register.forget(door.root)
+    }
     const index = entries.findIndex((e) => e.key === key)
     if (index <= 0) return false
     revision++
-    entries.splice(index, 1)
+    const [entry] = entries.splice(index, 1)
+    register.forget(entry.folder.root)
     return true
   }
   async function reopen(key, confirm) {
+    const door = unopened().find((e) => e.key === key)
+    if (door) {
+      const folder = await register.resolve(door.root).catch(() => undefined)
+      if (!folder) throw Object.assign(Error('This folder changed. Choose it again.'), { office: door.title })
+      return folder
+    }
     const entry = entries.find((e) => e.key === key)
     if (!entry || entry === entries[0]) return
     if (
+      !register.find(entry.folder.root) &&
       entries.some((e) => e !== entry && commonName(e.name) === commonName(entry.name)) &&
       !(await confirm(entry.folder.root))
     )
@@ -165,5 +263,5 @@ export function projectShelf() {
     return folder
   }
   const folderFor = (key) => entries.find((e) => e.key === key)?.folder
-  return { visit, view, list, search, forget, reopen, design, campus, glance, folderFor }
+  return { visit, view, leaving, list, name, search, forget, reopen, design, campus, glance, folderFor }
 }

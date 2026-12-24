@@ -20,6 +20,7 @@ import { readOfficeCounts } from './campus.mjs'
 import { claudeCampus } from './claude.mjs'
 import { gatherLimit, linkFolders, workspaceFile } from './gather.mjs'
 import { startupChoices } from './startup.mjs'
+import { officeRegister } from './offices.mjs'
 import { readerMenu } from './reader.mjs'
 import { signIn } from './codex-login.mjs'
 import { placement, minimum, watchDisplay } from './placement.mjs'
@@ -28,6 +29,7 @@ import { sprout } from './sprout.mjs'
 import { chooseNode, finderEnvironment, loginItem, welcomeFolder, windowsEnvironment } from './finder.mjs'
 import { projectOptions } from '../lib/launch.mjs'
 import { isOpaque } from '../public/contracts-identity.js'
+import { folderGrants } from '../public/contracts-office.js'
 import { sites } from './sites.mjs'
 import { workspaceController } from './workspace.mjs'
 import { localPath } from '../observer/hook-file.mjs'
@@ -49,7 +51,18 @@ const packagedMac = isMac && app.isPackaged
 const isWindows = process.platform === 'win32'
 const titleStyle = isMac ? readFileSync(new URL('./title.css', import.meta.url), 'utf8') : undefined
 const pendingClose = new Set()
-const projects = projectShelf()
+// Electron settles its data folder before the first window. The list of
+// named offices is read there, on demand.
+let register
+const projects = projectShelf({
+  list: () => register?.list() ?? [],
+  find: (root) => register?.find(root),
+  name: (...args) => register.name(...args),
+  resolve: (root) => register.resolve(root),
+  design: (...args) => register?.design(...args),
+  left: (...args) => register?.left(...args),
+  forget: (root) => register?.forget(root) ?? false,
+})
 const visits = retainedVisits()
 const workspace = workspaceController()
 const claude = claudeCampus()
@@ -208,6 +221,75 @@ ipcMain.handle('garden:disconnect-workspace', async (event, page, id) => {
     return await source.workspaces.disconnect(id, current)
   } catch {
     return { status: 'unavailable' }
+  }
+})
+// A name keeps this office, with the folders already in it, after quitting.
+ipcMain.handle('garden:name-office', async (event, page, name) => {
+  if (typeof name !== 'string') return { status: 'invalid' }
+  const source = active
+  const current = () => source === active && liveStudio(event, page) && !!source.folder
+  if (choosing || returning || !current()) return { status: 'unavailable' }
+  try {
+    const status = await projects.name(name, current)
+    if (status !== 'ok') return { status }
+    const row = projects.list()[0]
+    companion.projectsChanged()
+    // Folders are a second file. Say so if they could not be kept.
+    const kept = name && source.workspaces ? await source.workspaces.keep(current) : undefined
+    return { status, name: row.named ? row.name : '', ...(kept && { folders: kept.status === 'ok' }) }
+  } catch {
+    return { status: 'unavailable' }
+  }
+})
+ipcMain.handle('garden:office', (event, page) => {
+  if (!liveStudio(event, page) || !active.folder) return
+  const { name, named, folder } = projects.list()[0]
+  return named ? { name, folder } : { name: '', folder: name }
+})
+// Holding a folder never implies reading its Git status or activity. Name the
+// exact folder and what will be read. Taking either one back asks nothing.
+const grantText = {
+  git: {
+    message: 'Check Git in this folder?',
+    detail:
+      'Your folder round will show its branch and how many files have changed. Conversations there can show you a patch to review. Garden Office never commits, fetches or changes files.',
+    button: 'Check Git here',
+  },
+  activity: {
+    message: 'Show agent activity from this folder?',
+    detail:
+      'Sessions that report through Garden Office hooks in this folder will take desks here, with their notes. Prompts and replies stay with the provider.',
+    button: 'Show activity here',
+  },
+}
+ipcMain.handle('garden:folder-access', async (event, page, id, kind, on) => {
+  if (!isOpaque(id) || !folderGrants.includes(kind) || typeof on !== 'boolean') return { status: 'invalid' }
+  const source = active
+  const current = () => source === active && liveStudio(event, page) && !!source.folder
+  if (choosing || returning || !current() || !source.workspaces) return { status: 'unavailable' }
+  choosing = true
+  try {
+    if (on) {
+      const path = await source.workspaces.describe(id)
+      if (!path || !current()) return { status: 'changed' }
+      const { message, detail, button } = grantText[kind]
+      const answer = await dialog.showMessageBox(source.win, {
+        type: 'question',
+        message,
+        detail: path + '\n\n' + detail,
+        buttons: ['Cancel', button],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      })
+      if (!current()) return { status: 'changed' }
+      if (answer.response !== 1) return { status: 'cancelled' }
+    }
+    return await source.workspaces.allow(id, kind, on, current)
+  } catch {
+    return { status: 'unavailable' }
+  } finally {
+    choosing = false
   }
 })
 ipcMain.handle('garden:find-office', async (event, page, query) => {
@@ -392,6 +474,7 @@ function closeServer(server) {
 function beginQuit() {
   if (quitting) return true
   if (!confirmLeaving(active, dialog, false, visits.count())) return false
+  projects.leaving()
   workspace.close()
   quitting = true
   signing?.abort()
@@ -726,9 +809,14 @@ async function chooseProject(key, fromClaude) {
     if (!folder || quitting || !active) return false
     // A new project never inherits the previous host reader, limits or storage.
     return await openProject({}, folder, !!fromClaude, !fromClaude)
-  } catch {
+  } catch (error) {
     if (!quitting)
-      dialog.showErrorBox('Garden Office', 'Could not open this project. Choose a readable local folder.')
+      dialog.showErrorBox(
+        'Garden Office',
+        error.office
+          ? '“' + error.office + '” isn’t where it was. Its folder moved or was replaced. Open the folder from its new place and name it again.'
+          : 'Could not open this project. Choose a readable local folder.',
+      )
     return false
   } finally {
     choosing = false
@@ -835,6 +923,7 @@ app
     else if (isWindows && app.isPackaged) exampleRoot = await windowsEnvironment(app.getPath('userData'))
     else exampleRoot = await welcomeFolder(app.getPath('userData'))
     startup = startupChoices(app.getPath('userData'))
+    register = officeRegister(app.getPath('userData'))
     companion = companionController({
       positions: placement(screen, app.getPath('userData')),
       menu: () => Menu.getApplicationMenu(),

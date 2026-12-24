@@ -373,6 +373,9 @@ export function deskInvitations({ call, context, launch, bring, changed, openFol
     forget,
     away,
     view,
+    folders,
+    saved: () => (catalog?.recent ?? []).filter((card) => !card.open),
+    allows: (tree, kind) => !!catalog?.workspaces?.some((l) => l.id === tree && !l.missing && l[kind]),
     get loaded() {
       return !!catalog
     },

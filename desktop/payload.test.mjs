@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 import { desktopVerifier, electronVersion, manifest, stageDesktop } from '../scripts/desktop-payload.mjs'
 
 test('native packaging checksums and source launches pin the same Electron runtime', async () => {
@@ -14,6 +14,24 @@ test('native packaging checksums and source launches pin the same Electron runti
   const binary = lock.packages['node_modules/electron']
   assert.equal(binary.version, electronVersion)
   assert.equal(binary.integrity, runtime.packages['node_modules/electron'].integrity)
+})
+
+test('every module the packaged app imports is staged with it', async (t) => {
+  const stage = await mkdtemp(join(tmpdir(), 'garden imports '))
+  t.after(() => rm(stage, { recursive: true, force: true, maxRetries: 3 }))
+  await stageDesktop(stage)
+  const seen = new Set()
+  const missing = []
+  async function follow(path) {
+    if (seen.has(path)) return
+    seen.add(path)
+    const code = await readFile(join(stage, path), 'utf8').catch(() => missing.push(path) && '')
+    for (const [, , spec] of code.matchAll(/(^import\b[^'";]*|\bfrom\s*|\bimport\s*\(\s*)['"](\.[^'"]+)['"]/gm))
+      await follow(posix.join(posix.dirname(path), spec))
+  }
+  await follow('desktop/main.mjs')
+  assert.deepEqual(missing, [])
+  assert.ok(seen.has('desktop/offices.mjs') && seen.has('desktop/gather.mjs') && seen.has('server.mjs'))
 })
 
 test('the native app stages only runtime code, works with spaces and rejects extra or modified files', async (t) => {

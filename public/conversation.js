@@ -768,7 +768,7 @@ export function conversationPanel({
     set(view.folder, label)
     view.folder.title = label
     view.folder.parentElement.hidden = !label
-    view.review.hidden = !(review && session.git)
+    view.review.hidden = !(review && (session.patch ?? session.git))
     view.team.hidden = !(team && session.team)
     view.context.hidden = !label && !switchConversation && view.team.hidden
     set(view.state, dependencyLabel(session) || states[session.state] || 'Connecting')

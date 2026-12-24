@@ -2,7 +2,7 @@
 // return to, then again after choosing a folder. The profile is disposable,
 // the picker is answered for them, and no provider is found or started.
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -85,9 +85,56 @@ await import(${JSON.stringify(pathToFileURL(join(import.meta.dirname, '../deskto
     assert.equal(await item(app), false)
   })
   assert.doesNotMatch(await saved(), /Orchard/)
-  await visit('turned off', async (app, page) => {
+  await visit('name an office', async (app, page) => {
     await page.waitForSelector('.front-door [data-arrival=folder]')
     assert.equal(await item(app), false)
+    assert.equal(await page.isVisible('.front-offices'), false)
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+    }, orchard)
+    const next = app.waitForEvent('window')
+    await page.click('.front-door [data-arrival=folder]')
+    const office = await next
+    await office.waitForSelector('.desk-note')
+    await office.click('#projectSwitch')
+    await office.click('[data-name-office]')
+    await office.keyboard.type('Spring launch')
+    await office.keyboard.press('Enter')
+    await office.waitForSelector('.officeRow:has-text("Spring launch")')
+    assert.equal(await office.textContent('#projectTitle'), 'Spring launch')
+    assert.match(await office.textContent('.officeRow:has([aria-current])'), /Orchard/)
+  })
+  const names = await readFile(join(profile, 'garden-offices.json'), 'utf8')
+  assert.equal(JSON.parse(names).offices[0].name, 'Spring launch')
+  await visit('named door', async (app, page) => {
+    // Reopening the last office is still off. The name alone is enough.
+    const door = page.locator('.front-offices button')
+    await door.waitFor()
+    assert.match(await door.textContent(), /Spring launch[\s\S]*Orchard/)
+    assert.doesNotMatch(await page.innerHTML('.front-offices'), /garden-door-/)
+    if (pictures) await page.screenshot({ path: join(pictures, 'app-front-offices.png') })
+    const next = app.waitForEvent('window')
+    await door.click()
+    const office = await next
+    await office.waitForSelector('.desk-note')
+    await office.waitForFunction(() => document.querySelector('#projectTitle').textContent === 'Spring launch')
+    await office.click('#projectSwitch')
+    await office.waitForSelector('.officeRow:has-text("Spring launch")')
+  })
+  // Another folder at the old address never answers to the name.
+  await rename(orchard, orchard + ' moved')
+  await mkdir(orchard)
+  await visit('moved folder', async (app, page) => {
+    await app.evaluate(({ dialog }) => {
+      globalThis.gardenErrors = []
+      dialog.showErrorBox = (title, text) => globalThis.gardenErrors.push(text)
+    })
+    await page.locator('.front-offices button').click()
+    await page.waitForFunction(() => !document.querySelector('.front-offices button').disabled)
+    const errors = await app.evaluate(() => globalThis.gardenErrors)
+    assert.equal(errors.length, 1)
+    assert.match(errors[0], /Spring launch/)
+    assert.equal(app.windows().length, 1)
   })
 } finally {
   await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })

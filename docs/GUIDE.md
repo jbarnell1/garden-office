@@ -26,6 +26,8 @@ In **Local sessions**, use **+** to choose a provider and folder. Pick **Start f
 
 On desktop, open the project name → **Workspace folders**. Link each repository you want included in local suggestions. A parent folder can hold the office without being a Git repository. [Workspace guide](WORKSPACES.md)
 
+[Name the office](WORKSPACES.md#put-a-name-on-the-door) to find it on the front door tomorrow, with the same folders and people. **See your folders** lists who works in each one.
+
 Choose **Talk to Maya** to continue an intake conversation or review a new connection. Describe what you need once. Open **Planning with Maya** to inspect or skip the planning instructions for the next message. A response with a proposed team offers a role count to review. **Suggest team** uses a local estimate if no proposal was recognized. Read who will do what and where. Choose **Adjust with Maya** to change the scope in conversation, then review the revised plan before choosing **Approve and start**. [Walk through a morning with Maya](MAYA-DAY.md). [Team guide](TEAMS.md)
 
 ### Glance at a desk

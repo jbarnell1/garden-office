@@ -56,6 +56,16 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
     if (typeof id !== 'string' || !/^[a-f0-9]{24}$/.test(id)) return { status: 'invalid' }
     return ipcRenderer.invoke('garden:disconnect-workspace', await active, id)
   },
+  office: async () => ipcRenderer.invoke('garden:office', await active),
+  nameOffice: async (name) => {
+    if (typeof name !== 'string' || name.length > 160) return { status: 'invalid' }
+    return ipcRenderer.invoke('garden:name-office', await active, name)
+  },
+  folderAccess: async (id, kind, on) => {
+    if (typeof id !== 'string' || !/^[a-f0-9]{24}$/.test(id) || !['git', 'activity'].includes(kind))
+      return { status: 'invalid' }
+    return ipcRenderer.invoke('garden:folder-access', await active, id, kind, on === true)
+  },
   signInCodex: async () => ipcRenderer.invoke('garden:codex-sign-in', await active),
   officeView: async (ids) => {
     return ipcRenderer.invoke('garden:view', await active, ids)

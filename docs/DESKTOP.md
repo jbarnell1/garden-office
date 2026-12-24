@@ -112,7 +112,7 @@ Leave **Local sessions** in the 3D studio to work in another project. If you ret
 
 ![A fictional project return with one caption and a partial history reminder](screenshots/return.webp)
 
-The app keeps a departure time and a fingerprint of the selected worktrees in memory with each shortcut. It checks retained activity only when you reopen that project. A quick switch stays quiet. Leaving from **Example** skips this marker. Changing which checkouts are connected invalidates it. Forgetting a shortcut or quitting clears it. Live requests and your separate review history still apply.
+The app keeps a departure time and a fingerprint of the selected worktrees in memory with each shortcut. It checks retained activity only when you reopen that project. A quick switch stays quiet. Leaving from **Example** skips this marker. Changing which checkouts are connected invalidates it. Forgetting a shortcut or quitting clears it, unless [the office has a name](WORKSPACES.md#put-a-name-on-the-door). A named office remembers when you left it, so the morning return also works after a restart. Live requests and your separate review history still apply.
 
 ## Talk to Codex
 

@@ -1,6 +1,7 @@
 import { hosts, names } from './core.js'
 import { deskRoom, seatChosen } from './contracts-bring.js'
 import { esc, icon } from './studio-ui.js'
+import { mountOfficeName } from './office-name.js'
 
 const shown = 5
 const when = (at) =>
@@ -352,6 +353,7 @@ export function bringWork({ sheet, modal, context, call, launch, list }) {
       root.innerHTML = `<h3 tabindex="-1">${count(rows.length, 'person is', 'people are')} ready</h3>
         <p>Open a conversation and they’ll take their desk. Close the original chat first.</p>
         <div data-people></div>
+        <div data-door></div>
         ${missed ? `<small role="status">${count(missed, 'conversation', 'conversations')} changed or didn’t fit. Look again to add ${missed === 1 ? 'it' : 'them'}.</small>` : ''}
         <button type="button" class="secondary" data-more>Bring in more</button>
         <button type="button" data-all>See all conversations</button>`
@@ -366,9 +368,24 @@ export function bringWork({ sheet, modal, context, call, launch, list }) {
         }),
       )
       root.querySelector('[data-more]').onclick = open
+      nameOffer(root.querySelector('[data-door]'))
       root.querySelector('[data-all]').onclick = () => list()
       root.querySelector('h3').focus({ preventScroll: true })
       modal.scrollTop = 0
+    }
+
+    // With people at their desks, the office is worth coming back to.
+    async function nameOffer(door) {
+      const office = desktop?.nameOffice && (await desktop.office?.().catch(() => undefined))
+      if (!office || office.name || !door.isConnected) return
+      mountOfficeName(door, {
+        desktop,
+        office,
+        done: ({ name }) => {
+          door.textContent = name + ' will be here when you come back.'
+        },
+      })
+      root.querySelector('h3').focus({ preventScroll: true })
     }
 
     try {

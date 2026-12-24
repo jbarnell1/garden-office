@@ -221,6 +221,7 @@ export function recap(office, updates, example, board = officeSeats(office)) {
           personId: p.id,
           name: p.name,
           at: note?.at ?? p.at,
+          ...(p.linked && p.worktreeLabel && { worktreeLabel: p.worktreeLabel }),
           ...(p.type === 'idle' && !note && !example && { idle: true }),
           source: example ? 'Example' : note ? 'Local ' + note.kind : hosts[p.host] + ' activity',
           text: example

@@ -94,6 +94,22 @@ export async function readSettings(location, forEdit = false) {
   }
 }
 
+// Offices share these folders. Another one saving its own file holds the lock
+// for a few milliseconds, so wait briefly. A lock left by a crash still fails.
+async function takeLock(path, patience = 1500) {
+  const stop = Date.now() + patience
+  for (;;) {
+    try {
+      return await open(path, 'wx', 0o600)
+    } catch (error) {
+      // Windows can report a lock that is just being removed as EPERM.
+      const held = error.code === 'EEXIST' || (process.platform === 'win32' && error.code === 'EPERM')
+      if (!held || Date.now() >= stop) throw error
+    }
+    await new Promise((done) => setTimeout(done, 15 + Math.random() * 25))
+  }
+}
+
 // Serialize only our own edits. A last exact re-read catches changes by a host
 // during review. Never truncate a live file or retain a backup of host secrets.
 export async function replaceSettings(location, before, source) {
@@ -102,7 +118,7 @@ export async function replaceSettings(location, before, source) {
   await checkedDirectory(dir, true, true)
   const lock = join(dir, '.garden-office.lock')
   const tmp = join(dir, '.garden-office-' + randomUUID() + '.tmp')
-  const guard = await open(lock, 'wx', 0o600)
+  const guard = await takeLock(lock)
   try {
     const temporary = await open(tmp, 'wx', 0o600)
     try {

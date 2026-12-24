@@ -1,41 +1,24 @@
-import { randomUUID } from 'node:crypto'
-import { lstatSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute } from 'node:path'
 import { digest, isOpaque } from '../observer/events.mjs'
 import { folderStamp } from '../lib/claude.mjs'
+import { privateFile } from './private-file.mjs'
 import { identifyFolder, sameFolder } from './projects.mjs'
 
 // Opening the app returns to the last office, so that one path is kept until
 // the native menu item is unchecked. Turning it off clears the path. Watch
 // choices are separate, keyed by opaque project ID.
 export function startupChoices(directory) {
-  const file = join(directory, 'garden-startup.json')
+  const file = privateFile(directory, 'garden-startup.json')
   function read() {
-    try {
-      const stat = lstatSync(file)
-      if (!stat.isFile() || stat.size > 256 * 1024) throw Error('Unexpected startup file')
-      const { last, watches, reopen } = JSON.parse(readFileSync(file, 'utf8'))
-      return {
-        ...(reopen === false && { reopen }),
-        last:
-          typeof last?.root === 'string' && isAbsolute(last.root) && isOpaque(last.match) ? last : undefined,
-        watches: Array.isArray(watches) ? watches : [],
-      }
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error
-      return { watches: [] }
+    const { last, watches, reopen } = file.read() ?? {}
+    return {
+      ...(reopen === false && { reopen }),
+      last:
+        typeof last?.root === 'string' && isAbsolute(last.root) && isOpaque(last.match) ? last : undefined,
+      watches: Array.isArray(watches) ? watches : [],
     }
   }
-  function save(prefs) {
-    const tmp = file + '.' + randomUUID()
-    writeFileSync(tmp, JSON.stringify(prefs), { flag: 'wx', mode: 0o600 })
-    try {
-      renameSync(tmp, file)
-    } catch (error) {
-      unlinkSync(tmp)
-      throw error
-    }
-  }
+  const save = (prefs) => file.save(prefs)
   function reopening() {
     try {
       return read().reopen !== false
