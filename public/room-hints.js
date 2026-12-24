@@ -15,6 +15,7 @@ const titles = {
   marmalade: 'Visit the cat tree',
   tend: 'Tend the garden',
   garden: 'Visit the corner garden',
+  seat: 'Take a seat outside',
   windowSeat: 'Visit the window seat',
   food: 'Invite {cat} for a snack',
   water: 'Invite {cat} for a drink',

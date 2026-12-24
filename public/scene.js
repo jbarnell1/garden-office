@@ -39,6 +39,8 @@ import { growInside, outdoors } from './garden.js'
 import { floorPlan, smooth, mix, dist, tableArrival } from './blocking.js'
 import { deskGreeting, greetingLength } from './gesture-beats.js'
 import { backgroundDesks, liveMotion, seated } from './live-motion.js'
+import { onTerrace } from './terrace-talks.js'
+import { freePlace, seatView, terracePlaces } from './terrace-seat.js'
 import { deliveryCard, invitation } from './delivery-card.js'
 
 function stamp(assembly) {
@@ -711,6 +713,16 @@ export function createStudio(canvas) {
     exterior = outdoors(groundPlan, next, region)
     grounds = key
   }
+  // Keep the same place for the whole visit, unless the room itself changes.
+  let viewerSeat
+  function seatFor(people) {
+    if (viewerSeat?.plan !== plan || viewerSeat.region !== structure.region) {
+      const places = terracePlaces(plan, structure.region)
+      viewerSeat = { plan, region: structure.region, view: seatView(places[freePlace(places, people, structure.region, plan.storey ?? plan.floor)]) }
+      viewerSeat.view.at = new T.Vector3(...viewerSeat.view.at)
+    }
+    return viewerSeat.view
+  }
   function setStory(kind, first = 0, second = 1) {
     landing = null
     sequenceData = choreography(plan, kind, first, second, structure?.region)
@@ -1040,6 +1052,7 @@ export function createStudio(canvas) {
     }
     // Pan in during the approach, then give the actors room to walk home.
     let framing
+    if (byWindow !== 'seat') viewerSeat = undefined
     const outing = !observed && sequenceData.kind === 'marmalade'
     if (byWindow || (director && outing)) {
       const view =
@@ -1055,6 +1068,8 @@ export function createStudio(canvas) {
               halfWidth: 0.706 * structure.garden.userData.bounds.width,
               halfHeight: 1.42,
             }
+          : byWindow === 'seat'
+            ? seatFor(frame.actors)
           : byWindow
             ? windowSeat(plan)
             : catCamera(plan, t, sequenceData.snack)
@@ -1063,7 +1078,7 @@ export function createStudio(canvas) {
       const [, , arrive, leave] = sequenceData.chapters
       const factor =
         smooth(t, Math.max(0.5, arrive - 4), arrive + 0.32) * (1 - smooth(t, leave, leave + 3.15))
-      const outside = ['terrace', 'porch'].includes(sequenceData.kind)
+      const outside = onTerrace(sequenceData.kind)
       const isBreak = ['coffee', 'read', 'lift', 'terrace'].includes(sequenceData.kind)
       const [a, b] = sequenceData.ids.map((i) => frame.actors[i]?.position)
       const reading = sequenceData.kind === 'read'
@@ -1334,6 +1349,9 @@ export function createStudio(canvas) {
     rebuild,
     prepareLift,
     visitBoard: liveDesk.visitBoard,
+    outside: liveDesk.outside,
+    layoutOf: floorPlan,
+    canSit: () => terracePlaces(plan, structure.region).length > 0,
     changeSeason,
     setStory,
     render,

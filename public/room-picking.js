@@ -1,3 +1,4 @@
+import { nearPlace, terracePlaces } from './terrace-seat.js'
 import { hasArcades, hasSashes } from './climate.js'
 import { Box3, Raycaster, Vector2, Vector3 } from './three.js'
 import { sofa } from './cat-sites.js'
@@ -104,7 +105,7 @@ export function roomPicker({
     new Vector3(-plan.width / 2 + 0.48, 0.83, -plan.depth / 2 + 1.225),
     new Vector3(0.64, 1.01, 1.25),
   )
-  let lastGarden
+  let lastGarden, places
   const person = new Box3()
   function nearPerson({ root }) {
     if (!root.visible) return false
@@ -118,6 +119,7 @@ export function roomPicker({
     ray.setFromCamera(point.set((2 * x) / width - 1, 1 - (2 * y) / height), camera)
     if (structure.garden && structure.garden !== lastGarden) {
       lastGarden = structure.garden
+      places = undefined
       garden.setFromObject(lastGarden).expandByScalar(0.12)
     }
     const records = ray.ray.intersectsBox(player)
@@ -180,7 +182,8 @@ export function roomPicker({
         )
           return 'pond'
       }
-      return 'garden'
+      places ??= terracePlaces(plan, structure.region)
+      return nearPlace(places, hit.point.x, hit.point.z) ? 'seat' : 'garden'
     }
     if (inside(hit.object, stereo)) return 'records'
     if (inside(hit.object, table)) return 'gather'

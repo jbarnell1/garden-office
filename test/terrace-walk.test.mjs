@@ -5,6 +5,8 @@ import { clear, dist, floorPlan } from '../public/blocking.js'
 import { locations } from '../public/climate.js'
 import { liveMotion, seated } from '../public/live-motion.js'
 import { terraceBreaks } from '../public/terrace-breaks.js'
+import { finished, terraceTalks } from '../public/terrace-talks.js'
+import { freePlace, nearPlace, seatTitle, seatView, terracePlaces } from '../public/terrace-seat.js'
 import { terraceSites } from '../public/terrace-sites.js'
 import { terraceWalk } from '../public/terrace-walk.js'
 
@@ -182,4 +184,88 @@ test('rain, new work or a different region end the visit without moving a desk',
   const indoors = live()
   indoors.outside.open = false
   assert.equal(dist(indoors.to(60, rest)[0].position, indoors.plan.seats[0]), 0)
+})
+
+test('a visitor from another floor walks from the lift to the terrace and rides home', () => {
+  for (const region of regions)
+    for (const size of [2, 4, 6])
+      for (const floor of [0, 1]) {
+        const plan = { ...room(size, floor), guest: 3 }
+        const name = ['guest', region, size, floor].join('/')
+        for (let host = 0; host < size; host++) {
+          const visit = terraceWalk(plan, region, [size, host], 'review', 3)
+          assert.ok(visit, name)
+          inspect(visit, plan, name)
+          for (const t of [0, visit.duration]) {
+            const [guest] = visit.sample(t)
+            assert.ok(dist(guest.position, plan.lift) < 1e-6, name)
+            assert.equal(guest.sit, 0, 'nobody sits down in the lift')
+          }
+        }
+        const clip = choreography(plan, 'porch', size, 0, region)
+        assert.equal(clip.kind, 'porch')
+        assert.equal(clip.sample(clip.duration).ride, 1)
+        assert.equal(clip.sample(clip.duration - 2.7).ride, 0)
+      }
+  assert.equal(terraceWalk(room(4, 0), 'kyoto', [4, 0], 'review'), undefined, 'no visitor was expected')
+})
+
+test('only observed, lasting exchanges go outside, and rarely', () => {
+  const talks = terraceTalks()
+  const plan = room(4, 0)
+  const where = { plan, region: 'kyoto', ids: [0, 1], open: true }
+  const message = (id, from, to, now) => talks.note({ id, from, to }, now)
+  assert.equal(message(1, 'a', 'b', 0), false)
+  assert.equal(message(1, 'a', 'b', 10), false, 'a repeated receipt is still one message')
+  assert.equal(message(2, 'a', 'b', 20), false)
+  assert.equal(message(3, 'a', 'b', 30), false)
+  assert.equal(message(4, 'a', 'b', 40), false, 'one person sending is not a conversation')
+  assert.equal(message(5, 'b', 'a', 50), true)
+  assert.equal(talks.place({ kind: 'visit', from: 'a', to: 'b' }, { ...where, now: 60 }), 'visit')
+  assert.equal(talks.place({ kind: 'patio', from: 'a', to: 'b' }, { ...where, now: 60, open: false }), 'visit')
+  assert.equal(talks.place({ kind: 'patio', from: 'a', to: 'b' }, { ...where, now: 60 }), 'patio')
+  assert.equal(message(6, 'b', 'a', 70), false, 'the count starts again after a visit')
+  const review = { kind: 'review', from: 'a', to: 'c' }
+  assert.equal(talks.place(review, { ...where, now: 80 }), 'review', 'the next one stays at the table')
+  assert.equal(talks.place(review, { ...where, now: 80, invited: true }), 'porch')
+  assert.equal(talks.place(review, { ...where, now: 700000 }), 'porch')
+  assert.equal(talks.place(review, { ...where, now: 2e6, region: 'nowhere' }), 'review')
+  assert.equal(talks.place({ kind: 'brief', from: 'a', to: 'c' }, { ...where, now: 3e6 }), 'brief')
+  assert.equal(message(7, 'a', 'b', 4e6), false, 'an old conversation has gone quiet')
+})
+
+test('the scene ends when either person leaves, finishes or needs a decision', () => {
+  const people = [{ id: 'a', type: 'write' }, { id: 'b', type: 'idle' }]
+  const scene = { from: 'a', to: 'b' }
+  assert.equal(finished(scene, people), false)
+  for (const type of ['end', 'stale', 'waiting'])
+    assert.equal(finished(scene, [people[0], { id: 'b', type }]), true)
+  assert.equal(finished(scene, [people[0]]), true)
+})
+
+test('every region offers a place to look from, and gives way to someone already there', () => {
+  for (const region of regions)
+    for (const floor of [0, 1]) {
+      const plan = room(4, floor)
+      const places = terracePlaces(plan, region)
+      assert.equal(places.length, 2, region)
+      assert.ok(seatTitle(region, floor))
+      const first = freePlace(places, [], region, floor)
+      const sitter = { position: [places[first].x, places[first].z] }
+      assert.equal(freePlace(places, [sitter], region, floor), 1 - first)
+      for (const place of places) {
+        const { at, az, el, distance } = seatView(place)
+        // Working back from the target has to land on the viewer's own eyes.
+        const eye = [
+          at[0] + Math.sin(az) * Math.cos(el) * distance,
+          at[1] + Math.sin(el) * distance,
+          at[2] + Math.cos(az) * Math.cos(el) * distance,
+        ]
+        for (const [i, v] of [place.x, place.floor + place.eye, place.z].entries())
+          assert.ok(Math.abs(eye[i] - v) < 1e-9, region)
+        assert.ok(nearPlace(places, place.x, place.z))
+      }
+      assert.ok(!nearPlace(places, ...plan.seats[0]), 'a desk is never mistaken for a seat outside')
+    }
+  assert.deepEqual(terracePlaces({ headquarters: true }, 'kyoto'), [])
 })

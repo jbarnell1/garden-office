@@ -377,5 +377,7 @@ export function liveMotion() {
     }
     return dock
   }
-  return { reset, animate, visitBoard }
+  // Someone already outside finishes their walk before another scene starts.
+  const outside = () => [...tracks.values()].some((t) => t.terrace)
+  return { reset, animate, visitBoard, outside }
 }

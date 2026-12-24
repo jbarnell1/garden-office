@@ -46,6 +46,8 @@ import { releaseOffice } from './release-office.js'
 import { pocketDesk } from './pocket-desk.js'
 import { pocketCounts } from './pocket-link.js'
 import { terraceVisit } from './terrace-visit.js'
+import { seatTitle } from './terrace-seat.js'
+import { finished, onTerrace, terraceTalks } from './terrace-talks.js'
 import { postcards, readPostcard } from './postcards.js'
 import { assignDesks } from './desk-assignments.js'
 import { showChanges } from './changes.js'
@@ -107,6 +109,7 @@ const actions = {
   read: ['Reading break', 'By the library window', 'notebook-pen'],
   terrace: ['Terrace break', 'A few minutes outside', 'leaf'],
   porch: ['Terrace review', 'Look over a change outside', 'sun'],
+  patio: ['Terrace chat', 'Catch up outside', 'messages-square'],
   get marmalade() {
     return [officeCat(options.cat).name, 'A snack and a window seat', 'heart']
   },
@@ -122,6 +125,7 @@ const captions = {
   coffee: 'Taking a sip',
   terrace: 'Out on the terrace',
   porch: 'Reviewing outside',
+  patio: 'Talking outside',
   brief: 'Briefing',
   deliver: 'Handing over',
 }
@@ -739,7 +743,7 @@ function floorScenes() {
       : ['coffee', 'read']
   // Nobody carries a notebook out into the rain. A clip already under way
   // keeps its place in the list until it finishes.
-  const dry = !landscape.air.rain && !landscape.air.snow
+  const dry = dryOutside()
   if (!local) for (const key of pair.filter(Boolean).length > 1 ? ['terrace', 'porch'] : ['terrace'])
     if (dry || kind === key) keys.push(key)
   if (!local && floorCount() > 1) keys.push('lift')
@@ -762,6 +766,20 @@ function refreshFloors() {
   if (focused) list.children[Math.min(+focused, list.children.length - 1)]?.focus({ preventScroll: true })
 }
 let introduction
+const dryOutside = () => !landscape.air.rain && !landscape.air.snow
+const talks = terraceTalks()
+// A follow the viewer asked for can always go outside. Observed exchanges
+// leave a pause between visits.
+function placeFor(scene, ids, invited, plan = floor().plan) {
+  return talks.place(scene, {
+    plan: engine.layoutOf(plan),
+    region: options.region,
+    ids,
+    open: dryOutside() && !plan.headquarters,
+    now: Date.now(),
+    invited,
+  })
+}
 const terrace = terraceVisit()
 let terraceTime = 0
 function tendPlace() {
@@ -1088,7 +1106,9 @@ function rememberEvent(scene, building = office) {
     const same = (e) =>
       (e.from === event.from && e.to === event.to) || (e.from === event.to && e.to === event.from)
     connections = [event, ...connections.filter((e) => !same(e))].slice(0, 12)
+    const lasting = local && talks.note(event, now)
     if (liveReplay && same(liveReplay)) return
+    if (lasting && event.kind === 'visit') event.kind = 'patio'
   } else if (scene.target || scene.to) return
   if (options.motion && options.illustrate && !playback.current && !document.hidden)
     pending = combine(pending, event ?? scene, now)
@@ -1162,7 +1182,8 @@ function arrive(remaining) {
   roomKey = plan.guest === undefined ? JSON.stringify(plan) : null
   if (plan.guest !== undefined) {
     pair = [...destination.people, guest]
-    changeStory(liveReplay.kind, true, pair.length - 1, b.index, true)
+    const ids = [pair.length - 1, b.index]
+    changeStory(placeFor(liveReplay, ids, true, plan), true, ...ids, true)
     liveReplay.trip *= -1
     prepareDestination({
       plan: floor(a.level).plan,
@@ -1185,8 +1206,9 @@ function exampleTrip() {
   const link = exchange(office, {
     seat: +a.id,
     target: +b.id,
-    kind: 'brief',
-    source: 'Example briefing',
+    // In dry weather the two of them look the change over on the terrace.
+    kind: dryOutside() ? 'review' : 'brief',
+    source: dryOutside() ? 'Example review' : 'Example briefing',
     example: true,
     at: Date.now(),
   })
@@ -1211,7 +1233,7 @@ function illustrate(scene) {
   if (pair[i]?.type === 'waiting' || pair[j]?.type === 'waiting') return false
   if (!to && pair[i].type !== 'idle') return false
   liveReplay = scene
-  changeStory(scene.kind, true, i, j)
+  changeStory(to ? placeFor(scene, [i, j], !!scene.example) : scene.kind, true, i, j)
   return true
 }
 function pump() {
@@ -1232,6 +1254,7 @@ function pump() {
     document.hidden ||
     !options.motion ||
     !options.illustrate ||
+    engine.outside() ||
     sessions.some((p) => p.type === 'waiting')
   )
     return
@@ -1488,6 +1511,12 @@ async function readActivity() {
         liveReplay = null
         camera.follow(-1)
       }
+      if (liveReplay && onTerrace(kind) && (!dryOutside() || finished(liveReplay, rows))) {
+        if (liveReplay.trip) level = liveReplay.home
+        liveReplay = null
+        camera.follow(-1)
+        sync(config(), true)
+      }
       if (liveReplay && changed) {
         const latest = new Map(rows.map((p) => [p.id, p]))
         pair = pair.map((p) => (p ? { ...p, ...latest.get(p.id) } : p))
@@ -1649,7 +1678,7 @@ function draw(dt, dirty, reserve) {
     }
   }
   if (options.motion && (active || (feed && ambient))) elapsed += dt * (feed ? 1 : speed)
-  const visiting = camera.byWindow === 'garden'
+  const visiting = ['garden', 'seat'].includes(camera.byWindow)
   if (ambient && (visiting || feed || active)) terraceTime += dt
   const result = engine.render({
     t,
@@ -2569,6 +2598,8 @@ function commandAvailable(action) {
   if (action === 'hq') return !flight && !quiet && !disconnected
   if (liveReplay || flight) return false
   if (action === 'board') return (!overview || hq.active) && !quiet && !disconnected
+  if (action === 'seat')
+    return !overview && !selectedId && !hq.active && !decorEditor.active && engine.canSit()
   if (action === 'garden' || action === 'tend')
     return !overview && !selectedId && !hq.active && !decorEditor.active &&
       (action === 'garden' || !!tendPlace())
@@ -2643,7 +2674,16 @@ function runCommand(action, preview = false) {
   if (action === 'garden') {
     camera.toggleWindow('garden')
     const gesture = tendPlace()
-    $('#terrace-status').textContent = camera.byWindow === 'garden' && gesture && options.keys
+    $('#terrace-status').textContent = camera.byWindow === 'garden' && options.keys
+      ? [gesture && gesture.title + ' with F.', commandAvailable('seat') && seatTitle(options.region, level) + ' with S.']
+          .filter(Boolean).join(' ')
+      : ''
+    return
+  }
+  if (action === 'seat') {
+    camera.toggleWindow('seat')
+    const gesture = tendPlace()
+    $('#terrace-status').textContent = camera.byWindow === 'seat' && gesture && options.keys
       ? gesture.title + ' with F.'
       : ''
     return
@@ -2710,6 +2750,7 @@ function bind() {
         (action === 'windowSeat'||action==='garden') && camera.byWindow
           ? 'Return to the room'
           : action === 'tend' ? tendPlace()?.title
+          : action === 'seat' ? (camera.byWindow === 'seat' ? 'Return to the room' : seatTitle(options.region, level))
           : action === 'gather' && $('#gather').textContent
       hint(action, left, top, quiet || modal.open, title)
       if (
@@ -2890,9 +2931,14 @@ function bind() {
     if (decorEditor.active) return
     if (action === 'records' || action === 'light') return action
     if (action === 'board') return commandAvailable(action) ? action : undefined
+    // From across the room the whole terrace is one place to visit. The
+    // individual seats answer once the viewer is close enough to pick one.
+    if (action === 'seat' && !(camera.byWindow && commandAvailable('seat')))
+      return commandAvailable('garden') ? 'garden' : undefined
+    if (action === 'seat') return action
     if (action === 'bowl' || action === 'pond') {
       if (!commandAvailable('garden')) return
-      return camera.byWindow === 'garden' && commandAvailable('tend') ? 'tend' : 'garden'
+      return ['garden', 'seat'].includes(camera.byWindow) && commandAvailable('tend') ? 'tend' : 'garden'
     }
     if (action === 'garden' || action === 'tend') return commandAvailable(action) ? action : undefined
     if (action === 'windowSeat') return commandAvailable(action) ? action : undefined

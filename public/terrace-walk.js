@@ -12,7 +12,9 @@ const turnTime=.56
 function journey(plan, ids, index, spot, sites) {
   const {via}=spot
   const {threshold,surface}=sites
-  const origin=plan.seats[index]
+  // A visitor from another floor starts at the lift, already on their feet.
+  const standing=index===plan.seats.length
+  const origin=standing?plan.lift:plan.seats[index]
   const obstacles=[...plan.stools.map(seatBlock)]
   plan.seats.forEach(([x,z],i)=>{
     if(i!==index)obstacles.push(seatBlock([x,z],i))
@@ -39,7 +41,7 @@ function journey(plan, ids, index, spot, sites) {
   if(!path)return
   const speed=1.23
   const elevation=s=>(surface(path.at(s-.148))+2*surface(path.at(s))+surface(path.at(s+.148)))/4
-  return {...path,origin,index,spot,elevation,speed,duration:path.length/speed+.36,
+  return {...path,origin,standing,index,spot,elevation,speed,duration:path.length/speed+.36,
     contact:(pos,s)=>surface(path.at(pos))-elevation(s)}
 }
 
@@ -81,7 +83,7 @@ function poseAt(r,clock,back,pivot){
   const elapsed=max(0,min(u,r.duration))
   const distance=distanceAlong(r,elapsed)
   const [x,z]=r.at(distance)
-  const home=chairTransfer(ramp(clock,.12,1.26))
+  const home=chairTransfer(r.standing?1:ramp(clock,.12,1.26))
   const settling=u-r.duration
   const seated=spot.seat && settling>.36
   const transfer=seated?chairTransfer(1-ramp(settling,.36,seatTime)):home
@@ -113,7 +115,7 @@ function poseAt(r,clock,back,pivot){
 export function terraceWalk(plan,region,ids,kind='break',dwell=10){
   if(plan.headquarters||!Array.isArray(ids)||ids.length!==(kind==='break'?1:2)||
     !['break','chat','review'].includes(kind)||new Set(ids).size!==ids.length||
-    ids.some(i=>!Number.isInteger(i)||!plan.seats[i])||!Number.isFinite(dwell)||dwell<0)return
+    ids.some(i=>!Number.isInteger(i)||!plan.seats[i]&&!(plan.guest!==undefined&&i===plan.seats.length))||!Number.isFinite(dwell)||dwell<0)return
   const sites=terraceSites(plan,region)
   if(!sites)return
   const routes=ids.map((i,slot)=>journey(plan,ids,i,sites.spots[slot],sites))

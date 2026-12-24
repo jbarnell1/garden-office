@@ -6,6 +6,7 @@ export function terraceVisit() {
     gathered = -Infinity,
     waterRegion
   function action({ region, level, byWindow, rain, motion }, now) {
+    const outside = byWindow === 'garden' || byWindow === 'seat'
     if (region === 'cascadia') {
       if (!byWindow)
         return {
@@ -15,7 +16,7 @@ export function terraceVisit() {
             return libraryLit ? 'Library fire lit.' : 'Library fire out.'
           },
         }
-      if (byWindow === 'garden' && !level && !rain)
+      if (outside && !level && !rain)
         return {
           title: bowlLit ? 'Put out the fire bowl' : 'Light the fire bowl',
           use() {
@@ -24,7 +25,7 @@ export function terraceVisit() {
           },
         }
     }
-    if (byWindow === 'garden' && !level && ['kyoto', 'venice', 'cape'].includes(region) && motion) {
+    if (outside && !level && ['kyoto', 'venice', 'cape'].includes(region) && motion) {
       const fish = region === 'kyoto'
       const ready = waterRegion !== region || now - gathered >= (fish ? 18 : 5)
       return {

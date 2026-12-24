@@ -45,6 +45,8 @@ export function cameraController({
       'aria-label',
       enabled === 'garden'
         ? 'Corner garden. Escape returns to the room.'
+        : enabled === 'seat'
+          ? 'A place on the terrace. Escape returns to the room.'
         : enabled
           ? 'Window seat. ' +
             (invite ? 'Press Enter to invite ' + officeCat(options.cat).name + '. ' : '') +
