@@ -1,6 +1,6 @@
 // A name a person gives one working context. It is a label for them and never
 // an address, a path or permission to open anything.
-export const officeLimits = Object.freeze({ name: 40, saved: 12 })
+export const officeLimits = Object.freeze({ name: 40, saved: 24 })
 
 // What an added folder may show the office, each agreed separately.
 export const folderGrants = Object.freeze(['git', 'activity'])

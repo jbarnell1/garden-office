@@ -8,7 +8,7 @@ import { recordSpots } from './stereo-picking.js'
 import { roomPicker } from './room-picking.js'
 import { aisleMove, catCamera, windowSeat } from './cat-camera.js'
 import { liftLayers, ridePose } from './ride.js'
-import { renderLandscape, renderVeil } from './exterior-depth.js'
+import { renderLandscape, renderVeil, terrainBlocks } from './exterior-depth.js'
 import { sunlight } from './climate.js'
 import { daylight } from './core.js'
 import { fitLens, aimLens } from './lens.js'
@@ -732,6 +732,25 @@ export function createStudio(canvas) {
     return sequenceData
   }
 
+  // The garden answers only where nothing in the room is in front of it.
+  let notice
+  const outside = new T.Raycaster()
+  function pickOutside(x, y) {
+    const places = hillside && !plan.headquarters && exterior?.scene.userData.places
+    if (!places || !width || !height) return
+    outside.setFromCamera(new T.Vector2((2 * x) / width - 1, 1 - (2 * y) / height), camera)
+    const found = places.pick(outside.ray)
+    if (!found || terrainBlocks(exterior, outside.ray, found.distance)) return
+    outside.far = found.distance
+    const covered = outside.intersectObject(floorRoot, true).some(({ object }) => {
+      if (object.material?.visible === false || object.material?.opacity < 0.55) return false
+      for (let node = object; node; node = node.parent) if (!node.visible) return false
+      return true
+    })
+    outside.far = Infinity
+    if (!covered) return { action: found.action }
+  }
+
   let interiorLight = 0,
     dusk = 0,
     hillside = false
@@ -1220,7 +1239,7 @@ export function createStudio(canvas) {
       el,
       quiet,
       hillside
-        ? { camera, renderer, level: progress ? mix(level, destination.level, progress) : level, motion }
+        ? { camera, renderer, level: progress ? mix(level, destination.level, progress) : level, motion, notice }
         : null,
       air,
     )
@@ -1458,7 +1477,12 @@ export function createStudio(canvas) {
     },
     pick(x, y) {
       const hit = pickObject?.(floorRoot, structure, camera, width, height, x, y, hillside && exterior)
-      return typeof hit === 'string' ? { action: hit } : hit
+      if (hit) return typeof hit === 'string' ? { action: hit } : hit
+      return pickOutside(x, y)
+    },
+    // What the board by the steps says, and whether the letterbox flag is up.
+    setNotice(next) {
+      notice = next
     },
   }
 }

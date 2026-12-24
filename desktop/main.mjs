@@ -28,6 +28,8 @@ import { companionController } from './companion.mjs'
 import { sprout } from './sprout.mjs'
 import { chooseNode, finderEnvironment, loginItem, welcomeFolder, windowsEnvironment } from './finder.mjs'
 import { projectOptions } from '../lib/launch.mjs'
+import { preferences } from '../lib/preferences.mjs'
+import { digest } from '../observer/events.mjs'
 import { isOpaque } from '../public/contracts-identity.js'
 import { folderGrants } from '../public/contracts-office.js'
 import { sites } from './sites.mjs'
@@ -133,7 +135,12 @@ ipcMain.handle(
   (event, page, region, floors) =>
     !!(liveStudio(event, page) && active.folder && projects.design({ region, floors })),
 )
-ipcMain.handle('garden:campus', (event) => (trusted(event) ? projects.campus() : []))
+ipcMain.handle('garden:campus', (event) => (trusted(event) ? [...projects.campus(), projects.plot()] : []))
+ipcMain.handle('garden:looks', async (event, page) => {
+  if (!liveStudio(event, page)) return []
+  const rows = await projects.looks()
+  return liveStudio(event, page) ? rows : []
+})
 const liveStudio = (event, page) => !quitting && trusted(event) && !!page && active.studio === page
 ipcMain.handle('garden:choose-workspace', async (event, page, remember) => {
   if (typeof remember !== 'boolean') return { status: 'invalid' }
@@ -549,6 +556,11 @@ async function openProject(options, folder, startWatch = false, switching = fals
     }
     return activate(target, glass, departure)
   }
+  // Only a folder nobody has opened here before gets a landscape chosen for it.
+  if (folder)
+    await preferences(digest(folder.root))
+      .begin(projects.plot().region)
+      .catch(() => console.warn('Could not choose a landscape for this office.'))
   const server = await projectServer.start({
     ...options,
     exampleRoot,

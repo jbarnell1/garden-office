@@ -91,7 +91,7 @@ export function gardenWalk({ add, box, region, d, winter, headquarters, first = 
     }
   }
   if (headquarters) return
-  // A miniature letterbox at the turn, enamel lid and a tiny raised flag.
+  // A miniature letterbox at the turn with an enamel lid. Its flag moves.
   const { x, y, z } = walkPoint(d, 1.51, 1.06)
   const paint = region === 'atlantic' ? 0x395d7c : region === 'socal' ? 0x388f89 : 0xb85238
   box(x, y - 0.05, z, 0.112, 1.78, 0.112, timber)
@@ -103,6 +103,4 @@ export function gardenWalk({ add, box, region, d, winter, headquarters, first = 
   )
   box(x, y + 1.028, z + 0.171, 0.254, 0.053, 0.018, 0x563c32)
   box(x, y + 1.063, z + 0.19, 0.284, 0.023, 0.079, 0xffd593)
-  box(x + 0.223, y + 1.127, z + 0.09, 0.022, 0.31, 0.031, 0xe2aa5b)
-  box(x + 0.223, y + 1.254, z + 0.149, 0.029, 0.084, 0.145, 0xf76343)
 }

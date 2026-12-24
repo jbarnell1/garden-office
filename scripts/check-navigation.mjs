@@ -28,7 +28,7 @@ async function nativeCampus() {
           checkOffices: async () => { calls++; return [] },
         },
         canvas: document.querySelector('canvas'),
-        engine: { createCampus: () => ({ dispose() {} }) },
+        engine: { createCampus: () => ({ dispose() {}, look() {}, shine() {}, marks: {} }) },
         live: () => undefined,
         refresh() {},
         sheet(title, body) { modal.innerHTML = body; modal.showModal() },

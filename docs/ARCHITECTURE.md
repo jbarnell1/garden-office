@@ -251,7 +251,15 @@ Wardrobe identity is separate from seat capacity. The room still prepares six de
 
 The flock belongs to the exterior pass. One mesh follows the same terrain offset as the shore during a lift ride. Studio mode clips it to the panorama. Hillside and building views use exterior depth and the subsequent interior render to occlude it. Keeping it outside the room also avoids duplicate birds when both floors are captured.
 
-The coast and campus share a hull and sail model. Campus batches the boat separately so it can rock at anchor. The water shader reads that position for the wake. Resize chooses open water outside the islands and bridges, hiding the boat when space runs out. Only the existing island targets participate in navigation.
+The coast and campus share a hull and sail model. Campus batches the boat separately so it can rock at anchor. The water shader reads that position for the wake. Resize chooses open water outside the islands and bridges, hiding the boat when space runs out.
+
+[Harbors](../public/campus.js) divide the full project list into pages of six. The desktop app still sends the whole list once, so a check covers every harbor and its counts travel with the map. The boat, the [harbor light](../public/harbor-light.js) and [open ground](../public/open-ground.js) are drawn in the water, and ordinary buttons sit beside them. On a small screen the buttons move into the dock. Open ground has no project key. It never joins a check and no bridge reaches it.
+
+## Looks and places
+
+An office’s [look](../public/look.js) is its landscape, light, room shape and furnishings. The module has no field for a path, person, desk or role, so copying a look between offices cannot carry one. The desktop app builds looks from the saved settings of offices it already knows, when the panel is opened. The same module picks the least-used region for a new office. The desktop app writes that region only when no settings file exists.
+
+[Garden places](../public/garden-places.js) are tested only after the room finds nothing under the pointer. A place behind the hill or the building does not answer. Each one calls an existing command, so it adds a route and no new authority. Every place keeps an equivalent button or key, because a canvas object is not reachable by a screen reader.
 
 ## Visiting Headquarters
 

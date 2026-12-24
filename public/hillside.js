@@ -8,6 +8,7 @@ import { hasArcades, hasSashes } from './climate.js'
 import { sloop } from './sloop.js'
 import { plantBorder } from './meadow.js'
 import { bend as path, gardenWalk, grade, trail } from './garden-walk.js'
+import { gardenPlaces, letterFlag, plantSign } from './garden-places.js'
 import { bayCentre, bayDepth, bayRadius, terracePlan, besideTerrace } from './veranda-plan.js'
 import { distanceTo, footprint, within } from './footprint.js'
 import { foundation } from './foundation.js'
@@ -541,6 +542,7 @@ export function headland(scene, plan, season, region) {
   }
   gardenWalk({ add, box, region, d, winter, headquarters: plan.headquarters, first: shape ? 1 : 0 })
   if (plan.headquarters) forecourt({ w, d, path, height, box, add, winter })
+  else plantSign({ add, region, d, height })
   function flush(name) {
     const geo = new T.BufferGeometry()
     for (const [attr, array] of [
@@ -782,6 +784,10 @@ export function headland(scene, plan, season, region) {
   sloop(add, seaLevel)
   const boat = flush('Moored sloop')
   boat.renderOrder = -1
+  if (!plan.headquarters) {
+    letterFlag(add)
+    scene.userData.places = gardenPlaces({ scene, flag: flush('Letter flag'), boat, d, height })
+  }
   const crossing = boat.clone()
   crossing.name = 'Afternoon crossing'
   crossing.scale.setScalar(1.19)
@@ -835,7 +841,7 @@ export function headland(scene, plan, season, region) {
       tiers.push(copy)
     }
   }
-  return (enabled, dusk, minutes, level = 0, air, clock = 0, motion, eye) => {
+  return (enabled, dusk, minutes, level = 0, air, clock = 0, motion, eye, notice, moving) => {
     uniforms.cloudBand.value.set(air?.offset ?? 0, air?.amount ?? 0)
     uniforms.clock.value = clock
     uniforms.vapour.value = air?.fog ?? 0
@@ -855,6 +861,7 @@ export function headland(scene, plan, season, region) {
       tier.scale.y = plan.headquarters ? 1 : part
     }
     veil.visible = scene.userData.veil = false
+    scene.userData.places?.pose(enabled, rise, dusk, moving, notice)
     if (!enabled) return
     sea.position.y = forest.position.y = mesh.position.y = canopy.position.y = -rise
     fadeTrees(eye, rise)

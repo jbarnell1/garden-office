@@ -76,6 +76,7 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
     return ipcRenderer.invoke('garden:design', await active, region, floors)
   },
   campus: () => ipcRenderer.invoke('garden:campus'),
+  looks: async () => ipcRenderer.invoke('garden:looks', await active),
   claudeCampus: async () => ipcRenderer.invoke('garden:claude-campus', await active),
   leaveClaudeCampus: async () => ipcRenderer.invoke('garden:claude-leave', await active),
   visitClaude: async (key) => ipcRenderer.invoke('garden:claude-visit', await active, key),

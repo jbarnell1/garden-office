@@ -11,7 +11,7 @@ Name an office and it is there tomorrow, after a restart too. In the desktop app
 - **Changing your mind.** Choose **Change the name**, or clear it to stop keeping the office. **Forget** takes the name down. Files, chats and saved desks stay on this computer.
 - **If the folder moved.** An office never opens a different folder that took its old address. Open the folder from its new place and name it again.
 
-You can keep up to 12 named offices. A name is a private label of up to 40 characters. It is never sent to a provider.
+You can keep up to 24 named offices. On the [campus](GUIDE.md#visit-the-campus) each has its own building, six to a harbor. A name is a private label of up to 40 characters. It is never sent to a provider.
 
 ## See everyone by folder
 

@@ -15,6 +15,8 @@ import { portraitEditor } from './portrait-editor.js'
 import { dressedLook, faceOf, outfit } from './wardrobe.js'
 import { bindProjects, readerShortcut } from './projects.js'
 import { campusView } from './campus-view.js'
+import { demoLooks } from './campus.js'
+import { officeLook, plainLight, wearRoom } from './look.js'
 import { viewPicker } from './view-picker.js'
 import { firstDay } from './first-day.js'
 import { furnishingEditor } from './decor-editor.js'
@@ -133,9 +135,7 @@ const captions = {
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let preferredMotion = true
 const defaults = {
-  minute: null,
-  season: 'Auto',
-  setting: 'hillside',
+  ...plainLight,
   tags: true,
   keys: true,
   requests: false,
@@ -143,8 +143,6 @@ const defaults = {
   quietStart: '18:00',
   quietEnd: '08:00',
   weather: true,
-  region: 'cascadia',
-  sky: 'auto',
   loop: true,
   illustrate: true,
   weekdays: false,
@@ -230,7 +228,7 @@ const directory = createDirectory({
   change: () => invalidate(),
   visit: (id) => visitDesk(id, true),
 })
-let windowLight, beforeFind, visitOrigin, campus, hq, practice, decorEditor, views
+let windowLight, beforeFind, visitOrigin, campus, hq, practice, decorEditor, views, shelf
 let quiet = false
 const companion = createCompanion({
   native: window.gardenDesktop,
@@ -980,6 +978,10 @@ function updatePanel() {
   const feed = isFeed()
   refreshJournal()
   refreshFloors()
+  engine.setNotice({
+    sign: project.hosted || (!local && !atDoor()) ? 'Canopy' : atDoor() ? 'Garden Office' : project.title || project.name,
+    mail: peopleWaiting().length > 0,
+  })
   label('#floor', 'Floor ' + twoDigits(level + 1) + ' of ' + twoDigits(floorCount()))
   label('#studioName', floor().plan.name)
   $('#studioName').title = overview ? '' : floor().plan.name
@@ -1883,6 +1885,24 @@ function sheet(title, body) {
   if (!modal.open) modal.showModal()
 }
 
+// Dress this office like another, or put it back. Desks, people, roles, names
+// and conversations are not part of a look. The previous one is returned.
+function wear(look) {
+  const before = officeLook({ display: options, studio: config() })
+  playback.discard()
+  liveReplay = null
+  visitOrigin = undefined
+  Object.assign(options, look.light, { decor: look.decor })
+  if (!project.simulation) savePreferences('display', { ...look.light, decor: look.decor }, 'Scenery')
+  remember()
+  landscape.refresh()
+  roomKey = null
+  engine.setDecor(options.decor)
+  sync(wearRoom(config(), look.room), true)
+  landscape.update()
+  return before
+}
+
 function layout() {
   openLayout({
     sheet,
@@ -2693,6 +2713,28 @@ function visitDesk(id, keyboard) {
 function cycleTarget(action) {
   return nearbyDesk(office.floors, level, selectedId, action === 'prevDesk' ? -1 : 1)
 }
+// Everyone with a request, whether they are talking here or only observed.
+function peopleWaiting() {
+  if (!local || !loaded || disconnected) return []
+  const ids = [...chats.waiting().map((row) => row.session), ...(story?.needs ?? []).map((row) => row.personId)]
+  return [...new Set(ids)].filter((id) => id && locate(id))
+}
+// A raised flag leads to a person, then to the next one. Otherwise it's post.
+function openLetterbox() {
+  const ids = peopleWaiting()
+  if (ids.length) visitRequest(ids[(ids.indexOf(selectedId) + 1) % ids.length])
+  else briefing()
+}
+// The board and the letterbox by the steps say what choosing them will do.
+function outsideTitle(action) {
+  if (action === 'letterbox') {
+    const count = peopleWaiting().length
+    return count ? (count === 1 ? 'Someone needs you' : count + ' people need you') : undefined
+  }
+  if (action === 'sign') return project.hosted ? 'Explore the demos' : shelf?.unnamed() ? 'Name this office' : undefined
+}
+const canVisitCampus = () =>
+  project.hosted || !!(project.explicit && !project.simulation && window.gardenDesktop?.campus)
 function commandAvailable(action) {
   if (action === 'findOffice')
     return !project.hosted && !project.simulation && !!window.gardenDesktop?.findOffice && !playback.current
@@ -2870,7 +2912,8 @@ function bind() {
           ? 'Return to the room'
           : action === 'tend' ? tendPlace()?.title
           : action === 'seat' ? (camera.byWindow === 'seat' ? 'Return to the room' : seatTitle(options.region, level))
-          : action === 'gather' && $('#gather').textContent
+          : action === 'gather' ? $('#gather').textContent
+          : outsideTitle(action)
       hint(action, left, top, quiet || modal.open, title)
       if (action === 'invite') return pickTag(hit.index)
       if (
@@ -3088,6 +3131,9 @@ function bind() {
     if (selectedId || playback.current || liveReplay || quiet) return
     if (action === 'coffee' && (local || !options.motion || !pair[0])) return
     if (action === 'gather' && !commandAvailable(action)) return
+    if (action === 'campus' && !canVisitCampus()) return
+    if (action === 'letterbox' && !(local && loaded && !disconnected && story && chats)) return
+    if (action === 'sign' && !shelf) return
     return action
   }
   function useObject(action) {
@@ -3102,6 +3148,9 @@ function bind() {
       }
     } else if (action === 'layout') layout()
     else if (action === 'coffee') changeStory('coffee')
+    else if (action === 'campus') campus.visit()
+    else if (action === 'letterbox') openLetterbox()
+    else if (action === 'sign') shelf.open()
     else runCommand(action)
   }
   camera.bind({
@@ -3242,7 +3291,6 @@ async function start() {
   engine.setCat(options.cat)
   engine.setDecor(options.decor)
   decorEditor = furnishingEditor({ modal, canvas, engine, refresh: () => invalidate() })
-  const canVisitCampus = project.hosted || (project.explicit && !project.simulation && window.gardenDesktop?.campus)
   function approachBuilding() {
     if (resting || modal.open || decorEditor.active || hq?.active) return
     if (!overview) toggleBuilding()
@@ -3265,7 +3313,7 @@ async function start() {
     },
     showCampus(atHQ) {
       if (atHQ) modal.querySelector('[data-hq-campus]')?.click()
-      else if (canVisitCampus) campus.zoom()
+      else if (canVisitCampus()) campus.zoom()
     },
     enterFloor(next = level) {
       changeFloor(next)
@@ -3284,6 +3332,12 @@ async function start() {
     changeGround(ground, region) {
       campus?.remember(region, floorCount())
       engine.changeSeason(ground, region, footprint(floor().plan))
+    },
+    looks: {
+      // Only offices this computer already knows. Nothing is read until the
+      // picture is opened.
+      read: async () => (project.hosted ? demoLooks() : project.explicit && (await window.gardenDesktop?.looks?.())) || [],
+      wear,
     },
     resting: () => resting,
     invalidate: () => invalidate(),
@@ -3357,9 +3411,9 @@ async function start() {
   })
   views = viewPicker({
     toggleBuilding, changeFloor, headquarters: visitHeadquarters,
-    campus: canVisitCampus ? campus.visit : undefined,
+    campus: canVisitCampus() ? campus.visit : undefined,
   })
-  bindProjects({ project, sheet, catalog: () => conversationRequest({ action: 'catalog' }), title: $('#projectTitle'), beforeSwitch, showCampus: campus.open, showHQ: visitHeadquarters })
+  shelf = bindProjects({ project, sheet, catalog: () => conversationRequest({ action: 'catalog' }), title: $('#projectTitle'), beforeSwitch, showCampus: campus.open, showHQ: visitHeadquarters })
   if (project.explicit && !project.simulation && window.gardenDesktop?.office) {
     const named = (name) => {
       project.title = name

@@ -108,15 +108,35 @@ In a connected office she wanders on her own every few minutes. Tapping a bowl i
 
 Pull back with the wheel or pinch inward over a room. Pause at **All floors** and keep pulling back to reach campus in the demo or a connected desktop project. Zoom in over a building, then over the window of the floor you want. The camera aims toward your pointer or the midpoint of a pinch. Scrolling over open water stays on campus. For a direct visit, click the island or use the view picker. HQ has its own wide view and lift.
 
-At **All floors**, look for the planning boards, books and framed prints behind the desks. The rug colours follow the work areas inside. Try switching regions in spring to see purple flower spikes in Cascadia, golden poppies in SoCal and blue blooms in New England. In winter the garden goes quiet and snow settles on the rails. The letterbox and sailboat are scenery. Turn off ambient motion to still the grasses and the boat.
+At **All floors**, look for the planning boards, books and framed prints behind the desks. The rug colours follow the work areas inside. Try switching regions in spring to see purple flower spikes in Cascadia, golden poppies in SoCal and blue blooms in New England. In winter the garden goes quiet and snow settles on the rails. Turn off ambient motion to still the grasses and the boat.
 
 [![The SoCal building with a rounded terrace and occupied windows](screenshots/socal-windows.webp)](https://jbarnell1.github.io/garden-office/#campus)
 
-Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or choose **Explore campus** from the project menu. Select a building or use the arrow keys between its name tags and press Enter. **Esc** returns to the room. The public map contains six fictional offices and Headquarters.
+Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or choose **Explore campus** from the project menu. Select a building or use the arrow keys between its name tags and press Enter. **Esc** returns to the room. The public map contains nine fictional offices in two harbors. Headquarters stands in both.
 
-[![Six regional offices and the four-storey Headquarters connected by footbridges](screenshots/campus.webp)](https://jbarnell1.github.io/garden-office/#campus)
+Six offices share a harbor. Choose the **sailboat** for the next six. The **lighthouse** checks who needs you across all of them and lights up while its answer is fresh. If the person waiting is in another harbor, the map sails there. Landscapes repeat, so go by the name on the tag.
 
-The [desktop app](DESKTOP.md) shows the folders you opened this run. The map shares the office’s 3D renderer. For legibility its miniatures show at most three storeys, while the detail below gives the actual floor count. The map follows reduced motion.
+The faint outline is **open ground**. Point at it to see the building fill in, then choose it in the desktop app to pick a folder and start a project there.
+
+[![Six regional offices and Headquarters connected by footbridges, with an outline on open ground, a sailboat and a lighthouse](screenshots/campus.webp)](https://jbarnell1.github.io/garden-office/#campus)
+
+The [desktop app](DESKTOP.md) shows the folders you opened this run and every office you named. The map shares the office’s 3D renderer. For legibility its miniatures show at most three storeys, while the detail below gives the actual floor count. The map follows reduced motion.
+
+### By the front steps
+
+| Choose | To |
+| --- | --- |
+| The path, or the boat moored below it | Walk down to the campus |
+| The letterbox | Go to whoever needs you while its flag is up. Otherwise, see recent activity |
+| The board with the office’s name | Name this office, or see your other offices |
+
+The project menu, **Recent activity** and the arrow beside **All floors** still lead to the same places. The letterbox belongs to a local office, so it stays still in the example.
+
+With a mouse, the camera buttons in the corner fade to the zoom level. Move there or press **Tab** to bring them back.
+
+### Match another office
+
+Press **L** or choose the picture on the wall to open **Light & landscape**. **Match another office** shows a postcard of each one. Choosing it copies the landscape, light, room shape and furnishings at once. Your desks, people, roles, names and conversations stay as they were. Try several, then choose **Put it back** to return to how the office looked when you opened the panel. After you close the panel the new look is kept. The copy is made once, so later changes in either office stay there.
 
 ### Find a desk across projects
 

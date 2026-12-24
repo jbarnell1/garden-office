@@ -4,6 +4,7 @@ import { basename } from 'node:path'
 import { digest, isOpaque } from '../observer/events.mjs'
 import { regionKey } from '../public/climate.js'
 import { chatMatches, normalize } from '../public/contracts-search.js'
+import { officeLook, openRegion } from '../public/look.js'
 import { conversationLook } from '../public/contracts-identity.js'
 import { preferences } from '../lib/preferences.mjs'
 import { conversationHistory } from '../lib/conversation-history.mjs'
@@ -138,11 +139,31 @@ export function projectShelf(register = noRegister) {
     register.design(current.folder.root, current.design)
     return true
   }
-  // The campus has room for six buildings. Offices visited today come first.
+  // Every office has a building. Offices visited today come first.
   function campus() {
-    return rows()
-      .slice(0, 6)
-      .map(({ row, design }) => ({ ...row, ...(design && { region: design.region, floors: design.floors }) }))
+    return rows().map(({ row, design }) => ({
+      ...row,
+      ...(design && { region: design.region, floors: design.floors }),
+    }))
+  }
+  // The open ground beside them, already in the landscape a new office gets.
+  const plot = () => ({ plot: true, region: openRegion(rows().map(({ design }) => design?.region)) })
+  // How the other offices look. Shape, light and furnishings only. An office
+  // whose settings can't be read is left out.
+  async function looks() {
+    const others = [
+      ...entries.slice(1).map((e) => ({ key: e.key, root: e.folder.root, name: register.find(e.folder.root)?.name ?? e.name })),
+      ...unopened().map(({ key, root, title }) => ({ key, root, name: title })),
+    ]
+    const found = await Promise.all(
+      others.map(async ({ key, root, name }) => {
+        const saved = await preferences(digest(root))
+          .load(true)
+          .catch(() => undefined)
+        return saved && { key, name, look: officeLook(saved) }
+      }),
+    )
+    return found.filter(Boolean)
   }
   async function name(value, current = () => true) {
     const entry = entries[0]
@@ -263,5 +284,5 @@ export function projectShelf(register = noRegister) {
     return folder
   }
   const folderFor = (key) => entries.find((e) => e.key === key)?.folder
-  return { visit, view, leaving, list, name, search, forget, reopen, design, campus, glance, folderFor }
+  return { visit, view, leaving, list, name, search, forget, reopen, design, campus, plot, looks, glance, folderFor }
 }

@@ -3,6 +3,8 @@ import { facadeKit, finish } from './architecture.js'
 import { roofline } from './roof.js'
 import { headquarters } from './headquarters-model.js'
 import { campusSloop } from './sloop.js'
+import { harborLight } from './harbor-light.js'
+import { openGround, survey } from './open-ground.js'
 import { campusPlan } from './campus.js'
 
 const tau = Math.PI * 2
@@ -323,7 +325,7 @@ export function inlet() {
     uniforms: {
       clock: { value: 0 },
       mooring: { value: new T.Vector2(-400, -400) },
-      tide: { value: Array.from({ length: 7 }, () => new T.Vector2(-400, -400)) },
+      tide: { value: Array.from({ length: 8 }, () => new T.Vector2(-400, -400)) },
     },
     vertexShader: `varying vec3 p;
    void main() {
@@ -332,20 +334,21 @@ export function inlet() {
    }`,
     fragmentShader: `varying vec3 p;
    uniform float clock;
-   uniform vec2 tide[7],mooring;
+   uniform vec2 tide[8],mooring;
    void main(){
      vec2 q=p.xz;
      float d=150.;
-     for(int i=0;i<7;i++)d=min(d,length((q-tide[i])*vec2(.89,1.07)));
+     for(int i=0;i<8;i++)d=min(d,length((q-tide[i])*vec2(.89,1.07)));
      float t=clock*.65;
      float r=sin(q.x*.92+sin(q.y*.67+t))*sin(q.y*1.35+sin(q.x*.43+t))+sin(q.y*4.2-t+sin(q.x*1.32+t)+sin(q.y*.7));
      float s=sin(q.y*6.2+sin(q.x*.95)*2.3+t);
      float foam=sin(d*3.3-t*1.55+r*.38);
+     float ashore=smoothstep(6.4,8.2,d);
      vec3 deep=mix(vec3(.23,.55,.62),vec3(.43,.74,.72),.54+.39*sin(.18*q.x+sin(q.y*.23)));
      vec3 c=mix(vec3(.39,.79,.67),deep,smoothstep(9.,17.,d+r*.48));
      float inlet=smoothstep(7.6,11.9,d+r*.18);
      c*=mix(vec3(.42,.66,.74),vec3(1.),inlet);
-     c=mix(c,vec3(.96,.97,.85),smoothstep(.83,1.,foam)*.55*(1.-smoothstep(9.,14.,d)));
+     c=mix(c,vec3(.96,.97,.85),smoothstep(.83,1.,foam)*.55*ashore*(1.-smoothstep(9.,14.,d)));
      c=mix(c,vec3(1.,.96,.84),smoothstep(2.24,2.65,s+r)*.64);
      c+=r*.012;
      vec2 local=q-mooring;
@@ -368,12 +371,12 @@ export function inlet() {
 
 // Look for open water with room for the boat to swing on its mooring.
 // Work in the same world coordinates as the house footprints and piers.
-export function anchorage(sites, width, depth) {
+export function anchorage(sites, width, depth, { taken = [], below = true } = {}) {
   const zmin = Math.min(...sites.map((s) => s.z))
   const zmax = Math.max(...sites.map((s) => s.z))
   const mid = (zmin + zmax) / 2
   const port = Math.min(Math.max(0, width / 2 - 6), Math.max(...sites.map((s) => Math.abs(s.x))) + 18)
-  const roomBelow = (zmax - mid + 19) * 0.6 + 17 < depth / 2
+  const roomBelow = below && (zmax - mid + 19) * 0.6 + 17 < depth / 2
   const candidates = [
     ...(roomBelow ? [[-width * 0.223, zmax + 19]] : []),
     [-port, mid + 1],
@@ -385,6 +388,7 @@ export function anchorage(sites, width, depth) {
   return candidates.find(
     ([x, z]) =>
       Math.abs(z - mid) * 0.6 + 6 < depth / 2 &&
+      taken.every(([a, b]) => Math.hypot(a - x, b - z) > 14) &&
       sites.every((site) => Math.hypot((site.x - x) / 15, (site.z - z) / 17) > 1) &&
       (Math.abs(x) > Math.max(...sites.map((site) => Math.abs(site.x))) + 4 ||
         z > zmax + 12 ||
@@ -412,9 +416,17 @@ export function createCampus(renderer, resize, offices) {
   Object.assign(sun.shadow.camera, { left: -64, right: 64, top: 64, bottom: -64, far: 200 })
   sun.shadow.camera.updateProjectionMatrix()
   scene.add(water, new T.HemisphereLight(0xfff8f1, 0xe3b5a8, 1.93), sun)
+  let ground
+  const open = offices.findIndex((office) => office.plot)
   const islands = offices.map((office, i) => {
     const group = new T.Group()
-    if (office.headquarters) {
+    if (office.plot) {
+      house(group, { region: office.region, floors: 1 }, i)
+      ground = openGround(group)
+      const stakes = facadeKit('cascadia')
+      survey(stakes)
+      stakes.finish(group)
+    } else if (office.headquarters) {
       const kit = facadeKit('atlantic', 'Spring')
       headquarters(kit)
       kit.finish(group)
@@ -424,8 +436,14 @@ export function createCampus(renderer, resize, offices) {
     return group
   })
   const boat = campusSloop()
-  scene.add(boat)
-  let bridges, berth, w, h
+  const light = harborLight()
+  scene.add(boat, light.root)
+  let bridges, berth, rock, w, h
+  let looking = false,
+    lit = false,
+    last = 0,
+    sailing
+  const marks = {}
   const positions = []
   function clear(group) {
     if (!group) return
@@ -440,7 +458,7 @@ export function createCampus(renderer, resize, offices) {
     w = width
     h = height
     const n = offices.length
-    const plan = campusPlan(n, w / h, offices.at(-1).headquarters)
+    const plan = campusPlan(n, w / h, { extra: 2, open })
     const { sites, links, cols } = plan
     // The dome rises above a project roof. Let it clear the label on the
     // preceding island even when two columns share a phone's width.
@@ -457,14 +475,16 @@ export function createCampus(renderer, resize, offices) {
     // On narrow displays the check button occupies a second row below
     // the readout. Keep the last island's label clear of that dock.
     const stacked = h > 502 && w <= 650
-    const reserve = h <= 502 ? 108 : stacked ? 246 : 175
+    const reserve = h <= 502 ? 134 : stacked ? 246 : 175
     const scale = Math.min((w - 18) / horizontal, Math.max(120, h - reserve) / heightSpan)
     const ww = w / scale,
       hh = h / scale
-    berth = anchorage(sites, ww, hh)
-    boat.visible = !!berth
+    berth = anchorage(sites, ww, hh, { below: !stacked })
+    rock = anchorage(sites, ww, hh, { below: !stacked, taken: berth ? [berth] : [] })
+    light.root.visible = !!rock
+    if (rock) light.root.position.set(rock[0], 0, rock[1])
     Object.assign(camera, { left: -ww / 2, right: ww / 2, top: hh / 2, bottom: -hh / 2 })
-    const aim = v(0, 2.55 - (stacked ? 32 / scale : 0), (zmin + zmax) / 2)
+    const aim = v(0, 2.55 - (stacked ? 32 / scale : h <= 502 ? 15 / scale : 0), (zmin + zmax) / 2)
     camera.position.copy(aim).add(v(0, 90, 120))
     camera.lookAt(aim)
     camera.updateProjectionMatrix()
@@ -483,17 +503,35 @@ export function createCampus(renderer, resize, offices) {
         width: Math.min(247, Math.max(80, 23 * scale)),
       }
     }
+    const screen = (spot, y) => {
+      if (!spot) return
+      const p = v(spot[0], y, spot[1]).project(camera)
+      return { x: ((p.x + 1) * w) / 2, y: ((1 - p.y) * h) / 2 }
+    }
+    // A small screen has water for the boat but none for its name.
+    const roomy = w > 650 && h > 502
+    const mooring = screen(berth, -1.7)
+    boat.visible = !!berth
+    marks.boat = roomy ? mooring : undefined
+    marks.light = roomy ? screen(rock, -1.7) : undefined
     sun.shadow.needsUpdate = true
   }
-  function render(time) {
+  function render(time, motion) {
     const rect = resize()
     if (!rect) return []
     if (w !== rect.w || h !== rect.h) layout(rect.w, rect.h)
+    const dt = Math.min(0.1, Math.max(0, time - last))
+    last = time
+    ground?.pose(looking, dt, motion)
+    light.pose(time, lit)
     water.material.uniforms.clock.value = time
     const mooring = water.material.uniforms.mooring.value
     if (berth) {
+      if (sailing === true) sailing = time
+      // Outward bound, gathering way. The next harbor loads as it clears.
+      const away = sailing === undefined ? 0 : 26 * (time - sailing) ** 2 * (berth[0] > 0 ? 1 : -1)
       boat.position.set(
-        berth[0] + 1.04 * Math.sin(time * 0.14),
+        berth[0] + away + 1.04 * Math.sin(time * 0.14),
         -1.74 + 0.046 * Math.cos(time * 1.3),
         berth[1] + 0.22 * Math.sin(time * 0.34),
       )
@@ -510,6 +548,10 @@ export function createCampus(renderer, resize, offices) {
   }
   return {
     render,
+    marks,
+    look: (on) => (looking = on),
+    shine: (on) => (lit = on),
+    sail: () => (sailing = true),
     dispose() {
       renderer.domElement.removeEventListener('webglcontextrestored', restore)
       for (const group of scene.children.slice()) clear(group)

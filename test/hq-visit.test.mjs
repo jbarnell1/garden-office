@@ -151,7 +151,7 @@ test('a cutaway exposes one full facade per floor with the ground fixed below it
   assert.ok(tiers.every((t) => !t.visible))
 })
 
-test('one shared island fits alongside a full shelf without changing the six project cap', () => {
+test('one shared island fits alongside a full shelf without changing how many share a harbor', () => {
   assert.throws(() => campusPlan(7, 1))
-  for (const aspect of [0.45, 1.7]) assert.equal(campusPlan(7, aspect, true).sites.length, 7)
+  for (const aspect of [0.45, 1.7]) assert.equal(campusPlan(7, aspect, { extra: 1 }).sites.length, 7)
 })

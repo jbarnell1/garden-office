@@ -374,8 +374,8 @@ test('responsive islands form one connected campus with separation around every 
     }
   const demo = demoCampus('#morning')
   assert.equal(demo[0].active, true)
-  assert.equal(demo.length,6)
-  assert.equal(campusPlan(7,.52,true).sites.length,7)
+  assert.equal(demo.length, 9)
   for (const office of demo.slice(1)) assert.equal(readPostcard(office.key).light.region, office.region)
   assert.throws(() => campusPlan(7, 1))
+  assert.throws(() => campusPlan(9, 1, { extra: 2 }))
 })

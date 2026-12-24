@@ -1,5 +1,8 @@
 import {
   demoCampus,
+  demoPlot,
+  harbor,
+  harborSize,
   officeLabel,
   describeOffice,
   activityLabel,
@@ -9,22 +12,34 @@ import {
 import { arrive, bindCampusZoom } from './zoom-navigation.js'
 import { visitMast } from './visit-controls.js'
 import { esc, icon } from './studio-ui.js'
+import { locations } from './climate.js'
 
-function surveyButton(rows, hosted, claude) {
-  if (claude)
-    return claude.length > 6
-      ? '<button type="button" class="secondary" data-next-offices>Next six</button>'
+// The boat and the harbor light are ordinary buttons that happen to float.
+// Where there is no open water for one, it waits in the dock instead.
+function ways({ offices, pages, rows }, hosted, claude) {
+  const boat =
+    pages > 1
+      ? `<button type="button" class="campus-way" data-next-offices>${icon('sailboat', 15)} <span></span></button>`
       : ''
-  if (hosted)
-    return rows[0].active
-      ? ''
-      : `<button class="secondary" data-sample-check>${icon('eye')} Try a check</button>`
-  return `<button class="secondary" data-survey title="Check open desks and local hooks once in visited offices and their connected worktrees">${icon('eye')} Check other offices</button>`
+  const check = claude
+    ? ''
+    : hosted
+      ? offices[0].active
+        ? ''
+        : `<button type="button" class="campus-way" data-sample-check>${icon('eye', 15)} <span>Who needs me?</span></button>`
+      : rows.length
+        ? `<button type="button" class="campus-way" data-survey title="Check open desks and local hooks once in your offices and their connected worktrees">${icon('eye', 15)} <span>Who needs me?</span></button>`
+        : ''
+  return boat + check
 }
 
-function markup(rows, hosted, claude, title) {
-  const maps = rows
+function markup(sites, trip, hosted, claude, title) {
+  const maps = sites
     .map((office, i) => {
+      if (office.plot)
+        return `<button class="campus-stop campus-ground" data-plot aria-label="Open ground. Start a project here">
+      <span class="campus-pin"><b>${icon('plus', 15)} Open ground</b></span>
+    </button>`
       const label = officeLabel(office)
       return `<button class="campus-stop" data-site="${i}" title="${esc(label)} · ${esc(describeOffice(office))}" ${office.active ? 'aria-current="location"' : ''}>
       <span class="campus-pin"><b dir="auto">${esc(label)}</b><span class="campus-hint" hidden></span></span>
@@ -32,12 +47,12 @@ function markup(rows, hosted, claude, title) {
     })
     .join('')
   return `<section id="campus">
-    <div id="campus-plot">${maps}</div>
+    <div id="campus-plot">${maps}${ways(trip, hosted, claude)}</div>
     ${visitMast(title, false, true)}
     <div class="campus-dock">
-      <div class="campus-readout" aria-live="polite"></div>
-      ${surveyButton(rows, hosted, claude)}
-      <button class="primary" data-visit-site></button>
+      <button class="campus-sign" data-visit-site>
+        <span class="campus-readout" aria-live="polite"></span><span class="campus-go"></span>
+      </button>
     </div>
     <div class="campus-status" role="status"></div>
   </section>`
@@ -72,6 +87,7 @@ export function campusView({
       if (readKey === design) readKey = undefined
     })
   }
+  // Paging keeps the snapshot, the check and the dialog. Leaving drops them.
   function stop(paging = false) {
     if (!view) return
     const { model, root, tab, anchor, timer } = view
@@ -86,7 +102,7 @@ export function campusView({
     if (!project.hosted && !modal.open && document.activeElement === document.body) {
       document.getElementById('projectSwitch')?.focus({ preventScroll: true })
     }
-    if (project.hosted && location.hash === '#campus')
+    if (!paging && project.hosted && location.hash === '#campus')
       history.replaceState(null, '', location.pathname + location.search)
     refresh()
   }
@@ -106,30 +122,35 @@ export function campusView({
     })
   }
 
-  async function open(shortcut = false, claude, offset = 0) {
+  async function open(shortcut = false, claude, leg = {}) {
     if (view || opening) return
     opening = true
     const hosted = !!project.hosted
     const canShow = () =>
-      hosted || (shortcut ? canCheck() : modal.open && (claude || modal.querySelector('#projectShelf,#hq-visit')))
+      hosted ||
+      (shortcut === 'sail'
+        ? modal.open
+        : shortcut
+          ? canCheck()
+          : modal.open && (claude || modal.querySelector('#projectShelf,#hq-visit')))
     try {
-      const rows = hosted
-        ? demoCampus(location.hash)
-        : claude
-          ? claude.slice(offset, offset + 6)
-          : await desktop.campus()
+      const sample = hosted && demoCampus(location.hash)
+      const sent =
+        leg.sent ?? (hosted ? [...sample, demoPlot(sample)] : claude ? claude : await desktop.campus())
       // A new dialog might have opened while the shelf was loading. Never
       // replace another editor, or reopen a sheet the user just closed.
       if (!canShow()) return
-      if (!rows?.length) {
+      if (!sent?.length) {
         if (shortcut === 'visit') sheet('Project campus', '<p>Open a project folder to place it on campus.</p>')
         return
       }
-      if (hosted && shortcut === 'zoom' && !rows.some((row) => row.active)) {
+      if (hosted && shortcut === 'zoom' && !sent.some((row) => row.active)) {
         const design = currentDesign()
-        const home = rows.find((row) => row.region === design.region) ?? rows[0]
+        const home = sent.find((row) => row.region === design.region) ?? sent[0]
         Object.assign(home, design, { active: true, description: 'Return to your building.' })
       }
+      const trip = harbor(sent, leg.page ?? Math.floor(Math.max(0, sent.findIndex((row) => row.active)) / harborSize))
+      const { offices, rows, start, plot } = trip
       const title = claude ? 'Claude campus' : 'Project campus'
       // The shared island has no project key and never participates in a survey.
       const sites =
@@ -137,6 +158,7 @@ export function campusView({
           ? rows
           : [
               ...rows,
+              ...(plot ? [plot] : []),
               {
                 name: 'Headquarters',
                 headquarters: true,
@@ -145,18 +167,19 @@ export function campusView({
                 description: 'Meet Maya and explore four floors.',
               },
             ]
-      sheet(title, markup(sites, hosted, claude, title))
+      sheet(title, markup(sites, trip, hosted, claude, title))
       const root = document.querySelector('#campus')
-      const plot = root.querySelector('#campus-plot')
+      const map = root.querySelector('#campus-plot')
       const model = engine.createCampus(sites)
       const anchor = document.createComment('office canvas')
       canvas.before(anchor)
       const tab = canvas.tabIndex
       canvas.tabIndex = -1
-      plot.before(canvas)
-      const pins = [...root.querySelectorAll('[data-site]')]
+      map.before(canvas)
+      const pins = [...root.querySelectorAll('.campus-stop')]
       const go = root.querySelector('[data-visit-site]')
       const survey = root.querySelector('[data-survey], [data-sample-check]')
+      const boat = root.querySelector('[data-next-offices]')
       const status = root.querySelector('.campus-status')
       const target = root.querySelector('.campus-readout')
       let chosen = Math.max(
@@ -164,9 +187,9 @@ export function campusView({
           rows.findIndex((r) => r.active),
         ),
         busy = false
-      let reading,
+      let reading = leg.reading,
         selection = 0
-      const state = (view = { root, model, anchor, tab, pins, time: 0, claude: !!claude })
+      const state = (view = { root, model, anchor, tab, pins, survey, boat, time: 0, claude: !!claude })
       const current = () => view === state && modal.open && root.isConnected
       function describe(index) {
         selection++
@@ -175,12 +198,23 @@ export function campusView({
         for (const [i, pin] of pins.entries()) pin.classList.toggle('selected', i === index)
         const reason = row.headquarters
           ? 'Four floors · Meet Maya'
-          : intakeReason(reading?.counts.get(row.key))
-        target.innerHTML = `<strong dir="auto">${esc(officeLabel(row))}</strong><span>${esc(reason ?? describeOffice(row))}</span>`
-        if (hosted && !reading) status.textContent = row.description
-        go.innerHTML =
+          : row.plot
+            ? 'Room for a project · ' + locations[row.region]
+            : intakeReason(reading?.counts.get(row.key))
+        const name = row.plot ? 'Open ground' : officeLabel(row)
+        target.innerHTML = `<strong dir="auto">${esc(name)}</strong><span>${esc(reason ?? describeOffice(row))}</span>`
+        if (hosted && !reading)
+          status.textContent = row.plot ? 'In the desktop app, choose a folder and its office is built here.' : row.description
+        // The outline fills in while someone is considering it.
+        model.look(!!row.plot)
+        refresh()
+        go.querySelector('.campus-go').innerHTML =
           (row.headquarters
             ? 'Enter HQ'
+            : row.plot
+              ? hosted
+                ? 'See it built'
+                : 'Choose a folder'
             : claude
               ? 'Review folder'
               : row.active
@@ -199,6 +233,7 @@ export function campusView({
         }
         if (reading && !reading.fresh(now)) {
           reading = undefined
+          model.shine(false)
           describe(chosen)
           status.textContent = 'Counts expired. Check again for a fresh view.'
         }
@@ -216,6 +251,16 @@ export function campusView({
           hint.hidden = !text
           pins[i].classList.toggle('waiting', !!(label && info?.waiting))
         }
+        if (boat) {
+          // Somebody waiting out of sight is news the boat can carry.
+          const beyond = offices.filter(
+            (row, i) => (i < start || i >= start + rows.length) && reading?.counts.get(row.key)?.waiting,
+          ).length
+          const text = beyond ? beyond + ' waiting there' : trip.next ? 'More offices' : 'First harbor'
+          const label = boat.querySelector('span')
+          if (label.textContent !== text) label.textContent = text
+          boat.classList.toggle('waiting', !!beyond)
+        }
       }
       async function visit(i, approach = false) {
         if (busy || !current()) return
@@ -224,6 +269,7 @@ export function campusView({
           headquarters()
           return
         }
+        if (sites[i].plot) return build()
         const row = rows[i]
         if (row.active) {
           modal.close()
@@ -258,6 +304,38 @@ export function campusView({
           busy = false
         }
       }
+      // The folder picker belongs to the desktop app. Closing it without a
+      // choice leaves the campus exactly as it was.
+      async function build() {
+        if (hosted) {
+          location.hash = plot.key
+          return
+        }
+        busy = true
+        try {
+          await beforeSwitch()
+          if (current()) await desktop.chooseProject()
+        } catch {
+          status.textContent = 'Couldn’t open a folder. Try again.'
+        } finally {
+          busy = false
+        }
+      }
+      // Cross to another harbor. The snapshot and any fresh check come along.
+      async function sail(page = trip.next, focus) {
+        if (busy || !current()) return
+        busy = true
+        if (motion() && model.marks.boat) {
+          model.sail()
+          refresh()
+          await new Promise((done) => setTimeout(done, 620))
+          if (!current()) return
+        }
+        busy = false
+        stop(true)
+        await open('sail', claude, { sent, page, reading, focus, note: reading && status.textContent })
+      }
+      if (boat) boat.onclick = () => sail()
       for (const [i, pin] of pins.entries()) {
         pin.onfocus = pin.onpointerenter = () => describe(i)
         pin.onclick = () => visit(i)
@@ -268,62 +346,56 @@ export function campusView({
           pins[(i + delta + pins.length) % pins.length].focus()
         }
       }
-      if (!claude) bindCampusZoom(plot, (index) => visit(index, true))
-      if (shortcut === 'zoom') arrive(root, false, motion())
+      if (!claude) bindCampusZoom(map, (index) => visit(index, true))
+      if (shortcut === 'zoom' || shortcut === 'sail') arrive(root, false, motion())
       go.onclick = () => visit(chosen)
       if (claude) {
-        const pager = root.querySelector('[data-next-offices]')
-        if (pager) {
-          const next = offset + rows.length < claude.length ? offset + rows.length : 0
-          pager.textContent = next ? 'Next folders' : 'First folders'
-          pager.onclick = () => {
-            if (!busy && current()) {
-              stop(true)
-              open(false, claude, next)
-            }
-          }
-        }
-        const summary = pager
-          ? `${offset + 1}–${offset + rows.length} of ${claude.length} folders`
+        const summary = boat
+          ? `${start + 1}–${start + rows.length} of ${claude.length} folders`
           : 'Active Claude sessions'
         status.textContent = summary + ' · Snapshot clears in one minute'
         state.timer = setInterval(counts, 1000)
       }
       if (survey) {
-        survey.disabled = rows.length < 2
-        status.textContent =
-          rows.length < 2
-            ? 'Open another project to add its building.'
-            : 'Check open desks and local hooks once, including connected worktrees.'
+        survey.hidden = offices.length < 2
+        if (!hosted)
+          status.textContent =
+            offices.length < 2
+              ? 'Choose open ground to give another project its own building.'
+              : 'The harbor light checks open desks and local hooks once.'
+        // Indices in a reading run across every harbor, not only this one.
         function focusWaiting(from = pins.indexOf(document.activeElement)) {
-          const next = reading.next(from)
+          const next = reading.next(from < 0 || from >= rows.length ? -1 : start + from)
           if (next === undefined) return
+          if (next < start || next >= start + rows.length) return sail(Math.floor(next / harborSize), next)
           const prior = selection
-          pins[next].focus({ preventScroll: true })
+          pins[next - start].focus({ preventScroll: true })
           // An already focused pin or a background window gets no focus event.
-          if (selection === prior) describe(next)
+          if (selection === prior) describe(next - start)
         }
         state.check = async (shortcut) => {
-          if (busy || survey.disabled || !current()) return
+          if (busy || survey.disabled || survey.hidden || !current()) return
           if (shortcut && reading?.fresh(Date.now())) return focusWaiting()
           const prior = document.activeElement
           survey.disabled = true
           reading = undefined
+          model.shine(false)
           describe(chosen)
           const startingSelection = selection
           counts()
           status.textContent = 'Checking other offices…'
           try {
             const result = hosted
-              ? rows.map(({ key }) => {
+              ? offices.map(({ key }) => {
                   const approvals = Number(key === '#morning')
                   return { key, counts: { at: Date.now(), working: 0, waiting: approvals, approvals } }
                 })
               : await desktop.checkOffices()
             if (!current()) return
-            reading = officeReading(rows, result)
+            reading = officeReading(offices, result)
             counts()
             if (!reading) return
+            model.shine(true)
             const key = desktop?.platform === 'darwin' ? '⌘⇧L' : 'Ctrl+Shift+L'
             const partial = reading.missing || reading.partial
             const summary =
@@ -342,7 +414,7 @@ export function campusView({
                   ? 'Shared checkouts counted once'
                   : 'Counts clear in one minute'
             status.textContent =
-              reading.missing === rows.length - 1
+              reading.missing === offices.length - 1
                 ? 'Other offices unavailable. Reopen a folder to check it.'
                 : summary + ' · ' + hint
             const held =
@@ -361,10 +433,16 @@ export function campusView({
         survey.onclick = () => state.check(false)
         state.timer = setInterval(counts, 1000)
       }
-      describe(chosen)
+      const landing = leg.focus === undefined ? chosen : leg.focus - start
+      if (leg.reading) {
+        model.shine(true)
+        status.textContent = leg.note
+      }
+      describe(landing)
       counts()
       if (!current()) return
-      root.querySelector('.campus-close').focus({ preventScroll: true })
+      const first = shortcut === 'sail' ? pins[landing] : root.querySelector('.campus-close')
+      first.focus({ preventScroll: true })
       refresh()
       if (shortcut === 'check') state.check?.(true)
     } catch (error) {
@@ -377,6 +455,19 @@ export function campusView({
       opening = false
     }
   }
+  // Set a floating button beside its place in the water, or in the dock.
+  function moor(button, spot) {
+    if (!button) return
+    const home = view.root.querySelector(spot ? '#campus-plot' : '.campus-dock')
+    if (button.parentNode !== home) {
+      const held = document.activeElement === button
+      home.append(button)
+      if (held) button.focus({ preventScroll: true })
+    }
+    button.classList.toggle('ashore', !spot)
+    button.style.left = spot ? spot.x + 'px' : ''
+    button.style.top = spot ? spot.y + 'px' : ''
+  }
   function draw(dt, dirty) {
     if (!view) return false
     if (!modal.open || !view.root.isConnected) {
@@ -384,8 +475,10 @@ export function campusView({
       return false
     }
     if (motion()) view.time += dt
-    const spots = view.model.render(view.time)
-    if (spots !== view.spots || dirty)
+    const spots = view.model.render(view.time, motion())
+    if (spots !== view.spots || dirty) {
+      moor(view.boat, view.model.marks.boat)
+      moor(view.survey, view.model.marks.light)
       for (const [i, spot] of spots.entries()) {
         const el = view.pins[i]
         el.style.left = spot.x + 'px'
@@ -393,6 +486,7 @@ export function campusView({
         el.style.width = spot.width + 'px'
         el.style.height = (spot.y - spot.center) * 2.2 + 19 + 'px'
       }
+    }
     view.spots = spots
     return true
   }

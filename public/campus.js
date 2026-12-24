@@ -1,5 +1,9 @@
-import { postcards } from './postcards.js'
+import { postcards, readPostcard } from './postcards.js'
 import { locations, regionKey } from './climate.js'
+import { officeLook, openRegion } from './look.js'
+
+// Six offices to a harbor, so each one keeps its name and its own water.
+export const harborSize = 6
 
 // The public campus contains only authored examples and predefined routes.
 // Native offices are addressed by ephemeral keys, never paths or hash strings.
@@ -36,7 +40,59 @@ export function demoCampus(hash) {
         i
       ],
     })),
+    ...furtherOut.map(({ card, ...row }) => ({ ...row, key: '#postcard=' + card, floors: 2 })),
   ].map((row) => ({ ...row, active: hash === row.key }))
+}
+// A second harbor. Landscapes repeat, and every office is still its own.
+const furtherOut = [
+  {
+    name: 'Orchard',
+    region: 'cascadia',
+    card: '1.cascadia.Autumn.partly.905.73.57.3.6.isgpr',
+    description: 'A second cedar studio, in autumn.',
+  },
+  {
+    name: 'Field notes',
+    region: 'socal',
+    card: '1.socal.Spring.clear.690.64.52.2.7.irgspt',
+    description: 'Another sun terrace, in poppy season.',
+  },
+  {
+    name: 'Harbor desk',
+    region: 'atlantic',
+    card: '1.atlantic.Summer.clear.780.55.50.1.7.psgr',
+    description: 'The boathouse in high summer.',
+  },
+]
+// The same nine offices as looks to borrow in the example.
+export function demoLooks() {
+  return demoCampus('').flatMap(({ name, key }) => {
+    const card = readPostcard(key)
+    return card ? [{ key, name, look: officeLook({ display: card.light, studio: card.plan }) }] : []
+  })
+}
+// Open ground in the example leads to an unarranged office on that coast.
+export function demoPlot(rows) {
+  const region = openRegion(rows.map((row) => row.region))
+  return { plot: true, region, key: '#postcard=1.' + region + '.Spring.partly.640.64.52.2.7.sr' }
+}
+
+// Split what the host sent into buildings and the one piece of open ground.
+/** @param {Array<{ plot?: boolean, active?: boolean }>} sent */
+export function harbor(sent, page = 0) {
+  const offices = sent.filter((row) => !row.plot)
+  const pages = Math.max(1, Math.ceil(offices.length / harborSize))
+  const at = Number.isInteger(page) && page > 0 && page < pages ? page : 0
+  const start = at * harborSize
+  return {
+    offices,
+    plot: sent.find((row) => row.plot),
+    page: at,
+    pages,
+    start,
+    rows: offices.slice(start, start + harborSize),
+    next: (at + 1) % pages,
+  }
 }
 
 export function officeLabel(row) {
@@ -131,9 +187,11 @@ export function officeReading(rows, result, now = Date.now()) {
 
 // Centre the short final row. Z runs toward the viewer, so the bridges and
 // the keyboard order form the same path on a tall or wide screen.
-export function campusPlan(n, aspect, withHQ = false) {
-  if (!Number.isInteger(n) || n < 1 || n > (withHQ ? 7 : 6) || !Number.isFinite(aspect) || aspect <= 0)
-    throw RangeError('A campus holds one to six projects.')
+// Open ground and Headquarters come on top of the six. Nothing is moored to
+// open ground, so no bridge starts or ends there.
+export function campusPlan(n, aspect, { extra = 0, open = -1 } = {}) {
+  if (!Number.isInteger(n) || n < 1 || n > harborSize + extra || !Number.isFinite(aspect) || aspect <= 0)
+    throw RangeError('A harbor holds one to six projects.')
   const cols = Math.min(
     n,
     aspect < 0.72
@@ -158,10 +216,12 @@ export function campusPlan(n, aspect, withHQ = false) {
   })
   const links = []
   for (let i = 1; i < sites.length; i++) {
+    if (i === open || (i === 1 && open === 0)) continue
     let next = 0
     let best = Infinity
     const { x, z } = sites[i]
     for (let j = 0; j < i; j++) {
+      if (j === open) continue
       const len = Math.hypot(sites[j].x - x, sites[j].z - z)
       if (len < best) {
         best = len

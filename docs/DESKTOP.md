@@ -94,17 +94,17 @@ Choose **Local sessions → Office tools → Connect a host → Claude Code → 
 
 ### Project campus
 
-Open the project menu and choose **Explore campus**. Previously opened folders appear as islands, with the last region and floor count shown in this run. Click a building to open that project. A shortcut for an identically named folder still asks you to confirm its location.
+Open the project menu and choose **Explore campus**. Named offices and the folders you opened this run appear as islands, with their last region and floor count. Six share a harbor, and the sailboat goes to the next six. Choose **Open ground** to pick a folder for a new project. Its office starts in the landscape shown in the outline. A folder that already has saved settings keeps them, and canceling the picker leaves everything as it was. Click a building to open that project. A shortcut for an identically named folder still asks you to confirm its location.
 
 With two or more projects open in this session, use **View → Check other offices…** or the sprout menu. **⌘⇧L** on Mac or **Ctrl+Shift+L** on Windows and Linux does the same from the 3D studio, including companion view. Finish an open dialog first.
 
 The map highlights one other office and explains why. A pending permission request at a retained desk takes priority, followed by a question and then a wait seen in local activity. [Try a check in the fictional campus](https://jbarnell1.github.io/garden-office/#campus). Repeat the shortcut to step through the waiting offices in that snapshot. Use the arrow keys for any island, **Enter** to visit the focused project or **Esc** to return. Opening the map keeps your current project connected. Visiting a project you kept open restores that office.
 
-The current office shows its active requests. Counts for other offices expire after one minute or when you leave the map. Use **Check other offices** on the map to refresh. It combines counts from retained conversations with local hook logs for visited folders and connected worktrees that loaded in **Local sessions** during this run. It rechecks your saved selection and checkout identities each time. The check starts no Git command, host reader, notification or background watch.
+The current office shows its active requests. Counts for other offices expire after one minute or when you leave the map. Use **Who needs me?** beside the lighthouse to refresh. It combines counts from retained conversations with local hook logs for visited folders and connected worktrees that loaded in **Local sessions** during this run. It rechecks your saved selection and checkout identities each time. The check starts no Git command, host reader, notification or background watch.
 
 A matching hook and retained conversation count once in the conversation’s home office. Prompt text and decisions stay in that office. Shared hook checkouts count once. The current office takes priority, then each project’s own root, then the most recently visited office that connected the checkout. Two workers using the same seat in different checkouts still count separately. **Check incomplete** means some counts could not be confirmed. Reopen the project to pick up changed connections. **No recent activity** can also mean there are no hooks.
 
-![An on-demand check shows a waiting desk in Juniper Studio while Orchard is open](screenshots/project-campus.webp)
+![The harbor light finds a waiting desk at Quay, in the second harbor, beside open ground for a new project](screenshots/project-campus.webp)
 
 ### Pick up where you left off
 

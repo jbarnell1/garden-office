@@ -521,7 +521,12 @@ async function verify(win, index) {
   assert.ok(await run("!!document.querySelector('dialog[open] #projectShelf')"))
   await run("document.querySelector('[data-campus]').click()")
   await until("document.querySelectorAll('#campus [data-site]').length === 3")
-  assert.equal(await run("document.querySelector('#campus [data-site]:last-child b').textContent"), 'Headquarters')
+  assert.equal(
+    await run("[...document.querySelectorAll('#campus [data-site] b')].at(-1).textContent"),
+    'Headquarters',
+  )
+  // Open ground offers the next office. Nothing is chosen until it is visited.
+  assert.equal(await run("document.querySelectorAll('#campus [data-plot]').length"), 1)
   assert.equal(await run("document.querySelectorAll('#campus .waiting').length"), 0)
   await run("document.querySelector('[data-survey]').click()")
   await until("!document.querySelector('[data-survey]').disabled")

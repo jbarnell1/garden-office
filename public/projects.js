@@ -216,7 +216,12 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus, 
       if (location.hash !== route && tours.some((t) => t.key === location.hash)) location.reload()
     })
   }
+  // An office without a name is one step from having one.
+  const unnamed = () => !hosted && !!desktop.nameOffice && project.explicit && !project.title
+  let naming = false
   trigger.onclick = async () => {
+    const askName = naming
+    naming = false
     sheet(
       hosted ? 'Explore the demos' : 'Your offices',
       `<section id="projectShelf" ${hosted ? 'data-demos' : ''}>
@@ -246,7 +251,7 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus, 
     async function refresh() {
       const items = hosted ? demoOffices(location.hash === '#hq' ? '' : location.hash) : await desktop.projects()
       root.querySelector('[data-campus]').hidden =
-        !showCampus || (!hosted && (!desktop.campus || !items.length))
+        !showCampus || (!hosted && !desktop.campus)
       status.textContent = hosted
         ? 'Each visit starts a fresh scene with a fictional team.'
         : project.codex
@@ -266,6 +271,7 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus, 
     } catch {
       status.textContent = 'Couldn’t load recent projects.'
     }
+    if (askName && root.isConnected) queueMicrotask(() => root.querySelector('[data-name-office]')?.click())
     root.onclick = async (event) => {
       const button = event.target.closest('button')
       if (!button || busy) return
@@ -329,5 +335,12 @@ export function bindProjects({ project, sheet, title, beforeSwitch, showCampus, 
         root.removeAttribute('aria-busy')
       }
     }
+  }
+  return {
+    unnamed,
+    open() {
+      naming = unnamed()
+      trigger.click()
+    },
   }
 }
