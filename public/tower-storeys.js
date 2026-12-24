@@ -1,3 +1,5 @@
+import { planks } from './planks.js'
+
 // The rest of the building, seen from the garden or from inside the lift.
 // Each storey is the same facade the terraces stand on, one draw apiece.
 const most = 14
@@ -7,7 +9,7 @@ const most = 14
  * @param {import('./three.js').Mesh} facade one storey tall, hanging from its own top
  */
 export function towerStoreys(scene, facade, { w, d, front = d, storey, finish, box, flush }) {
-  const { trim, highlight, shade, rail, post } = finish
+  const { trim, highlight, shade, rail, post, walk } = finish
   // Rooms stop at their glass doors and the terrace carries on, as it does
   // on the floor that is really there.
   const deep = front + d,
@@ -23,7 +25,14 @@ export function towerStoreys(scene, facade, { w, d, front = d, storey, finish, b
   if (out > 0.4) {
     const z = front + out / 2
     box(0, -0.1, z, 2 * w, 0.2, out, trim)
-    box(0, -0.215, z, 2 * w - 0.16, 0.03, out - 0.12, highlight)
+    // Whoever stands on the terrace below looks straight up at this side.
+    box(0, -0.205, z, 2 * w - 0.12, 0.012, out - 0.08, shade)
+    for (const { from, to, at, size, tone } of planks(2 * w - 0.16, out - 0.12, 0.19, 5))
+      box((from + to) / 2 - w + 0.08, -0.216, front + 0.06 + at, to - from - 0.008, 0.016, size - 0.01, walk[tone % walk.length])
+    const joists = Math.round(w / 0.8)
+    for (let i = 0; i <= joists; i++)
+      box((w - 0.12) * ((2 * i) / joists - 1), -0.27, z, 0.1, 0.1, out - 0.1, i % joists ? post : trim)
+    for (const at of [front + 0.1, d - 0.1]) box(0, -0.275, at, 2 * w - 0.06, 0.13, 0.1, trim)
     box(0, 0.012, z, 2 * w - 0.08, 0.03, out - 0.06, highlight)
     box(0, 0.92, d - 0.07, 2 * w, 0.07, 0.1, highlight)
     box(0, 0.5, d - 0.07, 2 * w - 0.1, 0.035, 0.035, rail)

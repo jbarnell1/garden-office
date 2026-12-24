@@ -3,13 +3,14 @@ import { atelierKit } from './atelier-kit.js'
 
 // A pair of sling chairs and a low side table, clear of the lift landing.
 export function readingCircle([x, z]) {
-  const { block, ovoid, spindle, add, bake } = atelierKit()
+  const { block, ovoid, spindle, add, cloth, bake } = atelierKit()
   const honey = 0xc28b55,
     parchment = 0xffebcc,
     leaf = 0x88a592,
     coral = 0xd68266
   const rug = (radius, y, color) =>
     add(new T.CircleGeometry(radius, 72).scale(1.22, 1, 1), color, 0, y, 0, -Math.PI / 2)
+  cloth(true)
   rug(1.24, 0.009, 0xba7658)
   rug(1.19, 0.012, parchment)
   rug(1.125, 0.014, 0xeab192)
@@ -28,6 +29,7 @@ export function readingCircle([x, z]) {
       a + 0.78,
     )
   }
+  cloth(false)
   for (const s of [-1, 1]) {
     const angle = -s * 0.48
     const at = (u, y, v) => [
@@ -42,9 +44,11 @@ export function readingCircle([x, z]) {
       block(0.087, 0.07, 0.59, 0.028, 0xe2b684, ...at(0.352 * side, 0.59, 0), 0, angle)
     }
     block(0.68, 0.104, 0.64, 0.05, honey, ...at(0, 0.342, 0), 0, angle)
+    cloth(true)
     block(0.67, 0.18, 0.63, 0.084, fabric, ...at(0, 0.456, 0.024), 0, angle)
     block(0.746, 0.61, 0.175, 0.086, fabric, ...at(0, 0.627, -0.305), -0.17, angle)
     block(0.408, 0.268, 0.109, 0.051, parchment, ...at(0, 0.662, -0.142), -0.22, angle)
+    cloth(false)
   }
   spindle(0.192, 0.236, 0.064, honey, 0, 0.062, 0.336)
   spindle(0.068, 0.116, 0.404, 0xb78149, 0, 0.26, 0.336)

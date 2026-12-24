@@ -8,6 +8,7 @@ import { buildGallery } from './gallery.js'
 import { buildWing } from './wing-interior.js'
 import { libraryHearth } from './hearth-library.js'
 import { lobbyBoard } from './blocking.js'
+import { weave } from './weave.js'
 
 // Fine grain stays attached to the boards and stone as the sun moves.
 // Grayscale, linear-space multipliers keep material colors predictable.
@@ -99,6 +100,8 @@ export function buildAtelier(
   const stone = material({ map: surfaces?.stone ?? surface(false) })
   const ash = material({ map: surfaces?.ash ?? surface(true), roughness: 0.62 })
   const clay = material()
+  // Fabric shares the clay's draw. Its own vertices say where the weave goes.
+  const cloth = {}
   // Thin on both sides, so the sun shines through it.
   const leaf = material({ side: THREE.DoubleSide, roughness: 0.83 })
   const metal = material({ metalness: 0.32, roughness: 0.42 })
@@ -125,6 +128,10 @@ export function buildAtelier(
 
   // Bake static detail into one draw per surface finish.
   function place(geo, mat, color, x, y, z) {
+    if (mat === cloth) {
+      geo.userData.cloth = true
+      mat = clay
+    }
     geo.translate(x, y, z)
     // The first tint is spring/summer. Preserve optional fall, dormant and
     // snowy tints until the clay parts are merged into one vertex buffer.
@@ -134,6 +141,7 @@ export function buildAtelier(
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     if (!batches.has(mat)) batches.set(mat, [])
     const part = geo.index ? geo.toNonIndexed() : geo
+    part.userData.cloth = geo.userData.cloth
     if (Array.isArray(color)) part.userData.seasons = color
     batches.get(mat).push(part)
   }
@@ -165,7 +173,7 @@ export function buildAtelier(
   const { X, Z, galleryEnd, gallery, half, back, left } = buildEnvelope(
     { width, depth, study, loft, headquarters, floor, veranda, region, frontage, storey },
     { finishSet, cedar, coastal, patio, oak, blonde, bronze, brass, cream },
-    { block, place, turned, stone, ash, clay, metal, glass, paper, leaf },
+    { block, place, turned, stone, ash, clay, cloth, metal, glass, paper, leaf },
   )
 
   function wire(from, to, radius, mat = metal, color = brass) {
@@ -179,7 +187,7 @@ export function buildAtelier(
     place(tube, mat, color, center.x, center.y, center.z)
   }
 
-  const kit = { block, place, turned, wire, metal, ash, stone, glass, paper, clay, leaf }
+  const kit = { block, place, turned, wire, metal, ash, stone, glass, paper, clay, cloth, leaf }
   buildWing({ form, width, depth, passage }, finishSet, kit)
   if (rooftop) skyTerrace(telescope, width, depth, kit)
   if (headquarters && floor === 2) archive([3.02, -Z + 0.21], kit)
@@ -547,6 +555,11 @@ export function buildAtelier(
     for (const { colors } of patches) colors.needsUpdate = true
   }
   for (const [mat, geometries] of batches) {
+    if (geometries.some((g) => g.userData.cloth)) {
+      weave(mat, { parts: true })
+      for (const g of geometries)
+        g.setAttribute('cloth', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(+!!g.userData.cloth), 1))
+    }
     const mesh = new THREE.Mesh(mergeGeometries(geometries), mat)
     if (mat === clay) hearthPose?.attach(mesh)
     if (mat === clay || mat === leaf) {

@@ -96,10 +96,11 @@ function mesh(root, geo, color, x, y, z) {
 }
 const box = (root, x, y, z, w, h, d, mat, r = 0) =>
   mesh(root, r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), mat, x, y, z)
-function addTable(root, plan) {
+function addTable(root, plan, map) {
   const [x, z] = plan.table
-  mesh(root, new T.CylinderGeometry(0.64, 0.64, 0.077, 64), 0xf3ce9f, x, 0.705, z)
-  mesh(root, new T.CylinderGeometry(0.62, 0.59, 0.032, 64), 0xd3a274, x, 0.653, z)
+  const grained = (color) => new T.MeshStandardMaterial({ color, map, roughness: 0.6 })
+  mesh(root, new T.CylinderGeometry(0.64, 0.64, 0.077, 64), grained(0xf3ce9f), x, 0.705, z)
+  mesh(root, new T.CylinderGeometry(0.62, 0.59, 0.032, 64), grained(0xd3a274), x, 0.653, z)
   mesh(root, new T.CylinderGeometry(0.188, 0.23, 0.68, 32), 0xd6ab7a, x, 0.34, z)
   for (let i = 0; i < 26; i++) {
     const a = (i * 2 * Math.PI) / 26
@@ -336,12 +337,12 @@ export function createStudio(canvas) {
   const card = deliveryCard()
   scene.add(floorRoot, cab)
   floorRoot.add(bar, ...stools, card)
-  const inside = walkScene(floorRoot, dispose, scene)
   const lights = Array.from({ length: 7 }, () => new T.PointLight(0xffc07d, 0, 4.6, 1.6))
   scene.add(...lights)
   const shadow = shadowMap()
   shadow.userData.shared = true
   const surfaces = atelierSurfaces()
+  const inside = walkScene(floorRoot, dispose, scene, surfaces)
   function shade(root, x, z, width, depth, opacity, y = 0.014) {
     const s = mesh(
       root,
@@ -543,7 +544,7 @@ export function createStudio(canvas) {
     } else if (plan.floor && plan.garden) roomGroup.add(draftingTable(plan.bed))
     const partition = plan.glass ? study(roomGroup, plan) : null
     const table = new T.Group()
-    addTable(table, plan)
+    addTable(table, plan, surfaces.ash)
     // The meeting table stands on the lounge floor with everything on it.
     const low = groundHeight(plan, ...plan.table)
     table.position.y = low
@@ -998,6 +999,7 @@ export function createStudio(canvas) {
     // Someone standing inside can turn round, so the grounds go all the way.
     hillside = setting === 'hillside' || !!eye
     inside.enclose(plan, structure.region, !!eye)
+    inside.cover(plan, structure.region, !!eye && level < floors - 1)
     inside.show(eye?.blend === 1)
     const ride = eye?.ride
     cab.userData.doors(ride?.doors, ride?.sign)

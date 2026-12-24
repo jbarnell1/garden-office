@@ -1,6 +1,7 @@
 import * as T from './three.js'
 import { surveyGround } from './walk-ground.js'
-import { walkShell } from './walk-shell.js'
+import { shellPlan, walkShell } from './walk-shell.js'
+import { walkCeiling } from './walk-ceiling.js'
 import { walkHands } from './walk-hands.js'
 
 // The visitor's side of the scene: a camera at eye level, the pieces only
@@ -66,8 +67,12 @@ export function groundParts(root, skip) {
   return parts
 }
 
-export function walkScene(floorRoot, dispose, scene) {
-  let shell, shellKey
+export function walkScene(floorRoot, dispose, scene, surfaces) {
+  let shell, shellKey, ceiling, ceilingKey
+  function drop(part) {
+    part?.removeFromParent()
+    if (part) dispose(part)
+  }
   return {
     hold: walkHands(scene),
     /** Everything that stands still. People, chairs and sliding doors are asked for each frame. */
@@ -82,7 +87,7 @@ export function walkScene(floorRoot, dispose, scene) {
         area.x0 = Math.min(area.x0, garden.area.x0)
         area.z1 = Math.max(area.z1, garden.area.z1)
       }
-      const parts = groundParts(floorRoot, new Set([...skip, shell]))
+      const parts = groundParts(floorRoot, new Set([...skip, shell, ceiling]))
       if (shell) parts.push(...groundParts(shell, new Set()))
       // Its doors only exist on the way, and they open before anyone gets out.
       if (car) parts.push(...groundParts(car, new Set(car.children.filter((o) => o.name === 'Lift doors'))))
@@ -92,18 +97,33 @@ export function walkScene(floorRoot, dispose, scene) {
       // The telescope wants the sky, so that floor stays open.
       const key = on && !plan.telescope && [plan.width, plan.depth, plan.form, plan.headquarters, plan.frontage?.edge, plan.extension, region].join('/')
       if (key !== shellKey) {
-        if (shell) {
-          shell.removeFromParent()
-          dispose(shell)
-        }
-        shell = key ? walkShell(plan, region) : undefined
+        drop(shell)
+        shell = key ? walkShell(plan, region, surfaces) : undefined
         shellKey = key
         if (shell) floorRoot.add(shell)
       }
     },
+    /** Only the top floor looks up at the sky. */
+    cover(plan, region, on) {
+      const key = on && shell && shellKey
+      if (key !== ceilingKey) {
+        drop(ceiling)
+        ceiling = undefined
+        if (key) {
+          const { rooms } = shellPlan(plan)
+          // The storey above reaches a little further than the glass doors.
+          const [studio, ...others] = rooms
+          ceiling = walkCeiling([{ ...studio, z1: studio.z1 + 0.28 }, ...others], region, surfaces, plan.headquarters)
+          floorRoot.add(ceiling)
+        }
+        ceilingKey = key
+      }
+      const roof = shell?.getObjectByName('Open roof')
+      if (roof) roof.visible = !ceiling
+    },
     /** The roof waits until the camera has come down through it. */
     show(on) {
-      if (shell) shell.visible = on
+      for (const part of [shell, ceiling]) if (part) part.visible = on
     },
   }
 }

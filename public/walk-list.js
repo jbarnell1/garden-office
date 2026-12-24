@@ -1,6 +1,6 @@
 import { esc, icon } from './studio-ui.js'
 
-/** @typedef {{ kind: 'person'|'place'|'floor', id: string|number, title: string, detail?: string, ask?: boolean }} Place */
+/** @typedef {{ kind: 'person'|'place'|'floor'|'way'|'back', id: string|number, title: string, detail?: string, ask?: boolean }} Place */
 
 /**
  * When everyone is doing the same ordinary thing, saying so on every row only
@@ -44,7 +44,7 @@ export function walkList({ stage, choose, closed }) {
     list.innerHTML = shown
       .map(
         (row, i) =>
-          `<button data-i="${i}" class="${row.ask ? 'ask' : ''}">${icon({ person: 'user-round', place: 'map-pin', floor: 'layers' }[row.kind], 17)}<b dir="auto">${esc(row.title)}</b><small dir="auto">${esc(row.detail ?? '')}</small></button>`,
+          `<button data-i="${i}" data-kind="${row.kind}" class="${row.ask ? 'ask' : ''}">${icon({ person: 'user-round', place: 'map-pin', floor: 'layers', back: 'arrow-left' }[row.kind], 17)}<b dir="auto">${esc(row.title)}</b><small dir="auto">${esc(row.detail ?? '')}</small></button>`,
       )
       .join('')
     none.hidden = shown.length > 0

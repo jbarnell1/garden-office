@@ -110,6 +110,8 @@ export function strideAhead(v, intent, field, people, length = 1.4) {
 
 // Furniture moved, a floor changed size or someone sat down right here.
 export function settle(v, field) {
+  // Somebody joining or a desk moving elsewhere is no reason to be shifted.
+  if (field.stands(v.x, v.z)) return true
   const spot = field.nearest(v.x, v.z)
   if (!spot) return false
   ;[v.x, v.z] = spot

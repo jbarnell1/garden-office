@@ -228,6 +228,8 @@ Conversations are tested with simulated providers. A live provider, a real phone
 - Proper hands, with a choice of skin tone on the pause card.
 - A landing stage at the end of the garden path. The boat to Headquarters leaves from it.
 - A lift you walk into, with buttons that work. Quick presses add up, and opposite ones cancel out.
+- A ceiling wherever there is a floor above, in each landscape's own style. Only the top floor has the glass roof.
+- **B**, which returns you to where you stood before **N** or **G** took you somewhere.
 - A figure at the entrance for anyone who hasn't been inside. It goes away after the first visit.
 
 **Different**

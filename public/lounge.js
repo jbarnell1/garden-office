@@ -5,7 +5,7 @@ import { riser } from './levels.js'
 import { moulding, slab, stations } from './groundworks.js'
 
 const floor = -3 * riser
-const cloth = {
+const fabrics = {
   cascadia: [0x5f8a7d, 0x7ba394, 0xf3dfc0, 0xe29a62],
   kyoto: [0x6f7f86, 0x8c9ba0, 0xf0d9b8, 0xc8593f],
   atlantic: [0x4f7391, 0x7396ad, 0xfff3dc, 0xe98f76],
@@ -16,36 +16,36 @@ const cloth = {
 
 // Built-in seating under the café rail. It follows the outer wall round the
 // corner and stops before the review chairs, which need room to roll back.
-export function buildLounge(plan, region, { cafe }, { place, block, ash, clay, metal, turned }) {
+export function buildLounge(plan, region, { cafe }, { place, block, ash, clay, cloth = clay, metal, turned }) {
   const { lounge } = plan.frontage
   const f = finish(region)
-  const [base, seat, pale, accent] = cloth[region] ?? cloth.cascadia
+  const [base, seat, pale, accent] = fabrics[region] ?? fabrics.cascadia
   const line = cafe.filter(([x, z]) => z > lounge.z + 0.62 && x > lounge.left + 0.2)
   const put = (g, mat, tint) => place(g, mat, tint, 0, 0, 0)
   const ring = (from, to) => [...offsetLine(line, -from), ...offsetLine(line, -to).reverse()]
   put(slab(ring(0.1, 0.56), [], floor + 0.3, 0.3), ash, f.post)
   put(slab(ring(0.1, 0.6), [], floor + 0.335, 0.035), ash, f.highlight)
-  put(slab(ring(0.2, 0.585), [], floor + 0.41, 0.075), clay, base)
-  put(slab(ring(0.21, 0.575), [], floor + 0.424, 0.014), clay, seat)
-  put(moulding(line, floor + 0.56, 0.32, 0.09, -0.155), clay, base)
-  put(moulding(line, floor + 0.725, 0.022, 0.07, -0.155), clay, seat)
+  put(slab(ring(0.2, 0.585), [], floor + 0.41, 0.075), cloth, base)
+  put(slab(ring(0.21, 0.575), [], floor + 0.424, 0.014), cloth, seat)
+  put(moulding(line, floor + 0.56, 0.32, 0.09, -0.155), cloth, base)
+  put(moulding(line, floor + 0.725, 0.022, 0.07, -0.155), cloth, seat)
   // Cushion seams, then a few loose pillows and one folded blanket.
   const places = stations(offsetLine(line, -0.39), 0.62)
   for (const { x, z, yaw } of places.slice(1, -1))
-    block(clay, base, x, floor + 0.4255, z, 0.012, 0.004, 0.37, yaw)
+    block(cloth, base, x, floor + 0.4255, z, 0.012, 0.004, 0.37, yaw)
   for (const [i, { x, z, yaw }] of stations(offsetLine(line, -0.27), 0.62).entries()) {
     if (i % 3 === 1) continue
     const pillow = new T.SphereGeometry(1, 12, 8)
       .scale(0.17, 0.135, 0.062)
       .rotateX(-0.32)
       .rotateY(yaw + Math.PI + 0.2 * Math.sin(i * 5))
-    place(pillow, clay, [pale, accent, seat][i % 3], x, floor + 0.55, z)
+    place(pillow, cloth, [pale, accent, seat][i % 3], x, floor + 0.55, z)
   }
   const rest = places[Math.floor(places.length / 2)]
   if (rest) {
-    block(clay, pale, rest.x, floor + 0.434, rest.z, 0.36, 0.018, 0.4, rest.yaw)
+    block(cloth, pale, rest.x, floor + 0.434, rest.z, 0.36, 0.018, 0.4, rest.yaw)
     for (const s of [-0.1, 0, 0.1])
-      block(clay, accent, rest.x + s * Math.cos(rest.yaw), floor + 0.4445, rest.z - s * Math.sin(rest.yaw), 0.026, 0.003, 0.4, rest.yaw)
+      block(cloth, accent, rest.x + s * Math.cos(rest.yaw), floor + 0.4445, rest.z - s * Math.sin(rest.yaw), 0.026, 0.003, 0.4, rest.yaw)
   }
   // Low lamps under the bench light the last step at dusk.
   for (const { x, z, yaw } of stations(offsetLine(line, -0.575), 0.9).slice(1, -1)) {

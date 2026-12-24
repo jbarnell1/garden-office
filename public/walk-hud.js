@@ -36,7 +36,7 @@ export function walkHud({ stage, act }) {
   root.innerHTML = `<div class="walk-dot" aria-hidden="true"></div>
   <button class="walk-focus" data-walk="use" tabindex="-1" aria-hidden="true"><kbd></kbd><span></span></button>
   <div class="walk-where"><b></b><span></span></div>
-  <div class="walk-side"><span class="walk-link" hidden>Reconnecting</span><button class="walk-need" data-walk="next" hidden><span></span><kbd></kbd></button><button class="walk-round" data-walk="list" aria-label="Go to a person or place">${icon('map-pin', 19)}</button><button class="walk-round" data-walk="pause" aria-label="Pause">${icon('pause', 19)}</button></div>
+  <div class="walk-side"><span class="walk-link" hidden>Reconnecting</span><button class="walk-need" data-walk="next" hidden><span></span><kbd></kbd></button><button class="walk-round" data-walk="back" aria-label="Back to where you were" hidden>${icon('arrow-left', 19)}</button><button class="walk-round" data-walk="list" aria-label="Go to a person or place">${icon('map-pin', 19)}</button><button class="walk-round" data-walk="pause" aria-label="Pause">${icon('pause', 19)}</button></div>
   <div class="walk-thumb" aria-hidden="true"><i></i></div>
   <div class="walk-arrow" aria-hidden="true" hidden><b>${icon('chevron-right', 19)}</b><span></span></div>
   <div class="walk-keys" aria-hidden="true"></div>
@@ -59,6 +59,7 @@ export function walkHud({ stage, act }) {
     veil = $('veil')
   const set = (el, value) => el.textContent !== value && (el.textContent = value)
   const told = $('told'),
+    home = root.querySelector('[data-walk=back]'),
     controls = [...root.querySelectorAll('[data-comfort]')]
   let noteTimer, keyTimer, shownKeys, facing
   const tones = [...root.querySelectorAll('[data-tone]')]
@@ -151,6 +152,10 @@ export function walkHud({ stage, act }) {
         need.setAttribute('aria-label', (only || count + ' people need you') + '. Go to them.')
       }
       $('link').hidden = linked
+    },
+    /** Offered only to someone who has jumped away from somewhere. */
+    back(on) {
+      home.hidden = !on
     },
     arrow(at) {
       arrow.hidden = !at

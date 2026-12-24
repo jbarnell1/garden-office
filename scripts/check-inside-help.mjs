@@ -32,6 +32,15 @@ try {
   const inside = (ms) => page.waitForFunction(() => document.body.classList.contains('walking'), null, { timeout: ms })
   const text = (selector, value) => page.waitForFunction(([s, v]) => document.querySelector(s)?.textContent.includes(v), [selector, value])
   const entry = '#conversation .cv-entry textarea'
+  const reveal = (file, from, to) =>
+    page.route('**/' + file, async (route) => {
+      const response = await route.fetch()
+      const body = (await response.text()).replace(/\r\n/g, '\n')
+      assert.equal(body.split(from).length, 2, file)
+      await route.fulfill({ response, body: body.replace(from, to) })
+    })
+  await reveal('studio.js', '  views = viewPicker({', '  globalThis.walking = walk\n  views = viewPicker({')
+  const at = () => page.evaluate(() => (({ x, z, yaw, level }) => ({ x, z, yaw, level }))(globalThis.walking.at))
   await office.hire(page)
   ;({ host } = office)
 
@@ -40,6 +49,13 @@ try {
   await inside()
   await text('.walk-where', 'Floor 1 of 2')
   assert.equal(await page.isVisible('.walk-need'), false)
+  await page.keyboard.down('w')
+  await page.waitForTimeout(2200)
+  await page.keyboard.up('w')
+  await page.waitForTimeout(300)
+  // Nowhere to go back to before the first jump.
+  assert.doesNotMatch(await page.textContent('.walk-keys'), /Back/)
+  const stood = await at()
   ask(1)
   await text('.walk-need', 'Finch needs you · Floor 2')
   await shot('asked')
@@ -85,6 +101,30 @@ try {
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => !document.body.classList.contains('walk-talking'))
 
+  // One key returns to the very spot on the floor below, and is then used up.
+  await text('.walk-keys', 'Back')
+  await shot('way-back')
+  await page.keyboard.press('b')
+  await text('.walk-where', 'Floor 1 of 2')
+  const returned = await at()
+  assert.ok(Math.hypot(returned.x - stood.x, returned.z - stood.z) < 0.15 && Math.abs(returned.yaw - stood.yaw) < 0.01, JSON.stringify([stood, returned]))
+  await page.waitForFunction(() => !document.querySelector('.walk-keys').textContent.includes('Back'))
+  await page.keyboard.press('b')
+  await text('.walk-note', 'jumped away')
+  // The list offers it too, for anyone who doesn't know the key.
+  await page.keyboard.press('g')
+  await page.fill('#walk-list input', 'floor 2')
+  await page.keyboard.press('Enter')
+  await text('.walk-where', 'Floor 2 of 2')
+  await page.keyboard.press('g')
+  await page.fill('#walk-list input', 'where you were')
+  await page.keyboard.press('Enter')
+  await text('.walk-where', 'Floor 1 of 2')
+  await page.keyboard.press('g')
+  await page.fill('#walk-list input', 'floor 2')
+  await page.keyboard.press('Enter')
+  await text('.walk-where', 'Floor 2 of 2')
+
   // Back down by the list, then a request that is settled on the way.
   await page.keyboard.press('g')
   await page.fill('#walk-list input', 'floor 1')
@@ -115,7 +155,7 @@ try {
   const name = await page.evaluate(() => {
     dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyG', key: 'g', bubbles: true }))
     dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyG', key: 'g', bubbles: true }))
-    return document.querySelector('#walk-places button:has(small):not(.ask):nth-child(2) b').textContent
+    return document.querySelectorAll('#walk-places [data-kind=person]:not(.ask) b')[1].textContent
   })
   const departed = await page.evaluate((name) => [...document.querySelectorAll('#walk-places b')].filter((b) => b.textContent === name).length, name)
   assert.equal(departed, 1)

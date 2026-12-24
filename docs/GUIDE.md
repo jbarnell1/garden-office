@@ -253,9 +253,10 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 Press **I**, or choose **Step inside** in the view menu, to walk around the office at standing height. Until your first visit, a small figure on the garden steps offers the same thing. You arrive beside the person you had selected, or at the lift. Press **Esc** to pause and **Esc** again to return to the view you left.
 
 <p align="center">
-  <img src="screenshots/step-inside.webp" width="32%" alt="A studio at standing height, with a label offering the coffee counter">
-  <img src="screenshots/step-inside-lift.webp" width="32%" alt="The brass panel inside the lift, called from floor 1 to floor 3">
-  <img src="screenshots/step-inside-hq.webp" width="32%" alt="Maya at her reception desk in Headquarters, seen on foot">
+  <img src="screenshots/step-inside.webp" width="24%" alt="A studio at standing height, with a label offering the coffee counter">
+  <img src="screenshots/step-inside-ceiling.webp" width="24%" alt="Looking up at a batten ceiling in the Kyoto studio, with another floor above">
+  <img src="screenshots/step-inside-lift.webp" width="24%" alt="The brass panel inside the lift, called from floor 1 to floor 3">
+  <img src="screenshots/step-inside-hq.webp" width="24%" alt="Maya at her reception desk in Headquarters, seen on foot">
 </p>
 
 Walking up to someone never starts a conversation, sends a message or approves a request. Press **E** to open the usual conversation panel. Closing it puts you back on your feet.
@@ -267,11 +268,13 @@ Walking up to someone never starts a conversation, sends a message or approves a
 | Use what you’re facing | **E** | Tap it or its label | **A** |
 | Go to someone who needs you | **N** | Tap **needs you** | **Y** |
 | Find a person or place | **G** | Pin button | **X** |
+| Back to where you were | **B** | Arrow button | **LB** |
 | Pause | **Esc** | Pause button | **B** |
 
 To get around without walking, press **G** and type a name or place. **Tab** turns to the next thing you can use, and **Enter** goes there.
 
 - **Help someone.** A person waiting shows an amber light, and an arrow at the edge points their way. **N** takes you to them, even on another floor or from Headquarters, and opens the request to read. A key you were already holding never answers it. Answer with the panel’s own buttons. A controller can take you there but can’t answer.
+- **Pick up where you were.** After **N** or **G** has taken you somewhere, **B** puts you back on the same spot, facing the same way. Helping several people in a row still leads back to where you started. It shows only when there is somewhere to go back to, and lift rides you take yourself don’t count.
 - **Take a break.** Make a coffee, pet the cat, sit down, flip a record or tend the fire. None of this changes what an agent is reported to be doing.
 - **Ride the lift.** Walk in and look at the brass panel. Press **E** on **▲** or **▼** to go one floor, and press again right away to go further. The bottom button lists every floor. An amber lamp beside an arrow means someone that way needs you. **Tab** steps through the buttons, and on a phone you can tap them. While you ride, **E** skips ahead.
 - **Go down to the garden.** From the ground floor, steps lead to the water.

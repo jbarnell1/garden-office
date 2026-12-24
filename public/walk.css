@@ -495,7 +495,7 @@ body.walking:not(.walk-talking) aside {
 #walk:not(.by-touch) [data-for='stick'] {
   display: none;
 }
-.by-touch .walk-round {
+.by-touch .walk-round:not([hidden]) {
   display: grid;
   place-items: center;
   width: 44px;

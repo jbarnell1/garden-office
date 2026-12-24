@@ -1,9 +1,9 @@
 // A game controller for a visit on foot. Two sticks, one button to use what's
 // ahead, and the usual one to go back. Only controllers the browser lays out
 // the standard way are read, because on any other the buttons are a guess.
-const buttons = { 0: 'KeyE', 1: 'Escape', 2: 'KeyG', 3: 'KeyN', 9: 'Escape', 12: 'up', 13: 'down', 14: 'left', 15: 'right' }
-const names = { KeyE: 'A', Escape: 'B', KeyG: 'X', KeyN: 'Y' }
-const shapes = { KeyE: '✕', Escape: '○', KeyG: '□', KeyN: '△' }
+const buttons = { 0: 'KeyE', 1: 'Escape', 2: 'KeyG', 3: 'KeyN', 4: 'KeyB', 9: 'Escape', 12: 'up', 13: 'down', 14: 'left', 15: 'right' }
+const names = { KeyE: 'A', Escape: 'B', KeyG: 'X', KeyN: 'Y', KeyB: 'LB' }
+const shapes = { KeyE: '✕', Escape: '○', KeyG: '□', KeyN: '△', KeyB: 'L1' }
 const slack = 0.16
 
 /** A stick at rest is never quite still. Ease in from where it starts to mean something. */

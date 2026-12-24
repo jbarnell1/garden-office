@@ -14,6 +14,7 @@ import { walkThumb } from './walk-thumb.js'
 import { repeated, walkList } from './walk-list.js'
 import { walkHud } from './walk-hud.js'
 import { walkPace } from './walk-pace.js'
+import { floorOf, walkTrail } from './walk-trail.js'
 
 // A visit on foot. It borrows the camera and the keys, reads the office as it
 // is, and asks the studio to do anything that matters. It can't message,
@@ -71,6 +72,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     crossing,
     fading = false
   const pace = walkPace()
+  const trail = walkTrail()
   const moments = walkMoments(() => options.motion)
   const wants = () => comfort(office.prefs(), options.motion)
   const angle = () => lens(wants().view, canvas.clientWidth / canvas.clientHeight)
@@ -103,6 +105,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     [key('KeyE'), 'Use what you’re facing'],
     [key('KeyN'), 'Go to someone who needs you'],
     [key('KeyG'), 'Go to a person or place'],
+    [key('KeyB'), 'Back to where you were'],
     ['← →', 'Turn to the next thing'],
     [key('Escape'), 'Pause, then step out'],
   ] : input.touch ? [
@@ -116,6 +119,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     [letters('KeyE'), 'Use what you’re facing'],
     [letters('KeyN'), 'Go to someone who needs you'],
     [letters('KeyG'), 'Go to a person or place'],
+    [letters('KeyB'), 'Back to where you were'],
     ['Tab', 'Turn to the next thing. Enter goes there'],
     ...(input.drags ? [['Click', 'Walk to a spot']] : []),
     ['Esc', 'Pause, then step out'],
@@ -127,6 +131,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       if (name === 'leave') leave()
       if (name === 'next') next()
       if (name === 'list') openList()
+      if (name === 'back') goBack()
       if (name === 'pause') pause()
       if (name === 'use') session.mode === 'riding' ? skipRide() : act()
       if (name === 'hands') office.prefer({ hands: value })
@@ -163,6 +168,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       if (kind === 'person') goTo(id, false, title)
       else if (kind === 'floor') takeLift(id)
       else if (kind === 'way') travel(id)
+      else if (kind === 'back') goBack()
       else hop(() => stand(places().find((p) => p.id === id)))
     },
     closed: () => reconcile(),
@@ -211,6 +217,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     if (code === 'KeyE' || code === 'Enter') act()
     if (code === 'KeyN') next()
     if (code === 'KeyG') openList()
+    if (code === 'KeyB') goBack()
   }
   function pause(why) {
     if (session.mode !== 'walking' || occupied()) return
@@ -286,9 +293,34 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     return [x, (body.elevation ?? 0) + 1.5 - 0.3 * (body.sit ?? 0), z]
   }
 
+  const here = () => ({ building: office.building(), floor: office.floors()[level], level, x: visitor.x, z: visitor.z, yaw: visitor.yaw, pitch: visitor.pitch })
+  /** Back to where you stood before you went to see someone. */
+  function goBack() {
+    const mark = trail.from(here())
+    if (!mark) return hud.say('You haven’t jumped away from anywhere.', 2.5)
+    trail.clear()
+    hop(() => {
+      if (mark.building !== office.building()) {
+        office.travel(mark.building ? 'hq' : undefined, mark.level)
+        attending = undefined
+      }
+      const to = floorOf(mark, office.floors())
+      if (to >= 0 && to !== office.level()) office.changeFloor(to)
+      survey()
+      const next = to >= 0 && visitorAt(field, mark.x, mark.z, mark.yaw)
+      if (!next) {
+        hud.say(mark.floor + ' has closed.')
+        return stand()
+      }
+      moments.leaveSeat()
+      visitor = Object.assign(next, { pitch: mark.pitch })
+      looking = true
+    }, { keep: false })
+  }
   /** Dark, move, light. Only the latest journey arrives. */
-  function hop(move) {
+  function hop(move, { keep = true } = {}) {
     const mine = ++trip
+    if (keep) trail.leaving(here())
     stop()
     return hud.veil(() => {
       if (mine !== trip || !session.active) return
@@ -296,6 +328,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       if (journey) stepOff()
       move()
       if (session.active && (version !== engine.layoutVersion || level !== office.level())) survey()
+      if (keep) trail.landed(here())
       office.invalidate()
     })
   }
@@ -432,6 +465,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     if (trip.done) stepOff()
     return true
   }
+  /** Riding is walking there. Only a floor chosen from across the room is a jump. */
   function ride(n) {
     const [x, z] = engine.room.lift
     const at = inCar() || stayed ? [visitor.x - (journey?.pose().car ?? x), visitor.z - z] : undefined
@@ -444,7 +478,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       const [cx, cz] = engine.room.lift
       visitor = visitorAt(field, cx + at[0], cz + at[1], visitor.yaw) ?? visitor
       looking = true
-    })
+    }, { keep: !at })
   }
   /** Everywhere, or only the floors for someone standing at the lift. */
   function openList(lift = false) {
@@ -463,8 +497,10 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       list.show(storeys.sort((a, b) => last(a) - last(b)), 'Choose a floor')
       return reconcile()
     }
+    const mark = trail.from(here())
     list.show(
       [
+        ...(mark ? [{ kind: 'back', id: 'back', title: 'Where you were', detail: mark.building + mark.floor }] : []),
         ...people
           .sort((a, b) => rank(a) - rank(b))
           .map((p) => ({
@@ -619,6 +655,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
   }
   function finish(restore = true) {
     trip++
+    trail.clear()
     clearTimeout(glance)
     moments.clear()
     journey = undefined
@@ -666,6 +703,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     if (person?.away) {
       hud.veil(undefined, true)
       attending = undefined
+      trail.leaving(here())
       office.travel()
       survey()
       const there = find(id)
@@ -675,6 +713,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       }
       if (there) standBeside(there)
       else stand()
+      trail.landed(here())
       return true
     }
     if (!person || person.level !== level) return false
@@ -817,7 +856,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       looking = true
       if (at) face(visitor, at, 0, true)
       if (then && find(then.id)) talk(then.id)
-    })
+    }, { keep: false })
     return true
   }
   /** Turn to the next thing on this floor, going round to the right. */
@@ -969,6 +1008,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       arrow = at && { ...at, title: upstairs ? 'Floor ' + (caller.level + 1) + ' · ' + caller.name : caller.name }
     }
     hud.arrow(journey ? undefined : arrow)
+    hud.back(!journey && !!trail.from(here()))
     const by = pad.using ? 'Right stick' : input.drags ? 'Drag' : 'Mouse'
     if (journey) hud.keys([[input.touch ? 'Tap' : key('KeyE'), 'Skip the ride'], [by, 'Look']])
     tell(floors, others)
@@ -992,6 +1032,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       [pad.using ? 'Left stick' : letters('KeyW', 'KeyA', 'KeyS', 'KeyD'), moments.seat ? 'Get up' : 'Walk'],
       [by, 'Look'],
       ...(waiting.length ? [[key('KeyN'), 'Who needs you']] : []),
+      ...(trail.from(here()) ? [[key('KeyB'), 'Back']] : []),
       [key('KeyG'), 'Go to'],
       [key('Escape'), 'Pause'],
     ])

@@ -84,10 +84,12 @@ async function visit(region, { reduced, vacant } = {}) {
     await until(() => document.querySelector('#sheet').open)
     await page.waitForTimeout(500)
     await shot(place.split(' ')[0].toLowerCase())
+    // The room is read again while the panel is open, as when someone joins.
+    await page.evaluate(() => globalThis.visit.again())
     await press(key)
     await until(() => !document.querySelector('#sheet').open && globalThis.visit.at()?.mode === 'walking')
     const now = await at()
-    assert.ok(Math.hypot(now.x - was.x, now.z - was.z) < 0.02, place + ' moved the visitor')
+    assert.ok(Math.hypot(now.x - was.x, now.z - was.z) < 0.02, `${region}: ${place} moved the visitor from ${JSON.stringify(was)} to ${JSON.stringify(now)}`)
   }
   // The office saves its own first layout as it opens. Let that finish.
   do writes.length = 0

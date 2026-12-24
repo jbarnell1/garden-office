@@ -16,6 +16,7 @@ import { gardenGround } from './garden-ground.js'
 import { drawJetty, jettyPlan } from './garden-jetty.js'
 import { towerStoreys } from './tower-storeys.js'
 import { conservatoryRoof, conservatoryStorey, forecourt } from './hq-grounds.js'
+import { detailFragment, detailMap, detailVertex } from './ground-detail.js'
 import { inlet, seaLevel } from './inlet.js'
 import { finish, detailGeometry } from './architecture.js'
 import { sunlight, winterGarden } from './climate.js'
@@ -34,10 +35,14 @@ const vertexShader = `
   #endif
   #ifdef BORDER
     attribute float sway;
+    ${detailVertex}
   #endif
   uniform vec3 lightDir;
   void main(){
     vec3 local=position;
+    #ifdef BORDER
+      grain=texel;
+    #endif
     #ifdef CANOPY
       visibility=canopy;
     #endif
@@ -76,6 +81,9 @@ const fragmentShader = `
  #ifdef CANOPY
    varying float visibility;
  #endif
+ #ifdef BORDER
+   ${detailFragment}
+ #endif
  void main(){
    float alpha=coverage;
    #ifdef CANOPY
@@ -95,7 +103,11 @@ const fragmentShader = `
    float haze=.015+low*(.05+.17*vapour)+distanceFog*.14+fog*(.56+.21*vapour);
    float edge=world.x*.009+world.z*.003-cloudBand.x;
    float cloud=cloudBand.y*(1.-smoothstep(.056,.14,abs(edge)));
-   vec3 surface=shade*(1.-cloud*vec3(.39,.32,.23));
+   vec3 lit=shade;
+   #ifdef BORDER
+     lit=groundDetail(lit,world,normalize(world-cameraPosition),range);
+   #endif
+   vec3 surface=lit*(1.-cloud*vec3(.39,.32,.23));
    if(glass>.5){
      vec3 eye=normalize(world-cameraPosition);
      float sweep=fract((world.x+world.z)*.27-world.y*.115+eye.x*.6);
@@ -334,6 +346,8 @@ export function headland(scene, plan, season, region) {
       const k = vertex(x, y, z, c, n)
       if (i && j) ind.push(k - nx - 2, k - 1, k, k - nx - 2, k, k - nx - 1)
     }
+  const grassy = pos.length / 3
+  const pieces = []
   const seabed = pos.slice(),
     shoreline = ind.slice()
   if (shape) foundation({ shape, plan: ground, deck, region, height, add, box, w, d })
@@ -552,7 +566,8 @@ export function headland(scene, plan, season, region) {
         }
     }
   }
-  gardenWalk({ add, box, region, d, winter, headquarters: plan.headquarters, first: shape ? 1 : 0 })
+  const mark = (kind, places) => pieces.push({ start: pos.length / 3, kind, places })
+  gardenWalk({ mark, add, box, region, d, winter, headquarters: plan.headquarters, first: shape ? 1 : 0 })
   if (plan.headquarters) solids.push(...forecourt({ w, d, path, height, box, add, winter }))
   else {
     plantSign({ add, region, d, height })
@@ -580,6 +595,7 @@ export function headland(scene, plan, season, region) {
   }
   const uniforms = {
     clock: { value: 0 },
+    cover: { value: winter ? 1 : pacific ? 2 : 0 },
     coverage: { value: 1 },
     tide: { value: seaLevel },
     cloudBand: { value: new T.Vector2() },
@@ -606,6 +622,7 @@ export function headland(scene, plan, season, region) {
   const sway = new Float32Array(mesh.geometry.attributes.position.count)
   sway.set(weights, firstBlade)
   mesh.geometry.setAttribute('sway', new T.BufferAttribute(sway, 1))
+  mesh.geometry.setAttribute('texel', new T.BufferAttribute(detailMap(sway.length, grassy, pieces), 3))
   mesh.material = mat.clone()
   mesh.material.uniforms = uniforms
   mesh.material.defines = { BORDER: 1 }

@@ -54,6 +54,21 @@ test('the ground comes from what is drawn', () => {
   assert.equal(field.open(3 - bodyRadius / 2, 0), false)
 })
 
+test('a change elsewhere in the room leaves a visitor where they are', () => {
+  const field = survey(box(-0.6, 0, -0.4, 0.6, 0.76, 0.4))
+  // Off the grid and mid-stride, in the open and right beside the desk.
+  for (const [x, z] of [[1.713, 1.287], [0.013, 0.4 + bodyRadius + 0.012]]) {
+    const v = { x, z, vx: 0.9, vz: 0.2 }
+    assert.equal(settle(v, field), true)
+    assert.deepEqual(v, { x, z, vx: 0.9, vz: 0.2 })
+  }
+  // Somewhere a desk has just arrived, they are moved clear of it.
+  const under = { x: 0.1, z: 0.1, vx: 0.9, vz: 0 }
+  assert.equal(settle(under, field), true)
+  assert.ok(field.stands(under.x, under.z))
+  assert.equal(under.vx, 0)
+})
+
 test('steps join floors, water and tall drops do not', () => {
   const wide = { x0: -4, z0: -4, x1: 8, z1: 4 }
   const lower = box(3, -0.25, -3, 7, -0.15, 3)

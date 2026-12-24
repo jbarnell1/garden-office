@@ -45,21 +45,19 @@ export function shellPlan(plan) {
   return { rooms, walls, front, height: plan.form === 'cottage' ? 3.86 : eaves }
 }
 
-export function walkShell(plan, region) {
+export function walkShell(plan, region, surfaces) {
   const { rooms, walls, front, height } = shellPlan(plan)
   const style = manner[region] ?? manner.cascadia
   const { post, trim, highlight, glass: tint } = finish(region)
   const timber = atelierKit(),
-    panes = []
+    rafters = atelierKit(),
+    panes = [],
+    skylights = []
   const beam = (w, h, l, color, x, y, z, along) =>
     style.round && h > 0.1
-      ? timber.spindle(style.round, style.round, l, color, x, y, z, ...(along === 'x' ? [0, 0, Math.PI / 2] : [Math.PI / 2]))
-      : timber.block(along === 'x' ? l : w, h, along === 'x' ? w : l, 0.012, color, x, y, z)
-  const pane = (w, h, x, y, z, turn = 0, lie = 0) => {
-    const g = new T.PlaneGeometry(w, h)
-    if (lie) g.rotateX(Math.PI / 2)
-    panes.push(g.rotateY(turn).translate(x, y, z))
-  }
+      ? rafters.spindle(style.round, style.round, l, color, x, y, z, ...(along === 'x' ? [0, 0, Math.PI / 2] : [Math.PI / 2]))
+      : rafters.block(along === 'x' ? l : w, h, along === 'x' ? w : l, 0.012, color, x, y, z)
+  const pane = (w, h, x, y, z, turn = 0) => panes.push(new T.PlaneGeometry(w, h).rotateY(turn).translate(x, y, z))
   for (const { x0, x1, z0, z1 } of rooms) {
     const width = x1 - x0,
       depth = z1 - z0,
@@ -76,7 +74,7 @@ export function walkShell(plan, region) {
       const z = z0 + 0.05 + ((depth - 0.1) * i) / style.cross
       beam(0.07, 0.075, width, i % style.cross ? highlight : trim, cx, y + 0.13, z, 'x')
     }
-    pane(width, depth, cx, y + 0.19, cz, 0, 1)
+    skylights.push(new T.PlaneGeometry(width, depth).rotateX(Math.PI / 2).translate(cx, y + 0.19, cz))
     if (height > eaves)
       for (const [x, z, l, turn] of [[cx, z0, width, 0], [x0, cz, depth, Math.PI / 2]]) pane(l, height - 3, x, (height + 3) / 2, z, turn)
   }
@@ -113,17 +111,26 @@ export function walkShell(plan, region) {
   }
   const root = new T.Group()
   root.name = 'Walk shell'
-  const frame = timber.bake()
-  frame.castShadow = false
-  frame.material.emissive = new T.Color(post).multiplyScalar(0.1)
-  root.add(frame)
+  // Another floor overhead closes the roof, so its parts come off together.
+  const roof = new T.Group()
+  roof.name = 'Open roof'
+  root.add(roof)
+  for (const [kit, into] of [[timber, root], [rafters, roof]]) {
+    // Headquarters has walls of its own, so only its roof comes from here.
+    if (kit.empty()) continue
+    const frame = kit.bake({ map: surfaces?.ash })
+    frame.castShadow = false
+    frame.material.emissive = new T.Color(post).multiplyScalar(0.1)
+    into.add(frame)
+  }
   const glass = new T.MeshPhongMaterial({
     color: tint, specular: 0xdff5f2, shininess: 60, transparent: true, opacity: 0.1, depthWrite: false, side: T.DoubleSide,
   })
-  for (const g of panes) {
-    const mesh = new T.Mesh(g, glass)
-    mesh.userData.pane = true
-    root.add(mesh)
-  }
+  for (const [list, into] of [[panes, root], [skylights, roof]])
+    for (const g of list) {
+      const mesh = new T.Mesh(g, glass)
+      mesh.userData.pane = true
+      into.add(mesh)
+    }
   return root
 }

@@ -1,6 +1,7 @@
 import * as T from './three.js'
 import { RoundedBoxGeometry } from './merge.js'
 import { finish } from './architecture.js'
+import { stoneTread, timberTread } from './ground-detail.js'
 
 const { sin, cos, atan, PI } = Math
 export const stride = 0.32
@@ -33,7 +34,7 @@ export function walkPoint(d, t, across = 0) {
 }
 
 // A gallery one riser below the studio already is the first step.
-export function gardenWalk({ add, box, region, d, winter, headquarters, first = 0 }) {
+export function gardenWalk({ add, box, region, d, winter, headquarters, first = 0, mark }) {
   const { trim, shade, post, rail } = finish(region)
   const stone =
     region === 'atlantic'
@@ -41,10 +42,13 @@ export function gardenWalk({ add, box, region, d, winter, headquarters, first = 
       : region === 'socal'
         ? [0xefbc87, 0xf4d3a5]
         : [0xd9b184, 0xe4c299]
+  // Lime and terracotta steps are cut from slabs, the others are sawn.
+  const cut = ['atlantic', 'socal', 'venice'].includes(region)
   const timber = region === 'atlantic' ? post : region === 'socal' ? shade : 0x965d38
   function tread(i, low, thickness, width, tone) {
     const shape = new RoundedBoxGeometry(width, thickness, stride + 0.006, 1, 0.018)
     const p = shape.attributes.position
+    const places = Array.from({ length: p.count }, (_, j) => [p.getX(j), p.getZ(j)])
     for (let j = 0; j < p.count; j++) {
       const u = p.getX(j),
         t = (i + 0.5) * stride + p.getZ(j)
@@ -52,6 +56,7 @@ export function gardenWalk({ add, box, region, d, winter, headquarters, first = 
       p.setXYZ(j, bend(t) + u * cos(a), -rise * (i + 1) + low + p.getY(j), d + t + u * sin(a))
     }
     shape.computeVertexNormals()
+    mark?.(cut ? stoneTread : timberTread, places)
     add(shape, tone)
   }
   for (let i = first; i < count; i++) {

@@ -558,6 +558,8 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 5. **23.5 · Everyone and everywhere.** Phone, controller, comfort settings, screen reader and mouse capture in the desktop app. The visit to someone waiting is checked by touch, by keyboard alone, with reduced motion and with a controller.
 6. **23.6 · Headquarters.** Cross by boat, climb to reception, meet the four hosts and come home, by hand or because someone at the office asks.
 
+**Close up.** Most surfaces were made to be seen from above, so they are being finished for someone standing beside them. A floor with another floor over it now has a real ceiling in each landscape's own style, and only the top floor looks up at the sky. Garden steps, meadow, sand, snow, rugs, cushions and the roof timber gain detail that fades with distance. **B** takes you back to where you stood before **N** or **G** took you away. Still to finish: foliage and conifers up close, and Headquarters' storeys seen from its balconies.
+
 ## Pixel Agents coverage
 
 Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.

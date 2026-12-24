@@ -191,6 +191,10 @@ const back = () =>
     await page.click('[data-hq-inside]')
     await mode('walking')
     await text('.walk-where', 'Planning loft')
+    await page.waitForTimeout(400)
+    await page.evaluate(() => globalThis.visit.walk.put({ pitch: 0.4 }))
+    await page.waitForTimeout(300)
+    await shot('ceiling')
     // The office rearranges itself meanwhile, and the visit carries on.
     for (let i = 0; i < 6; i++) await office.hook('late-' + i, 'SessionStart')
     await page.waitForTimeout(1500)
@@ -237,6 +241,11 @@ const back = () =>
     await text('.walk-where', 'Garden studio')
     assert.ok((await at()).y < 0, 'back at the landing stage')
     await shot('home')
+    // The way back crosses the water too.
+    await page.keyboard.press('b')
+    await text('.walk-where', 'Headquarters · Floor 4 of 4')
+    await list('your office')
+    await text('.walk-where', 'Garden studio')
     await list('headquarters')
     await text('.walk-where', 'Reception')
     await page.keyboard.press('Escape')
