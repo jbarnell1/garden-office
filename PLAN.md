@@ -445,7 +445,7 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 
 **In progress.** Fix the view from below first. Then let people use the [six terraces](docs/TERRACES.md) for breaks, conversations and focused work. Keep the quiet pace of a real office. Someone can always reach an agent immediately, wherever the character happens to be.
 
-**What works now.** Near terrain, supports and rooms share one depth buffer. The courtyard is recessed, and a curved walk joins it to the café on every storey. In the animated example, choose **Terrace break** or **Terrace review** in dry weather. In a connected office, a worker who has been idle for 20 seconds may step out alone, and a new request calls them back at once. See [what was checked](docs/TERRACES.md#milestone-21-checks).
+**What works now.** Near terrain, supports and rooms share one depth buffer. The courtyard is recessed, and a curved walk joins it to the café on every storey. The **Meeting terrace** layout keeps its own bay, so the walk stops there. In the animated example, choose **Terrace break** or **Terrace review** in dry weather. In a connected office, a worker who has been idle for 20 seconds may step out alone, and a new request calls them back at once. See [what was checked](docs/TERRACES.md#milestone-21-checks).
 
 **Still open.** Observed two-person exchanges stay indoors, so the terrace review exists only as an example. Visits stay on one floor. Seats have no contextual invitation. The rendering experiments in 21.5 need matched comparisons. The regional screenshots predate the new layout. Live breaks have been tested only with simulated sessions, and no physical phone has been tried.
 

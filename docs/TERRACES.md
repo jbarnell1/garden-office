@@ -43,7 +43,7 @@ The review included all six regions at normal, low, close and building views, a 
 
 ## Milestone 21 checks
 
-The courtyard now sits back from the front edge, and a curved walk continues past the café. The pictures above predate this layout.
+The courtyard now sits back from the front edge, and a curved walk continues past the café. With **Meeting terrace** turned on, the walk stops at the café bay instead. The pictures above predate this layout.
 
 | Region | Terrace break | Terrace review |
 | --- | --- | --- |
