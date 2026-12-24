@@ -55,10 +55,11 @@ export async function walkthrough({ lead, coder, note, reset }) {
     ],
     [
       'Replay simulation',
-      'The lead left. Their handoffs remain on the timeline. Replay clears this demo’s signals and notes.',
+      'The lead left. Upstairs the developer reported passing checks and stopped, so their lamp is on and a flower has opened. Visit them, or replay to clear this demo’s signals and notes.',
       async () => {
         await lead('SessionEnd')
         await coder('Stop')
+        await note('checks', 6, undefined, 'Keyboard and date checks passed.', 'pass')
       },
     ],
   ]

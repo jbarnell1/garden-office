@@ -165,7 +165,7 @@ export function nameTags(root, redraw) {
     })
   }
 
-  function update(people, { name, connections, standup, disconnected, motion, room, action, inspecting, now = Date.now() }) {
+  function update(people, { name, news = () => '', connections, standup, disconnected, motion, room, action, inspecting, now = Date.now() }) {
     // Give a handoff, speaker or an actual request precedence. Fit the
     // occasional aside in the same collision-aware button as its person's name.
     const candidates = []
@@ -190,7 +190,9 @@ export function nameTags(root, redraw) {
           : (p.type === 'idle' && p.dependency) || receipt(p.id, connections, now))
       const title = (!disconnected && p.claudeName) || name(p)
       const speaking = standup?.speaker === i
+      const label = [title, cue?.full ?? (ask ? 'Needs you' : note), news(p)].filter(Boolean).join(' · ')
       if (
+        button.ariaLabel === label &&
         button.firstChild.textContent === title &&
         button.lastChild.textContent === note &&
         button.classList.contains('aside-note') === !!cue &&
@@ -206,7 +208,7 @@ export function nameTags(root, redraw) {
       button.classList.toggle('ask', ask)
       button.firstChild.textContent = title
       button.lastChild.textContent = note
-      button.ariaLabel = [title, cue?.full ?? (ask ? 'Needs you' : note)].filter(Boolean).join(' · ')
+      button.ariaLabel = label
       sizes.delete(button)
       redraw()
     }

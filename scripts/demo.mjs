@@ -26,7 +26,8 @@ const emit = (host, seat, hook_event_name, tool_name, agent_id) => {
 }
 const lead = (...args) => emit('claude', 1, ...args)
 const coder = (...args) => emit('codex', 6, ...args)
-const note = (kind, seat, to, text) => publishUpdate(root, { kind, seat, to, text }, { enabled: true })
+const note = (kind, seat, to, text, result) =>
+  publishUpdate(root, { kind, seat, to, text, result }, { enabled: true })
 const rehearsal = await walkthrough({
   lead,
   coder,

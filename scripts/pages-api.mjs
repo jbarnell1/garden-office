@@ -77,12 +77,13 @@ export async function createDemo(planFor, guided = false, preview = false, insid
       })
     }
   }
-  const note = (kind, seat, to, text) => {
+  const note = (kind, seat, to, text, result) => {
     const entry = {
       kind,
       seat,
       to,
       text,
+      ...(result && { result }),
       id: id(),
       at: Date.now(),
       worktree: 'example-feature',

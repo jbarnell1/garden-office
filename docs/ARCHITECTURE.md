@@ -265,6 +265,8 @@ The [lift panel](../public/lift-panel.js) and [table note](../public/table-note.
 
 [Springs](../public/spring.js) drive every small reaction, so one can turn around part way without a jump. [Nudges](../public/nudge.js) record where an object stands before moving it and restore exactly that. Without motion a spring goes straight to its goal. [Open ground](../public/open-ground.js) keeps one building and moves a water line through its materials in the shader, instead of fading between two models.
 
+[Desk marks](../public/desk-marks.js) decide what is new at a desk and know nothing about the scene. They compare verified state between two reads: a conversation’s latest completed turn, an observed session’s signal and the ID of an explicit check report. The status board resolves which person a report belongs to. A dropped connection keeps the last known turn, so an old reply is not announced again. [Desk signals](../public/desk-signals.js) draw the marks and know nothing about their source. The marks hold a kind and a result, never message text.
+
 ## Visiting Headquarters
 
 HQ borrows the studio renderer, camera and character rigs for a four-floor visit. A room snapshot restores the project camera, actor selection, cast and choreography on departure. A layout change during polling briefly returns the renderer to the project before reattaching the same visit. The briefing form stays mounted so an unsent message survives the update. Each lift transition uses a temporary capture of the outgoing WebGL frame, then releases it after the incoming room paints. Reduced motion skips the capture.

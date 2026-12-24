@@ -24,6 +24,7 @@ import { behindTheBuild, chapterFor, chapterShelf } from './inside.js'
 import { floorCards } from './miniature.js'
 import { liftPanel } from './lift-panel.js'
 import { tableNote } from './table-note.js'
+import { deskMarks, markLabel } from './desk-marks.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { planningBoard } from './planning-board.js'
 import { deskControls } from './drive.js'
@@ -802,6 +803,25 @@ const lift = liftPanel({
   },
 })
 const note = tableNote({ stage: $('#stage'), start: () => runCommand('gather') })
+// A desk's lamp and vase show what is new there. Standing at it is looking.
+const marks = deskMarks()
+function noticeDesks(rows, row, notes) {
+  const news = marks.update({ people: rows, rowOf: row, notes, owner: (note) => board.resolve(note) })
+  lookAtDesk()
+  if (!options.motion || !options.illustrate || document.hidden || overview || quiet) return
+  for (const { id, flower } of news) {
+    const spot = flower === 'pass' && locate(id)
+    if (spot && spot.level === level) engine.cheer(spot.index)
+  }
+}
+function lookAtDesk() {
+  if (selectedId && !document.hidden && marks.seen(selectedId)) invalidate()
+}
+function deskMark(p) {
+  if (!p || !local) return
+  return { ...(!disconnected && options.illustrate && marks.get(p.id)), id: p.id }
+}
+const news = (p) => (p && local && !disconnected ? markLabel(marks.get(p.id)) : '')
 function roomControls(spots, detail) {
   const { current: standup } = playback
   const calm =
@@ -1011,6 +1031,7 @@ function observedActivity(p) {
 }
 const isFeed = () => !!playback.current || (local && !liveReplay)
 function updatePanel() {
+  lookAtDesk()
   const { current: standup, saved: savedTour } = playback
   const feed = isFeed()
   refreshJournal()
@@ -1091,7 +1112,7 @@ function updatePanel() {
       if (!p) return ''
       const desc = p.resident
         ? 'Iris’s watch · ' + p.resident.state
-        : [hosts[p.host], p.model, observedActivity(p)].filter(Boolean).join(' · ')
+        : [hosts[p.host], p.model, observedActivity(p), news(p)].filter(Boolean).join(' · ')
       return `<button title="${esc('Desk ' + (floor().base + i + 1) + ' · ' + (zoneNames[floor().plan.zones[i]] ?? 'Visitor') + ' · ' + desc)}" class="person ${observedType(p) === 'waiting' ? 'ask' : ''} ${camera.person === i ? 'on' : ''}" data-person="${i}"><img class="portrait" src="${engine.portraits[i]}" alt=""><span><b>${esc(labelAt(p))}</b><small class="${local ? 'hostInfo' : ''}" id="state${i}"></small></span><span class="pip"></span></button>`
     })
     .join('')
@@ -1229,6 +1250,7 @@ function bubbles() {
     !modal.open && !playback.current && !liveReplay && !disconnected && !document.hidden
   tags.update(pair, {
     name: labelAt,
+    news,
     connections,
     standup: playback.current,
     disconnected,
@@ -1571,6 +1593,8 @@ async function readActivity() {
       connections = connections.filter(valid)
       pending = pending.filter(valid)
     }
+    if (scopeChanged || !loaded) marks.reset()
+    if (local) noticeDesks(rows, chats.activityRow, notes)
     if (changed) playback.reconcile(history, notes, board, local)
     if (changed && modal.open && $('#notes')) {
       const list = $('#notes')
@@ -1702,6 +1726,7 @@ function source(useLocal) {
     followedPull.clear()
   }
   local = useLocal
+  marks.reset()
   decorEditor?.setLocal(!!(local && project.explicit && !project.hosted && !project.simulation))
   chatVisit = profileOnly = undefined
   chats.enable(supportsInvitations())
@@ -1823,6 +1848,7 @@ function draw(dt, dirty, reserve) {
         : null,
     occupied: pair,
     floors: floorCount(),
+    marks: pair.map(deskMark),
     away: desks.map((d) => d?.name),
     beckon: Number(peek?.anchor?.dataset.free ?? -1),
     rain: landscape.air.rain,
@@ -1882,7 +1908,7 @@ function draw(dt, dirty, reserve) {
         : local
           ? [hosts[pair[i].host], pair[i].model].filter(Boolean).join(' · ') +
             ' · ' +
-            observedActivity(pair[i])
+            (news(pair[i]) || observedActivity(pair[i]))
           : actor.walk > 0.06
             ? 'Walking'
             : actor.reading > 0.1

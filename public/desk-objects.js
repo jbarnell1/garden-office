@@ -97,6 +97,47 @@ function sprout() {
   return bake()
 }
 
+// A bud in a small vase on the front edge, clear of the screen. The stem
+// bends from the mouth of the vase, and the flower opens over the bud.
+export const budVase = [0.4, 0.74, 0.27]
+function vase() {
+  const { spindle, bake } = atelierKit()
+  spindle(0.045, 0.034, 0.05, 0xf3ead8, 0, 0.025, 0)
+  spindle(0.022, 0.045, 0.045, 0xf3ead8, 0, 0.072, 0)
+  spindle(0.027, 0.022, 0.018, 0xd9835f, 0, 0.102, 0)
+  return bake()
+}
+function stem() {
+  const { ovoid, cord, bake } = atelierKit()
+  cord([[0, -0.03, 0], [0.008, 0.06, 0], [0, 0.15, 0]], 0.007, 0x5f8f63)
+  ovoid(0.042, 0.009, 0.017, 0x6fa071, 0.036, 0.055, 0, 0, 0, 0.6)
+  ovoid(0.036, 0.009, 0.016, 0x7bab78, -0.028, 0.085, 0, 0, 0, -0.65)
+  ovoid(0.021, 0.034, 0.021, 0xe58d74, 0, 0.172, 0)
+  return bake()
+}
+// The same stem, gone over. Two petals have already dropped beside the vase.
+function wilted() {
+  const { ovoid, cord, bake } = atelierKit()
+  cord([[0, -0.03, 0], [-0.012, 0.075, 0.01], [-0.075, 0.125, 0.03], [-0.125, 0.06, 0.045]], 0.009, 0x7f9a5a)
+  ovoid(0.04, 0.009, 0.016, 0x98a068, 0.03, 0.035, 0, 0, 0, -0.7)
+  for (let i = 0; i < 5; i++) {
+    const a = (i * Math.PI * 2) / 5
+    ovoid(0.02, 0.048, 0.02, i % 2 ? 0x9c5f63 : 0xb3757a, -0.13 + 0.024 * Math.cos(a), 0.022, 0.047 + 0.024 * Math.sin(a), 0, 0, 0.16 * Math.cos(a))
+  }
+  ovoid(0.03, 0.005, 0.02, 0xb3757a, -0.1, -0.104, 0.06, 0, 0.6, 0)
+  ovoid(0.027, 0.005, 0.019, 0x9c5f63, 0.07, -0.104, 0.05, 0, -0.5, 0)
+  return bake()
+}
+function blossom() {
+  const { ovoid, bake } = atelierKit()
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3
+    ovoid(0.05, 0.014, 0.034, i % 2 ? 0xef8068 : 0xf6a085, 0.056 * Math.cos(a), 0, 0.056 * Math.sin(a), 0, -a, 0)
+  }
+  ovoid(0.03, 0.022, 0.03, 0xffd05e, 0, 0.012, 0)
+  return bake()
+}
+
 // Build furniture once per station style. The mug stays a separate child
 // of the desk, so a hand can pick it up without leaving a second one.
 export function stationProps(assembly, stamp) {
@@ -114,6 +155,23 @@ export function stationProps(assembly, stamp) {
   const plant = sprout()
   plant.position.set(0.294, 0.741, -0.259)
   base.add(plant)
+  const bud = new T.Group()
+  bud.name = 'Bud'
+  bud.position.set(budVase[0], budVase[1] + 0.11, budVase[2])
+  const flower = blossom()
+  flower.name = 'Blossom'
+  flower.position.set(0, 0.185, 0)
+  // Face the room a little, rather than the ceiling.
+  flower.rotation.set(0.62, 0, -0.18)
+  flower.visible = false
+  bud.add(stem(), flower)
+  const faded = wilted()
+  faded.name = 'Wilted'
+  faded.position.copy(bud.position)
+  faded.visible = false
+  const pot = vase()
+  pot.position.set(...budVase)
+  base.add(pot, bud, faded)
   for (const [name, make] of [
     ['Folio', paper],
     ['Tests', panel],

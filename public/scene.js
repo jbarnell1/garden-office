@@ -9,6 +9,7 @@ import { roomPicker } from './room-picking.js'
 import { aisleMove, catCamera, windowSeat } from './cat-camera.js'
 import { liftLayers, ridePose } from './ride.js'
 import { nudges } from './nudge.js'
+import { deskSignals } from './desk-signals.js'
 import { spring } from './spring.js'
 import { renderLandscape, renderVeil, terrainBlocks } from './exterior-depth.js'
 import { sunlight } from './climate.js'
@@ -674,6 +675,7 @@ export function createStudio(canvas) {
       lift: cab,
       doors: partition?.doors,
     })
+    signals.clear()
     changeSeason(climate, region)
     setStory('coffee')
     minute = undefined
@@ -736,6 +738,8 @@ export function createStudio(canvas) {
 
   // What answers when it is pointed at, and how far the lift has come.
   const greetings = nudges()
+  const signals = deskSignals()
+  floorRoot.add(signals.root)
   const arriving = spring({ duration: 0.7, bounce: 0.15 })
   let table,
     deployed = 0,
@@ -955,6 +959,7 @@ export function createStudio(canvas) {
     away = [],
     beckon = -1,
     floors = 1,
+    marks,
   }) {
     if (plan.headquarters && plan.floor >= 2) {
       const axis = room.getObjectByName('display axis')
@@ -1038,7 +1043,15 @@ export function createStudio(canvas) {
     const motion = progress ? ridePose(progress, trip, Math.min(level, destination.level)) : null
     const dockX = progress ? mix(plan.lift[0], landing.next.lift[0], progress) : plan.lift[0]
     const settling = arriving.step(0, dt, !quiet && !progress)
-    const stirring = greetings.step(dt, !quiet) || settling
+    signals.root.visible = !progress
+    const signalling = signals.step(dt, {
+      desks,
+      model: (i) => (plan.floor * 2 + i) % 4,
+      marks,
+      motion: !quiet,
+      dusk,
+    })
+    const stirring = greetings.step(dt, !quiet) || settling || signalling
     cab.position.set(dockX, arriving.value, plan.lift[1])
     const greeting = !guest && follow >= 0 && visitAge >= 0 && visitAge < greetingLength
     if (progress) frame.actors[sequenceData.ids[0]].position = [dockX, plan.lift[1]]
@@ -1510,6 +1523,8 @@ export function createStudio(canvas) {
       if (action === 'letterbox') return exterior?.scene.userData.places?.wag()
       greetings.greet({ gather: table, records: stereo, coffee: bar, lift: cab }[action], action === 'lift' ? 0.3 : 0.6)
     },
+    // Good news at a desk that is in view.
+    cheer: (i) => signals.cheer(desks[i]),
     // Step out on another floor as the lift comes to rest there.
     arriveByLift(direction) {
       if (parked) arriving.value = -direction * 1.7
