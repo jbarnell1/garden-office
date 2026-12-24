@@ -78,6 +78,24 @@ test('only explicit names in the exact Claude checkout qualify, with no message 
   assert.deepEqual(await list(), rows)
 })
 
+test('the last recorded branch identifies a chat, and unusual values are dropped', async (t) => {
+  const { first, add, list } = await fixture(t)
+  const on = (id, gitBranch) => ({ ...first(id), gitBranch })
+  const named = await add((id) => [on(id, 'main'), on(id, 'fix/calendar-overlap')])
+  const spoofed = await add((id) => [
+    { ...first(id), message: { role: 'user', content: 'text', gitBranch: 'from-a-message' } },
+  ])
+  for (const value of ['HEAD', '', 'a b', 'x\u202ey', '../up', 'a'.repeat(101), 7, null])
+    await add((id) => [on(id, 'main'), on(id, value)])
+  const rows = await list()
+  assert.equal(rows.length, 10)
+  assert.deepEqual(
+    rows.filter((row) => row.branch).map((row) => [row.hostId, row.branch]),
+    [[named, 'fix/calendar-overlap']],
+  )
+  assert.ok(rows.some((row) => row.hostId === spoofed))
+})
+
 test('a specific known thread can be reverified outside the most recent page', async (t) => {
   const { list, add, cwd, home } = await fixture(t)
   const all = []

@@ -1,4 +1,19 @@
-# Conversations in another folder
+# One office, several folders
+
+An office is one working context. It has a main folder, the related folders you add and the people you talk to about them. Projects that share a day can share an office. Give unrelated work its own.
+
+## Bring in work you’ve already started
+
+You don’t need a new project. Open **Bring in your work** from Maya’s first visit or from **Conversations**.
+
+1. **Gather your folders.** In the desktop app, choose **Add folders** and select several at once, or choose **Use a VS Code workspace** and pick a `.code-workspace` file. Check the list before confirming. Only its folder list is used. Remote entries, settings and tasks are ignored. Folders added here are remembered with the office.
+2. **Look for conversations.** Tick the folders and apps to check. An unticked folder is never read. Claude Code’s list comes from its local files. Codex and Copilot list their own chats, so the office shows the program and every folder before you choose **Trust and list**.
+3. **Pick the ones that matter.** You see titles, dates, folders and, for Claude Code, the last recorded branch. You never see messages. Each choice gets a name, a reserved desk number and a task label from its title. This saves a private link in **Recent**. Nothing opens and nothing is sent.
+4. **Return to one.** Close the original chat, then select the person. Check the folder and application as usual before **Resume**. They take their desk once the conversation opens.
+
+Chats already in Recent are left out. The office keeps up to 48 links and never removes one to make room for another. If a chat changes while you are choosing, look again. People you bring in don’t appear in the room until you open their conversation. Git review, worktree management and office monitoring still cover the main folder only.
+
+## Add one folder for a conversation
 
 Keep one office open while you talk to agents in separate repositories. For example, start a conversation in the web project, then open a second desk in the API project.
 

@@ -20,6 +20,10 @@ node server.mjs --project "/path/to/your/project"
 
 The [Codex desktop sign-in flow](CODEX-SESSION.md#connect-an-account) opens the provider’s browser login. Configure Claude Code separately with an approved account. Keep secrets out of the conversation and model fields.
 
+## Bring in several at once
+
+Start with [Bring in your work](WORKSPACES.md#bring-in-work-youve-already-started) to check several folders and apps together and keep the conversations you still need. The steps below cover one folder and one chat at a time.
+
 ## Bring in Claude Code sessions
 
 Choose **+ → Claude Code**, select the original working folder and choose **Browse Claude Code history**. This asks the office to check local session metadata for that folder. Switching folders or providers clears those results. The desktop app can [link folders from other repositories](WORKSPACES.md). Browse up to 32 recent verified top-level sessions. Sessions without a custom title show a date. Longer lists have a search field. A short desk name and a task label, such as “API review”, make a worker easier to find later.

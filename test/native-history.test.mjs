@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { mkdtemp, mkdir, rm, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
-import { conversations } from '../lib/conversations.mjs'
+import { conversationLocation, conversations } from '../lib/conversations.mjs'
 import { writerLease } from '../lib/writer-lease.mjs'
 import { digest } from '../observer/events.mjs'
 
@@ -97,6 +97,61 @@ for (const provider of ['copilot', 'codex'])
     assert.equal((await activate(true)).status, 'ok')
     assert.deepEqual(starts, [hostId])
   })
+
+test('several folders are reviewed together, and one confirmation never covers another', async (t) => {
+  const { root } = await fixture(t)
+  const project = 'a'.repeat(24)
+  const dirs = {}
+  for (const name of ['one', 'two']) {
+    dirs[name] = join(root, 'several-' + name)
+    await mkdir(dirs[name])
+  }
+  const ids = { one: 'b'.repeat(24), two: 'c'.repeat(24) }
+  const listed = []
+  const app = conversations({ sources: async () => [{ path: root, row: { current: true, id: project } }] }, project, {
+    workspaces: {
+      catalog: async () => [],
+      sources: async () => [],
+      async resolve(id) {
+        const name = Object.keys(ids).find((key) => ids[key] === id)
+        if (!name) return
+        const source = { path: dirs[name], row: { id, label: name, workspace: true } }
+        return { ...source, folder: (await conversationLocation(source)).folder }
+      },
+    },
+    find: async () => ({ file: 'fixture', stamp: 'a' }),
+    async open(provider, { cwd, listOnly }) {
+      assert.ok(listOnly)
+      listed.push(cwd)
+      return [
+        {
+          cwd,
+          id: randomUUID(),
+          ephemeral: false,
+          source: 'cli',
+          updatedAt: 1767268800,
+          status: { type: 'notLoaded' },
+          name: 'Seed dates',
+        },
+      ]
+    },
+  })
+  t.after(() => app.close())
+  const ask = (action, tree, data) => app.request({ action, provider: 'codex', tree, ...data })
+  const one = await ask('previewHistory', ids.one)
+  const two = await ask('previewHistory', ids.two)
+  const list = (tree, confirm) => ask('nativeHistory', tree, { confirm, trusted: true })
+  assert.equal((await list(ids.one, two.confirm)).status, 'changed')
+  assert.deepEqual(listed, [])
+  const first = await list(ids.one, one.confirm)
+  const second = await list(ids.two, two.confirm)
+  assert.deepEqual(listed, [dirs.one, dirs.two])
+  const save = (tree, id, seat) => ask('rememberNative', tree, { id, seat, name: 'June', topic: 'Seed dates' })
+  assert.equal((await save(ids.two, first.rows[0].id, 1)).status, 'changed')
+  assert.equal((await save(ids.one, first.rows[0].id, 1)).status, 'ok')
+  assert.equal((await save(ids.two, second.rows[0].id, 2)).status, 'ok')
+  assert.equal((await save(ids.two, second.rows[0].id, 3)).status, 'changed')
+})
 
 test('a second service cannot take a live writer and can recover a dead writer', async (t) => {
   const { root } = await fixture(t)

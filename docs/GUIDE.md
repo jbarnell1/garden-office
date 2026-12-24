@@ -4,11 +4,15 @@
 
 [Try the courtyard wing](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.clear.920.84.58.2.7.irgspt) or use **Layout → Room templates → Atrium**. [See how the bridges, pavilion desks and HQ lift work](ARCHITECTURE-16.md). For a local introduction, follow the [six-desk working day](WORKDAY.md).
 
-**First visit.** On desktop, choose a project folder. In an empty local office open **A first visit with Maya**. Link related repositories individually if needed. The guide lists installed command-line tools. Each provider handles sign-in. Continue to Maya, choose **+** to start or resume, or try a fictional chat when practice is available. The introduction runs locally and sends nothing to a model. Skip it with **×** and reopen it under **Office tools → First visit**.
+**First visit.** On desktop, choose a project folder. In an empty local office open **A first visit with Maya**. Choose **Bring in work I’ve started** to gather several folders and pick up existing conversations. The guide lists installed command-line tools. Each provider handles sign-in. Continue to Maya, choose **+** to start or resume, or try a fictional chat when practice is available. The introduction runs locally and sends nothing to a model. Skip it with **×** and reopen it under **Office tools → First visit**.
 
 See [How Garden Office works](ARCHITECTURE.md) for the relationship between a character, a conversation, a provider turn and a resident assignment. It includes the recovery rules and offline evaluation commands.
 
 ## Bring your existing work into the studio
+
+Most work is already under way when you open an office. Choose **Conversations → Bring in your work**. Add several folders at once, or use a VS Code workspace file. Tick where to look, then pick the conversations you still need. Each gets a name, a task label and a private link in **Recent**. Nothing opens or sends until you review that person’s folder and choose **Resume**. [Step by step](WORKSPACES.md#bring-in-work-youve-already-started)
+
+The rest of this section starts or resumes one desk at a time.
 
 In **Local sessions**, use **+** to choose a provider and folder. Pick **Start fresh** or choose an open desk or saved link under **Continue in this folder**. For an older conversation, choose **Browse** under the selected provider. Codex and Copilot ask you to verify the application and folder before listing recent titles. Expand **Model & settings** to name a new desk or keep a link in **Recent**. Click the model below the worker’s name to change settings between turns. [Conversation guide](CONVERSATIONS.md)
 

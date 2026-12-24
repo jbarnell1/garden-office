@@ -174,6 +174,7 @@ test('resting rotates a private document generation and sends only a boolean to 
   await api.setListening(true)
   assert.equal((await api.chooseWorkspace('/project')).status, 'invalid')
   assert.equal((await api.disconnectWorkspace('/project')).status, 'invalid')
+  assert.equal((await api.gatherFolders('/project')).status, 'invalid')
   await api.chooseWorkspace()
   ipcRenderer.emit('garden:resting', { sender: 'private' }, true, 99)
   ipcRenderer.emit('garden:cadence', {}, 'normal')
@@ -183,6 +184,7 @@ test('resting rotates a private document generation and sends only a boolean to 
   ipcRenderer.emit('garden:resting', {}, false, 7)
   await api.setListening(true)
   await api.chooseWorkspace(true)
+  await api.gatherFolders('file')
   await api.disconnectWorkspace('b'.repeat(24))
   unsubscribe()
   ipcRenderer.emit('garden:resting', {}, true)
@@ -193,6 +195,7 @@ test('resting rotates a private document generation and sends only a boolean to 
     ['garden:listening', undefined, false],
     ['garden:listening', 7, true],
     ['garden:choose-workspace', 7, true],
+    ['garden:gather-folders', 7, 'file'],
     ['garden:disconnect-workspace', 7, 'b'.repeat(24)],
   ])
 })

@@ -48,6 +48,10 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
     if (typeof remember !== 'boolean') return { status: 'invalid' }
     return ipcRenderer.invoke('garden:choose-workspace', await active, remember)
   },
+  gatherFolders: async (kind) => {
+    if (!['folders', 'file'].includes(kind)) return { status: 'invalid' }
+    return ipcRenderer.invoke('garden:gather-folders', await active, kind)
+  },
   disconnectWorkspace: async (id) => {
     if (typeof id !== 'string' || !/^[a-f0-9]{24}$/.test(id)) return { status: 'invalid' }
     return ipcRenderer.invoke('garden:disconnect-workspace', await active, id)

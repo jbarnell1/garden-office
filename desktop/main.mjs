@@ -18,6 +18,7 @@ import { projectServer, retainedVisits } from './visits.mjs'
 import { projectShelf, identifyFolder, folderAddress, sameFolder } from './projects.mjs'
 import { readOfficeCounts } from './campus.mjs'
 import { claudeCampus } from './claude.mjs'
+import { gatherLimit, linkFolders, workspaceFile } from './gather.mjs'
 import { startupChoices } from './startup.mjs'
 import { readerMenu } from './reader.mjs'
 import { signIn } from './codex-login.mjs'
@@ -137,6 +138,61 @@ ipcMain.handle('garden:choose-workspace', async (event, page, remember) => {
     if (result.canceled || result.filePaths?.length !== 1) return { status: 'cancelled' }
     const folder = await identifyFolder(localPath(result.filePaths[0]))
     return await source.workspaces.connect(folder.root, remember, current)
+  } catch {
+    return { status: 'unavailable' }
+  } finally {
+    choosing = false
+  }
+})
+// Bringing in existing work adds several folders to this office at once and
+// remembers them. The page names the kind of picker, never a path.
+ipcMain.handle('garden:gather-folders', async (event, page, kind) => {
+  if (!['folders', 'file'].includes(kind)) return { status: 'invalid' }
+  const source = active
+  const current = () => source === active && liveStudio(event, page) && !!source.folder
+  if (choosing || returning || !current() || !source.workspaces) return { status: 'unavailable' }
+  choosing = true
+  const fromFile = kind === 'file'
+  try {
+    const result = await dialog.showOpenDialog(source.win, {
+      title: fromFile ? 'Choose a VS Code workspace file' : 'Add folders to this office',
+      buttonLabel: fromFile ? 'Review folders' : 'Add folders',
+      properties: fromFile ? ['openFile'] : ['openDirectory', 'multiSelections'],
+      ...(fromFile && { filters: [{ name: 'VS Code workspace', extensions: ['code-workspace'] }] }),
+    })
+    if (!current()) return { status: 'changed' }
+    if (result.canceled || !result.filePaths?.length) return { status: 'cancelled' }
+    let paths = result.filePaths
+    let skipped = 0
+    if (fromFile) {
+      ;({ paths, skipped } = await workspaceFile(paths[0]).catch(() => ({ paths: undefined, skipped: 0 })))
+      if (!paths) return { status: 'unreadable' }
+      if (!paths.length) return { status: 'ok', added: 0, failed: 0, skipped }
+    }
+    if (paths.length > gatherLimit) return { status: 'full', added: 0, failed: 0 }
+    if (fromFile) {
+      const answer = await dialog.showMessageBox(source.win, {
+        type: 'question',
+        message: paths.length === 1 ? 'Add this folder to the office?' : 'Add these folders to the office?',
+        detail:
+          paths.join('\n') +
+          (skipped ? '\n\nSkipped ' + skipped + ' remote or unsupported entries.' : '') +
+          '\n\nOnly the folder list is used. Settings and tasks in the file are ignored.',
+        buttons: ['Cancel', paths.length === 1 ? 'Add folder' : 'Add folders'],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      })
+      if (!current()) return { status: 'changed' }
+      if (answer.response !== 1) return { status: 'cancelled' }
+    }
+    const linked = await linkFolders({
+      paths,
+      main: source.folder.root,
+      connect: source.workspaces.connect,
+      current,
+    })
+    return { ...linked, skipped }
   } catch {
     return { status: 'unavailable' }
   } finally {

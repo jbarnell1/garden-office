@@ -61,7 +61,18 @@ dialog.showMessageBoxSync = (_, options) => {
   if (choice === 'Close and quit') assert.match(options.message, /2 open/)
   return index
 }
+const workspaceSample = join(home, 'sample.code-workspace')
+let confirmList = false
 dialog.showMessageBox = async (_, options) => {
+  if (options.message === 'Add this folder to the office?') {
+    assert.equal(options.defaultId, 0)
+    assert.equal(options.cancelId, 0)
+    assert.ok(options.detail.startsWith(sibling + '\n'))
+    assert.match(options.detail, /Skipped 1 remote/)
+    const response = confirmList ? 1 : 0
+    confirmList = true
+    return { response }
+  }
   if (!welcome || !options.detail?.includes(process.env.GARDEN_CHECK_NODE))
     return fail('Unexpected native prompt.')
   assert.equal(options.defaultId, 0)
@@ -71,6 +82,15 @@ shell.openExternal = () => fail('Unexpected request to open an external app.')
 dialog.showOpenDialog = async (_, options) => {
   if (welcome && options.properties.includes('openFile'))
     return { filePaths: [process.env.GARDEN_CHECK_NODE] }
+  if (options.buttonLabel === 'Review folders') {
+    assert.deepEqual(options.properties, ['openFile'])
+    assert.deepEqual(options.filters, [{ name: 'VS Code workspace', extensions: ['code-workspace'] }])
+    return { filePaths: [workspaceSample] }
+  }
+  if (options.buttonLabel === 'Add folders') {
+    assert.deepEqual(options.properties, ['openDirectory', 'multiSelections'])
+    return { filePaths: [studio, sibling] }
+  }
   assert.deepEqual(options.properties, ['openDirectory'])
   if (options.buttonLabel === 'Use for this visit') return { canceled: true }
   if (options.buttonLabel === 'Remember folder') return { filePaths: [sibling] }
@@ -258,6 +278,28 @@ async function checkWorkspace(page) {
   const { run, until } = pageCheck(page)
   assert.equal(await run("gardenDesktop.chooseWorkspace('/path').then(r=>r.status)"), 'invalid')
   assert.equal(await run('gardenDesktop.chooseWorkspace().then(r=>r.status)'), 'cancelled')
+  // Several folders at once, and a workspace file that needs a second yes.
+  const gather = (kind) => run('gardenDesktop.gatherFolders(' + JSON.stringify(kind) + ')')
+  const linked = () =>
+    run(
+      `fetch('api/conversations',{method:'POST',headers:{'Content-Type':'application/json','X-Garden':'conversations'},body:JSON.stringify({action:'catalog'})}).then(r=>r.json()).then(r=>r.workspaces)`,
+    )
+  assert.deepEqual(await gather('/path'), { status: 'invalid' })
+  writeFileSync(workspaceSample, '{"folders":[{"path":' + JSON.stringify(sibling) + '},{"uri":"vscode-remote://box/x"},]}')
+  assert.deepEqual(await gather('file'), { status: 'cancelled' })
+  assert.deepEqual(await linked(), [])
+  assert.deepEqual(await gather('file'), { status: 'ok', added: 1, failed: 0, skipped: 1 })
+  let [row] = await linked()
+  assert.equal(row.path, sibling)
+  assert.equal(row.remembered, true)
+  await run('gardenDesktop.disconnectWorkspace(' + JSON.stringify(row.id) + ')')
+  // The office's own folder is part of the selection and is not linked twice.
+  assert.deepEqual(await gather('folders'), { status: 'ok', added: 1, failed: 0, skipped: 0 })
+  ;[row] = await linked()
+  await run('gardenDesktop.disconnectWorkspace(' + JSON.stringify(row.id) + ')')
+  assert.deepEqual(await linked(), [])
+  writeFileSync(workspaceSample, 'not json')
+  assert.deepEqual(await gather('file'), { status: 'unreadable' })
   await openPicker(page)
   await run("document.querySelector('[data-manage]').click()")
   await run("document.querySelector('[data-persist]').click()")

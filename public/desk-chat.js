@@ -20,6 +20,7 @@ import {
   sameReply,
   waitingConversations,
 } from './desk-choice.js'
+import { bringWork } from './bring-work.js'
 import { esc } from './studio-ui.js'
 
 const errors = {
@@ -153,6 +154,15 @@ export function deskChat({
       visit(id)
     },
     team,
+    bring: () => bring(),
+  })
+  const bring = bringWork({
+    sheet,
+    modal,
+    context: ctx,
+    call,
+    launch: (options) => chooser.launch(options),
+    list: () => chooser.list(),
   })
   function hide() {
     if (!selected) return
@@ -634,6 +644,7 @@ export function deskChat({
     launch: chooser.launch,
     continueHere: chooser.continueHere,
     list: chooser.list,
+    bring,
     merge: (history, trees) => applyPresence(history, rows, trees),
     mark(people) {
       for (const p of people) {

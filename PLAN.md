@@ -500,6 +500,22 @@ Keep matched before-and-after views. Adopt each technique only where the improve
 
 Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrivals, urgent interruptions, region changes and reduced motion. Check that an agent appears only once and both character and desk open the correct session. Compare desktop and phone captures, draw calls, frame times and memory against Milestone 20. Publish the fictional visits, measurements and guide together. Report simulated and verified live behavior separately.
 
+### 22. Bring your working day with you
+
+**In progress.** Most people arrive with work already under way: several repositories, half-finished branches and weeks of conversations in Claude Code, Codex or Copilot. The office has to meet them there. An **office** is one working context, like a workspace in an editor. It has a main folder, the related folders you add and the people you talk to about them. Projects that share a day share an office. Unrelated work gets its own.
+
+**What works now.** 22.1 to 22.3 are implemented. [Bring in your work](docs/WORKSPACES.md#bring-in-work-youve-already-started) opens from the first visit and from Conversations. The [browser walkthrough](scripts/check-bring.mjs) covers a workspace file, four folders, two providers, a failed listing, a chat that changes, a restart of the page and a moved folder, on desktop and phone sizes. It uses simulated providers and pickers. Real provider histories, the native dialogs and a managed Mac are not yet tested. People do not appear in the room until their conversation opens.
+
+**What was in the way.** Every safeguard existed, but arriving took one trip per folder, per provider and per conversation. A linked folder lasted for one visit unless a separate box was checked. A chat without a custom title showed only a date. Nothing showed what someone already had.
+
+1. **22.1 · Gather the folders.** Choose several folders at once, or pick a VS Code `.code-workspace` file and confirm the exact list it names. Folders added this way are remembered with the office. Never scan a parent, follow a remote entry or add a folder the person has not seen.
+2. **22.2 · See what you already have.** One request looks across the chosen folders and providers. Show titles, dates, branches and folders. Never show prompts or replies. Claude Code’s list is read locally. Codex and Copilot still need a review of the exact program and folders, because listing starts them.
+3. **22.3 · Give several people a desk.** Tick the conversations that matter today. Each gets a name, a desk and a task label from its title. Saving a link opens nothing and sends nothing. Each chat still needs its original client closed and its own folder review before it resumes.
+4. **22.4 · Walk in to your team.** Show the people you brought in at their desks before they are connected, clearly marked as away. Group people by folder. Selecting someone starts the same reviewed resume.
+5. **22.5 · Carry it through the day.** Give an office a name and reopen it whole, including after a restart. Let the morning return and the standup cover every folder. Offer Git review and activity watching in an added folder as a separate, explicit choice, because that widens what the office may read.
+
+**Pass when** someone with three repositories and a dozen old chats can reach the right conversation in the right folder within a few minutes, without copying history, exposing a transcript or starting an agent by accident. Test cancelled pickers, missing folders, a folder that moved, a chat still open elsewhere, a full Recent list, no provider and a narrow screen. Record simulated and live provider results separately.
+
 ## Pixel Agents coverage
 
 Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.

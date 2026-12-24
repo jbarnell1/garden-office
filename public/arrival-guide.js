@@ -89,10 +89,11 @@ export function arrivalGuide({
               'layers',
             )
           : ''
+      // Most people arrive with work under way. Offer it before a blank desk.
       paint(`<h3>Where do you work?</h3>
         <p>You’re in <b dir="auto">${esc(project.name)}</b>${linked}. ${manage ? (project.git ? 'You can keep related repositories in this office.' : 'Git history isn’t available here. Link the repositories you want to include in planning.') : 'Each desk starts in the folder you choose.'}</p>
         ${missing ? '<small role="status">Some linked folders are unavailable. Review your workspace before continuing.</small>' : ''}
-        ${item('next', 'Use this office', 'arrow-right', true)}${manage}${folder}${sample}
+        ${providers.length ? item('bring', 'Bring in work I’ve started', 'messages-square', true) : ''}${item('next', 'Use this office', 'arrow-right', !providers.length)}${manage}${folder}${sample}
         <small>${!catalog ? 'Couldn’t check providers. You can try again at the next step.' : providers.length ? 'Found ' + esc(providerList) + ' on this computer. Sign-in is checked by each provider.' : 'No supported command-line apps found.'}</small>`)
       body.querySelector('[data-arrival=next]').onclick = () => {
         if (!here()) return
@@ -102,7 +103,7 @@ export function arrivalGuide({
           ${hasChats ? item('return', 'Find a conversation', 'messages-square') : ''}
           ${providers.length ? item('chat', 'Start or resume with +', 'plus') : ''}
           ${sample}
-          <small>${providers.length ? 'Review the folder and app before connecting. Choose Browse to look for older Claude Code chats.' : 'Practice uses a fictional project and needs no account.'}</small>
+          <small>${providers.length ? 'Review the folder and app before connecting.' : 'Practice uses a fictional project and needs no account.'}</small>
           ${item('back', 'Back to folders', 'arrow-left')}`)
       }
     }
@@ -134,6 +135,7 @@ export function arrivalGuide({
       if (action === 'sample') practice()
       if (action === 'maya') chats.askMaya()
       if (action === 'return') chats.list()
+      if (action === 'bring') chats.bring()
       if (action === 'chat') chats.launch()
     })
     if (welcome)
