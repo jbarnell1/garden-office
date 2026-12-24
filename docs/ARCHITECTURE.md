@@ -269,6 +269,29 @@ The [lift panel](../public/lift-panel.js) and [table note](../public/table-note.
 
 [Desk marks](../public/desk-marks.js) decide what is new at a desk and know nothing about the scene. They compare verified state between two reads: a conversation’s latest completed turn, an observed session’s signal and the ID of an explicit check report. The status board resolves which person a report belongs to. A dropped connection keeps the last known turn, so an old reply is not announced again. [Desk signals](../public/desk-signals.js) draw the marks and know nothing about their source. The marks hold a kind and a result, never message text. The lift and the list of floors summarize the same marks, and the lift chooses which floors to offer without reading the scene.
 
+## Walking inside
+
+Stepping inside gives the existing scene a second camera. There is no second world to keep in step. The engine accepts an `eye` for a frame, draws the same room and reports what is in front of it. [The visit](../public/walk.js) reads people, floors and requests through ports the studio supplies and calls the commands the overhead view already uses. It has no way of its own to message, approve or launch.
+
+| Module | Reason to change |
+| --- | --- |
+| [Rules](../public/walk-rules.js), [ground](../public/walk-ground.js) | How far a step goes, what stops it and which floor is under it. No drawing. |
+| [Session](../public/walk-session.js) | Whether you are walking, talking, riding, paused or leaving, and so who owns the camera and keys |
+| [Input](../public/walk-input.js), [thumbstick](../public/walk-thumb.js), [controller](../public/walk-pad.js) | Turning each device into the same few intentions |
+| [Focus](../public/walk-focus.js), [display](../public/walk-hud.js), [list](../public/walk-list.js) | What is within reach and how it is offered |
+| [Shell](../public/walk-shell.js), [hands](../public/walk-hands.js), [storeys](../public/tower-storeys.js) | Parts the overhead camera never needed: a roof, front doors, hands and the building around an upper floor |
+| [Comfort choices](../public/contracts-walk.js) | Validating what is saved. A position is never one of them. |
+
+Ground is surveyed from what is drawn, on a 5 cm grid, so furniture and walls can’t disagree with the picture. A frame’s travel is split into short steps, so a stall cannot carry anyone through a wall. Only ground connected to the lift counts, which is what keeps people out of sealed corners.
+
+An approval needs a fresh press on its own button. Opening a request puts focus on its text and ignores keys until they are released. The person is found by their verified ID each time, so someone who leaves is reported as gone and nobody is put in their place.
+
+Headquarters on foot uses the same visit with [other rooms behind the ports](../public/hq-walk.js). People at the office are marked as away, and going to one brings you home first. It borrows the room the way the overhead visit does, hands it back when you leave and steps aside while the project’s layout is rebuilt.
+
+The trade-off is that each floor is surveyed when you reach it, and only one floor is held in memory. Neighbouring storeys are shells with lit windows, not live rooms.
+
+Desktop mouse capture is the one new permission. [One rule](../desktop/policy.mjs) allows it for the main office window and nothing else.
+
 ## Visiting Headquarters
 
 HQ borrows the studio renderer, camera and character rigs for a four-floor visit. A room snapshot restores the project camera, actor selection, cast and choreography on departure. A layout change during polling briefly returns the renderer to the project before reattaching the same visit. The briefing form stays mounted so an unsent message survives the update. Each lift transition uses a temporary capture of the outgoing WebGL frame, then releases it after the incoming room paints. Reduced motion skips the capture.

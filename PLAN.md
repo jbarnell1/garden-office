@@ -549,14 +549,14 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 
 ### 23. Step inside
 
-**In progress.** Press **I** and the camera comes down to standing height in the office you already have. The [approved plan](docs/STEP-INSIDE-PLAN.md) has every rule and edge case. The view from above stays the default, and nothing is only available inside. Walking up to someone never starts a conversation, sends anything or approves anything.
+**Built and checked with simulated providers.** A live provider, a real phone, a real controller, a Mac, a laptop with integrated graphics and mouse capture in the desktop window are still to be tried. Press **I** and the camera comes down to standing height in the office you already have. The [approved plan](docs/STEP-INSIDE-PLAN.md) has every rule and edge case. The view from above stays the default, and nothing is only available inside. Walking up to someone never starts a conversation, sends anything or approves anything.
 
 1. **23.1 · Walk one floor.** Go in and out, walk the ground floor and terrace, stop at what is drawn, and see a roof, glazing and sky in every direction.
 2. **23.2 · Talk and help.** Open a conversation by facing someone, see who needs you, go straight to them and read the request. A held key never answers it.
 3. **23.3 · Live in it.** Coffee, the cat, a seat, records, the fire, the bowls, the boards and an empty desk. None of it changes what an agent is reported to be doing.
-4. **23.4 · Every floor and the garden.** Ride inside the lift, walk the upper terraces and take the path to the water. Not approved for building yet.
-5. **23.5 · Everyone and everywhere.** Phone, controller, comfort settings, screen reader and mouse capture in the desktop app. Not approved for building yet.
-6. **23.6 · Headquarters.** Not approved for building yet.
+4. **23.4 · Every floor and the garden.** Ride inside the lift, walk the upper terraces and take the path to the water. A ten-floor ride is checked while people come and go.
+5. **23.5 · Everyone and everywhere.** Phone, controller, comfort settings, screen reader and mouse capture in the desktop app. The visit to someone waiting is checked by touch, by keyboard alone, with reduced motion and with a controller.
+6. **23.6 · Headquarters.** Cross by boat, climb to reception, meet the four hosts and come home, by hand or because someone at the office asks.
 
 ## Pixel Agents coverage
 

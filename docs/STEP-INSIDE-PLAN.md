@@ -1,6 +1,6 @@
 # Step inside: a plan for walking around the office
 
-**Status: approved. Stages 1 to 3 are being built.** Stages 4 to 6 wait for their own go-ahead.
+**Status: all six stages are built.** They were checked with simulated providers. [What changed on the way](#what-changed-on-the-way) lists where the result differs from this plan. [The guide](GUIDE.md#step-inside) describes how it works today.
 
 Press **I** and the camera drops from the overhead view to standing height inside the office. You walk around, talk to people, get a coffee, pet the cat and take the lift. Press **Esc** twice to come back out to the view you left.
 
@@ -220,6 +220,30 @@ Conversations are tested with simulated providers. A live provider, a real phone
 - **Speed on ordinary laptops** is the biggest unknown. I've only measured this one computer. Stage 1 measures it before anything is built on top.
 - **The open sides need real design work.** Six regions have six styles of woodwork and roof.
 - **It could pull attention from real work.** That's why requests stay visible from anywhere and N always takes you there.
+
+## What changed on the way
+
+**Added**
+
+- Proper hands, with a choice of skin tone on the pause card.
+- A landing stage at the end of the garden path. The boat to Headquarters leaves from it.
+
+**Different**
+
+- You only ride the lift when you're standing at it. **G** and **N** fade to another floor instead.
+- If your floor closes, you're moved to one that's still open.
+- Starting a standup steps you out. A standup or illustration that would start by itself waits until you leave.
+- Requests in other projects aren't counted in the display.
+- Hopping and stepped turns both start on with reduced motion.
+- There is no text size setting in the app, so labels follow browser zoom.
+- A controller can take you to a request but can't answer it.
+- The Observatory has no roof, because the telescope needs the sky.
+
+**Not tried yet**
+
+- A live provider, a real phone, a real controller or a Mac.
+- A laptop with integrated graphics. The 45 frames a second in stage 1 is unproven.
+- Mouse capture in the desktop window. The permission rule is unit tested, but no real pointer was captured.
 
 ## Left out for now
 

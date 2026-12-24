@@ -243,9 +243,41 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 | **S** | Look out from a free seat on the terrace. |
 | **F** | Tend the fire, call the koi or touch the water in view. |
 | **R** | Visit the turntable. Press Tab to reach the power button. |
+| **I** | [Step inside](#step-inside) and walk around. |
 | **M** | Mute music and landscape sounds. Another press leaves them muted. |
 | **0** | Reset the camera. |
 | **Esc** | Close the current view or return from a visit. |
+
+## Step inside
+
+Press **I**, or choose **Step inside** in the view menu, to walk around the office at standing height. You arrive beside the person you had selected, or at the lift. Press **Esc** to pause and **Esc** again to return to the view you left.
+
+<p align="center">
+  <img src="screenshots/step-inside.webp" width="49%" alt="A studio at standing height, with a label offering the coffee counter">
+  <img src="screenshots/step-inside-hq.webp" width="49%" alt="Maya at her reception desk in Headquarters, seen on foot">
+</p>
+
+Walking up to someone never starts a conversation, sends a message or approves a request. Press **E** to open the usual conversation panel. Closing it puts you back on your feet.
+
+| | Keyboard and mouse | Touch | Controller |
+| --- | --- | --- | --- |
+| Walk | **W A S D**, with **Shift** to go faster | Tap a spot | Left stick |
+| Look | Mouse, or **←** and **→** | Drag | Right stick |
+| Use what you’re facing | **E** | Tap it or its label | **A** |
+| Go to someone who needs you | **N** | Tap **needs you** | **Y** |
+| Find a person or place | **G** | Pin button | **X** |
+| Pause | **Esc** | Pause button | **B** |
+
+To get around without walking, press **G** and type a name or place. **Tab** turns to the next thing you can use, and **Enter** goes there.
+
+- **Help someone.** A person waiting shows an amber light, and an arrow at the edge points their way. **N** takes you to them, even on another floor or from Headquarters, and opens the request to read. A key you were already holding never answers it. Answer with the panel’s own buttons. A controller can take you there but can’t answer.
+- **Take a break.** Make a coffee, pet the cat, sit down, flip a record or tend the fire. None of this changes what an agent is reported to be doing.
+- **Change floors.** Face the lift and press **E** to choose one. From the ground floor, garden steps lead down to the water.
+- **Visit Headquarters.** Take the boat from the landing stage, or press **G** and type “headquarters”. Climb the front steps to meet Maya, then ride up to Planning, People and the Observatory. **G** also has **Your office** to bring you home.
+
+On the pause card, **Comfort** has the field of view, **Hop between spots**, **Turn in steps**, **Press once to walk** and a thumbstick for touch. With reduced motion, hopping and stepped turns start on and lift rides become a short fade. You can also choose the skin tone of your hands. These choices are saved with your display settings. Where you walked is not.
+
+If the browser won’t capture the mouse, drag to look. The desktop companion window is too small to walk in. With a screen reader, the people list in the normal view is the quicker route.
 
 ## Quiet view
 

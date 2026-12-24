@@ -72,6 +72,7 @@ Prefer to watch existing sessions? Optional hooks show activity from Claude Code
 
 Follow the hillside steps through Cascadia’s spring flowers. Zoom out to see people working across floors, then pull back again to [visit campus](https://jbarnell1.github.io/garden-office/#campus). Look for the little sailboat and zoom into an island, then a window. Try **Layout → Meeting terrace**, choose an office cat in **Motion and display**, or [flip a record](docs/LISTEN.md) by tapping its sleeve again.
 
+- **[Step inside](docs/GUIDE.md#step-inside).** Press **I** to walk around at standing height. Talk to people, pour a coffee, pet the cat, ride the lift or take the boat to Headquarters.
 - **Find the person who needs you.** Pick an amber window or press **N** to fly to the next waiting desk. Press **?** for more shortcuts. The profile shows the host, model when available and recent activity. Choose **Edit character** to personalize a worker’s name, role and knitwear.
 - **[Take a portrait](https://jbarnell1.github.io/garden-office/#portrait).** Select a character’s picture to give them a coffee or a sleepy cat. The image leaves out names and project details.
 - **Follow a handoff.** A second line under a name briefly shows who’s helping and on which floor. A small count on a name tag shows how many [subagents](docs/GUIDE.md#see-who-has-helpers) are working for that person.
