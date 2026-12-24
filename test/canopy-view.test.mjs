@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { crownOpacity, floorEdges } from '../public/canopy-view.js'
 import { Group, Vector3 } from '../public/three.js'
-import { headland } from '../public/hillside.js'
+import { floorRise, headland } from '../public/hillside.js'
 import { besideTerrace } from '../public/veranda-plan.js'
 
 const plan = { width: 12, depth: 10, veranda: true }
@@ -55,7 +55,7 @@ test('a single canopy buffer survives orbit, still frames and visits to upper fl
   const group = new Group()
   const draw = headland(group, plan, 'Spring', 'kyoto')
   const camera = eye(25, 1)
-  const move = (level = 0) => draw(true, 0, 740, level, {}, 0, null, camera)
+  const move = (level = 0) => draw(true, 0, 740, floorRise(level), {}, 0, null, camera)
   move()
   const canopy = group.getObjectByName('Near trees')
   const { position, canopy: opacity } = canopy.geometry.attributes

@@ -476,7 +476,7 @@ export function world(scene, region, season) {
   return (clock, dusk, minutes, view, air) => {
     root.visible = sky.visible = !!view
     if (!view) return
-    root.position.y = seaLevel - floorRise(view.level ?? 0)
+    root.position.y = seaLevel - (view.rise ?? floorRise(view.level ?? 0))
     const texture = framing ? air?.painting : null
     const g = terrain.geometry
     g.setDrawRange(0, texture ? g.userData.foothills : g.index.count)

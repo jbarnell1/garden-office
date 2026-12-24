@@ -1,0 +1,73 @@
+// The rest of the building, seen from the garden or from inside the lift.
+// Each storey is the same facade the terraces stand on, one draw apiece.
+const most = 14
+
+/**
+ * @param {import('./three.js').Scene} scene
+ * @param {import('./three.js').Mesh} facade one storey tall, hanging from its own top
+ */
+export function towerStoreys(scene, facade, { w, d, front = d, storey, finish, box, flush }) {
+  const { trim, highlight, shade, rail, post } = finish
+  // Rooms stop at their glass doors and the terrace carries on, as it does
+  // on the floor that is really there.
+  const deep = front + d,
+    middle = (front - d) / 2
+  // A flat roof with a deep edge finishes whichever storey is the last.
+  box(0, 0.05, middle, 2 * w + 0.5, 0.16, deep + 0.5, trim)
+  box(0, 0.16, middle, 2 * w + 0.62, 0.07, deep + 0.62, highlight)
+  box(0, 0.24, middle, 2 * w - 0.3, 0.1, deep - 0.3, shade)
+  const roof = flush('Tower roof')
+  roof.material = facade.material
+  let balcony
+  const out = d - front
+  if (out > 0.4) {
+    const z = front + out / 2
+    box(0, -0.1, z, 2 * w, 0.2, out, trim)
+    box(0, -0.215, z, 2 * w - 0.16, 0.03, out - 0.12, highlight)
+    box(0, 0.012, z, 2 * w - 0.08, 0.03, out - 0.06, highlight)
+    box(0, 0.92, d - 0.07, 2 * w, 0.07, 0.1, highlight)
+    box(0, 0.5, d - 0.07, 2 * w - 0.1, 0.035, 0.035, rail)
+    for (const side of [-1, 1]) box(side * (w - 0.05), 0.92, z, 0.1, 0.07, out, highlight)
+    const posts = Math.round((2 * w) / 1.3)
+    for (let i = 0; i <= posts; i++) box((w - 0.05) * ((2 * i) / posts - 1), 0.45, d - 0.07, 0.07, 0.9, 0.07, post)
+    // Planters along the rail, as on every terrace.
+    for (const x of [-0.6, 0.12, 0.68]) {
+      box(x * w, 0.2, d - 0.32, 1.5, 0.34, 0.34, shade)
+      for (let j = 0; j < 5; j++) box(x * w + (j - 2) * 0.27, 0.45 + 0.05 * (j % 2), d - 0.32, 0.24, 0.24, 0.27, j % 2 ? 0x6f9a66 : 0x4f8061, 0.08)
+    }
+    balcony = flush('Storey terrace')
+    balcony.material = facade.material
+  }
+  const storeys = []
+  const at = (i) => {
+    if (!storeys[i]) {
+      const copy = facade.clone()
+      copy.name = 'Storey ' + (i + 1)
+      copy.scale.set(1, storey, deep / (2 * d))
+      copy.position.z = middle
+      const terrace = balcony?.clone()
+      if (terrace) scene.add(terrace)
+      scene.add(copy)
+      storeys[i] = { room: copy, terrace }
+    }
+    return storeys[i]
+  }
+  return {
+    /** Every storey except the room that is really there. */
+    pose(tower, rise) {
+      const count = tower ? Math.min(most, tower.floors) : 0
+      for (let i = 0; i < Math.max(count, storeys.length); i++) {
+        const wanted = i < count && i !== tower.room && (i < tower.room || tower.above)
+        if (!wanted && !storeys[i]) continue
+        const { room, terrace } = at(i)
+        room.visible = wanted
+        room.position.y = (i + 1) * storey - rise - 0.225
+        if (!terrace) continue
+        terrace.visible = wanted
+        terrace.position.y = i * storey - rise - 0.02
+      }
+      roof.visible = !!tower?.above && count - 1 !== tower.room
+      roof.position.y = count * storey - rise - 0.225
+    },
+  }
+}

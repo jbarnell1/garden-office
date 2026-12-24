@@ -13,8 +13,9 @@ const highestFloor = 0.22
  * @typedef {{ position: ArrayLike<number>, index?: ArrayLike<number>|null, matrix: ArrayLike<number>, water?: boolean }} Part
  * @param {{x0:number,z0:number,x1:number,z1:number}} area
  * @param {Part[]} parts
+ * @param {(x: number, z: number) => number} [garden] the ground outside, or NaN where nobody can stand
  */
-export function surveyGround({ x0, z0, x1, z1 }, parts) {
+export function surveyGround({ x0, z0, x1, z1 }, parts, garden) {
   const w = Math.ceil((x1 - x0) / cell),
     h = Math.ceil((z1 - z0) / cell)
   const floor = new Float32Array(w * h).fill(NaN)
@@ -121,7 +122,11 @@ export function surveyGround({ x0, z0, x1, z1 }, parts) {
       trace(t[k], t[k + 1], t[k + 2], t[n], t[n + 1], t[n + 2], bottom, top, block)
     }
   })
-  for (let i = 0; i < wall.length; i++) if (Number.isNaN(floor[i]) || water[i] >= floor[i]) wall[i] = 1
+  for (let i = 0; i < wall.length; i++)
+    if (Number.isNaN(floor[i])) {
+      if (garden) floor[i] = garden(x0 + ((i % w) + 0.5) * cell, z0 + (Math.floor(i / w) + 0.5) * cell)
+      wall[i] = Number.isNaN(floor[i]) ? 1 : 0
+    } else if (water[i] >= floor[i]) wall[i] = 1
   return groundField({ x0, z0, w, h, floor, wall })
 }
 

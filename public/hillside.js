@@ -12,6 +12,9 @@ import { gardenPlaces, letterFlag, plantSign } from './garden-places.js'
 import { bayCentre, bayDepth, bayRadius, terracePlan, besideTerrace } from './veranda-plan.js'
 import { distanceTo, footprint, within } from './footprint.js'
 import { foundation } from './foundation.js'
+import { gardenGround } from './garden-ground.js'
+import { drawJetty, jettyPlan } from './garden-jetty.js'
+import { towerStoreys } from './tower-storeys.js'
 import { conservatoryStorey, forecourt } from './hq-grounds.js'
 import { inlet, seaLevel } from './inlet.js'
 import { finish, detailGeometry } from './architecture.js'
@@ -119,6 +122,7 @@ export function terrainHeight(x, z, w, d) {
 // Keep a full storey per lift stop. Cap the rendered depth of tall project
 // towers so the shoreline stays in the landscape's camera range.
 const storey = 3.28
+export const storeyHeight = storey
 export const floorRise = (level) => storey * min(5, max(0, level))
 
 export function headland(scene, plan, season, region) {
@@ -147,7 +151,9 @@ export function headland(scene, plan, season, region) {
     const inland = T.MathUtils.smoothstep(coastalDistance, -5.4, -1.9)
     const valley = -7.2 + inland * 4.21 + ripple
     const flatten = T.MathUtils.smoothstep(r, 2.35, 5.34)
-    let y = slope + (valley - slope) * flatten
+    // The far shore. Only someone looking out from upstairs ever sees it.
+    const shore = r + 2.6 * sin(x * 0.13 + 1.1) + 2.1 * cos(z * 0.16)
+    let y = slope + (valley - slope) * flatten - 3.4 * T.MathUtils.smoothstep(shore, 27, 37)
     if (coastalDistance < -3.6)
       for (const [a, b, rx, rz, lift] of islands) {
         const hill = ((x - a + 0.37 * sin(z * 1.91)) / rx) ** 2 + ((z - b + 0.29 * cos(x * 1.51)) / rz) ** 2
@@ -218,11 +224,14 @@ export function headland(scene, plan, season, region) {
   else if (ground.veranda)
     for (let i = 0; i < 4; i++) shadeSpots.push({ x: terrace - 1.5 + i, z: d + 0.58, r: 1.28 })
   const treeList = []
+  // Whatever a visitor on foot has to walk round.
+  const solids = []
   function grove(x, z, h) {
     if (x > w - 1) x += extra
     ;[x, z] = besideTerrace(garden, x, z)
     const y = height(x, z)
     treeList.push({ x, y, z, h })
+    solids.push([x, z, 0.14 + h * 0.13])
     shadeSpots.push({ x, z, r: h * 0.25 })
   }
   // Scale from the wall, keeping a broad view along the middle of both facades.
@@ -251,6 +260,7 @@ export function headland(scene, plan, season, region) {
     grove(x, z, max(1, -height(x, z) - 1.48 + rnd() * 1.28))
   }
   // Sink each stone and planting into its own little pocket of shade.
+  const jetty = plan.headquarters ? undefined : jettyPlan({ d, sea: seaLevel, height })
   const scatter = []
   for (let i = 0; i < 106; i++) {
     const along = i % 2
@@ -270,6 +280,8 @@ export function headland(scene, plan, season, region) {
     groups.push({ x, z, size })
     shadeSpots.push({ x, z, r: size * 1.56 })
   }
+  for (const { x, z, r } of scatter) if (r > 0.13) solids.push([x, z, r])
+  for (const { x, z, size } of groups) if (size > 0.2) solids.push([x, z, size])
   wingFoundation(route, region, w, d, { box, add, height, rock, groups, shadeSpots, scatter })
   for (let j = 0; j < 14; j++) shadeSpots.push({ x: path(j * 0.38), z: d + j * 0.38, r: 0.82 })
   // Soft contact shadows are baked into the meadow, including under the eaves.
@@ -542,7 +554,11 @@ export function headland(scene, plan, season, region) {
   }
   gardenWalk({ add, box, region, d, winter, headquarters: plan.headquarters, first: shape ? 1 : 0 })
   if (plan.headquarters) forecourt({ w, d, path, height, box, add, winter })
-  else plantSign({ add, region, d, height })
+  else {
+    plantSign({ add, region, d, height })
+    const lamp = (a, b, h) => new T.CylinderGeometry(a, b, h, 8)
+    drawJetty(jetty, { box, add, region, winter, height, lamp })
+  }
   function flush(name) {
     const geo = new T.BufferGeometry()
     for (const [attr, array] of [
@@ -760,6 +776,7 @@ export function headland(scene, plan, season, region) {
             ? [0xb86741, 0xc69450, 0x7d9059]
             : [0x699264, 0x86a468, 0x4b7e66]
       shadeGround(x, z, size)
+      solids.push([x, z, size * 0.75])
       if (travel && k === 0 && region !== 'cape') {
         regionalTree({ x, y, z, h: size * 2.05 }, true)
       } else if (!travel && !pacific && k % 2 === 0) {
@@ -786,7 +803,9 @@ export function headland(scene, plan, season, region) {
   boat.renderOrder = -1
   if (!plan.headquarters) {
     letterFlag(add)
-    scene.userData.places = gardenPlaces({ scene, flag: flush('Letter flag'), boat, d, height })
+    const places = gardenPlaces({ scene, flag: flush('Letter flag'), boat, d, height })
+    scene.userData.places = places
+    scene.userData.ground = gardenGround({ d, w, first: ground.frontage ? 1 : 0, sea: seaLevel, terrain: height, jetty, solids: [...solids, ...places.solids] })
   }
   const crossing = boat.clone()
   crossing.name = 'Afternoon crossing'
@@ -794,6 +813,7 @@ export function headland(scene, plan, season, region) {
   scene.add(crossing)
   // Stack whole facades below the occupied slab. Project floors share geometry.
   const tiers = []
+  let storeys
   if (plan.headquarters) {
     for (let i = 0; i < 3; i++) {
       conservatoryStorey(i, w, d, storey, { box, add })
@@ -835,13 +855,14 @@ export function headland(scene, plan, season, region) {
     below.material = mat.clone()
     below.material.uniforms = { ...uniforms, coverage }
     tiers.push(below)
+    storeys = towerStoreys(scene, below, { w, d, front: ground.frontage?.edge, storey, finish: finish(region), box, flush })
     for (let i = 1; i < 5; i++) {
       const copy = below.clone()
       scene.add(copy)
       tiers.push(copy)
     }
   }
-  return (enabled, dusk, minutes, level = 0, air, clock = 0, motion, eye, notice, moving) => {
+  return (enabled, dusk, minutes, rise, air, clock = 0, motion, eye, notice, moving, tower) => {
     uniforms.cloudBand.value.set(air?.offset ?? 0, air?.amount ?? 0)
     uniforms.clock.value = clock
     uniforms.vapour.value = air?.fog ?? 0
@@ -849,17 +870,17 @@ export function headland(scene, plan, season, region) {
     crossing.visible = enabled && leg < 108 && !air?.snow && !air?.rain
     boat.visible = forest.visible = sea.visible = enabled
     canopy.visible = mesh.visible = enabled
-    const rise = floorRise(level)
     const height = rise + (motion?.base ?? 0)
     const coverage = motion?.coverage ?? 1
     if (!plan.headquarters) tiers[0].material.uniforms.coverage.value = coverage
     for (const [i, tier] of tiers.entries()) {
       const part = min(storey, height - i * storey)
-      tier.visible = enabled && level > 0 && part > 0.001 && coverage > 0
+      tier.visible = enabled && !tower && rise > 0 && part > 0.001 && coverage > 0
       if (!tier.visible) continue
       tier.position.y = i * storey + part - rise - 0.225
       tier.scale.y = plan.headquarters ? 1 : part
     }
+    storeys?.pose(enabled && tower, rise)
     veil.visible = scene.userData.veil = false
     scene.userData.places?.pose(enabled, rise, dusk, moving, notice)
     if (!enabled) return

@@ -2851,6 +2851,9 @@ function insideTitle({ index, action, outside }) {
     marmalade: 'Invite ' + cat + ' up the tree',
   }[action]
   if (play) return { title: play }
+  if (action === 'sign') return shelf && { title: outsideTitle(action) ?? 'See your offices' }
+  if (action === 'letterbox' && local && loaded && !disconnected && story && chats)
+    return { title: outsideTitle(action) ?? 'Open the letterbox', ask: peopleWaiting().length > 0 }
   if (action === 'records') return { title: 'Look through the records' }
   if (action === 'light') return { title: 'Light and landscape' }
   if (action === 'board' && commandAvailable('board')) return { title: 'Planning board' }
@@ -2866,6 +2869,8 @@ const tendInside = (outside) =>
 function useInside({ index, action, outside }) {
   if (index !== undefined) return peek.pin(pickTag(index), true)
   if (action === 'tend') return tendInside(outside)?.use()
+  if (action === 'sign') return shelf.open()
+  if (action === 'letterbox') return openLetterbox()
   if (action === 'pet') return engine.pet(performance.now() / 1000, !options.motion)
   if (action === 'marmalade' || action === 'food' || action === 'water') {
     const { name } = officeCat(options.cat)

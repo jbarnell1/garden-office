@@ -16,6 +16,7 @@ import { sunlight } from './climate.js'
 import { daylight } from './core.js'
 import { fitLens, aimLens } from './lens.js'
 import { createBuilding } from './building.js'
+import { floorRise, storeyHeight } from './hillside.js'
 import { createCampus } from './campus-scene.js'
 import { deskRhythm, passingGlance } from './desk-rhythm.js'
 import { stationProps, arrangeDesk } from './desk-objects.js'
@@ -54,6 +55,7 @@ import { sofa } from './cat-sites.js'
 import { freePlace, seatView, terracePlaces } from './terrace-seat.js'
 import { deliveryCard, invitation } from './delivery-card.js'
 import { takeEye, walkScene } from './walk-scene.js'
+import { liftDoors } from './lift-doors.js'
 
 function stamp(assembly) {
   // Batch furniture in object space. Chairs and desks always retain separate transforms.
@@ -242,6 +244,7 @@ function glassLift() {
   box(cab, -0.6, 1.22, -0.72, 0.17, 0.42, 0.08, green, 0.022)
   for (let j = 0; j < 3; j++)
     mesh(cab, new T.SphereGeometry(0.034, 12, 8), j === 1 ? 0xffebb9 : brass, -0.6, 1.11 + j * 0.11, -0.67)
+  cab.userData.doors = liftDoors(cab)
   return cab
 }
 function shadowMap() {
@@ -757,6 +760,22 @@ export function createStudio(canvas) {
   // The garden answers only where nothing in the room is in front of it.
   let notice
   const outside = new T.Raycaster()
+  const centre = new T.Vector2()
+  // Only the ground floor opens onto the garden.
+  const garden = () => (!plan.headquarters && !(plan.storey ?? plan.floor) ? exterior?.ground : undefined)
+  function waterside() {
+    const spot = garden()?.shore()
+    return spot ? [{ id: 'shore', title: 'Down by the water', x: spot[0], z: spot[1], yaw: -2.2 }] : []
+  }
+  /** How much of the building someone standing in it can see, and how far up they are. */
+  function tower({ x, y, z, ride, blend = 1 }, level, floors) {
+    const at = ride?.level ?? level
+    const outdoors = y < 1.2 || z > (plan.frontage?.edge ?? plan.depth / 2) || Math.abs(x) > plan.width / 2 + plan.extension
+    return {
+      rise: mix(floorRise(at), at * storeyHeight, blend),
+      ...(!plan.headquarters && blend === 1 && { tower: { floors, room: level, above: !!ride || outdoors } }),
+    }
+  }
   function pickOutside(x, y) {
     const places = hillside && !plan.headquarters && exterior?.scene.userData.places
     if (!places || !width || !height) return
@@ -981,6 +1000,9 @@ export function createStudio(canvas) {
     hillside = setting === 'hillside' || !!eye
     inside.enclose(plan, structure.region, !!eye)
     inside.show(eye?.blend === 1)
+    const ride = eye?.ride
+    cab.userData.doors(ride?.doors, ride?.sign)
+    floorRoot.position.y = ride ? (level - ride.level) * storeyHeight : 0
     occupants = occupied
     if (decorDirty) refreshDecor()
     setTime(minutes, air)
@@ -1066,7 +1088,7 @@ export function createStudio(canvas) {
       dusk,
     })
     const stirring = greetings.step(dt, !quiet) || settling || signalling
-    cab.position.set(dockX, arriving.value, plan.lift[1])
+    cab.position.set(ride?.x ?? dockX, ride ? 0 : arriving.value, plan.lift[1])
     const greeting = !guest && follow >= 0 && visitAge >= 0 && visitAge < greetingLength
     if (progress) frame.actors[sequenceData.ids[0]].position = [dockX, plan.lift[1]]
     let turning = false
@@ -1294,7 +1316,7 @@ export function createStudio(canvas) {
       viewed?.el ?? el,
       quiet,
       hillside
-        ? { camera, renderer, level: progress ? mix(level, destination.level, progress) : level, motion, notice }
+        ? { camera, renderer, level: progress ? mix(level, destination.level, progress) : level, motion, notice, ...(eye && tower(eye, level, floors)) }
         : null,
       air,
     )
@@ -1476,7 +1498,7 @@ export function createStudio(canvas) {
     ground() {
       inside.enclose(plan, structure.region, true)
       const moving = [...actors.map((a) => a.root), ...chairs, ...(partition?.doors ?? [])]
-      return inside.survey(plan, [...moving, card, signals.root, nook.cat, canopy].filter(Boolean))
+      return inside.survey(plan, [...moving, card, signals.root, nook.cat, canopy].filter(Boolean), garden())
     },
     /** The direction through a point on the canvas, as plain numbers. */
     rayThrough(x, y) {
@@ -1486,7 +1508,13 @@ export function createStudio(canvas) {
     pickAt,
     pickAhead(reach) {
       const hit = pickObject?.near(structure, camera, reach)
-      return typeof hit === 'string' ? { action: hit } : hit
+      if (hit) return typeof hit === 'string' ? { action: hit } : hit
+      const places = !plan.headquarters && exterior?.scene.userData.places
+      if (!places) return
+      outside.setFromCamera(centre, camera)
+      const found = places.pick(outside.ray)
+      // The steps are for walking on. From above they lead to the map.
+      return found && found.action !== 'campus' && found.distance <= reach + 0.4 ? { action: found.action } : undefined
     },
     /** Named spots on this floor, with what to look at from each. */
     places() {
@@ -1505,6 +1533,7 @@ export function createStudio(canvas) {
           ? []
           : [{ id: 'board', title: 'Planning board', x: plan.floor ? 0 : lobbyBoard.x, z: back + 1.55, look: [plan.floor ? 0 : lobbyBoard.x, back + 0.24], high: plan.floor ? 1.635 : lobbyBoard.y }]),
         ...(porch ? [{ id: 'terrace', title: 'Terrace', x: porch.x, z: porch.z, yaw: porch.yaw }] : []),
+        ...waterside(),
         ...(cab.visible ? [{ id: 'lift', title: 'Lift', x: lift[0] - 1.4, z: lift[1], look: lift }] : []),
       ]
     },
@@ -1514,6 +1543,8 @@ export function createStudio(canvas) {
     get layoutVersion() {
       return layoutVersion
     },
+    /** Where the sign or the letterbox stands. */
+    outsideThing: (name) => exterior?.scene.userData.places?.where(name),
     /** Places to sit on this floor, with the eyes of someone sitting there. */
     seats() {
       const { nook, table, stools } = plan

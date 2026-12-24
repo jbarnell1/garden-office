@@ -6,6 +6,10 @@ import { walkPace } from '../public/walk-pace.js'
 import { afterCaller, facing, nextCaller } from '../public/walk-focus.js'
 import { matching } from '../public/walk-list.js'
 import { sips, walkMoments } from '../public/walk-moment.js'
+import { liftRide, rideTime } from '../public/walk-ride.js'
+import { gardenGround } from '../public/garden-ground.js'
+import { jettyPlan } from '../public/garden-jetty.js'
+import { bend, stairs, stride } from '../public/garden-walk.js'
 import { boneOf, digits, handForm, skin } from '../public/hand-form.js'
 import {
   besidePerson, edgeArrow, eyeHeight, face, followRoute, groundAhead, look, lookLimit, settle, visitorAt, walkStep,
@@ -215,6 +219,9 @@ test('the list finds people by any word shown', () => {
   assert.equal(matching(rows, ' FLOOR edit ')[0].title, 'Finch')
   assert.equal(matching(rows, 'cat')[0].title, 'Sofa and cat')
   assert.equal(matching(rows, 'nobody').length, 0)
+  const floors = [{ title: 'Ivy', detail: 'Floor 10' }, { title: 'Floor 10' }, { title: 'Floor 1' }]
+  assert.equal(matching(floors, 'floor 1')[0].title, 'Floor 1')
+  assert.equal(matching(floors, 'Floor 10')[0].title, 'Floor 10')
 })
 
 test('a hand is one closed skin that follows its bones', () => {
@@ -284,4 +291,66 @@ test('coffee, a seat and the cat start, finish and leave nothing behind', () => 
   still.sit(seat, from)
   still.step(0.016)
   assert.equal(still.eyes().y, 1.17, 'reduced motion arrives at once')
+})
+
+test('the front steps lead from the terrace to the shore, and no further', () => {
+  const d = 6, w = 6.3, sea = -4.65
+  // A lane that falls away to the west, with one tree beside it.
+  const terrain = (x) => -2.57 - Math.max(0, bend(stairs * stride) - 2.5 - x) * 1.6
+  const tree = [-8, d + 9.2, 0.5]
+  const garden = gardenGround({ d, w, first: 1, sea, terrain, solids: [tree], jetty: jettyPlan({ d, sea, height: terrain }) })
+  const deck = box(-6, -0.3, -4, 2, -0.153, d + 0.25)
+  const { area: { x0, z1 } } = garden
+  const field = surveyGround({ x0, z0: -5, x1: 3, z1 }, [deck], garden.height)
+  field.reach(0, 0)
+  const shore = garden.shore()
+  assert.ok(shore && field.open(...shore))
+  assert.ok(field.height(...shore) > sea + 0.2 && field.height(...shore) < sea + 0.4, 'just above the water')
+  const v = visitorAt(field, 0, 3, 0)
+  const route = field.route([v.x, v.z], shore)
+  assert.ok(route, 'a way down')
+  let lowest = Infinity
+  for (let i = 0; i < 60 * 40; i++) {
+    const going = followRoute(v, route, field)
+    if (!going) break
+    walkStep(v, going, 1 / 60, field)
+    lowest = Math.min(lowest, v.y)
+    assert.ok(field.open(v.x, v.z))
+  }
+  assert.ok(Math.hypot(v.x - shore[0], v.z - shore[1]) < 0.15)
+  assert.ok(lowest < -2.5)
+  // Into the water, over the rail and through the tree are not ways on.
+  for (const side of [-1.2, 1.2]) assert.equal(field.open(shore[0], shore[1] + side), false)
+  for (let x = shore[0] - 0.8; x > x0; x -= 0.1) assert.equal(field.open(x, shore[1]), false)
+  assert.equal(field.open(tree[0], tree[1]), false)
+  const t = 2, a = Math.atan(0.38 * t)
+  assert.equal(field.line([bend(t), d + t], [bend(t) + 1.4 * Math.cos(a), d + t + 1.4 * Math.sin(a)]), false)
+})
+
+test('a lift ride changes floors only behind shut doors', () => {
+  const start = { x: 4.6, z: 1.1 }
+  const ride = liftRide({ from: 0, to: 9, start, dock: [6.9, 0.41] })
+  assert.deepEqual([ride.pose().x, ride.pose().z], [start.x, start.z])
+  let last = ride.pose(), waited = 0, changed = false
+  for (let i = 0; i < 60 * 30 && !ride.done; i++) {
+    ride.step(1 / 60)
+    const pose = ride.pose()
+    assert.ok(Math.hypot(pose.x - last.x, pose.z - last.z) < 0.08, 'no jump')
+    assert.ok(pose.level >= last.level && pose.level - last.level < 0.05)
+    if (pose.level !== last.level) assert.ok(pose.doors > 0.99)
+    if (ride.phase === 'changing') {
+      assert.equal(pose.doors, 1)
+      assert.equal(pose.level, 0)
+      if (++waited === 40) {
+        ride.ready([7.4, 0.41], [6.1, 0.41])
+        changed = true
+      }
+    }
+    last = pose
+  }
+  assert.ok(changed && ride.done)
+  assert.equal(last.level, 9)
+  assert.equal(last.doors, 0)
+  assert.ok(Math.abs(last.x - 6.1) < 1e-6)
+  assert.ok(rideTime(1) < rideTime(9) && rideTime(40) <= 7)
 })

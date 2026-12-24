@@ -3,6 +3,7 @@ import {
 } from './walk-rules.js'
 import { afterCaller, facing, nextCaller, reach } from './walk-focus.js'
 import { elbow, walkMoments } from './walk-moment.js'
+import { liftRide } from './walk-ride.js'
 import { walkSession } from './walk-session.js'
 import { walkInput } from './walk-input.js'
 import { walkList } from './walk-list.js'
@@ -49,7 +50,9 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     stride = 0,
     glance,
     fur = [],
-    felt = 0
+    felt = 0,
+    journey,
+    steered = false
   const pace = walkPace()
   const moments = walkMoments(() => options.motion)
   const find = (id) => office.people().find((p) => p.id === id)
@@ -97,7 +100,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     stage,
     choose({ kind, id, title }) {
       if (kind === 'person') goTo(id, false, title)
-      else if (kind === 'floor') ride(id)
+      else if (kind === 'floor') takeLift(id)
       else hop(() => stand(places().find((p) => p.id === id)))
     },
     closed: () => reconcile(),
@@ -106,8 +109,13 @@ export function walkMode({ canvas, stage, engine, options, office }) {
   const input = walkInput({
     stage,
     canvas,
-    owns: () => ({ arriving: 'walk', walking: occupied() ? 'panel' : 'walk', paused: 'card', busy: 'panel' })[session.mode],
+    owns: () => ({ arriving: 'walk', riding: 'walk', walking: occupied() ? 'panel' : 'walk', paused: 'card', busy: 'panel' })[session.mode],
     press(code) {
+      if (session.mode === 'riding') {
+        if (['Escape', 'KeyE', 'Enter'].includes(code)) skipRide()
+        if (code === 'KeyN') next()
+        return
+      }
       if (code === 'Escape') {
         if (session.mode === 'walking') pause()
         else leave()
@@ -118,8 +126,9 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       if (code === 'KeyG') openList()
     },
     look(dx, dy) {
-      if (session.mode !== 'walking') return
+      if (!['walking', 'riding'].includes(session.mode)) return
       look(visitor, dx, dy)
+      steered = true
       looking = true
       office.invalidate()
     },
@@ -128,7 +137,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       if (at) approach(at)
       else use(aim())
     },
-    released: () => pause(),
+    released: () => (journey ? skipRide() : pause()),
     away: () => pause('Paused while you were away.'),
     changed: () => session.active && office.invalidate(),
   })
@@ -206,6 +215,8 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     stop()
     return hud.veil(() => {
       if (mine !== trip || !session.active) return
+      // A jump ends any ride that was under way.
+      if (journey) stepOff()
       move()
       if (session.active && (version !== engine.layoutVersion || level !== office.level())) survey()
       office.invalidate()
@@ -252,6 +263,52 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     if (id) goTo(id, true)
     else hud.say('Nobody needs you right now.', 2.5)
   }
+  /** Ride when standing at the lift. From anywhere else, or with less motion, arrive. */
+  function takeLift(n) {
+    const [x, z] = engine.room.lift
+    const near = Math.hypot(visitor.x - x, visitor.z - z) < reach.object + 0.9
+    if (!options.motion || !near || n === level || !session.send('ride')) return ride(n)
+    stop()
+    moments.leaveSeat()
+    steered = false
+    input.capture()
+    journey = liftRide({ from: level, to: n, start: visitor, dock: [x, z] })
+    office.invalidate()
+  }
+  function stepOff() {
+    journey = undefined
+    session.send('arrived')
+    // Esc let go of the mouse on the way, so wait for a click.
+    if (!input.locked && !input.drags) pause()
+  }
+  function skipRide() {
+    if (journey) ride(journey.to)
+  }
+  function riding(dt) {
+    const trip = journey
+    if (trip.phase !== 'changing' && trip.step(dt) === 'changing')
+      // Not in the middle of drawing a frame.
+      setTimeout(() => {
+        if (journey !== trip || !session.active) return
+        office.changeFloor(trip.to)
+        survey()
+        const out = visitorAt(field, ...door())
+        trip.ready(engine.room.lift, [out.x, out.z])
+        office.invalidate()
+      })
+    else if (trip.phase !== 'changing' && level !== office.level()) return ride(office.level())
+    const { x, z } = trip.pose()
+    const standing = trip.phase === 'leaving' ? field.height(x, z) : 0
+    Object.assign(visitor, { x, z, y: visitor.y + ((standing || 0) + eyeHeight - visitor.y) * Math.min(1, dt * 9) })
+    // Look at the view on the way and at the doors as they open. The mouse wins.
+    if (!steered) {
+      const out = trip.phase === 'opening' || trip.phase === 'leaving'
+      const yaw = trip.phase === 'boarding' ? Math.PI / 2 : out ? -Math.PI / 2 : 0.35
+      face(visitor, [x + Math.sin(yaw), visitor.y - 0.08, z + Math.cos(yaw)], dt * 0.55, false)
+    }
+    if (trip.done) stepOff()
+    return true
+  }
   function ride(n) {
     hop(() => {
       if (n === office.level()) return stand()
@@ -260,11 +317,21 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       stand()
     })
   }
-  function openList(query) {
+  /** Everywhere, or only the floors for someone standing at the lift. */
+  function openList(lift = false) {
     if (!['walking', 'paused'].includes(session.mode)) return
     const people = office.people(),
       floors = office.floors()
     const rank = (p) => (p.ask ? 0 : p.level === level ? 1 : 2)
+    const storeys = floors.length < 2 ? [] : floors.map((name, i) => ({
+      kind: 'floor', id: i, title: 'Floor ' + (i + 1), ask: people.some((p) => p.ask && p.level === i),
+      detail: name + (i === level ? ' · You’re here' : people.some((p) => p.ask && p.level === i) ? ' · Needs you' : ''),
+    }))
+    if (lift) {
+      const last = (f) => (f.id === level ? 2 : f.ask ? 0 : 1)
+      list.show(storeys.sort((a, b) => last(a) - last(b)), 'Choose a floor')
+      return reconcile()
+    }
     list.show(
       [
         ...people
@@ -274,11 +341,8 @@ export function walkMode({ canvas, stage, engine, options, office }) {
             detail: [p.level === level ? '' : 'Floor ' + (p.level + 1), p.detail].filter(Boolean).join(' · '),
           })),
         ...places().map((p) => ({ kind: 'place', id: p.id, title: p.title })),
-        ...(floors.length > 1
-          ? floors.map((name, i) => ({ kind: 'floor', id: i, title: 'Floor ' + (i + 1), detail: name + (i === level ? ' · You’re here' : '') }))
-          : []),
+        ...storeys,
       ],
-      query,
     )
     reconcile()
   }
@@ -311,7 +375,9 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       if (moments.sip()) office.invalidate()
       return
     }
-    if (target.action === 'lift') return openList('Floor')
+    if (target.action === 'lift') return openList(true)
+    // A raised flag leads to whoever raised it.
+    if (target.action === 'letterbox' && office.waiting().length) return next()
     if (target.seat) {
       const seat = engine.seats().find((s) => s.id === target.seat)
       if (!seat || taken(seat)) return hud.say('Someone is sitting there.', 2.5)
@@ -400,6 +466,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     trip++
     clearTimeout(glance)
     moments.clear()
+    journey = undefined
     list.close(true)
     session.send('left')
     input.release()
@@ -453,6 +520,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     return face(visitor, head, dt, !options.motion, -Math.atan(panel * half))
   }
   function tick(dt) {
+    if (session.mode === 'riding') return riding(dt)
     if (version !== engine.layoutVersion || level !== office.level()) {
       const moved = level !== office.level()
       survey()
@@ -554,7 +622,9 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     // The one you're already talking to doesn't need pointing out.
     const others = waiting.filter((p) => p.id !== office.selected())
     const only = others.length === 1 && others[0]
-    hud.where(floors[level], (floors.length > 1 ? 'Floor ' + (level + 1) + ' of ' + floors.length + ' · ' : '') + office.clock())
+    const going = journey && journey.pose()
+    if (going) hud.where(journey.to > journey.from ? 'Going up' : 'Going down', 'Floor ' + (Math.round(going.level) + 1) + ' of ' + floors.length + ' · to ' + (floors[journey.to] ?? 'the top'))
+    else hud.where(floors[level], (floors.length > 1 ? 'Floor ' + (level + 1) + ' of ' + floors.length + ' · ' : '') + office.clock())
     hud.needs(others.length, only && only.name + ' needs you' + (only.level === level ? '' : ' · Floor ' + (only.level + 1)), input.label('KeyN'), office.linked())
     const caller = nextCaller(visitor, waiting, level)
     let arrow
@@ -565,7 +635,8 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       const at = x === undefined ? undefined : edgeArrow(visitor, x, z, half)
       arrow = at && { ...at, title: upstairs ? 'Floor ' + (caller.level + 1) + ' · ' + caller.name : caller.name }
     }
-    hud.arrow(arrow)
+    hud.arrow(journey ? undefined : arrow)
+    if (journey) hud.keys([[letters('KeyE'), 'Skip the ride'], input.drags ? ['Drag', 'Look'] : ['Mouse', 'Look']])
     if (session.mode !== 'walking') return hud.focus()
     const now = performance.now()
     if (looking && now - looked > 90) {
@@ -612,7 +683,11 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       } else pace.rest()
       last = now
       this.moving = moving
-      return { ...bow(), blend: ease(Math.max(0, blend)), hands: blend === 1 ? hands() : undefined, stride }
+      const pose = journey?.pose()
+      return {
+        ...bow(), blend: ease(Math.max(0, blend)), hands: blend === 1 ? hands() : undefined, stride,
+        ride: pose && { level: pose.level, x: pose.car, doors: pose.doors, sign: String(Math.round(pose.level) + 1) },
+      }
     },
     /** After the room is drawn, with the people where they ended up. */
     after(result, occupants) {

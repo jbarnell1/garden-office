@@ -135,6 +135,6 @@ function precipitation(scene, random, rain, bands) {
     material.stencilWrite = !view
     uniforms.tick.value = time
     uniforms.dusk.value = dusk
-    uniforms.rise.value = floorRise(view?.level ?? 0)
+    uniforms.rise.value = view?.rise ?? floorRise(view?.level ?? 0)
   }
 }

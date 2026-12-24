@@ -3,10 +3,12 @@
 const moves = {
   outside: { enter: 'arriving' },
   arriving: { arrived: 'walking', leave: 'leaving', left: 'outside' },
-  walking: { pause: 'paused', busy: 'busy', leave: 'leaving', left: 'outside' },
+  walking: { pause: 'paused', busy: 'busy', ride: 'riding', leave: 'leaving', left: 'outside' },
   paused: { resume: 'walking', busy: 'busy', leave: 'leaving', left: 'outside' },
   // A conversation, a sheet or a list has the keyboard. The feet stay put.
-  busy: { free: 'walking', leave: 'leaving', left: 'outside' },
+  busy: { free: 'walking', ride: 'riding', leave: 'leaving', left: 'outside' },
+  // In the lift. It stops at a floor before anything else can happen.
+  riding: { arrived: 'walking', leave: 'leaving', left: 'outside' },
   leaving: { left: 'outside' },
 }
 

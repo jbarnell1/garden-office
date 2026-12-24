@@ -466,25 +466,33 @@ export function outdoors(plan, season, region) {
   scene.add(root)
   const studioFog = new T.Fog(0xf5f5ff, 23.5, 37.5)
   let last = -1
+  const build = () => {
+    hillside ??= headland(scene, plan, season, region)
+    coast ??= world(scene, region, season)
+  }
   return {
     scene,
+    /** Where someone on foot can walk outside, once the hill has been made. */
+    get ground() {
+      build()
+      return scene.userData.ground
+    },
     update(time, dusk, weather, minutes, az, el, quiet = false, view, climate) {
       const moving = weather && !quiet
       const clock = quiet ? 0 : time
       landscape(clock, dusk, minutes, az, el, view, climate, moving)
-      if (view && !hillside) {
-        hillside = headland(scene, plan, season, region)
-        coast = world(scene, region, season)
-      }
+      if (view) build()
+      // Someone inside a tall building sees every storey of the drop.
+      const rise = view?.rise ?? floorRise(view?.level ?? 0)
       scene.fog = studioFog
       coast?.(clock, dusk, minutes, view, climate)
       fly(
         clock,
         !!view,
         moving && !climate?.rain && !climate?.snow && dusk < 0.8,
-        floorRise(view?.level ?? 0),
+        rise,
       )
-      hillside?.(!!view, dusk, minutes, view?.level, climate, clock, view?.motion, view?.camera?.position, view?.notice, moving)
+      hillside?.(!!view, dusk, minutes, rise, climate, clock, view?.motion, view?.camera?.position, view?.notice, moving, view?.tower)
       for (const child of nearbyTrees) child.visible = !view
       if (last !== dusk) {
         const hue = C(0xffffff).lerp(C(0x726a98), dusk)

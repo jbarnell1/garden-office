@@ -3,9 +3,10 @@ import { RoundedBoxGeometry } from './merge.js'
 import { finish } from './architecture.js'
 
 const { sin, cos, atan, PI } = Math
-const stride = 0.32
-const rise = 0.153
-const count = 16
+export const stride = 0.32
+export const rise = 0.153
+export const stairs = 16
+const count = stairs
 export const bend = (t) => -1.59 - 0.19 * t * t
 // Continue the tangent into the meadow. The stair and the ground below it
 // must share cross sections, even when the footprint changes.

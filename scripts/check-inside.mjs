@@ -17,7 +17,7 @@ function reveal(name, from, to) {
   files.set(name, Buffer.from(text.replace(from, to)))
 }
 reveal('studio.js', '  views = viewPicker({', '  globalThis.inside = { walk, engine, canStepInside }\n  views = viewPicker({')
-reveal('scene.js', '    get layoutVersion() {', '    lens: () => [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements],\n    // The first drawn surface under a visitor\'s shoulders, measured apart\n    // from the survey they walk on.\n    under(x, y, z) {\n      const moving = new Set([...actors.map((a) => a.root), ...chairs, card, signals.root, nook.cat, canopy])\n      const ray = new T.Raycaster(new T.Vector3(x, y, z), new T.Vector3(0, -1, 0), 0, 3)\n      const shown = (o) => { for (; o; o = o.parent) if (!o.visible || moving.has(o)) return false; return true }\n      const solid = []\n      floorRoot.traverse((o) => o.isMesh && shown(o) && solid.push(o))\n      return ray.intersectObjects(solid, false)[0]?.point.y\n    },\n    get layoutVersion() {')
+reveal('scene.js', '    get layoutVersion() {', '    lens: () => [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements],\n    // The first drawn surface under a visitor\'s shoulders, measured apart\n    // from the survey they walk on.\n    under(x, y, z) {\n      const moving = new Set([...actors.map((a) => a.root), ...chairs, card, signals.root, nook.cat, canopy])\n      const ray = new T.Raycaster(new T.Vector3(x, y, z), new T.Vector3(0, -1, 0), 0, 3)\n      const shown = (o) => { for (; o; o = o.parent) if (!o.visible || moving.has(o)) return false; return true }\n      const solid = []\n      floorRoot.traverse((o) => o.isMesh && shown(o) && solid.push(o))\n      const drawn = ray.intersectObjects(solid, false)[0]?.point.y\n      if (drawn !== undefined) return drawn\n      const hill = exterior.scene.getObjectByName("Alpine headland")\n      return ray.intersectObject(hill, false)[0]?.point.y\n    },\n    get layoutVersion() {')
 const browser = await chromium.launch({ channel: values.channel })
 const issues = []
 async function open(size = { width: 1280, height: 800 }, prepare) {
@@ -53,11 +53,13 @@ async function layouts(regions) {
     for (const region of regions)
       for (const [name, base] of plans) {
         engine.rebuild(base, 'Spring', region, base)
+        engine.changeSeason('Spring', region, base)
         const field = engine.ground()
         const plan = engine.room
         const start = [plan.lift[0] - 1.3, plan.lift[1]]
         const area = field.reach(...start)
         const v = rules.visitorAt(field, ...start)
+        const faults = []
         const goals = [
           ...plan.seats.map((s, i) => ['desk ' + (i + 1), rules.besidePerson(field, s)]),
           ['coffee', { x: plan.coffee[0], z: plan.coffee[1] }],
@@ -66,7 +68,10 @@ async function layouts(regions) {
           ...terracePlaces(plan, region).map((s, i) => ['terrace ' + (i + 1), s]),
           ['lift', { x: start[0], z: start[1] }],
         ]
-        const faults = []
+        // The garden belongs to the ground floor.
+        const shore = engine.places().find((p) => p.id === 'shore')
+        if (!(plan.storey ?? plan.floor)) goals.splice(4, 0, ['the water', shore])
+        else if (shore) faults.push('a garden upstairs')
         let steps = 0
         for (const [label, goal] of goals) {
           const near = goal && field.nearest(goal.x, goal.z)
@@ -82,8 +87,9 @@ async function layouts(regions) {
             if (!field.open(v.x, v.z)) faults.push('off the floor by ' + label)
             if (steps % 12) continue
             const floor = field.height(v.x, v.z)
-            const drawn = engine.under(v.x, floor + 1.25, v.z)
-            if (!(Math.abs(drawn - floor) < 0.23)) faults.push('standing in something by ' + label + ' at ' + v.x.toFixed(2) + ',' + v.z.toFixed(2))
+            // A shoe covers the gap between two boards. A single ray doesn't.
+            const stands = [0, 0.03].some((aside) => Math.abs(engine.under(v.x + aside, floor + 1.25, v.z) - floor) < 0.23)
+            if (!stands) faults.push('standing in something by ' + label + ' at ' + v.x.toFixed(2) + ',' + v.z.toFixed(2))
           }
           if (Math.hypot(v.x - near[0], v.z - near[1]) > 0.3) faults.push('stuck before ' + label)
           if (Math.hypot(near[0] - goal.x, near[1] - goal.z) > 1.7) faults.push(label + ' is out of reach')

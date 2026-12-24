@@ -3,8 +3,13 @@ import { esc, icon } from './studio-ui.js'
 /** @typedef {{ kind: 'person'|'place'|'floor', id: string|number, title: string, detail?: string, ask?: boolean }} Place */
 
 export function matching(rows, query) {
-  const words = query.trim().toLowerCase().split(/\s+/)
-  return rows.filter((row) => words.every((word) => (row.title + ' ' + (row.detail ?? '')).toLowerCase().includes(word)))
+  const wanted = query.trim().toLowerCase()
+  const words = wanted.split(/\s+/)
+  const found = rows.filter((row) => words.every((word) => (row.title + ' ' + (row.detail ?? '')).toLowerCase().includes(word)))
+  if (!wanted) return found
+  // "Floor 1" means that floor, not everyone who works on it or Floor 10.
+  const rank = ({ title }) => (title.toLowerCase() === wanted ? 0 : title.toLowerCase().startsWith(wanted) ? 1 : 2)
+  return found.sort((a, b) => rank(a) - rank(b))
 }
 
 // Everywhere a visitor can go without walking there. The people who need an
@@ -71,9 +76,12 @@ export function walkList({ stage, choose, closed }) {
     get open() {
       return !root.hidden
     },
-    show(next, query = '') {
+    show(next, prompt = 'Go to a person or place') {
       rows = next
-      field.value = query
+      field.value = ''
+      field.placeholder = prompt
+      field.setAttribute('aria-label', prompt)
+      root.setAttribute('aria-label', prompt)
       root.hidden = false
       draw()
       field.focus({ preventScroll: true })

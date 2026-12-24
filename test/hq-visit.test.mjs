@@ -139,7 +139,7 @@ test('a cutaway exposes one full facade per floor with the ground fixed below it
   )
   const garden = scene.getObjectByName('Alpine headland')
   for (const floor of [0, 2, 1, 3, 0]) {
-    update(true, 0, 725, floor)
+    update(true, 0, 725, floorRise(floor))
     assert.equal(tiers.filter((t) => t.visible).length, floor)
     assert.equal(-garden.position.y, floorRise(floor))
     for (let i = 0; i < floor; i++) {
@@ -147,7 +147,7 @@ test('a cutaway exposes one full facade per floor with the ground fixed below it
       assert.ok(Math.abs(tiers[i].position.y - garden.position.y - floorRise(i + 1) + 0.225) < 1e-5)
     }
   }
-  update(false, 0, 725, 3)
+  update(false, 0, 725, floorRise(3))
   assert.ok(tiers.every((t) => !t.visible))
 })
 

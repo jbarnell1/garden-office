@@ -104,7 +104,19 @@ export function gardenPlaces({ scene, flag, boat, d, height }) {
       lettering.material.map.needsUpdate = true
     }, () => {})
   }
+  const { x: signX, z: signZ } = signPlace(d, height)
   return {
+    // Too solid to walk through: both posts of the sign, and the letterbox.
+    solids: [
+      ...[-0.95, -0.48, 0, 0.48, 0.95].map((u) => [signX + u * Math.cos(board.turn), signZ - u * Math.sin(board.turn), 0.2]),
+      [post.x, post.z, 0.24],
+    ],
+    /** The middle of one of them, in the room's coordinates. */
+    where(name) {
+      const area = spots.find(([action]) => action === name)[1]
+      const { x, y, z } = area.getCenter(new T.Vector3())
+      return { x, y: y - rise, z }
+    },
     wag: () => wag.kick(5),
     pose(enabled, floorRise, dusk, moving, { sign: name, mail } = {}) {
       rise = floorRise

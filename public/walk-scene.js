@@ -71,16 +71,20 @@ export function walkScene(floorRoot, dispose, scene) {
   return {
     hold: walkHands(scene),
     /** Everything that stands still. People, chairs and sliding doors are asked for each frame. */
-    survey(plan, skip) {
+    survey(plan, skip, garden) {
       const area = {
         x0: -plan.width / 2 - 2,
         x1: plan.width / 2 + plan.extension + 2,
         z0: -plan.depth / 2 - 0.5,
         z1: plan.depth / 2 + 4.5,
       }
+      if (garden) {
+        area.x0 = Math.min(area.x0, garden.area.x0)
+        area.z1 = Math.max(area.z1, garden.area.z1)
+      }
       const parts = groundParts(floorRoot, new Set([...skip, shell]))
       if (shell) parts.push(...groundParts(shell, new Set()))
-      return surveyGround(area, parts)
+      return surveyGround(area, parts, garden?.height)
     },
     enclose(plan, region, on) {
       const key = on && [plan.width, plan.depth, plan.form, plan.headquarters, plan.frontage?.edge, plan.extension, region].join('/')
