@@ -50,24 +50,21 @@ export function walkList({ stage, choose, closed }) {
   }
   field.oninput = draw
   list.onclick = (e) => pick(shown[e.target.closest('button')?.dataset.i])
+  /** What a key means here. False leaves it to the browser. */
+  function press(key) {
+    if (key === 'Escape') return close()
+    const buttons = [...list.children]
+    const at = buttons.indexOf(document.activeElement)
+    if (key === 'Enter') return at < 0 && pick(shown[0])
+    const step = { ArrowDown: 1, ArrowUp: -1 }[key]
+    if (!step) return false
+    if (at + step < 0) field.focus()
+    else buttons[Math.min(at + step, buttons.length - 1)]?.focus()
+  }
   root.addEventListener('keydown', (e) => {
     if (e.isComposing) return
     e.stopPropagation()
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      return close()
-    }
-    if (e.key === 'Enter' && e.target === field && !e.repeat) {
-      e.preventDefault()
-      return pick(shown[0])
-    }
-    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
-    if (!step) return
-    e.preventDefault()
-    const buttons = [...list.children]
-    const next = buttons.indexOf(document.activeElement) + step
-    if (next < 0) field.focus()
-    else buttons[Math.min(next, buttons.length - 1)]?.focus()
+    if ((e.key === 'Enter' && e.repeat) || press(e.key) !== false) e.preventDefault()
   })
   root.addEventListener('focusout', (e) => {
     if (e.relatedTarget && !root.contains(e.relatedTarget)) close()
@@ -87,5 +84,11 @@ export function walkList({ stage, choose, closed }) {
       field.focus({ preventScroll: true })
     },
     close,
+    /** The same keys from a controller, which can't click what it rests on. */
+    press(key) {
+      const { activeElement } = document
+      if (key === 'Enter' && list.contains(activeElement)) activeElement.click()
+      else press(key)
+    },
   }
 }

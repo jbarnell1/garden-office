@@ -1,11 +1,14 @@
 import {
-  besidePerson, edgeArrow, eyeHeight, face, followRoute, groundAhead, look, settle, toward, visitorAt, walkStep,
+  besidePerson, edgeArrow, eyeHeight, face, followRoute, groundAhead, look, settle, strideAhead, toward, visitorAt, walkStep, wrap,
 } from './walk-rules.js'
 import { afterCaller, facing, nextCaller, reach } from './walk-focus.js'
 import { elbow, walkMoments } from './walk-moment.js'
 import { liftRide } from './walk-ride.js'
 import { walkSession } from './walk-session.js'
+import { comfort, lens } from './contracts-walk.js'
 import { walkInput } from './walk-input.js'
+import { walkPad } from './walk-pad.js'
+import { walkThumb } from './walk-thumb.js'
 import { walkList } from './walk-list.js'
 import { walkHud } from './walk-hud.js'
 import { walkPace } from './walk-pace.js'
@@ -14,7 +17,7 @@ import { walkPace } from './walk-pace.js'
 // is, and asks the studio to do anything that matters. It can't message,
 // approve or launch, and it keeps nothing about where someone walked.
 const glide = 1.05
-const fov = 64
+const [turnBy, turnEvery, hopEvery] = [Math.PI / 6, 0.42, 0.6]
 const ease = (t) => t * t * (3 - 2 * t)
 
 /**
@@ -26,7 +29,7 @@ const ease = (t) => t * t * (3 - 2 * t)
  *     people: () => Person[], waiting: () => string[], selected: () => string | null, occupied: () => boolean,
  *     visit: (id: string) => void, focusVisit: (asked: boolean) => boolean, changeFloor: (level: number) => void,
  *     describe: (hit: any) => { title: string, ask?: boolean } | undefined, use: (hit: any) => void,
- *     hands: () => number, setHands: (tone: number) => void, saveView: () => () => void, grounds: (on: boolean) => void, invalidate: () => void,
+ *     hands: () => number, prefs: () => object, prefer: (patch: object) => void, saveView: () => () => void, grounds: (on: boolean) => void, invalidate: () => void,
  *   }
  * }} ports
  */
@@ -52,9 +55,18 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     fur = [],
     felt = 0,
     journey,
-    steered = false
+    steered = false,
+    gaze,
+    choice,
+    toured,
+    turnWait = 0,
+    hopWait = 0,
+    toldLevel,
+    toldNeeds = ''
   const pace = walkPace()
   const moments = walkMoments(() => options.motion)
+  const wants = () => comfort(office.prefs(), options.motion)
+  const angle = () => lens(wants().view, canvas.clientWidth / canvas.clientHeight)
   const find = (id) => office.people().find((p) => p.id === id)
   const session = walkSession((mode, from) => {
     const { classList } = document.body
@@ -65,17 +77,31 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       input.clear()
       stop()
     }
-    hud.pause(mode === 'paused', { hint: waitCard ?? 'The office carries on without you.', keys: keyList(), tone: office.hands() })
+    hud.pause(mode === 'paused', { hint: waitCard ?? 'The office carries on without you.', keys: keyList(), tone: office.hands(), comfort: wants(), back: key('Escape') })
     waitCard = undefined
     if (mode === 'walking' && from !== 'arriving') canvas.focus({ preventScroll: true })
     office.invalidate()
   })
   function stop() {
-    route = errand = undefined
+    route = errand = gaze = choice = undefined
+    thumb.drop()
     if (visitor) visitor.vx = visitor.vz = 0
   }
   const letters = (...codes) => codes.map(input.label).join(' ')
-  const keyList = () => [
+  /** What this control is called on whatever is in someone's hands. */
+  const key = (code) => (pad.using ? pad.label(code) : code === 'Escape' ? 'Esc' : input.label(code))
+  const keyList = () => pad.using ? [
+    ['Left stick', 'Walk'],
+    ['Right stick', 'Look around'],
+    [key('KeyE'), 'Use what you’re facing'],
+    [key('KeyN'), 'Go to someone who needs you'],
+    [key('KeyG'), 'Go to a person or place'],
+    ['← →', 'Turn to the next thing'],
+    [key('Escape'), 'Pause, then step out'],
+  ] : input.touch ? [
+    ['Drag', 'Look around'],
+    ['Tap', 'Walk to a spot, or to a person to talk'],
+  ] : [
     [letters('KeyW', 'KeyA', 'KeyS', 'KeyD'), 'Walk'],
     ['← →', 'Turn'],
     ['Shift', 'Walk faster'],
@@ -83,6 +109,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     [letters('KeyE'), 'Use what you’re facing'],
     [letters('KeyN'), 'Go to someone who needs you'],
     [letters('KeyG'), 'Go to a person or place'],
+    ['Tab', 'Turn to the next thing. Enter goes there'],
     ...(input.drags ? [['Click', 'Walk to a spot']] : []),
     ['Esc', 'Pause, then step out'],
   ]
@@ -93,9 +120,36 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       if (name === 'leave') leave()
       if (name === 'next') next()
       if (name === 'list') openList()
-      if (name === 'hands') office.setHands(value)
+      if (name === 'pause') pause()
+      if (name === 'use') session.mode === 'riding' ? skipRide() : act()
+      if (name === 'hands') office.prefer({ hands: value })
+      if (name === 'comfort') office.prefer(value)
     },
   })
+  const thumb = walkThumb(hud.thumb, { changed: () => session.active && office.invalidate() })
+  const pad = walkPad({
+    active: () => session.active,
+    lost: () => pause('The controller isn’t connected.'),
+    changed: () => office.invalidate(),
+    press(code) {
+      if (list.open) return list.press({ KeyE: 'Enter', Escape: 'Escape', up: 'ArrowUp', down: 'ArrowDown' }[code])
+      if (session.mode === 'paused') return onCard(code)
+      // A request is answered on the screen, never with a button in passing.
+      if (session.mode === 'busy') return code === 'Escape' && office.selected() ? office.dismiss() : undefined
+      if (code === 'left' || code === 'right') tour(code === 'right' ? 1 : -1)
+      else press(code)
+    },
+  })
+  function onCard(code) {
+    const { activeElement } = document
+    if (code === 'up' || code === 'down') hud.step(code === 'up' ? -1 : 1)
+    if (code === 'KeyE') activeElement?.click?.()
+    if (code === 'Escape') leave()
+    if ((code === 'left' || code === 'right') && activeElement?.type === 'range') {
+      activeElement[code === 'left' ? 'stepDown' : 'stepUp']()
+      activeElement.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+  }
   const list = walkList({
     stage,
     choose({ kind, id, title }) {
@@ -110,24 +164,17 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     stage,
     canvas,
     owns: () => ({ arriving: 'walk', riding: 'walk', walking: occupied() ? 'panel' : 'walk', paused: 'card', busy: 'panel' })[session.mode],
-    press(code) {
-      if (session.mode === 'riding') {
-        if (['Escape', 'KeyE', 'Enter'].includes(code)) skipRide()
-        if (code === 'KeyN') next()
-        return
-      }
-      if (code === 'Escape') {
-        if (session.mode === 'walking') pause()
-        else leave()
-      }
-      if (session.mode !== 'walking') return
-      if (code === 'KeyE' || code === 'Enter') use(aim())
-      if (code === 'KeyN') next()
-      if (code === 'KeyG') openList()
+    keep: () => wants().keep,
+    press(code, e) {
+      pad.rest()
+      if (code === 'Tab') tour(e.shiftKey ? -1 : 1)
+      else press(code)
     },
     look(dx, dy) {
       if (!['walking', 'riding'].includes(session.mode)) return
       look(visitor, dx, dy)
+      pad.rest()
+      gaze = choice = undefined
       steered = true
       looking = true
       office.invalidate()
@@ -135,12 +182,27 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     tap(at) {
       if (session.mode !== 'walking') return
       if (at) approach(at)
-      else use(aim())
+      else act()
     },
     released: () => (journey ? skipRide() : pause()),
     away: () => pause('Paused while you were away.'),
     changed: () => session.active && office.invalidate(),
   })
+  function press(code) {
+    if (session.mode === 'riding') {
+      if (['Escape', 'KeyE', 'Enter'].includes(code)) skipRide()
+      if (code === 'KeyN') next()
+      return
+    }
+    if (code === 'Escape') {
+      if (session.mode === 'walking') pause()
+      else leave()
+    }
+    if (session.mode !== 'walking') return
+    if (code === 'KeyE' || code === 'Enter') act()
+    if (code === 'KeyN') next()
+    if (code === 'KeyG') openList()
+  }
   function pause(why) {
     if (session.mode !== 'walking' || occupied()) return
     waitCard = why
@@ -165,6 +227,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     version = engine.layoutVersion
     if (level !== office.level()) bodies = []
     level = office.level()
+    choice = toured = undefined
     field.reach(...door())
   }
   const door = () => {
@@ -267,7 +330,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
   function takeLift(n) {
     const [x, z] = engine.room.lift
     const near = Math.hypot(visitor.x - x, visitor.z - z) < reach.object + 0.9
-    if (!options.motion || !near || n === level || !session.send('ride')) return ride(n)
+    if (!options.motion || wants().hop || !near || n === level || !session.send('ride')) return ride(n)
     stop()
     moments.leaveSeat()
     steered = false
@@ -415,17 +478,14 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       const head = headOf(person.index)
       if (head && Math.hypot(head[0] - visitor.x, head[2] - visitor.z) < reach.person) return talk(person.id)
       const spot = besidePerson(field, bodies[person.index]?.position ?? engine.room.seats[person.index], bodies[person.index]?.yaw)
-      route = spot && field.route([visitor.x, visitor.z], [spot.x, spot.z])
-      errand = route && { id: person.id, name: person.name }
+      walkTo(spot && [spot.x, spot.z], { then: person })
       return office.invalidate()
     }
     const near = engine.pickAt(x, y, reach.object)
     const offered = near && describe(near)
     if (offered) return use({ ...near, ...offered })
     const spot = groundAhead(field, visitor, engine.rayThrough(x, y))
-    route = spot && field.route([visitor.x, visitor.z], spot)
-    errand = undefined
-    if (!route) hud.say('You can’t stand there.', 2)
+    if (!walkTo(spot)) hud.say('You can’t stand there.', 2)
     office.invalidate()
   }
 
@@ -448,7 +508,10 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     moments.clear()
     pace.rest()
     hud.show(true)
+    toldLevel = undefined
+    toldNeeds = ''
     session.send('enter')
+    pad.start()
     engine.setDetail(pace.level)
     input.capture()
     if (options.motion) blend = 0
@@ -516,8 +579,10 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     if (!head) return true
     // The panel covers the right of the view, so look a little past them.
     const panel = Math.min(400, canvas.clientWidth * 0.5) / canvas.clientWidth
-    const half = Math.tan((fov * Math.PI) / 360) * (canvas.clientWidth / canvas.clientHeight)
-    return face(visitor, head, dt, !options.motion, -Math.atan(panel * half))
+    const up = Math.tan((angle() * Math.PI) / 360)
+    // On a phone it covers the bottom instead, so look a little below.
+    if (canvas.clientWidth <= 800 && canvas.clientHeight > 570) return face(visitor, head, dt, !options.motion, 0, Math.atan(0.56 * up))
+    return face(visitor, head, dt, !options.motion, -Math.atan(panel * up * (canvas.clientWidth / canvas.clientHeight)))
   }
   function tick(dt) {
     if (session.mode === 'riding') return riding(dt)
@@ -549,28 +614,142 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     if (moments.petting && cat) face(visitor, [cat.x, cat.y, cat.z], dt * 0.7, !options.motion)
     if (moments.resting) return sitStill(dt, mode) || busy || turning
     if (mode !== 'walking') return busy || walkStep(visitor, { forward: 0, side: 0 }, dt, field, crowd()) || turning
-    const wish = input.intent()
-    if (wish.turn) look(visitor, -wish.turn * dt * 820, 0)
-    if (wish.forward || wish.side) route = errand = undefined
+    const wish = intent()
+    const spun = spin(wish, dt)
+    const { hop: hops } = wants()
+    if (wish.forward || wish.side) route = errand = gaze = choice = undefined
+    if (hops && jump(wish, dt)) return true
     if (errand && !find(errand.id)) {
       hud.say(errand.name + ' has left.')
       stop()
     }
     const going = route && followRoute(visitor, route, field)
     if (route && !going) {
-      const then = errand
+      const then = errand, at = gaze
       stop()
+      gaze = at
       if (then) talk(then.id)
     }
+    const settling = !route && gaze && face(visitor, gaze, dt * 1.6, wants().steps)
+    if (!route && !settling) gaze = undefined
     if (going && route[0]) face(visitor, [route[0][0], visitor.y - 0.12, route[0][1]], dt * 0.6, false)
     const moving = walkStep(visitor, going ?? wish, dt, field, crowd())
     stride += Math.hypot(visitor.vx, visitor.vz) * dt * 4.6
-    return moving || busy || !!going || !!wish.turn || !!wish.forward || !!wish.side
+    return moving || busy || !!going || spun || !!settling || !!wish.forward || !!wish.side
+  }
+  /** Keys, a controller and the glass all say the same thing. */
+  function intent() {
+    const all = [input.intent(), pad.intent(), thumb.intent()]
+    const sum = (name) => Math.max(-1, Math.min(1, all.reduce((n, i) => n + (i[name] ?? 0), 0)))
+    return { forward: sum('forward'), side: sum('side'), turn: sum('turn'), tilt: sum('tilt'), fast: all.some((i) => i.fast) }
+  }
+  /** Turn smoothly, or a step at a time for anyone a spinning room upsets. */
+  function spin({ turn, tilt }, dt) {
+    if (turn || tilt) gaze = choice = undefined
+    if (tilt) look(visitor, 0, -tilt * dt * 620)
+    if (!wants().steps) {
+      if (turn) look(visitor, -turn * dt * 820, 0)
+      return !!(turn || tilt)
+    }
+    if (Math.abs(turn) < 0.5) {
+      turnWait = 0
+      return !!(turn || tilt)
+    }
+    turnWait -= dt
+    if (turnWait <= 0) {
+      visitor.yaw = wrap(visitor.yaw + Math.sign(turn) * turnBy)
+      turnWait = turnEvery
+    }
+    return true
+  }
+  /** A stride at a time, arriving instead of gliding. */
+  function jump(wish, dt) {
+    if (Math.hypot(wish.forward, wish.side) < 0.3) {
+      hopWait = 0
+      return false
+    }
+    hopWait -= dt
+    if (hopWait > 0) return true
+    hopWait = hopEvery
+    const mine = ++trip
+    hud.veil(() => {
+      if (mine !== trip || session.mode !== 'walking') return
+      const spot = strideAhead(visitor, wish, field, crowd())
+      if (spot) Object.assign(visitor, spot, { vx: 0, vz: 0 })
+      looking = true
+      office.invalidate()
+    }, false, true)
+    return true
+  }
+  /** Walk to a spot, then look at something or speak to someone. */
+  function walkTo(spot, { then, at } = {}) {
+    const way = spot && field.route([visitor.x, visitor.z], spot)
+    if (!way) return false
+    if (!wants().hop) {
+      stop()
+      route = way
+      errand = then && { id: then.id, name: then.name }
+      gaze = at
+      return true
+    }
+    hop(() => {
+      const next = visitorAt(field, ...spot, visitor.yaw)
+      if (!next) return
+      moments.leaveSeat()
+      visitor = next
+      looking = true
+      if (at) face(visitor, at, 0, true)
+      if (then && find(then.id)) talk(then.id)
+    })
+    return true
+  }
+  /** Turn to the next thing on this floor, going round to the right. */
+  function tour(by) {
+    if (session.mode !== 'walking' || moments.resting) return
+    const here = [visitor.x, visitor.z]
+    if (!toured || Math.hypot(toured.x - here[0], toured.z - here[1]) > 0.3) {
+      const people = office.people().flatMap((p) => {
+        const head = p.level === level && headOf(p.index)
+        return head ? [{ person: p, title: p.name, at: head, spot: besidePerson(field, bodies[p.index].position, bodies[p.index].yaw) }] : []
+      })
+      const things = places().filter((p) => p.look).map((p) => ({ title: p.title, at: [p.look[0], p.high ?? 1.2, p.look[1]], spot: p }))
+      const round = (t) => (visitor.yaw - toward(here, [t.at[0], t.at[2]]) + 0.05 + Math.PI * 4) % (Math.PI * 2)
+      const stops = [...people, ...things].filter((t) => t.spot).map((t) => [round(t), t]).sort((a, b) => a[0] - b[0])
+      toured = { x: here[0], z: here[1], stops: stops.map(([, t]) => t), index: by > 0 ? -1 : 0 }
+    }
+    const { stops } = toured
+    if (!stops.length) return hud.say('Nothing here to go to.', 2)
+    stop()
+    toured.index = (toured.index + by + stops.length) % stops.length
+    const { person, title, at, spot } = stops[toured.index]
+    gaze = at
+    // What's already in reach is offered as itself.
+    const near = person ? Math.hypot(at[0] - here[0], at[2] - here[1]) < reach.person : Math.hypot(spot.x - here[0], spot.z - here[1]) < 0.6
+    const asks = person && office.waiting().includes(person.id)
+    choice = {
+      person, at, spot, near, ask: asks,
+      title: near && person ? insideName(person, asks) : person ? 'Go to ' + title : spot.id === 'shore' ? 'Go down to the water' : 'Go to the ' + title.toLowerCase(),
+    }
+    if (near && !person) choice = undefined
+    looking = true
+    office.invalidate()
+  }
+  const insideName = (person, asks) => (asks ? 'See what ' + person.name + ' needs' : 'Talk to ' + person.name)
+  /** The one button: go to what was chosen, or use what is ahead. */
+  function act() {
+    const to = choice
+    if (!to) return use(aim())
+    choice = undefined
+    if (to.person && !find(to.person.id)) return hud.say(to.person.name + ' has left.')
+    if (to.near) return talk(to.person.id)
+    moments.stand()
+    if (!walkTo([to.spot.x, to.spot.z], { then: to.person, at: to.at })) hud.say('There’s no way through from here.', 2.5)
+    office.invalidate()
   }
   /** In a seat you can look around. Any step, or anyone who needs the place, gets you up. */
   function sitStill(dt, mode) {
-    const wish = mode === 'walking' ? input.intent() : { forward: 0, side: 0, turn: 0 }
-    if (wish.turn) look(visitor, -wish.turn * dt * 820, 0)
+    const wish = mode === 'walking' ? intent() : { forward: 0, side: 0, turn: 0, tilt: 0 }
+    const spun = spin(wish, dt)
     const seat = engine.seats().find((s) => s.id === moments.seat)
     const visitorHere = seat && taken(seat)
     if (visitorHere && moments.stand()) hud.say('You got up to make room.', 3)
@@ -579,7 +758,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     if (eyes) Object.assign(visitor, eyes)
     visitor.vx = visitor.vz = 0
     looking = true
-    return !!wish.turn || !!wish.forward || !!wish.side || !moments.resting
+    return spun || !!wish.forward || !!wish.side || !moments.resting
   }
 
   /** Lean down to the cat, close enough to reach, without taking a step. */
@@ -610,7 +789,20 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     }
     return pose
   }
+  /** Say what changed: where this is, and who has started waiting. */
+  function tell(floors, others) {
+    const needs = others.length === 1 ? others[0].name + ' needs you' : others.length ? others.length + ' people need you' : ''
+    const news = [
+      toldLevel !== level && 'You’re in ' + floors[level] + (floors.length > 1 ? ', floor ' + (level + 1) + ' of ' + floors.length : ''),
+      needs !== toldNeeds && needs,
+      toldLevel === undefined && !input.touch && key('KeyG') + ' lists people and places. Tab turns to the next thing. ' + key('Escape') + ' pauses',
+    ].filter(Boolean)
+    if (news.length) hud.tell(news.join('. ') + '.')
+    toldLevel = level
+    toldNeeds = needs
+  }
   function display() {
+    hud.held(input.touch && !pad.using, wants().stick, pad.using)
     const people = office.people()
     const calls = office.waiting()
     const waiting = calls.flatMap((id) => {
@@ -625,19 +817,21 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     const going = journey && journey.pose()
     if (going) hud.where(journey.to > journey.from ? 'Going up' : 'Going down', 'Floor ' + (Math.round(going.level) + 1) + ' of ' + floors.length + ' · to ' + (floors[journey.to] ?? 'the top'))
     else hud.where(floors[level], (floors.length > 1 ? 'Floor ' + (level + 1) + ' of ' + floors.length + ' · ' : '') + office.clock())
-    hud.needs(others.length, only && only.name + ' needs you' + (only.level === level ? '' : ' · Floor ' + (only.level + 1)), input.label('KeyN'), office.linked())
+    hud.needs(others.length, only && only.name + ' needs you' + (only.level === level ? '' : ' · Floor ' + (only.level + 1)), key('KeyN'), office.linked())
     const caller = nextCaller(visitor, waiting, level)
     let arrow
     if (caller) {
       const upstairs = caller.level !== level
       const [x, z] = upstairs ? engine.room.lift : [caller.x, caller.z]
-      const half = Math.atan(Math.tan((fov * Math.PI) / 360) * (canvas.clientWidth / canvas.clientHeight)) * 0.88
+      const half = Math.atan(Math.tan((angle() * Math.PI) / 360) * (canvas.clientWidth / canvas.clientHeight)) * 0.88
       const at = x === undefined ? undefined : edgeArrow(visitor, x, z, half)
       arrow = at && { ...at, title: upstairs ? 'Floor ' + (caller.level + 1) + ' · ' + caller.name : caller.name }
     }
     hud.arrow(journey ? undefined : arrow)
-    if (journey) hud.keys([[letters('KeyE'), 'Skip the ride'], input.drags ? ['Drag', 'Look'] : ['Mouse', 'Look']])
-    if (session.mode !== 'walking') return hud.focus()
+    const by = pad.using ? 'Right stick' : input.drags ? 'Drag' : 'Mouse'
+    if (journey) hud.keys([[input.touch ? 'Tap' : key('KeyE'), 'Skip the ride'], [by, 'Look']])
+    tell(floors, others)
+    if (session.mode !== 'walking') return hud.focus(journey && input.touch ? { title: 'Skip the ride' } : undefined)
     const now = performance.now()
     if (looking && now - looked > 90) {
       looked = now
@@ -648,14 +842,17 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       clearTimeout(glance)
       glance = setTimeout(office.invalidate, 95)
     }
-    hud.focus(moments.petting ? undefined : ahead, input.label('KeyE'))
+    const sip = moments.holding && moments.left && !ahead
+    if (choice) hud.focus(choice, pad.using ? key('KeyE') : 'Enter')
+    else hud.focus(moments.petting ? undefined : ahead ?? (sip && input.touch ? { title: 'Take a sip' } : undefined), key('KeyE'))
+    if (input.touch && !pad.using) return hud.keys([['Drag', 'Look'], ['Tap', moments.seat ? 'Get up' : 'Walk there']])
     hud.keys([
-      ...(moments.holding && moments.left && !ahead ? [[letters('KeyE'), 'Sip']] : []),
-      [letters('KeyW', 'KeyA', 'KeyS', 'KeyD'), moments.seat ? 'Get up' : 'Walk'],
-      input.drags ? ['Drag', 'Look'] : ['Mouse', 'Look'],
-      ...(waiting.length ? [[letters('KeyN'), 'Who needs you']] : []),
-      [letters('KeyG'), 'Go to'],
-      ['Esc', 'Pause'],
+      ...(sip ? [[key('KeyE'), 'Sip']] : []),
+      [pad.using ? 'Left stick' : letters('KeyW', 'KeyA', 'KeyS', 'KeyD'), moments.seat ? 'Get up' : 'Walk'],
+      [by, 'Look'],
+      ...(waiting.length ? [[key('KeyN'), 'Who needs you']] : []),
+      [key('KeyG'), 'Go to'],
+      [key('Escape'), 'Pause'],
     ])
   }
   return {
@@ -685,7 +882,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       this.moving = moving
       const pose = journey?.pose()
       return {
-        ...bow(), blend: ease(Math.max(0, blend)), hands: blend === 1 ? hands() : undefined, stride,
+        ...bow(), fov: angle(), blend: ease(Math.max(0, blend)), hands: blend === 1 ? hands() : undefined, stride,
         ride: pose && { level: pose.level, x: pose.car, doors: pose.doors, sign: String(Math.round(pose.level) + 1) },
       }
     },

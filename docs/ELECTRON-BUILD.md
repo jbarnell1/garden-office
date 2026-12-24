@@ -1,6 +1,6 @@
 # Garden Office · downstream Electron build
 
-**Contract revision 5** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
+**Contract revision 6** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
 
 Garden Office is a local desktop workspace for conversations with installed coding assistants. The 3D office shows people, projects and requests for attention. Provider tools keep their credentials, permissions and execution. Each person runs an independent app.
 
@@ -17,6 +17,12 @@ Garden Office is a local desktop workspace for conversations with installed codi
 - Follow [Mac builds](MAC.md) with native Node 22.12+ per target architecture. Run `npm run mac:check`, `npm run mac:build` and the unsigned app checks before signing. Keep the original digest for that step. Test a fresh install and an upgrade separately, including stored project choices, CLI discovery from Finder, hooks at the final install path and a fictional conversation.
 - For direct DMG distribution, confirm access to a **Developer ID Application** identity and Apple notarization for the chosen team. Check any profile requirements against actual restricted capabilities. Sign nested components and the app with an Electron-aware signing tool, hardened runtime and secure timestamps. Inspect final entitlements individually. Use only the runtime exceptions needed by the pinned Electron build. Package and sign the DMG, submit for notarization, review the result and staple the ticket. See [Electron signing](https://www.electronjs.org/docs/latest/tutorial/code-signing) and [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 - Verify the installed app with `codesign --verify --deep --strict --verbose=2` and `spctl --assess --type execute --verbose=4` followed by the app path. Run `xcrun stapler validate` on the DMG. Test a downloaded copy on a clean managed Mac. Record the final DMG SHA-256 separately from the unsigned checks. Retain the previous approved DMG for rollback.
+
+## Revision 6 · looking round the office on foot
+
+One browser permission is added, and no Apple entitlement. **Step inside** captures the mouse so moving it turns the view. The [session handlers](../desktop/main.mjs) allow Electron's `pointerLock` through [one rule](../desktop/policy.mjs): the page must be the main frame of the active window, on the trusted local launch address, showing an office at full size. The project picker, companion view, resting projects, connected workspaces and every other permission stay refused. Esc always gives the mouse back, and dragging looks around wherever capture is refused.
+
+On an Electron upgrade, confirm that the permission is still named `pointerLock` and still reaches the request handler. On a managed Mac, check that Esc, Cmd+Tab and a notification each return the pointer, and that a refusal leaves dragging in place.
 
 ## Revision 5 · connected workspaces on a managed Mac
 

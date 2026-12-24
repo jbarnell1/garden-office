@@ -11,23 +11,36 @@ const writes = (el) =>
 /**
  * @param {{
  *   stage: HTMLElement, canvas: HTMLElement,
- *   owns: () => 'walk'|'card'|'panel'|undefined,
+ *   owns: () => 'walk'|'card'|'panel'|undefined, keep: () => boolean,
  *   press: (code: string, event: KeyboardEvent) => void,
  *   look: (dx: number, dy: number) => void,
  *   tap: (at?: {x: number, y: number}) => void,
  *   released: () => void, away: () => void, changed: () => void
  * }} ports
  */
-export function walkInput({ stage, canvas, owns, press, look, tap, released, away, changed }) {
+export function walkInput({ stage, canvas, owns, keep, press, look, tap, released, away, changed }) {
   const held = new Set()
+  // One press to set off and another to stop, for hands that can't hold a key.
+  const kept = new Set()
+  const opposite = { forward: 'back', back: 'forward', left: 'right', right: 'left' }
   let drag,
     refused = !canvas.requestPointerLock,
     letGo = -Infinity,
-    expected = false
+    expected = false,
+    touch = !matchMedia('(any-pointer: fine)').matches && navigator.maxTouchPoints > 0
   const locked = () => document.pointerLockElement === canvas
-  const on = (name) => [...held].some((code) => directions[code] === name)
+  const on = (name) => kept.has(name) || (!(keep() && opposite[name]) && [...held].some((code) => directions[code] === name))
+  function toggle(name) {
+    if (!keep() || !opposite[name]) return
+    kept.delete(opposite[name])
+    if (!kept.delete(name)) kept.add(name)
+  }
+  function clear() {
+    held.clear()
+    kept.clear()
+  }
   function capture() {
-    if (refused || locked()) return
+    if (refused || touch || locked()) return
     const failed = () => {
       // Browsers wait a moment after Esc. Any other refusal is final, and
       // dragging takes over.
@@ -41,7 +54,7 @@ export function walkInput({ stage, canvas, owns, press, look, tap, released, awa
     }
   }
   function release() {
-    held.clear()
+    clear()
     drag = undefined
     if (!locked()) return
     expected = true
@@ -60,7 +73,7 @@ export function walkInput({ stage, canvas, owns, press, look, tap, released, awa
     changed()
   })
   window.addEventListener('blur', () => {
-    held.clear()
+    clear()
     drag = undefined
     if (owns()) away()
   })
@@ -78,11 +91,14 @@ export function walkInput({ stage, canvas, owns, press, look, tap, released, awa
       if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
       if (state === 'panel') return
       const button = e.target.closest?.('button,a,input')
-      if (writes(e.target) || e.key === 'Tab' || /^F\d+$/.test(e.key)) return
+      // Esc still leaves the card from its slider. Tab belongs to the card there.
+      if (writes(e.target) && e.key !== 'Escape') return
+      if ((e.key === 'Tab' && state === 'card') || /^F\d+$/.test(e.key)) return
       if (button && ['Enter', ' '].includes(e.key)) return
       if (state === 'walk') held.add(e.code)
       swallow(e)
       if (e.repeat) return
+      if (state === 'walk') toggle(directions[e.code])
       if (state === 'card' || !directions[e.code]) press(e.code, e)
       changed()
     },
@@ -105,6 +121,12 @@ export function walkInput({ stage, canvas, owns, press, look, tap, released, awa
       e.stopPropagation()
       if (owns() !== 'walk' || e.button !== 0) return
       if (locked()) return tap()
+      // A second finger is a slip, not another drag.
+      if (drag) return
+      if (touch !== (e.pointerType === 'touch')) {
+        touch = !touch
+        changed()
+      }
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
       canvas.setPointerCapture(e.pointerId)
       canvas.focus({ preventScroll: true })
@@ -125,7 +147,7 @@ export function walkInput({ stage, canvas, owns, press, look, tap, released, awa
       if (!drag || drag.id !== e.pointerId) return
       const dx = e.clientX - drag.x,
         dy = e.clientY - drag.y
-      if (!drag.moved && Math.hypot(dx, dy) < 4) return
+      if (!drag.moved && Math.hypot(dx, dy) < (touch ? 10 : 4)) return
       Object.assign(drag, { x: e.clientX, y: e.clientY, moved: true })
       // Dragging takes hold of the room, as it does from above.
       look(-dx * 1.7, -dy * 1.7)
@@ -137,10 +159,11 @@ export function walkInput({ stage, canvas, owns, press, look, tap, released, awa
     (e) => {
       if (!mine(e)) return
       e.stopPropagation()
+      if (!drag || drag.id !== e.pointerId) return
       const done = drag
       drag = undefined
-      if (!done || done.moved || owns() !== 'walk') return
-      if (!refused) return capture()
+      if (done.moved || owns() !== 'walk') return
+      if (!refused && !touch) return capture()
       const box = canvas.getBoundingClientRect()
       tap({ x: e.clientX - box.left, y: e.clientY - box.top })
     },
@@ -164,13 +187,17 @@ export function walkInput({ stage, canvas, owns, press, look, tap, released, awa
     capture,
     label: (code) => (printed?.get(code) ?? code.replace('Key', '')).toUpperCase(),
     release,
-    clear: () => held.clear(),
+    clear,
     get locked() {
       return locked()
     },
     /** The pointer can't be captured here, so dragging looks around. */
     get drags() {
-      return refused
+      return refused || touch
+    },
+    /** Fingers, so what is in reach has to be something to press. */
+    get touch() {
+      return touch
     },
     intent: () => ({
       forward: +on('forward') - +on('back'),

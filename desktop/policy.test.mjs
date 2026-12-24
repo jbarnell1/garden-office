@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { projectOptions } from '../lib/launch.mjs'
-import { glassEnabled, launchPolicy, returnToChat } from './policy.mjs'
+import { glassEnabled, launchPolicy, mayUse, returnToChat } from './policy.mjs'
 
 test('only the explicit launch project can opt in to Codex or account limits', () => {
   const path = resolve('Project A')
@@ -110,4 +110,19 @@ test('transparency respects accessibility and user preference', () => {
   assert.equal(glassEnabled('darwin', false, false), false)
   assert.equal(glassEnabled('win32', true, false), false)
   assert.equal(glassEnabled('linux', true, false), false)
+})
+
+test('only the office window in use can take the mouse, and nothing else is granted', () => {
+  const page = {}
+  const office = { page, mainFrame: true, trusted: true, office: page, companion: false }
+  assert.equal(mayUse('pointerLock', office), true)
+  assert.equal(mayUse('clipboard-sanitized-write', { ...office, office: undefined }), true)
+  for (const change of [
+    { page: undefined }, { page: {} }, { mainFrame: false }, { trusted: false }, { office: undefined }, { companion: true },
+  ])
+    assert.equal(mayUse('pointerLock', { ...office, ...change }), false, JSON.stringify(change))
+  // Two missing pages are not the same page.
+  assert.equal(mayUse('pointerLock', { ...office, page: undefined, office: undefined }), false)
+  for (const other of ['media', 'geolocation', 'notifications', 'fullscreen', 'keyboardLock', 'clipboard-read', 'hid', 'openExternal', 'display-capture', 'unknown'])
+    assert.equal(mayUse(other, office), false, other)
 })

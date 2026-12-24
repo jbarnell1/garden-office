@@ -42,6 +42,7 @@ import {
   glassEnabled,
   launchPolicy,
   returnToChat,
+  mayUse,
 } from './policy.mjs'
 
 app.setName('Garden Office')
@@ -454,16 +455,19 @@ function privateSession(allows) {
     done({ cancel: details.resourceType === 'subFrame' || !allows(details.url) })
   })
   ses.on('will-download', (event) => event.preventDefault())
-  const mayCopy = (contents, permission, details) =>
-    permission === 'clipboard-sanitized-write' &&
-    details.isMainFrame &&
-    !!contents &&
-    allows(contents.getURL())
+  const allowed = (contents, permission, details) =>
+    mayUse(permission, {
+      page: contents,
+      mainFrame: details.isMainFrame,
+      trusted: !!contents && allows(contents.getURL()),
+      office: active?.studio && !active.win.isDestroyed() ? active.win.webContents : undefined,
+      companion: companion.small,
+    })
   ses.setPermissionCheckHandler(
-    (contents, permission, _origin, details) => !!mayCopy(contents, permission, details),
+    (contents, permission, _origin, details) => allowed(contents, permission, details),
   )
   ses.setPermissionRequestHandler((contents, permission, done, details) =>
-    done(!!mayCopy(contents, permission, details)),
+    done(allowed(contents, permission, details)),
   )
   return ses
 }

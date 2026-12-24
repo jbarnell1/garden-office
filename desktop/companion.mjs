@@ -215,6 +215,9 @@ export function companionController({ positions, menu, status, busy, otherOffice
     viewItems,
     projectsChanged: refresh,
     setSmall,
+    get small() {
+      return small
+    },
     setListening,
     attention: (rows, muted) => !!(studio && project && watcher.update(rows, muted)),
     attach,

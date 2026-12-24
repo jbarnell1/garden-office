@@ -77,6 +77,14 @@ export function walkStep(v, intent, dt, field, people = []) {
   return v.vx !== 0 || v.vz !== 0 || v.y !== y
 }
 
+/** Where a stride of this length would end. Nothing is crossed on the way. */
+export function strideAhead(v, intent, field, people, length = 1.4) {
+  const to = { ...v, vx: 0, vz: 0 }
+  const gone = () => hypot(to.x - v.x, to.z - v.z)
+  for (let i = 0; i < 60 && gone() < length; i++) walkStep(to, intent, 1 / 30, field, people)
+  return gone() > 0.12 ? { x: to.x, z: to.z, y: field.height(to.x, to.z) + eyeHeight } : undefined
+}
+
 // Furniture moved, a floor changed size or someone sat down right here.
 export function settle(v, field) {
   const spot = field.nearest(v.x, v.z)
@@ -106,9 +114,9 @@ export function followRoute(v, route, field) {
 }
 
 /** Turn gently to face a point, or just to one side of it. True until there. */
-export function face(v, [x, y, z], dt, instant, aside = 0) {
+export function face(v, [x, y, z], dt, instant, aside = 0, below = 0) {
   const yaw = wrap(toward([v.x, v.z], [x, z]) + aside - v.yaw)
-  const pitch = max(-lookLimit, min(lookLimit, atan2(y - v.y, hypot(x - v.x, z - v.z)))) - v.pitch
+  const pitch = max(-lookLimit, min(lookLimit, atan2(y - v.y, hypot(x - v.x, z - v.z)) - below)) - v.pitch
   const f = instant ? 1 : 1 - exp(-min(0.1, dt) * 7)
   if (abs(yaw) < 0.002 && abs(pitch) < 0.002) return false
   v.yaw = wrap(v.yaw + yaw * f)

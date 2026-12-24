@@ -2,6 +2,7 @@ import { bindWorkspace } from './workspace.js'
 import { roomHints } from './room-hints.js'
 import { officeCat } from './contracts-cat.js'
 import { skinTone } from './skin-tones.js'
+import { walkPrefs } from './contracts-walk.js'
 import { recordLink } from './record-session.js'
 import { soundPanel } from './sound-panel.js'
 import { frameRate, watchCanvas } from './frame-clock.js'
@@ -2886,12 +2887,13 @@ function focusVisit(asked) {
   target?.focus({ preventScroll: true })
   return !!target && document.activeElement === target
 }
-// Walking needs a room of its own, a pointer or keys, and enough window.
+// Walking needs a room of its own and enough window to see it. The companion
+// view is for a glance, so it stays outside.
 const canWalk = () =>
   !overview && !flight && !quiet && !playback.current && !liveReplay && !hq.active &&
   !decorEditor.active && !camera.byWindow && (walk.active || !sound.active)
 const canStepInside = () =>
-  canWalk() && !modal.open && innerWidth >= 700 && innerHeight >= 420 && matchMedia('(any-pointer: fine)').matches
+  canWalk() && !modal.open && innerWidth >= 320 && innerHeight >= 300 && document.documentElement.dataset.companion !== 'true'
 function commandAvailable(action) {
   if (action === 'findOffice')
     return !project.hosted && !project.simulation && !!window.gardenDesktop?.findOffice && !playback.current
@@ -3600,12 +3602,14 @@ async function start() {
       changeFloor: (n) => changeFloor(n),
       describe: insideTitle,
       use: useInside,
-      hands: () => skinTone(options.hands),
-      setHands: (tone) => {
-        options.hands = skinTone(tone)
-        remember()
+      hands: () => skinTone(options.walk?.hands),
+      prefs: () => options.walk,
+      prefer: (patch) => {
+        options.walk = walkPrefs({ ...options.walk, ...patch })
+        remember('walk')
         invalidate()
       },
+      dismiss,
       saveView: () => (visitOrigin?.level === level ? visitOrigin.view : engine.saveView()),
       grounds: (on) =>
         engine.changeSeason(landscape.air.ground, landscape.air.region, footprint(floor().plan, on)),

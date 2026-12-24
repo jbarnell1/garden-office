@@ -3,6 +3,9 @@ import test from 'node:test'
 import { surveyGround, bodyRadius } from '../public/walk-ground.js'
 import { walkSession } from '../public/walk-session.js'
 import { walkPace } from '../public/walk-pace.js'
+import { angle, comfort, lens, walkPrefs } from '../public/contracts-walk.js'
+import { stick } from '../public/walk-pad.js'
+import { displayPrefs } from '../public/display.js'
 import { afterCaller, facing, nextCaller } from '../public/walk-focus.js'
 import { matching } from '../public/walk-list.js'
 import { sips, walkMoments } from '../public/walk-moment.js'
@@ -12,7 +15,7 @@ import { jettyPlan } from '../public/garden-jetty.js'
 import { bend, stairs, stride } from '../public/garden-walk.js'
 import { boneOf, digits, handForm, skin } from '../public/hand-form.js'
 import {
-  besidePerson, edgeArrow, eyeHeight, face, followRoute, groundAhead, look, lookLimit, settle, visitorAt, walkStep,
+  besidePerson, edgeArrow, eyeHeight, face, followRoute, groundAhead, look, lookLimit, settle, strideAhead, visitorAt, walkStep,
 } from '../public/walk-rules.js'
 
 const still = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
@@ -353,4 +356,33 @@ test('a lift ride changes floors only behind shut doors', () => {
   assert.equal(last.doors, 0)
   assert.ok(Math.abs(last.x - 6.1) < 1e-6)
   assert.ok(rideTime(1) < rideTime(9) && rideTime(40) <= 7)
+})
+
+test('comfort choices are checked, and less motion hops until told otherwise', () => {
+  assert.deepEqual(walkPrefs({ view: 999, hop: 'yes', steps: true, hands: -1, where: [1, 2] }), { steps: true })
+  assert.deepEqual(walkPrefs([]), {})
+  assert.equal(comfort(undefined, true).hop, false)
+  assert.equal(comfort(undefined, false).hop, true)
+  assert.equal(comfort({ hop: false }, false).hop, false)
+  const chosen = { walk: { view: 72, keep: true, hands: 0xf1bb94 } }
+  assert.deepEqual(displayPrefs(chosen), chosen)
+  assert.deepEqual(displayPrefs({ walk: { view: 'wide' } }), {})
+  assert.equal(lens(angle.usual, 16 / 9), angle.usual)
+  assert.ok(lens(angle.usual, 0.46) > 80 && lens(angle.usual, 0.46) <= 86)
+})
+
+test('a stick at rest does nothing and a full push is a full push', () => {
+  assert.deepEqual(stick(0.1, -0.09), [0, 0])
+  assert.ok(Math.abs(Math.hypot(...stick(0.7, 0.72)) - 1) < 1e-9)
+  assert.ok(stick(0.3, 0)[0] < 0.25)
+})
+
+test('a hop lands where a walk would have, and never through a wall', () => {
+  const field = survey(box(-3, 0, 1, 3, 2, 1.1))
+  const v = visitorAt(field, 0, -1)
+  const clear = strideAhead(v, forward, field, [])
+  assert.ok(clear.z > 0.3 && clear.z < 1 - bodyRadius + 0.05)
+  assert.equal(v.z, visitorAt(field, 0, -1).z)
+  const wall = visitorAt(field, 0, 0.7)
+  assert.equal(strideAhead(wall, forward, field, []), undefined)
 })

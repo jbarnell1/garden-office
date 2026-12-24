@@ -56,6 +56,9 @@ body.walking:not(.walk-talking) aside {
 #walk button {
   pointer-events: auto;
 }
+#walk button.walk-focus {
+  pointer-events: none;
+}
 #walk kbd {
   min-width: 21px;
   padding: 1px 6px;
@@ -85,6 +88,9 @@ body.walking:not(.walk-talking) aside {
   transform: scale(1.6);
 }
 .walk-focus {
+  border: 0;
+  color: inherit;
+  font: inherit;
   position: absolute;
   left: 50%;
   top: calc(50% + 20px);
@@ -211,6 +217,7 @@ body.walking:not(.walk-talking) aside {
 .walk-keys.on {
   opacity: 1;
 }
+#walk:has(.walk-card:not([hidden])) .walk-keys,
 .walk-talking .walk-keys {
   opacity: 0;
 }
@@ -238,7 +245,8 @@ body.walking:not(.walk-talking) aside {
   opacity: 1;
   transform: translate(-50%, 0);
 }
-.walk-said {
+.walk-said,
+.walk-told {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -313,7 +321,18 @@ body.walking:not(.walk-talking) aside {
 .walk-veil.cut {
   transition: none;
 }
+/* One stride at a time dims the room. Only a journey goes dark. */
+.walk-veil.light {
+  transition-duration: 0.1s;
+}
+.walk-veil.light.on {
+  opacity: 0.55;
+}
 @media (prefers-reduced-motion: reduce) {
+  /* A fade is the gentle way to arrive, so the page's blanket rule can't cut it. */
+  .walk-veil {
+    transition: opacity 0.18s ease-out !important;
+  }
   body.walking aside,
   .walk-focus,
   .walk-note {
@@ -430,4 +449,163 @@ body.walking:not(.walk-talking) aside {
 }
 .walk-card .walk-tones button[aria-checked='true'] {
   box-shadow: 0 0 0 2px #2f6b4f;
+}
+
+#walk-comfort {
+  display: grid;
+  gap: 2px;
+  padding: 4px 6px 8px;
+}
+#walk-comfort[hidden],
+.walk-card dl[hidden] {
+  display: none;
+}
+#walk-comfort label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#walk-comfort span {
+  flex: 1;
+}
+#walk-comfort small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: #55665b;
+}
+#walk-comfort input {
+  accent-color: var(--green);
+}
+#walk-comfort input[type='checkbox'] {
+  width: 19px;
+  height: 19px;
+}
+#walk-comfort input[type='range'] {
+  width: 130px;
+}
+/* By touch, what is in reach becomes a button and the corners replace the keys. */
+.walk-round,
+.walk-thumb {
+  display: none;
+}
+#walk:not(.by-touch) [data-for='stick'] {
+  display: none;
+}
+.by-touch .walk-round {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #fffef6e6;
+  color: var(--ink);
+  box-shadow: 0 2px 12px #2b211529;
+}
+.by-touch .walk-need {
+  min-height: 44px;
+}
+.by-touch .walk-need kbd {
+  display: none;
+}
+#walk.by-touch button.walk-focus {
+  top: auto;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  min-height: 48px;
+  padding: 10px 20px;
+  border-radius: 26px;
+  font-size: 15px;
+}
+#walk.by-touch button.walk-focus.on {
+  pointer-events: auto;
+}
+.with-stick .walk-thumb {
+  position: absolute;
+  left: 22px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: #fffef65c;
+  box-shadow: inset 0 0 0 2px #fffef6b8, 0 2px 14px #2b21151f;
+  pointer-events: auto;
+  touch-action: none;
+}
+.walk-thumb i {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #fffef6ec;
+  box-shadow: 0 2px 9px #2b21153d;
+}
+.walk-talking .walk-thumb,
+.walk-busy .walk-thumb {
+  visibility: hidden;
+}
+@media (max-width: 800px) {
+  /* A phone reads a conversation from the bottom, with the person above it. */
+  body.walking main aside,
+  body.walking main aside:has(> #conversation:not([hidden])) {
+    top: auto;
+    left: 6px;
+    right: 6px;
+    bottom: max(5px, env(safe-area-inset-bottom));
+    width: auto;
+    margin: 0;
+    height: min(63dvh, 100%);
+    max-height: 63dvh;
+    overflow: auto;
+  }
+  body.walking main:has(aside > #conversation:not([hidden])) .location {
+    display: block;
+    height: 100%;
+  }
+  .walk-where {
+    top: calc(12px + env(safe-area-inset-top));
+    left: 12px;
+    max-width: 44%;
+  }
+  .walk-where b,
+  .walk-where span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .walk-side,
+  .walk-talking .walk-side {
+    top: calc(12px + env(safe-area-inset-top));
+    right: 12px;
+  }
+  .walk-need {
+    max-width: 38vw;
+  }
+  .walk-need span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 800px) and (max-height: 570px) {
+  body.walking main aside,
+  body.walking main aside:has(> #conversation:not([hidden])) {
+    top: 0;
+    left: auto;
+    right: 0;
+    bottom: 0;
+    width: min(420px, 60%);
+    height: 100%;
+    max-height: none;
+  }
+}
+/* The browser only rings what a keyboard focused. */
+.by-pad .walk-card :focus,
+.by-pad ~ #walk-list :focus {
+  outline: 3px solid #d67733;
+  outline-offset: 2px;
 }
