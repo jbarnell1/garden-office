@@ -23,6 +23,7 @@ import { codexReader } from './lib/codex.mjs'
 import { readClaude } from './lib/claude.mjs'
 import { createDrive } from './lib/drive.mjs'
 import { teams } from './lib/team.mjs'
+import { experimentCheckout } from './lib/experiment-checkout.mjs'
 import { releaseWatch } from './lib/release-watch.mjs'
 import { projectInbox } from './lib/project-inbox.mjs'
 import { practice } from './lib/practice.mjs'
@@ -108,7 +109,9 @@ export async function startServer({
       workspaces,
       ...conversationAdapters,
     })
-  const team = chats && teams(chats, undefined, { root, project: local.id })
+  const team =
+    chats &&
+    teams(chats, undefined, { root, project: local.id }, local.git && experimentCheckout(connections))
   const inbox = chats && projectInbox(root, local.id)
   const terminals = terminalReturns(async () => {
     if (rehearsal) return []

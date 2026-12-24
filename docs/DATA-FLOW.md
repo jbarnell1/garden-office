@@ -93,7 +93,7 @@ Use a private local directory with appropriate OS access controls. The default i
 
 | Directory | Stored information | Retention |
 | --- | --- | --- |
-| `residents/<project>/team-summary.json` | Last assignment time, desk numbers, standard roles, providers and reply and review states | Replaced at the next start. Dismiss or forget to clear. No message or goal text. |
+| `residents/<project>/team-summary.json` | Last assignment time, desk numbers, standard roles, providers, reply and review states and, for an experiment, whether it was unverified, adopted or declined | Replaced at the next start. Dismiss or forget to clear. No message or goal text. |
 | `residents/<project>/inbox.json` | Local pairing IDs, excerpts, relay destinations, receipt status and duplicate fingerprints | Up to 12 references across the project and 512 fingerprints per source. Disconnect each source to clear it. |
 | `writers/` | Temporary lock directories keyed by a hash of provider and native thread. An empty file names the holder PID and random nonce. | Released after the native handle closes. Only a confirmed dead owner can be recovered automatically. |
 | `conversations/` | Optional saved draft text and local resume links with provider thread IDs, model preference, optional local voice identifier, name, task label, desk, timestamp and opaque checkout identity | Up to 48 per project. Use **Forget** on a closed link or remove the directory after shutdown. Provider history is separate. |

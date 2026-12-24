@@ -27,6 +27,8 @@ const errors = {
   uncertain: 'The new provider did not confirm the note. Check its history. Nothing will be retried.',
   noImages: 'This Copilot CLI doesn’t support images. Remove the image and send again.',
   folderChanged: 'An automatic folder changed or is in use. Go back and check worktrees again.',
+  trialUnready:
+    'The trial can’t start. Both folders need to be clean at the same commit, the trial needs its own branch, and nobody else can be working there.',
   staleReview: 'The tracked changes or revision changed. Refresh the patch before sending.',
   limited: 'Check the team plan. This assignment is paused, busy or closed.',
   changed: 'This conversation or folder changed. Review the current desk before trying again.',

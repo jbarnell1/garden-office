@@ -155,6 +155,14 @@ An explicit [specialist card](../public/contracts-specialist.js) carries a respo
 
 [Routing](../lib/team-run.mjs) exposes pending dependencies independently of the provider state. A private set of completed member indices supplies [practice](../lib/practice.mjs) with eligibility. The service accepts a single explicit rating per assignment and index after checking current project, record version and return identity. Fixed roles, opaque identifiers, optional names and bounded aggregates stay in a separate project-local record. The planner can consult named preferences only when filling an existing role. A preference cannot increase headcount, recover credentials, resume a thread or launch a process. Outcomes and costs still require human review.
 
+## Verified experiments
+
+[Experiment terms](../public/contracts-experiment.js) are a pure contract shared by the planner and server. The rule is fixed at approval and belongs to one assignment. [Checkout reads](../lib/experiment-checkout.mjs) use the same fixed Git commands as change review. They run before approval, again before dispatch, when the lead requests a review, when a person checks the result and once more when figures arrive. [The experiment](../lib/team-experiment.mjs) accepts figures only for the revision it just checked, and only when that is the commit the lead submitted for review.
+
+Reading the commit at the review request matters. The lead’s turn has ended, so a later commit by either agent cannot pass as reviewed work. The cost is strictness. A reviewer who commits a small fix has to be reviewed as well.
+
+A person runs the test. Running a trial’s code from the server would execute agent-written code outside the provider’s sandbox. That would be a new permission, so the office applies the rule and leaves the measurement to the person. The team journal keeps one of three outcomes and none of the terms, branch names or figures.
+
 ## Continuity across visits
 
 The [Recent store](../lib/conversation-history.mjs) binds a draft copy to a verified personal thread and a changing copy key. A stale window cannot replace a newer draft. The [team journal](../lib/team-recovery.mjs) records uncertain status before dispatch and queues observations in order. A saved summary cannot grant authority to send or resume. A damaged journal blocks team startup for that folder.
