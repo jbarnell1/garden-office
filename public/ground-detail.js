@@ -9,6 +9,13 @@ export const stoneTread = 3
 export const detailVertex = `
   attribute vec3 texel;
   varying vec3 grain;
+  // Whatever stands on the ground is told apart by its colour: how leafy it
+  // is, then how much like bark or timber. The rest is stone, snow and paint.
+  vec3 plantGrain(vec3 c){
+    float leafy=smoothstep(.0,.05,c.g-c.r)*smoothstep(-.07,.0,c.g-c.b);
+    float bark=smoothstep(.04,.12,c.r-c.b)*(1.-leafy)*step(max(c.r,c.g),.62);
+    return vec3(0.,leafy,bark);
+  }
 `
 export const detailFragment = `
   varying vec3 grain;
@@ -105,9 +112,33 @@ export const detailFragment = `
     c*=1.+near*(tone*.12+streak*.13*fine);
     return c*(1.-near*fine*.34*(1.-smoothstep(.03,.09,min(line,1.-line))));
   }
+  // Needles, veins and bark run down whichever way each facet leans, so they
+  // stay with the leaf and need nothing stored on it.
+  vec3 plant(vec3 c, vec3 at, float near){
+    vec3 face=cross(dFdx(at),dFdy(at));
+    face=normalize(face+vec3(0.,1e-9,0.));
+    vec3 fall=vec3(face.x*face.y,-(face.x*face.x+face.z*face.z),face.z*face.y);
+    fall=length(fall)>.05?normalize(fall):vec3(.8,0.,.6);
+    float across=dot(at,cross(face,fall)), along=dot(at,fall);
+    float leafy=grain.y, bark=grain.z;
+    vec2 needle=vec2(across*105.+sin(along*17.)*1.3,along*8.);
+    float fine=1.-smoothstep(.25,1.,fwidth(needle.x));
+    float stroke=drift(needle)-.5;
+    // Light catches the ridge of a needle. Between two of them it is dark.
+    float rib=smoothstep(.12,.34,stroke)-.8*smoothstep(-.1,-.34,stroke);
+    float clump=drift(vec2(across*9.,along*3.5)+3.)-.5;
+    vec3 leaf=c*(1.+near*(.2*clump+.26*rib*fine));
+    leaf=mix(leaf,leaf*vec3(1.09,1.03,.8),near*fine*.6*smoothstep(.1,.4,stroke));
+    float furrow=drift(vec2(across*46.,along*6.))-.5;
+    vec3 trunk=c*(1.+near*(.55*furrow-.3*smoothstep(-.12,-.3,furrow)));
+    float grit=(drift(at.xz*17.+at.y*13.)-.5)*.6+(drift(at.xz*52.-at.y*47.)-.5)*.4*(1.-smoothstep(.3,1.1,length(fwidth(at*52.))));
+    vec3 rest=c*(1.+near*.16*grit);
+    return mix(mix(rest,trunk,bark),leaf,leafy);
+  }
   vec3 groundDetail(vec3 c, vec3 at, vec3 eye, float range){
     float near=1.-smoothstep(5.,14.,range);
-    if(grain.x<.5||near<=0.) return c;
+    if(near<=0.) return c;
+    if(grain.x<.5) return plant(c,at,near);
     if(grain.x>1.5){
       // Only the top of a step is walked on and snowed on.
       vec3 face=normalize(cross(dFdx(at),dFdy(at)));

@@ -56,6 +56,7 @@ import { freePlace, seatView, terracePlaces } from './terrace-seat.js'
 import { deliveryCard, invitation } from './delivery-card.js'
 import { takeEye, walkScene } from './walk-scene.js'
 import { liftDoors } from './lift-doors.js'
+import { liftLining } from './lift-lining.js'
 import { liftControls } from './lift-controls.js'
 
 function stamp(assembly) {
@@ -215,14 +216,13 @@ function study(root, plan) {
   }
 }
 // A panoramic lift docks on the open side of the building during a trip.
-function glassLift() {
+function glassLift(map) {
   const cab = new T.Group()
   const brass = 0xbd905d,
     oak = 0xdfb582,
     green = 0x4c776b
   box(cab, 0.015, -0.1, 0, 1.46, 0.2, 1.62, green, 0.065)
   box(cab, 0.015, -0.026, 0, 1.45, 0.056, 1.61, oak, 0.027)
-  box(cab, 0, 0.009, 0, 1.15, 0.014, 1.33, 0x93b3a8, 0.006)
   const pane = new T.MeshPhongMaterial({
     color: 0xaed9da,
     transparent: true,
@@ -243,6 +243,7 @@ function glassLift() {
   box(cab, 0.01, 2.45, 0, 1.39, 0.045, 1.57, brass, 0.018)
   for (let i = 0; i < 9; i++) box(cab, -0.565 + i * 0.144, 2.48, 0, 0.124, 0.036, 1.39, oak, 0.012)
   box(cab, 0.01, 2.296, 0, 1.32, 0.024, 1.51, new T.MeshBasicMaterial({ color: 0xffefc2 }))
+  liftLining(cab, map)
   cab.userData.doors = liftDoors(cab)
   cab.userData.buttons = liftControls(cab)
   return cab
@@ -328,7 +329,8 @@ export function createStudio(canvas) {
     desks = [],
     nook,
     canopy
-  const cab = glassLift()
+  const surfaces = atelierSurfaces()
+  const cab = glassLift(surfaces.ash)
   const roomCast = castRigs(createPerson, cast)
   const landingCast = castRigs(createPerson)
   let turns = []
@@ -341,7 +343,6 @@ export function createStudio(canvas) {
   scene.add(...lights)
   const shadow = shadowMap()
   shadow.userData.shared = true
-  const surfaces = atelierSurfaces()
   const inside = walkScene(floorRoot, dispose, scene, surfaces)
   function shade(root, x, z, width, depth, opacity, y = 0.014) {
     const s = mesh(

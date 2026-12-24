@@ -281,13 +281,13 @@ Stepping inside gives the existing scene a second camera. There is no second wor
 | [Input](../public/walk-input.js), [thumbstick](../public/walk-thumb.js), [controller](../public/walk-pad.js) | Turning each device into the same few intentions |
 | [Focus](../public/walk-focus.js), [display](../public/walk-hud.js), [list](../public/walk-list.js) | What is within reach and how it is offered |
 | [Shell](../public/walk-shell.js), [hands](../public/walk-hands.js), [storeys](../public/tower-storeys.js) | Parts the overhead camera never needed: a roof, front doors, hands and the building around an upper floor |
-| [Ceiling](../public/walk-ceiling.js), [ground detail](../public/ground-detail.js), [weave](../public/weave.js) | What surfaces look like from a metre away |
+| [Ceiling](../public/walk-ceiling.js), [ground detail](../public/ground-detail.js), [weave](../public/weave.js), [lift lining](../public/lift-lining.js) | What surfaces look like from a metre away |
 | [Trail](../public/walk-trail.js) | Which spot the way back leads to |
 | [Comfort choices](../public/contracts-walk.js) | Validating what is saved. A position is never one of them. |
 
 Ground is surveyed from what is drawn, on a 5 cm grid, so furniture and walls can’t disagree with the picture. Each cell also knows how far it is from the nearest edge. A body that touches something is eased out along that slope and slides past, where whole blocked cells used to catch it on their corners. A frame’s travel is split into short steps, so a stall cannot carry anyone through a wall. Only ground connected to the lift counts, which is what keeps people out of sealed corners.
 
-Close-up detail is worked out in the shaders the surfaces already have, from where a point sits on its piece. It fades before a thread or a blade of grass is finer than a pixel, so it adds no texture to download, no extra pass and nothing to the usual view from above. Fabric is marked per vertex, which keeps a room within its limit of seven draws. The ceiling is the one new object. It adds one or two draws, casts no shadow and exists only while somebody is inside with a floor above them.
+Close-up detail is worked out in the shaders the surfaces already have, from where a point sits on its piece. It fades before a thread or a blade of grass is finer than a pixel, so it adds no texture to download, no extra pass and nothing to the usual view from above. Needles and bark follow the slope of each facet and are told apart by colour, so plants store nothing extra. Fabric is marked per vertex, which keeps a room within its limit of seven draws. The ceiling is the one new object. It adds one or two draws, casts no shadow and exists only while somebody is inside with a floor above them.
 
 An approval needs a fresh press on its own button. Opening a request puts focus on its text and ignores keys until they are released. The person is found by their verified ID each time, so someone who leaves is reported as gone and nobody is put in their place.
 

@@ -35,14 +35,12 @@ const vertexShader = `
   #endif
   #ifdef BORDER
     attribute float sway;
-    ${detailVertex}
   #endif
+  ${detailVertex}
   uniform vec3 lightDir;
   void main(){
     vec3 local=position;
-    #ifdef BORDER
-      grain=texel;
-    #endif
+    grain=texel.x>.5?texel:plantGrain(color);
     #ifdef CANOPY
       visibility=canopy;
     #endif
@@ -81,9 +79,7 @@ const fragmentShader = `
  #ifdef CANOPY
    varying float visibility;
  #endif
- #ifdef BORDER
-   ${detailFragment}
- #endif
+ ${detailFragment}
  void main(){
    float alpha=coverage;
    #ifdef CANOPY
@@ -104,9 +100,7 @@ const fragmentShader = `
    float edge=world.x*.009+world.z*.003-cloudBand.x;
    float cloud=cloudBand.y*(1.-smoothstep(.056,.14,abs(edge)));
    vec3 lit=shade;
-   #ifdef BORDER
-     lit=groundDetail(lit,world,normalize(world-cameraPosition),range);
-   #endif
+   lit=groundDetail(lit,world,normalize(world-cameraPosition),range);
    vec3 surface=lit*(1.-cloud*vec3(.39,.32,.23));
    if(glass>.5){
      vec3 eye=normalize(world-cameraPosition);
