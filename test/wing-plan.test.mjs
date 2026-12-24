@@ -78,7 +78,7 @@ test('both bridges carry real work, never crossing water, the setback or the ope
       const { bridges, court, wing } = plan.passage
       assert.equal(bridges.length, 2)
       assert.equal(layout.passage.wing.front, wing.front)
-      assert.equal(wing.front === depth / 2, office.capacity === 6)
+      assert.equal(Math.abs(wing.front - plan.depth / 2 + plan.frontage.court) < 1e-9, office.capacity === 6)
       assert.equal(plan.seats.filter(([x]) => x > width / 2).length, office.capacity === 6 ? 2 : 1)
       assert.doesNotMatch(miniature(first), /NaN|Infinity|undefined/)
       const a = [court.x - court.w - 0.5, court.z],

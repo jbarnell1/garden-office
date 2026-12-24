@@ -28,6 +28,7 @@ export function floorPlan({
   lounge,
   width = 10,
   depth = 7.6,
+  interior = depth,
   deskShift = 0,
   garden = true,
   glass = true,
@@ -61,7 +62,7 @@ export function floorPlan({
     [0.02, -d + 1.27],
   ]
   const study = { x: w - 4.08, z: -d + 3.37 }
-  const passage = circulation({ width, depth, form, headquarters })
+  const passage = circulation({ width, depth, interior, form, headquarters })
   const extension = passage?.extension ?? 0
   const blocks = [...(passage?.voids ?? [])]
   function box(name, x, z, W, D) {
@@ -110,6 +111,7 @@ export function floorPlan({
     nook,
     board,
     depth,
+    interior,
     desks,
     seats,
     cafe,

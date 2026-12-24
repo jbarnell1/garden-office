@@ -116,3 +116,24 @@ test('each region carries one finite walk from the garden round to the café', (
       assert.ok(model.geometry.index.count / 3 < 9000)
     }
 })
+
+test('the garden court adds depth outside the workspace and keeps its shape', () => {
+  for (const width of [9.6, 11, 12.8, 17.6])
+    for (const depth of [7.6, 10.4, 12.6]) {
+      const { floors } = buildOffice('court', { width, depth, roles: Array(12).fill('studio') })
+      for (const { plan } of floors) {
+        const { court, recess } = plan.frontage
+        assert.equal(plan.interior, depth, 'the chosen depth still describes the workspace')
+        assert.ok(Math.abs(plan.depth - depth - court) < 1e-9)
+        assert.ok(recess >= court + 0.4, `${width} ${depth}`)
+        for (const region of ['cascadia', 'kyoto', 'venice', 'cape']) {
+          const { sx, sz, z, rear } = terracePlan(plan, region)
+          assert.equal(sx, sz, 'round things stay round')
+          assert.ok(Math.abs(z + rear * sz - (plan.depth / 2 - recess)) < 1e-9)
+        }
+        // Someone 0.51 m across, with a hand's width on either side.
+        const kyoto = terracePlan(plan, 'kyoto')
+        assert.ok(0.79 * kyoto.sx > 0.75, 'the crossing takes one person comfortably')
+      }
+    }
+})

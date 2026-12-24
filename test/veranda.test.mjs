@@ -42,7 +42,7 @@ test('reviews, breaks, lift and desk visits still route safely with projecting m
       for (const [i, { plan }] of expanded.floors.entries()) {
         const p = floorPlan(plan)
         assert.deepEqual(p.seats, base.floors[i].plan.stations)
-        assert.deepEqual(p.table, [bayCentre(width), depth / 2 - 0.52])
+        assert.deepEqual(p.table, [bayCentre(width), p.depth / 2 - 0.52])
         if (p.seats.length < 2) continue
         for (let first = 0; first < p.seats.length; first++) {
           for (const kind of ['review', 'coffee', 'lift', 'read', 'visit']) {

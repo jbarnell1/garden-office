@@ -821,6 +821,7 @@ function footprint(plan) {
     width: Math.max(...office.floors.map((f) => f.plan.width)),
     veranda: office.floors.some((f) => f.plan.veranda),
     depth: Math.max(...office.floors.map((f) => f.plan.depth)),
+    interior: Math.max(...office.floors.map((f) => f.plan.interior ?? f.plan.depth)),
   }
 }
 function rebuild(reset = false) {

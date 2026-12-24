@@ -21,12 +21,16 @@ export function frontageBow({ bay, reach }) {
   return { from, to: bay, mid, half, reach, at: (x) => reach * Math.sqrt(Math.max(0, 1 - ((x - mid) / half) ** 2)) }
 }
 
+// The garden takes its own depth in front of the desks. The rear wall moves
+// back by the same amount, so the chosen depth still describes the workspace.
+export const courtDepth = (width) => Math.round(Math.min(1.4, Math.max(.4, .4 + .25 * (width - 9.6))) * 20) / 20
+
 // Reserve a continuous garden walk in front of the desks. A larger room
 // can give the courtyard more depth but the narrowest passage wins.
-export function planFrontage({width,depth,veranda},stations,storey) {
+export function planFrontage({width,depth,veranda,court=0},stations,storey) {
   const d=depth/2, w=width/2
   const nearest=stations.reduce((gap,[x,z])=> x < -.7 ? Math.min(gap,d-z-1.10) : gap,Infinity)
-  const recess=Math.min(.96,.66+.07*(width-9.6),nearest-.68)
+  const recess=court+Math.min(.96,.66+.07*(width-9.6),nearest-court-.68)
   const bay=veranda ? w-4.22 : w
   const space = bay+.82
   const reach = Math.min(.95,space*.34)
@@ -37,7 +41,8 @@ export function planFrontage({width,depth,veranda},stations,storey) {
   const bedZ = Math.min(bow.at(bedX - .96), bow.at(bedX + .96)) - .37
   return {
     recess, wallCut:1.68+Math.max(0,recess-.7),
-    gate:[-2.45,d-recess-.31], palm:[-w-.48,d-2.07],
+    gate:[-2.45,d-recess-.31], palm:[-w-.48,d-court-2.07],
+    court,
     bay,reach,bed:space>=2.12?[bedX,d+bedZ]:[.24,d-.29],
     storey
   }
@@ -66,10 +71,11 @@ export function terracePlan(plan, region) {
     pond = false,
   } = (!regular && groundProfiles[region]) || {}
   const recess = plan.frontage?.recess ?? .14
+  // With a court of its own the garden keeps one scale in both directions.
   const sx = base.span / 3.2,
-    sz = base.length / 1.8
+    sz = plan.frontage?.court ? sx : base.length / 1.8
   const x = base.x,
-    z = base.z + landing * sz - (recess - .14)
+    z = plan.depth / 2 - recess + (0.9 + landing) * sz
   const rear = -0.9 - landing
   const bounds = {
     x: x + ((left + 1.6) * sx) / 2,

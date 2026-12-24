@@ -1,4 +1,4 @@
-import { planFrontage } from './veranda-plan.js'
+import { courtDepth, planFrontage } from './veranda-plan.js'
 import { capacityOf, formOf, wingSlots } from './wing-plan.js'
 import { conversation } from './shared-glance.js'
 import { roomName } from './floor-names.js'
@@ -105,15 +105,18 @@ export function dimensions(key, level, capacity) {
 // Preserve placed desks first. On a new plan, linked-folder workers get
 // first choice across the court without carrying any checkout identifiers.
 export function generate(key, level, roles, config, prior = [], colleagues = [], offsite = []) {
-  const { width, depth, deskShift } = config
-  const capacity = capacityOf(width, depth)
+  // "interior" is the depth a person chose. The building adds a garden court.
+  const { width, depth: interior, deskShift } = config
+  const court = courtDepth(width),
+    depth = interior + court
+  const capacity = capacityOf(width, interior)
   const form = formOf(capacity, config.linked)
   const w = width / 2,
     d = depth / 2
   if (roles.length > capacity) throw Error('Choose a larger footprint for this team.')
   const rand = random(key + '/' + level)
   const offset = () => rand() * 0.18 - 0.09
-  const front = d - 2.42 + offset()
+  const front = d - court - 2.42 + offset()
   const rear = -d + 2.6 + offset()
   const slots = [
     [-w + 2.69 + deskShift, front],
@@ -123,7 +126,7 @@ export function generate(key, level, roles, config, prior = [], colleagues = [],
     [-w + 5.67 + offset(), rear + 0.46],
     [-w + 8.93 + offset(), front + offset()],
   ].slice(0, capacity)
-  wingSlots(slots, { form, width, depth })
+  wingSlots(slots, { form, width, depth, interior })
   const priorities = {
     intake: [0, 3, 5],
     review: [1, 2, 4],
@@ -166,6 +169,9 @@ export function generate(key, level, roles, config, prior = [], colleagues = [],
   const stations = bays.map((i) => slots[i])
   return {
     ...config,
+    depth,
+    interior,
+    bed: [0, 0.79 - court / 2],
     form,
     // "floor" selects the room layout. A planning room can be at street level.
     floor,
@@ -175,7 +181,7 @@ export function generate(key, level, roles, config, prior = [], colleagues = [],
     zones: roles,
     bays,
     stations,
-    frontage: planFrontage(config, stations, level),
+    frontage: planFrontage({ ...config, depth, court }, stations, level),
     capacity,
   }
 }

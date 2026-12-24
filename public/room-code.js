@@ -26,7 +26,7 @@ export function roomFields(plan, decor = {}) {
     .join('')
   const shape = [
     step(plan.width, 5, 48, 88),
-    step(plan.depth, 5, 38, 63),
+    step(plan.interior ?? plan.depth, 5, 38, 63),
     step(plan.deskShift, 1 / 0.14, -2, 2) + 2,
     (plan.veranda === true ? 4 : 0) + (plan.glass ? 2 : 0) + (plan.garden ? 1 : 0),
   ]

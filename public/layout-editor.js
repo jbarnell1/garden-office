@@ -82,7 +82,7 @@ export function openLayout({
  ${roomControls()}
  ${postcardControls()}
  ${range('width', 'Width', 9.6, 17.6, 0.2, v.width)}
- ${range('depth', 'Depth', 7.6, 12.6, 0.2, v.depth)}
+ ${range('depth', 'Depth', 7.6, 12.6, 0.2, v.interior ?? v.depth)}
  ${range('deskShift', 'Front bay', -0.28, 0.28, 0.14, v.deskShift)}
  ${check('glass', 'Glass study', reset ? true : (config().glass ?? true))}
  ${check('garden', 'Planter or drafting table', v.garden)}

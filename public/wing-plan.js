@@ -16,7 +16,7 @@ export function capacityOf(width, depth) {
 export const formOf = (capacity, linked) =>
   capacity === 2 ? 'cottage' : capacity >= 5 || (capacity === 4 && linked) ? 'court' : 'studio'
 
-export function circulation({ width, depth, form, headquarters }) {
+export function circulation({ width, depth, interior = depth, form, headquarters }) {
   if (!headquarters && form !== 'court') return
   const w = width / 2,
     d = depth / 2
@@ -37,7 +37,7 @@ export function circulation({ width, depth, form, headquarters }) {
   block('rear edge', -d - 1, -d + 1)
   block('light well', -d + 2.56, liftAxis - 0.78)
   const court = voids.at(-1)
-  const front = capacityOf(width, depth) === 6 ? d : 2.13
+  const front = capacityOf(width, interior) === 6 ? d - (depth - interior) : 2.13
   const wing = { x: w + span + pavilion / 2, z: (front - d) / 2, width: pavilion, depth: d + front, front }
   if (front < d)
     voids.push({
@@ -50,11 +50,11 @@ export function circulation({ width, depth, form, headquarters }) {
   return { extension, wing, bridges, voids, court }
 }
 
-export function wingSlots(slots, { form, width, depth }) {
-  const wing = circulation({ form, width, depth })?.wing
+export function wingSlots(slots, { form, width, depth, interior = depth }) {
+  const wing = circulation({ form, width, depth, interior })?.wing
   if (!wing) return
   // Leave both approaches open. Even with the front bay occupied there's
   // a continuous aisle along each side of the desk and through to the lift.
   slots[slots.length === 4 ? 3 : 4] = [wing.x, -depth / 2 + 1.77]
-  if (slots.length === 6) slots[5] = [wing.x, depth / 2 - 2.54]
+  if (slots.length === 6) slots[5] = [wing.x, wing.front - 2.54]
 }
