@@ -1,3 +1,4 @@
+import { paintMaple } from './maple-crown.js'
 import { leafSprays } from './leaf-sprays.js'
 import * as T from './three.js'
 const { PI, sin, cos } = Math
@@ -74,44 +75,6 @@ export function regionalGroves(region, season, add, vertex, index) {
         }
         return
       }
-      // Twig fans leave sky between the sprays. Branches fork inside
-      // each crown, with smaller blossoms carried at the outer nodes.
-      const blossom = season === 'Spring'
-      const fans = w < 0.45 ? 5 : 10
-      for (let j = 0; j < fans; j++) {
-        const a = seed + j * 2.4
-        const f = (j + 0.4) / fans,
-          tip = h * (1.06 - 1.55 * f + 0.16 * sin(j + seed))
-        const r = w * (0.21 + 0.66 * Math.sqrt(f)) * (1 + 0.13 * cos(j * 4))
-        const u = x + r * cos(a),
-          b = y + tip,
-          q = z + r * sin(a)
-        const origin = v(x, y - 0.19 * h, z)
-        const start = origin.clone().lerp(v(u, b, q), 0.39)
-        leaf(x, origin.y, z, a, r, tip + 0.19 * h, 0.034 * w, 0, new T.Color(0x734239))
-        for (let i = 0; i < 5; i++) {
-          const turn = a + (i % 2 ? 1 : -1) * (1.46 - 0.31 * i)
-          const l = w * (0.385 + 0.128 * sin(j * 1.7 + seed + i))
-          const f = 0.21 + i * 0.192
-          const px = start.x + (u - start.x) * f,
-            pz = start.z + (q - start.z) * f,
-            py = start.y + (b - start.y) * f
-          leaf(
-            px,
-            py,
-            pz,
-            turn,
-            l,
-            h * (0.18 + 0.48 * cos(i + seed)),
-            0.38 * l,
-            0.26 * l,
-            (i + j) % 3 ? col : bright,
-            0.84 + 0.2 * f,
-          )
-        }
-        if (blossom && j % 2 === 0) bloom(u, b, q, 0.21 * w, bright, a)
-      }
-      return
     }
     let start
     for (let j = 0; j <= rows; j++) {
@@ -163,6 +126,7 @@ export function regionalGroves(region, season, add, vertex, index) {
         )
       }
     } else {
+      if (near) return paintMaple({ x,y,z,h },seed,season,palette,vertex,index,{leaf,bloom})
       branch(v(x, y, z), v(x + 0.041 * h, y + 0.698 * h, z), 0.04 * h)
       for (let l = 0; l < 7; l++) {
         const a = l * 2.4 + seed,
@@ -170,7 +134,6 @@ export function regionalGroves(region, season, add, vertex, index) {
         const u = x + r * cos(a),
           p = y + h * (0.49 + 0.056 * l + 0.052 * cos(a)),
           q = z + r * sin(a)
-        if (near) branch(v(x + 0.015 * h, y + h * (0.242 + l * 0.048), z), v(u, p, q), 0.022 * h)
         spray(u, p, q, h * (0.213 + 0.033 * sin(a * 2)), h * 0.141, a, Math.floor(l / 3), near)
       }
     }

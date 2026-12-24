@@ -17,6 +17,7 @@ export function windowLight(room, plan) {
     extent: { value: new T.Vector2(plan.width / 2, plan.depth / 2) },
     terrace: { value: !!plan.telescope },
     wallEnd: { value: galleryEdge(plan.width, plan.glass) },
+    wallCut: { value: plan.frontage?.wallCut ?? 0 },
     lagoon: { value: false },
     arcade: { value: false },
     sash: { value: false },
@@ -43,7 +44,7 @@ export function windowLight(room, plan) {
     varying vec3 point;
     uniform vec2 extent,band;
     uniform vec3 direction,tint;
-    uniform float density,wallEnd;
+    uniform float density,wallEnd,wallCut;
     uniform bool arcade, sash, terrace, lagoon;
     float pane(float q,float lo,float hi,float y){
       float u=q-lo,w=hi-lo;
@@ -70,7 +71,7 @@ export function windowLight(room, plan) {
       float t=min(back,side);
       vec3 hit=point+t*direction;
       if(t<0.||hit.y>2.94)discard;
-      float opening=side<back?pane(hit.z,-extent.y+2.22,extent.y-.1,hit.y):
+      float opening=side<back?pane(hit.z,-extent.y+2.22,extent.y-.1-wallCut,hit.y):
         pane(hit.x,-extent.x+.1,-1.18,hit.y)+(terrace ? 0. : pane(hit.x,wallEnd,extent.x-.1,hit.y));
       float window=smoothstep(.17,.45,hit.y)*(1.-smoothstep(2.68,2.94,hit.y));
       if(!arcade)window*=.58+.42*smoothstep(.02,.12,abs(hit.y-2.4));

@@ -12,6 +12,24 @@ export function gardenFootprint(width, depth, floor = 0) {
   return { span, length, x: right - span / 2, z: depth / 2 + length / 2 - 0.14 }
 }
 
+// Reserve a continuous garden walk in front of the desks. A larger room
+// can give the courtyard more depth but the narrowest passage wins.
+export function planFrontage({width,depth,veranda},stations,storey) {
+  const d=depth/2, w=width/2
+  const nearest=stations.reduce((gap,[x,z])=> x < -.7 ? Math.min(gap,d-z-1.10) : gap,Infinity)
+  const recess=Math.min(.96,.66+.07*(width-9.6),nearest-.68)
+  const bay=veranda ? w-4.22 : w
+  const space = bay+.82
+  const reach = Math.min(.95,space*.34)
+  const bedX = Math.min(.46,(bay-.82)/2)
+  return {
+    recess, wallCut:1.68+Math.max(0,recess-.7),
+    gate:[-2.45,d-recess-.31], palm:[-w-.48,d-2.07],
+    bay,reach,bed:[space>=2.12?bedX:.24,d+(space>=2.12?reach-.38:-.29)],
+    storey
+  }
+}
+
 // Garden pieces use local metres. Extend away from the shared threshold
 // so that the stair clearance stays constant even on a narrow floor.
 const groundProfiles = {
@@ -34,10 +52,11 @@ export function terracePlan(plan, region) {
     front = 0.9,
     pond = false,
   } = (!regular && groundProfiles[region]) || {}
+  const recess = plan.frontage?.recess ?? .14
   const sx = base.span / 3.2,
     sz = base.length / 1.8
   const x = base.x,
-    z = base.z + landing * sz
+    z = base.z + landing * sz - (recess - .14)
   const rear = -0.9 - landing
   const bounds = {
     x: x + ((left + 1.6) * sx) / 2,
@@ -45,7 +64,7 @@ export function terracePlan(plan, region) {
     width: (1.6 - left) * sx,
     depth: (front - rear) * sz,
   }
-  return { x, y: -drop, z, sx, sz, rear, front, left, pond, bounds }
+  return { x, y: region === 'cascadia' && plan.frontage ? -.30 : -drop, z, sx, sz, rear, front, left, pond, bounds }
 }
 
 export function verandaOutline(region) {

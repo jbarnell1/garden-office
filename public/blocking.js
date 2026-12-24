@@ -33,6 +33,7 @@ export function floorPlan({
   glass = true,
   floor = 0,
   storey = floor,
+  frontage,
   stations,
   zones,
   guest,
@@ -84,9 +85,10 @@ export function floorPlan({
   box('feeding mat', nook[0] + dishes.x, nook[1] + dishes.z, 0.62, 0.3)
   box('shelves', -w + 0.21, -d + 1.2, 0.42, 2.4)
   box('console', 0, -d + 0.25, 2.22, 0.5)
-  box('book palm', -w + 0.72, d - 0.66, 0.65, 0.65)
+  const palm = frontage ? frontage.palm : [-w + 0.72, d - 0.66]
+  if (palm) box('book palm', ...palm, 0.65, 0.65)
   box('back palm', w - 0.6, -d + 0.63, 0.6, 0.6)
-  box('low garden', 0.24, d - 0.29, 1.92, 0.56)
+  box('low garden', ...(frontage?.bed ?? [0.24, d - 0.29]), 1.92, 0.56)
   return {
     form,
     passage,
@@ -104,6 +106,7 @@ export function floorPlan({
     lift: liftDock(w + extension),
     floor,
     storey,
+    frontage,
     nook,
     board,
     depth,
@@ -151,7 +154,7 @@ export function clear(a, b, boxes, r = 0.255) {
 }
 
 // A visibility graph is small enough to rebuild for every furniture edit.
-export function route(plan, from, to, obstacles = []) {
+export function route(plan, from, to, obstacles = [], finish = roundedPath) {
   const boxes = [...plan.blocks, ...obstacles]
   let points = [from, to]
   for (const { x, z, w, d } of boxes)
@@ -187,7 +190,10 @@ export function route(plan, from, to, obstacles = []) {
   }
   const path = []
   for (let n = 1; n != null; n = prev[n]) path.unshift(points[n])
-  const rounded = [from]
+  return finish(path, boxes)
+}
+export function roundedPath(path, boxes) {
+  const rounded = [path[0]]
   for (let i = 1; i < path.length - 1; i++) {
     const a = path[i - 1],
       b = path[i],
@@ -202,7 +208,11 @@ export function route(plan, from, to, obstacles = []) {
     if (arc.every((v, i) => !i || clear(arc[i - 1], v, boxes))) rounded.push(...arc)
     else rounded.push(b)
   }
-  rounded.push(to)
+  rounded.push(path.at(-1))
+  return measuredPath(rounded)
+}
+export function measuredPath(rounded) {
+  const from = rounded[0], to = rounded.at(-1)
   const lengths = [0]
   for (let i = 1; i < rounded.length; i++) lengths.push(lengths.at(-1) + dist(rounded[i - 1], rounded[i]))
   const length = lengths.at(-1)
@@ -214,7 +224,7 @@ export function route(plan, from, to, obstacles = []) {
   }
   return { length, points: rounded, at }
 }
-function seatBlock([x, z], i) {
+export function seatBlock([x, z], i) {
   return { name: 'chair' + i, x, z, w: 0.27, d: 0.27 }
 }
 
@@ -254,13 +264,14 @@ export function footfall(phase, side, step = 0.58, path) {
     x: mix(a.x, b.x, travel),
     z: mix(a.z, b.z, travel),
     yaw: turn(a.yaw, b.yaw, travel),
-    lift,
+    lift: a.y === undefined ? lift : mix(a.y, b.y, travel) + lift +
+      Math.abs(b.y - a.y) * Math.sin(Math.PI * swing),
     pitch,
   }
 }
 
 // Anchor contacts to the route through corners, including during scrubbing.
-function walking(r, back, elapsed, s, x, z, yaw) {
+export function walking(r, back, elapsed, s, x, z, yaw) {
   const count = Math.max(2, Math.round(r.length / 0.58))
   const step = r.length / count
   const forward = back ? r.length - s : s
@@ -281,6 +292,7 @@ function walking(r, back, elapsed, s, x, z, yaw) {
     return {
       x: dx * Math.cos(yaw) - dz * Math.sin(yaw),
       z: dx * Math.sin(yaw) + dz * Math.cos(yaw),
+      y: r.contact?.(pos, s),
       yaw: angle - yaw,
     }
   }
@@ -332,7 +344,7 @@ function journey(plan, index, kind) {
 }
 // Check the two timelines together. If two paths cross, stagger getting
 // up from the desks. Both walks can then run at their natural cadence.
-function distanceAlong(route, seconds) {
+export function distanceAlong(route, seconds) {
   const u = Math.max(0, Math.min(route.duration, seconds))
   const accel = (s) => (s < 0.36 ? (s * s) / 0.72 : s - 0.18)
   return u < route.duration / 2
@@ -342,7 +354,7 @@ function distanceAlong(route, seconds) {
 // One reversible transfer for the swivel chair, meeting stool and live
 // arrivals. Gather the feet, lean over them, then lift the hips. The rig
 // uses the same setback as the route to keep both soles on the floor.
-function chairTransfer(phase, travel = 0.29) {
+export function chairTransfer(phase, travel = 0.29) {
   const sit = 1 - smooth(phase, 0.38, 1)
   const slide = smooth(phase, 0, 0.45)
   const setback = travel * slide * sit
@@ -468,7 +480,7 @@ export function boardVisit(plan, index) {
   }
 }
 
-function departures(routes) {
+export function departures(routes) {
   const [a, b] = routes
   if (!b) return [0, 0]
   let best = [0, 0],

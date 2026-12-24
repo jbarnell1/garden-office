@@ -443,7 +443,7 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 
 ### 21. Life on the terraces
 
-**Planned.** Fix the view from below first. Then let people use the [six terraces](docs/TERRACES.md) for breaks, conversations and focused work. Keep the quiet pace of a real office. Someone can always reach an agent immediately, wherever the character happens to be.
+**In progress.** Fix the view from below first. Then let people use the [six terraces](docs/TERRACES.md) for breaks, conversations and focused work. Keep the quiet pace of a real office. Someone can always reach an agent immediately, wherever the character happens to be.
 
 **First scene to prove.** In Cascadia, Iris takes a break, leaves her desk with a mug, steps down and settles by the fire. A review request arrives. Her status changes immediately. Select her or her assigned desk to open the same conversation while she puts down the mug. Later, two colleagues look over a shared change at the upstairs tea table. A quick reply can arrive before either person stands up.
 
@@ -455,6 +455,8 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 - **Pass when** near rails remain in front, distant supports disappear behind terrain, visible piers meet the ground, and trees never shear at a floor edge. Verify continuous motion and reverse travel across all six regions before adding effects.
 
 #### 21.2 · Make places walkable
+
+Generate a recessed courtyard and a continuous, curved walk that wraps the building from the garden to the café. Let the available frontage, furnishings and circulation determine where the floor changes level. Carry trim, railings, foundations and planting through the threshold. Check the result from overhead and eye level across team sizes, upper floors and custom layouts.
 
 Extend the [terrace plan](public/veranda-plan.js) with entrances, walkable surfaces, seat heights, facing directions, prop locations, obstacles and capacity. Use the physical storey and actual deck scale. Join the existing [indoor routes](public/blocking.js) at a clear threshold. Sample the cedar step and Kyoto’s curved bridge for foot placement, body height and contact shadows. Keep labels, camera targets and picking attached to the moving person.
 

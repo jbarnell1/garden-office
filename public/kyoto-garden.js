@@ -1,4 +1,6 @@
 import { bambooRocker } from './bamboo-rocker.js'
+import { bridgePath } from './terrace-sites.js'
+export { bridgePath }
 import { leafBrush } from './leaf-shape.js'
 import * as T from './three.js'
 import { blade, clump, flower, stone } from './garden-craft.js'
@@ -114,10 +116,6 @@ function bonsai(k, root) {
 }
 
 // Normalized walking axis. Endpoints meet the two engawa landings.
-export function bridgePath(t) {
-  return [-0.67 - 0.16 * t, 0.213 + 0.176 * (1 - t * t), t * 0.82]
-}
-
 function crossing(k) {
   const red = vermilion
   for (let j = -10; j <= 10; j++) {

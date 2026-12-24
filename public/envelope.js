@@ -1,5 +1,6 @@
 import { fanlight, transom, border } from './regional-joinery.js'
 import { gardenBays } from './garden-bays.js'
+import { buildPromenade } from './promenade.js'
 import { buildVeranda } from './veranda.js'
 import * as THREE from './three.js'
 import {
@@ -27,6 +28,12 @@ export function buildEnvelope(plan, palette, kit) {
     half = (galleryEnd + 1.18) / 2
 
   function layFloor() {
+    // The threshold is a real cut in the floor, including its underside
+    // and border inlays. Keep the rear wall on its original datum.
+    const cut = plan.frontage ? plan.frontage.recess + .62 : 0
+    const depth = plan.depth - cut, Z = depth / 2
+    const block = (mat,tint,x,y,z,...args) => kit.block(mat,tint,x,y,z-cut/2,...args)
+    const place = (geo,mat,tint,x,y,z) => kit.place(geo,mat,tint,x,y,z-cut/2)
     // Cutaway slab. Thin, recessed joints and a shadow line along the edge.
     block(stone, finishSet.shade, 0, -0.212, 0, width - 0.12, 0.062, depth - 0.12)
     block(ash, finishSet.trim, 0, -0.176, 0, width - 0.054, 0.02, depth - 0.054)
@@ -87,7 +94,7 @@ export function buildEnvelope(plan, palette, kit) {
     // The open edges show cross sections of the deck and the sill beneath.
     // Decorative clay inlays follow that border, flush with the walking plane.
     if (!plan.headquarters && ['kyoto', 'venice'].includes(plan.region))
-      border(kit, X, Z, plan.region === 'kyoto')
+      border({ ...kit, block }, X, Z, plan.region === 'kyoto')
     else if (patio) {
       for (const front of [true, false]) {
         const span = front ? width - 0.35 : depth - 0.52
@@ -118,7 +125,7 @@ export function buildEnvelope(plan, palette, kit) {
   function potGlazes() {
     // Keep each planter registered to the foliage and the soft contact
     // shadow. The local glazes change with the room, never with the season.
-    for (const [x, z, size] of cornerPots(width, depth)) {
+    for (const [x, z, size] of cornerPots(width, depth, plan.frontage)) {
       const r = 0.285 * size,
         h = 0.45 * size
       const body = cedar ? 0x9ca995 : coastal ? 0x628ca6 : 0xd98160
@@ -189,7 +196,7 @@ export function buildEnvelope(plan, palette, kit) {
 
   // Both facades share a kit. Distances along the wall start at the far corner.
   function facade(back) {
-    const span = back ? width : depth
+    const span = back ? width : depth - (plan.frontage?.wallCut ?? 0)
     const box = (mat, color, u, y, inset, length, height, thickness, turn = 0) =>
       back
         ? block(mat, color, -X + u, y, -Z + inset, length, height, thickness, turn)
@@ -409,6 +416,7 @@ export function buildEnvelope(plan, palette, kit) {
   layFloor()
   if (plan.veranda) buildVeranda(plan, palette, kit)
   potGlazes()
-  gardenBays(plan, detail(false))
+  if (plan.frontage) buildPromenade(plan, plan.region, kit)
+  gardenBays({...plan, depth:depth-(plan.frontage?.wallCut??0)}, detail(false))
   return { X, Z, galleryEnd, gallery, half, back: facade(true), left: facade(false) }
 }

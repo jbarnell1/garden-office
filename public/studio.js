@@ -807,6 +807,7 @@ function footprint(plan) {
   if (options.setting === 'studio') return plan
   return {
     floor: 0,
+    groundFloor: office.floors[0].plan,
     form: plan.form,
     width: Math.max(...office.floors.map((f) => f.plan.width)),
     veranda: office.floors.some((f) => f.plan.veranda),

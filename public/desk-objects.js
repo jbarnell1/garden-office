@@ -136,6 +136,7 @@ export function arrangeDesk(desk, p, index) {
     moving.set(desk, props)
   }
   const [cup, notes, aux, drops, pot] = moving.get(desk)
+  cup.visible = !p.brew?.carry
   const { habit, reach = 0, handBeat = 0, tilt = 0, document = 0 } = p
   const point = mugPoint(index, habit === 'drink' ? handBeat : 0, habit === 'drink' ? tilt : 0)
   cup.position.set(point.x, point.y, point.z - 0.7)

@@ -8,6 +8,7 @@ import { recordSpots } from './stereo-picking.js'
 import { roomPicker } from './room-picking.js'
 import { aisleMove, catCamera, windowSeat } from './cat-camera.js'
 import { liftLayers, ridePose } from './ride.js'
+import { renderLandscape, renderVeil } from './exterior-depth.js'
 import { sunlight } from './climate.js'
 import { daylight } from './core.js'
 import { fitLens, aimLens } from './lens.js'
@@ -277,7 +278,11 @@ export function createStudio(canvas) {
     root.traverse(({ material: mat }) => {
       if (!mat?.isMeshStandardMaterial || mat.transparent || mat.userData.cloud) return
       mat.userData.cloud = true
-      mat.onBeforeCompile = (shader) => {
+      const before = mat.onBeforeCompile.bind(mat)
+      const key = mat.customProgramCacheKey()
+      mat.customProgramCacheKey = () => key + '-cloud'
+      mat.onBeforeCompile = (shader, renderer) => {
+        before(shader, renderer)
         shader.uniforms.cloudBand = shadowBand
         shader.fragmentShader =
           'uniform vec2 cloudBand;\n' +
@@ -443,6 +448,7 @@ export function createStudio(canvas) {
     const key = JSON.stringify([
       plan.floor,
       plan.storey,
+      plan.frontage,
       plan.headquarters,
       plan.form,
       plan.bed,
@@ -555,7 +561,7 @@ export function createStudio(canvas) {
     if (plan.garden) shade(roomGroup, ...plan.bed, 2.28, 2.3, 0.63)
     shade(roomGroup, ...plan.cafe, 1.37, 3.5, 0.36)
     shade(roomGroup, ...plan.table, 1.45, 1.55, 0.47)
-    for (const [x, z] of cornerPots(plan.width, plan.depth)) shade(roomGroup, x, z, 1.2, 1.26, 0.53)
+    for (const [x, z] of cornerPots(plan.width, plan.depth, plan.frontage)) shade(roomGroup, x, z, 1.2, 1.26, 0.53)
     yield
     catchCloud(roomGroup)
     const dressing = plan.headquarters ? { apply() {}, lighting() {} } : roomDecor(plan, roomGroup, nook)
@@ -681,6 +687,11 @@ export function createStudio(canvas) {
       next,
       region,
       groundPlan.width,
+      groundPlan.groundFloor?.width,
+      groundPlan.groundFloor?.depth,
+      groundPlan.groundFloor?.frontage?.recess,
+      groundPlan.groundFloor?.form,
+      groundPlan.groundFloor?.veranda,
       groundPlan.form,
       groundPlan.depth,
       groundPlan.floor,
@@ -1173,7 +1184,7 @@ export function createStudio(canvas) {
       cab.visible = false
       actors[rider].root.visible = footShade[rider].visible = false
       floorRoot.position.y = motion.from
-      if (motion.outgoing > 0) layers.capture(false, scene, camera)
+      if (motion.outgoing > 0) layers.capture(false, scene, camera, hillside && exterior)
       floorRoot.position.y = 0
       floorRoot.visible = false
       const { root, entry, seated } = landing
@@ -1190,18 +1201,17 @@ export function createStudio(canvas) {
         entry.ambience.update(conditions)
         root.position.y = motion.to
         scene.add(root)
-        layers.capture(true, scene, camera)
+        layers.capture(true, scene, camera, hillside && exterior)
         scene.remove(root)
         if (entry.room === room) floorRoot.add(room)
       }
       cab.visible = actors[rider].root.visible = footShade[rider].visible = true
       scene.add(actors[rider].root, footShade[rider])
     }
-    renderer.clear()
-    renderer.render(exterior.scene, camera)
-    renderer.clearDepth()
+    renderLandscape(renderer, camera, exterior, hillside)
     if (motion) layers.composite(motion)
     renderer.render(scene, camera)
+    if (hillside) renderVeil(renderer, camera, exterior)
     if (motion) {
       floorRoot.add(actors[rider].root, footShade[rider])
       floorRoot.visible = true
@@ -1390,7 +1400,7 @@ export function createStudio(canvas) {
       desiredEl = T.MathUtils.clamp(desiredEl + y * 0.006, 0, Math.PI / 2 - 0.001)
     },
     pick(x, y) {
-      const hit = pickObject?.(floorRoot, structure, camera, width, height, x, y)
+      const hit = pickObject?.(floorRoot, structure, camera, width, height, x, y, hillside && exterior)
       return typeof hit === 'string' ? { action: hit } : hit
     },
   }

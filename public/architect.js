@@ -1,3 +1,4 @@
+import { planFrontage } from './veranda-plan.js'
 import { capacityOf, formOf, wingSlots } from './wing-plan.js'
 import { conversation } from './shared-glance.js'
 import { roomName } from './floor-names.js'
@@ -161,6 +162,7 @@ export function generate(key, level, roles, config, prior = [], colleagues = [],
   const floor = roles.includes('planning') ? 1 : roles.includes('intake') ? 0 : level % 2
   const glass = config.glass && bays.includes(1)
   const name = roomName(roles)
+  const stations = bays.map((i) => slots[i])
   return {
     ...config,
     form,
@@ -171,7 +173,8 @@ export function generate(key, level, roles, config, prior = [], colleagues = [],
     glass,
     zones: roles,
     bays,
-    stations: bays.map((i) => slots[i]),
+    stations,
+    frontage: planFrontage(config, stations, level),
     capacity,
   }
 }

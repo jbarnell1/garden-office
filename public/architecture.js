@@ -103,9 +103,9 @@ export const archLight = { spring: 2.081, height: 0.922, radius: 0.455, rise: 0.
 // On a compact floor the review room shares the gallery's last post.
 export const galleryEdge = (width, glass) => (glass ? Math.min(1.18, width / 2 - 4.08) : 1.18)
 
-export function cornerPots(width, depth) {
+export function cornerPots(width, depth, frontage) {
   return [
-    [-width / 2 + 0.72, depth / 2 - 0.66, 1.15],
+    [...(frontage?.palm ?? [-width / 2 + 0.72, depth / 2 - 0.66]), 1.15],
     [width / 2 - 0.6, -depth / 2 + 0.63, 0.91],
   ]
 }

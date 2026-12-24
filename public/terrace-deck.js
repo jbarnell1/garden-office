@@ -64,7 +64,7 @@ function bank(k, region, { rear, left, front }, f) {
   }
 }
 
-function bay(k, region, { rear, front }, f) {
+function bay(k, region, { rear, front, y: drop }, f) {
   const sun = region === 'socal',
     cedar = region === 'cascadia'
   const shades = sun
@@ -112,7 +112,15 @@ function bay(k, region, { rear, front }, f) {
   for (const side of [-1, 1])
     k.box(f.trim, side * 1.59, y - 0.132, (rear + 0.89) / 2, 0.064, 0.178, 0.89 - rear)
   if (cedar && rear < -0.9) {
-    boards(k, -1.6, 1.6, rear, -0.824, 0.175, 3, [0xf2bd85, 0xeab279, 0xd99861])
+    boards(k, -1.6, 1.6, rear, -0.824, .005-drop, 3, [0xf2bd85, 0xeab279, 0xd99861])
+    if (drop < -.2) {
+      k.box(f.shade, 0,.085,-.93,3.19,.17,.218)
+      for (const [top,back,front] of [[.20,-.824,-.59],[.10,-.59,-.405]]) {
+        k.box(f.post,0,top/2,(back+front)/2,1.42,top,front-back)
+        k.box(f.highlight,0,top-.018,front,1.43,.034,.029)
+      }
+      return
+    }
     k.box(f.post, 0, 0.048, -0.724, 1.34, 0.091, 0.24)
     k.box(f.highlight, 0, 0.079, -0.604, 1.347, 0.033, 0.025)
   }

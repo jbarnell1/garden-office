@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import { seedGround } from './exterior-depth.js'
 import { smooth } from './blocking.js'
 
 // Measure both floors relative to the same travelling cab. A single
@@ -55,8 +56,9 @@ export function liftLayers(renderer) {
       renderer.initTexture(u.value)
     }
   }
-  function capture(arriving, scene, camera) {
+  function capture(arriving, scene, camera, exterior) {
     renderer.clear()
+    if (exterior) seedGround(renderer, camera, exterior)
     renderer.render(scene, camera)
     renderer.copyFramebufferToTexture(arriving ? uniforms.arrive.value : uniforms.depart.value)
   }

@@ -143,9 +143,10 @@ function keepsakes(group, desks) {
 
 function seasonal(group, plan, name) {
   const { add, finish } = collection(group, name)
+  const [bedX, bedZ] = plan.frontage?.bed ?? [0.24, plan.depth / 2 - 0.29]
   for (let i = 0; i < 7; i++) {
-    const x = 0.24 + (i - 3) * 0.251,
-      z = plan.depth / 2 - 0.122 + 0.011 * sin(i * 7),
+    const x = bedX + (i - 3) * 0.251,
+      z = bedZ + 0.168 + 0.011 * sin(i * 7),
       r = 0.083 + 0.018 * cos(i * 2.4)
     if (name === 'Winter') {
       // Little turned-wood firs sit among the live plants. Round the hem
@@ -226,13 +227,14 @@ function place(group, name, geometry, material) {
 // The three apertures match the gallery wall and the recessed bookshelf in
 // atelier.js. Each rivulet leaves a fine trail where the bead just passed.
 function rainOnGlass(group, plan, clock) {
+  const cut = plan.frontage?.wallCut ?? 0
   const w = plan.width / 2,
     d = plan.depth / 2
   const end = galleryEdge(plan.width, plan.glass)
   const panes = [
     new T.PlaneGeometry(w - 1.28, 2.71).translate((-w - 1.08) / 2, 1.54, -d + 0.054),
     new T.PlaneGeometry(w - end - 0.1, 2.71).translate((w + end - 0.1) / 2, 1.54, -d + 0.054),
-    new T.PlaneGeometry(plan.depth - 2.32, 2.71).rotateY(PI / 2).translate(-w + 0.054, 1.54, 1.06),
+    new T.PlaneGeometry(plan.depth - cut - 2.32, 2.71).rotateY(PI / 2).translate(-w + 0.054, 1.54, 1.06 - cut / 2),
   ]
   if (plan.telescope) panes.splice(1, 1)
   const material = new T.ShaderMaterial({

@@ -9,9 +9,10 @@ import { galleryObject, pictureStand, planterObject } from './decor-objects.js'
 // the same origin as the actual decoration when the footprint changes.
 function surfaces(plan) {
   const d = plan.depth / 2
+  const [bedX, bedZ] = plan.frontage?.bed ?? [.24, d-.29]
   return {
     gallery: new T.Vector3(galleryEdge(plan.width, plan.glass) - 0.49, 0.519, -d + 0.295),
-    planter: new T.Vector3(0.24, 0.27, d - 0.29),
+    planter: new T.Vector3(bedX, 0.27, bedZ),
     rug: new T.Vector3(plan.table[0], 0.005, plan.table[1]),
     nook: new T.Vector3(plan.nook[0], 0, plan.nook[1]),
   }

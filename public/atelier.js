@@ -54,6 +54,8 @@ export function buildAtelier(
   {
     form,
     passage,
+    frontage,
+    storey,
     width = 10,
     depth = 7.6,
     glass: study = true,
@@ -159,7 +161,7 @@ export function buildAtelier(
   }
 
   const { X, Z, galleryEnd, gallery, half, back, left } = buildEnvelope(
-    { width, depth, study, loft, headquarters, floor, veranda, region },
+    { width, depth, study, loft, headquarters, floor, veranda, region, frontage, storey },
     { finishSet, cedar, coastal, patio, oak, blonde, bronze, brass, cream },
     { block, place, turned, stone, ash, clay, metal, glass, paper },
   )

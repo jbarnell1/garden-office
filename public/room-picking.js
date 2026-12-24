@@ -4,6 +4,7 @@ import { sofa } from './cat-sites.js'
 import { galleryEdge } from './architecture.js'
 import { lobbyBoard } from './blocking.js'
 import { fittingSeat } from './zones.js'
+import { terrainBlocks } from './exterior-depth.js'
 
 // Give the smallest pieces a fingertip-sized halo. It only applies on
 // their own cabinet or cushion, never through a worker, tree or desk.
@@ -112,7 +113,7 @@ export function roomPicker({
     person.max.set(x + 1, 2.4, z + 1)
     return ray.ray.intersectsBox(person)
   }
-  return (root, structure, camera, width, height, x, y) => {
+  return (root, structure, camera, width, height, x, y, exterior) => {
     if (!width || !height) return
     ray.setFromCamera(point.set((2 * x) / width - 1, 1 - (2 * y) / height), camera)
     if (structure.garden && structure.garden !== lastGarden) {
@@ -150,10 +151,11 @@ export function roomPicker({
         if (!inside(pane.object, lift) && !doors.some((item) => inside(pane.object, item))) continue
         let node = pane.object
         while (node?.visible) node = node.parent
-        if (!node) return 'lift'
+        if (!node && !terrainBlocks(exterior, ray.ray, pane.distance)) return 'lift'
       }
     }
     if (!hit) return door()
+    if (terrainBlocks(exterior, ray.ray, hit.distance)) return door()
     // A monitor still belongs to its assigned seat when the owner is
     // across the room. A visitor in front of it takes priority.
     const index = actors.findIndex((actor) => inside(hit.object, actor.root))

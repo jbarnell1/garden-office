@@ -9,8 +9,10 @@ import { windowShelf } from './window-shelf.js'
 import { windowActors, windowDesk } from './window-actors.js'
 import { bayCentre, bayRadius, verandaOutline } from './veranda-plan.js'
 import { fitLens, aimLens } from './lens.js'
+import { renderLandscape, renderVeil, terrainBlocks } from './exterior-depth.js'
 import * as T from './three.js'
 
+import { promenadeModel } from './promenade.js'
 import { courtyard } from './courtyard.js'
 const step = 3.48
 const V = (x, y, z) => new T.Vector3(x, y, z)
@@ -175,6 +177,7 @@ export function createBuilding(renderer, dispose) {
   let halfSpan = 1
   let gardenPose
   let key, model, layout, windows, az, el, zoom, offsetX, offsetY
+  let landscape
   function reset() {
     az = 0.335
     el = 0.224
@@ -525,10 +528,10 @@ export function createBuilding(renderer, dispose) {
       },
       air,
     )
-    renderer.clear()
-    renderer.render(exterior.scene, camera)
-    renderer.clearDepth()
+    renderLandscape(renderer, camera, exterior, true)
+    landscape = exterior
     renderer.render(scene, camera)
+    renderVeil(renderer, camera, exterior)
     const probe = new T.Vector3()
     const labels = windows.map(({ anchor, span }) => {
       const point = anchor.clone().project(camera)
@@ -556,10 +559,11 @@ export function createBuilding(renderer, dispose) {
       if (el > 1.26) return
       const { clientWidth: w, clientHeight: h } = renderer.domElement
       ray.setFromCamera(new T.Vector2((x * 2) / w - 1, 1 - (y * 2) / h), camera)
-      return ray.intersectObjects(
+      const hit = ray.intersectObjects(
         windows.map((b) => b.hit),
         false,
-      )[0]?.object.userData
+      )[0]
+      if (hit && !terrainBlocks(landscape, ray.ray, hit.distance)) return hit.object.userData
     },
     orbit(dx, dy) {
       az = clamp(az + 0.006 * dx, 0.025, 1.08)

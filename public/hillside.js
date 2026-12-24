@@ -1,5 +1,6 @@
 import { leafSprays } from './leaf-sprays.js'
 import { canopyView } from './canopy-view.js'
+import { groundLayer, veilLayer, registerTerrain } from './exterior-depth.js'
 import { wingFoundation, wingBelow } from './wing-grounds.js'
 import { circulation } from './wing-plan.js'
 import { regionalGroves } from './regional-groves.js'
@@ -66,7 +67,11 @@ const fragmentShader = `
  void main(){
    float alpha=coverage;
    #ifdef CANOPY
-     if(visibility<.003) discard;
+     #ifdef FADE
+       if(visibility<.003 || visibility>.999) discard;
+     #else
+       if(visibility<.999) discard;
+     #endif
      alpha*=visibility;
    #endif
    float distanceFog=smoothstep(10.,29.,length(world.xz));
@@ -108,11 +113,12 @@ const storey = 3.28
 export const floorRise = (level) => storey * min(5, max(0, level))
 
 export function headland(scene, plan, season, region) {
-  const route = circulation(plan)
+  const ground = plan.groundFloor ?? plan
+  const route = circulation(ground)
   const extra = route?.extension ?? 0
   const pacific = region === 'socal' && season !== 'Winter'
-  const w = plan.width / 2,
-    d = plan.depth / 2
+  const w = ground.width / 2,
+    d = ground.depth / 2
   // Sheltered coves to the north and west leave an open channel behind
   // the two glazed walls. Scaled from the footprint, not the camera.
   const islands = [
@@ -185,16 +191,16 @@ export function headland(scene, plan, season, region) {
     add(geo.translate(x, y, z), tone)
   }
   const shadeSpots = []
-  const terrace = bayCentre(plan.width)
-  const deck = terracePlan({ ...plan, storey: 0 }, region)
+  const terrace = bayCentre(ground.width)
+  const deck = terracePlan({ ...ground, storey: 0 }, region)
   const garden = deck.bounds
   for (let i = -1; i <= 1; i++)
     shadeSpots.push({ x: garden.x + i * garden.width * .33, z: garden.z, r: garden.depth * .62 })
   const clearPath = (x, z) =>
     (Math.abs(x - garden.x) < garden.width / 2 + .09 && Math.abs(z - garden.z) < garden.depth / 2 + .18) ||
     (z > d - 0.31 && z < d + 5.75 && Math.abs(x - path(z - d)) < 1.12 + 0.109 * (z - d)) ||
-    (plan.veranda && Math.abs(x - terrace) < bayRadius + 0.16 && z > d - 0.2 && z < d + bayDepth + 0.03)
-  if (plan.veranda)
+    (ground.veranda && Math.abs(x - terrace) < bayRadius + 0.16 && z > d - 0.2 && z < d + bayDepth + 0.03)
+  if (ground.veranda)
     for (let i = 0; i < 4; i++) shadeSpots.push({ x: terrace - 1.5 + i, z: d + 0.58, r: 1.28 })
   const treeList = []
   function grove(x, z, h) {
@@ -305,7 +311,7 @@ export function headland(scene, plan, season, region) {
   // The projecting joists rest on the hill. Sink each pier separately
   // through its slope, particularly where the outer end meets a cliff.
   const fascia = finish(region)
-  const beamZ = d + .94
+  const beamZ = deck.z + .12 * deck.sz
   const beamTop = deck.y - .155
   box(deck.x, beamTop - .122, beamZ, deck.sx * 2.97, .244, .214, fascia.shade)
   for (const side of [-1, 1]) {
@@ -317,8 +323,13 @@ export function headland(scene, plan, season, region) {
     box(x, base + .18, beamZ, .349, .067, .342, 0xc0a995)
   }
   // A stone plinth with a recessed timber shadow line follows the footprint.
-  box(0, -0.58, 0, 2 * w - 0.16, 0.68, 2 * d - 0.16, 0x998675)
-  box(0, -0.271, 0, 2 * w - 0.045, 0.06, 2 * d - 0.045, 0x785e4d)
+  const recess = ground.frontage?.recess ?? 0
+  const returnX = -3.34
+  for (const [y, margin, size, tint] of [[-.58,.08,.68,0x998675],[-.271,.0225,.06,0x785e4d]]) {
+    box(0, y, -recess / 2, 2 * (w - margin), size, 2 * (d - margin) - recess, tint)
+    if (recess > 0)
+      box((returnX + w) / 2, y, d - margin - recess / 2, w - returnX - 2 * margin, size, recess, tint)
+  }
   for (const side of [false, true]) {
     const span = side ? d : w
     const count = Math.ceil((span * 2) / 0.67)
@@ -328,7 +339,7 @@ export function headland(scene, plan, season, region) {
       box(
         side ? w - 0.063 : p,
         -0.506,
-        side ? p : d - 0.063,
+        side ? p : d - 0.063 - (p < returnX ? recess : 0),
         side ? 0.081 : l,
         0.39,
         side ? l : 0.081,
@@ -559,6 +570,7 @@ export function headland(scene, plan, season, region) {
   const firstBlade = pos.length / 3
   const weights = plantBorder({ region, season, height, vertex, ind, stones: scatter, clearPath })
   const mesh = flush('Alpine headland')
+  mesh.layers.enable(groundLayer)
   const sway = new Float32Array(mesh.geometry.attributes.position.count)
   sway.set(weights, firstBlade)
   mesh.geometry.setAttribute('sway', new T.BufferAttribute(sway, 1))
@@ -583,11 +595,22 @@ export function headland(scene, plan, season, region) {
     crowns.push({ ...tree, top, radius: Math.sqrt(radius), start, end })
   }
   const canopy = flush('Near trees')
+  canopy.layers.enable(groundLayer)
   canopy.material = mat.clone()
   canopy.material.uniforms = uniforms
   canopy.material.defines = { CANOPY: 1 }
   canopy.renderOrder = 0
-  const fadeTrees = canopyView(canopy, plan, crowns, region)
+  // A fading crown blends over the finished floor. Writing partial
+  // opacity to the exterior depth buffer would cut holes in the room.
+  const veil = canopy.clone()
+  veil.name = 'Fading trees'
+  veil.layers.set(veilLayer)
+  veil.material = mat.clone()
+  veil.material.uniforms = uniforms
+  veil.material.defines = { CANOPY: 1, FADE: 1 }
+  scene.add(veil)
+  registerTerrain(scene, mesh, canopy)
+  const fadeTrees = canopyView(canopy, ground, crowns, region)
   function shadeGround(x, z, size) {
     // Shade the meadow around each crown without a second shadow map.
     const buffer = mesh.geometry.attributes
@@ -817,9 +840,15 @@ export function headland(scene, plan, season, region) {
       tier.position.y = i * storey + part - rise - 0.225
       tier.scale.y = plan.headquarters ? 1 : part
     }
+    veil.visible = scene.userData.veil = false
     if (!enabled) return
     sea.position.y = forest.position.y = mesh.position.y = canopy.position.y = -rise
     fadeTrees(eye, rise)
+    veil.position.y = -rise
+    veil.visible = scene.userData.veil = crowns.some(({start})=>{
+      const alpha=canopy.geometry.attributes.canopy.array[start]
+      return alpha>0 && alpha<255
+    })
     boat.position.set(-w - 5.5, -rise + 0.024 * sin(clock * 1.38), -1.7 + 0.32 * sin(clock * 0.25))
     crossing.position.set(
       -38 + 0.7 * leg,

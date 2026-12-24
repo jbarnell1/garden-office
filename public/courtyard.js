@@ -13,6 +13,7 @@ import * as T from './three.js'
 import { atelierKit } from './atelier-kit.js'
 import { finish } from './architecture.js'
 import { gardenAnimals } from './courtyard-life.js'
+import { finishTerrace } from './terrace-material.js'
 
 const { sin, cos, PI } = Math
 const gold = 0xe8a350,
@@ -20,7 +21,12 @@ const gold = 0xe8a350,
   iron = 0x375459,
   green = 0x416c51
 function craft() {
-  const { add, bake } = atelierKit()
+  const kit = atelierKit()
+  let vertices = 0
+  function add(g, ...args) {
+    vertices += g.attributes.position.count
+    kit.add(g, ...args)
+  }
   const box = (c, x, y, z, w, h, d, p = 0, a = 0, r = 0) =>
     add(new T.BoxGeometry(w, h, d), c, x, y, z, p, a, r)
   const orb = (c, x, y, z, w, h, d, r = 0, a = 0) =>
@@ -57,7 +63,7 @@ function craft() {
       )
     }
   }
-  return { add, box, orb, pot, line, ring, planter, bake }
+  return { add, box, orb, pot, line, ring, planter, bake: kit.bake, count: () => vertices }
 }
 
 // The older studios share the joinery, with their own use for the extra space.
@@ -107,11 +113,14 @@ export function courtyard(plan, region, mini = false) {
   root.userData.bounds = bounds
   const k = craft()
   terraceDeck(k, profile, region)
+  const deckEnd = k.count()
+  let bedStart
   let pose = () => {}
   if (profile.pond) {
     const detail = { kyoto: kyotoGarden, venice, cape }[region]
     const move = detail(k, root, craft)
     const animate = gardenAnimals(root, region)
+    bedStart = k.count()
     const water = gardenWater(k, root, region)
     pose = (t, dusk, conditions, visitAge) => {
       animate(t, dusk, conditions, visitAge)
@@ -127,6 +136,7 @@ export function courtyard(plan, region, mini = false) {
   else if (!plan.headquarters && region === 'atlantic') readingPorch(k)
   else retreat(k, region, plan.headquarters)
   const garden = k.bake()
+  if (!mini) finishTerrace(garden, root, region, deckEnd, bedStart)
   pose.attach?.(garden)
   root.add(garden)
   // The whole building shares the same shape and lighting without casting tiny shadows.

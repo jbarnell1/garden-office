@@ -121,7 +121,7 @@ export function growInside(plan) {
     }
     plant(x, 0.4 * s, z, 0.26 * s)
   }
-  for (const point of cornerPots(plan.width, plan.depth)) palm(...point)
+  for (const point of cornerPots(plan.width, plan.depth, plan.frontage)) palm(...point)
   if (plan.garden && !plan.floor && !plan.headquarters) {
     const [x, z] = plan.bed
     geo(new T.CylinderGeometry(0.73, 0.7, 0.32, 54).translate(x, 0.16, z), 0xe3bc9a)
@@ -245,15 +245,16 @@ export function growInside(plan) {
       plant(x + Math.cos(az) * r, 0.36, z + Math.sin(az) * r, 0.13 + 0.109 * rnd())
     }
   }
-  box(0.24, 0.132, d - 0.29, 1.92, 0.265, 0.55, 0xf1dac2, 0.04)
-  box(0.24, 0.266, d - 0.29, 1.78, 0.016, 0.45, 0x706548)
+  const [bedX,bedZ] = plan.frontage?.bed ?? [0.24,d-.29]
+  box(bedX, 0.132, bedZ, 1.92, 0.265, 0.55, 0xf1dac2, 0.04)
+  box(bedX, 0.266, bedZ, 1.78, 0.016, 0.45, 0x706548)
   const flowers = new T.Group()
   flowers.name = 'Planter blooms'
   root.add(flowers)
   const stems = batch(flowers)
   for (let i = 0; i < 12; i++) {
-    const x = 0.24 + 0.149 * (i - 5.5),
-      z = d - 0.29 + (rnd() - 0.5) * 0.19
+    const x = bedX + 0.149 * (i - 5.5),
+      z = bedZ + (rnd() - 0.5) * 0.19
     plant(x, 0.27, z, rnd() * 0.115 + 0.145)
     for (let k = 0; k < 3; k++) {
       const o = V(x + 0.08 - rnd() * 0.16, 0.28, z + 0.1 - 0.2 * rnd()),
@@ -270,7 +271,7 @@ export function growInside(plan) {
   // Vines drape from the lintels, with stems attached to every leaf.
   for (const [x, z] of [
     [-w + 0.18, -d + 2.3],
-    [-w + 0.14, d - 0.58],
+    [-w + 0.14, d - 0.58 - (plan.frontage?.wallCut ?? 0)],
     ...(plan.telescope ? [] : [[w - 1.35, -d + 0.15]]),
     [-1.68, -d + 0.16],
   ]) {
