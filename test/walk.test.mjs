@@ -383,6 +383,6 @@ test('a hop lands where a walk would have, and never through a wall', () => {
   const clear = strideAhead(v, forward, field, [])
   assert.ok(clear.z > 0.3 && clear.z < 1 - bodyRadius + 0.05)
   assert.equal(v.z, visitorAt(field, 0, -1).z)
-  const wall = visitorAt(field, 0, 0.7)
+  const wall = visitorAt(field, 0, 0.8)
   assert.equal(strideAhead(wall, forward, field, []), undefined)
 })

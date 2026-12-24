@@ -520,6 +520,13 @@ body.walking:not(.walk-talking) aside {
   border-radius: 26px;
   font-size: 15px;
 }
+/* A tap leaves its hover behind. */
+#walk button.walk-focus:not(.ask):hover {
+  background: #fffef6f2;
+}
+#walk button.walk-focus.ask:hover {
+  background: #fff0ca;
+}
 #walk.by-touch button.walk-focus.on {
   pointer-events: auto;
 }
@@ -608,4 +615,19 @@ body.walking:not(.walk-talking) aside {
 .by-pad ~ #walk-list :focus {
   outline: 3px solid #d67733;
   outline-offset: 2px;
+}
+/* Next to a lift button, so the one below stays in sight. */
+#walk:not(.by-touch) .walk-focus.beside {
+  translate: calc(50% + 98px) -34px;
+}
+@media (max-width: 640px) {
+  #walk:not(.by-touch) .walk-focus.beside {
+    translate: 0 120px;
+  }
+}
+/* Focusing something near the edge would scroll the picture sideways. */
+body.walking main,
+.walking #stage,
+.walking #walk {
+  overflow: clip;
 }

@@ -5,7 +5,7 @@ import { bend, rise, stairs, stride } from './garden-walk.js'
 // draws the hill, so feet and grass agree.
 const cell = 0.05
 const steepest = 0.95
-const { abs, ceil, floor, hypot, sqrt } = Math
+const { ceil, floor, hypot } = Math
 
 /**
  * @param {{
@@ -16,7 +16,8 @@ const { abs, ceil, floor, hypot, sqrt } = Math
  * }} hill the front edge, half the width, the first drawn tread, sea level, the slope and what grows on it
  */
 export function gardenGround({ d, w, first, sea, terrain, solids, jetty }) {
-  const landing = stairs * stride
+  const landing = stairs * stride,
+    half = landing * 0.42
   const area = { x0: Math.min(-w - 7, jetty ? jetty.end - 0.4 : 0), x1: 2.6, z0: d - 1.2, z1: d + landing + 5 }
   const cols = ceil((area.x1 - area.x0) / cell),
     rows = ceil((area.z1 - area.z0) / cell)
@@ -35,14 +36,14 @@ export function gardenGround({ d, w, first, sea, terrain, solids, jetty }) {
         const x = area.x0 + (i + 0.5) * cell,
           t = area.z0 + (j + 0.5) * cell - d
         if (t < 0) continue
-        if (t < landing) {
-          const across = abs(x - bend(t)) / sqrt(1 + (0.38 * t) ** 2)
-          if (across < 0.61) {
-            ground[n] = tread(t)
+        const { along, across } = onStair(x, t)
+        if (along < landing) {
+          if (across < 0.62) {
+            ground[n] = tread(along)
             continue
           }
           // The rails. The meadow carries on behind them.
-          if (across < 0.76) continue
+          if (across < 0.71) continue
         }
         const timber = jetty?.at(x, t + d)
         if (timber !== undefined) {
@@ -58,6 +59,17 @@ export function gardenGround({ d, w, first, sea, terrain, solids, jetty }) {
         for (let i = Math.max(0, floor((x - r - area.x0) / cell)); i < cols && area.x0 + i * cell < x + r; i++)
           if (hypot(area.x0 + (i + 0.5) * cell - x, area.z0 + (j + 0.5) * cell - z) < r) ground[j * cols + i] = NaN
   }
+  // The treads fan out round the bend, so the step underfoot is the one whose
+  // nosing points this way, not the one straight across.
+  function onStair(x, t) {
+    let along = Math.max(0, t)
+    for (let i = 0; i < 6; i++) {
+      const lean = 0.38 * along, off = x - bend(along)
+      along += (t - along - lean * off) / (1 + lean * lean - 0.38 * off)
+      along = Math.max(0, Math.min(landing + 1, along))
+    }
+    return { along: along || t, across: hypot(x - bend(along), t - along) }
+  }
   /** Height underfoot, or NaN where nobody can stand. */
   function height(x, z) {
     if (!ground) survey()
@@ -69,5 +81,7 @@ export function gardenGround({ d, w, first, sea, terrain, solids, jetty }) {
   const shore = () => jetty && [jetty.end + 0.75, jetty.z]
   /** The foot of the front steps, where a visitor arrives. */
   const gate = () => [bend(landing + 0.5), d + landing + 0.5]
-  return { area, height, shore, gate }
+  /** Halfway down the front steps, clear of every desk. */
+  const steps = () => [bend(half), tread(half), d + half]
+  return { area, height, shore, gate, steps }
 }

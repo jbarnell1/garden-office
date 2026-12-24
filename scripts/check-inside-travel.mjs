@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
 import { startServer } from '../server.mjs'
 import { pretendPointer } from './pretend-pointer.mjs'
+import { chooseFloor } from './lift-steps.mjs'
 import { hookConfig, recordHook } from '../observer/index.mjs'
 
 const { values } = parseArgs({ options: { channel: { type: 'string' }, shots: { type: 'string' } } })
@@ -92,7 +93,7 @@ async function ride(tall) {
   const { page, issues, at, until, mode, shot, go } = await visit(tall, 'cascadia')
   assert.equal(await page.evaluate(() => globalThis.visit.floors()), 10)
   await go('lift')
-  await until(() => document.querySelector('.walk-focus.on')?.textContent.includes('Choose a floor'))
+  await until(() => document.querySelector('.walk-focus.on')?.textContent.includes('Step into the lift'))
   // People arrive and leave all through the ride.
   let coming = 0
   const churn = setInterval(() => {
@@ -100,9 +101,7 @@ async function ride(tall) {
     tall.hook('late' + n, 'SessionStart')
     if (n > 2) tall.hook('late' + (n - 3), 'SessionEnd')
   }, 300)
-  await page.keyboard.press('e')
-  await page.fill('#walk-list input', 'floor 10')
-  await page.keyboard.press('Enter')
+  await chooseFloor(page, 10)
   await mode('riding')
   const track = page.evaluate(async () => {
     const rows = []
@@ -116,6 +115,7 @@ async function ride(tall) {
     return rows
   })
   await until(() => globalThis.visit.walk.journey?.phase === 'shutting')
+  assert.ok(await page.evaluate(() => globalThis.visit.walk.at.x > globalThis.visit.engine.room.lift[0] - 0.6), 'rides where they stood')
   await shot('boarding')
   await until(() => globalThis.visit.walk.journey?.pose().level > 4)
   assert.match(await page.textContent('.walk-where'), /Going up.*of 1\d/)
@@ -143,11 +143,9 @@ async function ride(tall) {
   assert.ok(worst[2] < 12, 'nothing drawn at pitch ' + worst[0] + ', turn ' + worst[1] + ': ' + worst[2] + ' pixels')
   // A ride can be cut short. It still arrives where it was going.
   await go('lift')
-  await page.keyboard.press('e')
-  await page.fill('#walk-list input', 'floor 2')
-  await page.keyboard.press('Enter')
+  await chooseFloor(page, 2)
   await mode('riding')
-  await page.waitForTimeout(500)
+  await until(() => globalThis.visit.walk.journey?.phase === 'travelling')
   await page.keyboard.press('e')
   await until(() => globalThis.visit.walk.at?.mode === 'walking' && globalThis.visit.walk.at.level === 1)
   await page.keyboard.press('Escape')

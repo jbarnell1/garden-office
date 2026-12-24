@@ -56,6 +56,7 @@ import { freePlace, seatView, terracePlaces } from './terrace-seat.js'
 import { deliveryCard, invitation } from './delivery-card.js'
 import { takeEye, walkScene } from './walk-scene.js'
 import { liftDoors } from './lift-doors.js'
+import { liftControls } from './lift-controls.js'
 
 function stamp(assembly) {
   // Batch furniture in object space. Chairs and desks always retain separate transforms.
@@ -241,10 +242,8 @@ function glassLift() {
   box(cab, 0.01, 2.45, 0, 1.39, 0.045, 1.57, brass, 0.018)
   for (let i = 0; i < 9; i++) box(cab, -0.565 + i * 0.144, 2.48, 0, 0.124, 0.036, 1.39, oak, 0.012)
   box(cab, 0.01, 2.296, 0, 1.32, 0.024, 1.51, new T.MeshBasicMaterial({ color: 0xffefc2 }))
-  box(cab, -0.6, 1.22, -0.72, 0.17, 0.42, 0.08, green, 0.022)
-  for (let j = 0; j < 3; j++)
-    mesh(cab, new T.SphereGeometry(0.034, 12, 8), j === 1 ? 0xffebb9 : brass, -0.6, 1.11 + j * 0.11, -0.67)
   cab.userData.doors = liftDoors(cab)
+  cab.userData.buttons = liftControls(cab)
   return cab
 }
 function shadowMap() {
@@ -1002,6 +1001,7 @@ export function createStudio(canvas) {
     inside.show(eye?.blend === 1)
     const ride = eye?.ride
     cab.userData.doors(ride?.doors, ride?.sign)
+    const pressing = cab.userData.buttons(eye?.car, dt, !quiet)
     floorRoot.position.y = ride ? (level - ride.level) * storeyHeight : 0
     occupants = occupied
     if (decorDirty) refreshDecor()
@@ -1038,7 +1038,10 @@ export function createStudio(canvas) {
     // Between trips it waits at the edge of any building with somewhere to go.
     // Only a trip widens the view to follow it.
     deployed = deploy
-    parked = floors > 1 && !plan.headquarters
+    const waits = floors > 1 && !plan.headquarters
+    // Its floor is somewhere to stand, so the ground is read again.
+    if (eye && waits !== parked) layoutVersion++
+    parked = waits
     cab.visible = parked || deploy > 0
     cab.scale.setScalar(parked ? 1 : deploy)
     if (!quiet && !trip && !guest && (observed ? live : true)) {
@@ -1087,7 +1090,7 @@ export function createStudio(canvas) {
       motion: !quiet,
       dusk,
     })
-    const stirring = greetings.step(dt, !quiet) || settling || signalling
+    const stirring = greetings.step(dt, !quiet) || settling || signalling || pressing
     cab.position.set(ride?.x ?? dockX, ride ? 0 : arriving.value, plan.lift[1])
     const greeting = !guest && follow >= 0 && visitAge >= 0 && visitAge < greetingLength
     if (progress) frame.actors[sequenceData.ids[0]].position = [dockX, plan.lift[1]]
@@ -1413,6 +1416,7 @@ export function createStudio(canvas) {
     const spots = {
       lift: parked && !trip ? over(plan.lift[0], 2.72 + arriving.value, plan.lift[1]) : undefined,
       table: over(plan.table[0], 1.34 + groundHeight(plan, ...plan.table), plan.table[1]),
+      entrance: garden() && over(...garden().steps()),
     }
     return { ...frame, labels, spots, zoom, cameraMoving, playerMoving, catMoving, greeting, turning, stirring }
   }
@@ -1498,7 +1502,15 @@ export function createStudio(canvas) {
     ground() {
       inside.enclose(plan, structure.region, true)
       const moving = [...actors.map((a) => a.root), ...chairs, ...(partition?.doors ?? [])]
-      return inside.survey(plan, [...moving, card, signals.root, nook.cat, canopy].filter(Boolean), garden())
+      // The car as it stands open, wherever it is on its way in just now.
+      const place = cab.position.clone(), size = cab.scale.x
+      cab.position.set(plan.lift[0], 0, plan.lift[1])
+      cab.scale.setScalar(1)
+      const car = parked || plan.headquarters ? cab : undefined
+      const field = inside.survey(plan, [...moving, card, signals.root, nook.cat, canopy].filter(Boolean), garden(), car)
+      cab.position.copy(place)
+      cab.scale.setScalar(size)
+      return field
     },
     /** The direction through a point on the canvas, as plain numbers. */
     rayThrough(x, y) {
@@ -1539,6 +1551,10 @@ export function createStudio(canvas) {
     },
     get room() {
       return plan
+    },
+    /** A lift stands open on this floor. */
+    get lifts() {
+      return parked || !!plan.headquarters
     },
     get layoutVersion() {
       return layoutVersion

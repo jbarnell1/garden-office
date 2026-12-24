@@ -1,10 +1,10 @@
-// How someone likes to move on foot. Presentation only, so it is kept with
+// How someone likes to move on foot, and whether they ever have. Presentation only, so it is kept with
 // the other display choices. Nothing about where they walked is.
 export const angle = { least: 50, most: 84, usual: 64 }
-const switches = /** @type {const} */ (['steps', 'hop', 'keep', 'stick'])
+const switches = /** @type {const} */ (['steps', 'hop', 'keep', 'stick', 'been'])
 const { atan, max, min, PI, tan } = Math
 
-/** @typedef {{ view: number, steps: boolean, hop: boolean, keep: boolean, stick: boolean, hands: number }} WalkPrefs */
+/** @typedef {{ view: number, steps: boolean, hop: boolean, keep: boolean, stick: boolean, been: boolean, hands: number }} WalkPrefs */
 
 /**
  * Only the choices that make sense, from storage or a form.
@@ -27,7 +27,7 @@ export function walkPrefs(value) {
  * @param {boolean} motion
  */
 export function comfort(prefs, motion) {
-  const usual = { view: angle.usual, steps: !motion, hop: !motion, keep: false, stick: false }
+  const usual = { view: angle.usual, steps: !motion, hop: !motion, keep: false, stick: false, been: false }
   return { ...usual, ...walkPrefs(prefs) }
 }
 

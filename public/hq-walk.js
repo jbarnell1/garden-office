@@ -68,7 +68,7 @@ export function headquartersOnFoot({ engine, landscape, options, open, run, inva
     describe({ index, action }) {
       const { host, action: purpose } = departments[room.level]
       if (index !== undefined) return index === 0 ? { title: 'Talk to ' + host } : undefined
-      if (action === 'lift') return { title: 'Choose a floor' }
+      if (action === 'lift') return { title: 'Step into the lift' }
       if (['exhibit', 'gather'].includes(action)) return { title: purpose }
       if (action === 'telescope') return { title: room.sky ? 'Bring back the day' : 'See the night sky' }
       return {

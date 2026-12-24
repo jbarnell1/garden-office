@@ -11,6 +11,8 @@ const longestStep = 0.03
 const { abs, atan2, cos, exp, hypot, max, min, PI, sin } = Math
 export const wrap = (a) => atan2(sin(a), cos(a))
 export const ahead = (yaw) => [sin(yaw), cos(yaw)]
+/** The line of sight, as a direction. */
+export const sightline = ({ yaw, pitch }) => [sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)]
 export const toward = (from, to) => atan2(to[0] - from[0], to[1] - from[1])
 
 export function visitorAt(field, x, z, yaw = 0) {
@@ -40,7 +42,7 @@ export function walkStep(v, intent, dt, field, people = []) {
   v.vx += (wantX - v.vx) * ease
   v.vz += (wantZ - v.vz) * ease
   if (hypot(v.vx, v.vz) < 0.01 && !intent.forward && !intent.side) v.vx = v.vz = 0
-  if (!field.open(v.x, v.z)) settle(v, field)
+  if (!field.stands(v.x, v.z)) settle(v, field)
   const steps = max(1, Math.ceil((hypot(v.vx, v.vz) * time) / longestStep))
   const near = personRadius + bodyRadius
   for (let n = 0; n < steps; n++) {
@@ -60,21 +62,42 @@ export function walkStep(v, intent, dt, field, people = []) {
       dz += (oz / d) * push
     }
     const from = field.height(v.x, v.z)
-    const free = (x, z) => field.open(x, z) && abs(field.height(x, z) - from) < 0.22
-    if (free(v.x + dx, v.z + dz)) {
-      v.x += dx
-      v.z += dz
-    } else if (dx && free(v.x + dx, v.z)) {
-      v.x += dx
-      v.vz *= 0.8
-    } else if (dz && free(v.x, v.z + dz)) {
-      v.z += dz
-      v.vx *= 0.8
-    } else v.vx = v.vz = 0
+    const [x, z] = glide(v, dx, dz, (x, z) => {
+      const spot = field.fit(x, z)
+      return spot && abs(field.height(...spot) - from) < 0.22 && field.stands(...spot) ? spot : undefined
+    })
+    const went = [x - v.x, z - v.z]
+    // What a wall took from the stride is gone. What runs along it carries on.
+    if (time) {
+      const along = hypot(dx, dz) ? hypot(...went) / hypot(dx, dz) : 1
+      if (along < 0.98) [v.vx, v.vz] = went.map((d) => (d * steps) / time)
+    }
+    v.x = x
+    v.z = z
   }
   const y = field.height(v.x, v.z) + eyeHeight
   v.y = abs(y - v.y) < 0.002 ? y : v.y + (y - v.y) * (1 - exp(-time * 12))
   return v.vx !== 0 || v.vz !== 0 || v.y !== y
+}
+
+// Slide along whatever is in the way. A railing met at an angle leads on
+// instead of holding, and one met head on still stops.
+const turns = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]
+function glide(v, dx, dz, free) {
+  const size = hypot(dx, dz)
+  if (size < 1e-9) return [v.x, v.z]
+  for (const turn of turns) {
+    const spot = free(v.x + dx * cos(turn) + dz * sin(turn), v.z + dz * cos(turn) - dx * sin(turn))
+    if (!spot) continue
+    const x = spot[0] - v.x, z = spot[1] - v.z
+    const onward = (x * dx + z * dz) / size
+    if (onward < size * 0.12) continue
+    const gone = hypot(x, z), most = min(size, onward * 1.7)
+    if (gone >= most) return [v.x + (x * most) / gone, v.z + (z * most) / gone]
+    const more = free(v.x + (x * most) / gone, v.z + (z * most) / gone)
+    return more && hypot(more[0] - v.x, more[1] - v.z) <= size * 1.05 ? more : spot
+  }
+  return [v.x, v.z]
 }
 
 /** Where a stride of this length would end. Nothing is crossed on the way. */
@@ -96,7 +119,8 @@ export function settle(v, field) {
 
 /** Follow a route from a click. Returns the intent, or nothing on arrival. */
 export function followRoute(v, route, field) {
-  const here = [v.x, v.z]
+  // Brushing past something can leave the feet between two planned cells.
+  const here = field.open(v.x, v.z) ? [v.x, v.z] : field.nearest(v.x, v.z, 0.15) ?? [v.x, v.z]
   const away = () => hypot(route[0][0] - v.x, route[0][1] - v.z)
   while (route.length && (away() < 0.07 || (route.length > 1 && field.line(here, route[1])))) route.shift()
   if (!route.length) return

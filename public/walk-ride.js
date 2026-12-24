@@ -11,12 +11,15 @@ const boarding = 1.15,
 export const rideTime = (floors) => Math.min(7, 1.5 + 0.75 * Math.abs(floors) ** 0.8)
 
 /**
- * @param {{ from: number, to: number, start: { x: number, z: number }, dock: [number, number] }} trip
- *   `dock` is the middle of the car on the floor being left
+ * @param {{ from: number, to: number, start: { x: number, z: number }, dock: [number, number], aboard?: boolean }} trip
+ *   `dock` is the middle of the car on the floor being left. Someone already
+ *   `aboard` stays where they stand, and walks out when they like.
  */
-export function liftRide({ from, to, start, dock }) {
+export function liftRide({ from, to, start, dock, aboard = false }) {
+  const last = aboard ? 'opening' : 'leaving'
+  const beside = [start.x - dock[0], start.z - dock[1]]
   let time = 0,
-    phase = 'boarding',
+    phase = aboard ? 'shutting' : 'boarding',
     arrival = dock,
     away
   const travel = rideTime(to - from)
@@ -30,7 +33,7 @@ export function liftRide({ from, to, start, dock }) {
       return phase
     },
     get done() {
-      return phase === 'leaving' && part() === 1
+      return phase === last && part() === 1
     },
     /** The next room is ready. `next` is the middle of the car there, `out` is where to step off. */
     ready(next, out) {
@@ -42,7 +45,7 @@ export function liftRide({ from, to, start, dock }) {
     },
     step(dt) {
       time += dt
-      while (time >= lengths[phase] && phase !== 'leaving') {
+      while (time >= lengths[phase] && phase !== last) {
         time -= lengths[phase]
         phase = order[order.indexOf(phase) + 1]
       }
@@ -53,7 +56,7 @@ export function liftRide({ from, to, start, dock }) {
       const across = gone > 3 ? 1 : gone === 3 ? ease(part()) : 0
       const x = dock[0] + (arrival[0] - dock[0]) * across
       const doors = phase === 'shutting' ? ease(part()) : phase === 'opening' ? 1 - ease(part()) : gone === 2 || gone === 3 ? 1 : 0
-      let at = [x, dock[1]]
+      let at = aboard ? [x + beside[0], dock[1] + beside[1]] : [x, dock[1]]
       if (phase === 'boarding') {
         // Round the edge of the doorway, not through it.
         const door = [dock[0] - 1.25, dock[1]]

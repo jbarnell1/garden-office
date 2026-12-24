@@ -2,6 +2,17 @@ import { esc, icon } from './studio-ui.js'
 
 /** @typedef {{ kind: 'person'|'place'|'floor', id: string|number, title: string, detail?: string, ask?: boolean }} Place */
 
+/**
+ * When everyone is doing the same ordinary thing, saying so on every row only
+ * hides the floors and the requests. Trouble is always said.
+ * @param {{ detail: string, ask?: boolean, usual?: boolean }[]} people
+ */
+export function repeated(people) {
+  const others = people.filter((p) => p.usual !== undefined && !p.ask)
+  const [first] = others
+  return others.length > 1 && others.every((p) => p.usual && p.detail === first.detail) ? first.detail : undefined
+}
+
 export function matching(rows, query) {
   const wanted = query.trim().toLowerCase()
   const words = wanted.split(/\s+/)

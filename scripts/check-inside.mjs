@@ -84,7 +84,7 @@ async function layouts(regions) {
             const next = rules.followRoute(v, route, field)
             if (!next) break
             rules.walkStep(v, next, 1 / 30, field)
-            if (!field.open(v.x, v.z)) faults.push('off the floor by ' + label)
+            if (!field.stands(v.x, v.z)) faults.push('off the floor by ' + label)
             if (steps % 12) continue
             const floor = field.height(v.x, v.z)
             // A shoe covers the gap between two boards. A single ray doesn't.
@@ -98,7 +98,7 @@ async function layouts(regions) {
         for (let i = 0; i < 260; i++) {
           v.yaw = i * 2.399
           for (let j = 0; j < 7; j++) rules.walkStep(v, { forward: 1, side: 0, fast: true }, j ? 0.1 : 1, field)
-          if (!field.open(v.x, v.z)) faults.push('pushed through something')
+          if (!field.stands(v.x, v.z)) faults.push('pushed through something')
         }
         rows.push({ region, name, area, steps, faults: [...new Set(faults)] })
       }

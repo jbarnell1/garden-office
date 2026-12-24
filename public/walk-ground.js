@@ -2,7 +2,10 @@
 // region, custom layout and decoration therefore blocks exactly what it
 // covers. Plain arrays only, so the same survey runs in Node.
 export const cell = 0.05
-export const bodyRadius = 0.2
+export const bodyRadius = 0.17
+// Where a shoulder touches. Slightly inside the radius used to plan a route, so
+// a planned route is never argued with on the way.
+const touch = bodyRadius - 0.01
 export const stepUp = 0.2
 // Lights and garlands hang lower than a tall lintel, and people pass below them.
 export const headroom = 1.3
@@ -133,22 +136,26 @@ export function surveyGround({ x0, z0, x1, z1 }, parts, garden) {
 /** Questions about surveyed ground. A body has a width, a cell doesn't. */
 export function groundField({ x0, z0, w, h, floor, wall }) {
   const r = Math.ceil(bodyRadius / cell)
+  // How far each cell is from the nearest solid one, up to a little beyond arm's
+  // reach. Sliding along this instead of the cells keeps corners smooth.
+  const far = 5
+  const away = new Float32Array(w * h).fill(far * cell)
   const disc = []
-  for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.hypot(i, j) * cell <= bodyRadius) disc.push([i, j])
-  const shut = new Uint8Array(w * h).fill(0)
+  for (let j = -far; j <= far; j++)
+    for (let i = -far; i <= far; i++) if (Math.hypot(i, j) < far) disc.push([i, j, Math.hypot(i, j) * cell])
   for (let v = 0; v < h; v++)
     for (let u = 0; u < w; u++) {
-      if (u < r || v < r || u >= w - r || v >= h - r) shut[v * w + u] = 1
+      if (u < r || v < r || u >= w - r || v >= h - r) away[v * w + u] = 0
       if (!wall[v * w + u]) continue
       // Only the outline of a solid can shut a cell that isn't inside it.
       const i = v * w + u
       if (u && v && u < w - 1 && v < h - 1 && wall[i - 1] && wall[i + 1] && wall[i - w] && wall[i + w]) {
-        shut[i] = 1
+        away[i] = 0
         continue
       }
-      for (const [a, b] of disc) {
+      for (const [a, b, gap] of disc) {
         const x = u + a, y = v + b
-        if (x >= 0 && y >= 0 && x < w && y < h) shut[y * w + x] = 1
+        if (x >= 0 && y >= 0 && x < w && y < h && away[y * w + x] > gap) away[y * w + x] = gap
       }
     }
   let reached
@@ -158,9 +165,32 @@ export function groundField({ x0, z0, w, h, floor, wall }) {
     return u < 0 || v < 0 || u >= w || v >= h ? -1 : v * w + u
   }
   const centre = (i) => [x0 + ((i % w) + 0.5) * cell, z0 + (Math.floor(i / w) + 0.5) * cell]
-  const usable = (i) => i >= 0 && !shut[i] && (!reached || !!reached[i])
+  const usable = (i) => i >= 0 && away[i] > bodyRadius && (!reached || !!reached[i])
   const joined = (a, b) => usable(b) && Math.abs(floor[a] - floor[b]) <= stepUp + 0.01
   const open = (x, z) => usable(at(x, z))
+  /** Distance to the nearest solid, and which way leads away from it. */
+  function clearance(x, z) {
+    const a = (x - x0) / cell - 0.5, b = (z - z0) / cell - 0.5
+    const u = Math.max(0, Math.min(w - 2, Math.floor(a))), v = Math.max(0, Math.min(h - 2, Math.floor(b)))
+    const s = Math.max(0, Math.min(1, a - u)), t = Math.max(0, Math.min(1, b - v)), i = v * w + u
+    const p = away[i], q = away[i + 1], m = away[i + w], n = away[i + w + 1]
+    const gx = (q - p) * (1 - t) + (n - m) * t, gz = (m - p) * (1 - s) + (n - q) * s, size = Math.hypot(gx, gz)
+    return { gap: (p * (1 - s) + q * s) * (1 - t) + (m * (1 - s) + n * s) * t, x: size && gx / size, z: size && gz / size }
+  }
+  /** Ease a body clear of whatever it's touching. Nothing if it doesn't fit there. */
+  function fit(x, z) {
+    for (let i = 0; i < 4; i++) {
+      const near = clearance(x, z)
+      if (near.gap >= touch) return [x, z]
+      if (!near.x && !near.z) return
+      const by = Math.min(cell, touch - near.gap + 1e-4)
+      x += near.x * by
+      z += near.z * by
+    }
+    return clearance(x, z).gap >= touch - 0.004 ? [x, z] : undefined
+  }
+  /** Fits here, touching or not, on ground that belongs to the walk. */
+  const stands = (x, z) => open(x, z) || (clearance(x, z).gap >= touch - 0.005 && !!nearest(x, z, cell * 2))
   function nearest(x, z, limit = 6) {
     const u = Math.floor((x - x0) / cell), v = Math.floor((z - z0) / cell)
     let best, distance = Infinity
@@ -178,6 +208,8 @@ export function groundField({ x0, z0, w, h, floor, wall }) {
   }
   return {
     open,
+    fit,
+    stands,
     nearest,
     height: (x, z) => floor[at(x, z)] ?? NaN,
     walled: (x, z) => !!wall[at(x, z)],

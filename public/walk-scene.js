@@ -71,7 +71,7 @@ export function walkScene(floorRoot, dispose, scene) {
   return {
     hold: walkHands(scene),
     /** Everything that stands still. People, chairs and sliding doors are asked for each frame. */
-    survey(plan, skip, garden) {
+    survey(plan, skip, garden, car) {
       const area = {
         x0: -plan.width / 2 - 2,
         x1: plan.width / 2 + plan.extension + 2,
@@ -84,6 +84,8 @@ export function walkScene(floorRoot, dispose, scene) {
       }
       const parts = groundParts(floorRoot, new Set([...skip, shell]))
       if (shell) parts.push(...groundParts(shell, new Set()))
+      // Its doors only exist on the way, and they open before anyone gets out.
+      if (car) parts.push(...groundParts(car, new Set(car.children.filter((o) => o.name === 'Lift doors'))))
       return surveyGround(area, parts, garden?.height)
     },
     enclose(plan, region, on) {

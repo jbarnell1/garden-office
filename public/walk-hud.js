@@ -132,6 +132,7 @@ export function walkHud({ stage, act }) {
       dot.classList.toggle('on', !!thing)
       focus.classList.toggle('on', !!thing)
       focus.classList.toggle('ask', !!thing?.ask)
+      focus.classList.toggle('beside', !!thing?.button)
       if (thing) {
         set(focus.firstChild, root.classList.contains('by-touch') ? '' : key)
         set(focus.lastChild, title)

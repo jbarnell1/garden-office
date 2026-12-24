@@ -33,7 +33,7 @@ async function visit(region, { reduced, vacant } = {}) {
     const body = (await response.text()).replace(/\r\n/g, '\n')
     const at = '  views = viewPicker({'
     assert.ok(body.includes(at))
-    await route.fulfill({ response, body: body.replace(at, '  globalThis.visit = { at: () => walk.at, pick: () => engine.pickAhead(2.3), fire: () => terrace.frame(terraceTime, options.region), region: (name) => { options.region = name; landscape.update() } }\n' + at) })
+    await route.fulfill({ response, body: body.replace(at, '  globalThis.visit = { at: () => walk.at, pick: () => engine.pickAhead(2.3), fire: () => terrace.frame(terraceTime, options.region), again: () => { engine.changeSeason(landscape.air.ground, landscape.air.region); invalidate() }, region: (name) => { options.region = name; landscape.update() } }\n' + at) })
   })
   await page.goto(server.url)
   await page.waitForFunction((n) => globalThis.visit && document.querySelectorAll('#people [data-person]').length >= n, vacant ? 0 : 2, { timeout: 30000 })
@@ -98,7 +98,12 @@ async function visit(region, { reduced, vacant } = {}) {
   const finish = async () => {
     assert.equal(await reported(), before, 'a visitor changed what somebody reports')
     assert.deepEqual(issues, [])
-    assert.deepEqual(writes, [], 'walking wrote something: ' + writes)
+    // That someone has been inside is kept with the display settings, once,
+    // so the entrance can stop offering it. Nothing else is written.
+    const been = 'api/display ' + JSON.stringify({ walk: { been: true } })
+    const others = writes.filter((w) => w !== been)
+    assert.deepEqual(others, [], 'walking wrote something: ' + others)
+    assert.ok(writes.length - others.length <= 1, 'the first visit is kept once')
     // Esc pauses, Esc again leaves.
     await press('Escape')
     await until(() => globalThis.visit.at().mode === 'paused')
@@ -172,6 +177,10 @@ async function visit(region, { reduced, vacant } = {}) {
   if (region === 'cascadia') {
     await go('fireplace')
     await offer('Put out the library fire')
+    // Reading the room again doesn't lose what someone standing still is facing.
+    await page.evaluate(() => globalThis.visit.again())
+    await page.waitForTimeout(500)
+    await offer('Put out the library fire')
     await press('e')
     await until(() => globalThis.visit.fire().libraryLit === false)
     await offer('Light the library fire')
@@ -213,7 +222,7 @@ try {
   const runs = await Promise.allSettled([visit('cascadia'), visit('kyoto'), visit('cascadia', { reduced: true }), visit('cascadia', { vacant: true })])
   for (const run of runs) if (run.status === 'rejected') console.error(run.reason.message, (run.reason.cause ?? run.reason).stack)
   if (runs.some((r) => r.status === 'rejected')) process.exitCode = 1
-  else console.log(`Every object used on foot. Nobody's report changed and nothing was written. Slowest look ${Math.max(...runs.map((r) => r.value)).toFixed(1)} ms.`)
+  else console.log(`Every object used on foot. Nobody's report changed, and only the first visit was remembered. Slowest look ${Math.max(...runs.map((r) => r.value)).toFixed(1)} ms.`)
 } finally {
   await browser?.close()
   await busy?.close?.()

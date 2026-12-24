@@ -2056,3 +2056,67 @@ main[data-setting='hillside'] .location {
     opacity: 0;
   }
 }
+#door-note {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  overflow: visible;
+}
+#door-note[hidden] {
+  display: none;
+}
+#door-note > span {
+  position: absolute;
+  left: 0;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  padding: 6px;
+  transform: translateX(-50%);
+  border-radius: 20px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: #284d3f;
+  background: #fffef9f2;
+  box-shadow: 0 2px 9px #5338201c;
+}
+/* The words arrive when the steps or the figure are pointed at. */
+#door-note b {
+  display: none;
+  align-items: center;
+  gap: 7px;
+  padding: 0 5px 0 7px;
+  font-weight: 600;
+}
+#door-note:is(:hover, :focus-visible, .on) b {
+  display: flex;
+}
+#door-note kbd {
+  padding: 1px 6px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 11px;
+  background: #e4ecdc;
+}
+#door-note:focus-visible {
+  outline: none;
+}
+#door-note:focus-visible > span {
+  outline: 3px solid #d98a2b;
+  outline-offset: 2px;
+}
+@media (hover: none) {
+  #door-note > span {
+    padding: 14px;
+  }
+  #door-note kbd {
+    display: none;
+  }
+}

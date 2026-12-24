@@ -26,6 +26,7 @@ import { behindTheBuild, chapterFor, chapterShelf } from './inside.js'
 import { floorCards } from './miniature.js'
 import { liftPanel } from './lift-panel.js'
 import { tableNote } from './table-note.js'
+import { doorNote } from './door-note.js'
 import { deskMarks, floorNews, markLabel } from './desk-marks.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { planningBoard } from './planning-board.js'
@@ -809,6 +810,7 @@ const lift = liftPanel({
   },
 })
 const note = tableNote({ stage: $('#stage'), start: () => runCommand('gather') })
+const entrance = doorNote({ stage: $('#stage'), enter: () => runCommand('inside') })
 // A desk's lamp and vase show what is new there. Standing at it is looking.
 const marks = deskMarks()
 function noticeDesks(rows, row, notes) {
@@ -836,6 +838,7 @@ function roomControls(spots, detail) {
     spots && !quiet && !detail && !selectedId && !standup && !liveReplay && !flight && !overview && !camera.byWindow
   lift.place(calm ? spots.lift : undefined)
   note.place(calm ? spots.table : undefined)
+  entrance.place(calm && !atDoor() && !options.walk?.been && canStepInside() ? spots.entrance : undefined)
   // While both are in view their twins in the side panel can rest.
   $('aside').classList.toggle('room-leads', !!(calm && spots.table && (spots.lift || floorCount() === 1)))
 }
@@ -2859,7 +2862,7 @@ function insideTitle({ index, action, outside }) {
     if (peopleWaiting().includes(p.id)) return { title: 'See what ' + p.name + ' needs', ask: true }
     return { title: (p.presence?.kind === 'conversation' ? 'Talk to ' : 'Visit ') + p.name }
   }
-  if (action === 'lift') return floorCount() > 1 ? { title: 'Choose a floor' } : undefined
+  if (action === 'lift') return floorCount() > 1 ? { title: 'Step into the lift' } : undefined
   const tend = action === 'tend' && tendInside(outside)
   if (tend) return { title: tend.title }
   const play = catTitle(action)
@@ -3082,6 +3085,7 @@ function bind() {
         return
       }
       const action = roomAction(hit)
+      entrance.point(action === 'campus')
       pointAt(modal.open ? undefined : action)
       // The lift answers with its buttons. Only the pointer changes here.
       const title =
@@ -3510,7 +3514,8 @@ async function start() {
     loadView: (region) => engine.loadView(region),
     changeGround(ground, region) {
       campus?.remember(region, floorCount())
-      engine.changeSeason(ground, region, footprint(floor().plan))
+      // Headquarters keeps its own grounds through a change of season.
+      engine.changeSeason(ground, region, hq?.active || hqFoot?.active ? undefined : footprint(floor().plan))
     },
     looks: {
       // Only offices this computer already knows. Nothing is read until the
@@ -3625,7 +3630,7 @@ async function start() {
         const away = hqFoot.active
         const workers = office.floors.flatMap((f, level) =>
           f.people.flatMap((p, index) =>
-            p ? [{ away, id: p.id, name: p.name, level, index, ask: asking.includes(p.id), detail: news(p) || observedActivity(p) || '' }] : [],
+            p ? [{ away, id: p.id, name: p.name, level, index, ask: asking.includes(p.id), detail: news(p) || observedActivity(p) || '', usual: !news(p) && !['error', 'stale', 'waiting', 'dependency'].includes(observedType(p)) }] : [],
           ),
         )
         return away ? [...hqFoot.hosts(), ...workers] : workers

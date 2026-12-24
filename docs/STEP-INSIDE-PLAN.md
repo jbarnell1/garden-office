@@ -75,7 +75,7 @@ Tools such as the planning board, history, worktrees and Git changes keep their 
 | Food and water bowls | Fill them, as today |
 | Planning board, landscape picture | Open their real panels |
 | Empty desk | The existing invitation to start or bring in a conversation |
-| Lift | Pick a floor on the panel and ride. Floors with news are marked as they are now. |
+| Lift | Walk in and press up, down or the list of floors. A lamp shows which way someone is waiting. |
 | Garden path | Walk down from the ground floor to the sign, letterbox and water |
 
 Coffee, the cat and sitting are only for you. They never change what an agent is doing or claim anything about their work.
@@ -227,10 +227,12 @@ Conversations are tested with simulated providers. A live provider, a real phone
 
 - Proper hands, with a choice of skin tone on the pause card.
 - A landing stage at the end of the garden path. The boat to Headquarters leaves from it.
+- A lift you walk into, with buttons that work. Quick presses add up, and opposite ones cancel out.
+- A figure at the entrance for anyone who hasn't been inside. It goes away after the first visit.
 
 **Different**
 
-- You only ride the lift when you're standing at it. **G** and **N** fade to another floor instead.
+- You only ride the lift from inside or at its door. **G** and **N** fade to another floor instead.
 - If your floor closes, you're moved to one that's still open.
 - Starting a standup steps you out. A standup or illustration that would start by itself waits until you leave.
 - Requests in other projects aren't counted in the display.

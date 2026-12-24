@@ -554,7 +554,7 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 1. **23.1 · Walk one floor.** Go in and out, walk the ground floor and terrace, stop at what is drawn, and see a roof, glazing and sky in every direction.
 2. **23.2 · Talk and help.** Open a conversation by facing someone, see who needs you, go straight to them and read the request. A held key never answers it.
 3. **23.3 · Live in it.** Coffee, the cat, a seat, records, the fire, the bowls, the boards and an empty desk. None of it changes what an agent is reported to be doing.
-4. **23.4 · Every floor and the garden.** Ride inside the lift, walk the upper terraces and take the path to the water. A ten-floor ride is checked while people come and go.
+4. **23.4 · Every floor and the garden.** Walk into the lift and press its own up and down buttons, walk the upper terraces and take the path to the water. A ten-floor ride is checked while people come and go.
 5. **23.5 · Everyone and everywhere.** Phone, controller, comfort settings, screen reader and mouse capture in the desktop app. The visit to someone waiting is checked by touch, by keyboard alone, with reduced motion and with a controller.
 6. **23.6 · Headquarters.** Cross by boat, climb to reception, meet the four hosts and come home, by hand or because someone at the office asks.
 

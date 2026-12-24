@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
 import { askingOffice } from './asking-office.mjs'
 import { pretendPointer } from './pretend-pointer.mjs'
+import { chooseFloor } from './lift-steps.mjs'
 
 const { values } = parseArgs({ options: { channel: { type: 'string' }, shots: { type: 'string' } } })
 const root = await mkdtemp(join(await realpath(tmpdir()), 'garden-inside-'))
@@ -139,10 +140,8 @@ const there = () =>
       const door = await page.evaluate(() => globalThis.visit.engine.room.lift)
       assert.ok((await walkTo([door[0] - 1.3, door[1]])) < 0.5)
       await page.evaluate(() => globalThis.visit.walk.put({ yaw: Math.PI / 2, pitch: 0 }))
-      await text('.walk-focus.on', 'Choose a floor')
-      await page.keyboard.press('e')
-      await page.fill('#walk-list input', 'floor ' + floor)
-      await page.keyboard.press('Enter')
+      await text('.walk-focus.on', 'Step into the lift')
+      await chooseFloor(page, floor)
       await mode('riding')
       if (floor === 3) {
         await page.waitForTimeout(1900)
@@ -200,6 +199,13 @@ const back = () =>
     await list('maya')
     await text('.walk-focus.on', 'Talk to Maya')
     await shot('hop')
+    // A new landscape arrives a moment later. The steps stay where they were.
+    await page.evaluate(() => globalThis.visit.foot.changeFloor(0))
+    const steps = () => page.evaluate(() => globalThis.visit.engine.gate().z)
+    const before = await steps()
+    await page.evaluate(() => globalThis.visit.region('kyoto'))
+    await page.waitForTimeout(1200)
+    assert.equal(await steps(), before, 'the same front steps in another landscape')
     // Every floor can be walked, and everything on it reached.
     const faults = []
     for (const region of ['cascadia', 'kyoto', 'socal', 'atlantic', 'venice', 'cape']) {
