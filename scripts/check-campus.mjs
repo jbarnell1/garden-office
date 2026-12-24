@@ -193,7 +193,11 @@ async function check(phone) {
       await shot('letterbox')
       await page.mouse.click(box.x, box.y)
       // The way to an answer is the person who asked.
-      await wait('#profile h3:has-text("Rue"), #conversation:has-text("Rue")')
+      await page
+        .locator('#profile h3:has-text("Rue"), #conversation:has-text("Rue")')
+        .filter({ visible: true })
+        .first()
+        .waitFor()
       await page.waitForTimeout(900)
       await shot('answered')
       while (await page.locator('#profile [data-act=dismiss], #conversation [data-chat=back]').first().isVisible())

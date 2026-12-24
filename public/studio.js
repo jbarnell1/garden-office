@@ -22,6 +22,8 @@ import { firstDay } from './first-day.js'
 import { furnishingEditor } from './decor-editor.js'
 import { behindTheBuild, chapterFor, chapterShelf } from './inside.js'
 import { floorCards } from './miniature.js'
+import { liftPanel } from './lift-panel.js'
+import { tableNote } from './table-note.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { planningBoard } from './planning-board.js'
 import { deskControls } from './drive.js'
@@ -783,6 +785,41 @@ function floorScenes() {
   if (!local) keys.push('marmalade')
   return Object.fromEntries(keys.map((key) => [key, actions[key]]))
 }
+// The lift and the table carry their own controls while the whole room is in
+// view. Keys and the side panel lead to the same places at any time.
+const lift = liftPanel({
+  stage: $('#stage'),
+  all: () => floorMenu(),
+  greet() {
+    engine?.greet('lift')
+    invalidate()
+  },
+  choose(next, animate) {
+    const direction = Math.sign(next - level)
+    changeFloor(next)
+    if (animate && options.motion) engine.arriveByLift(direction)
+    invalidate()
+  },
+})
+const note = tableNote({ stage: $('#stage'), start: () => runCommand('gather') })
+function roomControls(spots, detail) {
+  const { current: standup } = playback
+  const calm =
+    spots && !quiet && !detail && !selectedId && !standup && !liveReplay && !flight && !overview && !camera.byWindow
+  lift.place(calm ? spots.lift : undefined)
+  note.place(calm ? spots.table : undefined)
+  // While both are in view their twins in the side panel can rest.
+  $('aside').classList.toggle('room-leads', !!(calm && spots.table && (spots.lift || floorCount() === 1)))
+}
+let pointed
+function pointAt(action) {
+  if (action !== pointed && action && !quiet && options.motion) {
+    engine.greet(action)
+    invalidate()
+  }
+  pointed = action
+  lift.hover(action === 'lift')
+}
 function floorMenu() {
   sheet('Choose a floor', '<div id="floorCards"></div>')
   refreshFloors()
@@ -982,6 +1019,13 @@ function updatePanel() {
     sign: project.hosted || (!local && !atDoor()) ? 'Canopy' : atDoor() ? 'Garden Office' : project.title || project.name,
     mail: peopleWaiting().length > 0,
   })
+  lift.update(
+    office.floors.map((f) => ({
+      name: f.plan.name,
+      waiting: !!(local && !disconnected && f.people.some((p) => p?.type === 'waiting')),
+    })),
+    level,
+  )
   label('#floor', 'Floor ' + twoDigits(level + 1) + ' of ' + twoDigits(floorCount()))
   label('#studioName', floor().plan.name)
   $('#studioName').title = overview ? '' : floor().plan.name
@@ -1012,6 +1056,13 @@ function updatePanel() {
         ? 'Resume standup'
         : 'Standup · ' + story.moments.length + (story.moments.length === 1 ? ' update' : ' updates')
       : 'Standup')
+  note.say(
+    highlights && !standup && !liveReplay
+      ? savedTour
+        ? 'Pick up the standup'
+        : story.moments.length + (story.moments.length === 1 ? ' update' : ' updates')
+      : '',
+  )
   label('#projectTitle', project.hosted ? project.name + ' · Demo' : atDoor() ? 'No project open' : local ? project.title || project.name : 'Canopy')
   if (project.title && $('#projectSwitch')) $('#projectSwitch').title = 'Switch office · ' + project.name
   const need = story?.needs?.[0]
@@ -1703,6 +1754,7 @@ function draw(dt, dirty, reserve) {
   const furnishing = decorEditor.active
   const player = sound.scene(performance.now() / 1000, options.motion)
   if (hq.active) {
+    roomControls()
     const rate = hq.draw(dt, player)
     if (rate !== undefined) return rate
   }
@@ -1712,6 +1764,7 @@ function draw(dt, dirty, reserve) {
   const feed = isFeed()
   const ambient = !modal.open && options.motion && !standup?.paused
   if (overview && !detail) {
+    roomControls()
     if (dirty || flight || ambient) drawBuilding(dt)
     return frameRate({ focused, reserve, quiet, moving: flight, animated: ambient })
   }
@@ -1769,6 +1822,7 @@ function draw(dt, dirty, reserve) {
         ? { kind: voice.kind, seat: pair.findIndex((p) => p?.presence?.visit === voice.id) }
         : null,
     occupied: pair,
+    floors: floorCount(),
     away: desks.map((d) => d?.name),
     beckon: Number(peek?.anchor?.dataset.free ?? -1),
     rain: landscape.air.rain,
@@ -1782,6 +1836,7 @@ function draw(dt, dirty, reserve) {
     byWindow: !detail && camera.byWindow,
     director: !detail && camera.director,
   })
+  roomControls(result.spots, detail)
   if (detail) invitations.position([], null, false)
   if (player.focused) {
     sound.position(engine.recordSpots(), !result.cameraMoving)
@@ -1803,6 +1858,7 @@ function draw(dt, dirty, reserve) {
     result.catMoving ||
     result.greeting ||
     result.turning ||
+    result.stirring ||
     (!feed && playing) ||
     (ambient && (standup || result.actors.some((p) => p.walk > 0 || p.departing)))
   const hz = frameRate({ focused, reserve, quiet, moving: !modal.open && moving, animated: (feed || visiting) && ambient })
@@ -2907,6 +2963,8 @@ function bind() {
         return
       }
       const action = roomAction(hit)
+      pointAt(modal.open ? undefined : action)
+      // The lift answers with its buttons. Only the pointer changes here.
       const title =
         (action === 'windowSeat'||action==='garden') && camera.byWindow
           ? 'Return to the room'
@@ -2914,7 +2972,7 @@ function bind() {
           : action === 'seat' ? (camera.byWindow === 'seat' ? 'Return to the room' : seatTitle(options.region, level))
           : action === 'gather' ? $('#gather').textContent
           : outsideTitle(action)
-      hint(action, left, top, quiet || modal.open, title)
+      hint(action, left, top, quiet || modal.open || action === 'lift', title)
       if (action === 'invite') return pickTag(hit.index)
       if (
         !hit ||
@@ -3148,6 +3206,7 @@ function bind() {
       }
     } else if (action === 'layout') layout()
     else if (action === 'coffee') changeStory('coffee')
+    else if (action === 'lift' && lift.shown) lift.toggle()
     else if (action === 'campus') campus.visit()
     else if (action === 'letterbox') openLetterbox()
     else if (action === 'sign') shelf.open()
@@ -3159,6 +3218,7 @@ function bind() {
     select(hit, touch) {
       if (hq.active) return hq.select(hit)
       const action = roomAction(hit)
+      if (action !== 'lift') lift.close()
       if (action === 'invite') return peek.pin(pickTag(hit.index))
       if (action) return useObject(action)
       if (decorEditor.active) return

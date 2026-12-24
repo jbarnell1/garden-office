@@ -8,6 +8,8 @@ import { recordSpots } from './stereo-picking.js'
 import { roomPicker } from './room-picking.js'
 import { aisleMove, catCamera, windowSeat } from './cat-camera.js'
 import { liftLayers, ridePose } from './ride.js'
+import { nudges } from './nudge.js'
+import { spring } from './spring.js'
 import { renderLandscape, renderVeil, terrainBlocks } from './exterior-depth.js'
 import { sunlight } from './climate.js'
 import { daylight } from './core.js'
@@ -639,7 +641,7 @@ export function createStudio(canvas) {
       floorRoot.add(...actors.map((a) => a.root), ...desks, ...chairs)
     }
     const entry = roomFor(plan, region)
-    ;({ room, stereo, invite, structure, canopy, partition, nook, ambience } = entry)
+    ;({ room, table, stereo, invite, structure, canopy, partition, nook, ambience } = entry)
     floorRoot.add(room)
     const [bx, bz] = plan.cafe
     bar.position.set(bx, 0, bz)
@@ -732,6 +734,12 @@ export function createStudio(canvas) {
     return sequenceData
   }
 
+  // What answers when it is pointed at, and how far the lift has come.
+  const greetings = nudges()
+  const arriving = spring({ duration: 0.7, bounce: 0.15 })
+  let table,
+    deployed = 0,
+    parked = false
   // The garden answers only where nothing in the room is in front of it.
   let notice
   const outside = new T.Raycaster()
@@ -841,7 +849,7 @@ export function createStudio(canvas) {
       cs = Math.cos(tilt)
     const focus = follow >= 0 ? poses[follow] : null
     const extension =
-      1.66 * cab.scale.y + (ride ? mix(plan.extension, landing.next.extension, ride) : plan.extension)
+      1.66 * deployed + (ride ? mix(plan.extension, landing.next.extension, ride) : plan.extension)
     const centre = 1.52 - 0.93 * sn
     const apron = ride ? mix(+plan.veranda, +landing.next.veranda, ride) : +plan.veranda
     const lens = fitLens(
@@ -946,6 +954,7 @@ export function createStudio(canvas) {
     invited = false,
     away = [],
     beckon = -1,
+    floors = 1,
   }) {
     if (plan.headquarters && plan.floor >= 2) {
       const axis = room.getObjectByName('display axis')
@@ -985,8 +994,12 @@ export function createStudio(canvas) {
         : sequenceData.kind === 'returnLift'
           ? 1 - smooth(t, sequenceData.duration - 0.88, sequenceData.duration)
           : 1
-    cab.visible = deploy > 0
-    cab.scale.setScalar(deploy)
+    // Between trips it waits at the edge of any building with somewhere to go.
+    // Only a trip widens the view to follow it.
+    deployed = deploy
+    parked = floors > 1 && !plan.headquarters
+    cab.visible = parked || deploy > 0
+    cab.scale.setScalar(parked ? 1 : deploy)
     if (!quiet && !trip && !guest && (observed ? live : true)) {
       deskRhythm(
         plan,
@@ -1024,7 +1037,9 @@ export function createStudio(canvas) {
     if (progress) prepareLift(destination)
     const motion = progress ? ridePose(progress, trip, Math.min(level, destination.level)) : null
     const dockX = progress ? mix(plan.lift[0], landing.next.lift[0], progress) : plan.lift[0]
-    cab.position.set(dockX, 0, plan.lift[1])
+    const settling = arriving.step(0, dt, !quiet && !progress)
+    const stirring = greetings.step(dt, !quiet) || settling
+    cab.position.set(dockX, arriving.value, plan.lift[1])
     const greeting = !guest && follow >= 0 && visitAge >= 0 && visitAge < greetingLength
     if (progress) frame.actors[sequenceData.ids[0]].position = [dockX, plan.lift[1]]
     let turning = false
@@ -1283,7 +1298,7 @@ export function createStudio(canvas) {
       floorRoot.add(actors[rider].root, footShade[rider])
       floorRoot.visible = true
     }
-    if (!projectLabels) return { ...frame, zoom, cameraMoving, playerMoving, catMoving, greeting, turning }
+    if (!projectLabels) return { ...frame, zoom, cameraMoving, playerMoving, catMoving, greeting, turning, stirring }
     const labels = frame.actors.map((p, i) => {
       if (occupied && !occupied[i] && !p.departing && chairs[i]) {
         const spot = new T.Vector3(p.chair[0], 1.24, p.chair[1]).project(camera)
@@ -1318,7 +1333,17 @@ export function createStudio(canvas) {
         top: ((1 - v.y) * height) / 2,
       }
     })
-    return { ...frame, labels, zoom, cameraMoving, playerMoving, catMoving, greeting, turning }
+    const over = (x, y, z) => {
+      const spot = new T.Vector3(x, y, z).project(camera)
+      const left = ((1 + spot.x) * width) / 2,
+        top = ((1 - spot.y) * height) / 2
+      if (spot.z < 1 && left > 24 && left < width - 24 && top > 96 && top < height - 30) return { left, top, width }
+    }
+    const spots = {
+      lift: parked && !trip ? over(plan.lift[0], 2.72 + arriving.value, plan.lift[1]) : undefined,
+      table: over(plan.table[0], 1.34 + groundHeight(plan, ...plan.table), plan.table[1]),
+    }
+    return { ...frame, labels, spots, zoom, cameraMoving, playerMoving, catMoving, greeting, turning, stirring }
   }
   function followActor(i) {
     decorFocus = undefined
@@ -1479,6 +1504,15 @@ export function createStudio(canvas) {
       const hit = pickObject?.(floorRoot, structure, camera, width, height, x, y, hillside && exterior)
       if (hit) return typeof hit === 'string' ? { action: hit } : hit
       return pickOutside(x, y)
+    },
+    // A small answer to being pointed at. Nothing is chosen by it.
+    greet(action) {
+      if (action === 'letterbox') return exterior?.scene.userData.places?.wag()
+      greetings.greet({ gather: table, records: stereo, coffee: bar, lift: cab }[action], action === 'lift' ? 0.3 : 0.6)
+    },
+    // Step out on another floor as the lift comes to rest there.
+    arriveByLift(direction) {
+      if (parked) arriving.value = -direction * 1.7
     },
     // What the board by the steps says, and whether the letterbox flag is up.
     setNotice(next) {

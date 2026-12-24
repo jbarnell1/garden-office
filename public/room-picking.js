@@ -151,7 +151,8 @@ export function roomPicker({
         if (hit && pane.distance > hit.distance) break
         const material = pane.object.material
         if (!material?.visible || material.opacity < 0.06) continue
-        if (!inside(pane.object, lift) && !doors.some((item) => inside(pane.object, item))) continue
+        // The study's own doors only stand in for a lift that isn't here.
+        if (!inside(pane.object, lift) && (lift?.visible || !doors.some((item) => inside(pane.object, item)))) continue
         let node = pane.object
         while (node?.visible) node = node.parent
         if (!node && !terrainBlocks(exterior, ray.ray, pane.distance)) return 'lift'

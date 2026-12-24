@@ -1777,3 +1777,222 @@ main[data-setting='hillside'] .location {
     background: #fffefae0;
   }
 }
+
+/* Buttons that belong to things in the room. They stand over the object and
+   move with it, so there is nothing to look up in a corner. */
+#lift-panel,
+#table-note {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+}
+#lift-panel {
+  width: 0;
+  height: 0;
+}
+#lift-panel[hidden],
+#table-note[hidden] {
+  display: none;
+}
+#lift-panel button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #284d3f;
+  background: #fffef9f2;
+  border: 1px solid #fff9;
+  border-radius: 20px;
+  box-shadow: 0 2px 9px #5338201c;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#lift-panel i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  background: #e2eed9;
+}
+#lift-panel .lift-here {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 3px;
+  min-width: 0;
+  min-height: 0;
+  transform: translateX(-50%);
+}
+/* A finger needs more room than the lamp shows. */
+#lift-panel .lift-here::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+#lift-panel .lift-here i {
+  color: #fffef7;
+  background: var(--green);
+}
+#lift-panel .ask i {
+  color: #7e420c;
+  background: #ffdfa8;
+}
+#lift-panel .lift-here.ask {
+  box-shadow: 0 0 0 3px #f0b45c70;
+}
+.lift-floors {
+  position: absolute;
+  left: -15px;
+  bottom: 36px;
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+}
+.inward .lift-floors {
+  left: auto;
+  right: -15px;
+  justify-items: end;
+}
+.lift-floors button {
+  padding: 3px 12px 3px 3px;
+  min-height: 30px;
+  max-width: 210px;
+}
+.inward .lift-floors button {
+  flex-direction: row-reverse;
+  padding: 3px 3px 3px 12px;
+}
+.lift-floors span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lift-floors small {
+  font-weight: 500;
+  color: #8a4b12;
+}
+#lift-panel .lift-floors button:hover {
+  color: white;
+  background: var(--green);
+}
+#lift-panel .lift-floors button:hover small {
+  color: inherit;
+}
+#lift-panel:not(.open) .lift-floors {
+  visibility: hidden;
+}
+/* The bubble's tail points at the table. */
+#table-note {
+  width: 0;
+  height: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  background: none;
+  overflow: visible;
+}
+#table-note > span {
+  position: absolute;
+  left: 0;
+  bottom: 9px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  transform: translateX(-50%);
+  border-radius: 20px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: #fffef7;
+  background: var(--green);
+  box-shadow: 0 4px 14px #29443638;
+}
+#table-note > span::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  transform: translateX(-50%) rotate(45deg);
+  background: inherit;
+}
+#table-note:focus-visible {
+  outline: none;
+}
+#table-note:focus-visible > span {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+@media (max-width: 800px) {
+  .lift-floors button {
+    min-height: 38px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lift-floors button {
+    transform-origin: 14px 100%;
+    transition:
+      transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1),
+      opacity 0.14s,
+      background 0.14s,
+      color 0.14s;
+  }
+  .inward .lift-floors button {
+    transform-origin: calc(100% - 14px) 100%;
+  }
+  #lift-panel.open .lift-floors button {
+    transition-delay: var(--wait), var(--wait), 0s, 0s;
+  }
+  .lift-floors {
+    transition: visibility 0s;
+  }
+  #lift-panel:not(.open) .lift-floors {
+    transition-delay: 0.14s;
+  }
+  #lift-panel:not(.open) .lift-floors button {
+    transform: translateY(10px) scale(0.9);
+    opacity: 0;
+  }
+  #table-note > span {
+    transform-origin: 50% calc(100% + 9px);
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @starting-style {
+    #table-note > span {
+      transform: translateX(-50%) scale(0.9);
+      opacity: 0;
+    }
+  }
+  .pill,
+  #sheet .primary,
+  .campus-go {
+    transition:
+      transform 0.14s cubic-bezier(0.23, 1, 0.32, 1),
+      background 0.14s;
+  }
+  button.pill:active,
+  #sheet .primary:active,
+  .campus-sign:active .campus-go {
+    transform: scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  #table-note:hover > span {
+    transform: translateX(-50%) translateY(-2px) scale(1.06);
+  }
+}
+/* With a mouse, the panel's copies rest while the room shows its own. */
+@media (hover: hover) and (pointer: fine) and (min-width: 801px) {
+  .room-leads :is([data-act='prevFloor'], [data-act='nextFloor'], #gather) {
+    transition: opacity 0.16s;
+  }
+  .room-leads:not(:hover, :focus-within) :is([data-act='prevFloor'], [data-act='nextFloor'], #gather) {
+    opacity: 0;
+  }
+}

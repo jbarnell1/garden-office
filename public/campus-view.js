@@ -191,8 +191,9 @@ export function campusView({
         selection = 0
       const state = (view = { root, model, anchor, tab, pins, survey, boat, time: 0, claude: !!claude })
       const current = () => view === state && modal.open && root.isConnected
-      function describe(index) {
+      function describe(index, greet = false) {
         selection++
+        const fresh = greet && (index !== chosen || !!sites[index].plot)
         chosen = index
         const row = sites[index]
         for (const [i, pin] of pins.entries()) pin.classList.toggle('selected', i === index)
@@ -206,7 +207,7 @@ export function campusView({
         if (hosted && !reading)
           status.textContent = row.plot ? 'In the desktop app, choose a folder and its office is built here.' : row.description
         // The outline fills in while someone is considering it.
-        model.look(!!row.plot)
+        model.look(index, fresh)
         refresh()
         go.querySelector('.campus-go').innerHTML =
           (row.headquarters
@@ -335,9 +336,25 @@ export function campusView({
         stop(true)
         await open('sail', claude, { sent, page, reading, focus, note: reading && status.textContent })
       }
-      if (boat) boat.onclick = () => sail()
+      map.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'mouse') return
+        const { left, top } = canvas.getBoundingClientRect()
+        model.stir(e.clientX - left, e.clientY - top)
+      })
+      if (boat) {
+        boat.onclick = () => sail()
+        boat.onpointerenter = (e) => e.pointerType === 'mouse' && model.hail()
+      }
       for (const [i, pin] of pins.entries()) {
-        pin.onfocus = pin.onpointerenter = () => describe(i)
+        pin.onfocus = () => describe(i)
+        pin.onpointerenter = () => describe(i, true)
+        // The dock keeps the choice. The water in the outline runs out.
+        if (sites[i].plot)
+          pin.onpointerleave = pin.onblur = () => {
+            if (document.activeElement === pin || go.matches(':hover, :focus')) return
+            model.look(-1)
+            refresh()
+          }
         pin.onclick = () => visit(i)
         pin.onkeydown = (e) => {
           if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return

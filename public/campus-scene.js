@@ -6,6 +6,7 @@ import { campusSloop } from './sloop.js'
 import { harborLight } from './harbor-light.js'
 import { openGround, survey } from './open-ground.js'
 import { campusPlan } from './campus.js'
+import { spring } from './spring.js'
 
 const tau = Math.PI * 2
 const v = (x, y, z) => new T.Vector3(x, y, z)
@@ -318,6 +319,7 @@ function pier(kit, a, b) {
   }
 }
 
+const ringCount = 6
 // Shallow inlet. World-space ripples and the shore bands follow the islands
 // when the viewport changes. The distant water fades into the morning mist.
 export function inlet() {
@@ -326,6 +328,8 @@ export function inlet() {
       clock: { value: 0 },
       mooring: { value: new T.Vector2(-400, -400) },
       tide: { value: Array.from({ length: 8 }, () => new T.Vector2(-400, -400)) },
+      // Rings on the water. Centre, age in seconds and the radius they left from.
+      rings: { value: Array.from({ length: ringCount }, () => new T.Vector4(0, 0, 9, 0)) },
     },
     vertexShader: `varying vec3 p;
    void main() {
@@ -335,6 +339,7 @@ export function inlet() {
     fragmentShader: `varying vec3 p;
    uniform float clock;
    uniform vec2 tide[8],mooring;
+   uniform vec4 rings[${ringCount}];
    void main(){
      vec2 q=p.xz;
      float d=150.;
@@ -351,6 +356,15 @@ export function inlet() {
      c=mix(c,vec3(.96,.97,.85),smoothstep(.83,1.,foam)*.55*ashore*(1.-smoothstep(9.,14.,d)));
      c=mix(c,vec3(1.,.96,.84),smoothstep(2.24,2.65,s+r)*.64);
      c+=r*.012;
+     for(int i=0;i<${ringCount};i++){
+       vec4 g=rings[i];
+       if(g.z>2.4)continue;
+       float reach=length((q-g.xy)*vec2(.89,1.07))-g.w;
+       float front=reach-g.z*(4.6-.7*g.z)+.13*r;
+       float crest=exp(-9.*front*front)+.45*exp(-13.*(front+1.15)*(front+1.15));
+       float ease=(1.-smoothstep(.5,2.4,g.z))*step(-.4,reach);
+       c=mix(c,vec3(.94,.99,.91),crest*ease*.5);
+     }
      vec2 local=q-mooring;
      local.y-=.26*local.x;
      float radius=length(local*vec2(.51,1.25));
@@ -439,6 +453,19 @@ export function createCampus(renderer, resize, offices) {
   const light = harborLight()
   scene.add(boat, light.root)
   let bridges, berth, rock, w, h
+  // Whatever is pointed at gives a little, like something afloat.
+  const buoys = islands.map(() => spring({ duration: 0.55, bounce: 0.45 }))
+  const heel = spring({ duration: 0.9, bounce: 0.7 })
+  const rings = water.material.uniforms.rings.value
+  let ring = 0,
+    lively = false
+  function ripple(x, z, from = 0) {
+    rings[ring].set(x, z, 0, from)
+    ring = (ring + 1) % ringCount
+  }
+  const stirred = new T.Vector2(-400, -400)
+  const ray = new T.Raycaster()
+  const surface = new T.Plane(new T.Vector3(0, 1, 0), 1.75)
   let looking = false,
     lit = false,
     last = 0,
@@ -522,7 +549,15 @@ export function createCampus(renderer, resize, offices) {
     if (w !== rect.w || h !== rect.h) layout(rect.w, rect.h)
     const dt = Math.min(0.1, Math.max(0, time - last))
     last = time
+    lively = motion
     ground?.pose(looking, dt, motion)
+    for (const [i, buoy] of buoys.entries()) {
+      buoy.step(0, dt, motion)
+      // Taller and slimmer, then back. The shoreline keeps its place.
+      islands[i].scale.set(1 - buoy.value * 0.4, 1 + buoy.value, 1 - buoy.value * 0.4)
+    }
+    heel.step(0, dt, motion)
+    for (const g of rings) g.z = motion ? g.z + dt : 9
     light.pose(time, lit)
     water.material.uniforms.clock.value = time
     const mooring = water.material.uniforms.mooring.value
@@ -538,7 +573,7 @@ export function createCampus(renderer, resize, offices) {
       boat.rotation.set(
         0.06 * Math.sin(time * 1.5),
         -0.26 + 0.046 * Math.sin(time * 0.29),
-        0.03 * Math.cos(time),
+        0.03 * Math.cos(time) + heel.value,
       )
       mooring.set(boat.position.x, boat.position.z)
     } else mooring.set(-400, -400)
@@ -549,7 +584,30 @@ export function createCampus(renderer, resize, offices) {
   return {
     render,
     marks,
-    look: (on) => (looking = on),
+    // Point at an island. The open ground fills, a building bobs.
+    look(index, greet = false) {
+      looking = index === open && open >= 0
+      if (!greet || !lively || !islands[index]) return
+      buoys[index].kick(looking ? 0.35 : 0.62)
+      const { x, z } = islands[index].position
+      ripple(x, z, 9.4)
+    },
+    // The boat leans when hailed.
+    hail() {
+      if (!lively || !berth) return
+      heel.kick(1.1)
+      ripple(boat.position.x, boat.position.z, 1.2)
+    },
+    // Trail a hand through open water, given a point on the canvas.
+    stir(x, y) {
+      if (!lively || !w || !h) return
+      ray.setFromCamera(new T.Vector2((2 * x) / w - 1, 1 - (2 * y) / h), camera)
+      const at = ray.ray.intersectPlane(surface, new T.Vector3())
+      if (!at || Math.hypot(at.x - stirred.x, at.z - stirred.y) < 5) return
+      if (islands.some(({ position: p }) => Math.hypot((at.x - p.x) * 0.89, (at.z - p.z) * 1.07) < 10.5)) return
+      stirred.set(at.x, at.z)
+      ripple(at.x, at.z)
+    },
     shine: (on) => (lit = on),
     sail: () => (sailing = true),
     dispose() {

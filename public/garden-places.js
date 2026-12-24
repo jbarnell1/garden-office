@@ -2,6 +2,7 @@ import * as T from './three.js'
 import { finish } from './architecture.js'
 import { walkPoint } from './garden-walk.js'
 import { seaLevel } from './inlet.js'
+import { spring } from './spring.js'
 
 // Things by the front steps that answer a visitor: the office's name on a
 // board, a letterbox whose flag goes up when somebody needs you, and the way
@@ -70,6 +71,8 @@ export function gardenPlaces({ scene, flag, boat, d, height }) {
     const { x, y, z } = walkPoint(d, i * 0.64, 0)
     spots.push(['campus', box([x, y + 0.02, z], 1.3, 0.34, 0.72)])
   }
+  // A flick of the flag, whichever way it is standing.
+  const wag = spring({ duration: 0.4, bounce: 0.6 })
   let lettering,
     written,
     raised = 0,
@@ -102,6 +105,7 @@ export function gardenPlaces({ scene, flag, boat, d, height }) {
     }, () => {})
   }
   return {
+    wag: () => wag.kick(5),
     pose(enabled, floorRise, dusk, moving, { sign: name, mail } = {}) {
       rise = floorRise
       if (name) write(name)
@@ -113,7 +117,8 @@ export function gardenPlaces({ scene, flag, boat, d, height }) {
       flag.visible = enabled
       const goal = mail ? 1 : 0
       raised = moving ? raised + (goal - raised) * 0.12 : goal
-      flag.rotation.x = (1 - raised) * -1.5
+      wag.step(0, 1 / 60, !!moving)
+      flag.rotation.x = (1 - raised) * -1.5 + wag.value
       flag.position.y = post.y + 0.98 - rise
     },
     /** @param {T.Ray} ray in the room's coordinates */

@@ -261,6 +261,10 @@ An office’s [look](../public/look.js) is its landscape, light, room shape and 
 
 [Garden places](../public/garden-places.js) are tested only after the room finds nothing under the pointer. A place behind the hill or the building does not answer. Each one calls an existing command, so it adds a route and no new authority. Every place keeps an equivalent button or key, because a canvas object is not reachable by a screen reader.
 
+The [lift panel](../public/lift-panel.js) and [table note](../public/table-note.js) are ordinary buttons placed over their objects each frame. The engine reports where the objects are and the studio decides whether the room is calm enough to show them. A choice runs the existing floor and standup commands. The parked lift does not widen the camera’s view. Only a trip does.
+
+[Springs](../public/spring.js) drive every small reaction, so one can turn around part way without a jump. [Nudges](../public/nudge.js) record where an object stands before moving it and restore exactly that. Without motion a spring goes straight to its goal. [Open ground](../public/open-ground.js) keeps one building and moves a water line through its materials in the shader, instead of fading between two models.
+
 ## Visiting Headquarters
 
 HQ borrows the studio renderer, camera and character rigs for a four-floor visit. A room snapshot restores the project camera, actor selection, cast and choreography on departure. A layout change during polling briefly returns the renderer to the project before reattaching the same visit. The briefing form stays mounted so an unsent message survives the update. Each lift transition uses a temporary capture of the outgoing WebGL frame, then releases it after the incoming room paints. Reduced motion skips the capture.
