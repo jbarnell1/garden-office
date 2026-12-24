@@ -10,7 +10,9 @@ const stone = 0xffebc9,
   shade = 0x234949
 const tau = Math.PI * 2
 
+/** Lanterns and rose beds to walk round. */
 export function forecourt({ w, d, path, height, box, add, winter }) {
+  const solids = []
   const [liftX, liftZ] = liftDock(w + skywalk)
   box(liftX, -0.75, liftZ, 1.38, 1.07, 1.56, 0xa08c78, 0.046)
   box(liftX, -0.235, liftZ, 1.47, 0.066, 1.64, brass, 0.025)
@@ -20,6 +22,7 @@ export function forecourt({ w, d, path, height, box, add, winter }) {
       const x = path(t) + s * 1.05 * Math.cos(bend)
       const z = d + t + s * 1.05 * Math.sin(bend)
       const y = height(x, z)
+      solids.push([x, z, 0.19])
       const post = (a, b, h, k, color) =>
         add(new T.CylinderGeometry(a, b, h, 8).translate(x, y + k, z), color)
       post(0.11, 0.15, 0.58, 0.29, stone)
@@ -35,6 +38,7 @@ export function forecourt({ w, d, path, height, box, add, winter }) {
   for (const x of [-3.9, 0.47, 2.18]) {
     const z = d + 0.69,
       y = height(x, z)
+    for (const u of [-0.45, 0, 0.45]) solids.push([x + u, z, 0.48])
     box(x, y - 0.12, z, 1.6, 0.93, 0.76, 0xc19e7e, 0.065)
     box(x, y + 0.35, z, 1.66, 0.12, 0.83, stone, 0.04)
     for (let i = 0; i < 10; i++) {
@@ -57,6 +61,14 @@ export function forecourt({ w, d, path, height, box, add, winter }) {
         }
     }
   }
+  return solids
+}
+
+/** A shallow roof on the last storey, for anyone looking up from the path. */
+export function conservatoryRoof(w, d, { box }) {
+  box(0, 0.06, 0, 2 * w + 0.5, 0.17, 2 * d + 0.5, stone)
+  box(0, 0.17, 0, 2 * w + 0.6, 0.06, 2 * d + 0.6, brass)
+  box(0, 0.32, 0, 2 * w - 0.5, 0.3, 2 * d - 0.5, teal)
 }
 
 export function conservatoryStorey(level, w, d, rise, { box, add }) {

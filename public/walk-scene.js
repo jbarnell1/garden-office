@@ -87,7 +87,8 @@ export function walkScene(floorRoot, dispose, scene) {
       return surveyGround(area, parts, garden?.height)
     },
     enclose(plan, region, on) {
-      const key = on && [plan.width, plan.depth, plan.form, plan.headquarters, plan.frontage?.edge, plan.extension, region].join('/')
+      // The telescope wants the sky, so that floor stays open.
+      const key = on && !plan.telescope && [plan.width, plan.depth, plan.form, plan.headquarters, plan.frontage?.edge, plan.extension, region].join('/')
       if (key !== shellKey) {
         if (shell) {
           shell.removeFromParent()

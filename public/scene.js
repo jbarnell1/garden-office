@@ -762,7 +762,7 @@ export function createStudio(canvas) {
   const outside = new T.Raycaster()
   const centre = new T.Vector2()
   // Only the ground floor opens onto the garden.
-  const garden = () => (!plan.headquarters && !(plan.storey ?? plan.floor) ? exterior?.ground : undefined)
+  const garden = () => (!(plan.storey ?? plan.floor) ? exterior?.ground : undefined)
   function waterside() {
     const spot = garden()?.shore()
     return spot ? [{ id: 'shore', title: 'Down by the water', x: spot[0], z: spot[1], yaw: -2.2 }] : []
@@ -773,7 +773,7 @@ export function createStudio(canvas) {
     const outdoors = y < 1.2 || z > (plan.frontage?.edge ?? plan.depth / 2) || Math.abs(x) > plan.width / 2 + plan.extension
     return {
       rise: mix(floorRise(at), at * storeyHeight, blend),
-      ...(!plan.headquarters && blend === 1 && { tower: { floors, room: level, above: !!ride || outdoors } }),
+      ...(blend === 1 && { tower: { floors, room: level, above: !!ride || outdoors } }),
     }
   }
   function pickOutside(x, y) {
@@ -1542,6 +1542,11 @@ export function createStudio(canvas) {
     },
     get layoutVersion() {
       return layoutVersion
+    },
+    /** Where a visitor arrives from another building: the foot of the front steps. */
+    gate() {
+      const spot = garden()?.gate()
+      return spot && { x: spot[0], z: spot[1], look: [-0.8, 0], high: 1.5 }
     },
     /** Where the sign or the letterbox stands. */
     outsideThing: (name) => exterior?.scene.userData.places?.where(name),

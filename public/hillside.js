@@ -15,7 +15,7 @@ import { foundation } from './foundation.js'
 import { gardenGround } from './garden-ground.js'
 import { drawJetty, jettyPlan } from './garden-jetty.js'
 import { towerStoreys } from './tower-storeys.js'
-import { conservatoryStorey, forecourt } from './hq-grounds.js'
+import { conservatoryRoof, conservatoryStorey, forecourt } from './hq-grounds.js'
 import { inlet, seaLevel } from './inlet.js'
 import { finish, detailGeometry } from './architecture.js'
 import { sunlight, winterGarden } from './climate.js'
@@ -553,7 +553,7 @@ export function headland(scene, plan, season, region) {
     }
   }
   gardenWalk({ add, box, region, d, winter, headquarters: plan.headquarters, first: shape ? 1 : 0 })
-  if (plan.headquarters) forecourt({ w, d, path, height, box, add, winter })
+  if (plan.headquarters) solids.push(...forecourt({ w, d, path, height, box, add, winter }))
   else {
     plantSign({ add, region, d, height })
     const lamp = (a, b, h) => new T.CylinderGeometry(a, b, h, 8)
@@ -801,7 +801,9 @@ export function headland(scene, plan, season, region) {
   sloop(add, seaLevel)
   const boat = flush('Moored sloop')
   boat.renderOrder = -1
-  if (!plan.headquarters) {
+  if (plan.headquarters)
+    scene.userData.ground = gardenGround({ d, w, first: 0, sea: seaLevel, terrain: height, solids })
+  else {
     letterFlag(add)
     const places = gardenPlaces({ scene, flag: flush('Letter flag'), boat, d, height })
     scene.userData.places = places
@@ -813,12 +815,18 @@ export function headland(scene, plan, season, region) {
   scene.add(crossing)
   // Stack whole facades below the occupied slab. Project floors share geometry.
   const tiers = []
-  let storeys
+  let storeys, crown
   if (plan.headquarters) {
     for (let i = 0; i < 3; i++) {
       conservatoryStorey(i, w, d, storey, { box, add })
       tiers.push(flush(i ? 'Conservatory ' + i : 'Lower storey'))
     }
+    // The storeys overhead, for someone standing on the path.
+    crown = tiers[2].clone()
+    conservatoryRoof(w, d, { box })
+    crown.add(flush('Conservatory roof'))
+    crown.visible = false
+    scene.add(crown)
   } else {
     const { post, trim, highlight, rail } = finish(region)
     const arcade = hasArcades(region) && detailGeometry('spandrel')
@@ -875,12 +883,21 @@ export function headland(scene, plan, season, region) {
     if (!plan.headquarters) tiers[0].material.uniforms.coverage.value = coverage
     for (const [i, tier] of tiers.entries()) {
       const part = min(storey, height - i * storey)
-      tier.visible = enabled && !tower && rise > 0 && part > 0.001 && coverage > 0
+      tier.visible = enabled && (!tower || !!crown) && rise > 0 && part > 0.001 && coverage > 0
       if (!tier.visible) continue
       tier.position.y = i * storey + part - rise - 0.225
       tier.scale.y = plan.headquarters ? 1 : part
     }
     storeys?.pose(enabled && tower, rise)
+    if (crown) {
+      crown.visible = !!(enabled && tower?.above && tower.room < 3)
+      crown.position.y = 4 * storey - rise - 0.225
+      for (const [i, tier] of tiers.entries())
+        if (tower?.above && i > tower.room) {
+          tier.visible = enabled
+          tier.position.y = (i + 1) * storey - rise - 0.225
+        }
+    }
     veil.visible = scene.userData.veil = false
     scene.userData.places?.pose(enabled, rise, dusk, moving, notice)
     if (!enabled) return

@@ -21,13 +21,15 @@ const [turnBy, turnEvery, hopEvery] = [Math.PI / 6, 0.42, 0.6]
 const ease = (t) => t * t * (3 - 2 * t)
 
 /**
- * @typedef {{ id: string, name: string, level: number, index: number, detail: string, ask: boolean }} Person
+ * Someone who is `away` is in the office while you visit another building.
+ * @typedef {{ id: string, name: string, level: number, index: number, detail: string, ask: boolean, away?: boolean }} Person
  * @param {{
  *   canvas: HTMLCanvasElement, stage: HTMLElement, engine: any, options: { motion: boolean, keys: boolean },
  *   office: {
  *     available: () => boolean, level: () => number, floors: () => string[], clock: () => string, linked: () => boolean,
  *     people: () => Person[], waiting: () => string[], selected: () => string | null, occupied: () => boolean,
  *     visit: (id: string) => void, focusVisit: (asked: boolean) => boolean, changeFloor: (level: number) => void,
+ *     building: () => string, ways: () => { id?: string, title: string, verb: string }[], travel: (id?: string, floor?: number) => void,
  *     describe: (hit: any) => { title: string, ask?: boolean } | undefined, use: (hit: any) => void,
  *     hands: () => number, prefs: () => object, prefer: (patch: object) => void, saveView: () => () => void, grounds: (on: boolean) => void, invalidate: () => void,
  *   }
@@ -62,7 +64,9 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     turnWait = 0,
     hopWait = 0,
     toldLevel,
-    toldNeeds = ''
+    toldNeeds = '',
+    crossing,
+    fading = false
   const pace = walkPace()
   const moments = walkMoments(() => options.motion)
   const wants = () => comfort(office.prefs(), options.motion)
@@ -155,6 +159,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     choose({ kind, id, title }) {
       if (kind === 'person') goTo(id, false, title)
       else if (kind === 'floor') takeLift(id)
+      else if (kind === 'way') travel(id)
       else hop(() => stand(places().find((p) => p.id === id)))
     },
     closed: () => reconcile(),
@@ -227,8 +232,12 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     version = engine.layoutVersion
     if (level !== office.level()) bodies = []
     level = office.level()
-    choice = toured = undefined
+    choice = toured = ahead = undefined
     field.reach(...door())
+    const way = office.ways()[0]
+    const spot = way && (way.id ? engine.places().find((p) => p.id === 'shore') : engine.gate())
+    // The water's edge leads away from the office, and the front steps back to it.
+    crossing = spot && { x: spot.x + (way.id ? -0.9 : 0), y: field.height(...(field.nearest(spot.x, spot.z) ?? [0, 0])) + 0.7, z: spot.z + (way.id ? 0 : 0.9) }
   }
   const door = () => {
     const [x, z] = engine.room.lift
@@ -291,11 +300,25 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     return hop(() => {
       const now = find(id)
       if (!now) return hud.say(name + ' has left.')
-      if (now.level !== office.level()) office.changeFloor(now.level)
+      if (now.away) office.travel()
+      const there = find(id)
+      if (!there) return stand()
+      if (there.level !== office.level()) office.changeFloor(there.level)
       if (version !== engine.layoutVersion || level !== office.level()) survey()
-      standBeside(now)
+      standBeside(there)
       if (open) talk(id)
       if (asked && !office.waiting().includes(id)) hud.say(name + ' no longer needs an answer.')
+    })
+  }
+  /** Go to another building, or home again, and arrive outside it. */
+  function travel(id) {
+    return hop(() => {
+      office.travel(id)
+      attending = undefined
+      survey()
+      stand(id ? engine.gate() : places().find((p) => p.id === 'shore'))
+      // Home from upstairs has no garden to arrive in.
+      if (!visitor) stand()
     })
   }
   /** Open the same panel the view from above opens. Nothing is sent. */
@@ -385,10 +408,11 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     if (!['walking', 'paused'].includes(session.mode)) return
     const people = office.people(),
       floors = office.floors()
-    const rank = (p) => (p.ask ? 0 : p.level === level ? 1 : 2)
+    const rank = (p) => (p.ask ? 0 : p.away ? 3 : p.level === level ? 1 : 2)
+    const asked = (i) => people.some((p) => p.ask && !p.away && p.level === i)
     const storeys = floors.length < 2 ? [] : floors.map((name, i) => ({
-      kind: 'floor', id: i, title: 'Floor ' + (i + 1), ask: people.some((p) => p.ask && p.level === i),
-      detail: name + (i === level ? ' · You’re here' : people.some((p) => p.ask && p.level === i) ? ' · Needs you' : ''),
+      kind: 'floor', id: i, title: 'Floor ' + (i + 1), ask: asked(i),
+      detail: name + (i === level ? ' · You’re here' : asked(i) ? ' · Needs you' : ''),
     }))
     if (lift) {
       const last = (f) => (f.id === level ? 2 : f.ask ? 0 : 1)
@@ -401,9 +425,10 @@ export function walkMode({ canvas, stage, engine, options, office }) {
           .sort((a, b) => rank(a) - rank(b))
           .map((p) => ({
             kind: 'person', id: p.id, title: p.name, ask: p.ask,
-            detail: [p.level === level ? '' : 'Floor ' + (p.level + 1), p.detail].filter(Boolean).join(' · '),
+            detail: [p.away ? 'At your office' : p.level === level ? '' : 'Floor ' + (p.level + 1), p.detail].filter(Boolean).join(' · '),
           })),
         ...places().map((p) => ({ kind: 'place', id: p.id, title: p.title })),
+        ...office.ways().map((w) => ({ kind: 'way', id: w.id, title: w.title })),
         ...storeys,
       ],
     )
@@ -412,13 +437,15 @@ export function walkMode({ canvas, stage, engine, options, office }) {
 
   const standing = () =>
     office.people().flatMap((p) => {
-      const head = p.level === level && headOf(p.index)
+      const head = !p.away && p.level === level && headOf(p.index)
       return head ? [{ index: p.index, x: head[0], y: head[1], z: head[2] }] : []
     })
+  const neighbour = (index) => office.people().find((p) => !p.away && p.level === level && p.index === index)
   const taken = ({ x, z }) => bodies.find((p) => p.here && Math.hypot(p.position[0] - x, p.position[1] - z) < elbow)
   /** The visitor's own small pleasures come first. The rest is the studio's. */
   function describe(target) {
     if (target.seat) return { title: target.seat === 'sofa' ? 'Sit on the sofa' : 'Take a seat' }
+    if (target.action === 'cross') return { title: office.ways()[0].verb }
     if (target.action === 'coffee') return { title: moments.holding ? 'Put the cup down' : 'Pour a coffee' }
     return office.describe(target)
   }
@@ -431,6 +458,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     const { cat, hearthside } = engine
     if (cat) spots.push({ ...cat, id: 'cat', action: 'pet' })
     if (hearthside) spots.push({ ...hearthside, id: 'hearthside', action: 'tend' })
+    if (crossing) spots.push({ ...crossing, id: 'crossing', action: 'cross' })
     return (ahead = facing(visitor, engine.pickAhead(reach.object), standing(), describe, spots))
   }
   function use(target) {
@@ -439,6 +467,10 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       return
     }
     if (target.action === 'lift') return openList(true)
+    if (target.action === 'cross') {
+      const [way] = office.ways()
+      return way && travel(way.id)
+    }
     // A raised flag leads to whoever raised it.
     if (target.action === 'letterbox' && office.waiting().length) return next()
     if (target.seat) {
@@ -462,7 +494,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       }
       return office.invalidate()
     }
-    const person = target.index === undefined ? undefined : office.people().find((p) => p.level === level && p.index === target.index)
+    const person = target.index === undefined ? undefined : neighbour(target.index)
     if (person) return talk(person.id)
     const said = office.use(target)
     if (said) hud.say(said, 3)
@@ -473,7 +505,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
   /** A click without pointer capture: use what's near, or walk over there. */
   function approach({ x, y }) {
     const hit = engine.pickAt(x, y)
-    const person = hit?.index === undefined ? undefined : office.people().find((p) => p.level === level && p.index === hit.index)
+    const person = hit?.index === undefined ? undefined : neighbour(hit.index)
     if (person) {
       const head = headOf(person.index)
       if (head && Math.hypot(head[0] - visitor.x, head[2] - visitor.z) < reach.person) return talk(person.id)
@@ -489,15 +521,18 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     office.invalidate()
   }
 
-  function enter() {
+  /** Step in where you are, or into another building by its own way in. */
+  function enter(way) {
     if (session.active || !office.available()) return false
     const { width, depth } = engine.room
     saved = { view: office.saveView(), level: office.level(), width, depth }
     office.grounds(true)
     level = undefined
+    if (way) office.travel(way.id, way.floor)
     survey()
-    const chosen = find(office.selected())
-    if (chosen) standBeside(chosen)
+    const chosen = !way && find(office.selected())
+    if (way) stand(way.id && engine.gate())
+    else if (chosen) standBeside(chosen)
     else stand()
     if (!visitor) {
       office.grounds(false)
@@ -514,14 +549,14 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     pad.start()
     engine.setDetail(pace.level)
     input.capture()
-    if (options.motion) blend = 0
+    if (options.motion && !way) blend = 0
     else {
       blend = -1
       hud.veil(() => {
         blend = 1
         session.send('arrived')
         office.invalidate()
-      })
+      }, !!way)
     }
     return true
   }
@@ -535,7 +570,9 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     input.release()
     hud.show(false)
     blend = 0
+    fading = false
     engine.setDetail(0)
+    if (office.building()) office.travel()
     office.grounds(false)
     const { width, depth } = engine.room
     if (restore && saved.level === office.level() && saved.width === width && saved.depth === depth) saved.view()
@@ -547,8 +584,8 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     if (!session.send('leave')) return
     trip++
     input.release()
-    if (options.motion && blend === 1) return
-    hud.veil(() => finish())
+    fading = !options.motion || blend !== 1 || !!office.building()
+    if (fading) hud.veil(() => finish())
   }
   /** Something else needs the camera now. */
   function abort() {
@@ -567,6 +604,21 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       return false
     }
     const person = find(id)
+    // Someone from the office wants the floor. Go to them.
+    if (person?.away) {
+      hud.veil(undefined, true)
+      attending = undefined
+      office.travel()
+      survey()
+      const there = find(id)
+      if (there && there.level !== office.level()) {
+        office.changeFloor(there.level)
+        survey()
+      }
+      if (there) standBeside(there)
+      else stand()
+      return true
+    }
     if (!person || person.level !== level) return false
     const head = headOf(person.index)
     if (attending?.id !== id) {
@@ -604,6 +656,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       return true
     }
     if (mode === 'leaving') {
+      if (fading) return true
       blend = Math.max(0, blend - dt / (glide * 0.8))
       if (blend === 0) finish()
       return true
@@ -709,7 +762,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     const here = [visitor.x, visitor.z]
     if (!toured || Math.hypot(toured.x - here[0], toured.z - here[1]) > 0.3) {
       const people = office.people().flatMap((p) => {
-        const head = p.level === level && headOf(p.index)
+        const head = !p.away && p.level === level && headOf(p.index)
         return head ? [{ person: p, title: p.name, at: head, spot: besidePerson(field, bodies[p.index].position, bodies[p.index].yaw) }] : []
       })
       const things = places().filter((p) => p.look).map((p) => ({ title: p.title, at: [p.look[0], p.high ?? 1.2, p.look[1]], spot: p }))
@@ -793,12 +846,12 @@ export function walkMode({ canvas, stage, engine, options, office }) {
   function tell(floors, others) {
     const needs = others.length === 1 ? others[0].name + ' needs you' : others.length ? others.length + ' people need you' : ''
     const news = [
-      toldLevel !== level && 'You’re in ' + floors[level] + (floors.length > 1 ? ', floor ' + (level + 1) + ' of ' + floors.length : ''),
+      toldLevel !== office.building() + level && 'You’re in ' + floors[level] + (office.building() && ', headquarters') + (floors.length > 1 ? ', floor ' + (level + 1) + ' of ' + floors.length : ''),
       needs !== toldNeeds && needs,
       toldLevel === undefined && !input.touch && key('KeyG') + ' lists people and places. Tab turns to the next thing. ' + key('Escape') + ' pauses',
     ].filter(Boolean)
     if (news.length) hud.tell(news.join('. ') + '.')
-    toldLevel = level
+    toldLevel = office.building() + level
     toldNeeds = needs
   }
   function display() {
@@ -807,7 +860,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     const calls = office.waiting()
     const waiting = calls.flatMap((id) => {
       const p = people.find((row) => row.id === id)
-      const head = p && p.level === level ? headOf(p.index) : undefined
+      const head = p && !p.away && p.level === level ? headOf(p.index) : undefined
       return p ? [{ ...p, x: head?.[0], z: head?.[2] }] : []
     })
     const floors = office.floors()
@@ -816,9 +869,9 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     const only = others.length === 1 && others[0]
     const going = journey && journey.pose()
     if (going) hud.where(journey.to > journey.from ? 'Going up' : 'Going down', 'Floor ' + (Math.round(going.level) + 1) + ' of ' + floors.length + ' · to ' + (floors[journey.to] ?? 'the top'))
-    else hud.where(floors[level], (floors.length > 1 ? 'Floor ' + (level + 1) + ' of ' + floors.length + ' · ' : '') + office.clock())
-    hud.needs(others.length, only && only.name + ' needs you' + (only.level === level ? '' : ' · Floor ' + (only.level + 1)), key('KeyN'), office.linked())
-    const caller = nextCaller(visitor, waiting, level)
+    else hud.where(floors[level], office.building() + (floors.length > 1 ? 'Floor ' + (level + 1) + ' of ' + floors.length + ' · ' : '') + office.clock())
+    hud.needs(others.length, only && only.name + ' needs you' + (only.away ? ' · At your office' : only.level === level ? '' : ' · Floor ' + (only.level + 1)), key('KeyN'), office.linked())
+    const caller = nextCaller(visitor, waiting.filter((p) => !p.away), level)
     let arrow
     if (caller) {
       const upstairs = caller.level !== level

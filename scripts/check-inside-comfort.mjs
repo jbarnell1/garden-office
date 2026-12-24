@@ -285,7 +285,7 @@ const pad = () =>
     await page.waitForTimeout(500)
     before = await at()
     await push([0, 0, 0.8, 0])
-    await page.waitForTimeout(350)
+    await page.waitForFunction((yaw) => Math.abs(globalThis.visit.walk.at.yaw - yaw) > 0.3, before.yaw)
     await push([0, 0, 0, 0])
     assert.ok(swing(before, await at()) < -0.15, 'the right stick turns right')
     await press(2)

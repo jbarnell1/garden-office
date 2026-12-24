@@ -12,12 +12,12 @@ const { abs, ceil, floor, hypot, sqrt } = Math
  *   d: number, w: number, first: number, sea: number,
  *   terrain: (x: number, z: number) => number,
  *   solids: [number, number, number][],
- *   jetty: { z: number, end: number, at: (x: number, z: number) => number | undefined },
+ *   jetty?: { z: number, end: number, at: (x: number, z: number) => number | undefined },
  * }} hill the front edge, half the width, the first drawn tread, sea level, the slope and what grows on it
  */
 export function gardenGround({ d, w, first, sea, terrain, solids, jetty }) {
   const landing = stairs * stride
-  const area = { x0: Math.min(-w - 7, jetty.end - 0.4), x1: 2.6, z0: d - 1.2, z1: d + landing + 5 }
+  const area = { x0: Math.min(-w - 7, jetty ? jetty.end - 0.4 : 0), x1: 2.6, z0: d - 1.2, z1: d + landing + 5 }
   const cols = ceil((area.x1 - area.x0) / cell),
     rows = ceil((area.z1 - area.z0) / cell)
   let ground
@@ -44,7 +44,7 @@ export function gardenGround({ d, w, first, sea, terrain, solids, jetty }) {
           // The rails. The meadow carries on behind them.
           if (across < 0.76) continue
         }
-        const timber = jetty.at(x, t + d)
+        const timber = jetty?.at(x, t + d)
         if (timber !== undefined) {
           ground[n] = timber
           continue
@@ -66,6 +66,8 @@ export function gardenGround({ d, w, first, sea, terrain, solids, jetty }) {
     return i < 0 || j < 0 || i >= cols || j >= rows ? NaN : ground[j * cols + i]
   }
   /** The end of the landing stage, looking out over the water. */
-  const shore = () => [jetty.end + 0.75, jetty.z]
-  return { area, height, shore }
+  const shore = () => jetty && [jetty.end + 0.75, jetty.z]
+  /** The foot of the front steps, where a visitor arrives. */
+  const gate = () => [bend(landing + 0.5), d + landing + 0.5]
+  return { area, height, shore, gate }
 }

@@ -36,7 +36,7 @@ async function visit(region, { reduced, vacant } = {}) {
     await route.fulfill({ response, body: body.replace(at, '  globalThis.visit = { at: () => walk.at, pick: () => engine.pickAhead(2.3), fire: () => terrace.frame(terraceTime, options.region), region: (name) => { options.region = name; landscape.update() } }\n' + at) })
   })
   await page.goto(server.url)
-  await page.waitForFunction((n) => globalThis.visit && document.querySelectorAll('#people [data-person]').length >= n, vacant ? 0 : 2)
+  await page.waitForFunction((n) => globalThis.visit && document.querySelectorAll('#people [data-person]').length >= n, vacant ? 0 : 2, { timeout: 30000 })
   await page.waitForTimeout(500)
   await page.evaluate((name) => globalThis.visit.region(name), region)
   await page.waitForTimeout(900)

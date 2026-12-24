@@ -33,6 +33,7 @@ import { deskControls } from './drive.js'
 import { conversationRequest, deskChat } from './desk-chat.js'
 import { peoplePractice } from './people-practice.js'
 import { headquartersVisit } from './hq-visit.js'
+import { headquartersOnFoot } from './hq-walk.js'
 import { receptionGuest } from './reception-guest.js'
 import { headquartersDesk } from './headquarters.js'
 import { claudeWatch, withClaude } from './claude.js'
@@ -235,7 +236,7 @@ const directory = createDirectory({
   change: () => invalidate(),
   visit: (id) => visitDesk(id, true),
 })
-let windowLight, beforeFind, visitOrigin, campus, hq, practice, decorEditor, views, shelf, walk
+let windowLight, beforeFind, visitOrigin, campus, hq, hqFoot, practice, decorEditor, views, shelf, walk
 let quiet = false
 const companion = createCompanion({
   native: window.gardenDesktop,
@@ -455,7 +456,7 @@ function showContext() {
   const panel = $('#profile')
   panel.hidden = !selected
   $('#people').hidden = !!selected || overview || !!playback.current
-  $('#labels').hidden = overview
+  $('#labels').hidden = overview || !!hqFoot?.active
   $('#windows').hidden = $('#directory').hidden = !overview
   views.refresh(office.floors, level, overview)
   if (selected || overview) for (const node of $$('#stories,#observations,#gather')) node.hidden = true
@@ -946,7 +947,7 @@ function rebuild(reset = false) {
   const plan = floor().plan
   const key = JSON.stringify({ ...plan, name: undefined })
   if (roomKey !== key) {
-    const resumeVisit = hq?.suspend()
+    const resumeVisit = hq?.suspend() ?? hqFoot?.suspend()
     engine.rebuild(plan, landscape.air.ground, landscape.air.region, footprint(plan))
     roomKey = key
     reset = true
@@ -1832,6 +1833,12 @@ function draw(dt, dirty, reserve) {
   const eye = walk.frame()
   const visiting = !!eye || ['garden', 'seat'].includes(camera.byWindow)
   if (ambient && (visiting || feed || active)) terraceTime += dt
+  if (hqFoot.active) {
+    const result = hqFoot.draw({ dt, now: elapsed, eye, player })
+    walk.after(result, hqFoot.occupied)
+    if (!options.motion || modal.open) return walk.moving ? 60 : 0
+    return result.cameraMoving || result.catMoving || walk.moving ? 60 : 24
+  }
   const result = engine.render({
     t,
     dt,
@@ -2833,8 +2840,19 @@ function outsideTitle(action) {
 }
 const canVisitCampus = () =>
   project.hosted || !!(project.explicit && !project.simulation && window.gardenDesktop?.campus)
+function catTitle(action) {
+  const cat = officeCat(options.cat).name
+  const title = options.motion && {
+    pet: 'Say hello to ' + cat,
+    food: 'Invite ' + cat + ' for a snack',
+    water: 'Invite ' + cat + ' for a drink',
+    marmalade: 'Invite ' + cat + ' up the tree',
+  }[action]
+  return title ? { title } : undefined
+}
 // What E does with whatever is in front of someone on foot.
 function insideTitle({ index, action, outside }) {
+  if (hqFoot.active) return hqFoot.describe({ index, action }) ?? catTitle(action)
   if (index !== undefined) {
     const p = pair[index]
     if (!p) return driveAvailable() || atDoor() ? { title: 'Bring someone to this desk' } : undefined
@@ -2844,14 +2862,8 @@ function insideTitle({ index, action, outside }) {
   if (action === 'lift') return floorCount() > 1 ? { title: 'Choose a floor' } : undefined
   const tend = action === 'tend' && tendInside(outside)
   if (tend) return { title: tend.title }
-  const cat = officeCat(options.cat).name
-  const play = options.motion && {
-    pet: 'Say hello to ' + cat,
-    food: 'Invite ' + cat + ' for a snack',
-    water: 'Invite ' + cat + ' for a drink',
-    marmalade: 'Invite ' + cat + ' up the tree',
-  }[action]
-  if (play) return { title: play }
+  const play = catTitle(action)
+  if (play) return play
   if (action === 'sign') return shelf && { title: outsideTitle(action) ?? 'See your offices' }
   if (action === 'letterbox' && local && loaded && !disconnected && story && chats)
     return { title: outsideTitle(action) ?? 'Open the letterbox', ask: peopleWaiting().length > 0 }
@@ -2877,6 +2889,7 @@ function useInside({ index, action, outside }) {
     const { name } = officeCat(options.cat)
     return engine.inviteCat(elapsed, action === 'food') ? name + ' is on the way.' : name + ' is already up and about.'
   }
+  if (hqFoot.active) return hqFoot.use({ action })
   runCommand(action)
 }
 // Put the keyboard on the request itself, never on an answer to it.
@@ -3541,14 +3554,16 @@ async function start() {
       return { name: spot.p.name, look: floor(spot.level).plan.looks[spot.index] }
     },
   })
-  function hqAction(department) {
+  // The same desk opens beside the department's room from above, and as a
+  // sheet for someone standing in it.
+  function hqAction(department, panel = hq.panel, back = hq.dismiss) {
     const example = !driveAvailable()
     const portraits = engine.castPortraits
     function board() {
       runCommand('board')
     }
     if (department === 0) return headquartersDesk({
-      sheet, modal, chats, example, available: driveAvailable, panel: hq.panel,
+      sheet, modal, chats, example, available: driveAvailable, panel,
       project: project.name, git: !!project.git, portraits,
       resident: () => iris.person(), visitResident: (card) => iris.open(card),
       request: conversationRequest, board, invite: guest.invite,
@@ -3556,16 +3571,16 @@ async function start() {
       findOffice: commandAvailable('findOffice') ? () => runCommand('findOffice') : null,
     })
     if (department === 1) return board()
-    if (department === 2) return peoplePractice({ sheet: hq.panel, example, portraits, back: hq.dismiss })
+    if (department === 2) return peoplePractice({ sheet: panel, example, portraits, back })
     if (department === 3) {
       if (!example) return iris.open()
       if (project.hosted) {
-        hq.panel('Release watch', '<div class="hq-watch">' + briefMarkup(true) + '</div>')
-        const panel = modal.querySelector('.hq-watch')
+        panel('Release watch', '<div class="hq-watch">' + briefMarkup(true) + '</div>')
+        const watch = modal.querySelector('.hq-watch')
         import('./release-example.js').then(({ exampleWatch }) => {
-          if (panel.isConnected && modal.open) releaseBrief(panel, { example: true, watch: exampleWatch() })
-        }).catch(() => { panel.textContent = 'The example could not load. Try again from the terrace.' })
-      } else hq.panel('Observatory', '<p>Look for Iris in a connected project to set up a release or research watch.</p>')
+          if (watch.isConnected && modal.open) releaseBrief(watch, { example: true, watch: exampleWatch() })
+        }).catch(() => { watch.textContent = 'The example could not load. Try again from the terrace.' })
+      } else panel('Observatory', '<p>Look for Iris in a connected project to set up a release or research watch.</p>')
       return
     }
     runCommand(department)
@@ -3574,6 +3589,15 @@ async function start() {
     canvas, modal, sheet, engine, options, landscape, use: hqAction, refresh: () => invalidate(),
     visitor: guest.visitor, followVisitor: guest.followVisitor,
     campus: project.hosted || window.gardenDesktop?.campus ? () => campus.open() : undefined,
+    stepIn: (floor) => walk.enter({ id: 'hq', floor }),
+  })
+  hqFoot = headquartersOnFoot({
+    engine, landscape, options, run: runCommand, invalidate: () => invalidate(),
+    open: (department) => hqAction(
+      department,
+      (title, html) => sheet(title, '<section class="hq-panel hq-on-foot">' + html + '</section>'),
+      () => modal.close(),
+    ),
   })
   walk = walkMode({
     canvas,
@@ -3582,24 +3606,36 @@ async function start() {
     options,
     office: {
       available: canStepInside,
-      level: () => level,
-      floors: () => office.floors.map((f) => f.plan.name),
+      level: () => (hqFoot.active ? hqFoot.level : level),
+      floors: () => (hqFoot.active ? hqFoot.floors() : office.floors.map((f) => f.plan.name)),
+      building: () => (hqFoot.active ? 'Headquarters · ' : ''),
+      ways: () =>
+        hqFoot.active
+          ? [{ title: 'Your office', verb: 'Go back to your office' }]
+          : commandAvailable('hq') ? [{ id: 'hq', title: 'Headquarters', verb: 'Take the boat to headquarters' }] : [],
+      travel(id, floor) {
+        if (id) hqFoot.enter(floor)
+        else hqFoot.leave()
+        $('#labels').hidden = hqFoot.active
+      },
       clock: () => $('#clock').textContent,
       linked: () => !(local && disconnected),
       people: () => {
         const asking = peopleWaiting()
-        return office.floors.flatMap((f, level) =>
+        const away = hqFoot.active
+        const workers = office.floors.flatMap((f, level) =>
           f.people.flatMap((p, index) =>
-            p ? [{ id: p.id, name: p.name, level, index, ask: asking.includes(p.id), detail: news(p) || observedActivity(p) || '' }] : [],
+            p ? [{ away, id: p.id, name: p.name, level, index, ask: asking.includes(p.id), detail: news(p) || observedActivity(p) || '' }] : [],
           ),
         )
+        return away ? [...hqFoot.hosts(), ...workers] : workers
       },
       waiting: peopleWaiting,
       selected: () => selectedId,
       occupied: () => modal.open || !!selectedId || peek.active,
-      visit: (id) => selectedId !== id && visitDesk(id, false),
+      visit: (id) => (hqFoot.active && hqFoot.visit(id)) || (selectedId !== id && visitDesk(id, false)),
       focusVisit,
-      changeFloor: (n) => changeFloor(n),
+      changeFloor: (n) => (hqFoot.active ? hqFoot.changeFloor(n) : changeFloor(n)),
       describe: insideTitle,
       use: useInside,
       hands: () => skinTone(options.walk?.hands),
