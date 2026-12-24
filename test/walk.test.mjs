@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { surveyGround, bodyRadius } from '../public/walk-ground.js'
+import { walkSession } from '../public/walk-session.js'
+import { walkPace } from '../public/walk-pace.js'
+import {
+  besidePerson, edgeArrow, eyeHeight, face, followRoute, groundAhead, look, lookLimit, settle, visitorAt, walkStep,
+} from '../public/walk-rules.js'
+
+const still = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+// Twelve triangles of a solid box, facing out.
+function box(x0, y0, z0, x1, y1, z1) {
+  const p = []
+  const quad = (a, b, c, d) => p.push(...a, ...b, ...c, ...a, ...c, ...d)
+  quad([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0])
+  quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1])
+  quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1])
+  quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0])
+  quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0])
+  quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1])
+  return { position: p, matrix: still }
+}
+const area = { x0: -4, z0: -4, x1: 4, z1: 4 }
+const slab = box(-3, -0.1, -3, 3, 0, 3)
+const survey = (...parts) => surveyGround(area, [slab, ...parts])
+const forward = { forward: 1, side: 0 }
+
+test('the ground comes from what is drawn', () => {
+  const desk = box(-0.6, 0.7, -0.4, 0.6, 0.76, 0.4)
+  const pane = box(1.99, 0, -2, 2, 2.4, 2)
+  const lamp = box(-2, 1.9, -2, -1.6, 2.1, -1.6)
+  const rug = box(-3, 0, 1, -1, 0.02, 2.5)
+  const field = survey(desk, pane, lamp, rug)
+  assert.equal(field.open(0, 0), false)
+  assert.equal(field.open(0, 0.4 + bodyRadius - 0.06), false)
+  assert.equal(field.open(0, 0.4 + bodyRadius + 0.08), true)
+  // Glass thinner than a cell still stops you, from both sides.
+  for (const x of [1.85, 2.15]) assert.equal(field.open(x, 0), false)
+  assert.equal(field.open(-1.8, -1.8), true, 'a hanging lamp is above your head')
+  assert.ok(Math.abs(field.height(-2, 2) - 0.02) < 1e-6, 'a rug is part of the floor')
+  // Nobody can stand past the edge.
+  assert.equal(field.open(3.2, 0), false)
+  assert.equal(field.open(3 - bodyRadius / 2, 0), false)
+})
+
+test('steps join floors, water and tall drops do not', () => {
+  const wide = { x0: -4, z0: -4, x1: 8, z1: 4 }
+  const lower = box(3, -0.25, -3, 7, -0.15, 3)
+  const field = surveyGround(wide, [slab, lower])
+  field.reach(0, 0)
+  assert.equal(field.open(5, 0), true)
+  assert.ok(field.route([0, 0], [5, 0]))
+  const deep = surveyGround(wide, [slab, box(3, -0.6, -3, 7, -0.5, 3)])
+  deep.reach(0, 0)
+  assert.equal(deep.open(5, 0), false)
+  const pond = surveyGround(area, [slab, { ...box(-1, 0.01, -1, 1, 0.03, 1), water: true }])
+  assert.equal(pond.open(0, 0), false)
+})
+
+test('a scaled or mirrored part blocks where it is drawn', () => {
+  const unit = box(-0.5, 0, -0.5, 0.5, 1, 0.5).position
+  const at = (sx, x) => ({ position: unit, matrix: [sx, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1] })
+  const field = survey(at(1, -2), at(-1, 2))
+  for (const x of [-2, 2]) assert.equal(field.open(x, 0), false)
+  assert.equal(field.open(0, 0), true)
+  // A mirrored floor still faces up.
+  const floor = surveyGround(area, [{ position: slab.position, matrix: [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }])
+  assert.equal(floor.open(0, 0), true)
+})
+
+test('walls stop you, slide you along and survive a long pause', () => {
+  const field = survey(box(-3, 0, 0.9, 3, 2.4, 1))
+  const v = visitorAt(field, 0, -1, 0)
+  for (let i = 0; i < 240; i++) walkStep(v, forward, 1 / 60, field)
+  assert.ok(v.z < 0.9 - bodyRadius + 0.06 && v.z > 0.5, 'stopped at the wall, at ' + v.z)
+  v.yaw = 0.8
+  const x = v.x
+  for (let i = 0; i < 60; i++) walkStep(v, forward, 1 / 60, field)
+  assert.ok(v.x > x + 0.6, 'slid along it')
+  assert.ok(v.z < 0.9)
+  // One frame that lasted ten seconds.
+  const late = visitorAt(field, 0, 0.3, 0)
+  late.vz = 3.3
+  walkStep(late, { ...forward, fast: true }, 10, field)
+  assert.ok(late.z < 0.9)
+})
+
+test('nobody is ever left inside something', () => {
+  const field = survey(box(-1, 0, -1, 1, 1, 1))
+  const inside = visitorAt(field, 0.2, 0, 0)
+  assert.ok(field.open(inside.x, inside.z))
+  const v = { x: 0, z: 0.1, y: eyeHeight, yaw: 0, pitch: 0, vx: 0, vz: 0 }
+  assert.equal(settle(v, field), true)
+  assert.ok(field.open(v.x, v.z))
+  assert.equal(visitorAt(survey(box(-4, 0, -4, 4, 1, 4)), 0, 0), undefined, 'no ground at all is an answer')
+})
+
+test('people have right of way', () => {
+  const field = survey()
+  const v = visitorAt(field, 0, 0, 0)
+  const person = [0, 0.2]
+  for (let i = 0; i < 90; i++) walkStep(v, { forward: 0, side: 0 }, 1 / 60, field, [person])
+  assert.ok(Math.hypot(v.x - person[0], v.z - person[1]) > 0.44, "eased aside")
+  assert.deepEqual(person, [0, 0.2])
+  for (let i = 0; i < 60; i++) walkStep(v, { forward: -1, side: 0 }, 1 / 60, field, [person])
+  assert.ok(v.z < -0.8, 'and free to walk away')
+})
+
+test('looking stays level and a route arrives', () => {
+  const field = survey(box(-2, 0, -0.1, 2, 2, 0.1))
+  const v = visitorAt(field, 0, -1, 0)
+  look(v, 0, -99999)
+  assert.equal(v.pitch, lookLimit)
+  look(v, 100, 0)
+  assert.ok(v.yaw < 0, 'the mouse moves right and so does the view')
+  const route = field.route([v.x, v.z], [0, 1])
+  for (let i = 0; i < 900 && route.length; i++) {
+    const next = followRoute(v, route, field)
+    if (!next) break
+    walkStep(v, next, 1 / 60, field)
+  }
+  assert.ok(Math.hypot(v.x, v.z - 1) < 0.2, 'went round the wall')
+  while (face(v, [v.x + 2, v.y, v.z], 1 / 60)) continue
+  assert.ok(Math.abs(v.yaw - Math.PI / 2) < 0.01)
+  assert.deepEqual(groundAhead(field, { x: 0, y: 1.5, z: 1 }, [0, 0.1, 1]), undefined)
+  const spot = groundAhead(field, { x: 0, y: 1.5, z: 1 }, [0, -0.83, 0.55])
+  assert.ok(spot && Math.abs(spot[1] - 2) < 0.1)
+})
+
+test('you stand beside a desk, not on it', () => {
+  // The desk is in front of the chair, the way an agent faces.
+  const field = survey(box(-0.8, 0.7, 0.35, 0.8, 0.76, 1))
+  const spot = besidePerson(field, [0, 0], 0)
+  assert.ok(field.open(spot.x, spot.z))
+  const away = Math.hypot(spot.x, spot.z)
+  assert.ok(away > 0.8 && away < 2.3, String(away))
+})
+
+test('an arrow points only at what is out of view', () => {
+  const v = { x: 0, z: 0, yaw: 0 }
+  assert.equal(edgeArrow(v, 0.2, 3), undefined)
+  // Looking along +z, +x is on the left.
+  assert.equal(edgeArrow(v, 3, 0).side, 'left')
+  assert.equal(edgeArrow(v, -3, 0).side, 'right')
+})
+
+test('one state owns the camera and keys', () => {
+  const seen = []
+  const s = walkSession((mode) => seen.push(mode))
+  assert.equal(s.send('pause'), false)
+  s.send('enter')
+  assert.equal(s.send('busy'), false, 'nothing opens in mid-air')
+  s.send('arrived')
+  s.send('busy')
+  assert.equal(s.send('pause'), false, 'a conversation is not a pause')
+  s.send('free')
+  s.send('pause')
+  s.send('leave')
+  assert.equal(s.send('enter'), false)
+  s.send('left')
+  assert.equal(s.active, false)
+  assert.deepEqual(seen, ['arriving', 'walking', 'busy', 'walking', 'paused', 'leaving', 'outside'])
+})
+
+test('detail drops for a slow computer and not for one stall', () => {
+  const pace = walkPace()
+  const run = (ms, n) => Array.from({ length: n }, () => pace.feed(ms)).filter(Boolean).length
+  run(16.7, 400)
+  pace.feed(900)
+  assert.equal(pace.level, 0)
+  assert.equal(run(30, 40), 1)
+  assert.equal(pace.level, 1)
+  run(30, 80)
+  assert.equal(pace.level, 3)
+  assert.equal(pace.struggling, false)
+  assert.equal(run(30, 120), 1, 'says so once')
+  assert.equal(pace.struggling, true)
+  run(17, 40)
+  assert.equal(pace.struggling, false)
+})

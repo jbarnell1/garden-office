@@ -1,0 +1,323 @@
+/* On foot the room fills the window. A conversation keeps its own panel. */
+body.walking header,
+.walking .location .top,
+.walking .location .under,
+.walking #lift-panel,
+.walking #table-note,
+.walking #roomHint,
+.walking #desk-caption {
+  display: none !important;
+}
+body.walking main {
+  width: 100%;
+  height: 100dvh;
+  padding: 0;
+  overflow: hidden;
+}
+body.walking main .location {
+  margin: 0;
+  border-radius: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.walking #scene {
+  filter: none;
+  outline: 0;
+}
+body.walking aside {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 8;
+  margin: 0;
+  width: min(384px, calc(100% - 32px));
+  box-shadow: 0 8px 40px #2b21152e;
+  transition: opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1), transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+body.walking:not(.walk-talking) aside {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(14px);
+  pointer-events: none;
+}
+.walking aside > :not(#profile, #conversation, #returnStatus) {
+  display: none !important;
+}
+#walk {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  color: var(--ink);
+  font-size: 13px;
+}
+#walk button {
+  pointer-events: auto;
+}
+#walk kbd {
+  min-width: 21px;
+  padding: 1px 6px;
+  font: 700 11px/17px DM, sans-serif;
+  text-align: center;
+  color: #29483d;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 1px 0 #2b3a2f3d, 0 0 0 1px #2b3a2f1c;
+}
+#walk kbd:empty {
+  display: none;
+}
+.walk-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: #fffdf4;
+  box-shadow: 0 0 0 1.5px #2e2a1f6b;
+  transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.walk-dot.on {
+  transform: scale(1.6);
+}
+.walk-focus {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 20px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(360px, 80%);
+  padding: 7px 13px 7px 8px;
+  border-radius: 20px;
+  background: #fffef6f2;
+  box-shadow: 0 3px 16px #2b211529;
+  font-weight: 650;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 0.13s, transform 0.13s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.walk-focus.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.walk-focus span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.walk-focus.ask {
+  background: #fff0ca;
+  color: #6d3f0f;
+}
+.walk-where {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  display: grid;
+  gap: 1px;
+  padding: 8px 14px;
+  border-radius: 15px;
+  background: #fffef6d9;
+  box-shadow: 0 2px 12px #2b211517;
+}
+.walk-where b {
+  font: 500 16px Fraunces, serif;
+}
+.walk-where span {
+  font-size: 12px;
+  color: #55665b;
+}
+.walk-side {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.walk-talking .walk-side {
+  right: 420px;
+}
+.walk-need,
+.walk-link,
+.walk-arrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 6px 12px 6px 14px;
+  border: 0;
+  border-radius: 20px;
+  background: #fff0ca;
+  color: #6d3f0f;
+  font: 650 13px DM, sans-serif;
+  box-shadow: 0 3px 16px #2b211529;
+}
+.walk-need::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d67733;
+}
+.walk-link {
+  background: #fffef6e6;
+  color: #55665b;
+  font-style: normal;
+}
+.walk-arrow {
+  position: absolute;
+  top: 44%;
+}
+.walk-arrow i {
+  display: flex;
+}
+.walk-arrow[data-side='right'] {
+  right: 20px;
+  flex-direction: row-reverse;
+}
+.walk-arrow[data-side='left'] {
+  left: 20px;
+}
+.walk-arrow[data-side='left'] i {
+  transform: scaleX(-1);
+}
+.walk-talking :is(.walk-arrow, .walk-dot, .walk-focus) {
+  visibility: hidden;
+}
+.walk-keys {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px 16px;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  padding: 8px 15px;
+  border-radius: 20px;
+  background: #fffef6d9;
+  box-shadow: 0 2px 12px #2b211517;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.walk-keys.on {
+  opacity: 1;
+}
+.walk-talking .walk-keys {
+  opacity: 0;
+}
+.walk-keys span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.walk-note {
+  position: absolute;
+  left: 50%;
+  top: 74px;
+  width: max-content;
+  max-width: min(440px, calc(100% - 40px));
+  padding: 9px 16px;
+  border-radius: 18px;
+  background: #203d33f0;
+  color: #fffdf2;
+  font-weight: 600;
+  opacity: 0;
+  transform: translate(-50%, -5px);
+  transition: opacity 0.18s, transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.walk-note.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.walk-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.walk-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  gap: 8px;
+  width: min(310px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 22px;
+  border-radius: 24px;
+  background: #fffefaf7;
+  box-shadow: 0 12px 60px #2b211540;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+.walk-card h2 {
+  font: 500 24px Fraunces, serif;
+}
+.walk-card p {
+  margin-bottom: 6px;
+  color: #55665b;
+  line-height: 1.45;
+}
+.walk-card button {
+  min-height: 42px;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--green);
+  font-weight: 650;
+}
+.walk-card button > span {
+  flex: 1;
+  text-align: left;
+}
+#walk .walk-main {
+  background: var(--green);
+  color: #fff;
+}
+.walk-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 8px 2px 0;
+}
+.walk-card dd {
+  margin: 0;
+}
+.walk-veil {
+  position: absolute;
+  inset: 0;
+  background: #1c2a25;
+  opacity: 0;
+  transition: opacity 0.18s ease-out;
+}
+.walk-veil.on {
+  opacity: 1;
+}
+.walk-veil.cut {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.walking aside,
+  .walk-focus,
+  .walk-note {
+    transition: opacity 0.15s;
+    transform: none;
+  }
+  .walk-focus,
+  .walk-note {
+    transform: translateX(-50%);
+  }
+}

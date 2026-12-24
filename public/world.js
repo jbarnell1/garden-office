@@ -38,6 +38,11 @@ const panorama = `
    }
    return pigment;
  }
+ vec3 coastAt(float u,float y,float span,float overlap,vec2 dx,vec2 dy){
+   float x=mod(u,span);
+   vec2 uv=vec2(x+bounds.x,y);
+   return mix(coastSample(uv+vec2(span,0.),dx,dy),coastSample(uv,dx,dy),smoothstep(0.,overlap,x));
+ }
  vec3 horizonColour(vec3 d,vec3 sky){
    if(horizon.x==0. || abs(d.y)>.8)return sky;
    vec2 course=normalize(d.xz);
@@ -53,14 +58,19 @@ const panorama = `
    float overlap=.085;
    float span=bounds.y-bounds.x-overlap;
    float u=(horizon.y-bearing)/horizon.z+.5-bounds.x;
-   float x=mod(u,span);
    float y=horizon.x+height/horizon.w;
-   vec2 uv=vec2(x+bounds.x,y);
    // Gradients from the continuous angle keep mip levels stable at the join.
-   vec2 dx=dFdx(vec2(u,y)),dy=dFdy(vec2(u,y));
-   vec3 pigment=coastSample(uv,dx,dy);
-   vec3 edge=coastSample(uv+vec2(span,0.),dx,dy);
-   vec3 ink=pow(mix(edge,pigment,smoothstep(0.,overlap,x)),vec3(2.2));
+   // Behind the building the angle itself starts over, so measure it from
+   // the other side there.
+   float behind=atan(hit.x,hit.z);
+   vec2 slope=abs(bearing)>1.5708?vec2(dFdx(behind),dFdy(behind)):vec2(dFdx(bearing),dFdy(bearing));
+   vec2 dx=vec2(-slope.x/horizon.z,dFdx(y)),dy=vec2(-slope.y/horizon.z,dFdy(y));
+   vec3 ink=coastAt(u,y,span,overlap,dx,dy);
+   // The coast goes all the way round. Where its two ends meet behind the
+   // building, each side fades into the other over the last twenty degrees.
+   float meet=.5*smoothstep(2.79,3.14159,abs(bearing));
+   if(meet>0.) ink=mix(ink,coastAt(u+sign(bearing)*6.2831853/horizon.z,y,span,overlap,dx,dy),meet);
+   ink=pow(ink,vec3(2.2));
    float visibility=1.-smoothstep(.88,1.,y);
    float luma=dot(ink,vec3(.22,.68,.10));
    float cloud=smoothstep(.25,1.,cover);

@@ -9,6 +9,7 @@ const commands = [
   ['nextDesk', 'Next occupied desk', 'J', 'chevron-right'],
   ['prevDesk', 'Previous occupied desk', 'K', 'chevron-left'],
   ['building', 'Building or floor', 'B', 'layers'],
+  ['inside', 'Step inside', 'I', 'person-standing'],
   ['prevFloor', 'Previous floor', '[', 'chevron-down'],
   ['nextFloor', 'Next floor', ']', 'chevron-up'],
   ['worktreeOverview', 'Worktrees and Git status', 'W', 'git-branch'],
@@ -164,6 +165,7 @@ const synonyms = {
   tend: 'flame fireplace fish pond',
   windowSeat: 'cat marmalade couch sofa bowls food water perch',
   quiet: 'hide controls',
+  inside: 'walk around first person enter room explore',
 }
 
 export function matchesAction(id, text, query) {

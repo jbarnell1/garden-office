@@ -547,6 +547,17 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 
 **Pass when** someone with three repositories and a dozen old chats can reach the right conversation in the right folder within a few minutes, without copying history, exposing a transcript or starting an agent by accident. Test cancelled pickers, missing folders, a folder that moved, a chat still open elsewhere, a full Recent list, no provider and a narrow screen. Record simulated and live provider results separately.
 
+### 23. Step inside
+
+**In progress.** Press **I** and the camera comes down to standing height in the office you already have. The [approved plan](docs/STEP-INSIDE-PLAN.md) has every rule and edge case. The view from above stays the default, and nothing is only available inside. Walking up to someone never starts a conversation, sends anything or approves anything.
+
+1. **23.1 · Walk one floor.** Go in and out, walk the ground floor and terrace, stop at what is drawn, and see a roof, glazing and sky in every direction.
+2. **23.2 · Talk and help.** Open a conversation by facing someone, see who needs you, go straight to them and read the request. A held key never answers it.
+3. **23.3 · Live in it.** Coffee, the cat, a seat, records, the fire, the bowls, the boards and an empty desk. None of it changes what an agent is reported to be doing.
+4. **23.4 · Every floor and the garden.** Ride inside the lift, walk the upper terraces and take the path to the water. Not approved for building yet.
+5. **23.5 · Everyone and everywhere.** Phone, controller, comfort settings, screen reader and mouse capture in the desktop app. Not approved for building yet.
+6. **23.6 · Headquarters.** Not approved for building yet.
+
 ## Pixel Agents coverage
 
 Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.

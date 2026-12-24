@@ -95,6 +95,7 @@ import { worktreePicker } from './worktree-picker.js'
 import { activity, hosts } from './core.js'
 import { arrive as arriveView } from './zoom-navigation.js'
 import { cameraController } from './camera-controller.js'
+import { walkMode } from './walk.js'
 const $ = (s) => document.querySelector(s)
 const $$ = (s) => document.querySelectorAll(s)
 const label = (id, value) => {
@@ -232,7 +233,7 @@ const directory = createDirectory({
   change: () => invalidate(),
   visit: (id) => visitDesk(id, true),
 })
-let windowLight, beforeFind, visitOrigin, campus, hq, practice, decorEditor, views, shelf
+let windowLight, beforeFind, visitOrigin, campus, hq, practice, decorEditor, views, shelf, walk
 let quiet = false
 const companion = createCompanion({
   native: window.gardenDesktop,
@@ -924,8 +925,8 @@ function savePreferences(section, data, label) {
 }
 // Keep one stable hillside around the building even when the two rooms
 // have slightly different widths. Studio window masks use the exact walls.
-function footprint(plan) {
-  if (options.setting === 'studio') return plan
+function footprint(plan, inside = walk?.active) {
+  if (options.setting === 'studio' && !inside) return plan
   return {
     floor: 0,
     groundFloor: office.floors[0].plan,
@@ -1002,7 +1003,7 @@ function changeFloor(n, touring = false) {
   if (local && !touring) sync()
   level = Math.min(n, floorCount() - 1)
   rebuild(true)
-  if (options.motion && !exterior)
+  if (options.motion && !exterior && !walk?.active)
     $('#stage').animate(
       [
         { transform: 'translateY(' + direction * 23 + 'px)', opacity: 0.25 },
@@ -1779,7 +1780,11 @@ function tour(highlights = false, inside = false) {
 function draw(dt, dirty, reserve) {
   if (resting) return 0
   const focused = document.hasFocus()
-  if (campus.draw(dt, dirty)) return frameRate({ focused, reserve, campus: true, animated: options.motion })
+  if (campus.draw(dt, dirty)) {
+    walk.abort()
+    return frameRate({ focused, reserve, campus: true, animated: options.motion })
+  }
+  if (walk.active && !canWalk()) walk.abort()
   const furnishing = decorEditor.active
   const player = sound.scene(performance.now() / 1000, options.motion)
   if (hq.active) {
@@ -1820,7 +1825,8 @@ function draw(dt, dirty, reserve) {
     }
   }
   if (options.motion && (active || (feed && ambient))) elapsed += dt * (feed ? 1 : speed)
-  const visiting = ['garden', 'seat'].includes(camera.byWindow)
+  const eye = walk.frame()
+  const visiting = !!eye || ['garden', 'seat'].includes(camera.byWindow)
   if (ambient && (visiting || feed || active)) terraceTime += dt
   const result = engine.render({
     t,
@@ -1865,7 +1871,9 @@ function draw(dt, dirty, reserve) {
     labels: !quiet && !detail,
     byWindow: !detail && camera.byWindow,
     director: !detail && camera.director,
+    eye,
   })
+  walk.after(result, pair)
   roomControls(result.spots, detail)
   if (detail) invitations.position([], null, false)
   if (player.focused) {
@@ -1891,7 +1899,7 @@ function draw(dt, dirty, reserve) {
     result.stirring ||
     (!feed && playing) ||
     (ambient && (standup || result.actors.some((p) => p.walk > 0 || p.departing)))
-  const hz = frameRate({ focused, reserve, quiet, moving: !modal.open && moving, animated: (feed || visiting) && ambient })
+  const hz = frameRate({ focused, reserve, quiet, moving: !modal.open && (moving || (eye && walk.moving)), animated: (feed || visiting) && ambient })
   // Leave hidden name tags, playback and desk text alone. Exiting quiet
   // view schedules a fresh frame, also when ambient motion is off.
   invitations.position(
@@ -2821,6 +2829,12 @@ function outsideTitle(action) {
 }
 const canVisitCampus = () =>
   project.hosted || !!(project.explicit && !project.simulation && window.gardenDesktop?.campus)
+// Walking needs a room of its own, a pointer or keys, and enough window.
+const canWalk = () =>
+  !overview && !flight && !quiet && !playback.current && !liveReplay && !hq.active &&
+  !decorEditor.active && !camera.byWindow && !sound.active
+const canStepInside = () =>
+  canWalk() && !modal.open && innerWidth >= 700 && innerHeight >= 420 && matchMedia('(any-pointer: fine)').matches
 function commandAvailable(action) {
   if (action === 'findOffice')
     return !project.hosted && !project.simulation && !!window.gardenDesktop?.findOffice && !playback.current
@@ -2838,6 +2852,7 @@ function commandAvailable(action) {
       return options.motion && (!standup.inside || standup.index + 1 < standup.rows.length)
     return captionTarget(standup, action) !== undefined
   }
+  if (action === 'inside') return canStepInside()
   if (action === 'hq') return !flight && !quiet && !disconnected
   if (liveReplay || flight) return false
   if (action === 'board') return (!overview || hq.active) && !quiet && !disconnected
@@ -2910,6 +2925,7 @@ function runCommand(action, preview = false) {
       available: driveAvailable(),
       layout,
     }, preview === true)
+  if (action === 'inside') return walk.enter()
   if (action === 'lift') return floorMenu()
   if (action === 'light') return landscape.open()
   if (action === 'mute') return sound.mute()
@@ -3499,8 +3515,27 @@ async function start() {
     visitor: guest.visitor, followVisitor: guest.followVisitor,
     campus: project.hosted || window.gardenDesktop?.campus ? () => campus.open() : undefined,
   })
+  walk = walkMode({
+    canvas,
+    stage: $('#stage'),
+    engine,
+    options,
+    office: {
+      available: canStepInside,
+      level: () => level,
+      floorName: () => floor().plan.name,
+      clock: () => $('#clock').textContent,
+      people: () => pair,
+      selected: () => selectedId,
+      occupied: () => modal.open || !!selectedId,
+      grounds: (on) =>
+        engine.changeSeason(landscape.air.ground, landscape.air.region, footprint(floor().plan, on)),
+      invalidate: () => invalidate(),
+    },
+  })
   views = viewPicker({
     toggleBuilding, changeFloor, headquarters: visitHeadquarters,
+    inside: { available: canStepInside, enter: () => walk.enter() },
     campus: canVisitCampus() ? campus.visit : undefined,
   })
   shelf = bindProjects({ project, sheet, catalog: () => conversationRequest({ action: 'catalog' }), title: $('#projectTitle'), beforeSwitch, showCampus: campus.open, showHQ: visitHeadquarters })

@@ -226,7 +226,8 @@ export function nameTags(root, redraw) {
       bounds = {
         width: stage.clientWidth,
         top: top.offsetTop + top.offsetHeight + margin,
-        bottom: bottom.offsetTop - margin,
+        // Without a toolbar, as on foot, names can use the whole height.
+        bottom: (bottom.offsetTop || stage.clientHeight) - margin,
       }
     const rows = []
     for (const [index, label] of labels.entries()) {

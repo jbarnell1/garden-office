@@ -52,6 +52,7 @@ import { backgroundDesks, liveMotion, seated } from './live-motion.js'
 import { onTerrace } from './terrace-talks.js'
 import { freePlace, seatView, terracePlaces } from './terrace-seat.js'
 import { deliveryCard, invitation } from './delivery-card.js'
+import { takeEye, walkScene } from './walk-scene.js'
 
 function stamp(assembly) {
   // Batch furniture in object space. Chairs and desks always retain separate transforms.
@@ -284,7 +285,10 @@ export function createStudio(canvas) {
   renderer.autoClear = false
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.09
-  const pixelRatio = () => Math.min(Math.max(1.28, devicePixelRatio), 2)
+  // Walking asks for smooth movement first. Slower computers give up detail.
+  let detailLevel = 0,
+    shadowTurn = 0
+  const pixelRatio = () => Math.min(Math.max(1.28, devicePixelRatio), 2) * [1, 0.8, 0.66, 0.5][detailLevel]
   renderer.setPixelRatio(pixelRatio())
   const { catchLight, water: waterLight, cloudBand: shadowBand } = roomLight()
   const scene = new T.Scene(),
@@ -329,6 +333,7 @@ export function createStudio(canvas) {
   const card = deliveryCard()
   scene.add(floorRoot, cab)
   floorRoot.add(bar, ...stools, card)
+  const inside = walkScene(floorRoot, dispose)
   const lights = Array.from({ length: 7 }, () => new T.PointLight(0xffc07d, 0, 4.6, 1.6))
   scene.add(...lights)
   const shadow = shadowMap()
@@ -616,7 +621,10 @@ export function createStudio(canvas) {
   }
 
   let grounds, groundPlan, projectPlan, guestWalk
+  // Counts each time the walls, planting or furniture may have moved.
+  let layoutVersion = 0
   function rebuild(options, climate, region, footprint) {
+    layoutVersion++
     landing = null
     groundPlan = footprint ?? options
     if (room) {
@@ -681,6 +689,7 @@ export function createStudio(canvas) {
     minute = undefined
   }
   function changeSeason(next, region, footprint = groundPlan) {
+    layoutVersion++
     finishes.change(region)
     groundPlan = footprint
     season = next
@@ -960,13 +969,17 @@ export function createStudio(canvas) {
     beckon = -1,
     floors = 1,
     marks,
+    eye,
   }) {
     if (plan.headquarters && plan.floor >= 2) {
       const axis = room.getObjectByName('display axis')
       axis.rotation.y = ambientTime * (plan.floor === 3 ? 0.12 : 0.032)
     }
     invite.visible = invited
-    hillside = setting === 'hillside'
+    // Someone standing inside can turn round, so the grounds go all the way.
+    hillside = setting === 'hillside' || !!eye
+    inside.enclose(plan, structure.region, !!eye)
+    inside.show(eye?.blend === 1)
     occupants = occupied
     if (decorDirty) refreshDecor()
     setTime(minutes, air)
@@ -1070,7 +1083,16 @@ export function createStudio(canvas) {
       actor.root.position.set(pose.position[0], ground, pose.position[1])
       actor.root.rotation.y = pose.yaw
       const visitor =
-        greeting && follow === i ? deskGreeting(pose, visitAge, desiredAz, desiredEl) : undefined
+        greeting && follow === i
+          ? eye
+            ? deskGreeting(
+                pose,
+                visitAge,
+                Math.atan2(eye.x - pose.position[0], eye.z - pose.position[1]),
+                Math.atan2(eye.y - ground - 1.2, dist([eye.x, eye.z], pose.position)),
+              )
+            : deskGreeting(pose, visitAge, desiredAz, desiredEl)
+          : undefined
       actor.pose({
         ...pose,
         draft: quiet ? 0 : gust(ambientTime) * Math.sin(1.38 * ambientTime + i * 0.32),
@@ -1108,8 +1130,8 @@ export function createStudio(canvas) {
         smooth(x, plan.study.x - 1.05, plan.study.x - 0.14) *
         (1 - smooth(z, plan.study.z - 0.2, plan.study.z + 0.62))
       partition.animate(
-        frame.actors.filter((_, i) => actors[i].root.visible),
-        cut,
+        [...frame.actors.filter((_, i) => actors[i].root.visible), ...(eye ? [{ position: [eye.x, eye.z] }] : [])],
+        eye ? 0 : cut,
       )
     }
     // Pan in during the approach, then give the actors room to walk home.
@@ -1192,7 +1214,10 @@ export function createStudio(canvas) {
       framing = { at: view.at, detail: view, locked: true }
     }
     const playerMoving = !!player && updateStereo(stereo, player)
+    camera.near = 0.1
     const cameraMoving = adjustCamera(dt, frame.actors, instant, framing, progress, frameWidth)
+    const viewed = eye && { az: eye.yaw + Math.PI, el: -eye.pitch }
+    if (eye && width && height) takeEye(camera, eye, width / height)
     if (trip) {
       // Keep the car higher in frame after ascending, through the visit.
       const offset = plan.guest !== undefined ? -trip * (1 - progress) : trip * progress
@@ -1204,7 +1229,7 @@ export function createStudio(canvas) {
       // the trunk is closer to the camera and overlaps a visible character.
       let obscured = 0
       frame.actors.forEach((p, i) => {
-        if (!actors[i].root.visible) return
+        if (eye || !actors[i].root.visible) return
         const dx = plan.bed[0] - p.position[0],
           dz = plan.bed[1] - p.position[1]
         const front = dx * Math.sin(az) + dz * Math.cos(az)
@@ -1263,8 +1288,8 @@ export function createStudio(canvas) {
       dusk,
       weather && !quiet,
       minutes,
-      az,
-      el,
+      viewed?.az ?? az,
+      viewed?.el ?? el,
       quiet,
       hillside
         ? { camera, renderer, level: progress ? mix(level, destination.level, progress) : level, motion, notice }
@@ -1302,20 +1327,27 @@ export function createStudio(canvas) {
       cab.visible = actors[rider].root.visible = footShade[rider].visible = true
       scene.add(actors[rider].root, footShade[rider])
     }
+    if (detailLevel) {
+      renderer.shadowMap.autoUpdate = false
+      renderer.shadowMap.needsUpdate = shadowTurn++ % 3 === 0
+    }
     renderLandscape(renderer, camera, exterior, hillside)
     if (motion) layers.composite(motion)
     renderer.render(scene, camera)
     if (hillside) renderVeil(renderer, camera, exterior)
-    develop({ camera, dusk, sun, air: sunlitAir(plan, air, dusk) })
+    if (detailLevel < 2) develop({ camera, dusk, sun, air: sunlitAir(plan, air, dusk) })
     if (motion) {
       floorRoot.add(actors[rider].root, footShade[rider])
       floorRoot.visible = true
     }
     if (!projectLabels) return { ...frame, zoom, cameraMoving, playerMoving, catMoving, greeting, turning, stirring }
+    // Inside, a name fades with distance unless that person needs someone.
+    const legible = (spot, [x, z], i) =>
+      !eye ? 1 : spot.z >= 1 || eye.blend < 1 ? 0 : occupied?.[i]?.type === 'waiting' ? 1 : 1 - smooth(dist([eye.x, eye.z], [x, z]), 5, 7)
     const labels = frame.actors.map((p, i) => {
       if (occupied && !occupied[i] && !p.departing && chairs[i]) {
         const spot = new T.Vector3(p.chair[0], 1.24, p.chair[1]).project(camera)
-        return { opacity: 1, left: ((1 + spot.x) * width) / 2, top: ((1 - spot.y) * height) / 2 }
+        return { opacity: legible(spot, p.chair), left: ((1 + spot.x) * width) / 2, top: ((1 - spot.y) * height) / 2 }
       }
       const v = new T.Vector3(
         p.position[0],
@@ -1332,7 +1364,9 @@ export function createStudio(canvas) {
       ).project(camera)
       const background = (byWindow || i !== sequenceData.ids[0]) && framing?.reading
       return {
-        opacity: background
+        opacity: eye
+          ? legible(v, p.position, i)
+          : background
           ? 1 - smooth(background, 0.15, 0.78)
           : (p.opacity ??
             (i === rider
@@ -1427,6 +1461,42 @@ export function createStudio(canvas) {
       }
     },
     paced: develop.ask,
+    /** 0 is everything. Each step gives up some sharpness, then the finish. */
+    setDetail(level) {
+      detailLevel = Math.max(0, Math.min(3, level))
+      if (!detailLevel) renderer.shadowMap.autoUpdate = true
+    },
+    /** Read where a visitor can stand, from what is drawn on this floor. */
+    ground() {
+      inside.enclose(plan, structure.region, true)
+      const moving = [...actors.map((a) => a.root), ...chairs, ...(partition?.doors ?? [])]
+      return inside.survey(plan, [...moving, card, signals.root, nook.cat, canopy].filter(Boolean))
+    },
+    /** The direction through a point on the canvas, as plain numbers. */
+    rayThrough(x, y) {
+      const to = new T.Vector3((2 * x) / width - 1, 1 - (2 * y) / height, 0.5).unproject(camera)
+      return to.sub(camera.position).normalize().toArray()
+    },
+    pickAhead: (reach) => {
+      const hit = pickObject?.(floorRoot, structure, camera, width, height, width / 2, height / 2, exterior, reach)
+      return typeof hit === 'string' ? { action: hit } : hit
+    },
+    get room() {
+      return plan
+    },
+    get layoutVersion() {
+      return layoutVersion
+    },
+    /** Places to sit on this floor, with the eyes of someone sitting there. */
+    seats() {
+      const { nook, table, stools } = plan
+      const low = groundHeight(plan, ...table)
+      return [
+        { id: 'sofa', x: nook[0] - 0.42, z: nook[1] + 0.13, eye: 1.17, yaw: 0, y: 0.5 },
+        ...stools.map(([x, z], i) => ({ id: 'stool' + i, x: x + (i ? 0.06 : -0.06), z, eye: low + 1.2, yaw: i ? -Math.PI / 2 : Math.PI / 2, y: low + 0.6 })),
+        ...terracePlaces(plan, structure.region).map((p, i) => ({ id: 'terrace' + i, x: p.x, z: p.z, eye: p.floor + p.eye, yaw: p.yaw, y: p.floor + 0.6, outside: true })),
+      ]
+    },
     get portraits() {
       const source = projectPlan ?? plan
       const looks = source.guest === undefined ? source.looks : [...source.looks, source.guest]

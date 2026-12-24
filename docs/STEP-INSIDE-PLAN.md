@@ -1,6 +1,6 @@
 # Step inside: a plan for walking around the office
 
-**Status: draft, waiting for approval. None of this is built.** `PLAN.md` changes only after it's approved.
+**Status: approved. Stages 1 to 3 are being built.** Stages 4 to 6 wait for their own go-ahead.
 
 Press **I** and the camera drops from the overhead view to standing height inside the office. You walk around, talk to people, get a coffee, pet the cat and take the lift. Press **Esc** twice to come back out to the view you left.
 

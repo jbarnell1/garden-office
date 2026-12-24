@@ -1,0 +1,100 @@
+import * as T from './three.js'
+import { surveyGround } from './walk-ground.js'
+import { walkShell } from './walk-shell.js'
+
+// The visitor's side of the scene: a camera at eye level, the pieces only
+// seen from inside, and the triangles their feet have to respect.
+const forward = new T.Vector3(),
+  from = new T.Vector3(),
+  aim = new T.Quaternion(),
+  start = new T.Quaternion(),
+  turned = new T.Matrix4(),
+  up = new T.Vector3(0, 1, 0),
+  eyeAt = new T.Vector3()
+
+export function heading({ yaw, pitch }, into = forward) {
+  return into.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
+}
+
+/** Take the camera from wherever the overhead view left it. blend 1 is inside. */
+export function takeEye(camera, eye, aspect) {
+  const { blend = 1 } = eye
+  const wide = 2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) / camera.zoom)
+  start.copy(camera.quaternion)
+  from.copy(camera.position)
+  heading(eye)
+  eyeAt.set(eye.x, eye.y, eye.z)
+  aim.setFromRotationMatrix(turned.lookAt(eyeAt, forward.add(eyeAt), up))
+  const fov = ((eye.fov ?? 64) * Math.PI) / 180
+  if (camera.view?.enabled) camera.clearViewOffset()
+  camera.aspect = aspect
+  camera.near = blend < 1 ? 0.1 : 0.05
+  camera.zoom = 1
+  camera.fov = ((wide + (fov - wide) * blend) * 180) / Math.PI
+  // Drop first, then arrive level: the path stays above the desks.
+  const across = 1 - (1 - blend) ** 2
+  camera.position.set(
+    from.x + (eye.x - from.x) * across,
+    from.y + (eye.y - from.y) * blend,
+    from.z + (eye.z - from.z) * across,
+  )
+  camera.quaternion.slerpQuaternions(start, aim, blend * blend * (3 - 2 * blend))
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld(true)
+}
+
+export function groundParts(root, skip) {
+  const parts = []
+  root.updateMatrixWorld(true)
+  const visit = (o) => {
+    if (skip.has(o) || !o.visible) return
+    if (o.isMesh && !o.isSkinnedMesh && !o.userData.pane) {
+      const { attributes, index } = o.geometry
+      const part = { position: attributes.position.array, index: index?.array, water: o.name === 'Garden water' }
+      if (o.isInstancedMesh) {
+        const one = new T.Matrix4()
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, one)
+          parts.push({ ...part, matrix: one.premultiply(o.matrixWorld).toArray() })
+        }
+      } else parts.push({ ...part, matrix: o.matrixWorld.elements })
+    }
+    for (const child of o.children) visit(child)
+  }
+  visit(root)
+  return parts
+}
+
+export function walkScene(floorRoot, dispose) {
+  let shell, shellKey
+  return {
+    /** Everything that stands still. People, chairs and sliding doors are asked for each frame. */
+    survey(plan, skip) {
+      const area = {
+        x0: -plan.width / 2 - 2,
+        x1: plan.width / 2 + plan.extension + 2,
+        z0: -plan.depth / 2 - 0.5,
+        z1: plan.depth / 2 + 4.5,
+      }
+      const parts = groundParts(floorRoot, new Set([...skip, shell]))
+      if (shell) parts.push(...groundParts(shell, new Set()))
+      return surveyGround(area, parts)
+    },
+    enclose(plan, region, on) {
+      const key = on && [plan.width, plan.depth, plan.form, plan.headquarters, plan.frontage?.edge, plan.extension, region].join('/')
+      if (key !== shellKey) {
+        if (shell) {
+          shell.removeFromParent()
+          dispose(shell)
+        }
+        shell = key ? walkShell(plan, region) : undefined
+        shellKey = key
+        if (shell) floorRoot.add(shell)
+      }
+    },
+    /** The roof waits until the camera has come down through it. */
+    show(on) {
+      if (shell) shell.visible = on
+    },
+  }
+}

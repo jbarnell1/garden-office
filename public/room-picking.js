@@ -115,8 +115,9 @@ export function roomPicker({
     person.max.set(x + 1, 2.4, z + 1)
     return ray.ray.intersectsBox(person)
   }
-  return (root, structure, camera, width, height, x, y, exterior) => {
+  return (root, structure, camera, width, height, x, y, exterior, reach = Infinity) => {
     if (!width || !height) return
+    ray.far = reach
     ray.setFromCamera(point.set((2 * x) / width - 1, 1 - (2 * y) / height), camera)
     if (structure.garden && structure.garden !== lastGarden) {
       lastGarden = structure.garden
