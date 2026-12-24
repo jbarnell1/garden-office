@@ -22,12 +22,12 @@ export function terracePlaces(plan, region) {
   })
 }
 
-// Start with the clearer outlook. Take the other place if someone is there.
-// With both taken, look over that person's shoulder.
-export function freePlace(places, people = [], region, level) {
+// Start with the clearer outlook, or stay where the viewer already is. People
+// come first: give up a place as someone reaches it. -1 means both are taken.
+export function freePlace(places, people = [], region, level, current) {
   const taken = ({ x, z }) => people.some((p) => p && hypot(p.position[0] - x, p.position[1] - z) < 0.75)
   const first = region === 'atlantic' || (region === 'venice' && !level) || (region === 'cape' && level) ? 1 : 0
-  return [first, 1 - first].find((i) => places[i] && !taken(places[i])) ?? first
+  return [current, first, 1 - first].find((i) => places[i] && !taken(places[i])) ?? -1
 }
 
 export function seatView({ x, z, yaw, floor, eye }) {

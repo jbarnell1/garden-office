@@ -204,6 +204,9 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 | **A** | Talk to Maya in a connected local office. |
 | **L** | Choose the light, region and weather. |
 | **C** | Visit the window seat or return to the room. |
+| **V** | Visit the terrace or return to the room. |
+| **S** | Look out from a free seat on the terrace. |
+| **F** | Tend the fire, call the koi or touch the water in view. |
 | **R** | Visit the turntable. Press Tab to reach the power button. |
 | **M** | Mute music and landscape sounds. Another press leaves them muted. |
 | **0** | Reset the camera. |
@@ -251,7 +254,7 @@ A furnished postcard adds four digits for the gallery, planter, meeting rug and 
 
 [Take the six-terrace tour](TERRACES.md) with a fictional office.
 
-Select the terrace left of the entry stairs or press **V**. Click the deck or press **Esc** to return. **F** acts on the place you’re looking at. With keyboard shortcuts off, click the object itself. These gestures affect the scene only.
+Select the terrace left of the entry stairs or press **V**. Click the deck or press **Esc** to return. Press **S**, or click a seat from the garden view, to look out from a free place on the terrace. If someone needs that place, you move to the other one or back to the garden view. **F** acts on the place you’re looking at. With keyboard shortcuts off, click the object itself. These gestures affect the scene only.
 
 - In [Cascadia at dusk](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.partly.966.64.52.2.7.ipsgrt), click the arched library hearth from the room. Visit the cedar lounge to tend the fire bowl separately. Rain puts the bowl out. Upstairs, the benches surround a tea table.
 - In [Kyoto](https://jbarnell1.github.io/garden-office/#postcard=1.kyoto.Spring.clear.920.64.52.2.7.irgspt), tap open water. The koi gather near the bridge, then drift back over about 18 seconds. Follow the bamboo spout as it fills and tips.
@@ -264,7 +267,9 @@ Choose **All floors** to see how the terraces fit the building. Automatic season
 
 Upstairs, click the terrace to visit Kyoto’s tea room, the Venice café or Cape Town’s shaded daybed. Colleagues can use these places for a moment. They do not add desks or workers.
 
-Follow the curved walk from the garden to the café. With **Meeting terrace** on, it stops at the café bay. In the animated example, play **Terrace break** to send one person outside, or **Terrace review** to watch two people look over a shared change. Each region has its own version of both. Rain and snow hide the two clips.
+Follow the curved walk from the garden to the café. With **Meeting terrace** on, it stops at the café bay. In the animated example, play **Terrace break** to send one person outside, or **Terrace review** to watch two people look over a shared change. Each region has its own version of both. Rain and snow hide the two clips. **Take the lift** ends with a review on the terrace upstairs in dry weather.
+
+In a connected office, a review or a lasting exchange between two people can be drawn outside, at most once every ten minutes. Choose the exchange yourself to see it sooner. The picture ends if either person leaves, finishes or needs a decision, or if it starts to rain. Messages are delivered as usual and never wait for the characters.
 
 In a connected office, someone who has been idle for at least 20 seconds may take a short break outside in dry weather. Breaks are occasional and only one person goes at a time. Select the person or their desk to open the same conversation, wherever they are. If a request needs you, their status changes immediately and the character heads back. Turn off ambient motion to keep everyone at their desks.
 
@@ -286,7 +291,7 @@ While sound is on, the clock shows a speaker. Open it to adjust the mix or choos
 
 For a winter sunset, choose **Cascadia → Partly cloudy → Sunset → Winter**. Look for red berries and straw-colored grasses along the steps. Choose **Snow** to cover the slopes and firs. In New England the snow stays on the ground under clear winter skies, while rain reveals a dormant garden. SoCal keeps its palms in the mild winter unless you choose snow.
 
-![The Canopy studio above Cascadia’s winter garden at sunset](screenshots/winter.webp)
+![The Canopy studio above New England’s winter garden at sunset](screenshots/winter.webp)
 
 The passing cloud, indoor shadows and window light share the same timing. The renderer approximates atmospheric scattering by sampling toward the sun and tracing light through the window openings. The 8 AM to 5 PM clock reaches golden hour around 4:20 PM. Disable ambient motion to freeze the weather.
 

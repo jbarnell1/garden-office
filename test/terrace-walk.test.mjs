@@ -253,6 +253,10 @@ test('every region offers a place to look from, and gives way to someone already
       const first = freePlace(places, [], region, floor)
       const sitter = { position: [places[first].x, places[first].z] }
       assert.equal(freePlace(places, [sitter], region, floor), 1 - first)
+      assert.equal(freePlace(places, [sitter], region, floor, first), 1 - first, 'people come first')
+      assert.equal(freePlace(places, [], region, floor, 1 - first), 1 - first, 'nobody is moved for a better view')
+      const everyone = places.map(({ x, z }) => ({ position: [x, z] }))
+      assert.equal(freePlace(places, everyone, region, floor), -1)
       for (const place of places) {
         const { at, az, el, distance } = seatView(place)
         // Working back from the target has to land on the viewer's own eyes.

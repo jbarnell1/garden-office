@@ -1,0 +1,98 @@
+// A connected office with two fictional sessions in a disposable project.
+// Their recorded hooks and local notes are the only things that move anyone.
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import { chromium } from 'playwright'
+import { recordHook } from '../observer/index.mjs'
+import { projectKey } from '../observer/project.mjs'
+import { publishUpdate } from '../observer/status.mjs'
+import { startServer } from '../server.mjs'
+
+const { values } = parseArgs({ options: { channel: { type: 'string' }, shots: { type: 'string' } } })
+const saved = { home: process.env.GARDEN_OFFICE_HOME, seat: process.env.GARDEN_SEAT }
+const root = await mkdtemp(join(await realpath(tmpdir()), 'garden-exchanges-'))
+const browser = await chromium.launch({ channel: values.channel })
+if (values.shots) await mkdir(values.shots, { recursive: true })
+
+async function office(name, scene) {
+  const project = join(root, name)
+  await mkdir(project)
+  const key = await projectKey(project)
+  const hook = async (seat, event) => {
+    process.env.GARDEN_SEAT = String(seat)
+    await recordHook(key, 'claude', { session_id: 'sample-' + seat, cwd: project, ...event })
+    delete process.env.GARDEN_SEAT
+  }
+  const note = (seat, to, kind, text) => publishUpdate(project, { seat, to, kind, text }, { enabled: true })
+  for (const seat of [1, 2]) {
+    await hook(seat, { hook_event_name: 'SessionStart' })
+    await hook(seat, { hook_event_name: 'PreToolUse', tool_name: 'Edit' })
+  }
+  const app = await startServer({ projectPath: project })
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' })
+  const issues = []
+  page.on('pageerror', (error) => issues.push(error.message))
+  page.setDefaultTimeout(15000)
+  try {
+    await page.route('**/*', (route) => {
+      if (route.request().url().startsWith(app.url)) return route.continue()
+      issues.push('Unexpected network request')
+      return route.abort()
+    })
+    await page.goto(app.url)
+    await page.waitForFunction(() => document.querySelectorAll('#labels .label:not([hidden])').length >= 2)
+    await page.waitForTimeout(1800)
+    await scene({ page, hook, note })
+    assert.deepEqual(issues, [])
+  } catch (error) {
+    if (values.shots) await page.screenshot({ path: join(values.shots, name + '-error.png') })
+    throw error
+  } finally {
+    await page.close()
+    await app.close()
+  }
+}
+const heading = (page) => page.locator('#observations h2').first()
+const shot = async (page, name) => {
+  if (values.shots) await page.screenshot({ path: join(values.shots, name + '.png') })
+}
+
+try {
+  process.env.GARDEN_OFFICE_HOME = join(root, 'state')
+  await office('Review', async ({ page, hook, note }) => {
+    await note(1, 2, 'review', 'Please check the garden gate')
+    await heading(page).filter({ hasText: 'Terrace review' }).waitFor()
+    await page.waitForTimeout(7000)
+    await shot(page, 'review-outside')
+    // Someone needs an answer. The picture ends and the request is on show.
+    await hook(2, { hook_event_name: 'PermissionRequest', tool_name: 'Bash' })
+    await heading(page).filter({ hasText: 'Terrace review' }).waitFor({ state: 'detached' })
+    await shot(page, 'review-interrupted')
+    console.log('Observed review went outside and a permission request ended it')
+  })
+  await office('Talk', async ({ page, note }) => {
+    const wait = () => page.waitForTimeout(3500)
+    await note(1, 2, 'request', 'Which gate do you mean?')
+    await wait()
+    await note(2, 1, 'reply', 'The one by the pond')
+    await wait()
+    assert.equal(await heading(page).filter({ hasText: /Illustration/ }).count(), 0, 'a quick reply stays indoors')
+    await note(1, 2, 'request', 'Should it open inwards?')
+    await wait()
+    await note(2, 1, 'reply', 'Yes, away from the water')
+    await heading(page).filter({ hasText: /Illustration/ }).waitFor()
+    console.log(await heading(page).textContent())
+    await page.waitForTimeout(6000)
+    await shot(page, 'talk-outside')
+    console.log('A quick reply stayed indoors and a lasting exchange went outside')
+  })
+} finally {
+  await browser.close()
+  for (const [key, value] of [['GARDEN_OFFICE_HOME', saved.home], ['GARDEN_SEAT', saved.seat]])
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  await rm(root, { recursive: true, force: true, maxRetries: 3 })
+}

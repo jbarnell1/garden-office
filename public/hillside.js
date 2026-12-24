@@ -48,6 +48,12 @@ const vertexShader = `
     vec3 ambient=mix(vec3(.38,.46,.58),vec3(.68,.76,.87),up);
     vec3 direct=mix(vec3(.44,.405,.30),vec3(.75,.36,.15),gold);
     shade=color*(ambient+direct*light*transmission);
+    #ifdef CANOPY
+      // Leaves between the viewer and a low sun glow through. Bark stays dark.
+      float through=pow(max(0.,dot(normalize(world-cameraPosition),lightDir)),2.);
+      float leafy=smoothstep(.0,.12,max(color.g,color.r)-color.b)*smoothstep(.2,.34,max(color.r,color.g));
+      shade+=color*vec3(1.05,.88,.42)*through*leafy*transmission*(.34+.5*gold);
+    #endif
     shade=mix(shade,shade*vec3(.27,.31,.53),dusk);
     if(color.r>1.5) shade=vec3(1.6,.86,.32);
     glass=step(1.5,color.b);

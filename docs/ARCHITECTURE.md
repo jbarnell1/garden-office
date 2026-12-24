@@ -12,6 +12,10 @@ The frontage plan sets the recess, gate, planting bed and curve of the [garden w
 
 [Break scheduling](../public/terrace-breaks.js) reads worker state and chooses an illustration. It cannot start, delay or claim work. Only one person is outside at a time, and nobody leaves while someone is waiting for an answer. A change in work state or weather shortens the visit from wherever the person is. The status label and conversation never wait for the character.
 
+[Terrace exchanges](../public/terrace-talks.js) count distinct receipts between two people, in memory only. An uninvited outing needs an observed review, or at least four receipts in both directions within ten minutes. Everything else stays indoors. A visitor from another floor starts at the lift, uses the same reserved places and rides home. The [seat view](../public/terrace-seat.js) moves only the viewer’s camera. It reads the positions already in the frame and gives its place up as a person reaches it.
+
+The front court adds to the depth a person chose. `plan.interior` keeps that choice for the editor, room codes and postcards. `plan.depth` is the total, and `plan.frontage.court` is the difference, from 0.4 to 1.4 metres depending on width. The facade stands behind the court, while the steps and terraces keep to the outer edge.
+
 The [terrace outline](../public/veranda-plan.js) drives both the studio and facade. The room code reserves bit 4 for the terrace. Old codes retain their rectangular floors. Seasonal planting updates the existing vertex colors. [Window actors](../public/window-actors.js) reuse desk activity rules and the main studio reports provider state independently of animation.
 
 [Room circulation](ARCHITECTURE-16.md) shares one structural plan between pathfinding, terrain, the facade and the lift. [Reception](MAYA-DAY.md) and [specialist memory](LIVING-COMPANY.md) use attributed, reviewable evidence. Scene placement grants no authority.

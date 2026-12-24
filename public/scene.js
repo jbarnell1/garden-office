@@ -714,12 +714,18 @@ export function createStudio(canvas) {
     grounds = key
   }
   // Keep the same place for the whole visit, unless the room itself changes.
-  let viewerSeat
+  let viewerSeat,
+    present
   function seatFor(people) {
-    if (viewerSeat?.plan !== plan || viewerSeat.region !== structure.region) {
-      const places = terracePlaces(plan, structure.region)
-      viewerSeat = { plan, region: structure.region, view: seatView(places[freePlace(places, people, structure.region, plan.storey ?? plan.floor)]) }
-      viewerSeat.view.at = new T.Vector3(...viewerSeat.view.at)
+    const { region } = structure
+    if (viewerSeat?.plan !== plan || viewerSeat.region !== region)
+      viewerSeat = { plan, region, places: terracePlaces(plan, region) }
+    const { places } = viewerSeat
+    const index = freePlace(places, people, region, plan.storey ?? plan.floor, viewerSeat.index)
+    if (index !== viewerSeat.index) {
+      viewerSeat.index = index
+      viewerSeat.view = places[index] && seatView(places[index])
+      if (viewerSeat.view) viewerSeat.view.at = new T.Vector3(...viewerSeat.view.at)
     }
     return viewerSeat.view
   }
@@ -1052,11 +1058,14 @@ export function createStudio(canvas) {
     }
     // Pan in during the approach, then give the actors room to walk home.
     let framing
+    present = frame.actors
     if (byWindow !== 'seat') viewerSeat = undefined
     const outing = !observed && sequenceData.kind === 'marmalade'
     if (byWindow || (director && outing)) {
+      // With every place taken, stand back and look at the garden instead.
+      const seat = byWindow === 'seat' && seatFor(frame.actors)
       const view =
-        byWindow === 'garden'
+        byWindow === 'garden' || (byWindow === 'seat' && !seat)
           ? {
               at: new T.Vector3(
                 structure.garden.userData.bounds.x,
@@ -1065,14 +1074,12 @@ export function createStudio(canvas) {
               ),
               az: 0.222,
               el: structure.region === 'kyoto' ? 0.784 : 0.467,
-              halfWidth: 0.706 * structure.garden.userData.bounds.width,
-              halfHeight: 1.42,
+              halfWidth: 0.76 * structure.garden.userData.bounds.width,
+              // A deeper court needs the lens a little further back.
+              halfHeight: Math.max(1.42, 0.62 * structure.garden.userData.bounds.depth),
             }
-          : byWindow === 'seat'
-            ? seatFor(frame.actors)
-          : byWindow
-            ? windowSeat(plan)
-            : catCamera(plan, t, sequenceData.snack)
+          : seat ||
+            (byWindow ? windowSeat(plan) : catCamera(plan, t, sequenceData.snack))
       framing = { at: view.at, detail: view, locked: true, reading: 1, closeUp: true }
     } else if (director && !observed) {
       const [, , arrive, leave] = sequenceData.chapters
@@ -1351,7 +1358,7 @@ export function createStudio(canvas) {
     visitBoard: liveDesk.visitBoard,
     outside: liveDesk.outside,
     layoutOf: floorPlan,
-    canSit: () => terracePlaces(plan, structure.region).length > 0,
+    canSit: () => freePlace(terracePlaces(plan, structure.region), present) >= 0,
     changeSeason,
     setStory,
     render,

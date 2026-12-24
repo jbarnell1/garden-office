@@ -43,7 +43,7 @@ The review included all six regions at normal, low, close and building views, a 
 
 ## Milestone 21 checks
 
-The courtyard now sits back from the front edge, and a curved walk continues past the café. With **Meeting terrace** turned on, the walk stops at the café bay instead. The pictures above predate this layout.
+The courtyard now sits back from the front edge, and a curved walk continues past the café. With **Meeting terrace** turned on, the walk stops at the café bay instead. Run `node scripts/capture-gardens.mjs <directory> --channel msedge` to retake the regional pictures from the fictional demo.
 
 | Region | Terrace break | Terrace review |
 | --- | --- | --- |
@@ -57,16 +57,36 @@ The courtyard now sits back from the front edge, and a curved walk continues pas
 With Playwright and Edge installed, run these checks against the fictional office:
 
 - `node scripts/check-depth.mjs --channel msedge` sweeps the camera through low angles in all six regions.
-- `node scripts/check-visits.mjs --channel msedge` plays a break and a review in all six regions. It selects a desk during a visit, confirms that rain hides the clips and checks that the player fits a short window. Add `--shots` with an existing directory to keep pictures.
-- `node --test test/terrace-walk.test.mjs test/canopy-view.test.mjs` covers routes, seats, foot height, interruptions, break timing and tree placement.
+- `node scripts/check-visits.mjs --channel msedge` plays a break and a review in all six regions. It takes a free seat, rides the lift to a review upstairs and back, selects a desk during a visit, confirms that rain hides the clips and checks that the player fits a short window. Add `--shots` with an existing directory to keep pictures.
+- `node scripts/check-exchanges.mjs --channel msedge` starts a real local office in a disposable project with two recorded sample sessions. A review goes outside, a permission request ends it, a quick reply stays indoors and a lasting exchange goes out.
+- `node --test test/terrace-walk.test.mjs test/canopy-view.test.mjs` covers routes, seats, lift visitors, lasting exchanges, foot height, interruptions, break timing and tree placement.
 
 The garden walk adds one mesh of 3,432 to 3,900 triangles per storey, depending on the region. A desktop [frame comparison](../scripts/check-frames.mjs) ran the Milestone 20 commit and this layout in turn on one Windows computer.
 
 | View | Milestone 20 | Milestone 21 |
 | --- | ---: | ---: |
-| Office | 29.9 fps, 140 ms of script per second | 30.0 fps, 138 ms |
-| Moving camera | 59.5 fps, 252 ms | 59.8 fps, 250 ms |
-| Whole building | 30.2 fps, 252 ms | 30.0 fps, 246 ms |
+| Office | 30.2 fps, 138 ms of script per second | 29.9 fps, 144 ms |
+| Moving camera | 60.1 fps, 245 ms | 60.1 fps, 271 ms |
+| Whole building | 30.0 fps, 259 ms | 29.9 fps, 265 ms |
+
+### Rendering comparisons
+
+`node scripts/compare-rendering.mjs <directory> --channel msedge` renders the same view with one technique off and on, then counts the pixels that change. It repeats each version in balanced order to time it.
+
+| Technique | Pixels changed | Decision |
+| --- | ---: | --- |
+| Branching maples and cherries | 9.7–10.4% in the room view | Adopted. Trunks and open sky replace solid clumps. |
+| Backlit leaves | 5.6% in Kyoto, 2.5% in Cascadia, at low sun | Adopted. Blossom and fir glow against the light, while bark stays dark. |
+| Wood grain on the terrace | None in the room view, 3.3% up close | Kept for the close view. It fades out with distance. |
+| Refraction in the pond | 0.3% in the room view, 2.3% up close | Kept for the close view. The bridge and shore stay still. |
+| Contact shade under terrace furniture | 0.1% in the room view, 1.1% up close | Dropped. The filtered shadows already ground the furniture. |
+| Extra valley mist at low sun | 0.6–1.3% | Dropped. No visible gain over the existing haze. |
+
+![The same cherry trees as solid clumps, then with branches and separate blossoms](screenshots/compare-maple.webp)
+
+![Kyoto near sunset without and with light passing through the blossom](screenshots/compare-leaves.webp)
+
+On an RTX 4070 SUPER a frame took between 3 and 8 ms with or without each adopted technique. The differences were within the variation between runs.
 
 These runs used simulated workers. A live provider, a physical phone and memory use have not been measured for this milestone.
 

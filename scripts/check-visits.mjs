@@ -29,9 +29,11 @@ async function visit({ light: { region }, link }) {
     await page.waitForFunction((text) => document.querySelector('#phase').textContent === text, caption)
   }
   try {
-    // Start from dry weather. Rain takes both visits off the list.
-    await page.goto(base + new URL(link).hash.replace(/\.(rain|snow)\./, '.clear.'))
+    // Start from dry weather. Rain takes both visits off the list. Six desks
+    // give every region a second floor for the lift.
+    await page.goto(base + new URL(link).hash.replace(/\.(rain|snow)\./, '.clear.').replace(/[irsgpt]+$/, 'irgspt'))
     await page.waitForSelector('#labels .label')
+    page.setDefaultTimeout(9000)
     await play('terrace', 'Out on the terrace')
     await page.waitForTimeout(900)
     await shot('break')
@@ -44,7 +46,19 @@ async function visit({ light: { region }, link }) {
     await page.mouse.move(1, 1)
     await page.waitForTimeout(1300)
     await shot('review')
+    // Both places are taken, so there is nowhere for the viewer to sit yet.
+    await page.keyboard.press('s')
+    await page.waitForTimeout(150)
+    assert.match(await page.locator('#scene').getAttribute('aria-label'), /^Corner garden/)
+    // With one person out, S takes the free place and Escape returns the room.
+    await play('terrace', 'Out on the terrace')
+    await page.locator('#timeline').blur()
+    await page.keyboard.press('s')
+    await page.waitForSelector('#scene[aria-label^="A place on the terrace"]')
+    await page.waitForTimeout(1300)
+    await shot('seat')
     await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !/terrace|garden\./i.test(document.querySelector('#scene').ariaLabel))
     // Back at the desks, the same tag has returned to its own seat.
     await page.locator('#timeline').fill('0')
     await page.waitForTimeout(900)
@@ -56,8 +70,27 @@ async function visit({ light: { region }, link }) {
     await page.click('[data-person="0"]')
     await page.waitForSelector('#profile h3')
     assert.equal(await page.innerText('#profile h3'), name)
+    // The lift carries a visitor to the terrace upstairs, then home again.
+    await page.click('#profile [data-act=dismiss]')
+    const heading = () => page.locator('#labels .label:not([hidden])').allTextContents()
+    const downstairs = await heading()
+    await page.click('[data-clip=lift]')
+    // Seeking pauses the clip, and the ride itself needs it running.
+    const ride = async () => {
+      await page.locator('#timeline').fill('990')
+      await page.click('#play')
+      await page.waitForFunction(() => +document.querySelector('#timeline').value < 900)
+    }
+    await ride()
+    await page.locator('#timeline').fill('500')
+    await page.waitForFunction(() => document.querySelector('#phase').textContent === 'Reviewing outside')
+    await page.waitForTimeout(900)
+    await shot('upstairs')
+    assert.notDeepEqual(await heading(), downstairs, region + ' shows the people upstairs')
+    await ride()
+    assert.equal((await heading()).length, downstairs.length, region + ' returns the visitor')
     assert.deepEqual(issues, [])
-    console.log(region, 'terrace break, review and desk selection passed')
+    console.log(region, 'terrace break, review, seat, lift visit and desk selection passed')
   } finally {
     await page.close()
   }
