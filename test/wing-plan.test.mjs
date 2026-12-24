@@ -130,7 +130,8 @@ test('the rendered court is an opening in each regional floor and its galleries 
   const { wing, court, bridges } = plan.passage
   for (const region of ['cascadia', 'socal', 'atlantic', 'kyoto', 'venice', 'cape']) {
     const { root, planting } = buildAtelier(plan, region)
-    assert.ok(root.children.length <= 6)
+    // Six solid surfaces and one of thin leaves.
+    assert.ok(root.children.length <= 7)
     planting('Winter')
     root.updateMatrixWorld()
     const sample = (x, z) => {

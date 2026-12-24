@@ -99,6 +99,8 @@ export function buildAtelier(
   const stone = material({ map: surfaces?.stone ?? surface(false) })
   const ash = material({ map: surfaces?.ash ?? surface(true), roughness: 0.62 })
   const clay = material()
+  // Thin on both sides, so the sun shines through it.
+  const leaf = material({ side: THREE.DoubleSide, roughness: 0.83 })
   const metal = material({ metalness: 0.32, roughness: 0.42 })
   const glass = material({
     color: finishSet.glass,
@@ -163,7 +165,7 @@ export function buildAtelier(
   const { X, Z, galleryEnd, gallery, half, back, left } = buildEnvelope(
     { width, depth, study, loft, headquarters, floor, veranda, region, frontage, storey },
     { finishSet, cedar, coastal, patio, oak, blonde, bronze, brass, cream },
-    { block, place, turned, stone, ash, clay, metal, glass, paper },
+    { block, place, turned, stone, ash, clay, metal, glass, paper, leaf },
   )
 
   function wire(from, to, radius, mat = metal, color = brass) {
@@ -177,7 +179,7 @@ export function buildAtelier(
     place(tube, mat, color, center.x, center.y, center.z)
   }
 
-  const kit = { block, place, turned, wire, metal, ash, stone, glass, paper, clay }
+  const kit = { block, place, turned, wire, metal, ash, stone, glass, paper, clay, leaf }
   buildWing({ form, width, depth, passage }, finishSet, kit)
   if (rooftop) skyTerrace(telescope, width, depth, kit)
   if (headquarters && floor === 2) archive([3.02, -Z + 0.21], kit)
@@ -542,12 +544,12 @@ export function buildAtelier(
       tint.set(tones[index])
       for (let i = start; i < end; i++) colors.setXYZ(i, tint.r, tint.g, tint.b)
     }
-    if (patches.length) patches[0].colors.needsUpdate = true
+    for (const { colors } of patches) colors.needsUpdate = true
   }
   for (const [mat, geometries] of batches) {
     const mesh = new THREE.Mesh(mergeGeometries(geometries), mat)
-    if (mat === clay) {
-      hearthPose?.attach(mesh)
+    if (mat === clay) hearthPose?.attach(mesh)
+    if (mat === clay || mat === leaf) {
       const colors = mesh.geometry.attributes.color
       let start = 0
       for (const part of geometries) {

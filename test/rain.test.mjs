@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DirectionalLight, Group, PerspectiveCamera } from '../public/three.js'
+import { Group, PerspectiveCamera } from '../public/three.js'
 import { createAmbience } from '../public/ambience.js'
 import { floorPlan } from '../public/blocking.js'
 import { climate } from '../public/climate.js'
-import { scatteredLight, windowLight } from '../public/daylight.js'
+import { scatteredLight, sunlitAir } from '../public/daylight.js'
 import { outdoors } from '../public/garden.js'
 import { floorRise } from '../public/hillside.js'
 import { rainfall } from '../public/snow.js'
@@ -89,21 +89,17 @@ test('weather off freezes wet glass while motion off also stops coffee steam', (
   assert.equal(drops.visible, false)
 })
 
-test('overcast skylight softens window beams while clear and partly cloudy skies keep their contrast', () => {
-  const room = new Group()
-  const sun = new DirectionalLight()
-  const set = windowLight(room, floorPlan())
-  const light = room.getObjectByName('Window light')
+test('overcast skylight thins the sunbeams while clear and partly cloudy skies keep their contrast', () => {
+  const plan = floorPlan()
   const sample = (sky) => climate({ region: 'atlantic', season: 'Winter', sky, minutes: 738 })
   for (const sky of ['clear', 'partly']) assert.equal(scatteredLight(sample(sky)), 0)
+  const clear = sunlitAir(plan, undefined, 0)
+  assert.deepEqual([clear.low[0], clear.high[0]], [-plan.width / 2, plan.width / 2])
   for (const sky of ['cloudy', 'rain', 'mist', 'snow']) {
     const air = sample(sky)
     const scatter = scatteredLight(air)
     assert.ok(scatter > 0.4 && scatter < 1)
-    set(sun, air, 0)
-    const density = light.material.uniforms.density.value
-    assert.ok(density > 0 && density < 0.01)
-    set(sun, air, 1)
-    assert.equal(light.visible, false)
+    assert.ok((sunlitAir(plan, air, 0)?.density ?? 0) < clear.density)
+    assert.equal(sunlitAir(plan, air, 1), undefined)
   }
 })

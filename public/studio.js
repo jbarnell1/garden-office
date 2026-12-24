@@ -3390,7 +3390,11 @@ async function start() {
   window.gardenDesktop?.onResting?.(setResting)
   window.gardenDesktop?.onApproach?.(approachBuilding)
   companion.bind(window, document.documentElement)
-  invalidate = watchCanvas(canvas, draw)
+  invalidate = watchCanvas(canvas, (...frame) => {
+    const rate = draw(...frame)
+    engine.paced(rate)
+    return rate
+  })
   $('#loading').hidden = true
   if (project.hosted && history.state?.building === location.hash) {
     history.replaceState(null, '', location.href)

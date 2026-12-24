@@ -518,12 +518,18 @@ function petals(root, rnd, color) {
       opacity: 0.88,
     }),
   )
+  // A petal is a share of the picture. On a phone it is smaller too.
+  let fit = 1
+  const canvas = new T.Vector2()
+  particles.onBeforeRender = (renderer) => {
+    fit = T.MathUtils.clamp(renderer.getSize(canvas).y / 720, 0.42, 1)
+  }
   root.add(particles)
   return (time, view, enabled) => {
     particles.visible = enabled
     particles.material.stencilWrite = !view
     particles.material.opacity = view ? 0.52 : 0.88
-    particles.material.size = view ? 2.35 : 3
+    particles.material.size = (view ? 2.35 : 3) * fit
     if (!enabled) return
     const p = flakes.attributes.position
     for (let i = 0; i < p.count; i++) {

@@ -3,7 +3,9 @@ import { atelierKit } from './atelier-kit.js'
 import { finish } from './architecture.js'
 import { hasArcades, hasSashes } from './climate.js'
 import { boards, footprint, offsetLine } from './footprint.js'
-import { boardSurface, moulding, slab, stations } from './groundworks.js'
+import { boardSurface, moulding, slab, stations, tracer } from './groundworks.js'
+import { climber, railInfill } from './climbing-vine.js'
+import { railing } from './shape-grammar.js'
 import { riser } from './levels.js'
 import { terracePlan } from './veranda-plan.js'
 import { buildLounge } from './lounge.js'
@@ -35,7 +37,7 @@ export function layStudioEdge(plan, region, kit, { from, row, column, tones, joi
 // The garden gallery, café lounge and handrail. The building view draws the
 // same outline with one level, forward of its numbered windows.
 export function buildPromenade(plan, region, kit, facade = false) {
-  const { block, place, ash, stone, metal, clay, paper, glass } = kit
+  const { block, place, ash, stone, metal, clay, paper, glass, leaf: thin = clay } = kit
   const { recess, court } = plan.frontage
   const f = finish(region)
   const shape = footprint(plan, region)
@@ -89,11 +91,19 @@ export function buildPromenade(plan, region, kit, facade = false) {
     band(rail, level + 0.52, 0.05, 0.095, f.post)
     if (!facade) band(rail, level + 0.488, 0.016, 0.05, 0xc49352, metal)
     band(rail, level + 0.09, 0.03, 0.045, f.rail, metal)
-    if (!coastal) for (const h of [0.23, 0.36]) band(rail, level + h, 0.014, 0.018, f.rail, metal)
+    const posts = stations(rail, 0.92)
+    if (!facade) {
+      // Every bay between two posts is worked out from the region's rules.
+      const trace = tracer(rail),
+        bays = posts.length - 1,
+        w = trace.length / bays
+      const style = { mat: patio ? metal : ash, tint: coastal || region === 'kyoto' ? f.post : f.rail, bent: moulding }
+      for (let bay = 0; bay < bays; bay++)
+        railInfill(trace, railing(region, { u: bay * w, v: 0, w, h: 0.375, bay }), level + 0.105, style, kit)
+    } else if (!coastal) for (const h of [0.23, 0.36]) band(rail, level + h, 0.014, 0.018, f.rail, metal)
     else
       for (const { x, z, yaw } of stations(rail, 0.17).slice(1, -1))
         block(ash, f.post, x, level + 0.29, z, 0.026, 0.4, 0.026, yaw)
-    const posts = stations(rail, 0.92)
     for (const [i, { x, z, yaw }] of posts.entries()) {
       const end = !i || i === posts.length - 1
       const s = end ? 0.092 : 0.058
@@ -115,6 +125,7 @@ export function buildPromenade(plan, region, kit, facade = false) {
   band(ring, level + 0.012, 0.05, 0.11, f.post, ash, 0.03)
 
   plantCourt(plan, region, { garden, opening, level, facade }, kit)
+  if (!facade) plantEdge(shape, region, plan, level, kit)
 
   // Southwest garden return. Keep foliage outside the through route.
   const left = min(...around.map(([x]) => x))
@@ -130,14 +141,35 @@ export function buildPromenade(plan, region, kit, facade = false) {
       .scale(facade ? 0.09 : 0.059, 0.165 + 0.072 * sin(i * 3.5), 0.038)
       .rotateZ(0.5 * sin(2 * i))
       .rotateX(0.52 * cos(i))
-    place(leaf, clay, [i % 2 ? 0x719751 : 0x458069, 0xb68b46, 0x73916c, 0xe3ece4], x, level + 0.337, side + 0.23)
+    place(leaf, thin, [i % 2 ? 0x719751 : 0x458069, 0xb68b46, 0x73916c, 0xe3ece4], x, level + 0.337, side + 0.23)
   }
   return garden
 }
 
+// Climbers root in the edge of the deck and find their own way along the
+// handrail and down the stone. Both ends of the stair stay clear.
+function plantEdge({ cafe, around }, region, plan, level, kit) {
+  const west = tracer(offsetLine(around, 0.045))
+  const seed = plan.width + 3 * (plan.storey ?? 0)
+  const edge = () => level - 0.06
+  climber(west, region, {
+    from: 0.9, to: west.length - 0.5, seed, density: 30,
+    root: edge,
+    foot: (u) => level - 0.42 - 0.22 * sin(u * 1.3 + seed),
+    top: (u) => level + 0.2 + 0.27 * sin(u * 0.9 + seed) ** 2,
+  }, kit)
+  const line = tracer(offsetLine(cafe, 0.045))
+  climber(line, region, {
+    from: line.length * 0.46, to: line.length - 0.7, seed: seed + 5, density: 20,
+    root: edge,
+    foot: (u) => level - 0.34 - 0.14 * sin(u * 1.7),
+    top: (u) => level + 0.05 + 0.2 * sin(u * 0.8 + 1) ** 2,
+  }, kit)
+}
+
 // Soil under the whole court, planted where the terrace leaves it open. The
 // same species continue in the meadow outside the wall.
-function plantCourt(plan, region, { garden, opening, level, facade }, { place, stone, clay }) {
+function plantCourt(plan, region, { garden, opening, level, facade }, { place, stone, clay, leaf: thin = clay }) {
   const profile = terracePlan(plan, region)
   const y = level + profile.step + (profile.pond ? 0.16 : -0.02)
   const soil = { kyoto: 0x6f8a4d, cape: 0xcdb48c, venice: 0x7d7a68, socal: 0xc98f66 }[region] ?? 0x6b5a42
@@ -172,7 +204,7 @@ function plantCourt(plan, region, { garden, opening, level, facade }, { place, s
         .translate(0, tall * 0.5, 0)
         .rotateX(0.35 + 0.3 * cos(j * 3 + i) ** 2)
         .rotateY(a)
-      place(leaf, clay, greens[(i + j) % 3], x, y, z)
+      place(leaf, thin, greens[(i + j) % 3], x, y, z)
     }
   })
 }

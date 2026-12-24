@@ -193,6 +193,30 @@ The [region registry](../public/climate.js) controls accepted identifiers, seaso
 
 Each sleeve has two arrangements. The deck keeps three physical jackets and swaps their artwork as a set. Hit targets come from the visible meshes, so the volume dial and power button retain their position. Changing a record while stopped does not request audio playback.
 
+### Growth, joinery and light
+
+Each of these has one module and no knowledge of the others. The room is drawn once, then finished.
+
+| Module | What it does |
+| --- | --- |
+| [`space-colony.js`](../public/space-colony.js) | Grows stems toward scattered points of light on a flat strip. It returns numbers only. |
+| [`shape-grammar.js`](../public/shape-grammar.js) | Splits a rail bay into named pieces with each region's rules. A longer rail gets more bays. |
+| [`climbing-vine.js`](../public/climbing-vine.js) | Wraps both results around the building's outline and gives them regional leaves, flowers and joinery. |
+| [`drifting-petals.js`](../public/drifting-petals.js) | Works out one petal's fall from its number and the clock, ending on a floor or open water that is really there. One instanced draw. |
+| [`soft-shadow.js`](../public/soft-shadow.js) | Replaces one branch of Three's shadow filter, so a shadow is crisp at the foot of a chair and soft far from a window frame. |
+| [`room-light.js`](../public/room-light.js) | Adds passing cloud, light through thin leaves and light thrown up from the pond to the room's materials. |
+| [`picture-finish.js`](../public/picture-finish.js) | Reads the finished picture and its depth, then adds contact shade, sunbeams, lamp glow and color. |
+
+Choices and their costs:
+
+- **Vines join the room's own batches.** Longer growth never adds a draw. Thin leaves need a two-sided material, so a room now has seven surfaces instead of six.
+- **The finish reads the canvas after the normal frame.** Every existing pass, including the hillside, the lift ride and picking, stays as it was. Shade and beams run at half size and are joined back along real edges.
+- **Sunbeams march through the sun's own shadow map.** Anything that casts a shadow also cuts the beam. This replaced 14 transparent layers with their own copy of each region's window shapes.
+- **The finish steps aside.** It stays off if the browser cannot copy the canvas depth. It also turns off for the rest of the visit after a sustained run of late frames, judged against the rate the office asked for. A quiet or background office draws less often and does not count as slow. The room is complete without it.
+- **The campus has its own renderer** and does not use the finish.
+
+[Rendering comparisons](TERRACES.md#rendering-comparisons) records what each technique changes and what was dropped.
+
 ## Character motion
 
 `desk-rhythm.js` samples the room clock, skipping occupied hands, departures and decisions. `ambient-action.js` filters observed signals once through the same allowlist used for captions. Only activity categories reach the prop animation. A monitor can illustrate running tests without representing a result. `desk-objects.js` and the character rig share mug coordinates. The motion budget allows one incidental gesture per interval. `cat-trip.js` checks shared floor obstacles and chair footprints before adding a reversible detour. `garden-bays.js` emits details outside the walkable shell for both static room batches and instanced exterior geometry.

@@ -75,13 +75,13 @@ In the whole-building view the walk adds one mesh of 6,934 to 7,972 triangles pe
 | Moving camera | 60.1 fps, 245 ms | 60.1 fps, 271 ms |
 | Whole building | 30.0 fps, 259 ms | 29.9 fps, 265 ms |
 
-The revised floor plan with its court, steps and lounge was measured the same way against the commit before it.
+The revised floor plan and the new light were measured later in the day, twice each and in balanced order, against the commit before both. An earlier version of this table compared the floor plan with an older commit by mistake. These figures replace it.
 
-| View | Before the courtyard plan | With it |
-| --- | ---: | ---: |
-| Office | 30.2 fps, 148 ms of script per second | 30.2 fps, 154–171 ms |
-| Moving camera | 59.8 fps, 290 ms | 59.5–59.7 fps, 299–334 ms |
-| Whole building | 29.9 fps, 278 ms | 30.0–30.2 fps, 271 ms |
+| View | Before | Revised floor plan | With growth and light |
+| --- | ---: | ---: | ---: |
+| Office | 29.9 fps, 147 ms | 29.9 fps, 144–154 ms | 30.0–30.2 fps, 142–160 ms |
+| Moving camera | 60.2 fps, 275–285 ms | 60.3–60.4 fps, 273–296 ms | 60.0–60.2 fps, 271–295 ms |
+| Whole building | 29.9 fps, 254–275 ms | 29.9–30.2 fps, 272–279 ms | 29.9 fps, 258–278 ms |
 
 ### Memory over a long day
 
@@ -94,6 +94,8 @@ No tested route kept growing. Changing outfits took the longest to level off, at
 | Textures | 307 | 307 |
 
 JavaScript memory after an identical 12-step tour was 27.9 MB, against 28.8 MB for Milestone 21. The browser keeps or frees one block of about 10 MB at its own pace, so single readings can differ by that much. The check also found an older fault. Leaving before a prepared lift ride started could raise an error while its materials were still compiling. That no longer happens.
+
+With the revised floor plan and the new light, all ten routes settle at up to 143.4 MB in 4,448 buffers, with 313 textures. The first run failed. The petals' own buffer stayed behind with every room that closed, and closing a room now releases it.
 
 ### Rendering comparisons
 
@@ -108,11 +110,29 @@ JavaScript memory after an identical 12-step tour was 27.9 MB, against 28.8 MB f
 | Contact shade under terrace furniture | 0.1% in the room view, 1.1% up close | Dropped. The filtered shadows already ground the furniture. |
 | Extra valley mist at low sun | 0.6–1.3% | Dropped. No visible gain over the existing haze. |
 
+The second round added growth, joinery and light to the revised floor plan. Pass `--only vines,beams` to repeat a few of them.
+
+| Technique | Pixels changed | Decision |
+| --- | ---: | --- |
+| Whole picture finish | 56–61% | Adopted. The parts are listed below. |
+| Contact shade in every corner | 11.2–11.5% | Adopted. Desks, planters and rails sit on the floor. |
+| Sunbeams through the real shadow map | 0.2–1.2% | Adopted. They replaced 14 haze layers that washed out the floor. |
+| Shadows that soften with distance | 1.3% in the room view, 3.1% up close | Adopted. |
+| Light through thin leaves | 0.9% in the room view, 2.0% up close | Adopted. |
+| Vines grown along the edge | 0.7% | Adopted. They tie the deck to the stone and change with the seasons. |
+| Regional rail patterns | 0.9% | Adopted. |
+| Moving light thrown up from the pond | 0.8–1.3% up close | Adopted. |
+| Colored edges on the light in the water | 0.5% up close | Kept for the close view. |
+| Drifting petals | Under 0.1% in a still picture | Adopted for their movement, which a still picture cannot measure. |
+| Raised grain on wood and stone | 0–0.4% | Dropped. Nobody could see it from any usual view. |
+| Mirrored sky on polished surfaces | 14–18%, or 32–81% with its soft light | Dropped. The soft light flattened shadows. The mirrored part alone was hard to see and took 0.7–0.9 ms. |
+| Sky reflection on the pond | 0–0.2% | Dropped. |
+
 ![The same cherry trees as solid clumps, then with branches and separate blossoms](screenshots/compare-maple.webp)
 
 ![Kyoto near sunset without and with light passing through the blossom](screenshots/compare-leaves.webp)
 
-On an RTX 4070 SUPER a frame took between 3 and 8 ms with or without each adopted technique. The differences were within the variation between runs.
+On an RTX 4070 SUPER a frame took between 3 and 8 ms with or without each adopted technique. The differences were within the variation between runs. In the second round the whole finish took 0.4 ms and the softer shadows 0.5–0.9 ms on the same card. A slower card has not been measured.
 
 These runs used simulated workers. A live provider and a physical phone have not been tried for this milestone.
 

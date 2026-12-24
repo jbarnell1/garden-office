@@ -9,6 +9,7 @@ import { windowShelf } from './window-shelf.js'
 import { windowActors, windowDesk } from './window-actors.js'
 import { planFrontage } from './veranda-plan.js'
 import { riser } from './levels.js'
+import { sunWidth } from './soft-shadow.js'
 import { fitLens, aimLens } from './lens.js'
 import { renderLandscape, renderVeil, terrainBlocks } from './exterior-depth.js'
 import * as T from './three.js'
@@ -50,7 +51,7 @@ export function elevation(floors) {
   return { width, depth, court, front, height: step * floors.length, bays, passage, extension: passage?.extension ?? 0 }
 }
 
-export function createBuilding(renderer, dispose) {
+export function createBuilding(renderer, dispose, develop) {
   const camera = new T.PerspectiveCamera(45, 1, 0.1, 1200)
   const scene = new T.Scene()
   const occupants = windowActors(scene)
@@ -160,6 +161,7 @@ export function createBuilding(renderer, dispose) {
       far: 2 * radius + 6,
     })
     sun.shadow.camera.updateProjectionMatrix()
+    sunWidth(sun)
     sunMinute = null
     const snow = season === 'Winter'
     const coastal = hasSashes(region)
@@ -498,6 +500,7 @@ export function createBuilding(renderer, dispose) {
     landscape = exterior
     renderer.render(scene, camera)
     renderVeil(renderer, camera, exterior)
+    develop?.({ camera, dusk, sun })
     const probe = new T.Vector3()
     const labels = windows.map(({ anchor, span }) => {
       const point = anchor.clone().project(camera)

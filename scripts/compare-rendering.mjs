@@ -39,6 +39,61 @@ const techniques = {
     to: 'shade+=0.*color*',
     views: [{ region: 'kyoto', minutes: 960, el: 0.12 }, { region: 'cascadia', minutes: 960, az: 0.9, el: 0.12 }],
   },
+  shadows: {
+    file: 'soft-shadow.js',
+    from: 'export function softenShadows() {',
+    to: 'export function softenShadows() {\n  return',
+    views: [{ region: 'cascadia', minutes: 920 }, { region: 'kyoto', near: 'garden', minutes: 920 }],
+  },
+  ...Object.fromEntries(
+    // The whole finish, then each part of it alone.
+    [['finish', '0, 0, 0, 0'], ['shade', '0, 1, 1, 1'], ['beams', '1, 0, 1, 1'], ['color', '1, 1, 1, 0']].map(([name, parts]) => [
+      name,
+      {
+        file: 'picture-finish.js',
+        ...(name === 'finish'
+          ? { from: 'if (failed) return', to: 'return' }
+          : { from: 'new T.Vector4(1, 1, 1, 1)', to: `new T.Vector4(${parts})` }),
+        views: [{ region: 'cascadia', minutes: 920 }, { region: 'atlantic', minutes: 700 }],
+      },
+    ]),
+  ),
+  thin: {
+    file: 'room-light.js',
+    from: 'const leaf = mat.side',
+    to: 'const leaf = false && mat.side',
+    views: [{ region: 'kyoto', near: 'garden', minutes: 920 }, { region: 'cascadia', minutes: 920 }],
+  },
+  water: {
+    file: 'room-light.js',
+    from: 'if (!garden || strength <= 0)',
+    to: 'if (true)',
+    views: [{ region: 'kyoto', near: 'garden' }, { region: 'venice', near: 'garden' }],
+  },
+  prism: {
+    file: 'terrace-material.js',
+    from: 'vec3(-.045,0.,.045)',
+    to: 'vec3(0.)',
+    views: [{ region: 'kyoto', near: 'garden' }, { region: 'venice', near: 'garden' }],
+  },
+  vines: {
+    file: 'promenade.js',
+    from: 'if (!facade) plantEdge(',
+    to: 'if (false) plantEdge(',
+    views: [{ region: 'kyoto' }, { region: 'atlantic', season: 'Autumn' }],
+  },
+  rails: {
+    file: 'promenade.js',
+    from: '    if (!facade) {\n      // Every bay',
+    to: '    if (false) {\n      // Every bay',
+    views: [{ region: 'atlantic' }, { region: 'venice' }],
+  },
+  petals: {
+    file: 'drifting-petals.js',
+    from: 'if (!plan.frontage) return () => {}',
+    to: 'return () => {}',
+    views: [{ region: 'kyoto', near: 'garden' }, { region: 'atlantic', season: 'Autumn', near: 'garden' }],
+  },
 }
 
 async function render(browser, patch, views) {

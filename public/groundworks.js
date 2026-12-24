@@ -129,3 +129,25 @@ export function stations(line, spacing) {
     return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, yaw: atan2(-(b[1] - a[1]), b[0] - a[0]) }
   })
 }
+
+// Read any point along a line by its length, with the direction of travel.
+export function tracer(line) {
+  const lengths = [0]
+  for (let i = 1; i < line.length; i++)
+    lengths.push(lengths[i - 1] + hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]))
+  const length = lengths.at(-1)
+  return {
+    length,
+    at(s) {
+      const q = min(length, max(0, s))
+      let k = 1
+      while (k < line.length - 1 && lengths[k] < q) k++
+      const span = lengths[k] - lengths[k - 1] || 1
+      const [a, b] = [line[k - 1], line[k]]
+      const t = (q - lengths[k - 1]) / span
+      const dx = (b[0] - a[0]) / span,
+        dz = (b[1] - a[1]) / span
+      return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, dx, dz, yaw: atan2(-dz, dx) }
+    },
+  }
+}

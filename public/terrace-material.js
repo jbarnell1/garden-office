@@ -36,7 +36,9 @@ function refractGeometry(shader,clock,fragmentDepth) {
       float t=poolClock*.57;
       float a=sin(p.x*12.+sin(p.y*19.+t)+t*.54)+cos(p.y*23.+1.4*sin(7.*p.x-t)-t*.34);
       float b=sin(p.y*32.+1.4*sin(p.x*11.+t)+a-t*.87);
-      float lens=1.-smoothstep(.016,.17,abs(a+.34*b));
+      // Water bends blue further than red, so a bright line has two edges.
+      float focus=a+.34*b;
+      vec3 lens=1.-smoothstep(vec3(.016),vec3(.17),abs(focus+vec3(-.045,0.,.045)));
       float wet=smoothstep(.0,.115,wetPoint.z);
       diffuseColor.rgb*=mix(vec3(1.),vec3(.81,.95,1.02),wet);
       diffuseColor.rgb+=vec3(.17,.32,.22)*wet*lens;

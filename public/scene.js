@@ -19,11 +19,16 @@ import { stationProps, arrangeDesk } from './desk-objects.js'
 import { shawl } from './away-shawl.js'
 import { courtyard } from './courtyard.js'
 import { createAmbience, gust } from './ambience.js'
-import { scatteredLight } from './daylight.js'
+import { scatteredLight, sunlitAir } from './daylight.js'
 import { cleanDecor } from './decor.js'
 import { decorateRooms, decorSpots, decorView } from './decor-scene.js'
 import { choreography } from './architect.js'
+import { roomLight } from './room-light.js'
+import { pictureFinish } from './picture-finish.js'
+import { softenShadows, sunWidth } from './soft-shadow.js'
 import { groundHeight } from './levels.js'
+import { terracePlan } from './veranda-plan.js'
+import { waterLevel } from './garden-water.js'
 import { furnishZones } from './zones.js'
 import { readingNook, maquette, draftingTable } from './nook.js'
 import * as T from './three.js'
@@ -253,6 +258,8 @@ function shadowMap() {
 function dispose(root) {
   root?.traverse((obj) => {
     obj.skeleton?.dispose()
+    // Three keeps one buffer per instanced mesh, apart from its geometry.
+    if (obj.isInstancedMesh) obj.dispose()
     obj.geometry?.dispose()
     if (obj.material) {
       if (!obj.material.map?.userData.shared) obj.material.map?.dispose()
@@ -261,6 +268,7 @@ function dispose(root) {
   })
 }
 export function createStudio(canvas) {
+  softenShadows()
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: true,
@@ -275,33 +283,7 @@ export function createStudio(canvas) {
   renderer.toneMappingExposure = 1.09
   const pixelRatio = () => Math.min(Math.max(1.28, devicePixelRatio), 2)
   renderer.setPixelRatio(pixelRatio())
-  const shadowBand = { value: new T.Vector2() }
-  // Three computes vViewPosition before shading. Recover each surface
-  // position to sweep a soft cloud boundary over the solid room geometry.
-  function catchCloud(root) {
-    root.traverse(({ material: mat }) => {
-      if (!mat?.isMeshStandardMaterial || mat.transparent || mat.userData.cloud) return
-      mat.userData.cloud = true
-      const before = mat.onBeforeCompile.bind(mat)
-      const key = mat.customProgramCacheKey()
-      mat.customProgramCacheKey = () => key + '-cloud'
-      mat.onBeforeCompile = (shader, renderer) => {
-        before(shader, renderer)
-        shader.uniforms.cloudBand = shadowBand
-        shader.fragmentShader =
-          'uniform vec2 cloudBand;\n' +
-          shader.fragmentShader.replace(
-            '#include <lights_fragment_end>',
-            `#include <lights_fragment_end>
-          vec3 gardenPoint = cameraPosition - vViewPosition * mat3(viewMatrix);
-          float gap = abs(gardenPoint.x*.009 + gardenPoint.z*.003 - cloudBand.x);
-          float shadow = cloudBand.y * (1.-smoothstep(.056,.14,gap));
-          reflectedLight.directDiffuse *= 1. - shadow*.78;
-          reflectedLight.directSpecular *= 1. - shadow*.86;`,
-          )
-      }
-    })
-  }
+  const { catchLight, water: waterLight, cloudBand: shadowBand } = roomLight()
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(45, 1, 0.1, 1200)
   const hemi = new T.HemisphereLight(0xfff9f2, 0xf3cbb2, 2.25)
@@ -314,6 +296,7 @@ export function createStudio(canvas) {
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = 0.016
   sun.shadow.bias = -0.00014
+  sunWidth(sun)
   scene.add(sun, sun.target, fill, hemi)
   const indices = [0, 1, 2, 3, 4, 5]
   const cast = indices.map(createPerson)
@@ -402,7 +385,7 @@ export function createStudio(canvas) {
     catId = id
     for (const entry of rooms.values()) entry.nook.setCat(id, dispose)
   }
-  const roomDecor = decorateRooms(catchCloud, dispose)
+  const roomDecor = decorateRooms(catchLight, dispose)
   let decor = {},
     picture,
     decorDirty = false,
@@ -443,8 +426,8 @@ export function createStudio(canvas) {
     next.gardenPose = wing.pose
     entry.tableGarden = tableGarden(plan, next.region)
     entry.table.add(entry.tableGarden)
-    catchCloud(entry.tableGarden)
-    catchCloud(next.root)
+    catchLight(entry.tableGarden)
+    catchLight(next.root)
     entry.room.add(next.root)
     entry.structure = next
     entry.dressing.apply(decor, next.region, picture)
@@ -562,7 +545,7 @@ export function createStudio(canvas) {
     const nook = readingNook(plan, catId)
     roomGroup.add(nook.root)
     shade(roomGroup, ...plan.nook, 3.28, 1.73, 0.6)
-    nook.shadeWith(shade, catchCloud)
+    nook.shadeWith(shade, catchLight)
     plan.desks.forEach(([x, z]) => {
       shade(roomGroup, x, z, 2.62, 1.59, 0.28)
       shade(roomGroup, x + 0.51, z + 0.04, 0.62, 0.95, 0.31)
@@ -575,7 +558,7 @@ export function createStudio(canvas) {
     for (const [x, z, , y] of cornerPots(plan.width, plan.depth, plan.frontage))
       shade(roomGroup, x, z, 1.2, 1.26, 0.53, y + 0.014)
     yield
-    catchCloud(roomGroup)
+    catchLight(roomGroup)
     const dressing = plan.headquarters ? { apply() {}, lighting() {} } : roomDecor(plan, roomGroup, nook)
     const built = shell(
       { room: roomGroup, table, stereo, invite, canopy, partition, nook, ambience, dressing },
@@ -800,7 +783,8 @@ export function createStudio(canvas) {
     }
     return { w, h }
   }
-  const building = createBuilding(renderer, dispose)
+  const develop = pictureFinish(renderer)
+  const building = createBuilding(renderer, dispose, develop)
   function adjustCamera(dt, poses, instant, framing, ride, frameWidth) {
     const { w: fullWidth, h } = resize() ?? {}
     const w = frameWidth || fullWidth
@@ -1206,7 +1190,6 @@ export function createStudio(canvas) {
         flock: !outing && weather && !rain && !air?.snow && dusk < 0.8 && hillside,
       },
     )
-    ambience.shafts(sun, air, dusk)
     const conditions = {
       time: ambientTime,
       dusk,
@@ -1218,9 +1201,16 @@ export function createStudio(canvas) {
       snow: air?.snow,
     }
     const gardenTime = quiet ? 0 : terraceTime
+    const pond = !plan.headquarters && terracePlan(plan, structure.region)
+    waterLight(
+      pond?.pond && pond,
+      (pond?.y ?? 0) + waterLevel,
+      gardenTime,
+      rain || air?.snow ? 0 : 1.1 * (1 - dusk) * (air?.direct ?? 1) * (1 - 0.7 * (air?.shade ?? 0)),
+    )
     structure.hearthPose?.(gardenTime, dusk, libraryLit)
     structure.gardenPose(gardenTime, dusk, { ...conditions, lit: bowlLit }, quiet ? undefined : rippleAge)
-    ambience.update({ ...conditions, actors: frame.actors })
+    ambience.update({ ...conditions, region: structure.region, actors: frame.actors })
     exterior.update(
       ambientTime,
       dusk,
@@ -1255,8 +1245,7 @@ export function createStudio(canvas) {
         entry.structure.hearthPose?.(gardenTime, dusk, libraryLit)
         entry.structure.gardenPose(gardenTime, dusk, { ...conditions, lit: bowlLit })
         entry.nook.update(ambientTime, 0, quiet)
-        entry.ambience.shafts(sun, air, dusk)
-        entry.ambience.update(conditions)
+        entry.ambience.update({ ...conditions, region: entry.structure.region })
         root.position.y = motion.to
         scene.add(root)
         layers.capture(true, scene, camera, hillside && exterior)
@@ -1270,6 +1259,7 @@ export function createStudio(canvas) {
     if (motion) layers.composite(motion)
     renderer.render(scene, camera)
     if (hillside) renderVeil(renderer, camera, exterior)
+    develop({ camera, dusk, sun, air: sunlitAir(plan, air, dusk) })
     if (motion) {
       floorRoot.add(actors[rider].root, footShade[rider])
       floorRoot.visible = true
@@ -1379,6 +1369,7 @@ export function createStudio(canvas) {
         restoreView()
       }
     },
+    paced: develop.ask,
     get portraits() {
       const source = projectPlan ?? plan
       const looks = source.guest === undefined ? source.looks : [...source.looks, source.guest]

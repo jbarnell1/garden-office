@@ -1,7 +1,7 @@
 import { groundHeight } from './levels.js'
 import { railMartin } from './rail-martin.js'
 import { mugPoint } from './desk-rhythm.js'
-import { windowLight } from './daylight.js'
+import { driftingPetals } from './drifting-petals.js'
 import { galleryEdge } from './architecture.js'
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
@@ -13,7 +13,7 @@ export function createAmbience(room, plan, inside) {
   room.add(group)
   group.name = 'Weather & keepsakes'
   const clock = { value: 0 }
-  const shafts = windowLight(group, plan)
+  const petals = driftingPetals(group, plan)
   const desks = plan.desks.map(([x, z], i) => {
     const id = ((plan.floor || 0) * 2 + i) % 4
     return { x, z, id, task: id === 1 || id === 2 }
@@ -36,6 +36,7 @@ export function createAmbience(room, plan, inside) {
   const seasons = ['Spring', 'Summer', 'Autumn', 'Winter'].map((name) => seasonal(group, plan, name))
   if (desks.length) keepsakes(group, desks)
   function update({
+    region,
     time = 0,
     dusk = 0,
     season = 'Spring',
@@ -47,6 +48,7 @@ export function createAmbience(room, plan, inside) {
     actors,
   } = {}) {
     clock.value = quiet ? 0 : time
+    petals({ region, time, season, quiet, rain, snow, dusk })
     beads.value = weather ? clock.value : 0
     drops.visible = !!rain
     vapour.visible = !quiet
@@ -79,7 +81,7 @@ export function createAmbience(room, plan, inside) {
     sway(time, quiet)
   }
   update()
-  return { update, shafts }
+  return { update }
 }
 
 // Batch the small, static pieces into one draw per visible collection.

@@ -154,11 +154,11 @@ async function check(browser, url, touch) {
     await page.goto(url)
     await wait('#labels .label')
     if (touch) {
-      await page.touchscreen.tap(103, 303)
+      await page.touchscreen.tap(130, 298)
       await wait('#peek-name')
       assert.equal(await read('#peek-name'), 'Ada')
       await fit('#peek')
-      await page.touchscreen.tap(103, 303)
+      await page.touchscreen.tap(130, 298)
     } else {
       // The front desk stays Ada's while she gets coffee.
       await press('[data-clip=coffee]')

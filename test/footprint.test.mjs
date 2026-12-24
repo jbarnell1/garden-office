@@ -184,12 +184,12 @@ test('the centrepiece leaves every aisle open and never hides the board from the
   assert.ok(pinched > 0, 'some rooms needed the move')
 })
 
-test('the room draws its levels within the old number of surfaces', () => {
+test('the room draws its levels in six surfaces and one of thin leaves', () => {
   for (const region of regions) {
     const { plan } = buildOffice('draw', { width: 12.8, depth: 10.4, veranda: true, glass: true, garden: true }).floors[0]
     const shell = buildAtelier(plan, region)
     const meshes = shell.root.children.filter((n) => n.isMesh)
-    assert.ok(meshes.length <= 6, `${region} ${meshes.length}`)
+    assert.ok(meshes.length <= 7, `${region} ${meshes.length}`)
     let triangles = 0
     for (const { geometry } of meshes) {
       assert.ok(geometry.attributes.position.array.every(Number.isFinite))

@@ -307,7 +307,9 @@ For a winter sunset, choose **Cascadia → Partly cloudy → Sunset → Winter**
 
 ![The Canopy studio above New England’s winter garden at sunset](screenshots/winter.webp)
 
-The passing cloud, indoor shadows and window light share the same timing. The renderer approximates atmospheric scattering by sampling toward the sun and tracing light through the window openings. The 8 AM to 5 PM clock reaches golden hour around 4:20 PM. Disable ambient motion to freeze the weather.
+The passing cloud, indoor shadows and window light share the same timing. Sunbeams follow the real window frames and furniture, and thicken in mist. Leaves glow when the sun is behind them, and the pond throws moving light onto its banks. The 8 AM to 5 PM clock reaches golden hour around 4:20 PM. Disable ambient motion to freeze the weather.
+
+On a dry day in spring, petals drift onto the deck and float on the pond. In autumn they are leaves, except in SoCal and Cape Town. Climbing plants along the terrace edge change with the seasons. Reduced motion keeps only the petals that have already landed. If your computer falls behind, the office turns off its finishing light and color by itself to keep movement smooth.
 
 ## Talk to your agents
 
