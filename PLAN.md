@@ -4,7 +4,7 @@
 
 This is the source of truth for product direction and build order. The [user guide](docs/GUIDE.md) describes shipping behavior. The [design notebook](PLAN-AHEAD.md) preserves earlier ideas. When priorities conflict, follow this plan.
 
-**Build sequence** [Conversation](#1-talk-to-one-agent) → [Continuity](#2-keep-your-people-and-conversations) → [Delegation](#3-let-a-lead-run-a-team) → [Delivery](#4-finish-work-inside-the-conversation) → [Office](#5-complete-the-office-experience) → [Engineering foundation](#55-engineering-foundation) → [Always-on agents](#6-always-on-agents) → [Experiments](#7-the-office-that-maintains-itself) → [Desk handoff](#71-keep-a-person-at-their-desk-across-providers) → [Continuity](#72-seamless-continuity) → [Everyday workspace](#8-the-everyday-workspace) → [Residents](#9-a-living-organization) → [Connections](#10-the-connected-office) → [Interactive office](#11-the-office-as-an-interface) → [Conversational office](#12-the-conversational-office) → [First visit](#13-a-first-visit-that-feels-like-arriving) → [Working day](#14-the-uninterrupted-working-day) → [Living company](#15-a-living-company) → [Architecture](#16-architectural-expansion) → [World gardens](#17-gardens-around-the-world)
+**Build sequence** [Conversation](#1-talk-to-one-agent) → [Continuity](#2-keep-your-people-and-conversations) → [Delegation](#3-let-a-lead-run-a-team) → [Delivery](#4-finish-work-inside-the-conversation) → [Office](#5-complete-the-office-experience) → [Engineering foundation](#55-engineering-foundation) → [Always-on agents](#6-always-on-agents) → [Experiments](#7-the-office-that-maintains-itself) → [Desk handoff](#71-keep-a-person-at-their-desk-across-providers) → [Continuity](#72-seamless-continuity) → [Everyday workspace](#8-the-everyday-workspace) → [Residents](#9-a-living-organization) → [Connections](#10-the-connected-office) → [Interactive office](#11-the-office-as-an-interface) → [Conversational office](#12-the-conversational-office) → [First visit](#13-a-first-visit-that-feels-like-arriving) → [Working day](#14-the-uninterrupted-working-day) → [Living company](#15-a-living-company) → [Architecture](#16-architectural-expansion) → [World gardens](#17-gardens-around-the-world) → [Workspace windows](#18-workspace-windows) → [Connected workspaces](#19-connected-workspaces) → [Architecture and life](#20-architecture-atmosphere-and-life) → [Life on the terraces](#21-life-on-the-terraces)
 
 ## The experience
 
@@ -440,6 +440,59 @@ Voice playback must be opt-in and local. Stop on interruption, restore music vol
 6. **20.6 · Interaction.** Make places useful through direct gestures, including a seat, an empty desk, the planning board, fire and water. Preserve keyboard access and provider authority. A visit never creates work or slows a reply.
 7. **20.7 · People and wildlife.** Refine weight, contact, seated and idle motion, clothing, appearance variety and animal behavior. Fit movement to the surroundings.
 8. **20.8 · Acceptance.** Compare normal, close, low and whole-building views, daylight and dusk, seasons, narrow and populated plans, navigation, reduced motion and performance. Publish the demo, evidence, limitations and guide.
+
+### 21. Life on the terraces
+
+**Planned.** Fix the view from below first. Then let people use the [six terraces](docs/TERRACES.md) for breaks, conversations and focused work. Keep the quiet pace of a real office. Someone can always reach an agent immediately, wherever the character happens to be.
+
+**First scene to prove.** In Cascadia, Iris takes a break, leaves her desk with a mug, steps down and settles by the fire. A review request arrives. Her status changes immediately. Select her or her assigned desk to open the same conversation while she puts down the mug. Later, two colleagues look over a shared change at the upstairs tea table. A quick reply can arrive before either person stands up.
+
+#### 21.1 · Fix depth and ground contact
+
+- Save repeatable camera sweeps from desk height down to the lowest pitch and back, orbiting past both front corners. Capture the entrance railing, a foreground tree, the Kyoto pond piers and the hill behind them in floor and building views. Include a lift ride and a building with unequal floor widths.
+- [Room](public/scene.js) and [building](public/building.js) rendering both clear depth after drawing the exterior. Test this suspected cause with depth visualizations. Compare shared depth for opaque near geometry with an exterior depth pass. Keep the distant panorama separate. Check transparent foliage, glass, water, lift compositing and picking against the same visible surfaces.
+- Independently compare the hill’s maximum building footprint with the active floor’s actual threshold, braces and pier positions. Anchor supports to the slope. Fade an obstructing foreground crown smoothly as a whole. Preserve the full camera range.
+- **Pass when** near rails remain in front, distant supports disappear behind terrain, visible piers meet the ground, and trees never shear at a floor edge. Verify continuous motion and reverse travel across all six regions before adding effects.
+
+#### 21.2 · Make places walkable
+
+Extend the [terrace plan](public/veranda-plan.js) with entrances, walkable surfaces, seat heights, facing directions, prop locations, obstacles and capacity. Use the physical storey and actual deck scale. Join the existing [indoor routes](public/blocking.js) at a clear threshold. Sample the cedar step and Kyoto’s curved bridge for foot placement, body height and contact shadows. Keep labels, camera targets and picking attached to the moving person.
+
+Reserve seats and narrow crossings briefly. Stagger arrivals, let someone yield and release reservations on departure, interruption, layout changes or disconnect. If the route or destination is unavailable, stay indoors. A terrace seat never changes desk ownership or creates another worker.
+
+#### 21.3 · Give visits a purpose
+
+1. **Breaks.** Start with one occasional, interruptible visit by a genuinely idle worker. Let them glance toward the destination, rise, walk, settle and return. Vary dwell time and respect weather. Someone waiting for permission or a teammate stays visibly available.
+2. **Conversations.** Use observed exchanges for live scenes. A fast handoff gets a glance or a short message cue. A sustained exchange can bring two people together. For different floors, use the lift only when the visit still makes sense. Never delay delivery or invent dialogue.
+3. **Working sessions.** For an existing joint review, reserve compatible places around a shared surface. Stage a notebook, a pointing gesture and a listening turn. Keep the actual work in the original conversation. End the illustration when the work changes. No additional model calls, prompts or transcript copies.
+4. **Interaction.** Keep **V** for visiting and **F** for the fire or water. Offer a contextual invitation on suitable seating and a keyboard equivalent. Preserve manual camera control, quiet view, reduced motion and immediate access to pending decisions. Script examples only in the fictional demo.
+
+#### 21.4 · Give each region a rhythm
+
+| Place | First visit to animate |
+| --- | --- |
+| Cascadia | A mug by the fire, then a two-person review over tea upstairs |
+| Kyoto | A single-file crossing, a pause to watch koi and a quiet tea-room conversation |
+| SoCal | A stretch by the fountain and a standing conversation in the shade |
+| New England | Reading in the Adirondack chair and sharing notes at the porch table |
+| Venice | A canal-side check-in followed by a café working session |
+| Cape Town | A lookout break beside the penguins and focused work upstairs |
+
+#### 21.5 · Compare rendering improvements
+
+Keep matched before-and-after views. Adopt each technique only where the improvement is visible at normal scale and preserves readability and frame pacing.
+
+| Technique | First experiment |
+| --- | --- |
+| Shape grammar and space colonization | Extend regional building rules with circulation constraints. Test seeded branch growth on one Kyoto maple, keeping windows and paths clear. |
+| Instancing, PBR textures and translucency | Reuse existing batches and instancing. Compare subtle wood grain, stone roughness, fabric weave and backlit leaves under changing light. |
+| Soft shadows and ambient occlusion | Retain filtered shadows. Test local contact shading beneath feet, furniture and piers before considering a full-screen pass. |
+| Refractive water and caustics | Build on the existing ripples and caustic pattern. Test shallow refraction over stones and koi, keeping the bridge and shore stable. |
+| Volumetric light, petals and cinematic color | Extend existing window shafts, cloud shade, floating petals and ACES tone mapping. Compare mist, sparse drifting blossoms and restrained dusk warmth. Keep text, skin tones and alert colors legible. |
+
+#### 21.6 · Release checks
+
+Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrivals, urgent interruptions, region changes and reduced motion. Check that an agent appears only once and both character and desk open the correct session. Compare desktop and phone captures, draw calls, frame times and memory against Milestone 20. Publish the fictional visits, measurements and guide together. Report simulated and verified live behavior separately.
 
 ## Pixel Agents coverage
 
