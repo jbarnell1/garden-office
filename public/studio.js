@@ -1,6 +1,7 @@
 import { bindWorkspace } from './workspace.js'
 import { roomHints } from './room-hints.js'
 import { officeCat } from './contracts-cat.js'
+import { skinTone } from './skin-tones.js'
 import { recordLink } from './record-session.js'
 import { soundPanel } from './sound-panel.js'
 import { frameRate, watchCanvas } from './frame-clock.js'
@@ -2832,14 +2833,45 @@ function outsideTitle(action) {
 const canVisitCampus = () =>
   project.hosted || !!(project.explicit && !project.simulation && window.gardenDesktop?.campus)
 // What E does with whatever is in front of someone on foot.
-function insideTitle({ index, action }) {
+function insideTitle({ index, action, outside }) {
   if (index !== undefined) {
     const p = pair[index]
-    if (!p) return
+    if (!p) return driveAvailable() || atDoor() ? { title: 'Bring someone to this desk' } : undefined
     if (peopleWaiting().includes(p.id)) return { title: 'See what ' + p.name + ' needs', ask: true }
     return { title: (p.presence?.kind === 'conversation' ? 'Talk to ' : 'Visit ') + p.name }
   }
   if (action === 'lift') return floorCount() > 1 ? { title: 'Choose a floor' } : undefined
+  const tend = action === 'tend' && tendInside(outside)
+  if (tend) return { title: tend.title }
+  const cat = officeCat(options.cat).name
+  const play = options.motion && {
+    pet: 'Say hello to ' + cat,
+    food: 'Invite ' + cat + ' for a snack',
+    water: 'Invite ' + cat + ' for a drink',
+    marmalade: 'Invite ' + cat + ' up the tree',
+  }[action]
+  if (play) return { title: play }
+  if (action === 'records') return { title: 'Look through the records' }
+  if (action === 'light') return { title: 'Light and landscape' }
+  if (action === 'board' && commandAvailable('board')) return { title: 'Planning board' }
+  if (action === 'gather' && commandAvailable('gather')) return { title: 'Step out and start standup' }
+}
+const tendInside = (outside) =>
+  terrace.action(
+    { region: options.region, level, byWindow: outside && 'garden', rain: landscape.air.rain, motion: options.motion },
+    terraceTime,
+  )
+// The same actions the room offers from above. Returns something to say, or
+// false when nothing happened.
+function useInside({ index, action, outside }) {
+  if (index !== undefined) return peek.pin(pickTag(index), true)
+  if (action === 'tend') return tendInside(outside)?.use()
+  if (action === 'pet') return engine.pet(performance.now() / 1000, !options.motion)
+  if (action === 'marmalade' || action === 'food' || action === 'water') {
+    const { name } = officeCat(options.cat)
+    return engine.inviteCat(elapsed, action === 'food') ? name + ' is on the way.' : name + ' is already up and about.'
+  }
+  runCommand(action)
 }
 // Put the keyboard on the request itself, never on an answer to it.
 function focusVisit(asked) {
@@ -2852,7 +2884,7 @@ function focusVisit(asked) {
 // Walking needs a room of its own, a pointer or keys, and enough window.
 const canWalk = () =>
   !overview && !flight && !quiet && !playback.current && !liveReplay && !hq.active &&
-  !decorEditor.active && !camera.byWindow && !sound.active
+  !decorEditor.active && !camera.byWindow && (walk.active || !sound.active)
 const canStepInside = () =>
   canWalk() && !modal.open && innerWidth >= 700 && innerHeight >= 420 && matchMedia('(any-pointer: fine)').matches
 function commandAvailable(action) {
@@ -3019,6 +3051,7 @@ function bind() {
       invalidate()
     },
     pick(x, y) {
+      if (walk.active) return
       const rect = canvas.getBoundingClientRect()
       const left = x - rect.left,
         top = y - rect.top
@@ -3556,12 +3589,18 @@ async function start() {
       },
       waiting: peopleWaiting,
       selected: () => selectedId,
-      occupied: () => modal.open || !!selectedId,
+      occupied: () => modal.open || !!selectedId || peek.active,
       visit: (id) => selectedId !== id && visitDesk(id, false),
       focusVisit,
       changeFloor: (n) => changeFloor(n),
       describe: insideTitle,
-      use: () => {},
+      use: useInside,
+      hands: () => skinTone(options.hands),
+      setHands: (tone) => {
+        options.hands = skinTone(tone)
+        remember()
+        invalidate()
+      },
       saveView: () => (visitOrigin?.level === level ? visitOrigin.view : engine.saveView()),
       grounds: (on) =>
         engine.changeSeason(landscape.air.ground, landscape.air.region, footprint(floor().plan, on)),

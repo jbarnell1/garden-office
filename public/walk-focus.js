@@ -10,7 +10,7 @@ export const reach = { person: 2.7, object: 2.3 }
  * @param {{ index?: number, action?: string } | undefined} hit what the centre of the view rests on
  * @param {{ index: number, x: number, y: number, z: number }[]} people who is here and can be spoken to
  * @param {(hit: { index?: number, action?: string, seat?: string }) => { title: string, ask?: boolean } | undefined} describe
- * @param {{ id: string, x: number, y: number, z: number }[]} seats
+ * @param {{ id: string, x: number, y: number, z: number, action?: string }[]} seats places to sit, and the odd thing too low to look straight at
  */
 export function facing(visitor, hit, people, describe, seats = []) {
   const offer = (target) => {
@@ -23,7 +23,7 @@ export function facing(visitor, hit, people, describe, seats = []) {
   const found = person && offer({ index: person.index })
   if (found) return found
   const seat = inFront(visitor, seats, reach.object, 0.42)
-  return seat && offer({ seat: seat.id })
+  return seat && offer(seat.action ? { action: seat.action, outside: true } : { seat: seat.id })
 }
 
 /** Who the display should point to: nearest here, otherwise the way upstairs. */

@@ -1,4 +1,5 @@
 import { esc, icon } from './studio-ui.js'
+import { skinTones } from './skin-tones.js'
 
 // What a visitor sees over the room: where they are, what is in reach and who
 // needs them. It draws what it is told and owns no state about people.
@@ -10,9 +11,12 @@ const card = `<div class="walk-card" role="dialog" aria-modal="false" aria-label
   <button data-walk="keys">${icon('circle-help', 17)}<span>Keys</span></button>
   <button data-walk="leave">${icon('door-open', 17)}<span>Step out</span><kbd>Esc</kbd></button>
   <dl hidden></dl>
+  <div class="walk-tones" role="radiogroup" aria-label="Your hands"><span aria-hidden="true">Your hands</span>${skinTones
+    .map((tone, i) => `<button role="radio" data-tone="${tone}" aria-label="Skin tone ${i + 1} of ${skinTones.length}" style="--tone:#${tone.toString(16).padStart(6, '0')}"></button>`)
+    .join('')}</div>
 </div>`
 
-/** @param {{ stage: HTMLElement, act: (name: string) => void }} ports */
+/** @param {{ stage: HTMLElement, act: (name: string, value?: number) => void }} ports */
 export function walkHud({ stage, act }) {
   const root = document.createElement('div')
   root.id = 'walk'
@@ -41,7 +45,28 @@ export function walkHud({ stage, act }) {
     veil = $('veil')
   const set = (el, value) => el.textContent !== value && (el.textContent = value)
   let noteTimer, keyTimer, shownKeys, facing
+  const tones = [...root.querySelectorAll('[data-tone]')]
+  function wear(tone) {
+    for (const b of tones) {
+      const on = +b.dataset.tone === tone
+      b.setAttribute('aria-checked', String(on))
+      b.tabIndex = on ? 0 : -1
+    }
+  }
+  root.querySelector('.walk-tones').addEventListener('keydown', (e) => {
+    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
+    if (!by) return
+    e.preventDefault()
+    const next = tones[(tones.indexOf(document.activeElement) + by + tones.length) % tones.length]
+    next.focus()
+    next.click()
+  })
   root.addEventListener('click', (e) => {
+    const tone = +(e.target.closest('[data-tone]')?.dataset.tone ?? NaN)
+    if (tone) {
+      wear(tone)
+      return act('hands', tone)
+    }
     const name = e.target.closest('[data-walk]')?.dataset.walk
     if (name === 'keys') {
       const list = paused.querySelector('dl')
@@ -106,9 +131,10 @@ export function walkHud({ stage, act }) {
       note.classList.toggle('on', !!text)
       if (text) noteTimer = setTimeout(() => note.classList.remove('on'), seconds * 1000)
     },
-    pause(on, { hint = '', keys: rows = [] } = {}) {
+    pause(on, { hint = '', keys: rows = [], tone } = {}) {
       paused.hidden = !on
       if (!on) return
+      wear(tone)
       set(paused.querySelector('p'), hint)
       const list = paused.querySelector('dl')
       list.hidden = true

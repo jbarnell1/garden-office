@@ -246,6 +246,8 @@ body.walking:not(.walk-talking) aside {
   clip-path: inset(50%);
 }
 .walk-card {
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
   position: absolute;
   left: 50%;
   top: 50%;
@@ -263,6 +265,8 @@ body.walking:not(.walk-talking) aside {
 }
 .walk-card h2 {
   font: 500 24px Fraunces, serif;
+  letter-spacing: normal;
+  text-transform: none;
 }
 .walk-card p {
   margin-bottom: 6px;
@@ -396,4 +400,34 @@ body.walking:not(.walk-talking) aside {
 #walk-list p {
   padding: 16px 12px;
   color: var(--quiet);
+}
+/* A panel has the floor. Where you are can wait, unless you're talking there. */
+.walk-busy:not(.walk-talking) :is(.walk-where, .walk-keys, .walk-side) {
+  visibility: hidden;
+}
+.walk-tones {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  color: #55665b;
+  font-size: 13px;
+}
+.walk-tones span {
+  margin-right: auto;
+}
+.walk-card .walk-tones button {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid #fffef9;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 1px #2f4a3b33;
+}
+.walk-card .walk-tones button[aria-checked='true'] {
+  box-shadow: 0 0 0 2px #2f6b4f;
 }

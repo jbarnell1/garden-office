@@ -46,10 +46,11 @@ import { cornerPots } from './architecture.js'
 import { makeDesk, makeChair, makeCafe, studioFinishes } from './furniture.js'
 import { tableGarden } from './table-gardens.js'
 import { growInside, outdoors } from './garden.js'
-import { floorPlan, smooth, mix, dist, tableArrival } from './blocking.js'
+import { floorPlan, smooth, mix, dist, tableArrival, lobbyBoard } from './blocking.js'
 import { deskGreeting, greetingLength } from './gesture-beats.js'
 import { backgroundDesks, liveMotion, seated } from './live-motion.js'
 import { onTerrace } from './terrace-talks.js'
+import { sofa } from './cat-sites.js'
 import { freePlace, seatView, terracePlaces } from './terrace-seat.js'
 import { deliveryCard, invitation } from './delivery-card.js'
 import { takeEye, walkScene } from './walk-scene.js'
@@ -333,7 +334,7 @@ export function createStudio(canvas) {
   const card = deliveryCard()
   scene.add(floorRoot, cab)
   floorRoot.add(bar, ...stools, card)
-  const inside = walkScene(floorRoot, dispose)
+  const inside = walkScene(floorRoot, dispose, scene)
   const lights = Array.from({ length: 7 }, () => new T.PointLight(0xffc07d, 0, 4.6, 1.6))
   scene.add(...lights)
   const shadow = shadowMap()
@@ -1218,6 +1219,7 @@ export function createStudio(canvas) {
     const cameraMoving = adjustCamera(dt, frame.actors, instant, framing, progress, frameWidth)
     const viewed = eye && { az: eye.yaw + Math.PI, el: -eye.pitch }
     if (eye && width && height) takeEye(camera, eye, width / height)
+    inside.hold(eye?.hands, camera, eye?.stride)
     if (trip) {
       // Keep the car higher in frame after ascending, through the visit.
       const offset = plan.guest !== undefined ? -trip * (1 - progress) : trip * progress
@@ -1492,10 +1494,16 @@ export function createStudio(canvas) {
       const back = -plan.depth / 2
       const [porch] = terracePlaces(plan, structure.region)
       return [
-        { id: 'coffee', title: 'Coffee counter', x: coffee[0], z: coffee[1], look: cafe, tilt: -0.3 },
-        { id: 'table', title: 'Meeting table', x: table[0], z: table[1] - 1.5, look: table, tilt: -0.3 },
-        { id: 'sofa', title: 'Sofa and cat', x: nook[0], z: nook[1] + 1.15, look: [nook[0] + 0.1, nook[1]], tilt: -0.5 },
-        { id: 'records', title: 'Record player', x: -0.56, z: back + 1.1, look: [-0.56, back + 0.3], tilt: -0.55 },
+        { id: 'coffee', title: 'Coffee counter', x: coffee[0], z: coffee[1], look: cafe, high: 1 },
+        { id: 'table', title: 'Meeting table', x: table[0], z: table[1] - 1.5, look: table, high: 0.75 },
+        { id: 'sofa', title: 'Sofa and cat', x: nook[0], z: nook[1] + 1.15, look: [nook[0] + sofa.x, nook[1] + sofa.z], high: 0.6 },
+        { id: 'records', title: 'Record player', x: -0.56, z: back + 1.1, look: [-0.56, back + 0.307], high: 0.56 },
+        ...(structure.hearthPose
+          ? [{ id: 'fire', title: 'Fireplace', x: -plan.width / 2 + 1.75, z: back + 1.35, look: [-plan.width / 2 + 0.48, back + 1.225], high: 0.85 }]
+          : []),
+        ...((plan.storey ?? plan.floor) > 1
+          ? []
+          : [{ id: 'board', title: 'Planning board', x: plan.floor ? 0 : lobbyBoard.x, z: back + 1.55, look: [plan.floor ? 0 : lobbyBoard.x, back + 0.24], high: plan.floor ? 1.635 : lobbyBoard.y }]),
         ...(porch ? [{ id: 'terrace', title: 'Terrace', x: porch.x, z: porch.z, yaw: porch.yaw }] : []),
         ...(cab.visible ? [{ id: 'lift', title: 'Lift', x: lift[0] - 1.4, z: lift[1], look: lift }] : []),
       ]
@@ -1513,8 +1521,18 @@ export function createStudio(canvas) {
       return [
         { id: 'sofa', x: nook[0] - 0.42, z: nook[1] + 0.13, eye: 1.17, yaw: 0, y: 0.5 },
         ...stools.map(([x, z], i) => ({ id: 'stool' + i, x: x + (i ? 0.06 : -0.06), z, eye: low + 1.2, yaw: i ? -Math.PI / 2 : Math.PI / 2, y: low + 0.6 })),
-        ...terracePlaces(plan, structure.region).map((p, i) => ({ id: 'terrace' + i, x: p.x, z: p.z, eye: p.floor + p.eye, yaw: p.yaw, y: p.floor + 0.6, outside: true })),
+        ...terracePlaces(plan, structure.region).flatMap((p, i) =>
+          p.eye < 1.4 ? [{ id: 'terrace' + i, x: p.x, z: p.z, eye: p.floor + p.eye, yaw: p.yaw, y: p.floor + 0.6, outside: true }] : [],
+        ),
       ]
+    },
+    /** The middle of the fire bowl or the water, where a floor has one. */
+    get hearthside() {
+      const { garden, region } = structure
+      if (!garden || plan.headquarters || (plan.storey ?? plan.floor)) return
+      if (!['cascadia', 'kyoto', 'venice', 'cape'].includes(region)) return
+      const at = garden.localToWorld(new T.Vector3(0, 0.3, region === 'cascadia' ? 0.14 : 0))
+      return { x: at.x, y: at.y, z: at.z }
     },
     get portraits() {
       const source = projectPlan ?? plan
@@ -1546,6 +1564,22 @@ export function createStudio(canvas) {
     decorSpots: () => decorSpots(plan, camera, width, height),
     recordSpots: () => recordSpots(stereo, camera, width, height),
     pet: (time, quiet) => nook.pet?.(time, quiet),
+    /** Points along the sleeping cat's back, shoulders to tail, as drawn now. */
+    fur() {
+      if (nook.away?.()) return []
+      const cat = { x: plan.nook[0] + sofa.x, z: plan.nook[1] + sofa.z }
+      nook.cat.updateWorldMatrix(true, true)
+      const from = new T.Vector3(), ray = new T.Raycaster(from, new T.Vector3(0, -1, 0), 0, 1.2)
+      return [-0.02, 0.02, 0.06, 0.1, 0.14].flatMap((dx) => {
+        from.set(cat.x + dx, 1.4, cat.z + 0.01)
+        const hit = ray.intersectObject(nook.cat, true).find((h) => h.object.visible && h.point.y > 0.5)
+        return hit ? [{ x: hit.point.x, y: hit.point.y, z: hit.point.z }] : []
+      })
+    },
+    /** Where the cat is curled up, unless they've gone for a walk. */
+    get cat() {
+      return nook.away?.() ? undefined : { x: plan.nook[0] + sofa.x, y: 0.56, z: plan.nook[1] + sofa.z }
+    },
     inviteCat: (time, food) => nook.invite(time, food),
     // Snapshot targets rather than a transient easing frame.
     saveView({ keepFollow = false } = {}) {

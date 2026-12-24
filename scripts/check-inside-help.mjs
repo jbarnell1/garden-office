@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
 import { startServer } from '../server.mjs'
+import { pretendPointer } from './pretend-pointer.mjs'
 import { hookConfig, recordHook } from '../observer/index.mjs'
 
 const { values } = parseArgs({ options: { channel: { type: 'string' }, shots: { type: 'string' } } })
@@ -42,6 +43,7 @@ try {
   }
   browser = await chromium.launch({ channel: values.channel })
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  await pretendPointer(page)
   page.setDefaultTimeout(15000)
   failing = async () => {
     console.log(await page.evaluate(() => [document.body.className, document.activeElement?.outerHTML.slice(0, 160), document.querySelector('.walk-note')?.textContent, document.querySelector('.walk-focus')?.textContent]))

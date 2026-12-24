@@ -5,6 +5,8 @@ import { walkSession } from '../public/walk-session.js'
 import { walkPace } from '../public/walk-pace.js'
 import { afterCaller, facing, nextCaller } from '../public/walk-focus.js'
 import { matching } from '../public/walk-list.js'
+import { sips, walkMoments } from '../public/walk-moment.js'
+import { boneOf, digits, handForm, skin } from '../public/hand-form.js'
 import {
   besidePerson, edgeArrow, eyeHeight, face, followRoute, groundAhead, look, lookLimit, settle, visitorAt, walkStep,
 } from '../public/walk-rules.js'
@@ -213,4 +215,73 @@ test('the list finds people by any word shown', () => {
   assert.equal(matching(rows, ' FLOOR edit ')[0].title, 'Finch')
   assert.equal(matching(rows, 'cat')[0].title, 'Sofa and cat')
   assert.equal(matching(rows, 'nobody').length, 0)
+})
+
+test('a hand is one closed skin that follows its bones', () => {
+  const form = handForm(0.003)
+  const edges = new Map()
+  for (let i = 0; i < form.index.length; i += 3)
+    for (let k = 0; k < 3; k++) {
+      const a = form.index[i + k], b = form.index[i + ((k + 1) % 3)]
+      assert.ok(a < form.count && b < form.count)
+      const key = a < b ? a + '/' + b : b + '/' + a
+      edges.set(key, (edges.get(key) ?? 0) + (a < b ? 1 : -1))
+    }
+  assert.equal([...edges.values()].filter(Boolean).length, 0, 'no holes')
+  for (let n = 0; n < form.count; n++) {
+    const sum = form.skinWeight.subarray(n * 4, n * 4 + 4).reduce((a, b) => a + b)
+    assert.ok(Math.abs(sum - 1) < 1e-4)
+    assert.ok(Math.abs(skin(...form.position.subarray(n * 3, n * 3 + 3))) < 0.001)
+  }
+  // The tip of each finger belongs to its last bone and to no other finger.
+  digits.forEach(({ joints }, digit) => {
+    let best = 0, near = Infinity
+    for (let n = 0; n < form.count; n++) {
+      const d = Math.hypot(...joints[3].map((v, i) => v - form.position[n * 3 + i]))
+      if (d < near) [best, near] = [n, d]
+    }
+    assert.equal(form.skinIndex[best * 4], boneOf(digit, 2))
+    assert.ok(form.skinWeight[best * 4] > 0.95)
+  })
+})
+
+test('coffee, a seat and the cat start, finish and leave nothing behind', () => {
+  const m = walkMoments(() => true)
+  const run = (seconds) => { for (let t = 0; t < seconds; t += 0.05) m.step(0.05) }
+  assert.equal(m.hands(), undefined)
+  assert.equal(m.sip(), false, 'nothing to drink yet')
+  m.pour()
+  run(1)
+  for (let i = 0; i < sips; i++) {
+    assert.equal(m.sip(), true)
+    assert.equal(m.sip(), false, 'one sip at a time')
+    run(2)
+  }
+  assert.equal(m.left, 0)
+  assert.equal(m.sip(), false, 'an empty cup')
+  m.putDown()
+  run(1)
+  assert.equal(m.hands(), undefined)
+  const from = { x: 1, y: 1.56, z: 2, yaw: 3, pitch: -0.4 }
+  const seat = { id: 'sofa', x: 1.5, z: 1.2, eye: 1.17, yaw: 0 }
+  assert.equal(m.sit(seat, from), true)
+  assert.equal(m.sit(seat, from), false)
+  run(1)
+  assert.equal(m.eyes().y, 1.17)
+  assert.equal(m.seat, 'sofa')
+  m.stand()
+  assert.equal(m.seat, undefined)
+  run(1)
+  assert.deepEqual(m.eyes(), { x: 1, y: 1.56, z: 2 })
+  assert.equal(m.resting, false)
+  m.pet()
+  run(2)
+  assert.ok(m.lean() > 0.9)
+  run(3)
+  assert.equal(m.petting, false)
+  assert.equal(m.lean(), 0)
+  const still = walkMoments(() => false)
+  still.sit(seat, from)
+  still.step(0.016)
+  assert.equal(still.eyes().y, 1.17, 'reduced motion arrives at once')
 })

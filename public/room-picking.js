@@ -156,12 +156,9 @@ export function roomPicker({
     if (cat && !nook.away?.()) offer(along(cat), 'pet')
     if (lift?.visible) offer(along(cab.setFromCenterAndSize(lift.position, cabSize)), 'lift')
     if (structure.hearthPose) offer(along(hearth), 'tend')
-    const wall = along(range)
-    if (wall && wall <= reach) {
-      const hung = ray.ray.at(wall, spot)
-      hung.z = -plan.depth / 2 + 0.24
-      offer(wall, onWall(hung, structure.region))
-    }
+    // Pictures and boards are flat, so meet the wall itself.
+    const wall = (-plan.depth / 2 + 0.24 - origin.z) / ray.ray.direction.z
+    if (wall > 0 && wall <= reach) offer(wall, onWall(ray.ray.at(wall, spot), structure.region))
     return found
   }
   // Furniture that answers for itself, wherever the look came from.

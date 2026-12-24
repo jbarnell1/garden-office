@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
+import { pretendPointer } from './pretend-pointer.mjs'
 import { assembleSite } from './site.mjs'
 import { fixturePage } from './fixture-site.mjs'
 
@@ -23,6 +24,7 @@ async function open(size = { width: 1280, height: 800 }, prepare) {
   const fixture = await fixturePage(browser, files, size)
   const { page, base } = fixture
   page.setDefaultTimeout(20000)
+  await pretendPointer(page)
   if (prepare) await page.addInitScript(prepare)
   await page.goto(base)
   await page.waitForSelector('#loading', { state: 'hidden' })
@@ -127,6 +129,12 @@ async function visit() {
   assert.ok(Math.hypot(moved.x - start.x, moved.z - start.z) > 0.7)
   assert.equal(await page.isVisible('#sheet'), false)
   assert.equal(moved.level, 0)
+  // Arrow keys turn the way they point. Yaw grows to the left.
+  await page.keyboard.press('ArrowRight', { delay: 250 })
+  const right = await eyeOf(page)
+  assert.ok(swing(moved, right) < -0.2)
+  await page.keyboard.press('ArrowLeft', { delay: 250 })
+  assert.ok(swing(right, await eyeOf(page)) > 0.2)
   const frames = await page.evaluate(async () => {
     const times = []
     let last
@@ -165,6 +173,7 @@ async function visit() {
 }
 
 // No pointer capture: drag to look, click to walk.
+const swing = (a, b) => Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw))
 async function dragging() {
   const page = await open(undefined, () => {
     Element.prototype.requestPointerLock = undefined
@@ -178,7 +187,8 @@ async function dragging() {
   await page.mouse.move(500, 460, { steps: 6 })
   await page.mouse.up()
   const turned = await eyeOf(page)
-  assert.ok(Math.abs(turned.yaw - start.yaw) > 0.3)
+  // Dragging holds on to the room, so pulling it left turns you right.
+  assert.ok(swing(start, turned) < -0.3)
   assert.equal(turned.x, start.x)
   await page.mouse.click(640, 640)
   await page.waitForTimeout(1200)

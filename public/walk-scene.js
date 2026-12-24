@@ -1,6 +1,7 @@
 import * as T from './three.js'
 import { surveyGround } from './walk-ground.js'
 import { walkShell } from './walk-shell.js'
+import { walkHands } from './walk-hands.js'
 
 // The visitor's side of the scene: a camera at eye level, the pieces only
 // seen from inside, and the triangles their feet have to respect.
@@ -65,9 +66,10 @@ export function groundParts(root, skip) {
   return parts
 }
 
-export function walkScene(floorRoot, dispose) {
+export function walkScene(floorRoot, dispose, scene) {
   let shell, shellKey
   return {
+    hold: walkHands(scene),
     /** Everything that stands still. People, chairs and sliding doors are asked for each frame. */
     survey(plan, skip) {
       const area = {

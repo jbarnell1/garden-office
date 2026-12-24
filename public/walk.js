@@ -2,6 +2,7 @@ import {
   besidePerson, edgeArrow, eyeHeight, face, followRoute, groundAhead, look, settle, toward, visitorAt, walkStep,
 } from './walk-rules.js'
 import { afterCaller, facing, nextCaller, reach } from './walk-focus.js'
+import { elbow, walkMoments } from './walk-moment.js'
 import { walkSession } from './walk-session.js'
 import { walkInput } from './walk-input.js'
 import { walkList } from './walk-list.js'
@@ -24,7 +25,7 @@ const ease = (t) => t * t * (3 - 2 * t)
  *     people: () => Person[], waiting: () => string[], selected: () => string | null, occupied: () => boolean,
  *     visit: (id: string) => void, focusVisit: (asked: boolean) => boolean, changeFloor: (level: number) => void,
  *     describe: (hit: any) => { title: string, ask?: boolean } | undefined, use: (hit: any) => void,
- *     saveView: () => () => void, grounds: (on: boolean) => void, invalidate: () => void,
+ *     hands: () => number, setHands: (tone: number) => void, saveView: () => () => void, grounds: (on: boolean) => void, invalidate: () => void,
  *   }
  * }} ports
  */
@@ -44,18 +45,24 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     trip = 0,
     ahead,
     looked = 0,
-    looking = true
+    looking = true,
+    stride = 0,
+    glance,
+    fur = [],
+    felt = 0
   const pace = walkPace()
+  const moments = walkMoments(() => options.motion)
   const find = (id) => office.people().find((p) => p.id === id)
   const session = walkSession((mode, from) => {
     const { classList } = document.body
     classList.toggle('walking', mode !== 'outside')
+    classList.toggle('walk-busy', mode === 'busy')
     classList.toggle('walk-talking', mode === 'busy' && !!office.selected())
     if (mode !== 'walking') {
       input.clear()
       stop()
     }
-    hud.pause(mode === 'paused', { hint: waitCard ?? 'The office carries on without you.', keys: keyList() })
+    hud.pause(mode === 'paused', { hint: waitCard ?? 'The office carries on without you.', keys: keyList(), tone: office.hands() })
     waitCard = undefined
     if (mode === 'walking' && from !== 'arriving') canvas.focus({ preventScroll: true })
     office.invalidate()
@@ -78,11 +85,12 @@ export function walkMode({ canvas, stage, engine, options, office }) {
   ]
   const hud = walkHud({
     stage,
-    act(name) {
+    act(name, value) {
       if (name === 'resume') resume()
       if (name === 'leave') leave()
       if (name === 'next') next()
       if (name === 'list') openList()
+      if (name === 'hands') office.setHands(value)
     },
   })
   const list = walkList({
@@ -90,7 +98,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     choose({ kind, id, title }) {
       if (kind === 'person') goTo(id, false, title)
       else if (kind === 'floor') ride(id)
-      else hop(() => stand(engine.places().find((p) => p.id === id)))
+      else hop(() => stand(places().find((p) => p.id === id)))
     },
     closed: () => reconcile(),
   })
@@ -143,6 +151,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
 
   /** Read the room again after anything in it moved. */
   function survey() {
+    moments.leaveSeat()
     field = engine.ground()
     version = engine.layoutVersion
     if (level !== office.level()) bodies = []
@@ -158,11 +167,22 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     const next = visitorAt(field, x, z, spot ? 0 : -Math.PI / 2 - 0.25)
     if (!next) return false
     if (spot) next.yaw = spot.yaw ?? toward([next.x, next.z], spot.look ?? [x, z + 1])
-    next.pitch = spot?.tilt ?? -0.06
+    next.pitch = spot?.high === undefined ? -0.06 : Math.atan2(spot.high - next.y, Math.hypot(spot.look[0] - next.x, spot.look[1] - next.z))
+    moments.leaveSeat()
     visitor = next
     stop()
     looking = true
     return true
+  }
+  /** Everywhere worth walking to, with the first desk somebody could join. */
+  function places() {
+    const index = engine.room.seats.findIndex((_, i) => !bodies[i]?.here && office.describe({ index: i }))
+    const seat = engine.room.seats[index]
+    const spot = seat && besidePerson(field, seat, 0)
+    return [
+      ...engine.places(),
+      ...(spot ? [{ id: 'empty', title: 'An empty desk', x: spot.x, z: spot.z, look: seat, high: 0.7 }] : []),
+    ]
   }
   function standBeside(person) {
     const { room } = engine
@@ -253,7 +273,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
             kind: 'person', id: p.id, title: p.name, ask: p.ask,
             detail: [p.level === level ? '' : 'Floor ' + (p.level + 1), p.detail].filter(Boolean).join(' · '),
           })),
-        ...engine.places().map((p) => ({ kind: 'place', id: p.id, title: p.title })),
+        ...places().map((p) => ({ kind: 'place', id: p.id, title: p.title })),
         ...(floors.length > 1
           ? floors.map((name, i) => ({ kind: 'floor', id: i, title: 'Floor ' + (i + 1), detail: name + (i === level ? ' · You’re here' : '') }))
           : []),
@@ -268,14 +288,58 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       const head = p.level === level && headOf(p.index)
       return head ? [{ index: p.index, x: head[0], y: head[1], z: head[2] }] : []
     })
-  const aim = () => (ahead = facing(visitor, engine.pickAhead(reach.object), standing(), office.describe))
+  const taken = ({ x, z }) => bodies.find((p) => p.here && Math.hypot(p.position[0] - x, p.position[1] - z) < elbow)
+  /** The visitor's own small pleasures come first. The rest is the studio's. */
+  function describe(target) {
+    if (target.seat) return { title: target.seat === 'sofa' ? 'Sit on the sofa' : 'Take a seat' }
+    if (target.action === 'coffee') return { title: moments.holding ? 'Put the cup down' : 'Pour a coffee' }
+    return office.describe(target)
+  }
+  function aim() {
+    if (moments.resting) {
+      // From a chair, only what the eye rests on. Leaning over people is rude.
+      return (ahead = facing(visitor, engine.pickAhead(reach.object), [], describe))
+    }
+    const spots = engine.seats().filter((seat) => !taken(seat))
+    const { cat, hearthside } = engine
+    if (cat) spots.push({ ...cat, id: 'cat', action: 'pet' })
+    if (hearthside) spots.push({ ...hearthside, id: 'hearthside', action: 'tend' })
+    return (ahead = facing(visitor, engine.pickAhead(reach.object), standing(), describe, spots))
+  }
   function use(target) {
-    if (!target) return
+    if (!target) {
+      if (moments.sip()) office.invalidate()
+      return
+    }
     if (target.action === 'lift') return openList('Floor')
+    if (target.seat) {
+      const seat = engine.seats().find((s) => s.id === target.seat)
+      if (!seat || taken(seat)) return hud.say('Someone is sitting there.', 2.5)
+      stop()
+      moments.sit(seat, visitor)
+      ahead = undefined
+      return office.invalidate()
+    }
+    if (target.action === 'coffee') {
+      if (moments.holding) moments.putDown()
+      else moments.pour()
+      looking = true
+      return office.invalidate()
+    }
+    if (target.action === 'pet') {
+      if (!moments.petting && office.use(target) !== false) {
+        fur = engine.fur()
+        moments.pet()
+      }
+      return office.invalidate()
+    }
     const person = target.index === undefined ? undefined : office.people().find((p) => p.level === level && p.index === target.index)
     if (person) return talk(person.id)
-    office.use(target)
+    const said = office.use(target)
+    if (said) hud.say(said, 3)
+    looking = true
     reconcile()
+    office.invalidate()
   }
   /** A click without pointer capture: use what's near, or walk over there. */
   function approach({ x, y }) {
@@ -290,7 +354,8 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       return office.invalidate()
     }
     const near = engine.pickAt(x, y, reach.object)
-    if (near && office.describe(near)) return use(near)
+    const offered = near && describe(near)
+    if (offered) return use({ ...near, ...offered })
     const spot = groundAhead(field, visitor, engine.rayThrough(x, y))
     route = spot && field.route([visitor.x, visitor.z], spot)
     errand = undefined
@@ -314,6 +379,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     }
     attending = chosen && { id: chosen.id, name: chosen.name }
     last = undefined
+    moments.clear()
     pace.rest()
     hud.show(true)
     session.send('enter')
@@ -332,6 +398,8 @@ export function walkMode({ canvas, stage, engine, options, office }) {
   }
   function finish(restore = true) {
     trip++
+    clearTimeout(glance)
+    moments.clear()
     list.close(true)
     session.send('left')
     input.release()
@@ -408,7 +476,11 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       return true
     }
     const turning = keepCompany(dt)
-    if (mode !== 'walking') return walkStep(visitor, { forward: 0, side: 0 }, dt, field, crowd()) || turning
+    const busy = moments.step(dt)
+    const { cat } = engine
+    if (moments.petting && cat) face(visitor, [cat.x, cat.y, cat.z], dt * 0.7, !options.motion)
+    if (moments.resting) return sitStill(dt, mode) || busy || turning
+    if (mode !== 'walking') return busy || walkStep(visitor, { forward: 0, side: 0 }, dt, field, crowd()) || turning
     const wish = input.intent()
     if (wish.turn) look(visitor, -wish.turn * dt * 820, 0)
     if (wish.forward || wish.side) route = errand = undefined
@@ -424,9 +496,52 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     }
     if (going && route[0]) face(visitor, [route[0][0], visitor.y - 0.12, route[0][1]], dt * 0.6, false)
     const moving = walkStep(visitor, going ?? wish, dt, field, crowd())
-    return moving || !!going || !!wish.turn || !!wish.forward || !!wish.side
+    stride += Math.hypot(visitor.vx, visitor.vz) * dt * 4.6
+    return moving || busy || !!going || !!wish.turn || !!wish.forward || !!wish.side
+  }
+  /** In a seat you can look around. Any step, or anyone who needs the place, gets you up. */
+  function sitStill(dt, mode) {
+    const wish = mode === 'walking' ? input.intent() : { forward: 0, side: 0, turn: 0 }
+    if (wish.turn) look(visitor, -wish.turn * dt * 820, 0)
+    const seat = engine.seats().find((s) => s.id === moments.seat)
+    const visitorHere = seat && taken(seat)
+    if (visitorHere && moments.stand()) hud.say('You got up to make room.', 3)
+    if (wish.forward || wish.side || route) moments.stand()
+    const eyes = moments.eyes()
+    if (eyes) Object.assign(visitor, eyes)
+    visitor.vx = visitor.vz = 0
+    looking = true
+    return !!wish.turn || !!wish.forward || !!wish.side || !moments.resting
   }
 
+  /** Lean down to the cat, close enough to reach, without taking a step. */
+  function bow() {
+    const lean = moments.lean()
+    const { cat } = engine
+    if (!lean || !cat) return visitor
+    const away = Math.hypot(visitor.x - cat.x, visitor.z - cat.z) || 1
+    const close = Math.min(1, 0.47 / away)
+    const to = (a, b) => a + (b - a) * lean
+    const at = { ...visitor, x: to(visitor.x, cat.x + (visitor.x - cat.x) * close), y: to(visitor.y, cat.y + 0.56), z: to(visitor.z, cat.z + (visitor.z - cat.z) * close) }
+    at.pitch = to(visitor.pitch, Math.atan2(cat.y + 0.1 - at.y, Math.hypot(at.x - cat.x, at.z - cat.z)))
+    return at
+  }
+  function hands() {
+    const pose = moments.hands() ?? { cup: 0, sip: 0, full: 0, reach: 0, press: 0 }
+    pose.tone = office.hands()
+    // The cat stretches into it, so keep finding their back.
+    if (pose.reach && performance.now() - felt > 160) {
+      felt = performance.now()
+      const now = engine.fur()
+      if (now.length === fur.length) fur = fur.map((p, i) => ({ ...now[i], y: p.y + (now[i].y - p.y) * 0.6 }))
+    }
+    if (pose.reach && fur.length) {
+      const at = pose.along * (fur.length - 1), i = Math.min(fur.length - 2, Math.floor(at)), f = at - i
+      const a = fur[Math.max(0, i)], b = fur[i + 1] ?? a
+      pose.at = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f }
+    }
+    return pose
+  }
   function display() {
     const people = office.people()
     const calls = office.waiting()
@@ -457,10 +572,15 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       looked = now
       looking = false
       aim()
+    } else if (looking) {
+      // A still room may not draw again by itself, so ask for one more look.
+      clearTimeout(glance)
+      glance = setTimeout(office.invalidate, 95)
     }
-    hud.focus(ahead, input.label('KeyE'))
+    hud.focus(moments.petting ? undefined : ahead, input.label('KeyE'))
     hud.keys([
-      [letters('KeyW', 'KeyA', 'KeyS', 'KeyD'), 'Walk'],
+      ...(moments.holding && moments.left && !ahead ? [[letters('KeyE'), 'Sip']] : []),
+      [letters('KeyW', 'KeyA', 'KeyS', 'KeyD'), moments.seat ? 'Get up' : 'Walk'],
       input.drags ? ['Drag', 'Look'] : ['Mouse', 'Look'],
       ...(waiting.length ? [[letters('KeyN'), 'Who needs you']] : []),
       [letters('KeyG'), 'Go to'],
@@ -492,7 +612,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
       } else pace.rest()
       last = now
       this.moving = moving
-      return { ...visitor, blend: ease(Math.max(0, blend)) }
+      return { ...bow(), blend: ease(Math.max(0, blend)), hands: blend === 1 ? hands() : undefined, stride }
     },
     /** After the room is drawn, with the people where they ended up. */
     after(result, occupants) {
@@ -503,7 +623,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     },
     /** For checks: where the visitor is and what they can use. */
     get at() {
-      return visitor && { ...visitor, mode: session.mode, level, facing: ahead, eyeHeight }
+      return visitor && { ...visitor, mode: session.mode, level, facing: ahead, eyeHeight, seat: moments.seat, cup: moments.left }
     },
   }
 }
