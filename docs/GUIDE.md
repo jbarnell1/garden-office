@@ -281,7 +281,7 @@ Choose **All floors** to see how the terraces fit the building. Automatic season
 
 Upstairs, click the terrace to visit Kyoto’s tea room, the Venice café or Cape Town’s shaded daybed. Colleagues can use these places for a moment. They do not add desks or workers.
 
-Follow the curved walk from the garden to the café. With **Meeting terrace** on, it stops at the café bay. In the animated example, play **Terrace break** to send one person outside, or **Terrace review** to watch two people look over a shared notebook. One explains a page, the other points something out, and they agree. Each region has its own version of both. Rain and snow hide the two clips. **Take the lift** ends with a review on the terrace upstairs in dry weather.
+Follow the curved walk from the garden to the café. One long step leads down from the desks. Two more lead into the sunken café lounge, where a curved bench follows the railing around the meeting table. In the animated example, play **Terrace break** to send one person outside, or **Terrace review** to watch two people look over a shared notebook. One explains a page, the other points something out, and they agree. Each region has its own version of both. Rain and snow hide the two clips. **Take the lift** ends with a review on the terrace upstairs in dry weather.
 
 In a connected office, a review or a lasting exchange between two people can be drawn outside, at most once every ten minutes. Choose the exchange yourself to see it sooner. The picture ends if either person leaves, finishes or needs a decision, or if it starts to rain. Messages are delivered as usual and never wait for the characters.
 
@@ -297,7 +297,7 @@ Hillside uses one perspective camera for the office, garden, inlet, islands and 
 
 Choose **Listen** below Weather to hear the landscape. Switch from rain in Cascadia to clear skies in SoCal to hear the patter fade into surf. Snow softens the wind. The office synthesizes stereo sound locally, without streaming audio or using a microphone.
 
-Choose **Layout → Meeting terrace** or preview **Cove** to bring the meeting table out to the edge of the studio. The same floor plan gets a glass bay in Cascadia, a curved patio in SoCal and a clipped porch in New England. Look for the café menu, tiny desk prints and table garden. The projecting bay leaves the desk count unchanged.
+Choose **Layout → Meeting terrace** or preview **Cove** to push the café out into a deep, rounded bay. The railing, trim and stone foundation continue around it from the garden. Turn it off for a shallower front. Both keep the sunken lounge. Look for the café menu, tiny desk prints and table garden. Neither choice changes the desk count.
 
 Click the turntable on the cabinet along the back wall or press **R** to [play a record](LISTEN.md). Press the power button and tap an illustrated sleeve. Tap the selected sleeve again to flip the record. Drag the dial for volume, or click it to mix the music and landscape. The music note in **Light & landscape** also takes you to the turntable. Choose **Back** to return to your previous view.
 

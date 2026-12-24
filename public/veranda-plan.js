@@ -1,3 +1,5 @@
+import { riser } from './levels.js'
+
 // The entry between the two end posts stays open. Only the outer perimeter
 // changes with the landscape, so a seated review survives a region switch.
 export const bayDepth = 1.65
@@ -12,38 +14,48 @@ export function gardenFootprint(width, depth, floor = 0) {
   return { span, length, x: right - span / 2, z: depth / 2 + length / 2 - 0.14 }
 }
 
-// The front of the walk swells between the stair and the café balcony. The
-// deck, its handrail and the flower bed all read the same half ellipse.
-export function frontageBow({ bay, reach }) {
-  const from = -0.82
-  const mid = (bay + from) / 2,
-    half = (bay - from) / 2
-  return { from, to: bay, mid, half, reach, at: (x) => reach * Math.sqrt(Math.max(0, 1 - ((x - mid) / half) ** 2)) }
-}
-
 // The garden takes its own depth in front of the desks. The rear wall moves
 // back by the same amount, so the chosen depth still describes the workspace.
-export const courtDepth = (width) => Math.round(Math.min(1.4, Math.max(.4, .4 + .25 * (width - 9.6))) * 20) / 20
+export const courtDepth = (width) => Math.round(Math.min(1.75, Math.max(.75, .75 + .25 * (width - 9.6))) * 20) / 20
 
-// Reserve a continuous garden walk in front of the desks. A larger room
-// can give the courtyard more depth but the narrowest passage wins.
+// The stair arrives between these two posts, on the gallery.
+export const entrance = { left: -2.36, right: -.82, step: .3 }
+
+// The front of the building in one sweep, from the head of the stair out to
+// the café bay. The deck, handrail, flower bed and foundation all read it.
+export function frontSweep({ sweep, reach }) {
+  const { right, step } = entrance
+  return (x) => {
+    const t = Math.min(1, Math.max(0, (x - right) / (sweep - right)))
+    return step + (reach - step) * t * t * t * (t * (6 * t - 15) + 10)
+  }
+}
+
+// Shape rules, back to front. The studio keeps its desks and their rugs on
+// one level. A gallery runs past it to the garden court and the café bay.
+// The narrowest passage wins, so a larger room gives its depth to the court.
 export function planFrontage({width,depth,veranda,court=0},stations,storey) {
   const d=depth/2, w=width/2
-  const nearest=stations.reduce((gap,[x,z])=> x < -.7 ? Math.min(gap,d-z-1.10) : gap,Infinity)
-  const recess=court+Math.min(.96,.66+.07*(width-9.6),nearest-court-.68)
-  const bay=veranda ? w-4.22 : w
-  const space = bay+.82
-  const reach = Math.min(.95,space*.34)
-  // Tuck the bed inside the handrail. Both front corners have to clear the
-  // curve, so a tighter bow draws the flowers back towards the room.
-  const bow = frontageBow({ bay, reach })
-  const bedX = Math.min(1.05, bow.mid)
-  const bedZ = Math.min(bow.at(bedX - .96), bow.at(bedX + .96)) - .37
+  // A rug reaches 0.72 m past the middle of its desk, 0.7 m from the seat.
+  const desk=stations.reduce((far,[x,z])=>Math.abs(x)<w&&z>0?Math.max(far,z):far,d-court-2.42)
+  const edge=desk+1.47
+  const recess=d-edge-.66
+  const reach=veranda?bayDepth:.75
+  const x=bayCentre(width), z=d-(veranda?.52:1.3)
+  const lounge={x,z,left:x-1.9,back:z-1}
+  const sweep=lounge.left+.5
+  const front=frontSweep({sweep,reach})
+  // Tuck the bed inside the handrail, between the stair and the lounge
+  // steps. Both front corners have to clear the curve.
+  const near=entrance.right-.04, far=lounge.left-.42
+  const length=Math.min(1.92,far-near)
+  const bedX=Math.min(1.05,Math.max(near+length/2,(near+far)/2))
+  const bedZ=Math.min(front(bedX-length/2),front(bedX+length/2))-.41
   return {
-    recess, wallCut:1.68+Math.max(0,recess-.7),
+    recess, edge, wallCut:d-edge+.36,
     gate:[-2.45,d-recess-.31], palm:[-w-.48,d-court-2.07],
-    court,
-    bay,reach,bed:space>=2.12?[bedX,d+bedZ]:[.24,d-.29],
+    court, reach, sweep, lounge,
+    bed:[bedX,d+bedZ], bedLength:length,
     storey
   }
 }
@@ -83,7 +95,10 @@ export function terracePlan(plan, region) {
     width: (1.6 - left) * sx,
     depth: (front - rear) * sz,
   }
-  return { x, y: region === 'cascadia' && plan.frontage ? -.30 : -drop, z, sx, sz, rear, front, left, pond, bounds }
+  // Landings meet the gallery, one riser below the studio.
+  const landingY = plan.frontage ? -riser : 0
+  const step = region === 'cascadia' && plan.frontage ? -.30 : -drop
+  return { x, y: landingY + step, step, landing: landingY, z, sx, sz, rear, front, left, pond, bounds }
 }
 
 // Nothing grows up through the deck. Move a trunk out past the open side or
@@ -93,23 +108,4 @@ export function besideTerrace({ x: cx, z: cz, width, depth }, x, z, margin = 0.4
     south = cz + depth / 2 + margin - z
   if (west < 1e-9 || south < 1e-9 || x >= cx + width / 2 || z <= cz - depth / 2) return [x, z]
   return west < south ? [x - west, z] : [x, z + south]
-}
-
-export function verandaOutline(region) {
-  const r = bayRadius
-  if (region === 'socal') {
-    return Array.from({ length: 25 }, (_, i) => {
-      const angle = (Math.PI * i) / 24
-      return [-r * Math.cos(angle), i === 24 ? 0 : bayDepth * Math.sin(angle)]
-    })
-  }
-  const bevel = region === 'atlantic' ? 1 : 0.47
-  return [
-    [-r, 0],
-    [-r, bayDepth - bevel],
-    [-r + bevel, bayDepth],
-    [r - bevel, bayDepth],
-    [r, bayDepth - bevel],
-    [r, 0],
-  ]
 }

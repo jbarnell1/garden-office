@@ -5,6 +5,7 @@ import { roomName } from './floor-names.js'
 import { coffeeBreak, handoffBeat, readingBreak } from './gesture-beats.js'
 import { preferredDesk, preferredDesks } from './preferred-desks.js'
 import { dist, sequence, smooth, turn } from './blocking.js'
+import { placeCentre } from './placement.js'
 import { tripLength } from './cat-trip.js'
 import { terraceWalk } from './terrace-walk.js'
 import { onTerrace } from './terrace-talks.js'
@@ -170,7 +171,7 @@ export function generate(key, level, roles, config, prior = [], colleagues = [],
   const glass = config.glass && bays.includes(1)
   const name = roomName(roles)
   const stations = bays.map((i) => slots[i])
-  return {
+  const plan = {
     ...config,
     depth,
     interior,
@@ -187,6 +188,7 @@ export function generate(key, level, roles, config, prior = [], colleagues = [],
     frontage: planFrontage({ ...config, depth, court }, stations, level),
     capacity,
   }
+  return { ...plan, bed: placeCentre(plan) }
 }
 
 function seatedCast(plan) {

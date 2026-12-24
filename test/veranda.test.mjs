@@ -1,27 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bayCentre, bayDepth, bayRadius, verandaOutline } from '../public/veranda-plan.js'
+import { bayCentre } from '../public/veranda-plan.js'
 import { floorPlan, clear } from '../public/blocking.js'
 import { buildOffice } from '../public/work.js'
 import { choreography, sampleRoles } from '../public/architect.js'
 import { postcardLink, readPostcard } from '../public/postcards.js'
 import { arrivalSummary } from '../public/arrival-guide.js'
-
-test('each region has a distinct, continuous terrace along the open edge', () => {
-  const shapes = new Set()
-  for (const region of ['cascadia', 'socal', 'atlantic']) {
-    const points = verandaOutline(region)
-    shapes.add(JSON.stringify(points))
-    assert.equal(Math.max(...points.map((p) => p[1])), bayDepth)
-    assert.equal(points[0][0], -bayRadius)
-    assert.equal(points.at(-1)[0], bayRadius)
-    for (const [i, [x, z]] of points.entries()) {
-      assert.ok(z >= 0 && z <= bayDepth)
-      assert.ok(!i || x >= points[i - 1][0])
-    }
-  }
-  assert.equal(shapes.size, 3)
-})
 
 test('reviews, breaks, lift and desk visits still route safely with projecting meeting bays', () => {
   for (const [width, depth] of [
@@ -43,6 +27,8 @@ test('reviews, breaks, lift and desk visits still route safely with projecting m
         const p = floorPlan(plan)
         assert.deepEqual(p.seats, base.floors[i].plan.stations)
         assert.deepEqual(p.table, [bayCentre(width), p.depth / 2 - 0.52])
+        const flat = floorPlan(base.floors[i].plan)
+        assert.deepEqual(flat.table, [bayCentre(width), p.depth / 2 - 1.3])
         if (p.seats.length < 2) continue
         for (let first = 0; first < p.seats.length; first++) {
           for (const kind of ['review', 'coffee', 'lift', 'read', 'visit']) {

@@ -31,7 +31,7 @@ try {
       const frame = await canvas.boundingBox()
       const garden = page.locator('#scene[aria-label^="Corner garden"]')
       if (['atlantic', 'socal'].includes(region)) await page.keyboard.press('v')
-      else await page.mouse.click(frame.x + frame.width * 0.151, frame.y + frame.height * 0.627)
+      else await page.mouse.click(frame.x + frame.width * 0.25, frame.y + frame.height * 0.6)
       await garden.waitFor()
       await page.mouse.move(1, 1)
       await page.waitForTimeout(1420)

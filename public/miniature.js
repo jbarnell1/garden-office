@@ -1,4 +1,4 @@
-import { bayCentre, verandaOutline } from './veranda-plan.js'
+import { footprint } from './footprint.js'
 import { floorPlan } from './blocking.js'
 import { esc, icon } from './studio-ui.js'
 
@@ -71,7 +71,7 @@ export function miniature({ plan, people }, offline = false) {
     w = p.width / 2,
     d = p.depth / 2
   const W = w + d * 0.57 + 0.7,
-    H = w * 0.29 + d * 0.54 + (p.veranda ? 2.35 : 1.55)
+    H = w * 0.29 + d * 0.54 + (p.frontage ? 2.6 : 1.55)
   const glass = '#c8ded4',
     sill = '#e5b68c'
   let art = `<g transform="translate(.25 .38)" opacity=".12">${block(0, 0, 2 * w, 2 * d, 0.25, '#725439', '#725439', '#725439', -0.25)}</g>`
@@ -84,9 +84,13 @@ export function miniature({ plan, people }, offline = false) {
     art += block(court.x, court.z, court.w * 2, court.d * 2, 0.16, '#8bc2b0', sill, '#bf8c6d', -0.32)
     art += plant(court.x, court.z, 0.9)
   }
-  if (p.veranda) {
-    const bay = verandaOutline('atlantic').map(([x,z])=>pt(bayCentre(p.width)+x,d+z))
-    art += '<g transform="translate(0 .28)">' + face('#976950',...bay) + '</g>' + face('#dbb38d',...bay)
+  // The same outline as the room, so a small picture shows its real shape.
+  const ground = footprint(p, 'cascadia')
+  if (ground) {
+    const flat = (points, fill, drop) => `<g transform="translate(0 ${drop})">${face(fill, ...points.map(([x, z]) => pt(x, z)))}</g>`
+    art += flat(ground.gallery, '#976950', 0.42) + flat(ground.gallery, '#e0b48c', 0.14)
+    art += flat(ground.court, '#9dbb9a', 0.18)
+    art += flat(ground.tread, '#c99a70', 0.24) + flat(ground.lounge, '#d8a87e', 0.36)
   }
   art +=
     block(0, -d, p.width, 0.12, 2.12, sill, glass) + block(-w, 0, 0.12, p.depth, 2.12, sill, glass, '#aecbc4')
@@ -120,7 +124,8 @@ export function miniature({ plan, people }, offline = false) {
   for (const stool of p.stools) art += block(...stool, 0.65, 0.7, 0.5, '#fab99b', '#d88f76')
   art += block(...p.table, 1.35, 1.1, 0.82, '#fffcdf')
   art += plant(p.table[0], p.table[1] - 0.2, 0.38, 0.82)
-  art += plant(-w + 0.72, d - 0.66) + plant(0.24, d - 0.29, 0.65)
+  const [palm, bed] = p.frontage ? [p.frontage.palm, p.frontage.bed] : [[-w + 0.72, d - 0.66], [0.24, d - 0.29]]
+  art += plant(...palm) + plant(...bed, 0.65)
   return `<svg class="miniature" aria-hidden="true" viewBox="${-W} ${-H - 1} ${2 * W + p.extension} ${2 * H + p.extension * 0.29}">${art}</svg>`
 }
 

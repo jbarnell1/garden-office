@@ -5,6 +5,7 @@ import { rainfall, snowfall } from './snow.js'
 import { world } from './world.js'
 import { martins } from './martins.js'
 import { floorRise, headland } from './hillside.js'
+import { riser } from './levels.js'
 import { panorama } from './vista.js'
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
@@ -109,17 +110,17 @@ export function growInside(plan) {
       )
     }
   }
-  function palm(x, z, s) {
+  function palm(x, z, s, y) {
     // Architectural pots can change glaze without regenerating the foliage.
     for (let i = 0; i < 16; i++) {
       const a = i * 2.4,
         l = (0.12 + rnd() * 0.34) * s
-      const o = V(x, 0.38 * s, z),
+      const o = V(x, y + 0.38 * s, z),
         p = o.clone().add(V(Math.sin(a) * l * 0.6, s * (0.32 + rnd() * 0.73), Math.cos(a) * l * 0.6))
       stick(o, p, 0.013, 0.007, 0x557238)
       blade(p, Math.PI / 2 - a, l, 0.37 * s, s * (0.09 + rnd() * 0.06), s * 0.16, pick(greens))
     }
-    plant(x, 0.4 * s, z, 0.26 * s)
+    plant(x, y + 0.4 * s, z, 0.26 * s)
   }
   for (const point of cornerPots(plan.width, plan.depth, plan.frontage)) palm(...point)
   if (plan.garden && !plan.floor && !plan.headquarters) {
@@ -245,21 +246,24 @@ export function growInside(plan) {
       plant(x + Math.cos(az) * r, 0.36, z + Math.sin(az) * r, 0.13 + 0.109 * rnd())
     }
   }
-  const [bedX,bedZ] = plan.frontage?.bed ?? [0.24,d-.29]
-  box(bedX, 0.132, bedZ, 1.92, 0.265, 0.55, 0xf1dac2, 0.04)
-  box(bedX, 0.266, bedZ, 1.78, 0.016, 0.45, 0x706548)
+  const [bedX, bedZ] = plan.frontage?.bed ?? [0.24, d - 0.29]
+  const bedLength = plan.frontage?.bedLength ?? 1.92,
+    ground = plan.frontage ? -riser : 0
+  const run = bedLength / 1.92
+  box(bedX, ground + 0.132, bedZ, bedLength, 0.265, 0.55, 0xf1dac2, 0.04)
+  box(bedX, ground + 0.266, bedZ, bedLength - 0.14, 0.016, 0.45, 0x706548)
   const flowers = new T.Group()
   flowers.name = 'Planter blooms'
   root.add(flowers)
   const stems = batch(flowers)
   for (let i = 0; i < 12; i++) {
-    const x = bedX + 0.149 * (i - 5.5),
+    const x = bedX + 0.149 * run * (i - 5.5),
       z = bedZ + (rnd() - 0.5) * 0.19
-    plant(x, 0.27, z, rnd() * 0.115 + 0.145)
+    plant(x, ground + 0.27, z, rnd() * 0.115 + 0.145)
     for (let k = 0; k < 3; k++) {
-      const o = V(x + 0.08 - rnd() * 0.16, 0.28, z + 0.1 - 0.2 * rnd()),
+      const o = V(x + 0.08 - rnd() * 0.16, ground + 0.28, z + 0.1 - 0.2 * rnd()),
         t = o.clone()
-      t.y = 0.51 + 0.2 * rnd()
+      t.y = ground + 0.51 + 0.2 * rnd()
       stems.stick(o, t, 0.005, 0.003, 0x798452)
       stems.geo(
         new T.IcosahedronGeometry(0.032, 1).scale(0.8, 2, 0.81).translate(...t.toArray()),

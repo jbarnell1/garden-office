@@ -1,3 +1,4 @@
+import { groundHeight } from './levels.js'
 import { railMartin } from './rail-martin.js'
 import { mugPoint } from './desk-rhythm.js'
 import { windowLight } from './daylight.js'
@@ -144,8 +145,9 @@ function keepsakes(group, desks) {
 function seasonal(group, plan, name) {
   const { add, finish } = collection(group, name)
   const [bedX, bedZ] = plan.frontage?.bed ?? [0.24, plan.depth / 2 - 0.29]
+  const run = (plan.frontage?.bedLength ?? 1.92) / 1.92
   for (let i = 0; i < 7; i++) {
-    const x = bedX + (i - 3) * 0.251,
+    const x = bedX + (i - 3) * 0.251 * run,
       z = bedZ + 0.168 + 0.011 * sin(i * 7),
       r = 0.083 + 0.018 * cos(i * 2.4)
     if (name === 'Winter') {
@@ -214,7 +216,9 @@ function seasonal(group, plan, name) {
       )
     }
   }
-  return finish()
+  const mesh = finish()
+  mesh.position.y = groundHeight(plan, bedX, bedZ)
+  return mesh
 }
 
 function place(group, name, geometry, material) {

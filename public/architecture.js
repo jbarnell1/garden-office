@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import { riser } from './levels.js'
 import { winterGarden } from './climate.js'
 
 // The cutaway floor, room below and building directory are different views
@@ -111,8 +112,9 @@ export const galleryEdge = (width, glass) => (glass ? Math.min(1.18, width / 2 -
 
 export function cornerPots(width, depth, frontage) {
   return [
-    [...(frontage?.palm ?? [-width / 2 + 0.72, depth / 2 - 0.66]), 1.15],
-    [width / 2 - 0.6, -depth / 2 + 0.63, 0.91],
+    // The palm stands outside the café wall, on the gallery.
+    [...(frontage?.palm ?? [-width / 2 + 0.72, depth / 2 - 0.66]), 1.15, frontage ? -riser : 0],
+    [width / 2 - 0.6, -depth / 2 + 0.63, 0.91, 0],
   ]
 }
 

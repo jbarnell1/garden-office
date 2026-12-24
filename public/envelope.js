@@ -1,7 +1,9 @@
 import { fanlight, transom, border } from './regional-joinery.js'
 import { gardenBays } from './garden-bays.js'
-import { buildPromenade } from './promenade.js'
-import { buildVeranda } from './veranda.js'
+import { buildPromenade, layStudioEdge } from './promenade.js'
+import { windowBoxes } from './veranda.js'
+import { footprint } from './footprint.js'
+import { riser } from './levels.js'
 import * as THREE from './three.js'
 import {
   detailGeometry,
@@ -28,9 +30,11 @@ export function buildEnvelope(plan, palette, kit) {
     half = (galleryEnd + 1.18) / 2
 
   function layFloor() {
-    // The threshold is a real cut in the floor, including its underside
-    // and border inlays. Keep the rear wall on its original datum.
-    const cut = plan.frontage ? plan.frontage.recess + .62 : 0
+    // The rows stop where the first part of the step begins. The curved
+    // edge finishes them. Keep the rear wall on its original datum.
+    const steps = plan.frontage && footprint(plan, plan.region).steps
+    const end = steps && Math.min(...steps.map(([, z]) => z)) - 0.02
+    const cut = steps ? plan.depth / 2 - end : 0
     const depth = plan.depth - cut, Z = depth / 2
     const block = (mat,tint,x,y,z,...args) => kit.block(mat,tint,x,y,z-cut/2,...args)
     const place = (geo,mat,tint,x,y,z) => kit.place(geo,mat,tint,x,y,z-cut/2)
@@ -64,13 +68,16 @@ export function buildEnvelope(plan, palette, kit) {
       }
     }
 
+    if (steps)
+      layStudioEdge(plan, plan.region, kit, { from: end, row: b, column: a, tones: shades, joint })
+
     // Maple and navy stringing meet a little brass compass rose at the
     // open corner. Keep this in the floor so it never catches a shoe.
     if (coastal) {
       const pin = finishSet.trim
       for (const inset of [0.104, 0.191]) {
         const end = inset === 0.104 ? 0.031 : 0.016
-        block(ash, pin, -inset / 2, 0.002, Z - inset, width - inset, 0, end)
+        if (!steps) block(ash, pin, -inset / 2, 0.002, Z - inset, width - inset, 0, end)
         block(ash, pin, X - inset, 0.002, -inset / 2, end, 0, depth - inset)
       }
       const x = X - 0.573,
@@ -94,9 +101,9 @@ export function buildEnvelope(plan, palette, kit) {
     // The open edges show cross sections of the deck and the sill beneath.
     // Decorative clay inlays follow that border, flush with the walking plane.
     if (!plan.headquarters && ['kyoto', 'venice'].includes(plan.region))
-      border({ ...kit, block }, X, Z, plan.region === 'kyoto')
+      border({ ...kit, block }, X, Z, plan.region === 'kyoto', !steps)
     else if (patio) {
-      for (const front of [true, false]) {
+      for (const front of steps ? [false] : [true, false]) {
         const span = front ? width - 0.35 : depth - 0.52
         const count = Math.round(span / 0.238)
         const tile = span / count
@@ -125,7 +132,7 @@ export function buildEnvelope(plan, palette, kit) {
   function potGlazes() {
     // Keep each planter registered to the foliage and the soft contact
     // shadow. The local glazes change with the room, never with the season.
-    for (const [x, z, size] of cornerPots(width, depth, plan.frontage)) {
+    for (const [x, z, size, y] of cornerPots(width, depth, plan.frontage)) {
       const r = 0.285 * size,
         h = 0.45 * size
       const body = cedar ? 0x9ca995 : coastal ? 0x628ca6 : 0xd98160
@@ -135,7 +142,7 @@ export function buildEnvelope(plan, palette, kit) {
           clay,
           tone,
           x,
-          0,
+          y,
           z,
           profile.map(([a, b]) => [a * r, b * h]),
           24,
@@ -165,9 +172,9 @@ export function buildEnvelope(plan, palette, kit) {
         for (let i = 0; i < 12; i++) {
           const a = (i * Math.PI) / 6
           const lozenge = new THREE.PlaneGeometry(h * 0.086, h * 0.086).rotateZ(Math.PI / 4).rotateY(a)
-          place(lozenge, clay, cream, x + Math.sin(a) * r * 0.949, h * 0.668, z + Math.cos(a) * r * 0.949)
+          place(lozenge, clay, cream, x + Math.sin(a) * r * 0.949, y + h * 0.668, z + Math.cos(a) * r * 0.949)
         }
-      place(new THREE.CylinderGeometry(0.855 * r, 0.85 * r, 0.012, 22), clay, 0x68513f, x, h * 0.945, z)
+      place(new THREE.CylinderGeometry(0.855 * r, 0.85 * r, 0.012, 22), clay, 0x68513f, x, y + h * 0.945, z)
     }
   }
 
@@ -414,9 +421,17 @@ export function buildEnvelope(plan, palette, kit) {
     return box
   }
   layFloor()
-  if (plan.veranda) buildVeranda(plan, palette, kit)
   potGlazes()
-  if (plan.frontage) buildPromenade(plan, plan.region, kit)
+  if (plan.frontage) {
+    buildPromenade(plan, plan.region, kit)
+    const { x } = plan.frontage.lounge
+    windowBoxes(
+      [-1.05, 0.68].map((u) => ({ x: x + u, z: Z + plan.frontage.reach, normal: [0, 1] })),
+      -riser + 0.545,
+      palette,
+      kit,
+    )
+  }
   gardenBays({...plan, depth:depth-(plan.frontage?.wallCut??0)}, detail(false))
   return { X, Z, galleryEnd, gallery, half, back: facade(true), left: facade(false) }
 }

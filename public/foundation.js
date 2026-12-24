@@ -1,0 +1,76 @@
+import * as T from './three.js'
+import { finish } from './architecture.js'
+import { offsetLine } from './footprint.js'
+import { moulding, stations } from './groundworks.js'
+
+// Masonry follows the outline wherever the hill is close beneath it. Past
+// the edge of the cliff the same beam carries on over timber piers.
+const { min, max, abs, hypot } = Math
+const deepest = 1.75
+
+export function foundation({ shape, plan, deck, region, height, add, box, w, d }) {
+  const f = finish(region)
+  const stones = [0xc8b6a2, 0xcdbba4, 0xdac9b2, 0xbba793]
+  const { frontage } = plan
+  const under = -0.36
+  // Below the studio: a plain stone base with a recessed shadow line.
+  const rear = frontage.edge
+  for (const [y, margin, size, tint] of [[-0.62, 0.08, 0.64, 0x998675], [-0.281, 0.0225, 0.08, 0x785e4d]])
+    box(0, y, (rear - d) / 2, 2 * (w - margin), size, rear + d - 2 * margin, tint)
+  // The gallery and lounge stand on a wall drawn just inside their edge.
+  const line = [...shape.cafe, ...shape.around]
+  const wall = offsetLine(line, -0.3)
+  const beam = offsetLine(line, -0.34)
+  add(moulding(beam, under - 0.05, 0.16, 0.19), f.shade)
+  const lounge = ([x, z]) => x > frontage.lounge.left - 0.3 && z > frontage.lounge.back - 0.3
+  let course = 0
+  const posts = stations(wall, 0.52)
+  for (let i = 1; i < posts.length; i++) {
+    const a = posts[i - 1],
+      b = posts[i]
+    const x = (a.x + b.x) / 2,
+      z = (a.z + b.z) / 2
+    const top = lounge([x, z]) ? -0.62 : under - 0.08
+    const base = min(height(x, z), height(a.x, a.z), height(b.x, b.z)) - 0.1
+    if (top - base > deepest) continue
+    const length = hypot(b.x - a.x, b.z - a.z),
+      yaw = Math.atan2(-(b.z - a.z), b.x - a.x)
+    const rows = max(1, Math.ceil((top - base) / 0.24)),
+      h = (top - base) / rows
+    for (let k = 0; k < rows; k++) {
+      // Alternate long stones and pairs, so no joint runs up the whole wall.
+      const pair = (i + k) % 2
+      for (const s of pair ? [-0.25, 0.25] : [0]) {
+        const size = pair ? length / 2 - 0.012 : length - 0.01
+        const geo = new T.BoxGeometry(size, h - 0.012, 0.2 + 0.026 * ((course * 7) % 3))
+        geo.rotateY(yaw).translate(x + s * (b.x - a.x), top - h * (k + 0.5), z + s * (b.z - a.z))
+        add(geo, stones[(course * 5 + k * 3) % 4])
+        course++
+      }
+    }
+  }
+  for (const { x, z, yaw } of stations(beam, 1.5).slice(1, -1)) {
+    const ground = height(x, z)
+    if (under - 0.18 - ground <= deepest - 0.1) continue
+    pier(x, z, yaw, ground)
+  }
+  // The garden is the heaviest part. Its own beam and piers stand inside.
+  const span = deck.sx * 1.19,
+    beamZ = deck.z + 0.12 * deck.sz,
+    beamTop = deck.y - 0.155
+  box(deck.x, beamTop - 0.122, beamZ, deck.sx * 2.97, 0.244, 0.214, f.shade)
+  for (const side of [-1, 1]) pier(deck.x + side * span, beamZ, 0, min(beamTop - 0.26, height(deck.x + side * span, beamZ)), beamTop)
+  // Joists tie the walk back to the wall across the open cliff.
+  const west = min(...shape.around.map(([x]) => x))
+  for (let z = d - frontage.court - 2.3; z < shape.garden.front; z += 0.9)
+    box((west - w) / 2, under - 0.02, z, abs(west + w) - 0.3, 0.12, 0.1, f.shade)
+
+  function pier(x, z, yaw, ground, top = under - 0.1) {
+    const turn = (geo) => geo.rotateY(yaw).translate(x, 0, z)
+    const part = (wide, tall, y, tint) => add(turn(new T.BoxGeometry(wide, tall, wide).translate(0, y, 0)), tint)
+    part(0.182, top - ground + 0.22, (ground + top) / 2, f.trim)
+    part(0.254, 0.101, top - 0.12, f.post)
+    part(0.336, 0.49, ground - 0.071, 0x8b7e73)
+    part(0.349, 0.067, ground + 0.18, 0xc0a995)
+  }
+}

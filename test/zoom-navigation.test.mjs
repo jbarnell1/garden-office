@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { zoomAim, zoomBoundary, wheelScale } from '../public/zoom-navigation.js'
+import { buildOffice } from '../public/work.js'
 import { buildAtelier } from '../public/atelier.js'
 
 test('a focal point stays under the cursor through successive zooms and returns to its starting pan', () => {
@@ -32,7 +33,7 @@ test('wheel units, momentum, reversed gestures and changing targets', () => {
 
 test('the rail planting changes color in place, without adding a draw call or leaving snow in spring', () => {
   for (const coast of ['cascadia', 'socal', 'atlantic']) {
-    const shell = buildAtelier({ veranda: true }, coast)
+    const shell = buildAtelier(buildOffice('rail', { veranda: true }).floors[0].plan, coast)
     const meshes = shell.root.children.filter((n) => n.geometry?.attributes?.color)
     const count = meshes.length
     shell.planting('Autumn')

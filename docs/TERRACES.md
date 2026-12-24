@@ -43,7 +43,7 @@ The review included all six regions at normal, low, close and building views, a 
 
 ## Milestone 21 checks
 
-The courtyard now sits back from the front edge, and a curved walk continues past the café. With **Meeting terrace** turned on, the walk stops at the café bay instead. Run `node scripts/capture-gardens.mjs <directory> --channel msedge` to retake the regional pictures from the fictional demo.
+The garden sits in a court inside the building. A curved walk goes all the way around it, past the steps and into the café, in both **Meeting terrace** settings. Run `node scripts/capture-gardens.mjs <directory> --channel msedge` to retake the regional pictures from the fictional demo.
 
 | Region | Terrace break | Terrace review |
 | --- | --- | --- |
@@ -67,13 +67,21 @@ With Playwright and Edge installed, run these checks against the fictional offic
 - `node --test test/working-session.test.mjs` poses the real characters in all 12 terrace places and measures where each finger points.
 - `node --test test/terrace-walk.test.mjs test/canopy-view.test.mjs` covers routes, seats, lift visitors, lasting exchanges, foot height, interruptions, break timing and tree placement.
 
-The garden walk adds one mesh of 3,432 to 3,900 triangles per storey, depending on the region. A desktop [frame comparison](../scripts/check-frames.mjs) ran the Milestone 20 commit and this layout in turn on one Windows computer.
+In the whole-building view the walk adds one mesh of 6,934 to 7,972 triangles per storey, depending on the region and width. A desktop [frame comparison](../scripts/check-frames.mjs) ran the Milestone 20 commit and this layout in turn on one Windows computer.
 
 | View | Milestone 20 | Milestone 21 |
 | --- | ---: | ---: |
 | Office | 30.2 fps, 138 ms of script per second | 29.9 fps, 144 ms |
 | Moving camera | 60.1 fps, 245 ms | 60.1 fps, 271 ms |
 | Whole building | 30.0 fps, 259 ms | 29.9 fps, 265 ms |
+
+The revised floor plan with its court, steps and lounge was measured the same way against the commit before it.
+
+| View | Before the courtyard plan | With it |
+| --- | ---: | ---: |
+| Office | 30.2 fps, 148 ms of script per second | 30.2 fps, 154–171 ms |
+| Moving camera | 59.8 fps, 290 ms | 59.5–59.7 fps, 299–334 ms |
+| Whole building | 29.9 fps, 278 ms | 30.0–30.2 fps, 271 ms |
 
 ### Memory over a long day
 

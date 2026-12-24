@@ -112,7 +112,7 @@ export function courtyard(plan, region, mini = false) {
   root.scale.set(sx, 1, sz)
   root.userData.bounds = bounds
   const k = craft()
-  terraceDeck(k, profile, region)
+  terraceDeck(k, { ...profile, y: profile.step }, region)
   const deckEnd = k.count()
   let bedStart
   let pose = () => {}

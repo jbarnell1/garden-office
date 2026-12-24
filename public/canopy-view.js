@@ -1,13 +1,16 @@
 import { MathUtils, Uint8BufferAttribute, DynamicDrawUsage } from './three.js'
 import { bayCentre, bayDepth, bayRadius, terracePlan } from './veranda-plan.js'
+import { footprint } from './footprint.js'
 import { circulation } from './wing-plan.js'
 
 const smooth = MathUtils.smoothstep
 export function floorEdges(plan, region) {
   const { width, depth } = plan
   const route = circulation(plan)
-  const slabs = [{ width, depth, x: 0, z: 0 }, terracePlan(plan, region).bounds]
-  if (plan.veranda)
+  const ground = footprint(plan, region)
+  const slabs = [{ width, depth, x: 0, z: 0 }, ground?.wrap ?? terracePlan(plan, region).bounds]
+  if (ground) slabs.push(ground.bay)
+  else if (plan.veranda)
     slabs.push({ width: 2 * bayRadius, depth: bayDepth, x: bayCentre(width), z: (depth + bayDepth) / 2 })
   if (route) slabs.push(...route.bridges)
   if (route?.wing) slabs.push(route.wing)

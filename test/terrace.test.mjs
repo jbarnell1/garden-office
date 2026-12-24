@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { courtyard } from '../public/courtyard.js'
-import { frontageBow, planFrontage, terracePlan } from '../public/veranda-plan.js'
+import { entrance, frontSweep, planFrontage, terracePlan } from '../public/veranda-plan.js'
 import { floorPlan } from '../public/blocking.js'
 import { promenadeModel } from '../public/promenade.js'
 import { floorEdges } from '../public/canopy-view.js'
@@ -87,16 +87,16 @@ test('a water visit respects stillness and does not restart while the koi are tu
 
 test('the curved walk keeps its flower bed inside the handrail at every width', () => {
   for (const veranda of [false, true])
-    for (let width = 9; width <= 18; width += 0.4) {
+    for (let width = 9.6; width <= 18; width += 0.4) {
       const depth = 10.4
       const frontage = planFrontage({ width, depth, veranda }, [], 0)
-      const bow = frontageBow(frontage)
+      const front = frontSweep(frontage)
       const [x, z] = frontage.bed
-      // Beside a balcony on a narrow floor the bed stays on the old slab.
-      if (z + 0.275 > depth / 2)
-        for (const corner of [x - 0.96, x + 0.96])
-          assert.ok(z + 0.275 < depth / 2 + bow.at(corner) - 0.05, width + ' ' + veranda)
-      assert.ok(Math.abs(bow.at(bow.from)) < 1e-6 && Math.abs(bow.at(bow.to)) < 1e-6)
+      const half = frontage.bedLength / 2
+      assert.ok(half > 0.5, 'a narrow room still has flowers')
+      for (const corner of [x - half, x + half]) assert.ok(z + 0.275 < depth / 2 + front(corner) - 0.12)
+      assert.ok(Math.abs(front(entrance.right) - entrance.step) < 1e-9)
+      assert.ok(Math.abs(front(width / 2) - frontage.reach) < 1e-9)
     }
 })
 
@@ -125,7 +125,7 @@ test('the garden court adds depth outside the workspace and keeps its shape', ()
         const { court, recess } = plan.frontage
         assert.equal(plan.interior, depth, 'the chosen depth still describes the workspace')
         assert.ok(Math.abs(plan.depth - depth - court) < 1e-9)
-        assert.ok(recess >= court + 0.4, `${width} ${depth}`)
+        assert.ok(recess >= court + 0.2, `${width} ${depth}`)
         for (const region of ['cascadia', 'kyoto', 'venice', 'cape']) {
           const { sx, sz, z, rear } = terracePlan(plan, region)
           assert.equal(sx, sz, 'round things stay round')

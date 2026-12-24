@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import { groundHeight } from './levels.js'
 import { galleryEdge } from './architecture.js'
 import { decorChoices } from './decor.js'
 import { meetingRug } from './decor-textiles.js'
@@ -12,8 +13,8 @@ function surfaces(plan) {
   const [bedX, bedZ] = plan.frontage?.bed ?? [.24, d-.29]
   return {
     gallery: new T.Vector3(galleryEdge(plan.width, plan.glass) - 0.49, 0.519, -d + 0.295),
-    planter: new T.Vector3(bedX, 0.27, bedZ),
-    rug: new T.Vector3(plan.table[0], 0.005, plan.table[1]),
+    planter: new T.Vector3(bedX, 0.27 + groundHeight(plan, bedX, bedZ), bedZ),
+    rug: new T.Vector3(plan.table[0], 0.005 + groundHeight(plan, ...plan.table), plan.table[1]),
     nook: new T.Vector3(plan.nook[0], 0, plan.nook[1]),
   }
 }
@@ -81,6 +82,8 @@ function roomDecor(plan, room, nook, prepare, dispose, copy) {
     if (!mesh) return
     mesh.name = 'Decor ' + id
     mesh.position.copy(slots[id])
+    // A shorter bed on a narrow floor keeps its ornaments inside the rim.
+    if (id === 'planter') mesh.scale.x = (plan.frontage?.bedLength ?? 1.92) / 1.92
     prepare(mesh)
     room.add(mesh)
   }

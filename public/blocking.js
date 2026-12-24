@@ -1,4 +1,5 @@
 import { circulation, liftAxis } from './wing-plan.js'
+import { groundHeight } from './levels.js'
 import { bayCentre } from './veranda-plan.js'
 import { dishes, perch } from './cat-sites.js'
 
@@ -50,7 +51,7 @@ export function floorPlan({
   const desks = seats.map(([x, z]) => [x, z + 0.7])
   const cafe = [-w + 0.39, 0.42],
     coffee = [-w + 1.12, 0.48]
-  table ??= [bayCentre(width), d - (veranda ? 0.52 : 1.76)]
+  table ??= frontage?.lounge ? [frontage.lounge.x, frontage.lounge.z] : [bayCentre(width), d - (veranda ? 0.52 : 1.76)]
   const stools = [-1, 1].map((s) => [table[0] + s * 0.97, table[1]])
   const host = seats[1] ?? seats[0]
   const visitor = [host[0] - 1.04, host[1] - 0.03]
@@ -89,7 +90,7 @@ export function floorPlan({
   const palm = frontage ? frontage.palm : [-w + 0.72, d - 0.66]
   if (palm) box('book palm', ...palm, 0.65, 0.65)
   box('back palm', w - 0.6, -d + 0.63, 0.6, 0.6)
-  box('low garden', ...(frontage?.bed ?? [0.24, d - 0.29]), 1.92, 0.56)
+  box('low garden', ...(frontage?.bed ?? [0.24, d - 0.29]), frontage?.bedLength ?? 1.92, 0.56)
   return {
     form,
     passage,
@@ -275,6 +276,8 @@ export function footfall(phase, side, step = 0.58, path) {
 // Anchor contacts to the route through corners, including during scrubbing.
 export function walking(r, back, elapsed, s, x, z, yaw) {
   const count = Math.max(2, Math.round(r.length / 0.58))
+  // Shoes land on the actual tread. The hips follow a smoother line.
+  const elevation = r.elevation?.(s)
   const step = r.length / count
   const forward = back ? r.length - s : s
   const time = back ? r.duration - elapsed : elapsed
@@ -294,7 +297,7 @@ export function walking(r, back, elapsed, s, x, z, yaw) {
     return {
       x: dx * Math.cos(yaw) - dz * Math.sin(yaw),
       z: dx * Math.sin(yaw) + dz * Math.cos(yaw),
-      y: r.contact?.(pos, s),
+      y: r.surface ? r.surface(point) - elevation : undefined,
       yaw: angle - yaw,
     }
   }
@@ -308,6 +311,7 @@ export function walking(r, back, elapsed, s, x, z, yaw) {
     settle: ramp(time, r.duration - (0.18 + (0.3 * step) / r.speed), r.duration),
   }
   return {
+    ...(elevation !== undefined && { elevation }),
     walk,
     stride,
     feet: [-1, 1].map((side) => footfall(stride, side, step, timing)),
@@ -342,7 +346,34 @@ function journey(plan, index, kind) {
           ? plan.cafe
           : plan.seats[1]
   const speed = 1.14 + 0.18 * smooth(path.length, 1.45, 3.5)
-  return { ...path, dest, speed, yaw: bearing(dest, target), duration: path.length / speed + 0.36 }
+  const ground = overGround(path.at, ([x, z]) => groundHeight(plan, x, z), path.length)
+  return { ...path, ...ground, dest, speed, yaw: bearing(dest, target), duration: path.length / speed + 0.36 }
+}
+// The height under each shoe and the height of the hips along one route. The
+// hips follow a stride-long average, measured once, so three steps read as
+// one even descent in either direction and at any playback speed.
+export function overGround(at, surface, length) {
+  const step = 0.03,
+    span = 14
+  let line
+  const measure = () => {
+    const count = Math.ceil(length / step) + 1
+    const raw = Array.from({ length: count + 2 * span }, (_, i) =>
+      surface(at(Math.max(0, Math.min(length, (i - span) * step)))),
+    )
+    return Array.from({ length: count }, (_, i) => {
+      let sum = 0
+      for (let k = -span + 1; k < span; k++) sum += raw[i + span + k] * (span - Math.abs(k))
+      return sum / span ** 2
+    })
+  }
+  const elevation = (s) => {
+    line ??= measure()
+    const at = Math.max(0, Math.min(line.length - 1, s / step))
+    const i = Math.min(line.length - 2, Math.floor(at))
+    return i < 0 ? line[0] : mix(line[i], line[i + 1], at - i)
+  }
+  return { surface, elevation }
 }
 // Check the two timelines together. If two paths cross, stagger getting
 // up from the desks. Both walks can then run at their natural cadence.
@@ -376,7 +407,9 @@ function deskRoute(plan, index, dest, obstacles = [], limit = Infinity, from) {
   ])
   const length = Math.min(path.length, limit)
   const speed = 1.31
-  const r = { length, speed, duration: length / speed + 0.36, at: (s) => path.at(Math.min(length, s)) }
+  const at = (s) => path.at(Math.min(length, s))
+  const ground = overGround(at, ([x, z]) => groundHeight(plan, x, z), length)
+  const r = { length, speed, duration: length / speed + 0.36, at, ...ground }
   const stand = from ? 0.38 : 1.73
   const duration = stand + r.duration
   return {
@@ -441,7 +474,8 @@ export function tableArrival(plan) {
     seatBlock([a + 0.62, b], -2),
   ])
   const speed = 1.31
-  const r = { ...path, speed, duration: path.length / speed + 0.36 }
+  const ground = overGround(path.at, ([x, z]) => groundHeight(plan, x, z), path.length)
+  const r = { ...path, ...ground, speed, duration: path.length / speed + 0.36 }
   return {
     duration: r.duration + 1.62,
     sample(seconds) {

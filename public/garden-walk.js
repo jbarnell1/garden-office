@@ -31,7 +31,8 @@ export function walkPoint(d, t, across = 0) {
   return new T.Vector3(bend(t) + across * cos(a), -rise * (t / stride + 0.5), d + t + across * sin(a))
 }
 
-export function gardenWalk({ add, box, region, d, winter, headquarters }) {
+// A gallery one riser below the studio already is the first step.
+export function gardenWalk({ add, box, region, d, winter, headquarters, first = 0 }) {
   const { trim, shade, post, rail } = finish(region)
   const stone =
     region === 'atlantic'
@@ -52,7 +53,7 @@ export function gardenWalk({ add, box, region, d, winter, headquarters }) {
     shape.computeVertexNormals()
     add(shape, tone)
   }
-  for (let i = 0; i < count; i++) {
+  for (let i = first; i < count; i++) {
     tread(i, -0.31, 0.59, 1.28, region === 'socal' ? 0xb9724a : 0x897660)
     tread(i, 0, 0.085, 1.4, stone[i % 2])
   }
@@ -68,17 +69,18 @@ export function gardenWalk({ add, box, region, d, winter, headquarters }) {
   }
   // Steam-bent cap rails, with brass ferrules at the lantern posts. Both
   // edges follow the stair rather than cutting across the inside treads.
+  const start = 0.16 + 0.2 * first
   for (const side of [-1, 1]) {
     const at = (t) => walkPoint(d, t, side * 0.66)
     const along = (dy, r, tint) => {
-      const points = Array.from({ length: 21 }, (_, i) => at(0.16 + 0.24 * i).add(new T.Vector3(0, dy, 0)))
+      const points = Array.from({ length: 21 }, (_, i) => at(start + (0.24 - first * 0.01) * i).add(new T.Vector3(0, dy, 0)))
       add(new T.TubeGeometry(new T.CatmullRomCurve3(points), 36, r, 7, false), tint)
     }
     along(0.69, 0.051, timber)
     along(0.38, 0.022, rail)
     if (winter) along(0.73, 0.029, 0xf6faff)
     for (let j = 0; j <= 5; j++) {
-      const { x, y, z } = at(0.16 + 0.96 * j)
+      const { x, y, z } = at(start + (0.96 - first * 0.04) * j)
       box(x, y + 0.26, z, 0.099, 0.93, 0.099, rail)
       box(x, y + 0.11, z, 0.147, 0.15, 0.147, trim)
       box(x, y + 0.655, z, 0.14, 0.077, 0.14, 0xe2aa5b)

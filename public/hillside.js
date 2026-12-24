@@ -9,6 +9,8 @@ import { sloop } from './sloop.js'
 import { plantBorder } from './meadow.js'
 import { bend as path, gardenWalk, grade, trail } from './garden-walk.js'
 import { bayCentre, bayDepth, bayRadius, terracePlan, besideTerrace } from './veranda-plan.js'
+import { distanceTo, footprint, within } from './footprint.js'
+import { foundation } from './foundation.js'
 import { conservatoryStorey, forecourt } from './hq-grounds.js'
 import { inlet, seaLevel } from './inlet.js'
 import { finish, detailGeometry } from './architecture.js'
@@ -199,14 +201,20 @@ export function headland(scene, plan, season, region) {
   const shadeSpots = []
   const terrace = bayCentre(ground.width)
   const deck = terracePlan({ ...ground, storey: 0 }, region)
-  const garden = deck.bounds
+  const shape = footprint({ ...ground, storey: 0 }, region)
+  const garden = shape?.wrap ?? deck.bounds
+  // Nothing takes root under the building, or against its foundation.
+  const covered = (x, z) =>
+    shape && (within(shape.outline, x, z) || distanceTo(shape.cafe, x, z) < 0.1 || distanceTo(shape.around, x, z) < 0.1)
   for (let i = -1; i <= 1; i++)
     shadeSpots.push({ x: garden.x + i * garden.width * .33, z: garden.z, r: garden.depth * .62 })
   const clearPath = (x, z) =>
+    covered(x, z) ||
     (Math.abs(x - garden.x) < garden.width / 2 + .09 && Math.abs(z - garden.z) < garden.depth / 2 + .18) ||
     (z > d - 0.31 && z < d + 5.75 && Math.abs(x - path(z - d)) < 1.12 + 0.109 * (z - d)) ||
-    (ground.veranda && Math.abs(x - terrace) < bayRadius + 0.16 && z > d - 0.2 && z < d + bayDepth + 0.03)
-  if (ground.veranda)
+    (!shape && ground.veranda && Math.abs(x - terrace) < bayRadius + 0.16 && z > d - 0.2 && z < d + bayDepth + 0.03)
+  if (shape) for (const [x, z] of [...shape.cafe, ...shape.around].filter((_, i) => i % 5 === 0)) shadeSpots.push({ x, z, r: 0.9 })
+  else if (ground.veranda)
     for (let i = 0; i < 4; i++) shadeSpots.push({ x: terrace - 1.5 + i, z: d + 0.58, r: 1.28 })
   const treeList = []
   function grove(x, z, h) {
@@ -315,44 +323,43 @@ export function headland(scene, plan, season, region) {
     }
   const seabed = pos.slice(),
     shoreline = ind.slice()
-  // The projecting joists rest on the hill. Sink each pier separately
-  // through its slope, particularly where the outer end meets a cliff.
-  const fascia = finish(region)
-  const beamZ = deck.z + .12 * deck.sz
-  const beamTop = deck.y - .155
-  box(deck.x, beamTop - .122, beamZ, deck.sx * 2.97, .244, .214, fascia.shade)
-  for (const side of [-1, 1]) {
-    const x = deck.x + side * deck.sx * 1.19
-    const base = Math.min(beamTop - .26, height(x, beamZ))
-    box(x, (base + beamTop) / 2 - .14, beamZ, .182, beamTop - base + .22, .189, fascia.trim)
-    box(x, beamTop - .29, beamZ, .254, .101, .255, fascia.post)
-    box(x, base - .071, beamZ, .336, .49, .331, 0x8b7e73)
-    box(x, base + .18, beamZ, .349, .067, .342, 0xc0a995)
-  }
-  // A stone plinth with a recessed timber shadow line follows the footprint.
-  const recess = ground.frontage?.recess ?? 0
-  const returnX = -3.34
-  for (const [y, margin, size, tint] of [[-.58,.08,.68,0x998675],[-.271,.0225,.06,0x785e4d]]) {
-    box(0, y, -recess / 2, 2 * (w - margin), size, 2 * (d - margin) - recess, tint)
-    if (recess > 0)
-      box((returnX + w) / 2, y, d - margin - recess / 2, w - returnX - 2 * margin, size, recess, tint)
-  }
-  for (const side of [false, true]) {
-    const span = side ? d : w
-    const count = Math.ceil((span * 2) / 0.67)
-    for (let i = 0; i < count; i++) {
-      const p = (-1 + (2 * (i + 0.5)) / count) * (span - 0.04)
-      const l = (2 * span - 0.08) / count - 0.014
-      box(
-        side ? w - 0.063 : p,
-        -0.506,
-        side ? p : d - 0.063 - (p < returnX ? recess : 0),
-        side ? 0.081 : l,
-        0.39,
-        side ? l : 0.081,
-        [0xc8b6a2, 0xcdbba4, 0xdac9b2][i % 3],
-        0.012,
-      )
+  if (shape) foundation({ shape, plan: ground, deck, region, height, add, box, w, d })
+  else {
+    // The projecting joists rest on the hill. Sink each pier separately
+    // through its slope, particularly where the outer end meets a cliff.
+    const fascia = finish(region)
+    const beamZ = deck.z + .12 * deck.sz
+    const beamTop = deck.y - .155
+    box(deck.x, beamTop - .122, beamZ, deck.sx * 2.97, .244, .214, fascia.shade)
+    for (const side of [-1, 1]) {
+      const x = deck.x + side * deck.sx * 1.19
+      const base = Math.min(beamTop - .26, height(x, beamZ))
+      box(x, (base + beamTop) / 2 - .14, beamZ, .182, beamTop - base + .22, .189, fascia.trim)
+      box(x, beamTop - .29, beamZ, .254, .101, .255, fascia.post)
+      box(x, base - .071, beamZ, .336, .49, .331, 0x8b7e73)
+      box(x, base + .18, beamZ, .349, .067, .342, 0xc0a995)
+    }
+    // A stone plinth with a recessed timber shadow line follows the footprint.
+    for (const [y, margin, size, tint] of [[-.58,.08,.68,0x998675],[-.271,.0225,.06,0x785e4d]]) {
+      box(0, y, 0, 2 * (w - margin), size, 2 * (d - margin), tint)
+    }
+    for (const side of [false, true]) {
+      const span = side ? d : w
+      const count = Math.ceil((span * 2) / 0.67)
+      for (let i = 0; i < count; i++) {
+        const p = (-1 + (2 * (i + 0.5)) / count) * (span - 0.04)
+        const l = (2 * span - 0.08) / count - 0.014
+        box(
+          side ? w - 0.063 : p,
+          -0.506,
+          side ? p : d - 0.063,
+          side ? 0.081 : l,
+          0.39,
+          side ? l : 0.081,
+          [0xc8b6a2, 0xcdbba4, 0xdac9b2][i % 3],
+          0.012,
+        )
+      }
     }
   }
 
@@ -532,7 +539,7 @@ export function headland(scene, plan, season, region) {
         }
     }
   }
-  gardenWalk({ add, box, region, d, winter, headquarters: plan.headquarters })
+  gardenWalk({ add, box, region, d, winter, headquarters: plan.headquarters, first: shape ? 1 : 0 })
   if (plan.headquarters) forecourt({ w, d, path, height, box, add, winter })
   function flush(name) {
     const geo = new T.BufferGeometry()

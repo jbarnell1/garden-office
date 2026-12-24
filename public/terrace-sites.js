@@ -1,4 +1,5 @@
 import { terracePlan } from './veranda-plan.js'
+import { groundHeight } from './levels.js'
 
 // Geometry and walkers use the same centreline, crown and landing height.
 export function bridgePath(t) {
@@ -37,15 +38,15 @@ function places(region, upstairs, side) {
 
 export function terraceSites(plan,region) {
   const profile=terracePlan(plan,region)
-  const {x,y,z,sx,sz,rear}=profile
+  const {x,y,z,sx,sz,rear,step,landing}=profile
   const threshold=z+rear*sz
   const world=([u,v])=>[x+sx*u,z+sz*v]
   function surface([u,v]){
     const localZ=(v-z)/sz
-    if(localZ < rear-1e-6) return 0
+    if(localZ < rear-1e-6) return groundHeight(plan,u,v)
     if(region==='cascadia'){
-      if(localZ < -.824) return 0
-      if(y < -.24) return localZ < -.59 ? -.1 : localZ < -.405 ? -.2 : y
+      if(localZ < -.824) return landing
+      if(step < -.24) return localZ < -.59 ? landing-.1 : localZ < -.405 ? landing-.2 : y
       return localZ < -.604 ? y+.094 : y
     }
     if(profile.pond) {

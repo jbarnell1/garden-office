@@ -1,4 +1,4 @@
-import { bearing, chairTransfer, clear, departures, dist, distanceAlong, mix, ramp, roundedPath, route, seatBlock, smooth, turn, walking } from './blocking.js'
+import { bearing, chairTransfer, clear, departures, dist, distanceAlong, mix, overGround, ramp, roundedPath, route, seatBlock, smooth, turn, walking } from './blocking.js'
 import { terraceSites } from './terrace-sites.js'
 import { workingSession } from './working-session.js'
 
@@ -41,9 +41,7 @@ function journey(plan, ids, index, spot, sites) {
   }
   if(!path)return
   const speed=1.23
-  const elevation=s=>(surface(path.at(s-.148))+2*surface(path.at(s))+surface(path.at(s+.148)))/4
-  return {...path,origin,standing,index,spot,elevation,speed,duration:path.length/speed+.36,
-    contact:(pos,s)=>surface(path.at(pos))-elevation(s)}
+  return {...path,...overGround(path.at,surface,path.length),origin,standing,index,spot,speed,duration:path.length/speed+.36}
 }
 
 function rest(pose,region,clock,settled,age){

@@ -7,7 +7,8 @@ import { gardenBays } from './garden-bays.js'
 import { roofline } from './roof.js'
 import { windowShelf } from './window-shelf.js'
 import { windowActors, windowDesk } from './window-actors.js'
-import { bayCentre, bayRadius, planFrontage, verandaOutline } from './veranda-plan.js'
+import { planFrontage } from './veranda-plan.js'
+import { riser } from './levels.js'
 import { fitLens, aimLens } from './lens.js'
 import { renderLandscape, renderVeil, terrainBlocks } from './exterior-depth.js'
 import * as T from './three.js'
@@ -17,67 +18,6 @@ import { courtyard } from './courtyard.js'
 const step = 3.48
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const clamp = T.MathUtils.clamp
-
-function veranda(model, kit, region, width, y, z) {
-  const { post, trim, rail, floor } = finish(region)
-  const x = bayCentre(width)
-  const edge = verandaOutline(region)
-  const shape = new T.Shape(edge.map(([u, v]) => new T.Vector2(u, -v)))
-  const slab = new T.Mesh(
-    new T.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: false }).rotateX(-Math.PI / 2),
-    new T.MeshLambertMaterial({ color: floor[2] }),
-  )
-  slab.name = 'Meeting terrace'
-  slab.position.set(x, y - 0.03, z)
-  slab.castShadow = slab.receiveShadow = true
-  model.add(slab)
-  for (const [i, [a, b]] of edge.entries()) {
-    if (i) {
-      const [c, d] = edge[i - 1]
-      const length = Math.hypot(a - c, b - d)
-      const beam = (color, rise, h, span) =>
-        kit.box(
-          color,
-          x + (a + c) / 2,
-          y + rise,
-          z + (b + d) / 2,
-          length + 0.03,
-          h,
-          span,
-          0,
-          Math.atan2(d - b, a - c),
-        )
-      beam(trim, 0.03, 0.13, 0.063)
-      beam(post, 0.18, 0.09, 0.105)
-      beam(rail, 0.785, 0.037, 0.057)
-      beam(post, 0.835, 0.066, 0.089)
-      if (region === 'socal') {
-        beam(rail, 0.42, 0.02, 0.04)
-        beam(rail, 0.6, 0.02, 0.04)
-      } else {
-        const count = Math.ceil(length / (region === 'atlantic' ? 0.21 : 0.86))
-        for (let j = 1; j < count; j++)
-          kit.box(
-            region === 'atlantic' ? post : rail,
-            x + c + ((a - c) * j) / count,
-            y + 0.51,
-            z + d + ((b - d) * j) / count,
-            0.034,
-            0.59,
-            0.034,
-          )
-      }
-    }
-    if (region === 'socal' && i % 3) continue
-    kit.box(rail, x + a, y + 0.5, z + b, 0.068, 0.69, 0.068)
-    kit.box(0xe0ac68, x + a, y + 0.884, z + b, 0.094, 0.038, 0.095)
-    if (!i || i === edge.length - 1) {
-      kit.lamp(x + a, y + 1.014, z + b, 0.148, 0.198, 0.148)
-      for (const h of [0.916, 1.123]) kit.box(trim, x + a, y + h, z + b, 0.202, 0.055, 0.202)
-    }
-  }
-  kit.trough(x, y + 0.176, z + 1.324, 1.31)
-}
 
 // The front elevation is a directory. Each bay maps to a numbered desk,
 // even when a workstation faces a different way in the room.
@@ -319,7 +259,7 @@ export function createBuilding(renderer, dispose) {
         if (plan.frontage)
           facing.frontage = { ...planFrontage({ ...facing, court }, [], row), recess: court + 0.14 }
         const wing = courtyard(facing, region, true)
-        wing.root.position.y += y + 0.158
+        wing.root.position.y += y + 0.158 + (plan.frontage ? riser : 0)
         if (!row) gardenPose = wing.pose
         model.add(wing.root)
         if (plan.frontage) {
@@ -329,7 +269,6 @@ export function createBuilding(renderer, dispose) {
         }
       }
       const terrace = floors[row].plan.veranda
-      if (terrace) veranda(model, kit, region, w, y, edge)
       body.box(0x7f6a5b, 0, y + 1.7, -0.96, w - 0.16, 3.34, d - 2)
       for (const side of [-1, 1]) {
         sideWall(side, y, terrace)
@@ -392,8 +331,7 @@ export function createBuilding(renderer, dispose) {
       const rail = (lo, hi) => {
         if (hi > lo && !walk) box(iron, (lo + hi) / 2, y + 0.72, z + 0.27, hi - lo, 0.048, 0.055)
       }
-      const end =
-        a < x && floors[level].plan.veranda ? Math.min(edge + span, bayCentre(w) - bayRadius) : edge + span
+      const end = edge + span
       if (level === 0) {
         rail(edge, Math.min(end, gate - 0.74))
         rail(Math.max(edge, gate + 0.74), end)

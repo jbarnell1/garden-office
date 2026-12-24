@@ -23,6 +23,7 @@ import { scatteredLight } from './daylight.js'
 import { cleanDecor } from './decor.js'
 import { decorateRooms, decorSpots, decorView } from './decor-scene.js'
 import { choreography } from './architect.js'
+import { groundHeight } from './levels.js'
 import { furnishZones } from './zones.js'
 import { readingNook, maquette, draftingTable } from './nook.js'
 import * as T from './three.js'
@@ -549,6 +550,9 @@ export function createStudio(canvas) {
     const partition = plan.glass ? study(roomGroup, plan) : null
     const table = new T.Group()
     addTable(table, plan)
+    // The meeting table stands on the lounge floor with everything on it.
+    const low = groundHeight(plan, ...plan.table)
+    table.position.y = low
     const invite = invitation(plan.table)
     table.add(invite)
     roomGroup.add(table)
@@ -567,8 +571,9 @@ export function createStudio(canvas) {
     })
     if (plan.garden) shade(roomGroup, ...plan.bed, 2.28, 2.3, 0.63)
     shade(roomGroup, ...plan.cafe, 1.37, 3.5, 0.36)
-    shade(roomGroup, ...plan.table, 1.45, 1.55, 0.47)
-    for (const [x, z] of cornerPots(plan.width, plan.depth, plan.frontage)) shade(roomGroup, x, z, 1.2, 1.26, 0.53)
+    shade(roomGroup, ...plan.table, 1.45, 1.55, 0.47, low + 0.014)
+    for (const [x, z, , y] of cornerPots(plan.width, plan.depth, plan.frontage))
+      shade(roomGroup, x, z, 1.2, 1.26, 0.53, y + 0.014)
     yield
     catchCloud(roomGroup)
     const dressing = plan.headquarters ? { apply() {}, lighting() {} } : roomDecor(plan, roomGroup, nook)
@@ -595,7 +600,7 @@ export function createStudio(canvas) {
     root.add(counter)
     stools.forEach((stool, i) => {
       const seat = stool.clone()
-      seat.position.set(next.stools[i][0], 0, next.stools[i][1])
+      seat.position.set(next.stools[i][0], groundHeight(next, ...next.stools[i]), next.stools[i][1])
       seat.rotation.y = i ? -Math.PI / 2 : Math.PI / 2
       root.add(seat)
     })
@@ -664,7 +669,7 @@ export function createStudio(canvas) {
     // family of lighting shaders on its first frame.
     lights[4].visible = plan.headquarters || plan.desks.length > 1 || !!plan.telescope || !!plan.lounge
     lights[4].userData.unlit = plan.headquarters && plan.desks.length < 2 && !plan.telescope && !plan.lounge
-    lights[5].position.set(plan.table[0], 1.99, plan.table[1])
+    lights[5].position.set(plan.table[0], 1.99 + groundHeight(plan, ...plan.table), plan.table[1])
     lights[6].position.set(0, 2.36, -plan.depth / 2 + 1.22)
     plan.desks.forEach(([x, z], i) => {
       desks[i].position.set(x, 0, z)
@@ -1029,7 +1034,8 @@ export function createStudio(canvas) {
       const watching = !observed && !frame.participants.includes(i)
       footShade[i].visible = actor.root.visible
       footShade[i].material.opacity = 0.47 * (pose.opacity ?? 1)
-      const ground = pose.elevation ?? 0
+      // Only a walk reports its own height. Everyone else stands on the floor.
+      const ground = (pose.elevation ??= groundHeight(plan, ...pose.position))
       actor.root.position.set(pose.position[0], ground, pose.position[1])
       actor.root.rotation.y = pose.yaw
       const visitor =
@@ -1061,7 +1067,8 @@ export function createStudio(canvas) {
     for (let i = 0; i < 2; i++) {
       const pose = guest && i === 1 ? guest : frame.actors[sequenceData.ids[i]] ?? { meetingSlide: 0 }
       const s = i ? 1 : -1
-      stools[i].position.set(plan.stools[i][0] + s * 0.62 * pose.meetingSlide, 0, plan.stools[i][1])
+      const seatX = plan.stools[i][0] + s * 0.62 * pose.meetingSlide
+      stools[i].position.set(seatX, groundHeight(plan, ...plan.table), plan.stools[i][1])
       stools[i].rotation.y = guest && i === 1 ? -1.09 : (-s * Math.PI) / 2
     }
     if (partition) {
@@ -1116,7 +1123,8 @@ export function createStudio(canvas) {
         new T.Vector3(mid[0], sequenceData.kind === 'review' ? 0.89 : 1.04, mid[1]),
         factor,
       )
-      if (outside) at.y += factor * (frame.actors[sequenceData.ids[0]].elevation ?? 0)
+      if (outside || sequenceData.kind === 'review')
+        at.y += factor * (frame.actors[sequenceData.ids[0]].elevation ?? 0)
       framing = {
         at,
         reading: reading ? factor : 0,
@@ -1135,7 +1143,8 @@ export function createStudio(canvas) {
     }
     if (atTable && !quiet && follow === speaker) {
       const [x, z] = plan.table
-      framing = { at: new T.Vector3(x - (tableVisit.indices.length === 1 ? 0.46 : 0), 0.88, z), exchange: 1 }
+      const y = 0.88 + groundHeight(plan, x, z)
+      framing = { at: new T.Vector3(x - (tableVisit.indices.length === 1 ? 0.46 : 0), y, z), exchange: 1 }
     }
     if (guest && follow === 0) {
       const view = guestView(frame.actors[0].position, guest.position)
