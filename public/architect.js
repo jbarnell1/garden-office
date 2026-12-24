@@ -6,6 +6,7 @@ import { coffeeBreak, handoffBeat, readingBreak } from './gesture-beats.js'
 import { preferredDesk, preferredDesks } from './preferred-desks.js'
 import { dist, sequence, smooth, turn } from './blocking.js'
 import { tripLength } from './cat-trip.js'
+import { terraceWalk } from './terrace-walk.js'
 export { capacityOf }
 export const rideSeconds = 2.6
 export const zones = ['intake', 'review', 'studio', 'github', 'planning', 'teams']
@@ -191,8 +192,41 @@ function seatedCast(plan) {
   }))
 }
 
+// One person takes a break outside, or two look over a change together.
+// Without a clear route to the terrace, everyone stays indoors.
+function terraceStory(plan, kind, ids, region) {
+  const review = kind === 'porch'
+  const visit = terraceWalk(plan, region, ids, review ? 'review' : 'break', review ? 9 : 10)
+  if (!visit) return
+  const { arrival, leave, duration, routes } = visit
+  const chapters = [0, 0.7, arrival, leave, duration - 1.2]
+  return {
+    kind,
+    region,
+    chapters,
+    duration,
+    ids,
+    routes,
+    sample(t) {
+      const actors = seatedCast(plan)
+      const poses = visit.sample(t)
+      const away = smooth(t, 0, 0.4) * (1 - smooth(t, duration - 0.4, duration))
+      for (const [j, i] of ids.entries()) actors[i] = { ...poses[j], type: 1 - away }
+      if (review) conversation('review', actors[ids[0]], actors[ids[1]], t - arrival - 0.4)
+      return { actors, participants: ids, stage: chapters.filter((at) => t >= at).length - 1, ride: 0 }
+    },
+  }
+}
+
 // All actors share the room. Only the participants leave their assigned desks.
-export function choreography(plan, kind, first = 0, second = 1) {
+export function choreography(plan, kind, first = 0, second = 1, region = 'cascadia') {
+  if (kind === 'terrace' || kind === 'porch') {
+    const pair = kind === 'porch' && plan.seats.length > 1
+    return (
+      terraceStory(plan, pair ? 'porch' : 'terrace', pair ? [first, second] : [first], region) ??
+      choreography(plan, 'coffee', first, second)
+    )
+  }
   // A solo break still uses the pair path solver. Keep only the real rig
   // when projecting its frames onto a single-seat room.
   if (plan.seats.length === 1 && ['coffee', 'read'].includes(kind)) second = first

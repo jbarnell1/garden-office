@@ -7,7 +7,7 @@ import { gardenBays } from './garden-bays.js'
 import { roofline } from './roof.js'
 import { windowShelf } from './window-shelf.js'
 import { windowActors, windowDesk } from './window-actors.js'
-import { bayCentre, bayRadius, verandaOutline } from './veranda-plan.js'
+import { bayCentre, bayRadius, planFrontage, verandaOutline } from './veranda-plan.js'
 import { fitLens, aimLens } from './lens.js'
 import { renderLandscape, renderVeil, terrainBlocks } from './exterior-depth.js'
 import * as T from './three.js'
@@ -296,10 +296,21 @@ export function createBuilding(renderer, dispose) {
       )
       if (roof) break
       {
-        const wing = courtyard({ ...floors[row].plan, width: w, depth: d, storey: row }, region, true)
+        // The widest floor sets the facade, so measure its walk again here.
+        // Keep the windows on one plane and bring the balcony forward of it.
+        const { plan } = floors[row]
+        const facing = { ...plan, width: w, depth: d, storey: row }
+        if (plan.frontage)
+          facing.frontage = { ...planFrontage({ ...plan, width: w, depth: d }, [], row), recess: 0.14 }
+        const wing = courtyard(facing, region, true)
         wing.root.position.y += y + 0.158
-        if (!row) gardenPose=wing.pose
+        if (!row) gardenPose = wing.pose
         model.add(wing.root)
+        if (plan.frontage) {
+          const walk = promenadeModel(facing, region)
+          walk.position.set(0, y + 0.164, 0.27)
+          model.add(walk)
+        }
       }
       const terrace = floors[row].plan.veranda
       if (terrace) veranda(model, kit, region, w, y, z)
@@ -360,9 +371,10 @@ export function createBuilding(renderer, dispose) {
         } else brackets(part, a, y + 3.174, z + 0.131, span, wood)
       }
       const gate = -1.59
+      const walk = floors[level].plan.frontage && z === d / 2
       // Leave the front balustrade open at the top of the hillside steps.
       const rail = (lo, hi) => {
-        if (hi > lo) box(iron, (lo + hi) / 2, y + 0.72, z + 0.27, hi - lo, 0.048, 0.055)
+        if (hi > lo && !walk) box(iron, (lo + hi) / 2, y + 0.72, z + 0.27, hi - lo, 0.048, 0.055)
       }
       const end =
         a < x && floors[level].plan.veranda ? Math.min(edge + span, bayCentre(w) - bayRadius) : edge + span
@@ -371,7 +383,7 @@ export function createBuilding(renderer, dispose) {
         rail(Math.max(edge, gate + 0.74), end)
       } else rail(edge, end)
       for (const dir of [-1, 1]) {
-        if (a + dir * span * 0.42 <= end && (level || Math.abs(a + dir * span * 0.42 - gate) > 0.74))
+        if (!walk && a + dir * span * 0.42 <= end && (level || Math.abs(a + dir * span * 0.42 - gate) > 0.74))
           box(coastal ? wood : iron, a + dir * span * 0.42, y + 0.46, z + 0.27, 0.027, 0.57, 0.04)
         box(cedar ? 0xd8a26b : wood, a + dir * (span / 2 - 0.15), y + 1.74, z - 0.18, 0.075, 3.29, 0.223)
       }

@@ -164,10 +164,10 @@ async function check(browser, url, touch) {
       await press('[data-clip=coffee]')
       await page.locator('#timeline').fill('525')
       await wait('#state0:has-text("Coffee break")')
-      await page.mouse.move(241, 426)
+      await page.mouse.move(275, 440)
       await wait('#peek-name')
       assert.equal(await read('#peek-name'), 'Ada')
-      await page.mouse.click(241, 426)
+      await page.mouse.click(275, 440)
     }
     await wait('#profile h3')
     assert.equal(await read('#profile h3'), 'Ada')
@@ -566,7 +566,7 @@ async function check(browser, url, touch) {
     const before = await portrait()
     await press('#profile [data-act=worker]')
     await wait('#worker .fitting')
-    assert.equal(await page.locator('#worker input[name=look]').count(),10)
+    assert.equal(await page.locator('#worker input[name=look]').count(), 16)
     await press('#worker label:has(input[name=look][value="8"])')
     const sweater = '#worker label:has(input[value=Rosehip])'
     await press(sweater)

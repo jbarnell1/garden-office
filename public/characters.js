@@ -1760,11 +1760,11 @@ export function createPerson(look = 0, { miniature = false } = {}) {
       const arc = sin(Math.PI * extend)
       wrist.x += s * 0.292 * arc
       wrist.z += 0.09 * arc
-      const carry = brew?.carry
-      const drink = s === (carry ? -1 : 1) ? coffee : 0
+      const carrying = brew?.carry
+      const drink = s === (carrying ? -1 : 1) ? coffee : 0
       const holdingHandle = (habit === 'drink' && s < 0) || (habit === 'water' && s > 0)
       hand.morphTargetInfluences[2] = max(drink, prop * 0.9, holdingHandle ? reachWeight : 0)
-      if (s === (carry ? -1 : 1) && cup.visible) {
+      if (s === (carrying ? -1 : 1) && cup.visible) {
         const lip = target
           .set(0, -0.094 * height, 0.146)
           .applyQuaternion(head.quaternion)
@@ -1774,17 +1774,17 @@ export function createPerson(look = 0, { miniature = false } = {}) {
           .applyQuaternion(pelvis.quaternion)
           .add(pelvis.position)
         const lift = brew?.lift ?? 1
-        const liftOff = carry ? mugPoint(station, 0, 0) : null
-        const x = blend(carry ? blend(liftOff.x, -0.232, brew.grip) : blend(brew?.x ?? 0, 0.245, lift), lip.x, sip)
+        const liftOff = carrying ? mugPoint(station, 0, 0) : null
+        const x = blend(carrying ? blend(liftOff.x, -0.232, brew.grip) : blend(brew?.x ?? 0, 0.245, lift), lip.x, sip)
         const y = blend(
-          carry ? blend(liftOff.y + .055,pelvis.position.y + 0.279 + 0.006 * swing,brew.grip) + .075*sin(Math.PI*brew.grip) :
+          carrying ? blend(liftOff.y + .055,pelvis.position.y + 0.279 + 0.006 * swing,brew.grip) + .075*sin(Math.PI*brew.grip) :
             blend(0.964, 1.17, lift) + 0.052 * sin(lift * Math.PI),
           lip.y - 0.036, sip)
-        const z = blend(carry ? blend(liftOff.z, .278, brew.grip) : blend(brew?.z ?? 0, 0.283, lift), lip.z + 0.049, sip)
+        const z = blend(carrying ? blend(liftOff.z, .278, brew.grip) : blend(brew?.z ?? 0, 0.283, lift), lip.z + 0.049, sip)
         reach(drink, x + s*0.08, y - 0.008, z - 0.063, 0, 0, -s*Math.PI / 2)
         wrist.y += 0.119 * sin(Math.PI * drink)
         cup.position.set(x, y, z)
-        cup.rotation.set(-0.33 * sip, carry ? 0 : Math.PI + (brew?.yaw ?? 0), 0)
+        cup.rotation.set(-0.33 * sip, carrying ? 0 : Math.PI + (brew?.yaw ?? 0), 0)
         cup.scale.setScalar(brew && !brew.carry ? 1 : ease(drink * 5))
       }
       hand.quaternion.setFromEuler(handEuler.set(pitch, yaw, roll, 'YXZ'))

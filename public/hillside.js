@@ -8,7 +8,7 @@ import { hasArcades, hasSashes } from './climate.js'
 import { sloop } from './sloop.js'
 import { plantBorder } from './meadow.js'
 import { bend as path, gardenWalk, grade, trail } from './garden-walk.js'
-import { bayCentre, bayDepth, bayRadius, terracePlan } from './veranda-plan.js'
+import { bayCentre, bayDepth, bayRadius, terracePlan, besideTerrace } from './veranda-plan.js'
 import { conservatoryStorey, forecourt } from './hq-grounds.js'
 import { inlet, seaLevel } from './inlet.js'
 import { finish, detailGeometry } from './architecture.js'
@@ -205,6 +205,7 @@ export function headland(scene, plan, season, region) {
   const treeList = []
   function grove(x, z, h) {
     if (x > w - 1) x += extra
+    ;[x, z] = besideTerrace(garden, x, z)
     const y = height(x, z)
     treeList.push({ x, y, z, h })
     shadeSpots.push({ x, z, r: h * 0.25 })

@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { courtyard } from '../public/courtyard.js'
-import { terracePlan } from '../public/veranda-plan.js'
+import { frontageBow, planFrontage, terracePlan } from '../public/veranda-plan.js'
 import { floorPlan } from '../public/blocking.js'
+import { promenadeModel } from '../public/promenade.js'
 import { floorEdges } from '../public/canopy-view.js'
 import { buildOffice } from '../public/work.js'
 import { postcards } from '../public/postcards.js'
@@ -82,4 +83,36 @@ test('a water visit respects stillness and does not restart while the koi are tu
     assert.equal(shortcut({ key, target: { isContentEditable: true } }), undefined)
     assert.equal(shortcut({ key }, { rows: [] }), undefined)
   }
+})
+
+test('the curved walk keeps its flower bed inside the handrail at every width', () => {
+  for (const veranda of [false, true])
+    for (let width = 9; width <= 18; width += 0.4) {
+      const depth = 10.4
+      const frontage = planFrontage({ width, depth, veranda }, [], 0)
+      const bow = frontageBow(frontage)
+      const [x, z] = frontage.bed
+      // Beside a balcony on a narrow floor the bed stays on the old slab.
+      if (z + 0.275 > depth / 2)
+        for (const corner of [x - 0.96, x + 0.96])
+          assert.ok(z + 0.275 < depth / 2 + bow.at(corner) - 0.05, width + ' ' + veranda)
+      assert.ok(Math.abs(bow.at(bow.from)) < 1e-6 && Math.abs(bow.at(bow.to)) < 1e-6)
+    }
+})
+
+test('each region carries one finite walk from the garden round to the café', () => {
+  for (const {
+    light: { region },
+    plan,
+  } of postcards)
+    for (const { plan: room } of buildOffice('canopy', plan, null).floors) {
+      const model = promenadeModel(room, region)
+      const { position } = model.geometry.attributes
+      assert.ok(position.array.every(Number.isFinite), region)
+      model.geometry.computeBoundingBox()
+      const { min, max } = model.geometry.boundingBox
+      assert.ok(min.x < -room.width / 2 - 1, 'the return passes the café wall')
+      assert.ok(max.z > room.depth / 2 + 0.2, 'the front swells past the old edge')
+      assert.ok(model.geometry.index.count / 3 < 9000)
+    }
 })

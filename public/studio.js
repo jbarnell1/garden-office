@@ -105,6 +105,8 @@ const actions = {
   review: ['Peer review', 'Compare notes at the table', 'notebook-pen'],
   coffee: ['Coffee break', 'A quiet moment at the bar', 'coffee'],
   read: ['Reading break', 'By the library window', 'notebook-pen'],
+  terrace: ['Terrace break', 'A few minutes outside', 'leaf'],
+  porch: ['Terrace review', 'Look over a change outside', 'sun'],
   get marmalade() {
     return [officeCat(options.cat).name, 'A snack and a window seat', 'heart']
   },
@@ -118,6 +120,8 @@ const captions = {
   visit: 'Talking it through',
   read: 'Reading',
   coffee: 'Taking a sip',
+  terrace: 'Out on the terrace',
+  porch: 'Reviewing outside',
   brief: 'Briefing',
   deliver: 'Handing over',
 }
@@ -733,6 +737,11 @@ function floorScenes() {
     pair.filter(Boolean).length > 1
       ? [floor().plan.floor ? 'board' : 'visit', 'review', 'coffee', 'read']
       : ['coffee', 'read']
+  // Nobody carries a notebook out into the rain. A clip already under way
+  // keeps its place in the list until it finishes.
+  const dry = !landscape.air.rain && !landscape.air.snow
+  if (!local) for (const key of pair.filter(Boolean).length > 1 ? ['terrace', 'porch'] : ['terrace'])
+    if (dry || kind === key) keys.push(key)
   if (!local && floorCount() > 1) keys.push('lift')
   if (!local) keys.push('marmalade')
   return Object.fromEntries(keys.map((key) => [key, actions[key]]))
@@ -1735,6 +1744,8 @@ function draw(dt, dirty, reserve) {
                   ? 'Speaking'
                   : actor.listen > 0.1
                     ? 'Listening'
+                    : actor.terrace
+                      ? 'On the terrace'
                     : actor.type > 0.1
                       ? zoneNames[floor().plan.zones[i]]
                       : actor.sit > 0.5

@@ -22,7 +22,7 @@ Choose a picture below, then press **V** or select the terrace beside the front 
 
 ## Design review
 
-The first comparison caught a ground-floor planning studio showing an upstairs book nook. The room arrangement now stays independent of the physical storey. The office and whole-building model use the same regional geometry. The hill supplies the piers and contact shadows. Each entry keeps the existing desk coordinates, including custom layouts. The terrace furniture is scenic. Agents continue using their assigned desks and existing indoor routes.
+The first comparison caught a ground-floor planning studio showing an upstairs book nook. The room arrangement now stays independent of the physical storey. The office and whole-building model use the same regional geometry. The hill supplies the piers and contact shadows. Each entry keeps the existing desk coordinates, including custom layouts. Agents keep their assigned desks. Milestone 21 added short visits to the terrace furniture.
 
 The [visit controls](../public/terrace-visit.js) live in memory. They send no messages and start no work. Reduced motion holds the wildlife and water still. The fireplace and bowl can still be switched on and off. Water reflections and glow are stylized effects. No extra scene camera or dynamic point light is required.
 
@@ -34,11 +34,40 @@ The review included all six regions at normal, low, close and building views, a 
 
 | Studio | Meshes | Triangles |
 | --- | ---: | ---: |
-| Cascadia | 2 | 16,186 |
+| Cascadia | 2 | 16,222 |
 | Kyoto | 7 | 33,286 |
 | SoCal | 1 | 19,348 |
 | New England | 1 | 22,156 |
 | Venice | 7 | 34,182 |
 | Cape Town | 6 | 33,870 |
 
-[User guide](GUIDE.md#how-the-landscape-works) · [Architecture](ARCHITECTURE.md) · [Milestone 20](../PLAN.md#20-architecture-atmosphere-and-life)
+## Milestone 21 checks
+
+The courtyard now sits back from the front edge, and a curved walk continues past the café. The pictures above predate this layout.
+
+| Region | Terrace break | Terrace review |
+| --- | --- | --- |
+| Cascadia | A mug by the fire | Two people by the fire, or over tea upstairs |
+| Kyoto | A pause to watch the koi | A conversation beside the crossing or in the tea room |
+| SoCal | A stretch by the fountain | A standing conversation in the shade |
+| New England | Reading in the Adirondack chair | Sharing notes on the porch |
+| Venice | A pause by the canal | A canal-side check-in, or a café table upstairs |
+| Cape Town | A lookout break near the penguins | Notes at the lookout or upstairs |
+
+With Playwright and Edge installed, run these checks against the fictional office:
+
+- `node scripts/check-depth.mjs --channel msedge` sweeps the camera through low angles in all six regions.
+- `node scripts/check-visits.mjs --channel msedge` plays a break and a review in all six regions. It selects a desk during a visit, confirms that rain hides the clips and checks that the player fits a short window. Add `--shots` with an existing directory to keep pictures.
+- `node --test test/terrace-walk.test.mjs test/canopy-view.test.mjs` covers routes, seats, foot height, interruptions, break timing and tree placement.
+
+The garden walk adds one mesh of 3,432 to 3,900 triangles per storey, depending on the region. A desktop [frame comparison](../scripts/check-frames.mjs) ran the Milestone 20 commit and this layout in turn on one Windows computer.
+
+| View | Milestone 20 | Milestone 21 |
+| --- | ---: | ---: |
+| Office | 29.9 fps, 140 ms of script per second | 30.0 fps, 138 ms |
+| Moving camera | 59.5 fps, 252 ms | 59.8 fps, 250 ms |
+| Whole building | 30.2 fps, 252 ms | 30.0 fps, 246 ms |
+
+These runs used simulated workers. A live provider, a physical phone and memory use have not been measured for this milestone.
+
+[User guide](GUIDE.md#how-the-landscape-works) · [Architecture](ARCHITECTURE.md) · [Milestone 20](../PLAN.md#20-architecture-atmosphere-and-life) · [Milestone 21](../PLAN.md#21-life-on-the-terraces)

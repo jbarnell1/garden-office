@@ -704,6 +704,8 @@ export function createStudio(canvas) {
       structure.planting(season)
       if (landing) shell(landing.entry, landing.next, region)
       minute = undefined
+      // A different terrace has its own seats and its own way out to them.
+      if (sequenceData?.region) setStory(sequenceData.kind, ...sequenceData.ids)
     }
     if (exterior) dispose(exterior.scene)
     exterior = outdoors(groundPlan, next, region)
@@ -711,7 +713,7 @@ export function createStudio(canvas) {
   }
   function setStory(kind, first = 0, second = 1) {
     landing = null
-    sequenceData = choreography(plan, kind, first, second)
+    sequenceData = choreography(plan, kind, first, second, structure?.region)
     return sequenceData
   }
 
@@ -833,7 +835,8 @@ export function createStudio(canvas) {
     if (Math.abs(zoom - goalZoom) < 1e-7) zoom = goalZoom
     const half = span / zoom
     if (framing) offset.copy(framing.at)
-    else if (focus) offset.set(focus.position[0], 1.05 - 0.16 * focus.sit, focus.position[1])
+    else if (focus)
+      offset.set(focus.position[0], 1.05 - 0.16 * focus.sit + (focus.elevation ?? 0), focus.position[1])
     else {
       // Pull back to take in the whole tower without losing the ground floor.
       const reveal = plan.headquarters ? 1 - smooth(zoom, 0.57, 1) : 0
@@ -933,7 +936,10 @@ export function createStudio(canvas) {
     }
     let dock = plan.headquarters ? 1 : 0
     if (live && observed && !quiet)
-      dock = liveDesk.animate(plan, level, occupied, frame.actors, now, connections)
+      dock = liveDesk.animate(plan, level, occupied, frame.actors, now, connections, undefined, {
+        region: structure.region,
+        open: !rain && !air?.snow && !plan.headquarters,
+      })
     else liveDesk.reset()
     const deploy = !trip
       ? dock
@@ -993,7 +999,8 @@ export function createStudio(canvas) {
       const watching = !observed && !frame.participants.includes(i)
       footShade[i].visible = actor.root.visible
       footShade[i].material.opacity = 0.47 * (pose.opacity ?? 1)
-      actor.root.position.set(pose.position[0], 0, pose.position[1])
+      const ground = pose.elevation ?? 0
+      actor.root.position.set(pose.position[0], ground, pose.position[1])
       actor.root.rotation.y = pose.yaw
       const visitor =
         greeting && follow === i ? deskGreeting(pose, visitAge, desiredAz, desiredEl) : undefined
@@ -1004,7 +1011,7 @@ export function createStudio(canvas) {
         still: quiet,
         time: trip || (watching && bystanders) ? ambientTime : now,
       })
-      footShade[i].position.set(pose.position[0], 0.021, pose.position[1])
+      footShade[i].position.set(pose.position[0], ground + 0.021, pose.position[1])
       if (!chairs[i]) continue
       chairs[i].position.set(pose.chair[0], 0, pose.chair[1])
       chairs[i].rotation.y = pose.swivel
@@ -1056,18 +1063,20 @@ export function createStudio(canvas) {
       const [, , arrive, leave] = sequenceData.chapters
       const factor =
         smooth(t, Math.max(0.5, arrive - 4), arrive + 0.32) * (1 - smooth(t, leave, leave + 3.15))
-      const isBreak = ['coffee', 'read', 'lift'].includes(sequenceData.kind)
+      const outside = ['terrace', 'porch'].includes(sequenceData.kind)
+      const isBreak = ['coffee', 'read', 'lift', 'terrace'].includes(sequenceData.kind)
       const [a, b] = sequenceData.ids.map((i) => frame.actors[i]?.position)
       const reading = sequenceData.kind === 'read'
       const mid = reading
         ? [a[0] + 0.33, a[1] - 0.49]
         : isBreak
-          ? [a[0] - 0.35, a[1]]
+          ? [a[0] - (outside ? 0 : 0.35), a[1]]
           : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
       const at = new T.Vector3(0, 1.44, 0).lerp(
         new T.Vector3(mid[0], sequenceData.kind === 'review' ? 0.89 : 1.04, mid[1]),
         factor,
       )
+      if (outside) at.y += factor * (frame.actors[sequenceData.ids[0]].elevation ?? 0)
       framing = {
         at,
         reading: reading ? factor : 0,
@@ -1222,6 +1231,7 @@ export function createStudio(canvas) {
         p.position[0],
         (i % 2 ? 1.86 : 1.99) -
           0.35 * p.sit +
+          (p.elevation ?? 0) +
           (p.lift ? p.lift * 0.68 * (1 - smooth(dist(p.position, plan.lift), 0.45, 1.1)) : 0) +
           (i === sequenceData.ids[0]
             ? trip

@@ -68,7 +68,7 @@ test('projected labels pick their own 3D windows after orbit, seasonal changes a
   const params = {
     office: buildOffice('canopy'),
     season: 'Spring',
-    exterior: { update() {} },
+    exterior: { scene: { userData: {} }, update() {} },
     time: 0,
     minutes: 980,
     dusk: 0,
@@ -82,6 +82,9 @@ test('projected labels pick their own 3D windows after orbit, seasonal changes a
     return view.labels
   }
   check()
+  const walks = []
+  renderer.building.traverse((o) => o.name === 'Garden walk' && walks.push(o))
+  assert.equal(walks.length, params.office.floors.length, 'every storey carries the curved balcony')
   building.orbit(42, 17)
   const anchors = check()
   function terrace() {

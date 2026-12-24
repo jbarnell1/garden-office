@@ -150,6 +150,7 @@ export function terraceWalk(plan,region,ids,kind='break',dwell=10){
       return routes.map((r,i)=>{
         const local=play-delays[i]
         const pose=poseAt(r,local,back,pivot)
+        pose.terrace=together>.5
         if(reversing){
           const reverse=poseAt(r,local,true,0)
           pose.yaw=turn(pose.yaw,reverse.yaw,smooth(t,turnAt+.36,visit.leave))

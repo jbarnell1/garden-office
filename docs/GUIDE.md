@@ -262,7 +262,11 @@ Choose **All floors** to see how the terraces fit the building. Automatic season
 
 [![Three koi beside the bonsai and bridge in the Kyoto garden](screenshots/koi-garden.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.kyoto.Spring.clear.920.64.52.2.7.irgspt)
 
-Upstairs, click the terrace to visit Kyoto’s tea room, the Venice café or Cape Town’s shaded daybed. These are scenic spaces. They do not add seats.
+Upstairs, click the terrace to visit Kyoto’s tea room, the Venice café or Cape Town’s shaded daybed. Colleagues can use these places for a moment. They do not add desks or workers.
+
+Follow the curved walk from the garden to the café. In the animated example, play **Terrace break** to send one person outside, or **Terrace review** to watch two people look over a shared change. Each region has its own version of both. Rain and snow hide the two clips.
+
+In a connected office, someone who has been idle for at least 20 seconds may take a short break outside in dry weather. Breaks are occasional and only one person goes at a time. Select the person or their desk to open the same conversation, wherever they are. If a request needs you, their status changes immediately and the character heads back. Turn off ambient motion to keep everyone at their desks.
 
 Try the same office in all six regions. Look along the side windows for cedar rain gardens in Cascadia, tiled fountains in SoCal and cushioned library bays in New England. The bays expand with the depth of the floor. At HQ, look for copper arches. On a clear terrace a martin occasionally lands on the rail. **Listen** adds birds, soft wood sounds and coffee drips.
 

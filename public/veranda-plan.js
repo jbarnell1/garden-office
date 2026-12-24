@@ -12,6 +12,15 @@ export function gardenFootprint(width, depth, floor = 0) {
   return { span, length, x: right - span / 2, z: depth / 2 + length / 2 - 0.14 }
 }
 
+// The front of the walk swells between the stair and the café balcony. The
+// deck, its handrail and the flower bed all read the same half ellipse.
+export function frontageBow({ bay, reach }) {
+  const from = -0.82
+  const mid = (bay + from) / 2,
+    half = (bay - from) / 2
+  return { from, to: bay, mid, half, reach, at: (x) => reach * Math.sqrt(Math.max(0, 1 - ((x - mid) / half) ** 2)) }
+}
+
 // Reserve a continuous garden walk in front of the desks. A larger room
 // can give the courtyard more depth but the narrowest passage wins.
 export function planFrontage({width,depth,veranda},stations,storey) {
@@ -21,11 +30,15 @@ export function planFrontage({width,depth,veranda},stations,storey) {
   const bay=veranda ? w-4.22 : w
   const space = bay+.82
   const reach = Math.min(.95,space*.34)
-  const bedX = Math.min(.46,(bay-.82)/2)
+  // Tuck the bed inside the handrail. Both front corners have to clear the
+  // curve, so a tighter bow draws the flowers back towards the room.
+  const bow = frontageBow({ bay, reach })
+  const bedX = Math.min(1.05, bow.mid)
+  const bedZ = Math.min(bow.at(bedX - .96), bow.at(bedX + .96)) - .37
   return {
     recess, wallCut:1.68+Math.max(0,recess-.7),
     gate:[-2.45,d-recess-.31], palm:[-w-.48,d-2.07],
-    bay,reach,bed:[space>=2.12?bedX:.24,d+(space>=2.12?reach-.38:-.29)],
+    bay,reach,bed:space>=2.12?[bedX,d+bedZ]:[.24,d-.29],
     storey
   }
 }
@@ -65,6 +78,15 @@ export function terracePlan(plan, region) {
     depth: (front - rear) * sz,
   }
   return { x, y: region === 'cascadia' && plan.frontage ? -.30 : -drop, z, sx, sz, rear, front, left, pond, bounds }
+}
+
+// Nothing grows up through the deck. Move a trunk out past the open side or
+// the front, where its crown can fade as a whole when it is in the way.
+export function besideTerrace({ x: cx, z: cz, width, depth }, x, z, margin = 0.45) {
+  const west = x - (cx - width / 2 - margin),
+    south = cz + depth / 2 + margin - z
+  if (west < 1e-9 || south < 1e-9 || x >= cx + width / 2 || z <= cz - depth / 2) return [x, z]
+  return west < south ? [x - west, z] : [x, z + south]
 }
 
 export function verandaOutline(region) {
