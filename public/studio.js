@@ -24,7 +24,7 @@ import { behindTheBuild, chapterFor, chapterShelf } from './inside.js'
 import { floorCards } from './miniature.js'
 import { liftPanel } from './lift-panel.js'
 import { tableNote } from './table-note.js'
-import { deskMarks, markLabel } from './desk-marks.js'
+import { deskMarks, floorNews, markLabel } from './desk-marks.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { planningBoard } from './planning-board.js'
 import { deskControls } from './drive.js'
@@ -821,6 +821,8 @@ function deskMark(p) {
   if (!p || !local) return
   return { ...(!disconnected && options.illustrate && marks.get(p.id)), id: p.id }
 }
+// What is new on a floor, for the lift and the list of floors.
+const storeyNews = (f) => (local && !disconnected ? floorNews(f.people.map((p) => p && marks.get(p.id))) : '')
 const news = (p) => (p && local && !disconnected ? markLabel(marks.get(p.id)) : '')
 function roomControls(spots, detail) {
   const { current: standup } = playback
@@ -848,7 +850,7 @@ function floorMenu() {
 function refreshFloors() {
   const list = modal.open && $('#floorCards')
   if (!list) return
-  const cards = floorCards(office.floors, level, local && disconnected)
+  const cards = floorCards(office.floors, level, local && disconnected, storeyNews)
   if (cards === list.lastCards) return
   const focused = list.contains(document.activeElement) && document.activeElement.dataset.level
   list.innerHTML = cards
@@ -1044,6 +1046,7 @@ function updatePanel() {
     office.floors.map((f) => ({
       name: f.plan.name,
       waiting: !!(local && !disconnected && f.people.some((p) => p?.type === 'waiting')),
+      news: storeyNews(f),
     })),
     level,
   )

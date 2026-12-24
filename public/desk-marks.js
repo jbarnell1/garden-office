@@ -20,6 +20,16 @@ export function markLabel(mark) {
     .join(' · ')
 }
 
+// A few words for a whole floor. A result is still only what a desk reported.
+/** @param {Array<Mark | undefined>} list */
+export function floorNews(list) {
+  const marks = list.filter((mark) => mark?.lamp || mark?.flower)
+  if (marks.length > 1) return marks.length + ' new'
+  const [mark] = marks
+  if (!mark) return ''
+  return mark.lamp ? markLabel({ lamp: mark.lamp }) : 'Reported ' + mark.flower
+}
+
 export function deskMarks() {
   /** @type {Map<string, Mark>} */
   const marks = new Map()

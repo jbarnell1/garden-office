@@ -129,19 +129,21 @@ export function miniature({ plan, people }, offline = false) {
   return `<svg class="miniature" aria-hidden="true" viewBox="${-W} ${-H - 1} ${2 * W + p.extension} ${2 * H + p.extension * 0.29}">${art}</svg>`
 }
 
-export function floorCards(floors, level, offline) {
+export function floorCards(floors, level, offline, newsOf = () => '') {
   return floors
     .map((floor, i) => {
       const occupants = floor.people.filter(Boolean)
       const waiting = offline ? [] : occupants.filter((p) => p.type === 'waiting').map((p) => p.name)
       const names = occupants.map((p) => p.name)
       const here = level === i
+      const news = offline ? '' : newsOf(floor)
       return `<button data-level="${i}" ${here ? 'aria-current="location"' : ''}>
       ${miniature(floor, offline)}
       <span><small>Floor ${String(i + 1).padStart(2, '0')}${here ? ' · Here' : ''}</small>
       <b>${esc(floor.plan.name)}</b>
       <span>${esc(names.join(' · ') || 'Open desks')}</span>
-      ${waiting.length ? `<strong>Needs you · ${esc(waiting.join(', '))}</strong>` : ''}</span>
+      ${waiting.length ? `<strong>Needs you · ${esc(waiting.join(', '))}</strong>` : ''}
+      ${news ? `<em>${esc(news)}</em>` : ''}</span>
       ${icon(here ? 'check' : 'chevron-right', 16)}
     </button>`
     })

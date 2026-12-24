@@ -54,14 +54,24 @@ test('furniture returns to its exact place, however often it is greeted', () => 
   assert.deepEqual(table.scale.toArray(), [1, 1, 1])
 })
 
-test('the lift offers nearby storeys, highest first, and always this one', () => {
-  assert.deepEqual(liftStops(2, 0), [1, 0])
-  assert.deepEqual(liftStops(5, 4), [4, 3, 2, 1, 0])
-  for (let level = 0; level < 50; level++) {
-    const stops = liftStops(50, level)
-    assert.equal(stops.length, 6)
-    assert.ok(stops.includes(level) && stops[0] < 50 && stops.at(-1) >= 0)
-  }
+test('the lift offers every other floor that fits, highest first', () => {
+  const floors = (n, marks = {}) => Array.from({ length: n }, (_, i) => ({ name: 'F' + i, ...marks[i] }))
+  assert.deepEqual(liftStops(floors(2), 0, 6), [1])
+  assert.deepEqual(liftStops(floors(5), 4, 6), [3, 2, 1, 0])
+  assert.deepEqual(liftStops(floors(12), 5, 6), [7, 6, 4, 3, 2])
+  for (let level = 0; level < 50; level++)
+    for (const room of [3, 6]) {
+      const stops = liftStops(floors(50), level, room)
+      assert.equal(stops.length, room - 1)
+      assert.ok(!stops.includes(level) && stops[0] < 50 && stops.at(-1) >= 0)
+      assert.ok(level === 49 || stops.includes(level + 1))
+    }
+  // A far floor with something to say takes the place of a quiet near one.
+  const busy = floors(12, { 0: { waiting: true }, 9: { news: 'New reply' }, 11: { news: 'Turn ended' } })
+  assert.deepEqual(liftStops(busy, 5, 6), [11, 9, 6, 4, 0])
+  // With little room, a person who is waiting comes before anything else.
+  assert.ok(liftStops(busy, 5, 3).includes(0))
+  assert.deepEqual(liftStops(busy, 5, 2), [0])
 })
 
 test('open ground fills while someone looks and empties again', () => {

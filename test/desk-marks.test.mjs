@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from '../public/three.js'
-import { deskMarks, markLabel } from '../public/desk-marks.js'
+import { deskMarks, floorNews, markLabel } from '../public/desk-marks.js'
 import { deskSignals } from '../public/desk-signals.js'
 
 const now = 1_800_000_000_000
@@ -107,6 +107,14 @@ test('a person who stem takes their marks with them', () => {
   read([])
   read([person('a', 'idle')])
   assert.equal(marks.get('a'), undefined)
+})
+
+test('a floor says one thing, in the words of its only news', () => {
+  assert.equal(floorNews([]), '')
+  assert.equal(floorNews([undefined, undefined]), '')
+  assert.equal(floorNews([undefined, { lamp: 'reply', flower: 'pass' }]), 'New reply')
+  assert.equal(floorNews([{ flower: 'fail' }]), 'Reported fail')
+  assert.equal(floorNews([{ lamp: 'stopped' }, { flower: 'pass' }]), '2 new')
 })
 
 function desk() {

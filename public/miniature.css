@@ -79,6 +79,16 @@
   border-radius: 9px;
   font-weight: 600;
 }
+#floorCards em {
+  justify-self: start;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  background: #e6f0de;
+  color: #35604b;
+  padding: 3px 7px;
+  border-radius: 9px;
+}
 #draftFloor {
   display: grid;
   grid-template-columns: 46% minmax(0, 1fr);

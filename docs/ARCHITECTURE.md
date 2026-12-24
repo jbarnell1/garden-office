@@ -265,7 +265,7 @@ The [lift panel](../public/lift-panel.js) and [table note](../public/table-note.
 
 [Springs](../public/spring.js) drive every small reaction, so one can turn around part way without a jump. [Nudges](../public/nudge.js) record where an object stands before moving it and restore exactly that. Without motion a spring goes straight to its goal. [Open ground](../public/open-ground.js) keeps one building and moves a water line through its materials in the shader, instead of fading between two models.
 
-[Desk marks](../public/desk-marks.js) decide what is new at a desk and know nothing about the scene. They compare verified state between two reads: a conversation’s latest completed turn, an observed session’s signal and the ID of an explicit check report. The status board resolves which person a report belongs to. A dropped connection keeps the last known turn, so an old reply is not announced again. [Desk signals](../public/desk-signals.js) draw the marks and know nothing about their source. The marks hold a kind and a result, never message text.
+[Desk marks](../public/desk-marks.js) decide what is new at a desk and know nothing about the scene. They compare verified state between two reads: a conversation’s latest completed turn, an observed session’s signal and the ID of an explicit check report. The status board resolves which person a report belongs to. A dropped connection keeps the last known turn, so an old reply is not announced again. [Desk signals](../public/desk-signals.js) draw the marks and know nothing about their source. The marks hold a kind and a result, never message text. The lift and the list of floors summarize the same marks, and the lift chooses which floors to offer without reading the scene.
 
 ## Visiting Headquarters
 

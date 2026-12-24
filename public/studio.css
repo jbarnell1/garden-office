@@ -1845,10 +1845,32 @@ main[data-setting='hillside'] .location {
 #lift-panel .lift-here.ask {
   box-shadow: 0 0 0 3px #f0b45c70;
 }
+/* Something new on another floor, in the colour of a desk lamp. A person who
+   is waiting always comes first, and turns the whole number amber. */
+#lift-panel .fresh i {
+  position: relative;
+}
+#lift-panel .fresh i::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffb63d;
+  box-shadow:
+    0 0 0 2px #fffef9,
+    0 0 7px 2px #ffb63d8c;
+}
+.lift-floors .fresh small {
+  color: #47705c;
+}
 .lift-floors {
   position: absolute;
   left: -15px;
   bottom: 36px;
+  width: max-content;
   display: grid;
   gap: 5px;
   justify-items: start;
@@ -1860,18 +1882,29 @@ main[data-setting='hillside'] .location {
 }
 .lift-floors button {
   padding: 3px 12px 3px 3px;
-  min-height: 30px;
-  max-width: 210px;
+  min-height: 36px;
+  max-width: min(240px, var(--space));
 }
 .inward .lift-floors button {
   flex-direction: row-reverse;
   padding: 3px 3px 3px 12px;
 }
 .lift-floors span {
+  display: grid;
+  min-width: 0;
+  text-align: start;
+  line-height: 1.2;
+}
+.lift-floors b {
   overflow: hidden;
   text-overflow: ellipsis;
+  font-weight: 600;
+}
+.inward .lift-floors span {
+  text-align: end;
 }
 .lift-floors small {
+  font-size: 11px;
   font-weight: 500;
   color: #8a4b12;
 }
@@ -1930,6 +1963,10 @@ main[data-setting='hillside'] .location {
   outline-offset: 3px;
 }
 @media (max-width: 800px) {
+  .lift-floors {
+    gap: 4px;
+    bottom: 32px;
+  }
   .lift-floors button {
     min-height: 38px;
   }
