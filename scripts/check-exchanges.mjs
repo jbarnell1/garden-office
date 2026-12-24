@@ -17,17 +17,20 @@ const root = await mkdtemp(join(await realpath(tmpdir()), 'garden-exchanges-'))
 const browser = await chromium.launch({ channel: values.channel })
 if (values.shots) await mkdir(values.shots, { recursive: true })
 
-async function office(name, scene) {
+// Hooks read their seat from the environment, so record them one at a time.
+let recording = Promise.resolve()
+async function office(name, scene, seats = [1, 2]) {
   const project = join(root, name)
   await mkdir(project)
   const key = await projectKey(project)
-  const hook = async (seat, event) => {
-    process.env.GARDEN_SEAT = String(seat)
-    await recordHook(key, 'claude', { session_id: 'sample-' + seat, cwd: project, ...event })
-    delete process.env.GARDEN_SEAT
-  }
+  const hook = (seat, event) =>
+    (recording = recording.then(async () => {
+      process.env.GARDEN_SEAT = String(seat)
+      await recordHook(key, 'claude', { session_id: 'sample-' + seat, cwd: project, ...event })
+      delete process.env.GARDEN_SEAT
+    }))
   const note = (seat, to, kind, text) => publishUpdate(project, { seat, to, kind, text }, { enabled: true })
-  for (const seat of [1, 2]) {
+  for (const seat of seats) {
     await hook(seat, { hook_event_name: 'SessionStart' })
     await hook(seat, { hook_event_name: 'PreToolUse', tool_name: 'Edit' })
   }
@@ -43,7 +46,7 @@ async function office(name, scene) {
       return route.abort()
     })
     await page.goto(app.url)
-    await page.waitForFunction(() => document.querySelectorAll('#labels .label:not([hidden])').length >= 2)
+    await page.waitForFunction(() => document.querySelectorAll('#labels .label:not([hidden])').length >= 1)
     await page.waitForTimeout(1800)
     await scene({ page, hook, note })
     assert.deepEqual(issues, [])
@@ -62,7 +65,7 @@ const shot = async (page, name) => {
 
 try {
   process.env.GARDEN_OFFICE_HOME = join(root, 'state')
-  await office('Review', async ({ page, hook, note }) => {
+  const review = office('Review', async ({ page, hook, note }) => {
     await note(1, 2, 'review', 'Please check the garden gate')
     await heading(page).filter({ hasText: 'Terrace review' }).waitFor()
     await page.waitForTimeout(7000)
@@ -73,7 +76,7 @@ try {
     await shot(page, 'review-interrupted')
     console.log('Observed review went outside and a permission request ended it')
   })
-  await office('Talk', async ({ page, note }) => {
+  const talk = office('Talk', async ({ page, note }) => {
     const wait = () => page.waitForTimeout(3500)
     await note(1, 2, 'request', 'Which gate do you mean?')
     await wait()
@@ -89,6 +92,46 @@ try {
     await shot(page, 'talk-outside')
     console.log('A quick reply stayed indoors and a lasting exchange went outside')
   })
+  // Desks 1 and 6 are on different floors. The viewer chooses to follow.
+  const upstairs = async ({ page, note }) => {
+    await note(1, 6, 'review', 'Please check the upstairs gate')
+    await page.click('[data-act=follow]')
+    await heading(page).filter({ hasText: 'Terrace review' }).waitFor({ timeout: 40000 })
+  }
+  const floorOf = (page) => page.evaluate(() => document.querySelector('#floor').textContent.trim())
+  const trip = office(
+    'Trip',
+    async (scene) => {
+      const { page } = scene
+      const home = await floorOf(page)
+      await upstairs(scene)
+      assert.notEqual(await floorOf(page), home, 'the visit happens upstairs')
+      await page.waitForTimeout(12000)
+      await shot(page, 'trip-upstairs')
+      await heading(page).filter({ hasText: 'Terrace review' }).waitFor({ state: 'detached', timeout: 40000 })
+      await heading(page).filter({ hasText: 'seated' }).waitFor({ timeout: 40000 })
+      assert.equal(await floorOf(page), home, 'the visitor and the viewer come home')
+      console.log('A followed review rode the lift, met on the upstairs terrace and came home')
+    },
+    [1, 6],
+  )
+  const recalled = office(
+    'Recalled',
+    async (scene) => {
+      const { page, hook } = scene
+      const home = await floorOf(page)
+      await upstairs(scene)
+      await hook(1, { hook_event_name: 'PermissionRequest', tool_name: 'Bash' })
+      await heading(page).filter({ hasText: 'seated' }).waitFor()
+      assert.equal(await floorOf(page), home, 'the request is shown at its own desk')
+      await shot(page, 'trip-interrupted')
+      console.log('A permission request ended the lift visit at once')
+    },
+    [1, 6],
+  )
+  const results = await Promise.allSettled([review, talk, trip, recalled])
+  const failed = results.filter((r) => r.status === 'rejected')
+  if (failed.length) throw new AggregateError(failed.map((r) => r.reason), failed.map((r) => r.reason.message).join('\n'))
 } finally {
   await browser.close()
   for (const [key, value] of [['GARDEN_OFFICE_HOME', saved.home], ['GARDEN_SEAT', saved.seat]])

@@ -1,5 +1,6 @@
 import { bearing, chairTransfer, clear, departures, dist, distanceAlong, mix, ramp, roundedPath, route, seatBlock, smooth, turn, walking } from './blocking.js'
 import { terraceSites } from './terrace-sites.js'
+import { workingSession } from './working-session.js'
 
 const {abs, min,max, PI}=Math
 const stand=1.76
@@ -60,19 +61,18 @@ function rest(pose,region,clock,settled,age){
     pose.look=settled*.21*Math.sin(.87*age)
   }
 }
-function exchange(pose,kind,slot,weight,age){
+function exchange(pose,slot,weight,age){
   const speaking=.5+.5*Math.sin(age*1.37+slot*PI+.23)
   pose.talk=weight*speaking*.84
   pose.listen=weight*(1-speaking)
   pose.nod=pose.listen*smooth(Math.sin(5.7*age),.25,1)*.48
-  if(kind==='review'){
-    if(!slot)pose.reading=weight
-    else {
-      const point=weight*smooth(age,.8,1.78)*(1-smooth(age,2.77,3.81))
-      pose.incline=.21*weight
-      pose.handoff={side:1,weight:point,x:.095,y:pose.sit?.843:1.144,z:.523,yaw:.22}
-    }
-  }
+}
+
+// Two people on their feet turn most of the way to each other as they stop.
+// A chair keeps the direction it was built for.
+function facing(spots){
+  const at=spots.map(s=>s.seat??s.via.at(-1))
+  return spots.map((s,i)=>s.seat?s:{...s,yaw:turn(s.yaw,bearing(at[i],at[1-i]),.72)})
 }
 
 // A raised hand, a chair and each shoe all use the same reversible clock.
@@ -118,7 +118,8 @@ export function terraceWalk(plan,region,ids,kind='break',dwell=10){
     ids.some(i=>!Number.isInteger(i)||!plan.seats[i]&&!(plan.guest!==undefined&&i===plan.seats.length))||!Number.isFinite(dwell)||dwell<0)return
   const sites=terraceSites(plan,region)
   if(!sites)return
-  const routes=ids.map((i,slot)=>journey(plan,ids,i,sites.spots[slot],sites))
+  const spots=kind==='break'?sites.spots:facing(sites.spots)
+  const routes=ids.map((i,slot)=>journey(plan,ids,i,spots[slot],sites))
   if(routes.some(r=>!r))return
   const pickup=kind==='break'&&region==='cascadia'?.88:0
   const delays=departures(routes).map(n=>n+pickup)
@@ -149,7 +150,7 @@ export function terraceWalk(plan,region,ids,kind='break',dwell=10){
       const play=back||cancelled?clock:t
       const age=t-arrival
       const together=cancelled?0:smooth(age,0,.55)*(1-smooth(t,visit.leave-.56,visit.leave))
-      return routes.map((r,i)=>{
+      const poses=routes.map((r,i)=>{
         const local=play-delays[i]
         const pose=poseAt(r,local,back,pivot)
         pose.terrace=together>.5
@@ -158,9 +159,11 @@ export function terraceWalk(plan,region,ids,kind='break',dwell=10){
           pose.yaw=turn(pose.yaw,reverse.yaw,smooth(t,turnAt+.36,visit.leave))
         }
         if(kind==='break')rest(pose,region,local+pickup,together,age)
-        else exchange(pose,kind,i,together,age)
+        else if(kind==='chat')exchange(pose,i,together,age)
         return pose
       })
+      if(kind==='review')workingSession(poses[0],poses[1],together,age)
+      return poses
     }
   }
   return visit

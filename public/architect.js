@@ -221,8 +221,7 @@ function terraceStory(plan, kind, ids, region) {
       const poses = visit.sample(Math.min(t, visit.duration))
       const away = smooth(t, 0, 0.4) * (1 - smooth(t, visit.duration - 0.4, visit.duration))
       for (const [j, i] of ids.entries()) actors[i] = { ...poses[j], type: guest && !j ? 0 : 1 - away }
-      if (use !== 'break')
-        conversation(use === 'review' ? 'review' : 'visit', actors[ids[0]], actors[ids[1]], t - arrival - 0.4)
+      if (use === 'chat') conversation('visit', actors[ids[0]], actors[ids[1]], t - arrival - 0.4)
       if (guest) actors[ids[0]].yaw = turn(actors[ids[0]].yaw, 0, smooth(t, visit.duration - 0.5, visit.duration))
       return {
         actors,

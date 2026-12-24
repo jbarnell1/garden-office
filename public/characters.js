@@ -1141,7 +1141,10 @@ function makeHand(root, p, side) {
       hold.setXYZ(i, 0, radius * cos(bend) - 0.033 - y, 0.075 + radius * sin(bend) - z)
     }
   }
-  g.morphAttributes.position.push(hold)
+  // Point with the index finger. The others fold and the thumb stays put.
+  const point = new THREE.BufferAttribute(hold.array.slice(), 3)
+  for (let i = thumb; i < fingers[1]; i++) point.setXYZ(i, 0, 0, 0)
+  g.morphAttributes.position.push(hold, point)
   return add(root, new THREE.Mesh(g, cloth), 'Hand')
 }
 
@@ -1395,6 +1398,8 @@ export function createPerson(look = 0, { miniature = false } = {}) {
     wave = 0,
     offer = 0,
     handoff,
+    point,
+    share,
     stretch = 0,
     coffee = 0,
     brew,
@@ -1420,6 +1425,8 @@ export function createPerson(look = 0, { miniature = false } = {}) {
     const lean = 0.116 * walk + 0.088 * drive + 0.012 * walk * load + 0.125 * collect + 0.052 * glance
     const crouch = 4 * sit * (1 - sit)
     const fold = transfer?.fold ?? crouch * 0.55
+    // On a floor cushion the knees come up in front. Rest things on them.
+    const low = sit * clamp((0.4 - cushionHeight) / 0.25)
     const rest = clamp(stretch) * (1 - walk) * (1 - wave) * (1 - coffee)
     const thinking = clamp(ponder) * sit
     const keys = clamp(type + thinking)
@@ -1434,7 +1441,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
     // directed attention and choreographed steps own their contact points.
     let balance = 0,
       heel = 0
-    if (!(still || feet || transfer || visitor || contact || habit || handoff || brew)) {
+    if (!(still || feet || transfer || visitor || contact || habit || handoff || point || brew)) {
       const task = max(walk, abs(drive), crouch, keys, read, rest, coffee, abs(offer), reachWeight, notes)
       const free = 1 - clamp(max(task, wave, attention, talk, listen, abs(look), glance))
       if (free) {
@@ -1561,6 +1568,15 @@ export function createPerson(look = 0, { miniature = false } = {}) {
         0.04 * sin(t * 0.78),
         0.03 * sin(t * 1.1),
       )
+      if (share) {
+        // Lower the open book, lay it back and turn it to the other reader.
+        const open = share.weight * lift
+        book.position.y -= 0.085 * open * (1 - low)
+        book.position.x += 0.4 * sin(share.yaw) * open
+        book.position.z -= 0.4 * (1 - cos(share.yaw)) * open
+        book.rotation.x += 0.42 * open * (1 - 0.6 * low)
+        book.rotation.y += share.yaw * open
+      }
     } else book.position.copy(pelvis.position)
     for (const { side: s, leg, arm, hand, shoe, hold } of sides) {
       const step = feet ? feet[s > 0 ? 1 : 0] : footfall(phase, s)
@@ -1627,7 +1643,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
         yaw = blend(yaw, ry, amount)
         roll = blend(roll, rz, amount)
       }
-      reach(sit, 0.133 * s, 0.745, 0.134, 0.34, -0.29 * s, -0.18 * s)
+      reach(sit, 0.133 * s, 0.285 + cushionHeight + 0.08 * low, 0.134 + 0.13 * low, 0.34, -0.29 * s, -0.18 * s)
       // Hands clear the outer thighs until the knees are safely below the lap.
       wrist.x += s * 0.114 * crouch
       wrist.y += 0.132 * crouch
@@ -1729,6 +1745,13 @@ export function createPerson(look = 0, { miniature = false } = {}) {
       reach(pass, s * 0.448, shoulder.y + 0.012, 0.214, -0.23, s * 0.65, -s * 2.82)
       if (handoff?.side === s)
         reach(handoff.weight, handoff.x, handoff.y, handoff.z, -0.05, handoff.yaw, -s * Math.PI)
+      const indicate = point?.side === s ? point.weight : 0
+      if (indicate) {
+        reach(indicate, point.x, point.y, point.z, point.pitch, point.yaw, 0.12 * s)
+        wrist.y += 0.06 * sin(Math.PI * indicate)
+      }
+      const trace = share?.side === s ? share.point * read : 0
+      hand.morphTargetInfluences[3] = max(indicate, trace)
       const hello = s < 0 ? wave : 0
       if (hello) {
         // Two quick waves, then relax the elbow with the hand still up.
@@ -1796,6 +1819,16 @@ export function createPerson(look = 0, { miniature = false } = {}) {
           .add(book.position)
         wrist.lerp(target, take)
         hand.quaternion.slerp(grip.multiplyQuaternions(book.quaternion, hold), take)
+        if (trace) {
+          // Follow a line down the page with one finger, just off the paper.
+          target
+            .set(s * (0.13 - 0.02 * sin(t * 2.1)), 0.02 - 0.03 * sin(t * 0.9), -0.17)
+            .applyQuaternion(book.quaternion)
+            .add(book.position)
+          wrist.lerp(target, trace)
+          handEuler.set(0.75, -0.35 * s + share.yaw, 0.2 * s, 'YXZ')
+          hand.quaternion.slerp(grip.setFromEuler(handEuler), trace)
+        }
       }
       // Support the forearm across the bevel without burying the cuff in
       // the desk. Let the elbow fold inward again as hands return to lap.

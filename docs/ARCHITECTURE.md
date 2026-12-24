@@ -14,6 +14,8 @@ The frontage plan sets the recess, gate, planting bed and curve of the [garden w
 
 [Terrace exchanges](../public/terrace-talks.js) count distinct receipts between two people, in memory only. An uninvited outing needs an observed review, or at least four receipts in both directions within ten minutes. Everything else stays indoors. A visitor from another floor starts at the lift, uses the same reserved places and rides home. The [seat view](../public/terrace-seat.js) moves only the viewer’s camera. It reads the positions already in the frame and gives its place up as a person reaches it.
 
+A [working session](../public/working-session.js) is a pure function of two poses and a clock. It aims the reviewer’s arm at the notebook’s actual position, so new terrace places need no authored gestures. It receives no message, file or outcome. [The memory check](../scripts/check-memory.mjs) counts graphics objects where they enter WebGL, independently of the renderer’s own totals. A cache may fill, but a new record on every lap fails the check.
+
 The front court adds to the depth a person chose. `plan.interior` keeps that choice for the editor, room codes and postcards. `plan.depth` is the total, and `plan.frontage.court` is the difference, from 0.4 to 1.4 metres depending on width. The facade stands behind the court, while the steps and terraces keep to the outer edge.
 
 The [terrace outline](../public/veranda-plan.js) drives both the studio and facade. The room code reserves bit 4 for the terrace. Old codes retain their rectangular floors. Seasonal planting updates the existing vertex colors. [Window actors](../public/window-actors.js) reuse desk activity rules and the main studio reports provider state independently of animation.

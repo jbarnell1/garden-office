@@ -267,7 +267,7 @@ Choose **All floors** to see how the terraces fit the building. Automatic season
 
 Upstairs, click the terrace to visit Kyoto’s tea room, the Venice café or Cape Town’s shaded daybed. Colleagues can use these places for a moment. They do not add desks or workers.
 
-Follow the curved walk from the garden to the café. With **Meeting terrace** on, it stops at the café bay. In the animated example, play **Terrace break** to send one person outside, or **Terrace review** to watch two people look over a shared change. Each region has its own version of both. Rain and snow hide the two clips. **Take the lift** ends with a review on the terrace upstairs in dry weather.
+Follow the curved walk from the garden to the café. With **Meeting terrace** on, it stops at the café bay. In the animated example, play **Terrace break** to send one person outside, or **Terrace review** to watch two people look over a shared notebook. One explains a page, the other points something out, and they agree. Each region has its own version of both. Rain and snow hide the two clips. **Take the lift** ends with a review on the terrace upstairs in dry weather.
 
 In a connected office, a review or a lasting exchange between two people can be drawn outside, at most once every ten minutes. Choose the exchange yourself to see it sooner. The picture ends if either person leaves, finishes or needs a decision, or if it starts to rain. Messages are delivered as usual and never wait for the characters.
 

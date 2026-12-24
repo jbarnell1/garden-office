@@ -614,8 +614,9 @@ export function createStudio(canvas) {
     })
     landing = { destination, root, next, entry, seated }
     layers.prepare()
-    // Request shader compilation before the first frame of the ride.
-    renderer.compileAsync(root, camera, scene)
+    // Request shader compilation before the first frame of the ride. Nothing
+    // waits for it. Polling would outlive a landing discarded before the trip.
+    renderer.compile(root, camera, scene)
   }
 
   let grounds, groundPlan, projectPlan, guestWalk

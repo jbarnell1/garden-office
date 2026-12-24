@@ -54,11 +54,17 @@ The courtyard now sits back from the front edge, and a curved walk continues pas
 | Venice | A pause by the canal | A canal-side check-in, or a café table upstairs |
 | Cape Town | A lookout break near the penguins | Notes at the lookout or upstairs |
 
+In a review, two people share one notebook. Its author opens it toward the reviewer and follows a line on the page. The reviewer listens, then points at the same page, and both look up and agree. People on their feet turn to face each other. The order is always the same and says nothing about the actual review.
+
+![An author explaining a page over tea in Cascadia, and a reviewer pointing at the notebook on the Cape Town daybed](screenshots/terrace-notebook.webp)
+
 With Playwright and Edge installed, run these checks against the fictional office:
 
 - `node scripts/check-depth.mjs --channel msedge` sweeps the camera through low angles in all six regions.
 - `node scripts/check-visits.mjs --channel msedge` plays a break and a review in all six regions. It takes a free seat, rides the lift to a review upstairs and back, selects a desk during a visit, confirms that rain hides the clips and checks that the player fits a short window. Add `--shots` with an existing directory to keep pictures.
-- `node scripts/check-exchanges.mjs --channel msedge` starts a real local office in a disposable project with two recorded sample sessions. A review goes outside, a permission request ends it, a quick reply stays indoors and a lasting exchange goes out.
+- `node scripts/check-exchanges.mjs --channel msedge` starts a real local office in a disposable project with recorded sample sessions. A review goes outside, a permission request ends it, a quick reply stays indoors and a lasting exchange goes out. A followed review rides the lift, meets on the terrace upstairs and comes home. A permission request during that visit returns the viewer to the right floor.
+- `node scripts/check-memory.mjs --channel msedge` moves through regions, seasons, floors, layouts, outfits, decor, unused lift rides and the campus in one tab. It counts live WebGL objects until three laps in a row add none.
+- `node --test test/working-session.test.mjs` poses the real characters in all 12 terrace places and measures where each finger points.
 - `node --test test/terrace-walk.test.mjs test/canopy-view.test.mjs` covers routes, seats, lift visitors, lasting exchanges, foot height, interruptions, break timing and tree placement.
 
 The garden walk adds one mesh of 3,432 to 3,900 triangles per storey, depending on the region. A desktop [frame comparison](../scripts/check-frames.mjs) ran the Milestone 20 commit and this layout in turn on one Windows computer.
@@ -68,6 +74,18 @@ The garden walk adds one mesh of 3,432 to 3,900 triangles per storey, depending 
 | Office | 30.2 fps, 138 ms of script per second | 29.9 fps, 144 ms |
 | Moving camera | 60.1 fps, 245 ms | 60.1 fps, 271 ms |
 | Whole building | 30.0 fps, 259 ms | 29.9 fps, 265 ms |
+
+### Memory over a long day
+
+No tested route kept growing. Changing outfits took the longest to level off, at 14 laps, because each face keeps its own character ready. The same check on the Milestone 20 commit finished nine of the ten routes before the fault described below stopped it. These are the peaks from those nine:
+
+| Peak | Milestone 20 | Milestone 21 |
+| --- | ---: | ---: |
+| Geometry buffers | 135.2 MB | 136.8 MB |
+| Live buffers | 4,422 | 4,430 |
+| Textures | 307 | 307 |
+
+JavaScript memory after an identical 12-step tour was 27.9 MB, against 28.8 MB for Milestone 21. The browser keeps or frees one block of about 10 MB at its own pace, so single readings can differ by that much. The check also found an older fault. Leaving before a prepared lift ride started could raise an error while its materials were still compiling. That no longer happens.
 
 ### Rendering comparisons
 
@@ -88,6 +106,6 @@ The garden walk adds one mesh of 3,432 to 3,900 triangles per storey, depending 
 
 On an RTX 4070 SUPER a frame took between 3 and 8 ms with or without each adopted technique. The differences were within the variation between runs.
 
-These runs used simulated workers. A live provider, a physical phone and memory use have not been measured for this milestone.
+These runs used simulated workers. A live provider and a physical phone have not been tried for this milestone.
 
 [User guide](GUIDE.md#how-the-landscape-works) · [Architecture](ARCHITECTURE.md) · [Milestone 20](../PLAN.md#20-architecture-atmosphere-and-life) · [Milestone 21](../PLAN.md#21-life-on-the-terraces)
