@@ -16,7 +16,14 @@ const cast = [
   'Finn',
   ...names.filter((v) => !['Maya', 'Ada', 'Theo', 'Iris', 'Ben', 'Aya', 'Finn'].includes(v)),
 ]
-export function buildOffice(key, settings = {}, sessions = null, now = Date.now(), linkedWorkspace = false) {
+export function buildOffice(
+  key,
+  settings = {},
+  sessions = null,
+  now = Date.now(),
+  linkedWorkspace = false,
+  kept = [],
+) {
   const example = sessions === null
   const {
     width,
@@ -37,8 +44,9 @@ export function buildOffice(key, settings = {}, sessions = null, now = Date.now(
     pins,
     settings.reviewSeat,
     settings.homes,
+    new Set(kept),
   )
-  const size = Math.max(1, roles.length, ...occupied.keys())
+  const size = Math.max(1, roles.length, ...occupied.keys(), ...kept)
   const inferred = [...(settings.inferred ?? [])]
   const bays = [...(settings.bays ?? [])]
   const floors = []

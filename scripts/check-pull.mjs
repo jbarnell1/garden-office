@@ -152,7 +152,11 @@ async function verify(touch, demo) {
       await click('[data-follow]')
       await wait('[data-followed] .pull-stamp')
       await click('.modalHead button')
-      await click('#example')
+      // The example is a place to visit once nobody's desk is open.
+      await click('#profile [data-act=dismiss]')
+      const tools = page.locator('[data-office-tools]:not([open]) summary')
+      if (await tools.count()) await click('[data-office-tools] summary')
+      await click('[data-act=example]')
     }
     await advance(120000)
     assert.equal(checks.length, demo ? 1 : 4)

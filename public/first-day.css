@@ -133,3 +133,42 @@
   font-size: 13px;
   padding: 9px;
 }
+#arrival-invite.front-door {
+  display: grid;
+  gap: 4px;
+  padding: 18px 16px 10px;
+}
+.front-door > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#arrival-invite.front-door img {
+  width: 54px;
+  height: 54px;
+}
+.front-door h2 {
+  font:
+    500 21px/1.2 Fraunces,
+    Georgia,
+    serif;
+  letter-spacing: -0.03em;
+  text-transform: none;
+  color: #304b3d;
+  margin: 0;
+}
+.front-door p {
+  margin: 6px 0 4px;
+  line-height: 1.5;
+}
+#arrival-invite.front-door .primary {
+  margin: 6px 0 0;
+  padding: 11px 16px;
+  justify-content: center;
+  color: white;
+}
+#arrival-invite.front-door [data-arrival='example'] {
+  justify-self: center;
+  min-height: 40px;
+  font-weight: 500;
+}

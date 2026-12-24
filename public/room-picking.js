@@ -59,6 +59,7 @@ export function roomPicker({
   nook,
   stereo,
   desks = [],
+  chairs = [],
   actors = [],
   lift,
   doors = [],
@@ -97,7 +98,7 @@ export function roomPicker({
     )
   // Include the curved reception apron and front shelves in the broad
   // pass. The actual triangle decides ownership, never the nearest seat.
-  const stations = desks.map((desk) => target(desk, 0.35))
+  const stations = [...desks.map((desk) => target(desk, 0.35)), ...chairs.map((chair) => target(chair, 0.2))]
   // The cast can move to a neighbour's desk. Only the approximate bounds
   // move with them. The final hit uses their posed clothing and furniture.
   const garden = new Box3()
@@ -164,6 +165,9 @@ export function roomPicker({
     if (index >= 0) return actors[index].root.userData.departing ? undefined : { index }
     const seat = fittingSeat(hit) ?? desks.findIndex((desk) => inside(hit.object, desk))
     if (seat >= 0) return { index: seat }
+    // An empty chair speaks for its desk.
+    const chair = chairs.findIndex((item) => inside(hit.object, item))
+    if (chair >= 0) return { index: chair }
     if (telescope && inside(hit.object, telescope)) return 'telescope'
     if (exhibit && inside(hit.object, exhibit)) return 'exhibit'
     if (inside(hit.object, lift)) return 'lift'

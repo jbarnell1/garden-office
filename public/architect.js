@@ -44,6 +44,7 @@ export function allocate(
   pins = {},
   reviewSeat,
   homes,
+  kept = new Set(),
 ) {
   const active = sessions.filter((p) => isActive(p, now) || Object.values(pins).includes(p.id))
   const occupied = new Map(),
@@ -70,7 +71,7 @@ export function allocate(
     .sort((a, b) => Number(!!a.parent) - Number(!!b.parent) || a.at - b.at)
   const nearby = (p, desk) => {
     const base = Math.floor((desk - 1) / capacity) * capacity
-    for (let i = 1; i <= capacity; i++) take(p, base + i)
+    for (let i = 1; i <= capacity; i++) if (!kept.has(base + i)) take(p, base + i)
   }
   if (homes) {
     // Keep continuing occupants. Try all exact matches before seating a
@@ -86,7 +87,8 @@ export function allocate(
     if (parent) nearby(p, parent)
     if (!assigned[p.id]) {
       let n = 1
-      while (occupied.has(n) || n === reviewSeat) n++
+      // Someone who is away still has their desk. A newcomer sits elsewhere.
+      while (occupied.has(n) || n === reviewSeat || kept.has(n)) n++
       take(p, n)
     }
   }

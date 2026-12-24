@@ -150,7 +150,8 @@ try {
   await pair()
   await count('waiting', 1)
   phase = 'leave project'
-  await desk.click('#example')
+  await desk.click('[data-office-tools] summary')
+  await desk.click('[data-act=example]')
   await wait(phone, '#invite')
   assert.ok(!(await desk.isVisible('#sharing-pocket')))
   assert.deepEqual(errors, [])

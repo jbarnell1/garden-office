@@ -58,11 +58,11 @@ The JavaScript files live under `Contents/Resources/app`. This lets a host launc
 
 ## Open a project
 
-1. Open **Garden Office** in Finder. The welcome example starts with a private empty folder under Electron's app data directory. It never infers a project from Finder's working directory.
+1. Open **Garden Office** in Finder. The first window is an empty office that asks where you’re working today. It uses a private empty folder under Electron's app data directory. It never infers a project from Finder's working directory.
 2. Use **⌘O** and choose one local project. Follow the [connection guide](CONNECT.md) for Claude Code, Codex or Copilot CLI. The Codex reader has a separate native picker under **File → Codex reader…**.
 3. Use **⌘⇧M** to keep a [small companion](DESKTOP.md#keep-a-companion-beside-your-editor) beside your editor. Choose **Keep companion on top** from the sprout menu if you like. Press **⌘⇧J** in Garden Office to visit the first waiting desk. Approvals remain in the original app.
 
-Choose **File → Reopen last project on launch** to return to this folder on a normal launch. This starts off. [Resume for this project](DESKTOP.md#keep-watching-a-project) separately restores Claude’s read-only watch. To choose a specific local project from Terminal, run the following command with your installed paths.
+A normal launch returns to this folder. Clear **File → Reopen last project on launch** to forget it. [Resume for this project](DESKTOP.md#keep-watching-a-project) separately restores Claude’s read-only watch. To choose a specific local project from Terminal, run the following command with your installed paths.
 
 ```sh
 "/Applications/Garden Office.app/Contents/MacOS/Garden Office" --project "$HOME/Work/Garden Studio"

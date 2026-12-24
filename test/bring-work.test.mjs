@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { deskRoom, seatChosen, taskLabel } from '../public/contracts-bring.js'
+import { awayDesks, deskRoom, seatChosen, taskLabel, withoutDesk } from '../public/contracts-bring.js'
 import { workFolders } from '../public/bring-work.js'
+import { lately } from '../public/desk-invitation.js'
+import { buildOffice } from '../public/work.js'
 import { conversationLimits, validName, validTopic } from '../public/contracts-conversation.js'
 
 const names = ['Ivy', 'Theo', 'June']
@@ -77,4 +79,56 @@ test('the office lists its own checkouts and added folders, and tells namesakes 
       ['y', true],
     ],
   )
+})
+
+test('an away person keeps their desk until someone is really there', () => {
+  const card = (id, seat, at, extra) => ({ id, seat, at, name: 'Desk ' + id, ...extra })
+  const catalog = {
+    rows: [{ id: 'live', seat: 3, state: 'idle' }, { id: 'done', seat: 5, state: 'closed' }],
+    recent: [
+      card('a', 1, 10),
+      card('newer', 1, 20),
+      card('b', 2, 30),
+      card('c', 3, 40),
+      card('open', 4, 50, { open: 'live' }),
+      card('d', 5, 60),
+      card('bad', 0, 70),
+    ],
+  }
+  const away = awayDesks(catalog, new Map([[2, { name: 'Observed' }]]))
+  assert.deepEqual([...away].map(([seat, r]) => [seat, r.id]).sort(), [[1, 'newer'], [5, 'd']])
+  // Nobody is lost. Everyone without a visible desk can be offered another.
+  assert.deepEqual(withoutDesk(catalog, away).map((r) => r.id), ['bad', 'c', 'b', 'a'])
+  assert.equal(awayDesks(undefined).size, 0)
+  assert.deepEqual(withoutDesk(undefined, new Map()), [])
+})
+
+test('an invited chat takes the exact desk, never one with somebody at it', () => {
+  const catalog = { rows: [], recent: [{ seat: 1, name: 'Ivy' }] }
+  const seated = (at, occupied) => seatChosen({ picks: [pick(1)], catalog, occupied, names, at })[0].seat
+  assert.equal(seated(6), 6)
+  assert.equal(seated(1), 1)
+  assert.equal(seated(6, new Map([[6, { name: 'June' }]])), 2)
+  for (const at of [0, 1.5, '6', conversationLimits.seats + 1]) assert.equal(seated(at), 2)
+})
+
+test('saved desks open their floor and stay clear for the people who are away', () => {
+  const now = Date.now()
+  const worker = { id: 'aa', session: 'aa', host: 'claude', type: 'read', at: now }
+  const office = buildOffice('garden', {}, [worker], now, false, [1, 2, 9])
+  assert.equal(office.assigned.aa, 3)
+  assert.equal(office.floors.length, 3)
+  assert.ok(office.floors[2].people.length)
+  // Only real people count as seated, and nobody already seated is moved.
+  assert.equal(office.occupied.size, 1)
+  assert.equal(buildOffice('garden', { assigned: { aa: 1 } }, [worker], now, false, [1]).assigned.aa, 1)
+})
+
+test('a chat says when it was last used in the fewest words', () => {
+  const now = new Date(2026, 5, 18, 9, 0).getTime()
+  assert.equal(lately(undefined, now), '')
+  assert.equal(lately(new Date(2026, 5, 17, 23, 50).getTime(), now), 'Yesterday')
+  assert.match(lately(new Date(2026, 5, 18, 0, 10).getTime(), now), /10/)
+  assert.doesNotMatch(lately(new Date(2026, 5, 14, 9, 0).getTime(), now), /\d/)
+  assert.match(lately(new Date(2026, 4, 2, 9, 0).getTime(), now), /2/)
 })

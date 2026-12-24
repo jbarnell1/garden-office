@@ -12,6 +12,40 @@ export function arrivalSummary(catalog) {
   return { providers, connected, missing: links.length - connected, available }
 }
 
+// The first thing someone sees with no project open. Choosing a folder is the
+// native picker's job. The example is somewhere to look around, not a default.
+function frontDoor({ invite, face, desktop, beforeSwitch, visitExample }) {
+  invite.classList.add('front-door')
+  invite.innerHTML = `<div>${face}<h2>Where are you working today?</h2></div>
+    <p>Open the folder you work in. The chats you’ve already started can take a desk there, and nothing begins until you say so.</p>
+    <button type="button" class="primary" data-arrival="folder">${icon('folder-open', 16)}Open a folder…</button>
+    <small role="status"></small>
+    <button type="button" data-arrival="example">Look around the example office${icon('chevron-right', 14)}</button>`
+  const choose = invite.querySelector('[data-arrival=folder]')
+  const status = invite.querySelector('[role=status]')
+  async function open() {
+    if (choose.disabled) return
+    choose.disabled = true
+    status.textContent = ''
+    try {
+      await beforeSwitch()
+      await desktop.chooseProject()
+    } catch {
+      status.textContent = 'Couldn’t open that folder. Try again.'
+    } finally {
+      choose.disabled = false
+    }
+  }
+  choose.onclick = open
+  invite.querySelector('[data-arrival=example]').onclick = visitExample
+  return {
+    open,
+    show(empty, atHome) {
+      invite.hidden = !atHome
+    },
+  }
+}
+
 // This introduction is local copy. It never submits a turn, changes trust
 // settings or looks up provider histories. Every exit uses a normal office action.
 export function arrivalGuide({
@@ -24,26 +58,29 @@ export function arrivalGuide({
   chats,
   practice,
   beforeSwitch,
+  visitExample,
   finished,
   remember,
   available,
   canPractice,
 }) {
   const face = validPortrait(portrait) ? '<img alt="" src="' + portrait + '">' : ''
+  // Without a project the office is empty and asks where the work is.
   const welcome = !project.explicit && !!desktop?.chooseProject
+  if (welcome) return frontDoor({ invite, face, desktop, beforeSwitch, visitExample })
   function complete() {
     invite.hidden = true
     if (!finished()) remember()
   }
   const item = (name, label, symbol, primary = false) =>
     `<button type="button" data-arrival="${name}" class="${primary ? 'primary' : 'secondary'}">${icon(symbol, 16)}${label}</button>`
-  invite.innerHTML = `<button type="button" data-intro>${face}<span>${welcome ? 'Choose your first project' : 'A first visit with Maya'}</span>${icon('chevron-right', 15)}</button>
+  invite.innerHTML = `<button type="button" data-intro>${face}<span>A first visit with Maya</span>${icon('chevron-right', 15)}</button>
     <button type="button" data-skip aria-label="Skip introduction" title="Skip introduction">${icon('x', 15)}</button>`
   invite.querySelector('[data-intro]').onclick = open
   invite.querySelector('[data-skip]').onclick = complete
 
   function open() {
-    if (!welcome && !available()) return
+    if (!available()) return
     sheet(
       'A first visit',
       `<section id="arriving">
@@ -53,19 +90,12 @@ export function arrivalGuide({
     )
     const root = modal.querySelector('#arriving')
     const body = root.querySelector('[data-lesson-body]')
-    const here = () => modal.open && root.isConnected && (welcome || available())
+    const here = () => modal.open && root.isConnected && available()
     root.querySelector('[data-end-intro]').onclick = () => {
       complete()
       modal.close()
     }
-    const folder = desktop?.chooseProject
-      ? item(
-          'folder',
-          welcome ? 'Choose project folder…' : 'Open a different project…',
-          'folder-open',
-          welcome,
-        )
-      : ''
+    const folder = desktop?.chooseProject ? item('folder', 'Open a different project…', 'folder-open') : ''
     const sample = canPractice() ? item('sample', 'Try a fictional conversation', 'sprout') : ''
     function paint(html) {
       body.innerHTML = html
@@ -138,16 +168,12 @@ export function arrivalGuide({
       if (action === 'bring') chats.bring()
       if (action === 'chat') chats.launch()
     })
-    if (welcome)
-      paint(
-        `<h3>Shall we open an office?</h3><p>Choose a project folder. You can link more repositories or bring in a conversation later.</p>${folder}${sample}<small>Choosing a project won’t start a conversation.</small>`,
-      )
-    else check()
+    check()
   }
   return {
     open,
     show(empty) {
-      invite.hidden = finished() || !(welcome || (available() && empty))
+      invite.hidden = finished() || !(available() && empty)
     },
   }
 }

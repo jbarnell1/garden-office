@@ -435,7 +435,7 @@ function showContext() {
   const selected = locate(selectedId)
   if (introduction) {
     const empty = !chats.count && sessions.every(p=>p.resident)
-    introduction.show(empty)
+    introduction.show(empty, atDoor())
     if (selected || overview || playback.current || liveReplay || quiet) $('#arrival-invite').hidden = true
   }
   const ownChat =
@@ -581,6 +581,11 @@ async function returnHost(grant) {
 }
 const supportsInvitations = () => !!(local && project?.explicit && !project.simulation && !project.hosted)
 let resting = false
+// The desktop app opens on real work. Until a folder is chosen, that is an
+// empty office with the question at its door.
+const worksHere = () =>
+  !project.hosted && !project.simulation && (project.explicit || !!window.gardenDesktop?.chooseProject)
+const atDoor = () => local && worksHere() && !project.explicit
 const driveAvailable = () => supportsInvitations() && !disconnected && !resting
 let invitedVisit, chatVisit, profileOnly, irisSample
 let countsForPocket
@@ -637,6 +642,10 @@ const chats = deskChat({
     capacity: office.capacity,
     levels: floorCount(),
   }),
+  openFolder: () => introduction?.open(),
+  desksChanged() {
+    if (driveAvailable() && loaded && !playback.current && !liveReplay) sync()
+  },
   changed() {
     if (!driveAvailable() || !loaded) return
     hq?.refreshVisitor()
@@ -712,9 +721,29 @@ function occupants(events, settings, previous, includeOwned = driveAvailable()) 
   }
   return rows
 }
-function inviteAt(index) {
-  if (!driveAvailable() || pair[index] || index < 0 || index >= pair.length) return
-  chats.launch({ seat: floor().base + index + 1 })
+// Say what the room already shows, once. The desks themselves do the rest.
+function deskNote(empty) {
+  if (!driveAvailable() || !loaded) return ''
+  const names = [...chats.desks.away().values()].map(chats.nameOf)
+  if (names.length) {
+    const shown = names.length > 3 ? [...names.slice(0, 2), names.length - 2 + ' others'] : names
+    return new Intl.ListFormat('en').format(shown) + (names.length === 1 ? ' is' : ' are') + ' away. Visit their ' + (names.length === 1 ? 'desk' : 'desks') + ' to welcome them back.'
+  }
+  return empty ? 'Every desk is free. Rest on one to bring someone in.' : ''
+}
+// Empty desks on this floor, with whoever is away from them. Only a real
+// office offers a desk, only once it knows who is already here, and never in
+// the middle of a visit or a standup.
+function openDesks() {
+  if (!((driveAvailable() && loaded) || atDoor()) || selectedId || overview || playback.current || liveReplay || quiet || flight)
+    return []
+  const away = chats.desks.away()
+  return pair.map((p, i) => {
+    if (p) return
+    const number = floor().base + i + 1
+    const card = away.get(number)
+    return { id: card?.id ?? 'desk-' + number, name: card && chats.nameOf(card), number, door: atDoor() }
+  })
 }
 const claude = claudeWatch(() => {
   if (loaded && local && !playback.current && !liveReplay) updatePanel()
@@ -766,6 +795,7 @@ function refreshFloors() {
   if (focused) list.children[Math.min(+focused, list.children.length - 1)]?.focus({ preventScroll: true })
 }
 let introduction
+let desks = []
 const dryOutside = () => !landscape.air.rain && !landscape.air.snow
 const talks = terraceTalks()
 // A follow the viewer asked for can always go outside. Observed exchanges
@@ -864,9 +894,20 @@ function rebuild(reset = false) {
     updatePanel()
   }
 }
+const keptDesks = () => (driveAvailable() ? [...chats.desks.away().keys()] : [])
 function sync(settings = config(), reset = false) {
   office = local
-    ? dress(buildOffice(project.id, settings, sessions, Date.now(), worktrees.some((t) => t.workspace)), office)
+    ? dress(
+        buildOffice(
+          project.id,
+          settings,
+          sessions,
+          Date.now(),
+          worktrees.some((t) => t.workspace),
+          keptDesks(),
+        ),
+        office,
+      )
     : buildOffice('canopy', settings, null)
   engine.preparePortraits(office.floors)
   const dest = locate(selectedId)
@@ -941,16 +982,21 @@ function updatePanel() {
   $('#levels').title = waiting ? 'Choose floor · A session needs you' : 'Choose floor'
   $('#example').classList.toggle('on', !local)
   $('#local').classList.toggle('on', local)
+  // Real work needs no switch beside it. The example keeps a way back.
+  const settled = worksHere()
+  $('.choices').hidden = settled && local
+  $('#example').hidden = settled
+  if (settled) label('#local', project.explicit ? 'Back to ' + project.name : 'Back to your office')
   $('#add-chat').hidden = !driveAvailable() || !!standup || !!liveReplay
   $('#player').hidden = feed
   $('button[data-act=director]').hidden = feed
   $('#stories').hidden = local || !!standup || !!liveReplay
-  $('#observations').hidden = !local && !standup && !liveReplay
+  $('#observations').hidden = atDoor() || (!local && !standup && !liveReplay)
   $('#people').classList.toggle('dense', pair.filter(Boolean).length > 4)
   const highlights = local && !chats.waiting().length && offerStory()
   $('#gather').disabled =
     !highlights && !office.floors.some((f) => f.people.some((p) => p && (!p.resident || p.resident.tag)))
-  $('#gather').hidden = !!standup || !!liveReplay || (driveAvailable() && !sessions.length && $('#gather').disabled)
+  $('#gather').hidden = atDoor() || !!standup || !!liveReplay || (driveAvailable() && !sessions.length && $('#gather').disabled)
   $('#gather').innerHTML =
     icon('messages-square') +
     (highlights
@@ -958,7 +1004,7 @@ function updatePanel() {
         ? 'Resume standup'
         : 'Standup · ' + story.moments.length + (story.moments.length === 1 ? ' update' : ' updates')
       : 'Standup')
-  label('#projectTitle', project.hosted ? project.name + ' · Demo' : local ? project.name : 'Canopy')
+  label('#projectTitle', project.hosted ? project.name + ' · Demo' : atDoor() ? 'No project open' : local ? project.name : 'Canopy')
   const need = story?.needs?.[0]
   const learning = practice?.display({
     active: local && arrival.morning && !standup && !disconnected,
@@ -978,7 +1024,8 @@ function updatePanel() {
       'afterbegin',
       `<button class="clip" data-act="practiceChat"><span>${icon('messages-square', 19)}</span><div><b>Practice chat</b><small>Fictional · No account</small></div>${icon('chevron-right', 16)}</button>`,
     )
-  tags.sync(pair, selectedId, options.tags)
+  desks = openDesks()
+  tags.sync(pair, selectedId, options.tags, desks)
   $('#people').innerHTML = pair
     .map((p, i) => {
       if (!p) return ''
@@ -1043,6 +1090,7 @@ function updatePanel() {
     }
     const reception = driveAvailable() && !project.simulation
     if (reception) tools.push(secondary('introduction', 'First visit', 'sprout'))
+    if (worksHere()) tools.push(secondary('example', 'Visit the example', 'eye'))
     const actionsMarkup = reception
       ? receptionActions(engine.castPortraits[0], empty && !chats.count, tools, box.querySelector('[data-office-tools]')?.open)
       : '<div class="office-tools">' + tools.join('') + '</div>'
@@ -1061,6 +1109,7 @@ function updatePanel() {
     const markup = liveReplay
       ? `<h2>Illustration · ${actions[kind][0]}</h2><p>${esc(liveReplay.source)} · ${clockText(liveReplay.at)}. Movements are staged.</p>${liveReplay.trip ? '<p>' + esc(liveReplay.a.name) + ' · Floor ' + (liveReplay.a.level + 1) + ' → ' + esc(liveReplay.b.name) + ' · Floor ' + (liveReplay.b.level + 1) + '</p>' : ''}${secondary('feed', local ? 'Return to live view' : 'End visit')}`
       : `<h2${reception && empty ? ' hidden' : ''}>${disconnected ? 'Feed unavailable' : empty ? 'No one at a desk' : office.occupied.size + ' seated · ' + sessions.length + ' recent'}</h2>
+   ${deskNote(empty && reception) ? `<p class="desk-note">${esc(deskNote(empty && reception))}</p>` : ''}
    ${chats.ended ? `<p role="status">${esc(chats.ended)}</p>${secondary('acknowledgeChat', 'Dismiss', 'x')}` : ''}
    ${actionsMarkup}
    ${link ? secondary('follow', 'Follow ' + esc(link.a.name) + ' → ' + esc(link.b.name) + ' · F' + (link.b.level + 1), 'layers') : ''}
@@ -1488,7 +1537,7 @@ async function readActivity() {
           const building =
             e.kind === 'deliver' && e.from
               ? before
-              : (current ??= buildOffice(project.id, config(), rows, Date.now(), office?.linkedWorkspace))
+              : (current ??= buildOffice(project.id, config(), rows, Date.now(), office?.linkedWorkspace, keptDesks()))
           rememberEvent(e, building)
         }
       }
@@ -1709,6 +1758,8 @@ function draw(dt, dirty, reserve) {
         ? { kind: voice.kind, seat: pair.findIndex((p) => p?.presence?.visit === voice.id) }
         : null,
     occupied: pair,
+    away: desks.map((d) => d?.name),
+    beckon: Number(peek?.anchor?.dataset.free ?? -1),
     rain: landscape.air.rain,
     setting: options.setting,
     level,
@@ -1740,6 +1791,7 @@ function draw(dt, dirty, reserve) {
     result.playerMoving ||
     result.catMoving ||
     result.greeting ||
+    result.turning ||
     (!feed && playing) ||
     (ambient && (standup || result.actors.some((p) => p.walk > 0 || p.departing)))
   const hz = frameRate({ focused, reserve, quiet, moving: !modal.open && moving, animated: (feed || visiting) && ambient })
@@ -2434,6 +2486,9 @@ function handleAction(id) {
     case 'reviewMoment':
       markSeen(playback.row.ids)
       break
+    case 'example':
+      source(false)
+      break
     case 'introduction':
       introduction?.open()
       break
@@ -2734,7 +2789,11 @@ function bind() {
   keyHints()
   const hint = roomHints(canvas, options)
   peek = bindPeek({
-    highlight: highlightWindows,
+    desk: chats.desks.view,
+    highlight(input) {
+      highlightWindows(input)
+      invalidate()
+    },
     pick(x, y) {
       const rect = canvas.getBoundingClientRect()
       const left = x - rect.left,
@@ -2753,6 +2812,7 @@ function bind() {
           : action === 'seat' ? (camera.byWindow === 'seat' ? 'Return to the room' : seatTitle(options.region, level))
           : action === 'gather' && $('#gather').textContent
       hint(action, left, top, quiet || modal.open, title)
+      if (action === 'invite') return pickTag(hit.index)
       if (
         !hit ||
         action ||
@@ -2771,6 +2831,11 @@ function bind() {
       // A same-floor illustration can start just before a desk hover.
       // Keep its occupants inspectable. A lift has a temporary guest.
       if (quiet || playback.current || liveReplay?.trip || flight) return
+      const free = button.dataset.free
+      if (free !== undefined) {
+        const place = desks[+free]
+        return place && { p: { id: place.id }, desk: place }
+      }
       const m = locate(button.dataset.peer || pair[+button.dataset.person]?.id)
       if (!m || m.p.id === selectedId) return
       const zone = floor(m.level).plan.zones[m.index]
@@ -2925,7 +2990,9 @@ function bind() {
   function roomAction(hit) {
     const action =
       hit?.action ??
-      (driveAvailable() && Number.isInteger(hit?.index) && !pair[hit.index] ? 'invite' : undefined)
+      ((driveAvailable() || atDoor()) && Number.isInteger(hit?.index) && !pair[hit.index]
+        ? 'invite'
+        : undefined)
     if (!action || overview || flight || (modal.open && !decorEditor.active)) return
     if (action === 'pet') return options.motion ? action : undefined
     if (decorEditor.active) return
@@ -2969,7 +3036,7 @@ function bind() {
     select(hit, touch) {
       if (hq.active) return hq.select(hit)
       const action = roomAction(hit)
-      if (action === 'invite') return inviteAt(hit.index)
+      if (action === 'invite') return peek.pin(pickTag(hit.index))
       if (action) return useObject(action)
       if (decorEditor.active) return
       if (overview) {
@@ -3223,7 +3290,7 @@ async function start() {
     introduction = arrivalGuide({
       invite: $('#arrival-invite'), project, portrait: engine.castPortraits[0],
       sheet, modal, desktop: window.gardenDesktop, chats, practice: practiceChat,
-      beforeSwitch, available: driveAvailable,
+      beforeSwitch, available: driveAvailable, visitExample: () => source(false),
       canPractice: () => !local || (sessions.every(p => p.resident) && !chats.count),
       finished: () => options.visitedOffice,
       remember() {
@@ -3232,7 +3299,7 @@ async function start() {
       },
     })
   }
-  source(project.explicit)
+  source(project.explicit || worksHere())
   landscape.update()
   bind()
   window.gardenDesktop?.onResting?.(setResting)

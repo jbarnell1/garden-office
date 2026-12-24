@@ -162,7 +162,7 @@ async function localCheck(browser, startServer, path, touch) {
     if (values.shots)
       await page.screenshot({ path: join(values.shots, viewport.width + '-' + name + '.png') })
   }
-  let practicing = true
+  let practicing = false
   page.setDefaultTimeout(18000)
   page.on('pageerror', (error) => issues.push(error.message))
   try {
@@ -183,6 +183,9 @@ async function localCheck(browser, startServer, path, touch) {
     await page.goto(app.url + '#conversation')
     await wait('#observations ' + practice)
     assert.equal(await page.isVisible('#conversation'), false)
+    // The office first reads its own saved desks. Practice then asks nothing.
+    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {})
+    practicing = true
     await shot('welcome')
     if (touch) await click('#observations ' + practice)
     else await page.locator('#observations ' + practice).press('Enter')
@@ -221,7 +224,8 @@ async function localCheck(browser, startServer, path, touch) {
     await wait('.cv-files button:not([disabled])')
     await click('[data-chat=back]')
     practicing = true
-    await click('#example')
+    await click('[data-office-tools] summary')
+    await click('[data-act=example]')
     await shot('example')
     await click('#clips ' + practice)
     await wait('.cv-action:has-text("reservations.js")')

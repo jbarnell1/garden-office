@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, realpath, rename, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -150,11 +150,21 @@ test('Watch and planner work in a plain directory, names are opt-in and never en
   })
 })
 
-test('last project is separate, opt-in and never overrides --project or follows a replacement', async (t) => {
+test('the last project returns by default, never overrides --project or follows a replacement', async (t) => {
   const { home, active, parent, child, store } = await fixture(t)
-  assert.equal(store.reopening(), false)
+  const saved = () => readFile(join(home, 'garden-startup.json'), 'utf8')
+  assert.equal(store.reopening(), true)
   assert.equal(await store.resolveLast({}), undefined)
-  await store.reopen(active.folder)
+  // Turning it off clears the path, and later visits stay unrecorded.
+  await store.visited(active.folder)
+  assert.match(await saved(), /Notebook/)
+  await store.reopen(false, active.folder)
+  assert.equal(store.reopening(), false)
+  assert.doesNotMatch(await saved(), /Notebook/)
+  await store.visited(active.folder)
+  assert.doesNotMatch(await saved(), /Notebook/)
+  assert.equal(await startupChoices(home).resolveLast({}), undefined)
+  await store.reopen(true, active.folder)
   assert.equal(store.reopening(), true)
   assert.deepEqual(await startupChoices(home).resolveLast({}), active.folder)
   const launch = projectOptions(['Garden Office', '--project', child])
@@ -163,9 +173,12 @@ test('last project is separate, opt-in and never overrides --project or follows 
   await rename(parent, parent + '.old')
   await mkdir(parent)
   assert.equal(await store.resolveLast({}), undefined)
-  await store.reopen(undefined)
+  await store.reopen(false)
   assert.equal(store.reopening(), false)
-  assert.doesNotMatch(await readFile(join(home, 'garden-startup.json'), 'utf8'), /Notebook/)
+  assert.doesNotMatch(await saved(), /Notebook/)
+  // An unreadable file is not permission to start recording again.
+  await writeFile(join(home, 'garden-startup.json'), '{')
+  assert.equal(store.reopening(), false)
 })
 
 test('only an authorized linked watch resumes, after verifying the same folder and checkout', async (t) => {

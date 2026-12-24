@@ -3,7 +3,7 @@ import { conversationLimits, validName, validSeat, validTopic } from './contract
 // Rules for giving desks to conversations someone already had. Choosing one
 // saves a private link. It never opens a provider, sends text or grants access.
 
-/** @typedef {{seat?:unknown, name?:string, state?:string}} Placed */
+/** @typedef {{id?:string, seat?:unknown, name?:string, state?:string, at?:number, open?:string, elsewhere?:boolean, missing?:boolean, topic?:string, tree?:string|null, provider?:string}} Placed */
 /** @typedef {{rows?:Placed[], recent?:Placed[], historyUnavailable?:boolean}} Catalog */
 /** @typedef {{key:string, provider:string, tree:string|null, id:string, title?:string, branch?:string, at?:number, readOnly?:boolean}} Found */
 
@@ -39,15 +39,41 @@ export function deskRoom(catalog, occupied = new Map()) {
   return Math.max(0, Math.min(free, conversationLimits.recent - (catalog.recent?.length ?? 0)))
 }
 
-// One person, one free desk and one task label per chosen conversation.
-/** @param {{picks:Found[], catalog:Catalog, occupied?:Map<number,{name?:string}>, names:readonly string[]}} input */
-export function seatChosen({ picks, catalog, occupied = new Map(), names }) {
+/** @param {Placed} a @param {Placed} b */
+const newest = (a, b) => (b.at ?? 0) - (a.at ?? 0)
+
+// A saved link keeps its desk while its conversation is closed. Whoever is
+// really there comes first, and one desk shows only its latest person.
+/** @param {Catalog | undefined} catalog @param {Map<number, unknown>} [occupied] @returns {Map<number, Placed>} */
+export function awayDesks(catalog, occupied = new Map()) {
+  const away = new Map()
+  const live = new Set((catalog?.rows ?? []).filter((r) => r.state !== 'closed').map((r) => r.seat))
+  for (const card of [...(catalog?.recent ?? [])].sort(newest)) {
+    const { seat } = card
+    if (card.open || !validSeat(seat) || occupied.has(Number(seat)) || live.has(seat) || away.has(seat)) continue
+    away.set(seat, card)
+  }
+  return away
+}
+
+// People with a saved conversation whose own desk is taken by someone else.
+/** @param {Catalog | undefined} catalog @param {Map<number, Placed>} away */
+export function withoutDesk(catalog, away) {
+  const shown = new Set([...away.values()].map((card) => card.id))
+  return (catalog?.recent ?? []).filter((card) => !card.open && !shown.has(card.id)).sort(newest)
+}
+
+// One person, one free desk and one task label per chosen conversation. A
+// single chat can ask for the desk it was invited to.
+/** @param {{picks:Found[], catalog:Catalog, occupied?:Map<number,{name?:string}>, names:readonly string[], at?:number}} input */
+export function seatChosen({ picks, catalog, occupied = new Map(), names, at }) {
   const seats = new Set([...occupied.keys(), ...seatsIn(catalog)])
   const people = new Set(
     [...occupied.values(), ...(catalog?.rows ?? []), ...(catalog?.recent ?? [])].map((p) => p?.name),
   )
   const result = []
-  let seat = 1
+  let seat = validSeat(at) && !occupied.has(Number(at)) ? Number(at) : 1
+  if (at === seat) seats.delete(seat)
   for (const pick of picks.slice(0, deskRoom(catalog, occupied))) {
     while (seats.has(seat)) seat++
     seats.add(seat)

@@ -5,16 +5,18 @@ import { digest, isOpaque } from '../observer/events.mjs'
 import { folderStamp } from '../lib/claude.mjs'
 import { identifyFolder, sameFolder } from './projects.mjs'
 
-// The only path kept is the last office, and only when the native menu
-// item is checked. Watch choices are separate, keyed by opaque project ID.
+// Opening the app returns to the last office, so that one path is kept until
+// the native menu item is unchecked. Turning it off clears the path. Watch
+// choices are separate, keyed by opaque project ID.
 export function startupChoices(directory) {
   const file = join(directory, 'garden-startup.json')
   function read() {
     try {
       const stat = lstatSync(file)
       if (!stat.isFile() || stat.size > 256 * 1024) throw Error('Unexpected startup file')
-      const { last, watches } = JSON.parse(readFileSync(file, 'utf8'))
+      const { last, watches, reopen } = JSON.parse(readFileSync(file, 'utf8'))
       return {
+        ...(reopen === false && { reopen }),
         last:
           typeof last?.root === 'string' && isAbsolute(last.root) && isOpaque(last.match) ? last : undefined,
         watches: Array.isArray(watches) ? watches : [],
@@ -36,7 +38,7 @@ export function startupChoices(directory) {
   }
   function reopening() {
     try {
-      return !!read().last
+      return read().reopen !== false
     } catch {
       return false
     }
@@ -44,18 +46,26 @@ export function startupChoices(directory) {
   async function resolveLast(launch) {
     if (launch.projectPath) return
     try {
-      const { last } = read()
-      if (!last) return
+      const { last, reopen } = read()
+      if (!last || reopen === false) return
       const folder = await identifyFolder(last.root)
       if (folder.root === last.root && (await folderStamp(last.root)) === last.match) return folder
     } catch {
       // An unavailable or changed location always opens the welcome studio.
     }
   }
-  async function reopen(folder) {
-    const last = folder && { root: folder.root, match: await folderStamp(folder.root) }
-    if (folder && !sameFolder(folder, await identifyFolder(folder.root))) throw Error('Project changed')
-    save({ ...read(), last })
+  // Each visit replaces the last office. A person who turned this off stays off.
+  async function visited(folder) {
+    if (!reopening()) return
+    const last = { root: folder.root, match: await folderStamp(folder.root) }
+    if (!sameFolder(folder, await identifyFolder(folder.root))) throw Error('Project changed')
+    const prefs = read()
+    if (prefs.reopen !== false) save({ ...prefs, last })
+  }
+  async function reopen(on, folder) {
+    const { watches } = read()
+    save(on ? { watches } : { watches, reopen: false })
+    if (on && folder) await visited(folder)
   }
   // A null tree means the project itself, even when linking worktrees
   // changes its displayed ID. A link must still be in the current feed.
@@ -98,5 +108,5 @@ export function startupChoices(directory) {
     save(prefs)
     return next ? { match: next.match } : true
   }
-  return { reopening, resolveLast, reopen, watch, remember }
+  return { reopening, resolveLast, visited, reopen, watch, remember }
 }

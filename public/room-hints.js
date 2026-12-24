@@ -9,7 +9,6 @@ const titles = {
   layout: 'Plan the layout',
   board: 'Planning board',
   lift: 'Choose a floor',
-  invite: 'Invite someone',
   coffee: 'Watch a coffee break',
   pet: 'Say hello to {cat}',
   marmalade: 'Visit the cat tree',
@@ -45,6 +44,13 @@ export function roomHints(canvas, options = {}) {
   window.addEventListener('blur', clear)
   window.addEventListener('resize', clear)
   return (action, x, y, silent, label) => {
+    // An empty desk answers with its own card. Only the pointer changes here.
+    if (action === 'invite') {
+      origin = { x, y }
+      canvas.dataset.hover = action
+      hint.hidden = true
+      return
+    }
     if (!titles[action]) return clear()
     origin = { x, y }
     canvas.dataset.hover = action

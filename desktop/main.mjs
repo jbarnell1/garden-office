@@ -25,7 +25,7 @@ import { signIn } from './codex-login.mjs'
 import { placement, minimum, watchDisplay } from './placement.mjs'
 import { companionController } from './companion.mjs'
 import { sprout } from './sprout.mjs'
-import { chooseNode, finderEnvironment, loginItem, windowsEnvironment } from './finder.mjs'
+import { chooseNode, finderEnvironment, loginItem, welcomeFolder, windowsEnvironment } from './finder.mjs'
 import { projectOptions } from '../lib/launch.mjs'
 import { isOpaque } from '../public/contracts-identity.js'
 import { sites } from './sites.mjs'
@@ -416,17 +416,13 @@ async function activate(visit, glass, departure) {
   active.resting = false
   Menu.getApplicationMenu().getMenuItemById('codexSignIn').enabled = !!folder
   Menu.getApplicationMenu().getMenuItemById('reader').enabled = !!folder
-  const reopen = Menu.getApplicationMenu().getMenuItemById('reopen')
-  if (reopen) reopen.enabled = !!folder || reopen.checked
   requestedGlass = glass
   if (resting) win.webContents.setAudioMuted(false)
   visit.ready(resting)
   win.show()
   if (previous && departure !== 'keep') previous.win.destroy()
-  if (folder && reopen?.checked)
-    await startup.reopen(folder).catch(() => {
-      dialog.showErrorBox('Garden Office', 'Could not save the new startup project.')
-    })
+  // Remembering the office is a convenience. Never interrupt a visit for it.
+  if (folder) await startup.visited(folder).catch(() => console.warn('Could not remember this office.'))
   return true
 }
 
@@ -767,25 +763,20 @@ const menuTemplate = (tools) => [
           active.win.webContents.send('garden:find-office')
         },
       },
-      ...(app.isPackaged
-        ? [
-            {
-              id: 'reopen',
-              label: 'Reopen last project on launch',
-              type: 'checkbox',
-              checked: startup.reopening(),
-              async click(item) {
-                try {
-                  await startup.reopen(item.checked ? active?.folder : undefined)
-                } catch {
-                  dialog.showErrorBox('Garden Office', 'Could not save the startup project choice.')
-                }
-                item.checked = startup.reopening()
-                item.enabled = !!active?.folder || item.checked
-              },
-            },
-          ]
-        : []),
+      {
+        id: 'reopen',
+        label: 'Reopen last project on launch',
+        type: 'checkbox',
+        checked: startup.reopening(),
+        async click(item) {
+          try {
+            await startup.reopen(item.checked, active?.folder)
+          } catch {
+            dialog.showErrorBox('Garden Office', 'Could not save the startup project choice.')
+          }
+          item.checked = startup.reopening()
+        },
+      },
       ...(isMac || isWindows ? [{ id: 'node', label: 'Node for hooks…', click: nodeForHooks }] : []),
       {
         id: 'codexSignIn',
@@ -841,7 +832,8 @@ app
   .whenReady()
   .then(async () => {
     if (packagedMac) exampleRoot = await finderEnvironment(app.getPath('userData'))
-    if (isWindows && app.isPackaged) exampleRoot = await windowsEnvironment(app.getPath('userData'))
+    else if (isWindows && app.isPackaged) exampleRoot = await windowsEnvironment(app.getPath('userData'))
+    else exampleRoot = await welcomeFolder(app.getPath('userData'))
     startup = startupChoices(app.getPath('userData'))
     companion = companionController({
       positions: placement(screen, app.getPath('userData')),
@@ -862,8 +854,12 @@ app
         login = true
       }
     }
-    const last = app.isPackaged && !login ? await startup.resolveLast(launch) : undefined
-    return openProject(launch, last)
+    const last = login ? undefined : await startup.resolveLast(launch)
+    if (!last) return openProject(launch)
+    // An office that no longer opens must not keep the app from starting.
+    return openProject(launch, last).catch(() => {
+      if (!quitting && !active) return openProject(launch)
+    })
   })
   .catch(() => {
     if (!quitting)

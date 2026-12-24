@@ -118,8 +118,9 @@ function pageCheck(page) {
 async function welcomeCheck(page) {
   const { run, until } = pageCheck(page)
   assert.deepEqual(readdirSync(join(profile, 'Welcome')), [])
-  assert.equal(menuItem('reopen').checked, false)
-  assert.equal(menuItem('reopen').enabled, false)
+  assert.equal(menuItem('reopen').checked, true)
+  // With no office to return to, an empty one asks where the work is.
+  await until("document.querySelector('#arrival-invite [data-arrival=folder]')?.checkVisibility()")
   assert.equal(menuItem('reader').enabled, false)
   assert.equal(menuItem('codexSignIn').enabled, false)
   assert.equal(await run('window.gardenDesktop.signInCodex()'), false)
@@ -166,7 +167,7 @@ async function companionCheck(win) {
   await until("document.querySelector('#catchup[data-visit]')")
   // Exercise the saved choice in the disposable profile. Do not reload
   // with it set or run any actual session listing.
-  if (packaged) assert.equal(menuItem('reopen').enabled, true)
+  assert.equal(menuItem('reopen').checked, true)
   assert.equal(await run('gardenDesktop.claudeChoice()'), undefined)
   assert.equal(await run("gardenDesktop.rememberClaude({tree:'path',names:true})"), false)
   assert.ok(await run('gardenDesktop.rememberClaude({tree:null,names:true})'))

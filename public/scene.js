@@ -16,6 +16,7 @@ import { createBuilding } from './building.js'
 import { createCampus } from './campus-scene.js'
 import { deskRhythm, passingGlance } from './desk-rhythm.js'
 import { stationProps, arrangeDesk } from './desk-objects.js'
+import { shawl } from './away-shawl.js'
 import { courtyard } from './courtyard.js'
 import { createAmbience, gust } from './ambience.js'
 import { scatteredLight } from './daylight.js'
@@ -321,6 +322,9 @@ export function createStudio(canvas) {
   const { portraits } = photos
   renderer.setClearColor(0x000000, 0)
   const seating = indices.map((i) => stamp(makeChair(i % 4)))
+  // Someone with a saved conversation leaves a shawl on their chair.
+  const wrap = shawl()
+  for (const chair of seating) chair.add(wrap.clone())
   const stools = [0, 1].map((i) => stamp(makeChair(1 - i)))
   const bar = stamp(makeCafe(finishes))
   bar.rotation.y = Math.PI / 2
@@ -332,6 +336,7 @@ export function createStudio(canvas) {
   const cab = glassLift()
   const roomCast = castRigs(createPerson, cast)
   const landingCast = castRigs(createPerson)
+  let turns = []
   const liveDesk = liveMotion()
   const floorRoot = new T.Group()
   const card = deliveryCard()
@@ -641,6 +646,7 @@ export function createStudio(canvas) {
       actors = roomCast(plan.guest === undefined ? plan.looks : [...plan.looks, plan.guest])
       chairs = plan.seats.map((_, i) => seating[(start + i) % 4].clone())
       desks = plan.seats.map((_, i) => workstations[(start + i) % 4].clone())
+      turns = []
       footShade.forEach((s) => (s.visible = false))
       floorRoot.add(...actors.map((a) => a.root), ...desks, ...chairs)
     }
@@ -662,6 +668,7 @@ export function createStudio(canvas) {
     lights[6].position.set(0, 2.36, -plan.depth / 2 + 1.22)
     plan.desks.forEach(([x, z], i) => {
       desks[i].position.set(x, 0, z)
+      chairs[i].position.set(plan.seats[i][0], 0, plan.seats[i][1])
       if (i < 2) lights[3 + i].position.set(x + 0.58, 1.16, z + 0.14)
     })
     pickObject = roomPicker({
@@ -672,6 +679,7 @@ export function createStudio(canvas) {
       nook,
       stereo,
       desks,
+      chairs,
       actors,
       lift: cab,
       doors: partition?.doors,
@@ -928,6 +936,8 @@ export function createStudio(canvas) {
     byWindow = false,
     player,
     invited = false,
+    away = [],
+    beckon = -1,
   }) {
     if (plan.headquarters && plan.floor >= 2) {
       const axis = room.getObjectByName('display axis')
@@ -1009,6 +1019,7 @@ export function createStudio(canvas) {
     cab.position.set(dockX, 0, plan.lift[1])
     const greeting = !guest && follow >= 0 && visitAge >= 0 && visitAge < greetingLength
     if (progress) frame.actors[sequenceData.ids[0]].position = [dockX, plan.lift[1]]
+    let turning = false
     for (let i = 0; i < actors.length; i++) {
       const pose = frame.actors[i],
         actor = actors[i]
@@ -1033,7 +1044,13 @@ export function createStudio(canvas) {
       footShade[i].position.set(pose.position[0], ground + 0.021, pose.position[1])
       if (!chairs[i]) continue
       chairs[i].position.set(pose.chair[0], 0, pose.chair[1])
-      chairs[i].rotation.y = pose.swivel
+      // The chair at an empty desk turns a little towards whoever considers it.
+      const goal = i === beckon && !quiet && !actor.root.visible ? 0.62 : 0
+      const turn = turns[i] ?? 0
+      turns[i] = quiet || Math.abs(goal - turn) < 0.004 ? goal : turn + (goal - turn) * Math.min(1, dt * 7)
+      turning ||= turns[i] !== goal
+      chairs[i].rotation.y = pose.swivel + turns[i]
+      chairs[i].getObjectByName('Shawl').visible = !!away[i] && !actor.root.visible
     }
     card.visible = !!frame.card && !observed && sequenceData.ids.every((i) => actors[i]?.root.visible)
     if (card.visible) {
@@ -1248,8 +1265,12 @@ export function createStudio(canvas) {
       floorRoot.add(actors[rider].root, footShade[rider])
       floorRoot.visible = true
     }
-    if (!projectLabels) return { ...frame, zoom, cameraMoving, playerMoving, catMoving, greeting }
+    if (!projectLabels) return { ...frame, zoom, cameraMoving, playerMoving, catMoving, greeting, turning }
     const labels = frame.actors.map((p, i) => {
+      if (occupied && !occupied[i] && !p.departing && chairs[i]) {
+        const spot = new T.Vector3(p.chair[0], 1.24, p.chair[1]).project(camera)
+        return { opacity: 1, left: ((1 + spot.x) * width) / 2, top: ((1 - spot.y) * height) / 2 }
+      }
       const v = new T.Vector3(
         p.position[0],
         (i % 2 ? 1.86 : 1.99) -
@@ -1279,7 +1300,7 @@ export function createStudio(canvas) {
         top: ((1 - v.y) * height) / 2,
       }
     })
-    return { ...frame, labels, zoom, cameraMoving, playerMoving, catMoving, greeting }
+    return { ...frame, labels, zoom, cameraMoving, playerMoving, catMoving, greeting, turning }
   }
   function followActor(i) {
     decorFocus = undefined

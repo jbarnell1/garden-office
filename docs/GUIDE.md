@@ -4,13 +4,21 @@
 
 [Try the courtyard wing](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.clear.920.84.58.2.7.irgspt) or use **Layout → Room templates → Atrium**. [See how the bridges, pavilion desks and HQ lift work](ARCHITECTURE-16.md). For a local introduction, follow the [six-desk working day](WORKDAY.md).
 
-**First visit.** On desktop, choose a project folder. In an empty local office open **A first visit with Maya**. Choose **Bring in work I’ve started** to gather several folders and pick up existing conversations. The guide lists installed command-line tools. Each provider handles sign-in. Continue to Maya, choose **+** to start or resume, or try a fictional chat when practice is available. The introduction runs locally and sends nothing to a model. Skip it with **×** and reopen it under **Office tools → First visit**.
+**First visit.** The desktop app opens on your own office. The first time, it asks where you’re working today. After that it returns to the office you last used. The example is a quiet link at the door and stays under **Office tools → Visit the example**. For a guided introduction, open **A first visit with Maya**. Choose **Bring in work I’ve started** to gather several folders and pick up existing conversations. The guide lists installed command-line tools. Each provider handles sign-in. Continue to Maya, choose **+** to start or resume, or try a fictional chat when practice is available. The introduction runs locally and sends nothing to a model. Skip it with **×** and reopen it under **Office tools → First visit**.
 
 See [How Garden Office works](ARCHITECTURE.md) for the relationship between a character, a conversation, a provider turn and a resident assignment. It includes the recovery rules and offline evaluation commands.
 
 ## Bring your existing work into the studio
 
-Most work is already under way when you open an office. Choose **Conversations → Bring in your work**. Add several folders at once, or use a VS Code workspace file. Tick where to look, then pick the conversations you still need. Each gets a name, a task label and a private link in **Recent**. Nothing opens or sends until you review that person’s folder and choose **Resume**. [Step by step](WORKSPACES.md#bring-in-work-youve-already-started)
+Most work is already under way when you open an office. Rest the pointer on an empty desk, tap it, or press **Tab** until you reach its **Free desk** tag. The desk offers a seat:
+
+- **Bring a chat you’ve started** opens a short list of recent Claude Code chats from this office’s folders, with a search box when there are more. The list is read when you open it, never when you hover. Choose one and it belongs to that desk.
+- **Start something new** begins a fresh conversation there.
+- **Codex, Copilot or several at once…**, inside that list, opens the full view described below.
+
+Someone you brought in keeps their desk while they’re away. Their chair wears a shawl and a quiet tag shows their name. Select them and choose **Welcome back** to review the folder and resume. **Someone else** gives the desk to another chat, and the first person’s link stays in **Recent**. Nobody is shown as working until their conversation is open. [How desks work](WORKSPACES.md#start-from-an-empty-desk)
+
+To gather a lot at once, choose **Conversations → Bring in your work**. Add several folders at once, or use a VS Code workspace file. Tick where to look, then pick the conversations you still need. Each gets a name, a task label and a private link in **Recent**. Nothing opens or sends until you review that person’s folder and choose **Resume**. [Step by step](WORKSPACES.md#bring-in-work-youve-already-started)
 
 The rest of this section starts or resumes one desk at a time.
 
@@ -65,7 +73,7 @@ Pause the pointer on a piece to discover what it does, or tap it directly. Dragg
 
 - Tap the [turntable](LISTEN.md) on the back cabinet or press **R**. Use its power button and choose a sleeve. You can browse the artwork in silence.
 - Hover over a computer or the front of a desk to find its owner, even when they’re across the room. Click to visit. On a phone, tap once for a preview and again to visit. Someone typing may look up to greet you. A hand resting under the chin is a thinking pause. Look for the raised hand and amber light when the host needs you.
-- The framed landscape opens the weather and light controls. Select the lift to travel between floors. In Local sessions, select an empty desk to [start a conversation](CONVERSATIONS.md) or [invite a Claude background worker](INVITE.md).
+- The framed landscape opens the weather and light controls. Select the lift to travel between floors. In Local sessions, rest on an empty desk to [bring in a chat or start one](WORKSPACES.md#start-from-an-empty-desk). You can also [invite a Claude background worker](INVITE.md).
 - Open the planning board on either floor or press **P**. It links to **Layout** and can show how many commits each tracked checkout is behind. Counts use the remote-tracking refs already on disk. The fetch age belongs to the checkout and may reflect a different branch. Garden Office does not contact the remote or show commit text.
 - With invitations enabled, select an invited lead at the board and review the check-in before sending it. To answer a question addressed to the [owner’s seat](STATUS.md), visit the requesting desk during standup and reply in Desk notes. The reply stays on the local board.
 - Select the round table to start a standup. In [Morning return](https://jbarnell1.github.io/garden-office/#morning), a blue envelope on the table invites you to catch up. It clears when the standup ends. Hover over the table to see how many updates are waiting.

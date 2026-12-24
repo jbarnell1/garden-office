@@ -21,6 +21,7 @@ import {
   waitingConversations,
 } from './desk-choice.js'
 import { bringWork } from './bring-work.js'
+import { deskInvitations } from './desk-invitation.js'
 import { esc } from './studio-ui.js'
 
 const errors = {
@@ -90,6 +91,8 @@ export function deskChat({
   profile,
   plan,
   activityTick,
+  desksChanged,
+  openFolder,
 }) {
   const away = new Set()
   const planning = new Set()
@@ -118,7 +121,10 @@ export function deskChat({
   }
   const call = async (body, signal) => {
     if (!ctx().available) throw Error(errors.offline)
-    return conversationRequest(body, signal)
+    const result = await conversationRequest(body, signal)
+    // Someone gained or gave up a desk. Show it without another look around.
+    if (['rememberClaude', 'rememberNative', 'forget'].includes(body.action)) desks.load()
+    return result
   }
   let focusRequest
   const visit = (id, decision = false) => {
@@ -165,6 +171,14 @@ export function deskChat({
     call,
     launch: (options) => chooser.launch(options),
     list: () => chooser.list(),
+  })
+  const desks = deskInvitations({
+    call,
+    context: ctx,
+    launch: (options) => chooser.launch(options),
+    bring,
+    changed: () => desksChanged?.(),
+    openFolder,
   })
   function hide() {
     if (!selected) return
@@ -490,6 +504,8 @@ export function deskChat({
       chooser.update(rows, response.passWarnings)
       changed()
     }
+    // The first check waits for a live office. A failed one is tried again.
+    if (needsUpdate || !desks.loaded) desks.load()
   }
   async function watch(immediate) {
     if (!enabled || resting) return
@@ -533,6 +549,7 @@ export function deskChat({
       rows = []
       ended = ''
       paused = false
+      desks.forget()
     } else refresh()
   }
   function setResting(value) {
@@ -647,6 +664,8 @@ export function deskChat({
     continueHere: chooser.continueHere,
     list: chooser.list,
     bring,
+    desks,
+    nameOf: (row) => ctx().name(row),
     merge: (history, trees) => applyPresence(history, rows, trees),
     mark(people) {
       for (const p of people) {

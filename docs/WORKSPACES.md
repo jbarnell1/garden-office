@@ -2,6 +2,16 @@
 
 An office is one working context. It has a main folder, the related folders you add and the people you talk to about them. Projects that share a day can share an office. Give unrelated work its own.
 
+## Start from an empty desk
+
+An empty desk is the shortest way in. Hover, tap or tab to it and it asks who you would like there.
+
+1. **Look.** Hovering uses only what the office already knows. Choosing **Bring a chat you’ve started** reads Claude Code’s local titles, dates and branches for this office’s folders. Titles stay in memory for the visit. You never see messages. Codex and Copilot start a program to list their chats, so they keep their own review in the full list.
+2. **Choose.** The chat gets a name, a task label and that exact desk. This saves a private link in **Recent** and opens the usual folder review. Nothing is sent.
+3. **If the chat is still open in Claude Code,** the desk is saved and waits. Close the original, then select the person.
+
+People with a saved desk are shown as away: a shawl on the chair and a quiet name tag. New arrivals are seated around them while there is room. If somebody live is already at that desk, the live person is shown and the saved chat stays in **Recent**.
+
 ## Bring in work you’ve already started
 
 You don’t need a new project. Open **Bring in your work** from Maya’s first visit or from **Conversations**.
@@ -11,7 +21,7 @@ You don’t need a new project. Open **Bring in your work** from Maya’s first 
 3. **Pick the ones that matter.** You see titles, dates, folders and, for Claude Code, the last recorded branch. You never see messages. Each choice gets a name, a reserved desk number and a task label from its title. This saves a private link in **Recent**. Nothing opens and nothing is sent.
 4. **Return to one.** Close the original chat, then select the person. Check the folder and application as usual before **Resume**. They take their desk once the conversation opens.
 
-Chats already in Recent are left out. The office keeps up to 48 links and never removes one to make room for another. If a chat changes while you are choosing, look again. People you bring in don’t appear in the room until you open their conversation. Git review, worktree management and office monitoring still cover the main folder only.
+Chats already in Recent are left out. The office keeps up to 48 links and never removes one to make room for another. If a chat changes while you are choosing, look again. People you bring in are shown away at their desks until you open their conversation. Git review, worktree management and office monitoring still cover the main folder only.
 
 ## Add one folder for a conversation
 
