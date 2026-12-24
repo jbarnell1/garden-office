@@ -6,6 +6,7 @@ const card = `<div class="walk-card" role="dialog" aria-modal="false" aria-label
   <h2 id="walk-paused">Paused</h2>
   <p></p>
   <button data-walk="resume" class="walk-main">${icon('person-standing', 17)}<span>Keep walking</span></button>
+  <button data-walk="list">${icon('map-pin', 17)}<span>Go to…</span></button>
   <button data-walk="keys">${icon('circle-help', 17)}<span>Keys</span></button>
   <button data-walk="leave">${icon('door-open', 17)}<span>Step out</span><kbd>Esc</kbd></button>
   <dl hidden></dl>
@@ -19,8 +20,8 @@ export function walkHud({ stage, act }) {
   root.innerHTML = `<div class="walk-dot" aria-hidden="true"></div>
   <div class="walk-focus" aria-hidden="true"><kbd></kbd><span></span></div>
   <div class="walk-where"><b></b><span></span></div>
-  <div class="walk-side"><i class="walk-link" hidden>Reconnecting</i><button class="walk-need" data-walk="next" hidden><span></span><kbd></kbd></button></div>
-  <div class="walk-arrow" aria-hidden="true" hidden><i>${icon('chevron-right', 19)}</i><span></span></div>
+  <div class="walk-side"><span class="walk-link" hidden>Reconnecting</span><button class="walk-need" data-walk="next" hidden><span></span><kbd></kbd></button></div>
+  <div class="walk-arrow" aria-hidden="true" hidden><b>${icon('chevron-right', 19)}</b><span></span></div>
   <div class="walk-keys" aria-hidden="true"></div>
   <div class="walk-note" role="status"></div>
   <div class="walk-said" role="status"></div>
@@ -75,12 +76,12 @@ export function walkHud({ stage, act }) {
       set(where.firstChild, name)
       set(where.lastChild, detail)
     },
-    needs(count, key, linked) {
+    needs(count, only, key, linked) {
       need.hidden = !count
       if (count) {
-        set(need.firstChild, count === 1 ? 'Someone needs you' : count + ' need you')
+        set(need.firstChild, only || count + ' need you')
         set(need.lastChild, key)
-        need.setAttribute('aria-label', (count === 1 ? 'One person needs you' : count + ' people need you') + '. Go to them.')
+        need.setAttribute('aria-label', (only || count + ' people need you') + '. Go to them.')
       }
       $('link').hidden = linked
     },

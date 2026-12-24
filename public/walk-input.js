@@ -157,8 +157,12 @@ export function walkInput({ stage, canvas, owns, press, look, tap, released, awa
       },
       { capture: true, passive: false },
     )
+  // The letter printed on this keyboard, where the browser can say.
+  let printed
+  navigator.keyboard?.getLayoutMap?.().then((map) => (printed = map)).catch(() => {})
   return {
     capture,
+    label: (code) => (printed?.get(code) ?? code.replace('Key', '')).toUpperCase(),
     release,
     clear: () => held.clear(),
     get locked() {

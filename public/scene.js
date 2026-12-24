@@ -1413,6 +1413,10 @@ export function createStudio(canvas) {
     desiredAz = view.az
     desiredEl = view.el
   }
+  function pickAt(x, y, reach) {
+    const hit = pickObject?.(floorRoot, structure, camera, width, height, x, y, exterior, reach)
+    return typeof hit === 'string' ? { action: hit } : hit
+  }
   return {
     building,
     castPortraits: portraits,
@@ -1477,9 +1481,24 @@ export function createStudio(canvas) {
       const to = new T.Vector3((2 * x) / width - 1, 1 - (2 * y) / height, 0.5).unproject(camera)
       return to.sub(camera.position).normalize().toArray()
     },
-    pickAhead: (reach) => {
-      const hit = pickObject?.(floorRoot, structure, camera, width, height, width / 2, height / 2, exterior, reach)
+    pickAt,
+    pickAhead(reach) {
+      const hit = pickObject?.near(structure, camera, reach)
       return typeof hit === 'string' ? { action: hit } : hit
+    },
+    /** Named spots on this floor, with what to look at from each. */
+    places() {
+      const { nook, table, coffee, cafe, lift } = plan
+      const back = -plan.depth / 2
+      const [porch] = terracePlaces(plan, structure.region)
+      return [
+        { id: 'coffee', title: 'Coffee counter', x: coffee[0], z: coffee[1], look: cafe, tilt: -0.3 },
+        { id: 'table', title: 'Meeting table', x: table[0], z: table[1] - 1.5, look: table, tilt: -0.3 },
+        { id: 'sofa', title: 'Sofa and cat', x: nook[0], z: nook[1] + 1.15, look: [nook[0] + 0.1, nook[1]], tilt: -0.5 },
+        { id: 'records', title: 'Record player', x: -0.56, z: back + 1.1, look: [-0.56, back + 0.3], tilt: -0.55 },
+        ...(porch ? [{ id: 'terrace', title: 'Terrace', x: porch.x, z: porch.z, yaw: porch.yaw }] : []),
+        ...(cab.visible ? [{ id: 'lift', title: 'Lift', x: lift[0] - 1.4, z: lift[1], look: lift }] : []),
+      ]
     },
     get room() {
       return plan

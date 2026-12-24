@@ -3,6 +3,8 @@ import test from 'node:test'
 import { surveyGround, bodyRadius } from '../public/walk-ground.js'
 import { walkSession } from '../public/walk-session.js'
 import { walkPace } from '../public/walk-pace.js'
+import { afterCaller, facing, nextCaller } from '../public/walk-focus.js'
+import { matching } from '../public/walk-list.js'
 import {
   besidePerson, edgeArrow, eyeHeight, face, followRoute, groundAhead, look, lookLimit, settle, visitorAt, walkStep,
 } from '../public/walk-rules.js'
@@ -177,4 +179,38 @@ test('detail drops for a slow computer and not for one stall', () => {
   assert.equal(pace.struggling, true)
   run(17, 40)
   assert.equal(pace.struggling, false)
+})
+
+test('one thing at a time can be used', () => {
+  const v = { x: 0, y: eyeHeight, z: 0, yaw: 0, pitch: 0 }
+  const maya = { index: 2, x: 0.2, y: 1.2, z: 2 }
+  const say = (hit) => (hit.index === 2 ? { title: 'Talk to Maya' } : hit.action === 'coffee' ? { title: 'Coffee' } : hit.seat ? { title: 'Sit' } : undefined)
+  assert.equal(facing(v, undefined, [maya], say).title, 'Talk to Maya')
+  assert.equal(facing(v, { action: 'coffee' }, [maya], say).title, 'Coffee', 'what the eye rests on wins')
+  assert.equal(facing(v, { action: 'wall' }, [maya], say).index, 2)
+  assert.equal(facing(v, undefined, [{ ...maya, z: 4 }], say), undefined, 'too far')
+  assert.equal(facing(v, undefined, [{ ...maya, x: 3, z: 0.2 }], say), undefined, 'off to the side')
+  assert.equal(facing({ ...v, pitch: -0.4 }, undefined, [], say, [{ id: 'sofa', x: 0, y: 0.5, z: 1.6 }]).seat, 'sofa')
+  assert.equal(facing(v, { index: 9 }, [], say), undefined, 'an unknown seat offers nothing')
+})
+
+test('callers keep their order and point the right way', () => {
+  assert.equal(afterCaller([], 'a'), undefined)
+  assert.equal(afterCaller(['a', 'b'], undefined), 'a')
+  assert.equal(afterCaller(['a', 'b'], 'a'), 'b')
+  assert.equal(afterCaller(['a', 'b'], 'b'), 'a')
+  assert.equal(afterCaller(['b'], 'gone'), 'b')
+  const row = (id, level, x) => ({ id, level, x, z: 0 })
+  const v = { x: 0, z: 0 }
+  assert.equal(nextCaller(v, [row('far', 0, 5), row('near', 0, 1), row('up', 1)], 0).id, 'near')
+  assert.equal(nextCaller(v, [row('top', 4), row('up', 2)], 1).id, 'up')
+  assert.equal(nextCaller(v, [], 0), undefined)
+})
+
+test('the list finds people by any word shown', () => {
+  const rows = [{ title: 'Finch', detail: 'Floor 2 · Editing' }, { title: 'Sofa and cat' }]
+  assert.equal(matching(rows, '').length, 2)
+  assert.equal(matching(rows, ' FLOOR edit ')[0].title, 'Finch')
+  assert.equal(matching(rows, 'cat')[0].title, 'Sofa and cat')
+  assert.equal(matching(rows, 'nobody').length, 0)
 })

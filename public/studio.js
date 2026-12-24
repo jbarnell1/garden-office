@@ -290,7 +290,8 @@ function bookmarkRoom() {
 }
 function dismiss(restore = true) {
   invitations.clear()
-  const prior = restore && selectedId && visitOrigin
+  // On foot, closing a conversation leaves you standing where you are.
+  const prior = restore && !walk?.active && selectedId && visitOrigin
   visitOrigin = undefined
   selectedId = null
   label('#returnStatus', '')
@@ -1382,6 +1383,7 @@ function pump() {
     peek?.active ||
     quiet ||
     overview ||
+    walk.active ||
     selectedId ||
     !local ||
     liveReplay ||
@@ -2829,6 +2831,24 @@ function outsideTitle(action) {
 }
 const canVisitCampus = () =>
   project.hosted || !!(project.explicit && !project.simulation && window.gardenDesktop?.campus)
+// What E does with whatever is in front of someone on foot.
+function insideTitle({ index, action }) {
+  if (index !== undefined) {
+    const p = pair[index]
+    if (!p) return
+    if (peopleWaiting().includes(p.id)) return { title: 'See what ' + p.name + ' needs', ask: true }
+    return { title: (p.presence?.kind === 'conversation' ? 'Talk to ' : 'Visit ') + p.name }
+  }
+  if (action === 'lift') return floorCount() > 1 ? { title: 'Choose a floor' } : undefined
+}
+// Put the keyboard on the request itself, never on an answer to it.
+function focusVisit(asked) {
+  const target = asked
+    ? chats.requestTarget()
+    : $('#conversation:not([hidden]) .cv-entry textarea') ?? $('#profile:not([hidden]) [data-act=dismiss]')
+  target?.focus({ preventScroll: true })
+  return !!target && document.activeElement === target
+}
 // Walking needs a room of its own, a pointer or keys, and enough window.
 const canWalk = () =>
   !overview && !flight && !quiet && !playback.current && !liveReplay && !hq.active &&
@@ -3523,11 +3543,26 @@ async function start() {
     office: {
       available: canStepInside,
       level: () => level,
-      floorName: () => floor().plan.name,
+      floors: () => office.floors.map((f) => f.plan.name),
       clock: () => $('#clock').textContent,
-      people: () => pair,
+      linked: () => !(local && disconnected),
+      people: () => {
+        const asking = peopleWaiting()
+        return office.floors.flatMap((f, level) =>
+          f.people.flatMap((p, index) =>
+            p ? [{ id: p.id, name: p.name, level, index, ask: asking.includes(p.id), detail: news(p) || observedActivity(p) || '' }] : [],
+          ),
+        )
+      },
+      waiting: peopleWaiting,
       selected: () => selectedId,
       occupied: () => modal.open || !!selectedId,
+      visit: (id) => selectedId !== id && visitDesk(id, false),
+      focusVisit,
+      changeFloor: (n) => changeFloor(n),
+      describe: insideTitle,
+      use: () => {},
+      saveView: () => (visitOrigin?.level === level ? visitOrigin.view : engine.saveView()),
       grounds: (on) =>
         engine.changeSeason(landscape.air.ground, landscape.air.region, footprint(floor().plan, on)),
       invalidate: () => invalidate(),
@@ -3603,6 +3638,7 @@ async function start() {
     const now = new Date()
     if (
       overview ||
+      walk.active ||
       selectedId ||
       camera.byWindow ||
       peek?.active ||

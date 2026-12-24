@@ -105,9 +105,9 @@ export function followRoute(v, route, field) {
   return { forward: cos(turn) * speed, side: -sin(turn) * speed, fast: false }
 }
 
-/** Turn gently to face a point. True until it is centred. */
-export function face(v, [x, y, z], dt, instant) {
-  const yaw = wrap(toward([v.x, v.z], [x, z]) - v.yaw)
+/** Turn gently to face a point, or just to one side of it. True until there. */
+export function face(v, [x, y, z], dt, instant, aside = 0) {
+  const yaw = wrap(toward([v.x, v.z], [x, z]) + aside - v.yaw)
   const pitch = max(-lookLimit, min(lookLimit, atan2(y - v.y, hypot(x - v.x, z - v.z)))) - v.pitch
   const f = instant ? 1 : 1 - exp(-min(0.1, dt) * 7)
   if (abs(yaw) < 0.002 && abs(pitch) < 0.002) return false

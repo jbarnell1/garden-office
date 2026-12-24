@@ -141,7 +141,7 @@ body.walking:not(.walk-talking) aside {
   align-items: center;
 }
 .walk-talking .walk-side {
-  right: 420px;
+  right: 446px;
 }
 .walk-need,
 .walk-link,
@@ -168,14 +168,14 @@ body.walking:not(.walk-talking) aside {
 .walk-link {
   background: #fffef6e6;
   color: #55665b;
-  font-style: normal;
 }
 .walk-arrow {
   position: absolute;
   top: 44%;
 }
-.walk-arrow i {
+.walk-arrow b {
   display: flex;
+  flex: none;
 }
 .walk-arrow[data-side='right'] {
   right: 20px;
@@ -184,7 +184,7 @@ body.walking:not(.walk-talking) aside {
 .walk-arrow[data-side='left'] {
   left: 20px;
 }
-.walk-arrow[data-side='left'] i {
+.walk-arrow[data-side='left'] b {
   transform: scaleX(-1);
 }
 .walk-talking :is(.walk-arrow, .walk-dot, .walk-focus) {
@@ -320,4 +320,80 @@ body.walking:not(.walk-talking) aside {
   .walk-note {
     transform: translateX(-50%);
   }
+}
+#walk-list {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  z-index: 9;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(430px, calc(100% - 32px));
+  max-height: 70%;
+  padding: 10px;
+  border-radius: 24px;
+  background: #fffefaf7;
+  box-shadow: 0 12px 60px #2b211540;
+  transform: translateX(-50%);
+}
+#walk-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px 10px;
+  color: var(--quiet);
+  border-bottom: 1px solid var(--line);
+}
+#walk-list input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: 500 16px DM, sans-serif;
+}
+#walk-places {
+  overflow: auto;
+  padding-top: 6px;
+  scrollbar-width: thin;
+}
+#walk-places button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+#walk-places svg {
+  flex: none;
+  color: var(--accent);
+}
+#walk-places button:hover,
+#walk-places button:focus-visible {
+  background: var(--soft);
+}
+#walk-places b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#walk-places small {
+  margin-left: auto;
+  flex: none;
+  color: var(--quiet);
+}
+#walk-places .ask small,
+#walk-places .ask svg {
+  color: #9a5410;
+}
+#walk-list p {
+  padding: 16px 12px;
+  color: var(--quiet);
 }
