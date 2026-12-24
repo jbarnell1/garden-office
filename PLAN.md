@@ -542,6 +542,7 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
    - **Words say the same.** The roster and the name in the room carry **New reply**, **Turn ended** or the reported result, so nothing depends on color or motion.
    - **Opening the office is not news.** The first reading is the starting point. Marks live in the window and are not saved.
    - **The lift tells you where to look.** A gold dot on its lamp means something is new on another floor, and an amber number means someone there needs you. Each floor’s button says what it is, and so does the full list of floors. When they don’t all fit, whoever is waiting comes first, then the floors next door, then anything new.
+   - **Subagents share their lead’s desk.** They have no desk, name or face. The lead’s name tag carries a count and a bubble says what they are doing. A request from a helper turns the lead amber once. Fifteen helpers leave the floors, desks and names as they were. A teammate you can message keeps a desk.
    - **Next candidates.** Show a followed pull request’s result somewhere that does not credit the person at a desk.
 
 **Pass when** someone with three repositories and a dozen old chats can reach the right conversation in the right folder within a few minutes, without copying history, exposing a transcript or starting an agent by accident. Test cancelled pickers, missing folders, a folder that moved, a chat still open elsewhere, a full Recent list, no provider and a narrow screen. Record simulated and live provider results separately.

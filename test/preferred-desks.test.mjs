@@ -112,15 +112,19 @@ test('two exact homes precede spillover and every session stays put across reord
   assert.equal(returned.assigned[id(4)], 6)
 })
 
-test('helpers stay near their own parent even when the checkout has another preferred floor', () => {
+test('teammates stay near their own lead even when the checkout has another preferred floor', () => {
   const parent = worker(1, { seat: 6 })
-  const child = worker(2, { parent: parent.id, history: [{ type: 'start', at: now }] })
+  const child = worker(2, { parent: parent.id, teammate: true, history: [{ type: 'start', at: now }] })
   const x = studio({ homes: { [tree]: 3 } }, [child, parent])
   assert.equal(x.assigned[child.id], 5)
   const [scene] = transitions([parent], [parent, child], [], [], now)
   assert.equal(scene.kind, 'brief')
   assert.equal(scene.from, parent.id)
   assert.equal(scene.to, child.id)
+  // A subagent never takes a desk or walks over to its lead.
+  const helper = { ...child, teammate: undefined }
+  assert.equal(studio({ homes: { [tree]: 3 } }, [helper, parent]).assigned[helper.id], undefined)
+  assert.deepEqual(transitions([parent], [parent, helper], [], [], now), [])
   assert.equal(transitions([], [worker(4), worker(5)], [], [], now).length, 0)
 })
 

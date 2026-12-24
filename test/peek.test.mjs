@@ -1,3 +1,4 @@
+import { gatherCrews } from '../public/crew.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { peekFacts, placePeek } from '../public/peek.js'
@@ -19,7 +20,7 @@ const event = {
   worktreeLabel: 'Worktree 1',
   prompt: 'keep this private',
 }
-const sessions = observe(
+const sessions = gatherCrews(observe(
   [
     ...['start', 'read', 'write', 'test'].map((type, i) => ({ ...event, type, at: now - (5 - i) * 60000 })),
     event,
@@ -28,7 +29,7 @@ const sessions = observe(
     { ...event, session: 'ee', type: 'end' },
   ],
   now,
-)
+), now)
 const office = buildOffice('garden', {}, sessions, now)
 const stage = {
   label: 'Reported ready for review',
@@ -47,7 +48,8 @@ test('peek uses a confirmed worktree and stage, keeping a waiting request distin
   assert.equal(card.ticket, 'GARDEN-12')
   assert.equal(card.state, 'Approval requested')
   assert.equal(card.stage, 'Reported ready for review · 1m ago')
-  assert.equal(card.team, 'Worktree 1 · 2 agents · 1 helper')
+  assert.equal(card.team, 'Worktree 1')
+  assert.equal(card.crew, '1 helper · 1 reading')
   assert.deepEqual(
     card.timeline.map((row) => row.title),
     ['Approval requested', 'Testing', 'Editing'],

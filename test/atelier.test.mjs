@@ -106,7 +106,7 @@ test('30 size and role combinations keep walking routes clear, including the lif
 })
 test('receipts are immediate, brief exchanges coalesce and inter-floor visits require a choice', () => {
   const parent = worker(1, { seat: 1 }),
-    child = worker(2, { parent: parent.id }),
+    child = worker(2, { parent: parent.id, teammate: true }),
     remote = worker(3, { seat: 5 })
   const team = [parent, child, remote]
   const office = buildOffice('project', {}, team, now)

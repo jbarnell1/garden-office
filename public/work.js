@@ -4,6 +4,7 @@ import { nameFloors } from './floor-names.js'
 import { stageLabel } from './review-stages.js'
 import { allocate, generate, capacityOf, dimensions, inferZone, sampleRoles } from './architect.js'
 import { activity, hosts, names } from './core.js'
+import { isSubagent } from './crew.js'
 import { isHelper } from './helpers.js'
 import { exampleLooks } from './example-cast.js'
 
@@ -37,7 +38,7 @@ export function buildOffice(
   } = settings
   const capacity = width && depth ? capacityOf(width, depth) : 4
   const { assigned, occupied } = allocate(
-    sessions ?? [],
+    (sessions ?? []).filter((p) => !isSubagent(p)),
     prev,
     capacity,
     now,
@@ -118,7 +119,9 @@ export function transitions(before, after, updates, previous, now = Date.now()) 
       if (source) scenes.push({ ...event, to: p.id, source })
     }
     const parent = current.get(p.parent)
+    // A subagent has no body to walk over. Its lead's count says enough.
     const linked =
+      !isSubagent(p) &&
       isHelper(parent, p) &&
       parent.host &&
       parent.host === p.host &&
@@ -131,7 +134,7 @@ export function transitions(before, after, updates, previous, now = Date.now()) 
         kind: 'deliver',
         from: p.id,
         to: p.parent,
-        source: p.teammate ? 'Teammate finished' : 'Subagent finished',
+        source: 'Teammate finished',
         at: p.at,
         ...(!old ? { finishedBetweenPolls: p.name } : {}),
       })
@@ -145,7 +148,7 @@ export function transitions(before, after, updates, previous, now = Date.now()) 
         kind: 'brief',
         from: p.parent,
         to: p.id,
-        source: p.teammate ? 'Teammate started' : 'Subagent started',
+        source: 'Teammate started',
         at: p.at,
       })
     if (p.type === 'idle' && now - p.at >= 60000 && now - p.at < 95000) {

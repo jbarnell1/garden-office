@@ -58,7 +58,7 @@ Open the private address printed in your terminal. The example opens **Canopy**,
 
 Choose **Practice chat** in an empty office or in **Example**. Review a fictional edit, type **review**, then choose **Try every pair** to explore a second opinion. Practice uses scripted replies on your device. Returning from Example restores your open draft and staged files.
 
-For a guided workflow across both hosts, run `npm run demo` and open the separate private link. **Simulation** walks through a review, a fast subagent, an upstairs handoff, an approval, a standup and a departure. Click the action in the lavender card to advance. The walkthrough uses fictional events, sample Git history and a fresh temporary folder. It needs no accounts or hooks. Replay clears the simulated signals and desk notes. Keep real notes out of the demo.
+For a guided workflow across both hosts, run `npm run demo` and open the separate private link. **Simulation** walks through a review, a group of subagents, an upstairs handoff, an approval, a standup and a departure. Click the action in the lavender card to advance. The walkthrough uses fictional events, sample Git history and a fresh temporary folder. It needs no accounts or hooks. Replay clears the simulated signals and desk notes. Keep real notes out of the demo.
 
 1. Choose **Peer review** and turn on **Follow the scene** using the focus icon next to the zoom controls. The camera moves closer as the pair meet, then pulls back. Click a name tag to stay with one person instead.
 2. Drag to orbit, Shift-drag to pan, scroll or pinch to zoom, and press Escape to reset. With the canvas focused, use the arrow keys and + or −.
@@ -380,17 +380,21 @@ Hover a character or name, focus a worker with the keyboard or tap a name to pre
 
 For Claude Code, review **PostModelSwitch** in the [hook preview](CONNECT.md) to refresh the badge after a supported model change. For Copilot CLI or a compatible desktop VS Code client, choose **Office tools → Connect a host → Copilot** and confirm a fresh signal in the selected checkout.
 
-In **All floors**, hover a window, focus a directory entry or tap a name. The selected desk turns green and related windows light up. An amber request keeps its color. The preview links to up to two people, with parent and helper links first. **Same worktree** means two sessions share a checkout. It does not establish that they exchanged messages.
+In **All floors**, hover a window, focus a directory entry or tap a name. The selected desk turns green and related windows light up. An amber request keeps its color. The preview links to up to two people, with lead and teammate links first. **Same worktree** means two sessions share a checkout. It does not establish that they exchanged messages.
 
 ![Ivy’s preview links to Finn upstairs without hiding his open request](screenshots/linked-desks.webp)
 
-### Visit a helper
+### See who has helpers
 
-In the [guided demo](https://jbarnell1.github.io/garden-office/#tour), choose **Start a review**. Open Ivy’s profile and expand **1 helper**. Select Elias to see what he’s doing. **Parent · Ivy** brings you back. Close the profile and choose **Finish the review**. Ivy’s **2 recent helpers** now lead to their separate histories.
+A subagent works for its lead, so it doesn't take a desk. The lead's name tag shows a count such as **+15** and the room stays as it was. Hover over the lead, or tap on a phone, to see what the helpers are doing: **15 helpers · 12 reading · 3 editing**.
 
-![Ivy’s helper list with Elias reading at the next desk](screenshots/helpers.webp)
+When a helper needs approval or has a question, its lead turns amber and says **Helper needs approval**. Several requests turn the lead amber once. Answer in the lead's conversation. The lead goes back to its own work when the last request is answered.
 
-In a local office, look for a helper portrait just below the lead’s activity. Expand the list to see each seated helper’s task, floor and desk. Requests come first. Hover or focus a name for a shortcut. The last three helpers with a recorded end can open their own retained signals, even if their work happened between refreshes. An end signal says the session stopped. It does not establish that a task succeeded.
+![Ivy's name tag shows four helpers and the bubble says what they are doing](screenshots/helpers.webp)
+
+In the [guided demo](https://jbarnell1.github.io/garden-office/#tour), choose **Start a review** and hover over Ivy. Choose **Finish the review** and the count goes away. Open Ivy's profile and select **4 helpers finished** to read the signals they left. An end signal says a helper stopped. It does not establish that a task succeeded.
+
+A lead keeps their desk while helpers are working, even through a long quiet spell. A Claude Code teammate is different. You can message a teammate directly, so they have their own desk once the host identifies them.
 
 Only host signals with an explicit parent can make this connection. If your host reports separate conversations with no parent, use **All floors → Worktrees** to find people in the same checkout. Approvals and messages stay in the host.
 
@@ -501,7 +505,7 @@ In **Layout**, use the arrows beside the miniature to preview each level while a
 In **Local sessions**, start with zero reserved desks to follow activity. **Layout → Suggest team** uses local Git history and recent activity labels on demand. Preview the suggested floors and choose **Use these dimensions** to try the footprint. **Fit roles to size** keeps your chosen headcount. Applying the plan reserves those desks, including vacant ones. The example and local project have separate plans.
 
 - A project seed varies the dimensions and desk placements within two architectural styles. The planner keeps the café, reading nook, central aisle and review table clear and scores open bays by role and proximity to collaborators. The footprint holds two to six desks. By default, desk 5 starts floor 2 and desk 9 starts floor 3.
-- A numbered host session claims its desk before automatic seating. A new subagent prefers a free spot on its parent's floor. Use **Assign desks** to pin a session manually. Pins take priority. Higher desk numbers reserve space up to that number, so a project can include empty floors.
+- A numbered host session claims its desk before automatic seating. A subagent never takes a desk. A teammate prefers a free spot on the lead's floor. Use **Assign desks** to pin a session manually. Pins take priority. Higher desk numbers reserve space up to that number, so a project can include empty floors.
 - Existing desks keep their positions through arrivals and departures. Automatic assignments are released after two idle minutes, a finish or five minutes without a fresh signal. Unneeded top floors close as seats clear. Deliberately applying a new layout can move desks.
 
 ### What happens when agents collaborate
@@ -509,7 +513,7 @@ In **Local sessions**, start with zero reserved desks to follow activity. **Layo
 Garden Office checks the local feed about every 2.4 seconds while visible. **History** opens the full project timeline. An edit appears as **Editing**. A generic shell call appears as **Working**. No terminal output or conversation text is reconstructed.
 
 - Workers arrive, read, type, signal for help and leave as activity changes. A quick handoff can get a nod instead of a walk. Reduced motion keeps the states legible without staging the movement.
-- **Name tags** keep each person’s name in view. A lavender dot marks a brief second line with their helper, parent or handoff partner. **F2** means the other person is on floor two. An amber request takes priority over a handoff. A reported subagent start waits 3.2 seconds before a possible briefing walk. A finish during that wait cancels the walk. Explicit reviews can bring two characters to the table. After a minute at rest a character may read or get coffee.
+- **Name tags** keep each person’s name in view. A small **+4** counts the helpers working for that person. A lavender dot marks a brief second line with their teammate, lead or handoff partner. **F2** means the other person is on floor two. An amber request takes priority over a handoff. A reported teammate start waits 3.2 seconds before a possible briefing walk. A finish during that wait cancels the walk. Explicit reviews can bring two characters to the table. After a minute at rest a character may read or get coffee.
 - **Follow** replays an exchange across floors when both people are still seated. The camera changes floors only when you choose to follow. All visits are illustrations. The host can finish while the characters are walking. The viewer combines repeated signals, limits the queue to three, drops old walks and interrupts scenes for a waiting signal. You can disable automatic illustrations under **Motion and display**.
 - **Desk notes** is a voluntary project bulletin board. Post a short local request or reply in the viewer. Existing agents can explicitly publish checks, ready, rework and blocked reports alongside status, briefing, review and delivery notes and read their inbox with the [local CLI](STATUS.md). [Board seat numbers](STATUS.md#board-seats-and-physical-desks) stay with the checkout when workers move desks. Shared seat numbers can’t identify individual speakers. Avoid secrets. Nothing is automatically sent to a model or added to a prompt.
 - **Standup** tours occupied desks using an observed activity or a recent voluntary update from a matching numbered seat. When a desk conversation needs a decision, a manual standup pauses there first. **Open desk** checks for the same request and takes you to the conversation. Read and respond at the desk. Standup leaves private prompts out of the tour. Times and sources are shown. The example uses fictional notes. Set a daily time under **Motion and display** for automatic playback while the office is visible. Clear the time to turn it off.

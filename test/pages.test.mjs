@@ -19,7 +19,7 @@ test('the browser-only tour keeps changes inside one demo and rejects host APIs'
   await step(0)
   assert.equal((await demo('api/advance?from=0')).status, 409)
   const review = await step(1)
-  assert.equal(review.events.filter((e) => e.agent && e.type === 'end').length, 2)
+  assert.equal(review.events.filter((e) => e.agent && e.type === 'end').length, 4)
   assert.equal((await step(2)).notes[0].to, 6)
   const request = (await step(3)).events.at(-1)
   assert.equal(request.request, 'permission')

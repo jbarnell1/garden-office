@@ -3,6 +3,7 @@ import { presenceFor } from './contracts-presence.js'
 import { faceOf, dressedLook, faces, namedLook, outfit } from './wardrobe.js'
 import { hosts, names, observe } from './core.js'
 import { isActive } from './architect.js'
+import { isSubagent, withLeads } from './crew.js'
 
 // Current-project keys predate worktree support. Scope linked characters
 // by opaque checkout ID, never their display order.
@@ -91,14 +92,23 @@ function continuing(previous, byId, now) {
 // Worker keys are only for drawing the cast. Observed hosts use reusable
 // slots, while office conversations keep a separate, verified identity.
 // Neither is a session, a return target or a key for reading desk notes.
-export function roster(events, prefs, now = Date.now(), previous = [], conversationFor) {
+export function roster(signals, prefs, now = Date.now(), previous = [], conversationFor) {
+  const events = withLeads(signals)
   const slots = new Map()
   const siblings = new Map()
+  const helpers = new Map()
   const rows = observe(events, now)
   const byId = new Map()
   for (const p of rows) {
     const row = !p.parent && conversationFor ? conversationFor(p.id) : undefined
     p.presence = presenceFor(p, row)
+    if (isSubagent(p)) {
+      // Someone without a desk doesn't take a name, a face or an outfit.
+      const n = (helpers.get(p.parent) ?? 0) + 1
+      helpers.set(p.parent, n)
+      p.name = 'Helper ' + n
+      continue
+    }
     if (conversationCharacter(p, row, prefs.studio?.cast)) continue
     byId.set(p.id, p)
   }

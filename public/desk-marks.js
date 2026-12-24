@@ -1,3 +1,4 @@
+import { ownSignal } from './crew.js'
 import { projectWorker } from './contracts-presence.js'
 import { sameReply } from './contracts-turn.js'
 import { stageLabel } from './review-stages.js'
@@ -59,13 +60,15 @@ export function deskMarks() {
       for (const p of people) {
         if (!projectWorker(p)) continue
         here.add(p.id)
+        // A helper's request is not the lead's own turn.
+        const { type, at } = ownSignal(p)
         const before = known.get(p.id)
         const row = rowOf(p.id)
         const reply = row && sameReply(row, row) ? row.id + '/' + row.turn : before?.reply
-        known.set(p.id, { type: p.type, at: p.at, reply })
+        known.set(p.id, { type, at, reply })
         if (!before) continue
         // They have moved on, so whatever ended before is no longer the news.
-        if (!['idle', 'stale'].includes(p.type) || (row && row.state !== 'idle')) {
+        if (!['idle', 'stale'].includes(type) || (row && row.state !== 'idle')) {
           change(p.id, { lamp: undefined })
           continue
         }
@@ -73,14 +76,14 @@ export function deskMarks() {
           !row &&
           p.presence?.kind !== 'conversation' &&
           !p.parent &&
-          p.type === 'idle' &&
-          p.at >= before.at &&
+          type === 'idle' &&
+          at >= before.at &&
           !['idle', 'stale', 'end'].includes(before.type) &&
           !p.history?.at(-1)?.interrupted
         const lamp = reply !== before.reply ? 'reply' : stopped ? 'stopped' : undefined
         if (!lamp) continue
         change(p.id, { lamp })
-        if (now - p.at <= freshFor) news.push({ id: p.id, lamp })
+        if (now - at <= freshFor) news.push({ id: p.id, lamp })
       }
       for (const id of known.keys())
         if (!here.has(id)) {

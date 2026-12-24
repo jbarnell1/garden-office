@@ -1,4 +1,5 @@
 import { boardSeats, seatKey } from './board.js'
+import { isSubagent, ownSignal } from './crew.js'
 import { decisionCaption, openDecisions, ownerNote } from './decisions.js'
 import { minimumAbsence } from './arrival.js'
 import { hosts, nextSignal } from './core.js'
@@ -52,23 +53,36 @@ const requestLabels = { permission: 'Needs approval', question: 'Has a question'
 function attention({ latest, people, office, offline }) {
   const needs = []
   const check = []
+  const asked = new Map()
   for (const event of latest.values()) {
     if (event.type !== 'waiting') continue
     const p = people.get(speaker(event))
     // An explicit parent close also ends its helper's lifetime.
     if (event.agent && (p?.retired || latest.get(event.session)?.type === 'end')) continue
-    const stale = !!offline || p?.type !== 'waiting'
+    const stale = !!offline || ownSignal(p)?.type !== 'waiting'
+    // A helper has no desk, so its lead asks. One lead asks once.
+    const lead = isSubagent(p) ? people.get(p.parent) : undefined
     const kind = event.request || 'waiting'
     const text =
       { permission: 'Permission requested', question: 'Question received' }[kind] || 'Input requested'
     const row = {
-      ...rowFor(event, p, office),
+      ...rowFor(event, lead ?? p, office),
       source: hosts[event.host],
       label: stale ? 'Check in host' : requestLabels[kind],
-      text,
+      text: lead ? 'For a helper · ' + text : text,
       kind,
       stale,
     }
+    const key = lead && lead.id + stale
+    const prior = asked.get(key)
+    if (prior) {
+      const permission = [prior, row].find((r) => r.kind === 'permission') ?? row
+      const { id, at } = prior.at > row.at ? prior : row
+      const ids = [...prior.ids, ...row.ids]
+      Object.assign(prior, permission, { id, at, ids, text: ids.length + ' helpers are asking' })
+      continue
+    }
+    if (key) asked.set(key, row)
     if (stale) check.push(row)
     else needs.push(row)
   }

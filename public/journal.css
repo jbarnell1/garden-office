@@ -144,6 +144,16 @@
   border-radius: 50%;
   background: #ecf1e7;
 }
+.j-helper {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 50%;
+  color: #47705c;
+  background: #ecf1e7;
+}
 .j-person span {
   flex: 1;
 }

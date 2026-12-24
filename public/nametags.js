@@ -1,4 +1,5 @@
 import { ambientSchedule } from './ambient-action.js'
+import { crewCount, crewRequest } from './crew.js'
 
 // A brief receipt stays with its observed participant. It never replaces
 // the worker's name or a request that needs the user's attention.
@@ -10,8 +11,8 @@ export function receipt(id, connections, now) {
   const peer = sent ? e.b : e.a
   if (!peer) return ''
   const place = peer.name + (e.across ? ' · F' + (peer.level + 1) : '')
-  if (e.source === 'Subagent started') return (sent ? 'Helper · ' : 'Parent · ') + place
-  if (e.source === 'Subagent finished') return sent ? 'Finished → ' + place : peer.name + ' finished'
+  if (e.source === 'Teammate started') return (sent ? 'Teammate · ' : 'Lead · ') + place
+  if (e.source === 'Teammate finished') return sent ? 'Finished → ' + place : peer.name + ' finished'
   const verb = {
     deliver: 'Handoff',
     brief: 'Briefing',
@@ -142,7 +143,7 @@ export function nameTags(root, redraw) {
         if (place) next.dataset.free = i
         else next.dataset.person = i
         if (p || place) next.dataset.worker = (p ?? place).id
-        next.innerHTML = '<span></span><small></small>'
+        next.innerHTML = '<span></span><i class="crew" hidden></i><small></small>'
         if (button) {
           resized.unobserve(button)
           button.replaceWith(next)
@@ -190,11 +191,14 @@ export function nameTags(root, redraw) {
           : (p.type === 'idle' && p.dependency) || receipt(p.id, connections, now))
       const title = (!disconnected && p.claudeName) || name(p)
       const speaking = standup?.speaker === i
-      const label = [title, cue?.full ?? (ask ? 'Needs you' : note), news(p)].filter(Boolean).join(' · ')
+      const crew = disconnected ? undefined : p.crew
+      const helping = crew ? '+' + crew.count : ''
+      const label = [title, cue?.full ?? (ask ? crewRequest(p) || 'Needs you' : note), crew && crewCount(crew), news(p)].filter(Boolean).join(' · ')
       if (
         button.ariaLabel === label &&
         button.firstChild.textContent === title &&
         button.lastChild.textContent === note &&
+        button.children[1].textContent === helping &&
         button.classList.contains('aside-note') === !!cue &&
         button.classList.contains('speaking') === speaking &&
         button.classList.contains('ask') === ask &&
@@ -208,6 +212,8 @@ export function nameTags(root, redraw) {
       button.classList.toggle('ask', ask)
       button.firstChild.textContent = title
       button.lastChild.textContent = note
+      button.children[1].textContent = helping
+      button.children[1].hidden = !crew
       button.ariaLabel = label
       sizes.delete(button)
       redraw()

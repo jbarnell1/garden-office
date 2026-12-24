@@ -272,7 +272,7 @@ test('linked worktrees keep their own character slots and avoid switching desks 
   assert.notEqual(automatic[0].name, automatic[1].name)
 })
 
-test('two fast siblings keep different characters within their shared timeline', () => {
+test('two fast siblings keep different names and never borrow a character', () => {
   const { sessions } = collect([
     ['start', 'p'],
     ['start', 'p', 'a'],
@@ -280,7 +280,6 @@ test('two fast siblings keep different characters within their shared timeline',
     ['start', 'p', 'b'],
     ['end', 'p', 'b'],
   ])
-  assert.equal(new Set(sessions.map((p) => p.worker)).size, 3)
-  assert.equal(new Set(sessions.map((p) => p.sprite)).size, 3)
+  assert.deepEqual(sessions.filter((p) => p.parent).map((p) => p.worker), [undefined, undefined])
   assert.equal(new Set(sessions.map((p) => p.name)).size, 3)
 })

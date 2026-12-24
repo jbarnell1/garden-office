@@ -1,3 +1,4 @@
+import { isSubagent, ownSignal } from './crew.js'
 import { activity, hosts, currentSignal } from './core.js'
 
 import { esc } from './studio-ui.js'
@@ -21,6 +22,8 @@ export function eventLabel(event) {
 }
 
 const historyLabel = (event) => eventLabel(event) + (event.branchChanged ? ' · Before checkout change' : '')
+
+const working = (person) => isSubagent(person) && !['end', 'stale'].includes(person.type)
 
 // Work from the bounded host log, independent of desk allocation and the shorter profile trail.
 export function journal({ events, sessions, notes, reviewed, office, offline }) {
@@ -56,12 +59,13 @@ export function journal({ events, sessions, notes, reviewed, office, offline }) 
     group.historical = !!e.branchChanged
     group.ticket = e.branchChanged || person?.type === 'stale' ? undefined : e.ticket
     const waiting =
-      person?.type === 'waiting' && (!e.branchChanged || group.ids.includes(currentSignal(person)?.id))
+      ownSignal(person)?.type === 'waiting' && (!e.branchChanged || group.ids.includes(currentSignal(person)?.id))
     group.members.set(id, {
       id,
       person,
       waiting,
-      where: e.branchChanged ? undefined : current.get(id),
+      // A helper still at work is found at its lead's desk.
+      where: e.branchChanged ? undefined : current.get(working(person) ? person.parent : id),
       event: e.branchChanged && !waiting ? e : (person?.pendingSignal ?? e),
     })
     group.at = e.at
@@ -127,6 +131,18 @@ export function journalMarkup(book, tab, { reviewed, offline, icon, returnable, 
         `<button data-view="${key}" aria-pressed="${key === tab}">${label} <b>${key === 'all' ? book.rows.length : book.rows.filter((r) => r[key]).length}</b></button>`,
     )
     .join('')
+  const crowdRow = (helpers) => {
+    const spot = !offline && helpers.find((m) => m.where)
+    const tag = spot ? 'button' : 'div'
+    const busy = helpers.filter((m) => working(m.person)).length
+    const words = offline
+      ? 'Last known'
+      : [busy && busy + ' at work', busy < helpers.length && helpers.length - busy + ' finished or quiet'].filter(Boolean).join(' · ')
+    return `<${tag} class="j-person" ${spot ? 'data-visit="' + esc(spot.person.parent) + '"' : ''}>
+       <i class="j-helper">${icon('sprout', 16)}</i>
+       <span><b>${helpers.length} helpers</b><small>${words}</small></span>
+       ${spot ? `<small>Floor ${spot.where.floor} · Desk ${spot.where.seat}</small>${icon('chevron-right', 14)}` : time(Math.max(...helpers.map((m) => m.event.at)))}</${tag}>`
+  }
   const card = (g) => {
     if (g.note)
       return `<article class="thread paper" data-entry="${esc(g.id)}"><div>${icon('messages-square')} ${esc(boardAddress(g.note, 'Desk'))} · ${esc([g.note.ticket, g.note.worktreeLabel, stageLabel(g.note) || g.note.kind].filter(Boolean).join(' · '))} ${time(g.at)}</div><p>${esc(g.note.text ?? '')}</p></article>`
@@ -135,7 +151,10 @@ export function journalMarkup(book, tab, { reviewed, offline, icon, returnable, 
     const currentParent = !g.historical && g.parent && !g.parent.history?.at(-1)?.branchChanged
     const model = currentParent && g.parent.model
     const headline = g.needs ? historyLabel(currentSignal(last.person) ?? last.event) : g.history.at(-1).label
-    const entries = g.members
+    // A few helpers read well by name. A crowd is one line.
+    const helpers = g.members.filter((m) => isSubagent(m.person))
+    const crowd = helpers.length > 3
+    const entries = (crowd ? g.members.filter((m) => !helpers.includes(m)) : g.members)
       .map(({ person: p, where, id, event }) => {
         const destination = where && !offline
         const current = offline
@@ -145,12 +164,13 @@ export function journalMarkup(book, tab, { reviewed, offline, icon, returnable, 
             : historyLabel(event)
         const tag = destination ? 'button' : 'div'
         const relationship = p.parent ? ' ↗ ' + owner : ''
-        return `<${tag} class="j-person" ${destination ? 'data-visit="' + esc(id) + '"' : ''}>
-       <img data-portrait="${where?.look ?? p.sprite}" alt="">
+        return `<${tag} class="j-person" ${destination ? 'data-visit="' + esc(isSubagent(p) ? p.parent : id) + '"' : ''}>
+       ${isSubagent(p) ? '<i class="j-helper">' + icon('sprout', 16) + '</i>' : `<img data-portrait="${where?.look ?? p.sprite}" alt="">`}
        <span><b>${esc(p.name)}</b>${esc(relationship)}<small>${esc(current)}${!event.branchChanged && p.parent && p.model ? ' · ' + esc(p.model) : ''}</small></span>
        ${destination ? `<small>Floor ${where.floor} · Desk ${where.seat}</small>${icon('chevron-right', 14)}` : time(event.at)}</${tag}>`
       })
       .join('')
+    const group = crowd ? crowdRow(helpers) : ''
     const history = g.history
       .slice()
       .reverse()
@@ -166,7 +186,7 @@ export function journalMarkup(book, tab, { reviewed, offline, icon, returnable, 
     return `<article class="thread ${g.needs ? 'attention' : ''}" data-entry="${esc(g.id)}">
       <div><b>${esc(owner)} · ${esc(headline)}</b>${time(g.at)}</div>
       <small>${esc([hosts[g.host], g.ticket, g.worktreeLabel].filter(Boolean).join(' · '))}${model ? ' · ' + esc(model) : ''}${g.fresh ? ' · ' + g.fresh + ' new' : ''}</small>
-      ${entries}
+      ${entries}${group}
       <div class="j-bottom"><details data-thread="${esc(g.id)}"><summary>Timeline · ${g.history.reduce((n, h) => n + h.count, 0)}</summary><ol>${history}</ol></details>${go}</div>
    </article>`
   }

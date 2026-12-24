@@ -1,6 +1,7 @@
 import { briefMarkup } from './release-brief.js'
 import { deskDecision } from './desk-notes.js'
 import { compose } from './drive.js'
+import { crewRequest } from './crew.js'
 import { familyPanel, familyRole } from './helpers.js'
 import { officeSeats, seatNotes } from './board.js'
 import { eventLabel } from './journal.js'
@@ -179,9 +180,9 @@ export function profileFacts({ p, local, seat, zone, disconnected }) {
     : disconnected
       ? 'Feed unavailable'
       : Object.hasOwn(activity, p.type)
-        ? p.type === 'waiting' && currentSignal(p)?.request
+        ? p.type === 'waiting' && !crewRequest(p) && currentSignal(p)?.request
           ? eventLabel(currentSignal(p))
-          : (p.type === 'idle' && p.dependency) || activity[p.type]
+          : crewRequest(p) || (p.type === 'idle' && p.dependency) || activity[p.type]
         : 'Status unknown'
   const timeline = story
     ? [story[3], story[4]].map((title) => ({ title }))

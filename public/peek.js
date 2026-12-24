@@ -3,6 +3,8 @@ import { validPortrait } from './studio-ui.js'
 import { profileFacts, timeText } from './profile.js'
 import { familyMembers, isHelper } from './helpers.js'
 import { isActive } from './architect.js'
+import { crewCount, crewDetail } from './crew.js'
+import { activity } from './core.js'
 
 const join = (...parts) => parts.filter(Boolean).join(' · ')
 const percent = (n) => Number.isFinite(n) && n >= 0 && n <= 100
@@ -93,12 +95,12 @@ export function peekFacts(input, now = Date.now()) {
   const shared = peers.filter((q) => q.worktree === p.worktree).length
   const children = peers.filter((q) => isHelper(p, q))
   const helpers = children.length
-  const role = children.every((q) => q.teammate) ? 'teammate' : 'helper'
   facts.team = join(
     p.worktreeLabel === 'Current' ? 'Current worktree' : p.worktreeLabel || (shared > 1 && 'This checkout'),
     shared > 1 && shared + ' agents',
-    helpers && helpers + ' ' + role + (helpers === 1 ? '' : 's'),
+    helpers && helpers + ' teammate' + (helpers === 1 ? '' : 's'),
   )
+  facts.crew = join(crewCount(p.crew), crewDetail(p.crew, activity))
 
   // A shared plan limit must never be presented as an agent's own usage.
   facts.usage = usageText(metrics, now)
@@ -178,6 +180,7 @@ function makeCard() {
   const work = node('div', brief, 'peek-work')
   const ticket = node('b', work)
   const stage = node('span', work)
+  const crew = node('div', brief, 'peek-crew')
   const team = node('small', brief)
   const usage = node('small', brief)
   const related = node('div', content, 'peek-related')
@@ -208,6 +211,7 @@ function makeCard() {
       line.classList.toggle('urgent', !!data.urgent)
       ticket.textContent = data.ticket || ''
       stage.textContent = data.stage || ''
+      crew.textContent = data.crew || ''
       team.textContent = data.team || ''
       usage.textContent = data.usage || ''
       const rows = input.links?.slice(0, 2) || []

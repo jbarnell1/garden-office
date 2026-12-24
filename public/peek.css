@@ -392,3 +392,16 @@
 .seat-card .peek-buttons {
   margin-top: 8px;
 }
+
+.peek-crew {
+  justify-self: start;
+  padding: 3px 9px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #35604b;
+  background: #e6f0de;
+}
+.peek-crew:empty {
+  display: none;
+}

@@ -1,3 +1,4 @@
+import { crewCount } from './crew.js'
 import { normalize } from './chat-search.js'
 import { activity, hosts } from './core.js'
 import { zoneNames } from './architect.js'
@@ -24,7 +25,8 @@ function deskState(p, zone, local, offline) {
   if (offline) return 'Offline'
   if (p.resident)
     return p.resident.tag ? (p.role === 'Research watcher' ? 'New paper' : 'New release') : p.resident.state
-  return p.type === 'waiting' ? 'Needs you' : activity[p.type]
+  const state = p.type === 'waiting' ? 'Needs you' : activity[p.type]
+  return p.crew ? state + ' · ' + crewCount(p.crew) : state
 }
 
 // The facade has one bay per physical seat, including vacancies. Grouping or

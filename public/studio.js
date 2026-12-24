@@ -80,6 +80,7 @@ import { arrivalGuide } from './arrival-guide.js'
 import { receptionActions } from './office-reception.js'
 import { esc, icon, secondary, display } from './studio-ui.js'
 import { helperEvidence } from './helpers.js'
+import { crewCount, crewRequest, gatherCrews, isSubagent } from './crew.js'
 import { bindPeek, peekLinks, usageText } from './peek.js'
 import { returnWindow, watchAbsence } from './arrival.js'
 import { historyPanel } from './history-search.js'
@@ -721,7 +722,7 @@ function occupants(events, settings, previous, includeOwned = driveAvailable()) 
     const resident = iris.person()
     if (resident) rows.push(resident)
   }
-  return rows
+  return gatherCrews(rows, project.simulation ? events.at(-1)?.at : undefined)
 }
 // Say what the room already shows, once. The desks themselves do the rest.
 function deskNote(empty) {
@@ -1029,7 +1030,7 @@ function observedType(p) {
 }
 function observedActivity(p) {
   const state = observedType(p)
-  return state === 'dependency' ? p.dependency : activity[state]
+  return state === 'dependency' ? p.dependency : (state === 'waiting' && crewRequest(p)) || activity[state]
 }
 const isFeed = () => !!playback.current || (local && !liveReplay)
 function updatePanel() {
@@ -1115,7 +1116,7 @@ function updatePanel() {
       if (!p) return ''
       const desc = p.resident
         ? 'Iris’s watch · ' + p.resident.state
-        : [hosts[p.host], p.model, observedActivity(p), news(p)].filter(Boolean).join(' · ')
+        : [hosts[p.host], p.model, observedActivity(p), crewCount(p.crew), news(p)].filter(Boolean).join(' · ')
       return `<button title="${esc('Desk ' + (floor().base + i + 1) + ' · ' + (zoneNames[floor().plan.zones[i]] ?? 'Visitor') + ' · ' + desc)}" class="person ${observedType(p) === 'waiting' ? 'ask' : ''} ${camera.person === i ? 'on' : ''}" data-person="${i}"><img class="portrait" src="${engine.portraits[i]}" alt=""><span><b>${esc(labelAt(p))}</b><small class="${local ? 'hostInfo' : ''}" id="state${i}"></small></span><span class="pip"></span></button>`
     })
     .join('')
@@ -1192,7 +1193,7 @@ function updatePanel() {
             connectionHint(desktop, shortcut && readerShortcut(shortcut)))
     const markup = liveReplay
       ? `<h2>Illustration · ${actions[kind][0]}</h2><p>${esc(liveReplay.source)} · ${clockText(liveReplay.at)}. Movements are staged.</p>${liveReplay.trip ? '<p>' + esc(liveReplay.a.name) + ' · Floor ' + (liveReplay.a.level + 1) + ' → ' + esc(liveReplay.b.name) + ' · Floor ' + (liveReplay.b.level + 1) + '</p>' : ''}${secondary('feed', local ? 'Return to live view' : 'End visit')}`
-      : `<h2${reception && empty ? ' hidden' : ''}>${disconnected ? 'Feed unavailable' : empty ? 'No one at a desk' : office.occupied.size + ' seated · ' + sessions.length + ' recent'}</h2>
+      : `<h2${reception && empty ? ' hidden' : ''}>${disconnected ? 'Feed unavailable' : empty ? 'No one at a desk' : office.occupied.size + ' seated · ' + sessions.filter((p) => !isSubagent(p)).length + ' recent'}</h2>
    ${deskNote(empty && reception) ? `<p class="desk-note">${esc(deskNote(empty && reception))}${reception && chats.desks.folders().length > 1 ? ' <button data-act="briefing">See your folders</button>' : ''}</p>` : ''}
    ${chats.ended ? `<p role="status">${esc(chats.ended)}</p>${secondary('acknowledgeChat', 'Dismiss', 'x')}` : ''}
    ${actionsMarkup}
@@ -1663,7 +1664,7 @@ async function readActivity() {
         if (!liveReplay) {
           const freed = Array.from(office.occupied).some(
             ([n, p]) =>
-              p.type === 'idle' && !p.invited && Date.now() - p.at >= 120000 && config().pins?.[n] !== p.id,
+              p.type === 'idle' && !p.invited && !p.crew && Date.now() - p.at >= 120000 && config().pins?.[n] !== p.id,
           )
           if (changed || freed) sync()
           if (chatVisit && !modal.open) {
@@ -1911,7 +1912,7 @@ function draw(dt, dirty, reserve) {
         : local
           ? [hosts[pair[i].host], pair[i].model].filter(Boolean).join(' · ') +
             ' · ' +
-            (news(pair[i]) || observedActivity(pair[i]))
+            [news(pair[i]) || observedActivity(pair[i]), disconnected ? '' : crewCount(pair[i].crew).replace(' ', '\u00a0')].filter(Boolean).join(' · ')
           : actor.walk > 0.06
             ? 'Walking'
             : actor.reading > 0.1
@@ -2338,7 +2339,7 @@ function editWorker() {
     ? 'Conversation'
     : p.seat
       ? 'Host seat ' + p.seat
-      : hosts[p.host] + (p.parent ? ' subagent ' : ' worker ') + worker.match(/\d+$/)[0]
+      : hosts[p.host] + (p.parent ? ' teammate ' : ' worker ') + worker.match(/\d+$/)[0]
   sheet(
     'Edit character',
     `<form id="worker">
@@ -3102,8 +3103,8 @@ function bind() {
     if (button.id === 'local' || button.id === 'example') source(button.id === 'local')
     if (data.person) inspect(+data.person)
     if (data.peer) visitDesk(data.peer, !e.detail)
-    if (data.helperLog && local && !disconnected) {
-      const ids = helperEvidence(historyLog, locate(selectedId)?.p, data.helperLog)
+    if (data.helperLog !== undefined && local && !disconnected) {
+      const ids = helperEvidence(historyLog, locate(selectedId)?.p)
       if (ids.length) showJournal('all', false, ids)
     }
     if (data.view) showJournal(data.view, false, sourceIds)
@@ -3452,7 +3453,7 @@ async function start() {
         at: Date.now(),
         waiting: story.needs.length,
         working: sessions.filter(
-          (p) => projectWorker(p) && !['waiting', 'stale', 'end', 'idle', 'error'].includes(p.type),
+          (p) => projectWorker(p) && !isSubagent(p) && !['waiting', 'stale', 'end', 'idle', 'error'].includes(p.type),
         ).length,
       },
   })

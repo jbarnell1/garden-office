@@ -22,7 +22,7 @@ export const zoneNames = {
 }
 export const sampleRoles = ['intake', 'review', 'github', 'studio', 'planning', 'teams', 'studio', 'github']
 export const isActive = (p, now) =>
-  p.type !== 'end' && p.type !== 'stale' && (p.invited || p.type !== 'idle' || now - p.at < 120000)
+  p.type !== 'end' && p.type !== 'stale' && (p.invited || p.crew || p.type !== 'idle' || now - p.at < 120000)
 export function inferZone(p) {
   const activity = p?.history
     ?.slice()

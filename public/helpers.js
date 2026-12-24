@@ -1,5 +1,6 @@
 import { isActive } from './architect.js'
-import { currentSignal } from './core.js'
+import { crewCount, crewDetail, isSubagent } from './crew.js'
+import { activity, currentSignal } from './core.js'
 import { eventLabel } from './journal.js'
 import { esc, icon, validPortrait } from './studio-ui.js'
 
@@ -21,12 +22,17 @@ export function familyRole(p, other) {
   if (isHelper(other, p)) return p.teammate ? 'Lead' : 'Parent'
 }
 
-export function helperEvidence(events, parent, id) {
-  if (!parent?.id || !id || id === parent.id) return []
+// Every signal this lead's helpers left while in the same checkout.
+export function helperEvidence(events, parent) {
+  if (!parent?.id) return []
   return events
     .filter(
       (e) =>
-        e.session === parent.id && e.agent === id && e.host === parent.host && e.worktree === parent.worktree,
+        e.session === parent.id &&
+        e.agent &&
+        e.agent !== parent.id &&
+        e.host === parent.host &&
+        e.worktree === parent.worktree,
     )
     .map((e) => e.id)
 }
@@ -74,46 +80,35 @@ function visit(row) {
     ${icon('chevron-right', 15)}</button>`
 }
 
-// Keep short-lived helpers discoverable even when they completed between
-// refreshes. A finished session links to evidence, never a replacement desk.
+// Helpers are counted, never listed one by one. Teammates have their own desks
+// to visit. Finished helpers stay reachable through the evidence they left.
 export function familyPanel(rows, { p, office, portraits, sessions = [], now }, stamp) {
   const members = familyMembers(rows, office, portraits)
-  const parent = members.find(primary)
-  const helpers = members.filter((q) => secondary(q) && isActive(q.person, now))
-  const recent = sessions.filter((q) => q.type === 'end' && isHelper(p, q)).sort((a, b) => b.at - a.at)
-  if (!parent && !helpers.length && !recent.length) return ''
-  const waiting = helpers.filter((q) => q.person.type === 'waiting').length
-  const count = helpers.length || recent.length
-  const role = helpers.length && helpers.every((q) => q.relationship === 'Teammate') ? 'teammate' : 'helper'
-  const label =
-    !helpers.length && recent.length > 3
-      ? 'Recent helpers'
-      : count + (helpers.length ? '' : ' recent') + ' ' + role + (count === 1 ? '' : 's')
-  const caption = waiting
-    ? waiting === 1
-      ? '1 needs you'
-      : waiting + ' need you'
-    : helpers.length === 1
-      ? helpers[0].state
-      : helpers.length
-        ? 'At desks'
-        : 'History'
-  const past = recent
-    .slice(0, 3)
-    .map(
-      (q) => `<button class="family-seat past" data-helper-log="${esc(q.id)}">
-    ${icon('history', 16)}<span><b>${esc(q.name)}</b><small>Session ended · ${stamp(q.at, now)}</small></span>
-    ${icon('chevron-right', 15)}</button>`,
-    )
-    .join('')
+  const lead = members.find(primary)
+  const teammates = members.filter((q) => secondary(q) && isActive(q.person, now))
+  const done = sessions.filter((q) => q.type === 'end' && isSubagent(q) && isHelper(p, q))
+  if (!lead && !teammates.length && !p.crew && !done.length) return ''
+  const waiting = teammates.filter((q) => q.person.type === 'waiting').length
+  const caption = waiting ? waiting + (waiting === 1 ? ' needs you' : ' need you') : 'At desks'
+  const last = Math.max(...done.map((q) => q.at))
   return `<div class="family">
-    ${parent ? visit(parent) : ''}
+    ${lead ? visit(lead) : ''}
     ${
-      count
+      p.crew
+        ? `<div class="family-seat crew${p.crew.asking ? ' needs' : ''}">${icon('sprout', 17)}<span><b>${crewCount(p.crew)}</b><small>${esc(crewDetail(p.crew, activity))}</small></span></div>`
+        : ''
+    }
+    ${
+      done.length
+        ? `<button class="family-seat past" data-helper-log>${icon('history', 16)}<span><b>${done.length} ${done.length === 1 ? 'helper' : 'helpers'} finished</b><small>${stamp(last, now)}</small></span>${icon('chevron-right', 15)}</button>`
+        : ''
+    }
+    ${
+      teammates.length
         ? `<details><summary>
-      <span class="family-faces" aria-hidden="true">${helpers.length ? helpers.slice(0, 3).map(face).join('') : icon('history', 17)}</span>
-      <b>${label}</b><small class="${waiting ? 'needs' : ''}">${esc(caption)}</small>${icon('chevron-down', 15)}
-    </summary>${helpers.map(visit).join('')}${past}</details>`
+      <span class="family-faces" aria-hidden="true">${teammates.slice(0, 3).map(face).join('')}</span>
+      <b>${teammates.length} ${teammates.length === 1 ? 'teammate' : 'teammates'}</b><small class="${waiting ? 'needs' : ''}">${esc(caption)}</small>${icon('chevron-down', 15)}
+    </summary>${teammates.map(visit).join('')}</details>`
         : ''
     }
   </div>`

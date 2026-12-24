@@ -33,7 +33,7 @@ test('arriving and departing workers walk clear aisles with continuous steps and
 })
 
 const parent = { id: 'p', type: 'working', name: 'Ben', seat: 1, at: 1000 }
-const child = { id: 'c', type: 'write', parent: 'p', name: 'Maya', seat: 3, at: 1000 }
+const child = { id: 'c', type: 'write', parent: 'p', teammate: true, name: 'Maya', seat: 3, at: 1000 }
 function harness() {
   const motion = liveMotion()
   const plan = floorPlan(buildOffice('A', {}, [parent, child]).floors[0].plan)
