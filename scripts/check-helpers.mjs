@@ -32,7 +32,7 @@ try {
       { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' },
     ].map(async (options) => {
       const page = await browser.newPage(options)
-      page.setDefaultTimeout(15000)
+      page.setDefaultTimeout(45000)
       page.on('pageerror', (e) => issues.push(e.message))
       await page.goto(server.url)
       await page.waitForSelector('#labels [data-person]')

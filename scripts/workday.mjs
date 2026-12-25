@@ -105,7 +105,8 @@ export function fictionalDay({ hours = 8, seed = 1 } = {}) {
     people: () =>
       workers.map((w) => {
         const quiet = minute - w.sign
-        const limit = w.state === 'idle' ? 2 : 5
+        // A request keeps its desk until it is answered, however long that takes.
+        const limit = w.state === 'waiting' ? Infinity : w.state === 'idle' ? 2 : 5
         const expected =
           w.state === 'gone' ? 'gone' : w.helpers.length ? 'here' : quiet > limit + 1 ? 'quiet' : quiet >= limit - 1 ? 'unsure' : 'here'
         return { session: w.session, state: w.state, turn: w.turn, quiet, expected, helpers: w.helpers.length, names: w.helpers }

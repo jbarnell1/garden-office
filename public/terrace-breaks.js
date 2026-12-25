@@ -1,4 +1,5 @@
 import { smooth } from './blocking.js'
+import { pressing } from './core.js'
 
 // Someone has to be at rest for a while before a break reads as a choice.
 // An idle session leaves the floor after two minutes, so the walk out, the
@@ -35,7 +36,7 @@ export function terraceBreaks() {
     }
     for (const id of idleSince.keys()) if (!here.has(id)) idleSince.delete(id)
     // A person asking for a decision keeps the room to themselves.
-    if (now - last < between || people.some((p) => p?.type === 'waiting')) return
+    if (now - last < between || people.some((p) => pressing(p))) return
     return choice
   }
   function begin({ id }, now) {

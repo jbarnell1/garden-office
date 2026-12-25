@@ -98,6 +98,28 @@ test('a lead pushed out of the bounded log is still there while a helper works',
   assert.equal(boss(people(finished)), undefined)
 })
 
+test('an old helper request goes once its lead has finished a turn without it', () => {
+  const minutes = 60000
+  const ask = signal('waiting', helper(1), 20 * minutes)
+  assert.equal(boss(people([signal('write', undefined, 21 * minutes), ask])).type, 'waiting')
+  const moved = people([ask, signal('idle', undefined, 15 * minutes), signal('write')])
+  assert.equal(boss(moved).type, 'write')
+  assert.equal(boss(moved).crew, undefined)
+  // A helper left running behind a finished turn gets the usual five minutes.
+  assert.equal(boss(people([signal('waiting', helper(1), 2 * minutes), signal('idle')])).type, 'waiting')
+})
+
+test('someone waiting all morning keeps their desk and their name', () => {
+  const minutes = 60000
+  const ask = signal('waiting', undefined, 200 * minutes)
+  const before = people([ask], now - 199 * minutes)
+  const rows = people([ask, { ...signal('write'), session: '00000002bb' }])
+  assert.equal(boss(rows).name, before[0].name)
+  assert.notEqual(rows.find((p) => p.id !== lead).name, before[0].name)
+  const office = buildOffice('A', {}, before, now - 199 * minutes)
+  assert.equal(buildOffice('A', office.settings, rows, now).assigned[lead], office.assigned[lead])
+})
+
 test('an ended lead takes its helpers along, and another host never lends a count', () => {
   const rows = people([signal('write', undefined, 3000), signal('read', helper(1), 2000), signal('end')])
   assert.equal(boss(rows).crew, undefined)

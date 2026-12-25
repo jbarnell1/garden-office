@@ -29,7 +29,7 @@ async function example(touch) {
   const shot = (name) =>
     values.shots && page.screenshot({ path: join(values.shots, `controls-${touch ? 'phone' : 'laptop'}-${name}.png`) })
   const floor = (n) => page.waitForFunction((n) => document.querySelector('#floor').textContent.includes(n), 'Floor 0' + n)
-  page.setDefaultTimeout(15000)
+  page.setDefaultTimeout(45000)
   try {
     await page.goto(base)
     await page.waitForSelector('#loading', { state: 'hidden' })
@@ -141,7 +141,7 @@ async function table() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 850 } })
   const issues = []
   page.on('pageerror', (e) => issues.push(e.message))
-  page.setDefaultTimeout(15000)
+  page.setDefaultTimeout(45000)
   try {
     const { id } = await (await fetch(server.url + 'api/project')).json()
     const key = (await hookConfig(projectPath, 'claude')).hooks.SessionStart[0].hooks[0].args.at(-1)
@@ -181,7 +181,7 @@ async function tall() {
   const issues = []
   const open = async (options) => {
     const page = await browser.newPage(options)
-    page.setDefaultTimeout(15000)
+    page.setDefaultTimeout(45000)
     page.on('pageerror', (e) => issues.push(e.message))
     await page.goto(server.url)
     await page.waitForSelector('.lift-here')

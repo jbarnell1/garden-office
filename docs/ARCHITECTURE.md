@@ -271,6 +271,8 @@ The [lift panel](../public/lift-panel.js) and [table note](../public/table-note.
 
 Observed signals land in small journal segments, written by many hooks at once. A hook that finds its segment already taken moves to the next instead of giving up, so none are lost. The reader goes back at least ten minutes, whatever the traffic, and [the budget](../observer/budget.mjs) then trims busy people first. A crowd can't push out somebody's fresh request.
 
+A request stands until that session says something else or ends, because silence after a question isn't an answer. [Open requests](../observer/open-requests.mjs) finds the last word from each worker in the segments behind the recent ones and brings back any request nobody followed up. It remembers what each older segment says until the file changes. A helper's old request goes once its lead has finished a turn, since stopping a lead sends nothing for its helpers. The log holds twelve hours or fourteen segments, whichever is less, so a very busy office can forget a request sooner. Returning to a window ignores all of this and uses recent signals only. Scenes, breaks and the scheduled standup wait five minutes for a request the office only watches, then carry on around it. For its own conversations it knows when the answer comes, and waits for that.
+
 ## People
 
 [Characters](../public/characters.js) decides who somebody is and how they move. Four modules make what you see:

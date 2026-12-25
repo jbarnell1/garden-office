@@ -61,6 +61,14 @@ test('a live profile uses observed signals, matching desk notes and a verified r
   assert.doesNotMatch(offline, /data-return/)
 })
 
+test('an old request says it may already be settled, and only when nobody can tell', () => {
+  const asked = (age, fields) =>
+    profile({ ...local, p: { ...person, type: 'waiting', at: now - age }, ...fields })
+  assert.doesNotMatch(asked(60000), /No answer seen yet/)
+  assert.match(asked(1800000), /No answer seen yet/)
+  assert.doesNotMatch(asked(1800000, { disconnected: true }), /No answer seen yet/)
+})
+
 test('links point only to explicit parent or child IDs across floors', () => {
   const child = { id: 'cc11dd', parent: person.id, name: 'Wren', type: 'working' }
   const neighbor = { id: 'ff11dd', parent: 'other', name: 'Sam' }

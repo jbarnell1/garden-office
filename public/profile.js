@@ -7,7 +7,7 @@ import { officeSeats, seatNotes } from './board.js'
 import { eventLabel } from './journal.js'
 import { esc, icon, validPortrait } from './studio-ui.js'
 import { stageLabel } from './review-stages.js'
-import { activity, hosts, currentSignal } from './core.js'
+import { activity, hosts, currentSignal, pressing } from './core.js'
 import { zoneNames } from './architect.js'
 
 const pad = (n) => esc(String(n).padStart(2, '0'))
@@ -277,6 +277,7 @@ export function profile({
     <div class="p-state${local && (disconnected || ['end', 'stale', 'idle'].includes(p.type)) ? ' quiet' : local && ['waiting', 'error'].includes(p.type) ? ' alert' : ''}">
       <b>${esc(state)}</b>${local ? stamp(p.at, now) : ''}</div>
     ${local && !owned && p.history?.at(-1)?.presence ? `<div class="p-hint">Claude Code · ${p.history.at(-1).presence === 'background' ? 'Background' : 'Interactive'} session${canContinue ? '' : ' · Status only'}</div>` : ''}
+    ${local && !owned && !disconnected && p.type === 'waiting' && !pressing(p, now) ? '<div class="p-hint">No answer seen yet. If you have already dealt with it, this clears at the next sign of activity.</div>' : ''}
     ${local && stage ? `<div class="p-hint">${esc(stage.label)} · ${stamp(stage.at, now)}</div>` : ''}
     ${local && usage ? '<div class="p-hint">' + esc(usage) + '</div>' : ''}
     ${hostAction}

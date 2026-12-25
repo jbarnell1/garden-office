@@ -315,7 +315,8 @@ test('model changes leave pending requests, activity clocks and real actions unt
   assert.equal(after[0].type, 'waiting')
   assert.equal(after[0].at, before[0].at)
   assert.equal(after[1].model, 'claude-haiku-4')
-  assert.equal(observe(switched, at + 300000)[0].type, 'stale')
+  assert.equal(observe(switched, at + 300000)[0].type, 'waiting')
+  assert.equal(observe(switched, at + 300000)[1].type, 'stale')
   await send('Stop', {}, -50)
   assert.equal(observe(await readEvents(project), at)[0].model, change.to_model)
   await send('PostModelSwitch', { to_model: secret }, -40)
@@ -383,6 +384,47 @@ test('a crowd cannot push somebody else’s fresh request out of the office', as
   assert.ok(seen.length <= 600)
   assert.ok(seen.some((e) => e.type === 'waiting'), 'the request is still there')
   assert.deepEqual(seen.map((e) => e.at), seen.map((e) => e.at).sort((a, b) => a - b))
+  await clearEvents(project)
+})
+
+test('a request nobody answered outlasts a busy hour, and an answer still ends it', async () => {
+  const now = Date.now()
+  const hour = now - (now % 3600000) - 3600000
+  const line = (session, event, at, extra = {}) =>
+    JSON.stringify(fromHook(key, 'claude', { ...base, session_id: session, hook_event_name: event, ...extra }, at))
+  const write = (part, rows) => appendFile(join(cache, hour + '-0000' + part + '.jsonl'), rows.join('\n') + '\n')
+  await recordHook(key, 'claude', { cwd, session_id: 'first', hook_event_name: 'SessionStart' }, now)
+  const old = now - 50 * 60000
+  await write(0, [
+    line('asking', 'PermissionRequest', old),
+    line('answered', 'PermissionRequest', old),
+    line('left', 'PermissionRequest', old),
+    line('lead', 'UserPromptSubmit', old - 1),
+    line('lead', 'PermissionRequest', old, { agent_id: 'helper' }),
+    line('stopped', 'PermissionRequest', old, { agent_id: 'helper' }),
+  ])
+  await write(1, [line('answered', 'PostToolUse', old + 1000, { tool_name: 'Bash' }), line('left', 'SessionEnd', old + 1000), line('stopped', 'Stop', old + 1000), line('stopped', 'UserPromptSubmit', old + 2000)])
+  for (const [part, from] of [[2, 0], [3, 800]])
+    await write(part, Array.from({ length: 800 }, (_, i) => line('busy', 'PreToolUse', now - 1500000 + (from + i) * 900, { tool_name: 'Read', tool_use_id: 'o' + (from + i) })))
+  const asking = async () => {
+    const seen = await readEvents(project)
+    assert.ok(seen.length <= 600)
+    return { seen, open: observe(seen, Date.now()).filter((p) => p.type === 'waiting') }
+  }
+  const { seen, open } = await asking()
+  assert.equal(open.length, 2)
+  assert.equal(open.filter((p) => p.parent).length, 1)
+  assert.ok(open.every((p) => p.at === old))
+  const person = open.find((p) => !p.parent)
+  // What is remembered between reads is never handed out to be changed.
+  seen.find((e) => e.session === person.id).type = 'idle'
+  assert.equal((await asking()).open.length, 2)
+  // Returning to a window still depends on recent signals alone.
+  assert.ok(!(await readEvents(project, { targets: true })).some((e) => e.session === person.id))
+  await recordHook(key, 'claude', { cwd, session_id: 'asking', hook_event_name: 'PostToolUse', tool_name: 'Bash' })
+  assert.deepEqual((await asking()).open.map((p) => !!p.parent), [true])
+  await recordHook(key, 'claude', { cwd, session_id: 'lead', hook_event_name: 'SessionEnd' })
+  assert.deepEqual((await asking()).open, [])
   await clearEvents(project)
 })
 

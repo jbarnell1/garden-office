@@ -132,7 +132,7 @@ test('tour remains frozen across live events and uses identity for framing, with
   )
 })
 
-test('morning walkthrough demonstrates a distinct live request, uncertain signal, reports and a two-part story', async () => {
+test('morning walkthrough demonstrates a distinct live request, reports and a two-part story', async () => {
   const demo = await createDemo(null, true, true)
   const read = async () => await (await demo('api/activity')).json()
   const snapshot = await read()
@@ -143,7 +143,7 @@ test('morning walkthrough demonstrates a distinct live request, uncertain signal
   assert.ok(story.invited && story.partial)
   assert.deepEqual(
     [story.needs, story.ready, story.blocked, story.check].map((g) => g.length),
-    [1, 1, 1, 1],
+    [1, 1, 1, 0],
   )
   assert.deepEqual(
     story.moments.map((m) => m.kind),

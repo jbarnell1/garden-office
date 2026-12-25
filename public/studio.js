@@ -96,7 +96,7 @@ import { standupController, renderStandup } from './standup-controller.js'
 import { attentionRail, showBriefing } from './briefing.js'
 import { byFolder, officeRound, quietFolders, roundMarkup } from './folder-round.js'
 import { worktreePicker } from './worktree-picker.js'
-import { activity, hosts } from './core.js'
+import { activity, hosts, pressing } from './core.js'
 import { arrive as arriveView } from './zoom-navigation.js'
 import { cameraController } from './camera-controller.js'
 import { walkMode } from './walk.js'
@@ -1290,7 +1290,7 @@ function bubbles() {
 function replayLink(connection) {
   const home = level
   const { a, b } = connection
-  if (local && sessions.some((p) => p.type === 'waiting')) {
+  if (local && sessions.some((p) => pressing(p))) {
     notice = 'Respond to the pending request in your host before following a visit.'
     updatePanel()
     return
@@ -1407,7 +1407,7 @@ function pump() {
     !options.motion ||
     !options.illustrate ||
     engine.outside() ||
-    sessions.some((p) => p.type === 'waiting')
+    sessions.some((p) => pressing(p))
   )
     return
   while (pending.length) {
@@ -1650,7 +1650,7 @@ async function readActivity() {
           rememberEvent(e, building)
         }
       }
-      const waiting = rows.some((p) => p.type === 'waiting')
+      const waiting = rows.some((p) => pressing(p))
       if (waiting || !rows.length) {
         pending = []
         if (liveReplay) {
@@ -3765,7 +3765,7 @@ async function start() {
       liveReplay ||
       $('#gather').disabled ||
       (local && offerStory()) ||
-      (local && sessions.some((p) => p.type === 'waiting'))
+      (local && sessions.some((p) => pressing(p)))
     )
       return
     options.lastTour = localDay(now)

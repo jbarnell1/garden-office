@@ -139,7 +139,7 @@ try {
 
   /** Everyone the day says is here has a desk, keeps it, and is asking only if they are. */
   const desks = new Map()
-  const tally = { seen: 0, mostAtOnce: 0, floors: 0, requests: new Set(), away: new Set(), checks: 0 }
+  const tally = { seen: 0, mostAtOnce: 0, floors: 0, requests: new Set(), long: new Set(), checks: 0 }
   async function compare() {
     const { assigned, people, floors } = await office()
     const type = new Map(people.map((p) => [p.id, p]))
@@ -149,9 +149,8 @@ try {
     for (const p of day.people()) {
       const id = idOf(p.session), desk = assigned[id]
       if (p.state === 'waiting') tally.requests.add(p.session + p.turn)
-      // By rule an old request moves to “Check in host” and gives up its desk.
+      if (p.state === 'waiting' && p.quiet > 5) tally.long.add(p.session + p.turn)
       if (p.expected === 'quiet') {
-        if (p.state === 'waiting' && !desk) tally.away.add(p.session + p.turn)
         desks.delete(id)
         continue
       }
@@ -355,7 +354,7 @@ try {
   if (values.shots) console.log(Object.entries(spent).map(([k, v]) => k + ' ' + (v / 1000).toFixed(1) + 's').join(', '))
   console.log(
     `${values.hours} hours to ${clock}: ${sent} signals, ${day.came} people, up to ${tally.mostAtOnce} at once on ${tally.floors} floors, ` +
-      `${tally.requests.size} requests seen, ${tally.away.size} left their desk unanswered. ${tally.checks} looks. ${(bytes / 1024).toFixed(0)} KB kept on disk.`,
+      `${tally.requests.size} requests seen, ${tally.long.size} unanswered for over five minutes and still at their desk. ${tally.checks} looks. ${(bytes / 1024).toFixed(0)} KB kept on disk.`,
   )
   // Frames spent behind the dark moment of a jump don't show. Those while
   // somebody simply walks, or stands as people come and go, do.

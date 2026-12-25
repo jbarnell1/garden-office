@@ -137,7 +137,10 @@ export function roster(signals, prefs, now = Date.now(), previous = [], conversa
       worker = prefix + index
       p.worker = worker
     }
-    slots.set(worker, { id: p.id, until: event.at + ({ end: 0, idle: 120000 }[event.type] ?? 300000) })
+    // Whoever is waiting for an answer keeps their name until they get one.
+    const held = event.type === 'waiting' && !p.retired ? Infinity : { end: 0, idle: 120000 }[event.type] ?? 300000
+    const kept = event.task && slots.get(worker)?.until === Infinity
+    slots.set(worker, { id: p.id, until: kept ? Infinity : event.at + held })
   }
   for (const p of byId.values()) personalize(p, prefs)
   return rows.sort((a, b) => b.at - a.at)

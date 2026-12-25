@@ -84,13 +84,13 @@ try {
     offline = false
     await route.waitFor()
     assert.equal(await route.getAttribute('data-visit'), desk)
-    // Let the clock run through the five-minute freshness boundary.
+    // Past five minutes a quiet worker leaves. One who asked is still asking.
     const waited = polls
-    await delay(Math.max(0, at + 301000 - Date.now()))
-    await cue.waitFor({ state: 'hidden' })
+    await delay(Math.max(0, at + 308000 - Date.now()))
     assert.ok(polls > waited, 'Activity polling stopped')
+    assert.equal(await route.getAttribute('data-visit'), desk)
     await signal(host, 'PostToolUse')
-    await delay(3200)
+    await cue.waitFor({ state: 'hidden' })
     await signal(host, 'PermissionRequest')
     await route.waitFor()
     assert.equal(await route.getAttribute('data-visit'), desk)

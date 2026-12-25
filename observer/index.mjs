@@ -4,6 +4,7 @@ import { isOpaque, fromDisk } from './events.mjs'
 import { projectKey, observerDirectory } from './project.mjs'
 import { segments, RETAIN, maxSegment } from './record.mjs'
 import { officeEvents } from './budget.mjs'
+import { openRequests } from './open-requests.mjs'
 export { recordHook } from './record.mjs'
 export { hookConfig } from './handlers.mjs'
 
@@ -65,7 +66,9 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
   let markers = 0
   let gap = false
   let oldest = now
+  let read = 0
   for (const file of files.reverse()) {
+    read++
     // Newest segment first, oldest line first within each segment. A torn
     // record could revoke any earlier binding here. Keep those claims for
     // conflict detection, but never authorize focus from them. Recompute
@@ -125,6 +128,13 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
     }
     if (found.size - markers >= limit && (targets || oldest <= now - lookBack)) break
   }
+  // Returning to a window has its own rules, and never needs an old request.
+  if (!targets)
+    for (const { event, turn } of await openRequests(dir, files.slice(read), found.values(), now)) {
+      if (found.has(event.id)) continue
+      if (turn && event.host === 'claude' && !event.agent) turns.set(event, turn)
+      found.set(event.id, event)
+    }
   const records = [...found.values()].sort((a, b) => a.at - b.at)
   const events = markers ? projectSignals(records, turns) : records
   // Returning to a window depends on an unbroken run of the latest signals.
