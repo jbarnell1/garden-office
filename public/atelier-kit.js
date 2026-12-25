@@ -1,5 +1,6 @@
 import * as T from './three.js'
-import { RoundedBoxGeometry, mergeGeometries } from './merge.js'
+import { mergeGeometries } from './merge.js'
+import { place, roundedBlock } from './rounded-block.js'
 import { weave } from './weave.js'
 
 // Paint the rings of a turned profile so thin stripes stay flush with
@@ -22,7 +23,7 @@ export function atelierKit() {
   let woven = false,
     anyCloth = false
   function add(g, color, x, y, z, rx = 0, ry = 0, rz = 0) {
-    g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z)
+    place(g, x, y, z, rx, ry, rz)
     if (!g.attributes.color) {
       const c = new T.Color(color),
         rgb = new Float32Array(g.attributes.position.count * 3)
@@ -33,7 +34,7 @@ export function atelierKit() {
     g.userData.cloth = woven
     parts.push(g)
   }
-  const block = (w, h, d, r, ...rest) => add(new RoundedBoxGeometry(w, h, d, 3, r), ...rest)
+  const block = (w, h, d, r, ...rest) => add(roundedBlock(w, h, d, 3, r), ...rest)
   const ovoid = (a, b, c, ...rest) => add(new T.SphereGeometry(1, 24, 16).scale(a, b, c), ...rest)
   const spindle = (r, s, h, ...rest) => add(new T.CylinderGeometry(r, s, h, 32), ...rest)
   const cord = (points, r, c) =>

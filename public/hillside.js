@@ -131,7 +131,15 @@ const storey = 3.28
 export const storeyHeight = storey
 export const floorRise = (level) => storey * min(5, max(0, level))
 
+/** The whole hillside at once. */
 export function headland(scene, plan, season, region) {
+  const work = raiseHeadland(scene, plan, season, region)
+  let step = work.next()
+  while (!step.done) step = work.next()
+  return step.value
+}
+/** The same work, stopping for breath so that nobody walking about feels it. */
+export function* raiseHeadland(scene, plan, season, region) {
   const ground = plan.groundFloor ?? plan
   const route = circulation(ground)
   const extra = route?.extension ?? 0
@@ -184,7 +192,12 @@ export function headland(scene, plan, season, region) {
     norm = [],
     rgb = [],
     ind = []
-  const color = (c) => new T.Color(c)
+  // The same few colours are asked for thousands of times.
+  const mixed = new Map()
+  const color = (c) => {
+    if (!mixed.has(c)) mixed.set(c, new T.Color(c))
+    return mixed.get(c).clone()
+  }
   const vertex = (x, y, z, c, n) => {
     pos.push(x, y, z)
     norm.push(n.x, n.y, n.z)
@@ -195,17 +208,19 @@ export function headland(scene, plan, season, region) {
 
   function add(geo, tone, snow = false) {
     const i0 = pos.length / 3
-    const p = geo.attributes.position,
-      n = geo.attributes.normal
+    const p = geo.attributes.position.array,
+      n = geo.attributes.normal.array
     const tint =
         tone === 'light' ? new T.Color(2, 1, 0.5) : tone === 'glass' ? new T.Color(0.4, 0.5, 2) : color(tone),
       cap = color(0xfffcf2)
-    for (let i = 0; i < p.count; i++) {
-      const normal = new T.Vector3().fromBufferAttribute(n, i)
-      vertex(p.getX(i), p.getY(i), p.getZ(i), winter && snow && normal.y > 0.43 ? cap : tint, normal)
+    for (let i = 0; i < p.length; i += 3) {
+      const c = winter && snow && n[i + 1] > 0.43 ? cap : tint
+      pos.push(p[i], p[i + 1], p[i + 2])
+      norm.push(n[i], n[i + 1], n[i + 2])
+      rgb.push(c.r, c.g, c.b)
     }
     if (geo.index) for (const i of geo.index.array) ind.push(i0 + i)
-    else for (let i = 0; i < p.count; i++) ind.push(i0 + i)
+    else for (let i = 0; i < p.length / 3; i++) ind.push(i0 + i)
   }
   function box(x, y, z, a, b, c, tone, round = 0) {
     const geo = round ? new RoundedBoxGeometry(a, b, c, 1, round) : new T.BoxGeometry(a, b, c)
@@ -303,31 +318,42 @@ export function headland(scene, plan, season, region) {
   }
   const nx = Math.ceil((plan.width + 10) * 5) + 2 * border,
     nz = Math.ceil((plan.depth + 10) * 5) + 2 * border
-  for (let j = 0; j <= nz; j++)
+  const soil = color(earth),
+    straw = color(grass),
+    bare = color(rock),
+    dim = color(shadow),
+    sand = color(pacific ? 0xf2d5a5 : 0xb7afa5),
+    gravel = color(winter ? 0xcac8bf : 0xd8b389)
+  const c = new T.Color(),
+    n = new T.Vector3()
+  const across = Array.from({ length: nx + 1 }, (_, i) => grid(i, nx, w))
+  for (let j = 0; j <= nz; j++) {
+    if (j % 8 === 0) yield
+    const z = grid(j, nz, d)
+    const spots = shadeSpots.filter((p) => Math.abs(z - p.z) <= 2 * p.r)
     for (let i = 0; i <= nx; i++) {
-      const x = grid(i, nx, w),
-        z = grid(j, nz, d),
+      const x = across[i],
         y = height(x, z)
       const dx = height(x - 0.01, z) - height(x + 0.01, z),
         dz = height(x, z - 0.01) - height(x, z + 0.01)
-      const n = vec(dx, 0.02, dz).normalize()
+      n.set(dx, 0.02, dz).normalize()
       let shade = 0.75 * exp(-max(Math.abs(x - extra / 2) - w - extra / 2, Math.abs(z) - d, 0) * 3.8)
       if (Math.abs(x) < w + 6 && Math.abs(z) < d + 6)
-        for (const p of shadeSpots) {
-          if (Math.abs(x - p.x) > 2 * p.r || Math.abs(z - p.z) > 2 * p.r) continue
+        for (const p of spots) {
+          if (Math.abs(x - p.x) > 2 * p.r) continue
           const r = ((x - p.x) ** 2 + (z - p.z) ** 2) / (p.r * p.r)
           if (r < 4) shade = max(shade, 0.98 * exp(-r))
         }
-      const c = color(earth)
-        .lerp(color(grass), 0.28 + 0.12 * cos(x * 4 + z) + 0.11 * sin(z * 6))
-        .lerp(color(rock), min(1, max(0, 1.4 - 1.64 * n.y)))
-        .lerp(color(shadow), shade)
+      c.copy(soil)
+        .lerp(straw, 0.28 + 0.12 * cos(x * 4 + z) + 0.11 * sin(z * 6))
+        .lerp(bare, min(1, max(0, 1.4 - 1.64 * n.y)))
+        .lerp(dim, shade)
       const beach = 1 - T.MathUtils.smoothstep(y, seaLevel + 0.08, seaLevel + (pacific ? 0.84 : 0.33))
-      if (beach > 0) c.lerp(color(pacific ? 0xf2d5a5 : 0xb7afa5), beach * 0.86)
+      if (beach > 0) c.lerp(sand, beach * 0.86)
       const lane = z - d - trail(x)
       if (x < -5.6)
         c.lerp(
-          color(winter ? 0xcac8bf : 0xd8b389),
+          gravel,
           (1 - T.MathUtils.smoothstep(Math.abs(lane), 0.3, 0.91)) * T.MathUtils.smoothstep(-x, 5.6, 6.65),
         )
       c.multiplyScalar(
@@ -340,6 +366,7 @@ export function headland(scene, plan, season, region) {
       const k = vertex(x, y, z, c, n)
       if (i && j) ind.push(k - nx - 2, k - 1, k, k - nx - 2, k, k - nx - 1)
     }
+  }
   const grassy = pos.length / 3
   const pieces = []
   const seabed = pos.slice(),
@@ -495,7 +522,9 @@ export function headland(scene, plan, season, region) {
 
     add(g.translate(x, height(x, z) + r * 0.04, z), tone, true)
   }
+  yield
   for (const { x, z, r, tone } of scatter) stone(x, z, r, tone)
+  yield
   const flowers = pacific
     ? [0xffa24c, 0xff8473, 0xffefaa]
     : region === 'atlantic' && !fall
@@ -538,6 +567,7 @@ export function headland(scene, plan, season, region) {
       ? [0xc1683e, 0xe69140, 0xca8548]
       : [0x859c70, 0x96ad66, 0x628e71]
   for (const [i, { x, z, size }] of groups.entries()) {
+    if (i % 10 === 0) yield
     if (dormant && i % 3 !== 1) tussock(x, z, size * 1.36, i * 2.4)
     for (let j = 0; j < 8; j++) {
       const a = j * 2.4
@@ -611,7 +641,9 @@ export function headland(scene, plan, season, region) {
   const sea = inlet(scene, seabed, shoreline, uniforms, region)
   const firstBlade = pos.length / 3
   const weights = plantBorder({ region, season, height, vertex, ind, stones: scatter, clearPath })
+  yield
   const mesh = flush('Alpine headland')
+  yield
   mesh.layers.enable(groundLayer)
   const sway = new Float32Array(mesh.geometry.attributes.position.count)
   sway.set(weights, firstBlade)
@@ -621,7 +653,8 @@ export function headland(scene, plan, season, region) {
   mesh.material.uniforms = uniforms
   mesh.material.defines = { BORDER: 1 }
   const crowns = []
-  for (const tree of treeList) {
+  for (const [i, tree] of treeList.entries()) {
+    if (i % 5 === 0) yield
     if (tree.y < seaLevel + 0.15) continue
     const start = pos.length / 3
     if (travel) regionalTree(tree, tree.h > 1.65)
@@ -638,6 +671,7 @@ export function headland(scene, plan, season, region) {
     crowns.push({ ...tree, top, radius: Math.sqrt(radius), start, end })
   }
   const canopy = flush('Near trees')
+  yield
   canopy.layers.enable(groundLayer)
   canopy.material = mat.clone()
   canopy.material.uniforms = uniforms
@@ -656,7 +690,8 @@ export function headland(scene, plan, season, region) {
   const fadeTrees = canopyView(canopy, ground, crowns, region)
   function shadeGround(x, z, size) {
     // Shade the meadow around each crown without a second shadow map.
-    const buffer = mesh.geometry.attributes
+    const at = mesh.geometry.attributes.position.array,
+      tone = mesh.geometry.attributes.color.array
     const nearest = (v, half, mid) =>
       mid +
       Math.round(
@@ -667,19 +702,26 @@ export function headland(scene, plan, season, region) {
       )
     const col = nearest(x, w + 5, nx / 2),
       row = nearest(z, d + 5, nz / 2)
-    for (let j = max(0, row - 11); j <= min(nz, row + 11); j++)
+    const reach = 6 * size * size
+    for (let j = max(0, row - 11); j <= min(nz, row + 11); j++) {
+      // The grid is square to the slab, so a whole row can be out of reach.
+      if ((at[3 * j * (nx + 1) + 2] - z) ** 2 > reach) continue
       for (let m = max(0, col - 11); m <= min(nx, col + 11); m++) {
-        const id = j * (nx + 1) + m
-        const distance =
-          ((buffer.position.getX(id) - x) ** 2 + (buffer.position.getZ(id) - z) ** 2) / (size * size)
-        if (distance > 6) continue
-        const factor = 1 - 0.56 * exp(-0.68 * distance)
-        const c = buffer.color
-        c.setXYZ(id, c.getX(id) * factor, c.getY(id) * factor, c.getZ(id) * (0.21 + 0.79 * factor))
+        const id = 3 * (j * (nx + 1) + m)
+        const dx = at[id] - x,
+          dz = at[id + 2] - z
+        const distance = dx * dx + dz * dz
+        if (distance > reach) continue
+        const factor = 1 - 0.56 * exp((-0.68 * distance) / (size * size))
+        tone[id] *= factor
+        tone[id + 1] *= factor
+        tone[id + 2] *= 0.21 + 0.79 * factor
       }
+    }
   }
   // Small groves, outcrops, fishing cabins and piers on the islands.
   for (const [i, [a, b, rx, rz, h]] of islands.entries()) {
+    yield
     for (let j = 0; j < 45; j++) {
       const angle = (2 * PI * j) / 45,
         r = 0.83 + 0.25 * rnd()
@@ -767,6 +809,7 @@ export function headland(scene, plan, season, region) {
   }
   // Foothill groves below the rise become visible as the sightline drops.
   for (let i = 0; i < 124; i++) {
+    if (i % 12 === 0) yield
     const a = rnd() * 2 * PI
     const r = 5.2 + Math.pow(rnd(), 1.45) * 17
     const cx = cos(a) * (w + r),
@@ -806,7 +849,9 @@ export function headland(scene, plan, season, region) {
       }
     }
   }
+  yield
   const forest = flush('Foothill groves')
+  yield
   forest.renderOrder = -1
   mesh.renderOrder = -2
   sloop(add, seaLevel)

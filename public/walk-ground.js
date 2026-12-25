@@ -9,8 +9,8 @@ const touch = bodyRadius - 0.01
 export const stepUp = 0.2
 // Lights and garlands hang lower than a tall lintel, and people pass below them.
 export const headroom = 1.3
-const lowest = -0.62
-const highestFloor = 0.22
+export const lowest = -0.62
+export const highestFloor = 0.22
 
 /**
  * @typedef {{ position: ArrayLike<number>, index?: ArrayLike<number>|null, matrix: ArrayLike<number>, water?: boolean }} Part
@@ -29,7 +29,7 @@ export function surveyGround({ x0, z0, x1, z1 }, parts, garden) {
 
   // Visit the cells whose centres a triangle covers, with its height there.
   function fill(a, visit) {
-    const [ax, ay, az, bx, by, bz, cx, cy, cz] = a
+    const ax = a[0], ay = a[1], az = a[2], bx = a[3], by = a[4], bz = a[5], cx = a[6], cy = a[7], cz = a[8]
     const u0 = col(ax), v0 = row(az), u1 = col(bx), v1 = row(bz), u2 = col(cx), v2 = row(cz)
     const area = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0)
     if (Math.abs(area) < 1e-9) return
@@ -59,31 +59,49 @@ export function surveyGround({ x0, z0, x1, z1 }, parts, garden) {
       visit(b * w + a, low ?? y, high ?? y)
     }
   }
-  function each(wanted, use) {
-    const t = new Float64Array(9)
-    for (const part of parts) {
-      if (!!part.water !== wanted) continue
-      const { position: p, index, matrix: m } = part
-      const flip = m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) + m[8] * (m[1] * m[6] - m[5] * m[2]) < 0
-      const count = index ? index.length : p.length / 3
-      for (let i = 0; i + 2 < count; i += 3) {
-        for (let k = 0; k < 3; k++) {
-          const n = 3 * (index ? index[i + k] : i + k)
-          const x = p[n], y = p[n + 1], z = p[n + 2]
-          t[3 * k] = m[0] * x + m[4] * y + m[8] * z + m[12]
-          t[3 * k + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]
-          t[3 * k + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]
-        }
-        const low = Math.min(t[1], t[4], t[7]),
-          high = Math.max(t[1], t[4], t[7])
-        if (high < lowest || low > headroom + highestFloor) continue
-        const ex = t[3] - t[0], ey = t[4] - t[1], ez = t[5] - t[2]
-        const fx = t[6] - t[0], fy = t[7] - t[1], fz = t[8] - t[2]
-        const nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx
-        const size = Math.hypot(nx, ny, nz)
-        if (size > 1e-12) use(t, low, high, ((flip ? -1 : 1) * ny) / size)
-      }
+  // Every triangle near anyone's feet or shoulders, once, where it really is.
+  const heap = { solid: [], water: [] }
+  for (const part of parts) {
+    const { position: p, index, matrix: m } = part
+    const flip = m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) + m[8] * (m[1] * m[6] - m[5] * m[2]) < 0
+    const at = new Float64Array(p.length)
+    for (let i = 0; i < p.length; i += 3) {
+      const x = p[i], y = p[i + 1], z = p[i + 2]
+      at[i] = m[0] * x + m[4] * y + m[8] * z + m[12]
+      at[i + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]
+      at[i + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]
     }
+    const count = index ? index.length : p.length / 3
+    const found = new Float64Array(count * 4)
+    let n = 0
+    for (let i = 0; i + 2 < count; i += 3) {
+      const a = 3 * (index ? index[i] : i), b = 3 * (index ? index[i + 1] : i + 1), c = 3 * (index ? index[i + 2] : i + 2)
+      const low = Math.min(at[a + 1], at[b + 1], at[c + 1]), high = Math.max(at[a + 1], at[b + 1], at[c + 1])
+      if (high < lowest || low > headroom + highestFloor) continue
+      const ex = at[b] - at[a], ey = at[b + 1] - at[a + 1], ez = at[b + 2] - at[a + 2]
+      const fx = at[c] - at[a], fy = at[c + 1] - at[a + 1], fz = at[c + 2] - at[a + 2]
+      const nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx
+      const size = Math.sqrt(nx * nx + ny * ny + nz * nz)
+      if (!(size > 1e-12)) continue
+      for (let k = 0; k < 3; k++) {
+        found[n + k] = at[a + k]
+        found[n + k + 3] = at[b + k]
+        found[n + k + 6] = at[c + k]
+      }
+      n += 9
+      found[n++] = low
+      found[n++] = high
+      found[n++] = ((flip ? -1 : 1) * ny) / size
+    }
+    if (n) heap[part.water ? 'water' : 'solid'].push(found.subarray(0, n))
+  }
+  const t = new Float64Array(9)
+  function each(wanted, use) {
+    for (const list of wanted ? heap.water : heap.solid)
+      for (let i = 0; i < list.length; i += 12) {
+        for (let k = 0; k < 9; k++) t[k] = list[i + k]
+        use(t, list[i + 9], list[i + 10], list[i + 11])
+      }
   }
 
   each(false, (t, low, high, up) => {
@@ -116,10 +134,16 @@ export function surveyGround({ x0, z0, x1, z1 }, parts, garden) {
     if (high > floor[i] + stepUp && low < floor[i] + headroom) wall[i] = 1
   }
   each(false, (t, low, high, up) => {
+    // Turned legs and rounded edges are mostly smaller than a cell.
+    const u = Math.round(col(t[0])), v = Math.round(row(t[2]))
+    if (u === Math.round(col(t[3])) && u === Math.round(col(t[6])) && v === Math.round(row(t[5])) && v === Math.round(row(t[8]))) {
+      if (u >= 0 && v >= 0 && u < w && v < h) block(v * w + u, low, high)
+      return
+    }
     const steep = Math.abs(up) < 0.25
     if (!steep) fill(t, block)
     // Half of a wall reaches its full height along one edge only.
-    const [bottom, top] = steep ? [low, high] : []
+    const bottom = steep ? low : undefined, top = steep ? high : undefined
     for (let k = 0; k < 9; k += 3) {
       const n = (k + 3) % 9
       trace(t[k], t[k + 1], t[k + 2], t[n], t[n + 1], t[n + 2], bottom, top, block)

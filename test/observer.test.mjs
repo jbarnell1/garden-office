@@ -354,6 +354,38 @@ test('a metadata-only segment does not count toward the 600 activity limit or re
   await clearEvents(project)
 })
 
+test('a crowd reporting at once loses nothing as the log starts a new file', async () => {
+  const each = 1200
+  for (let i = 0; i < each; i += 16)
+    await Promise.all(
+      Array.from({ length: 16 }, (_, k) =>
+        recordHook(key, 'claude', { cwd, session_id: 'worker-' + k, hook_event_name: 'PreToolUse', tool_name: 'Read', tool_use_id: 't' + (i + k) }),
+      ),
+    )
+  let kept = 0
+  const files = await readdir(cache)
+  for (const file of files) kept += (await readFile(join(cache, file), 'utf8')).split('\n').filter(Boolean).length
+  assert.ok(files.length > 1)
+  assert.equal(kept, each)
+  await clearEvents(project)
+})
+
+test('a crowd cannot push somebody else’s fresh request out of the office', async () => {
+  const now = Date.now()
+  await recordHook(key, 'claude', { cwd, session_id: 'asking', hook_event_name: 'PermissionRequest' }, now - 200000)
+  // Fifteen helpers, each at an ordinary pace, over three minutes.
+  const burst = Array.from({ length: 1700 }, (_, i) =>
+    fromHook(key, 'claude', { ...base, session_id: 'lead', agent_id: 'helper-' + (i % 15), hook_event_name: 'PreToolUse', tool_name: 'Read', tool_use_id: 'b' + i }, now - 190000 + i * 100),
+  )
+  for (const [part, from] of [[1, 0], [2, 850]])
+    await appendFile(join(cache, now - (now % 3600000) + '-0000' + part + '.jsonl'), burst.slice(from, from + 850).map((e) => JSON.stringify(e)).join('\n') + '\n')
+  const seen = await readEvents(project)
+  assert.ok(seen.length <= 600)
+  assert.ok(seen.some((e) => e.type === 'waiting'), 'the request is still there')
+  assert.deepEqual(seen.map((e) => e.at), seen.map((e) => e.at).sort((a, b) => a - b))
+  await clearEvents(project)
+})
+
 test('Codex shell command receives a synthetic request with no response or context', async () => {
   const generated = await hookConfig(project, 'codex')
   const { command } = generated.hooks.PermissionRequest[0].hooks[0]

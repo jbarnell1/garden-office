@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { floorOf, walkTrail } from '../public/walk-trail.js'
 import { planks } from '../public/planks.js'
 import { ceilingHeight, walkCeiling } from '../public/walk-ceiling.js'
+import { liftAxis } from '../public/wing-plan.js'
 import { walkShell } from '../public/walk-shell.js'
 import { Box3 } from '../public/three.js'
 
@@ -70,6 +71,20 @@ test('headquarters brings its own walls, and only a roof is added', () => {
   const shell = walkShell({ width: 12.8, depth: 9.6, headquarters: true, storey: 0 }, 'cascadia')
   assert.ok(shell.getObjectByName('Open roof').children.length > 1)
   assert.equal(shell.children.length, 1)
+})
+
+test('an upper floor of headquarters has a rail along every open edge but the bridge', () => {
+  const room = { width: 10.8, depth: 8.2, headquarters: true }
+  const named = (floor, more) => walkShell({ ...room, floor, ...more }, 'cascadia').getObjectByName('Balustrade')
+  assert.equal(named(0), undefined, 'reception opens onto the front steps')
+  assert.ok(named(1))
+  assert.ok(named(3, { telescope: [2, -1] }), 'the observatory keeps its sky and still has a rail')
+  const { position } = named(1).geometry.attributes
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)]
+    assert.ok(y > -0.01 && y < 1.15)
+    assert.ok(x < 5 || Math.abs(z - liftAxis) > 0.78, 'the way to the lift is clear')
+  }
 })
 
 test('every ceiling hangs clear of heads, lamps and the storey above', () => {

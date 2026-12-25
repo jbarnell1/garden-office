@@ -12,6 +12,8 @@ export function createAmbience(room, plan, inside) {
   const group = new T.Group()
   room.add(group)
   group.name = 'Weather & keepsakes'
+  // Nobody bumps into steam, petals or a photograph on a desk.
+  group.userData.unfelt = true
   const clock = { value: 0 }
   const petals = driftingPetals(group, plan)
   const desks = plan.desks.map(([x, z], i) => {

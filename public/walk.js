@@ -238,9 +238,13 @@ export function walkMode({ canvas, stage, engine, options, office }) {
 
   /** Read the room again after anything in it moved. */
   function survey() {
-    moments.leaveSeat()
     field = engine.ground()
     version = engine.layoutVersion
+    // Somebody new two desks along is no reason to be stood up. The seat you
+    // are in may have moved with the room, and you with it.
+    const seat = moments.seat && level === office.level() && engine.seats().find((s) => s.id === moments.seat)
+    if (seat) moments.keepSeat(seat, (x, z) => field.nearest(x, z))
+    else moments.leaveSeat()
     if (level !== office.level()) bodies = []
     level = office.level()
     choice = toured = ahead = undefined
@@ -1014,15 +1018,16 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     tell(floors, others)
     if (session.mode !== 'walking') return hud.focus(journey && input.touch ? { title: 'Skip the ride' } : undefined)
     const now = performance.now()
-    if (looking && now - looked > 90) {
+    // The lift, the cat or a door can move while the visitor stands still, so
+    // any new picture earns another look. A still room may not draw again by
+    // itself, so ask for one more.
+    const wait = looking ? 90 : 250
+    clearTimeout(glance)
+    if (now - looked > wait) {
       looked = now
       looking = false
       aim()
-    } else if (looking) {
-      // A still room may not draw again by itself, so ask for one more look.
-      clearTimeout(glance)
-      glance = setTimeout(office.invalidate, 95)
-    }
+    } else glance = setTimeout(office.invalidate, wait + 5)
     const sip = moments.holding && moments.left && !ahead
     if (choice) hud.focus(choice, pad.using ? key('KeyE') : 'Enter')
     else hud.focus(moments.petting ? undefined : ahead ?? (sip && input.touch ? { title: 'Take a sip' } : undefined), key('KeyE'))

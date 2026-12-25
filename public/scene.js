@@ -47,6 +47,7 @@ import { cornerPots } from './architecture.js'
 import { makeDesk, makeChair, makeCafe, studioFinishes } from './furniture.js'
 import { tableGarden } from './table-gardens.js'
 import { growInside, outdoors } from './garden.js'
+import { keepPrograms } from './kept-programs.js'
 import { floorPlan, smooth, mix, dist, tableArrival, lobbyBoard } from './blocking.js'
 import { deskGreeting, greetingLength } from './gesture-beats.js'
 import { backgroundDesks, liveMotion, seated } from './live-motion.js'
@@ -285,6 +286,7 @@ export function createStudio(canvas) {
     stencil: true,
     powerPreference: 'high-performance',
   })
+  keepPrograms(renderer)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.autoClear = false
@@ -355,6 +357,8 @@ export function createStudio(canvas) {
     )
     s.rotation.x = -Math.PI / 2
     s.renderOrder = -1
+    // A shadow is painted on, not stood on.
+    s.userData.unfelt = true
     return s
   }
   const footShade = [...indices, 6].map(() => shade(floorRoot, 0, 0, 0.98, 0.75, 0.47))
@@ -472,6 +476,8 @@ export function createStudio(canvas) {
     if (!plan.headquarters) evictRooms()
     let job = preparing.get(key)
     if (!job) {
+      // Only the latest plan is worth finishing.
+      preparing.clear()
       job = buildRoom(plan, region)
       preparing.set(key, job)
     }
@@ -573,6 +579,7 @@ export function createStudio(canvas) {
     yield
     catchLight(roomGroup)
     const dressing = plan.headquarters ? { apply() {}, lighting() {} } : roomDecor(plan, roomGroup, nook)
+    yield
     const built = shell(
       { room: roomGroup, table, stereo, invite, canopy, partition, nook, ambience, dressing },
       plan,
@@ -693,6 +700,35 @@ export function createStudio(canvas) {
     setStory('coffee')
     minute = undefined
   }
+  const groundsKey = (plan, season, region) => [
+    season,
+    region,
+    plan.width,
+    plan.groundFloor?.width,
+    plan.groundFloor?.depth,
+    plan.groundFloor?.frontage?.recess,
+    plan.groundFloor?.form,
+    plan.groundFloor?.veranda,
+    plan.form,
+    plan.depth,
+    plan.floor,
+    plan.veranda,
+    !!plan.headquarters,
+  ].join('/')
+  // The grounds a growing building will need, while somebody is walking about.
+  let coming
+  /** Do a little of the work for a changed building. True once the change itself is quick. */
+  function prepare(options, climate, region, footprint) {
+    const next = floorPlan(options)
+    if (!roomFor(next, region, true)) return false
+    const key = groundsKey(footprint, climate, region)
+    if (key === grounds) return true
+    if (coming?.key !== key) coming = { key, made: outdoors(footprint, climate, region) }
+    if (!coming.made.prepare()) return false
+    // Where feet can go out there is worked out on the first question.
+    coming.made.ground?.height(0, 0)
+    return true
+  }
   function changeSeason(next, region, footprint = groundPlan) {
     layoutVersion++
     finishes.change(region)
@@ -700,21 +736,7 @@ export function createStudio(canvas) {
     season = next
     structure?.planting(season)
     if (!groundPlan) return
-    const key = [
-      next,
-      region,
-      groundPlan.width,
-      groundPlan.groundFloor?.width,
-      groundPlan.groundFloor?.depth,
-      groundPlan.groundFloor?.frontage?.recess,
-      groundPlan.groundFloor?.form,
-      groundPlan.groundFloor?.veranda,
-      groundPlan.form,
-      groundPlan.depth,
-      groundPlan.floor,
-      groundPlan.veranda,
-      !!groundPlan.headquarters,
-    ].join('/')
+    const key = groundsKey(groundPlan, next, region)
     if (grounds === key) return
     if (structure && structure.region !== region) {
       structure = roomFor(plan, region).structure
@@ -725,7 +747,8 @@ export function createStudio(canvas) {
       if (sequenceData?.region) setStory(sequenceData.kind, ...sequenceData.ids)
     }
     if (exterior) dispose(exterior.scene)
-    exterior = outdoors(groundPlan, next, region)
+    exterior = coming?.key === key ? coming.made : outdoors(groundPlan, next, region)
+    coming = undefined
     grounds = key
   }
   // Keep the same place for the whole visit, unless the room itself changes.
@@ -769,12 +792,11 @@ export function createStudio(canvas) {
     return spot ? [{ id: 'shore', title: 'Down by the water', x: spot[0], z: spot[1], yaw: -2.2 }] : []
   }
   /** How much of the building someone standing in it can see, and how far up they are. */
-  function tower({ x, y, z, ride, blend = 1 }, level, floors) {
+  function tower({ ride, blend = 1 }, level, floors) {
     const at = ride?.level ?? level
-    const outdoors = y < 1.2 || z > (plan.frontage?.edge ?? plan.depth / 2) || Math.abs(x) > plan.width / 2 + plan.extension
     return {
       rise: mix(floorRise(at), at * storeyHeight, blend),
-      ...(blend === 1 && { tower: { floors, room: level, above: !!ride || outdoors } }),
+      ...(blend === 1 && { tower: { floors, room: level, above: true } }),
     }
   }
   function pickOutside(x, y) {
@@ -1504,13 +1526,17 @@ export function createStudio(canvas) {
     /** Read where a visitor can stand, from what is drawn on this floor. */
     ground() {
       inside.enclose(plan, structure.region, true)
-      const moving = [...actors.map((a) => a.root), ...chairs, ...(partition?.doors ?? [])]
+      const moving = [...actors.map((a) => a.root), ...chairs, ...footShade, ...(partition?.doors ?? [])]
       // The car as it stands open, wherever it is on its way in just now.
       const place = cab.position.clone(), size = cab.scale.x
       cab.position.set(plan.lift[0], 0, plan.lift[1])
       cab.scale.setScalar(1)
       const car = parked || plan.headquarters ? cab : undefined
+      // A stool slides out for whoever is on it, and always comes back.
+      const slid = stools.map((stool) => stool.position.clone())
+      stools.forEach((stool, i) => stool.position.set(plan.stools[i][0], groundHeight(plan, ...plan.table), plan.stools[i][1]))
       const field = inside.survey(plan, [...moving, card, signals.root, nook.cat, canopy].filter(Boolean), garden(), car)
+      stools.forEach((stool, i) => stool.position.copy(slid[i]))
       cab.position.copy(place)
       cab.scale.setScalar(size)
       return field
@@ -1596,6 +1622,7 @@ export function createStudio(canvas) {
     },
     rebuild,
     prepareLift,
+    prepare,
     visitBoard: liveDesk.visitBoard,
     outside: liveDesk.outside,
     layoutOf: floorPlan,

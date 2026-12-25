@@ -269,6 +269,8 @@ The [lift panel](../public/lift-panel.js) and [table note](../public/table-note.
 
 [Desk marks](../public/desk-marks.js) decide what is new at a desk and know nothing about the scene. They compare verified state between two reads: a conversation’s latest completed turn, an observed session’s signal and the ID of an explicit check report. The status board resolves which person a report belongs to. A dropped connection keeps the last known turn, so an old reply is not announced again. [Desk signals](../public/desk-signals.js) draw the marks and know nothing about their source. The marks hold a kind and a result, never message text. The lift and the list of floors summarize the same marks, and the lift chooses which floors to offer without reading the scene.
 
+Observed signals land in small journal segments, written by many hooks at once. A hook that finds its segment already taken moves to the next instead of giving up, so none are lost. The reader goes back at least ten minutes, whatever the traffic, and [the budget](../observer/budget.mjs) then trims busy people first. A crowd can't push out somebody's fresh request.
+
 ## Walking inside
 
 Stepping inside gives the existing scene a second camera. There is no second world to keep in step. The engine accepts an `eye` for a frame, draws the same room and reports what is in front of it. [The visit](../public/walk.js) reads people, floors and requests through ports the studio supplies and calls the commands the overhead view already uses. It has no way of its own to message, approve or launch.
@@ -292,6 +294,10 @@ Close-up detail is worked out in the shaders the surfaces already have, from whe
 An approval needs a fresh press on its own button. Opening a request puts focus on its text and ignores keys until they are released. The person is found by their verified ID each time, so someone who leaves is reported as gone and nobody is put in their place.
 
 Headquarters on foot uses the same visit with [other rooms behind the ports](../public/hq-walk.js). People at the office are marked as away, and going to one brings you home first. It borrows the room the way the overhead visit does, hands it back when you leave and steps aside while the project’s layout is rebuilt.
+
+Everything here has to happen without the picture stopping. [Same ground](../public/same-ground.js) keeps the last three surveys and compares the triangles that were drawn, so somebody else sitting down never costs a new one. Things nobody can stand on, such as painted shadows, petals and glass, are marked `unfelt` and left out. When the building itself grows, `engine.prepare` builds the new room and hillside a few milliseconds at a time and the office moves in when both are ready. [Kept programs](../public/kept-programs.js) holds on to compiled shaders between Headquarters and home. Only Three's built-in kinds are kept, because it numbers a hand-written shader afresh each time and a kept copy would never be found.
+
+Balconies at Headquarters look down on storeys that are drawn like any others. [The balustrade](../public/hq-balustrade.js) follows the open edges of each floor plan, so a new bridge gets one without being told.
 
 The trade-off is that each floor is surveyed when you reach it, and only one floor is held in memory. Neighbouring storeys are shells with lit windows, not live rooms.
 

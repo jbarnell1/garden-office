@@ -53,7 +53,15 @@ export function walkMoments(motion) {
       rest.up = true
       return true
     },
-    /** The room changed around the seat, or the visitor is elsewhere now. */
+    /** The same seat, wherever it is now. Getting up lands on ground that is clear. */
+    keepSeat(seat, clear) {
+      if (!rest) return
+      const x = rest.from.x + seat.x - rest.seat.x, z = rest.from.z + seat.z - rest.seat.z
+      const [nx, nz] = clear(x, z) ?? [x, z]
+      Object.assign(rest.from, { x: nx, z: nz })
+      rest.seat = seat
+    },
+    /** The seat is gone, or the visitor is elsewhere now. */
     leaveSeat() {
       rest = undefined
     },

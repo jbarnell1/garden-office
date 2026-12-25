@@ -97,6 +97,19 @@ JavaScript memory after an identical 12-step tour was 27.9 MB, against 28.8 MB f
 
 With the revised floor plan and the new light, all ten routes settle at up to 143.4 MB in 4,448 buffers, with 313 textures. The first run failed. The petals' own buffer stayed behind with every room that closed, and closing a room now releases it.
 
+### A whole simulated day
+
+`node scripts/check-workday.mjs --channel msedge --hours 8 --seed 3` sends a fictional day through the real hook, journal and server, with one visitor walking the building. Two days with different seeds gave the following, all of it simulated:
+
+| | Morning | Evening |
+| --- | ---: | ---: |
+| Frame | 7.0–7.3 ms | 6.9 ms |
+| JavaScript memory | 27.0–27.2 MB | 33.6–34.3 MB |
+| Shader programs | 76 | 92 |
+| Longest pause on foot, all day | | 250–285 ms |
+
+Before the fixes the longest pause was 2,160 ms, and 12 of 4,000 signals were lost when 16 hooks wrote at once. The remaining pauses are the ground survey, once each time the furniture really moves.
+
 ### Rendering comparisons
 
 `node scripts/compare-rendering.mjs <directory> --channel msedge` renders the same view with one technique off and on, then counts the pixels that change. It repeats each version in balanced order to time it.

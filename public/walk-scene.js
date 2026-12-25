@@ -1,5 +1,6 @@
 import * as T from './three.js'
-import { surveyGround } from './walk-ground.js'
+import { headroom, highestFloor, lowest, surveyGround } from './walk-ground.js'
+import { groundMemory } from './same-ground.js'
 import { shellPlan, walkShell } from './walk-shell.js'
 import { walkCeiling } from './walk-ceiling.js'
 import { walkHands } from './walk-hands.js'
@@ -12,7 +13,8 @@ const forward = new T.Vector3(),
   start = new T.Quaternion(),
   turned = new T.Matrix4(),
   up = new T.Vector3(0, 1, 0),
-  eyeAt = new T.Vector3()
+  eyeAt = new T.Vector3(),
+  extent = new T.Box3()
 
 export function heading({ yaw, pitch }, into = forward) {
   return into.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
@@ -47,10 +49,18 @@ export function takeEye(camera, eye, aspect) {
 
 export function groundParts(root, skip) {
   const parts = []
+  // Beams overhead never touch anyone, and there are a lot of them.
+  const near = (o) => {
+    if (o.isInstancedMesh) return true
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox()
+    const { min, max } = extent.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)
+    return min.y <= headroom + highestFloor && max.y >= lowest
+  }
   root.updateMatrixWorld(true)
   const visit = (o) => {
     if (skip.has(o) || !o.visible) return
-    if (o.isMesh && !o.isSkinnedMesh && !o.userData.pane) {
+    if (o.userData.unfelt) return
+    if (o.isMesh && !o.isSkinnedMesh && near(o)) {
       const { attributes, index } = o.geometry
       const part = { position: attributes.position.array, index: index?.array, water: o.name === 'Garden water' }
       if (o.isInstancedMesh) {
@@ -69,6 +79,7 @@ export function groundParts(root, skip) {
 
 export function walkScene(floorRoot, dispose, scene, surfaces) {
   let shell, shellKey, ceiling, ceilingKey
+  const remembered = groundMemory()
   function drop(part) {
     part?.removeFromParent()
     if (part) dispose(part)
@@ -91,11 +102,10 @@ export function walkScene(floorRoot, dispose, scene, surfaces) {
       if (shell) parts.push(...groundParts(shell, new Set()))
       // Its doors only exist on the way, and they open before anyone gets out.
       if (car) parts.push(...groundParts(car, new Set(car.children.filter((o) => o.name === 'Lift doors'))))
-      return surveyGround(area, parts, garden?.height)
+      return remembered(area, parts, garden?.height, surveyGround)
     },
     enclose(plan, region, on) {
-      // The telescope wants the sky, so that floor stays open.
-      const key = on && !plan.telescope && [plan.width, plan.depth, plan.form, plan.headquarters, plan.frontage?.edge, plan.extension, region].join('/')
+      const key = on && (plan.headquarters || !plan.telescope) && [plan.width, plan.depth, plan.form, plan.headquarters && [plan.floor > 0, !!plan.telescope], plan.frontage?.edge, plan.extension, region].join('/')
       if (key !== shellKey) {
         drop(shell)
         shell = key ? walkShell(plan, region, surfaces) : undefined

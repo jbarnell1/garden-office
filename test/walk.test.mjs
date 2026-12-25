@@ -401,3 +401,17 @@ test('a hop lands where a walk would have, and never through a wall', () => {
   const wall = visitorAt(field, 0, 0.8)
   assert.equal(strideAhead(wall, forward, field, []), undefined)
 })
+
+test('a room that grows around the sofa takes the visitor with it', () => {
+  const moments = walkMoments(() => false)
+  const sofa = { id: 'sofa', x: 2, z: 1, eye: 1.17, yaw: 0, y: 0.5 }
+  moments.sit(sofa, { x: 1, y: 1.6, z: 1, yaw: 0, pitch: 0 })
+  moments.step(1)
+  moments.keepSeat({ ...sofa, x: 3.5 }, (x, z) => [x, z + 0.1])
+  assert.equal(moments.seat, 'sofa')
+  assert.equal(moments.eyes().x, 3.5)
+  moments.stand()
+  moments.step(1)
+  const feet = moments.eyes()
+  assert.ok(Math.abs(feet.x - 2.5) < 1e-9 && Math.abs(feet.z - 1.1) < 1e-9, 'and the way up is clear too')
+})

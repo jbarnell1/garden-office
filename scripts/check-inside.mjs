@@ -87,8 +87,11 @@ async function layouts(regions) {
             if (!field.stands(v.x, v.z)) faults.push('off the floor by ' + label)
             if (steps % 12) continue
             const floor = field.height(v.x, v.z)
-            // A shoe covers the gap between two boards. A single ray doesn't.
-            const stands = [0, 0.03].some((aside) => Math.abs(engine.under(v.x + aside, floor + 1.25, v.z) - floor) < 0.23)
+            // A shoe covers the gap between two boards, or a narrow drain. A single
+            // ray doesn't. Nothing excuses standing in something solid.
+            const above = engine.under(v.x, floor + 1.25, v.z) - floor
+            const shoe = above > 0 ? [[0, 0], [0.03, 0]] : [[0, 0], [0.03, 0], [0, 0.12], [0, -0.12], [0.12, 0], [-0.12, 0]]
+            const stands = shoe.some(([x, z]) => Math.abs(engine.under(v.x + x, floor + 1.25, v.z + z) - floor) < 0.23)
             if (!stands) faults.push('standing in something by ' + label + ' at ' + v.x.toFixed(2) + ',' + v.z.toFixed(2))
           }
           if (Math.hypot(v.x - near[0], v.z - near[1]) > 0.3) faults.push('stuck before ' + label)

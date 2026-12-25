@@ -54,13 +54,14 @@ export async function recordHook(scope, host, input, at = Date.now(), options) {
   const hour = String(at - (at % HOUR))
   let part = last?.startsWith(hour + '-') ? Number(last.slice(14, 19)) : 0
   const filename = () => join(dir, hour + '-' + String(part).padStart(5, '0') + '.jsonl')
-  const info = await lstat(filename()).catch((error) => {
-    if (error.code !== 'ENOENT') throw error
-  })
-  if (info && (!info.isFile() || info.nlink !== 1)) return
-  if (info && info.size >= maxSegment) {
-    part++
-    if (part > 99999 || (await lstat(filename()).catch(() => undefined))) return
+  for (;;) {
+    const info = await lstat(filename()).catch((error) => {
+      if (error.code !== 'ENOENT') throw error
+    })
+    if (info && (!info.isFile() || info.nlink !== 1)) return
+    if (!info || info.size < maxSegment) break
+    // Another hook may have started the next file a moment ago. Share it.
+    if (++part > 99999) return
   }
   // One short append per invocation. A leading newline isolates a torn final record.
   await appendFile(filename(), '\n' + JSON.stringify(value) + '\n', { mode: 0o600 })

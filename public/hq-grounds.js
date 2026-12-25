@@ -1,4 +1,5 @@
 import { liftDock } from './blocking.js'
+import { planks } from './planks.js'
 import { skywalk } from './wing-plan.js'
 import * as T from './three.js'
 
@@ -76,6 +77,10 @@ export function conservatoryStorey(level, w, d, rise, { box, add }) {
   const [liftX, liftZ] = liftDock(w + skywalk)
   const spanX = w + skywalk / 2
   box(spanX, -rise + 0.056, liftZ, skywalk, 0.122, 1.56, stone)
+  // Boarded underneath, for whoever waits for the lift on the floor below.
+  for (const { from, to, at, size, tone } of planks(skywalk, 1.4, 0.17, 3 + level))
+    box(w + (from + to) / 2, -rise - 0.016, liftZ - 0.7 + at, to - from - 0.008, 0.026, size - 0.012, [0xc79a6b, 0xb98859, 0xd3aa7c][tone % 3])
+  for (let i = 0; i < 4; i++) box(w + 0.2 + (i * (skywalk - 0.4)) / 3, -rise - 0.05, liftZ, 0.08, 0.075, 1.48, teal)
   for (const s of [-1, 1]) {
     const z = liftZ + s * 0.74
     box(spanX, -rise, z, skywalk, 0.15, 0.08, teal)

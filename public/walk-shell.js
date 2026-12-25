@@ -1,6 +1,7 @@
 import * as T from './three.js'
 import { atelierKit } from './atelier-kit.js'
 import { finish } from './architecture.js'
+import { balustrade } from './hq-balustrade.js'
 import { liftAxis } from './wing-plan.js'
 
 // The overhead view looks into an open room. Someone standing inside sees a
@@ -46,6 +47,11 @@ export function shellPlan(plan) {
 }
 
 export function walkShell(plan, region, surfaces) {
+  const root = new T.Group()
+  root.name = 'Walk shell'
+  if (plan.headquarters && plan.floor) root.add(balustrade(plan))
+  // The telescope wants the sky, so that floor stays open.
+  if (plan.telescope) return root
   const { rooms, walls, front, height } = shellPlan(plan)
   const style = manner[region] ?? manner.cascadia
   const { post, trim, highlight, glass: tint } = finish(region)
@@ -109,8 +115,6 @@ export function walkShell(plan, region, surfaces) {
     }
     for (const [a, b] of openings) timber.block(0.09, height - 2.62, b - a, 0.01, trim, x, (height + 2.62) / 2, (a + b) / 2)
   }
-  const root = new T.Group()
-  root.name = 'Walk shell'
   // Another floor overhead closes the roof, so its parts come off together.
   const roof = new T.Group()
   roof.name = 'Open roof'
@@ -129,7 +133,7 @@ export function walkShell(plan, region, surfaces) {
   for (const [list, into] of [[panes, root], [skylights, roof]])
     for (const g of list) {
       const mesh = new T.Mesh(g, glass)
-      mesh.userData.pane = true
+      mesh.userData.unfelt = true
       into.add(mesh)
     }
   return root

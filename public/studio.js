@@ -932,16 +932,16 @@ function savePreferences(section, data, label) {
 }
 // Keep one stable hillside around the building even when the two rooms
 // have slightly different widths. Studio window masks use the exact walls.
-function footprint(plan, inside = walk?.active) {
+function footprint(plan, inside = walk?.active, { floors } = office) {
   if (options.setting === 'studio' && !inside) return plan
   return {
     floor: 0,
-    groundFloor: office.floors[0].plan,
+    groundFloor: floors[0].plan,
     form: plan.form,
-    width: Math.max(...office.floors.map((f) => f.plan.width)),
-    veranda: office.floors.some((f) => f.plan.veranda),
-    depth: Math.max(...office.floors.map((f) => f.plan.depth)),
-    interior: Math.max(...office.floors.map((f) => f.plan.interior ?? f.plan.depth)),
+    width: Math.max(...floors.map((f) => f.plan.width)),
+    veranda: floors.some((f) => f.plan.veranda),
+    depth: Math.max(...floors.map((f) => f.plan.depth)),
+    interior: Math.max(...floors.map((f) => f.plan.interior ?? f.plan.depth)),
   }
 }
 function rebuild(reset = false) {
@@ -967,20 +967,28 @@ function rebuild(reset = false) {
   }
 }
 const keptDesks = () => (driveAvailable() ? [...chats.desks.away().keys()] : [])
+const arrange = (settings) =>
+  dress(buildOffice(project.id, settings, sessions, Date.now(), worktrees.some((t) => t.workspace), keptDesks()), office)
+// Somebody walking about would feel a new wing or storey being built in one
+// frame. Build it a little at a time out of sight, then move everyone at once.
+let growing
+function grow() {
+  if (!walk.active || hqFoot.active || document.hidden) return sync()
+  if (growing) return
+  const patience = performance.now() + 4000
+  const step = () => {
+    growing = undefined
+    if (!local || resting || disconnected || liveReplay || playback.current) return
+    const next = arrange(config())
+    const { plan } = next.floors[Math.min(level, next.floors.length - 1)]
+    const { ground, region } = landscape.air
+    if (!walk.active || hqFoot.active || performance.now() > patience || engine.prepare(plan, ground, region, footprint(plan, true, next))) sync()
+    else growing = requestAnimationFrame(step)
+  }
+  step()
+}
 function sync(settings = config(), reset = false) {
-  office = local
-    ? dress(
-        buildOffice(
-          project.id,
-          settings,
-          sessions,
-          Date.now(),
-          worktrees.some((t) => t.workspace),
-          keptDesks(),
-        ),
-        office,
-      )
-    : buildOffice('canopy', settings, null)
+  office = local ? arrange(settings) : buildOffice('canopy', settings, null)
   engine.preparePortraits(office.floors)
   const dest = locate(selectedId)
   if (!dest && selectedId) {
@@ -1675,7 +1683,7 @@ async function readActivity() {
             ([n, p]) =>
               p.type === 'idle' && !p.invited && !p.crew && Date.now() - p.at >= 120000 && config().pins?.[n] !== p.id,
           )
-          if (changed || freed) sync()
+          if (changed || freed) grow()
           if (chatVisit && !modal.open) {
             const row = chats.lookup(chatVisit.id)
             if (row?.state === 'closed' || Date.now() > chatVisit.until) chatVisit = undefined

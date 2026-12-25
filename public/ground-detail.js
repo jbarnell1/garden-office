@@ -118,9 +118,10 @@ export const detailFragment = `
     vec3 face=cross(dFdx(at),dFdy(at));
     face=normalize(face+vec3(0.,1e-9,0.));
     vec3 fall=vec3(face.x*face.y,-(face.x*face.x+face.z*face.z),face.z*face.y);
-    fall=length(fall)>.05?normalize(fall):vec3(.8,0.,.6);
+    float slope=length(fall);
+    fall=slope>.05?normalize(fall):vec3(.8,0.,.6);
     float across=dot(at,cross(face,fall)), along=dot(at,fall);
-    float leafy=grain.y, bark=grain.z;
+    float leafy=grain.y, bark=grain.z*smoothstep(.1,.35,slope);
     vec2 needle=vec2(across*105.+sin(along*17.)*1.3,along*8.);
     float fine=1.-smoothstep(.25,1.,fwidth(needle.x));
     float stroke=drift(needle)-.5;

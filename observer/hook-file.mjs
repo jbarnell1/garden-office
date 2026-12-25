@@ -95,8 +95,8 @@ export async function readSettings(location, forEdit = false) {
 }
 
 // Offices share these folders. Another one saving its own file holds the lock
-// for a few milliseconds, so wait briefly. A lock left by a crash still fails.
-async function takeLock(path, patience = 1500) {
+// for a few milliseconds, or longer on a busy computer, so wait for it. A lock left by a crash still fails.
+async function takeLock(path, patience = 6000) {
   const stop = Date.now() + patience
   for (;;) {
     try {

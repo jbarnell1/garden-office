@@ -4,7 +4,7 @@ import { cornerPots } from './architecture.js'
 import { rainfall, snowfall } from './snow.js'
 import { world } from './world.js'
 import { martins } from './martins.js'
-import { floorRise, headland } from './hillside.js'
+import { floorRise, raiseHeadland } from './hillside.js'
 import { riser } from './levels.js'
 import { panorama } from './vista.js'
 import * as T from './three.js'
@@ -254,6 +254,7 @@ export function growInside(plan) {
   box(bedX, ground + 0.266, bedZ, bedLength - 0.14, 0.016, 0.45, 0x706548)
   const flowers = new T.Group()
   flowers.name = 'Planter blooms'
+  flowers.userData.unfelt = true
   root.add(flowers)
   const stems = batch(flowers)
   for (let i = 0; i < 12; i++) {
@@ -467,11 +468,26 @@ export function outdoors(plan, season, region) {
   const studioFog = new T.Fog(0xf5f5ff, 23.5, 37.5)
   let last = -1
   const build = () => {
-    hillside ??= headland(scene, plan, season, region)
-    coast ??= world(scene, region, season)
+    while (!prepare());
+  }
+  let raising
+  /** One small step towards the open landscape. True once it's all there. */
+  function prepare() {
+    if (!hillside) {
+      raising ??= raiseHeadland(scene, plan, season, region)
+      const step = raising.next()
+      if (step.done) hillside = step.value
+      return false
+    }
+    if (!coast) {
+      coast = world(scene, region, season)
+      return false
+    }
+    return true
   }
   return {
     scene,
+    prepare,
     /** Where someone on foot can walk outside, once the hill has been made. */
     get ground() {
       build()
