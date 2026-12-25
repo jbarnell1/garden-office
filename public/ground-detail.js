@@ -5,6 +5,7 @@
 export const meadow = 1
 export const timberTread = 2
 export const stoneTread = 3
+export const joinery = 4
 
 export const detailVertex = `
   attribute vec3 texel;
@@ -112,6 +113,15 @@ export const detailFragment = `
     c*=1.+near*(tone*.12+streak*.13*fine);
     return c*(1.-near*fine*.34*(1.-smoothstep(.03,.09,min(line,1.-line))));
   }
+  // Planed or painted wood. Its grain follows the piece and stays quiet.
+  vec3 planed(vec3 c, vec3 g, float near){
+    float warp=.5*sin(g.y*4.3+g.z*7.)+.5*sin(g.y*1.7+3.);
+    vec2 line=vec2(g.z*74.+warp,g.y*2.6);
+    float fine=near*(1.-smoothstep(.25,.9,fwidth(line.x)));
+    float hair=drift(vec2(g.z*230.+warp,g.y*7.))-.5;
+    float hairs=near*(1.-smoothstep(.25,.9,fwidth(g.z)*230.));
+    return c*(1.+fine*.17*(drift(line)-.5)+hairs*.1*hair);
+  }
   // Needles, veins and bark run down whichever way each facet leans, so they
   // stay with the leaf and need nothing stored on it.
   vec3 plant(vec3 c, vec3 at, float near){
@@ -140,6 +150,7 @@ export const detailFragment = `
     float near=1.-smoothstep(5.,14.,range);
     if(near<=0.) return c;
     if(grain.x<.5) return plant(c,at,near);
+    if(grain.x>3.5) return planed(c,grain,near);
     if(grain.x>1.5){
       // Only the top of a step is walked on and snowed on.
       vec3 face=normalize(cross(dFdx(at),dFdy(at)));

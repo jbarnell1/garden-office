@@ -34,7 +34,7 @@ export function walkPoint(d, t, across = 0) {
 }
 
 // A gallery one riser below the studio already is the first step.
-export function gardenWalk({ add, box, region, d, winter, headquarters, first = 0, mark }) {
+export function gardenWalk({ add, fit = add, box, region, d, winter, headquarters, first = 0, mark }) {
   const { trim, shade, post, rail } = finish(region)
   const stone =
     region === 'atlantic'
@@ -80,14 +80,14 @@ export function gardenWalk({ add, box, region, d, winter, headquarters, first = 
     const at = (t) => walkPoint(d, t, side * 0.66)
     const along = (dy, r, tint) => {
       const points = Array.from({ length: 21 }, (_, i) => at(start + (0.24 - first * 0.01) * i).add(new T.Vector3(0, dy, 0)))
-      add(new T.TubeGeometry(new T.CatmullRomCurve3(points), 36, r, 7, false), tint)
+      fit(new T.TubeGeometry(new T.CatmullRomCurve3(points), 36, r, 7, false), tint)
     }
     along(0.69, 0.051, timber)
     along(0.38, 0.022, rail)
     if (winter) along(0.73, 0.029, 0xf6faff)
     for (let j = 0; j <= 5; j++) {
       const { x, y, z } = at(start + (0.96 - first * 0.04) * j)
-      box(x, y + 0.26, z, 0.099, 0.93, 0.099, rail)
+      box(x, y + 0.225, z, 0.099, 0.86, 0.099, rail)
       box(x, y + 0.11, z, 0.147, 0.15, 0.147, trim)
       box(x, y + 0.655, z, 0.14, 0.077, 0.14, 0xe2aa5b)
       if (headquarters || (j % 2 && j !== 5)) continue
@@ -103,7 +103,7 @@ export function gardenWalk({ add, box, region, d, winter, headquarters, first = 
   box(x, y - 0.05, z, 0.112, 1.78, 0.112, timber)
   box(x, y + 0.8, z, 0.52, 0.07, 0.4, timber, 0.018)
   box(x, y + 0.95, z, 0.43, 0.24, 0.33, paint, 0.036)
-  add(
+  fit(
     new T.CylinderGeometry(0.167, 0.167, 0.43, 14, 1, false, 0, PI).rotateZ(PI / 2).translate(x, y + 1.04, z),
     paint,
   )

@@ -1,6 +1,8 @@
+import * as T from './three.js'
+import { mergeGeometries } from './merge.js'
+import { leafBrush } from './leaf-shape.js'
 import { arch } from './terrace-arcade.js'
 import { turn } from './atelier-kit.js'
-import { blade } from './garden-craft.js'
 import { finish } from './architecture.js'
 const { PI, cos, sin } = Math
 const {
@@ -32,22 +34,56 @@ function citrus(k, x, mini) {
     z,
   )
   k.line(0x995437, 0.043, [x, 0.35, z], [x - 0.064, 0.78, z], [x + 0.03, 1.24, z])
-  for (let j = 0; j < (mini ? 9 : 19); j++) {
+  const greens = [0x40704d, 0x89a947, 0x589257]
+  const boughs = mini ? 9 : 19
+  const coords = [],
+    colors = [],
+    leaf = leafBrush(coords, colors, mini ? 3 : 5)
+  for (let j = 0; j < boughs; j++) {
+    // Boughs reach furthest at the waist, so the head closes into a ball.
     const a = j * 2.4,
-      r = 0.259 - 0.011 * j,
+      up = (j + 0.5) / boughs,
+      r = 0.07 + 0.2 * sin(PI * (0.16 + 0.78 * up)),
       u = x + r * cos(a),
-      v = z + r * 1.28 * sin(a),
-      h = 0.93 + 0.031 * j
-    k.line(0xb57245, 0.013, [x, 0.761 + j * 0.019, z], [u, h, v])
-    for (let n = 0; n < (mini ? 4 : 7); n++) {
-      const len = 0.136 + 0.1 * sin(1.6 * n + j) ** 2
-      blade(k, [0x40704d, 0x89a947, 0x589257][n % 3], u, h, v, len * 0.27, len, 0.4 + 0.26 * n, n * 2.4 - a)
+      v = z + r * 1.18 * sin(a),
+      h = 0.9 + 0.62 * up
+    k.line(0xb57245, 0.0095, [x, 0.74 + j * 0.026, z], [x + 0.55 * (u - x), h - 0.05, z + 0.55 * (v - z)], [u, h, v])
+    const tip = new T.Vector3(),
+      heart = new T.Vector3(x, h - 0.02, z)
+    for (let n = 0; n < (mini ? 5 : 13); n++) {
+      const len = 0.13 + 0.05 * sin(1.6 * n + j) ** 2
+      const turn = a + n * 2.4
+      // Every other leaf sits further back along the bough and fills the middle.
+      tip.set(u, h, v).lerp(heart, n % 2 ? 0.34 : 0)
+      leaf(tip, turn, len, (n % 4) * 0.034 - 0.03 + 0.07 * up, len * 0.3, 0.02, greens[(n + j) % 3])
     }
     if (j % 2 === 0) {
-      k.orb(j % 3 ? 0xfa8f23 : gold, u, h - 0.04, v, 0.075, 0.079, 0.075)
-      blade(k, 0x337348, u, h + 0.019, v, 0.029, 0.101, 1.27, a)
+      const out = 0.045
+      const fx = u + out * cos(a),
+        fz = v + out * sin(a)
+      k.orb(j % 3 ? 0xfa8f23 : gold, fx, h - 0.075, fz, 0.056, 0.058, 0.056)
+      k.pot(0x4d7a43, fx, h - 0.016, fz, 0.009, 0.013, 0.012, 5)
     }
   }
+  k.add(foliage(coords, colors), greens[0], 0, 0, 0)
+}
+// Both faces of every leaf, each lit from its own side. A few millimetres
+// between them keep a leaf from shading itself.
+function foliage(coords, colors) {
+  const front = new T.BufferGeometry()
+  front.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
+  front.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  const back = front.clone()
+  for (const { array } of [back.attributes.position, back.attributes.color])
+    for (let i = 0; i < array.length; i += 9)
+      for (let n = 0; n < 3; n++) [array[i + 3 + n], array[i + 6 + n]] = [array[i + 6 + n], array[i + 3 + n]]
+  for (const [side, lift] of [[front, 0.0025], [back, -0.0025]]) {
+    side.computeVertexNormals()
+    side.translate(0, lift, 0)
+    // The rest of the court shares its corners, and one loose piece would undo that.
+    side.setIndex(Array.from({ length: side.attributes.position.count }, (_, i) => i))
+  }
+  return mergeGeometries([front, back])
 }
 // Stucco arcade in three courses with a terracotta reveal. Build each
 // side of the vault from its spring line to avoid a tubular silhouette.

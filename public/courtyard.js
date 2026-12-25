@@ -14,6 +14,7 @@ import { atelierKit } from './atelier-kit.js'
 import { finish } from './architecture.js'
 import { gardenAnimals } from './courtyard-life.js'
 import { finishTerrace } from './terrace-material.js'
+import { sawn } from './sawn.js'
 
 const { sin, cos, PI } = Math
 const gold = 0xe8a350,
@@ -22,13 +23,17 @@ const gold = 0xe8a350,
   green = 0x416c51
 function craft() {
   const kit = atelierKit()
+  const boards = []
   let vertices = 0
   function add(g, ...args) {
     vertices += g.attributes.position.count
     kit.add(g, ...args)
   }
-  const box = (c, x, y, z, w, h, d, p = 0, a = 0, r = 0) =>
-    add(new T.BoxGeometry(w, h, d), c, x, y, z, p, a, r)
+  const box = (c, x, y, z, w, h, d, p = 0, a = 0, r = 0) => {
+    const g = new T.BoxGeometry(w, h, d)
+    boards.push({ start: vertices, places: sawn(g) })
+    add(g, c, x, y, z, p, a, r)
+  }
   const orb = (c, x, y, z, w, h, d, r = 0, a = 0) =>
     add(new T.SphereGeometry(1, 12, 8).scale(w, h, d), c, x, y, z, 0, a, r)
   const pot = (c, x, y, z, r, b, h, n = 16) => add(new T.CylinderGeometry(r, b, h, n), c, x, y, z)
@@ -63,7 +68,7 @@ function craft() {
       )
     }
   }
-  return { add, box, orb, pot, line, ring, planter, bake: kit.bake, count: () => vertices }
+  return { add, box, orb, pot, line, ring, planter, boards, bake: kit.bake, count: () => vertices }
 }
 
 // The older studios share the joinery, with their own use for the extra space.
@@ -136,7 +141,15 @@ export function courtyard(plan, region, mini = false) {
   else if (!plan.headquarters && region === 'atlantic') readingPorch(k)
   else retreat(k, region, plan.headquarters)
   const garden = k.bake()
-  if (!mini) finishTerrace(garden, root, region, deckEnd, bedStart)
+  if (!mini) {
+    const winter = finishTerrace(garden, root, region, { deckEnd, bedStart, boards: k.boards })
+    const move = pose
+    pose = (t, dusk, conditions, visitAge) => {
+      move(t, dusk, conditions, visitAge)
+      winter(conditions?.season)
+    }
+    pose.attach = move.attach
+  }
   pose.attach?.(garden)
   root.add(garden)
   // The whole building shares the same shape and lighting without casting tiny shadows.

@@ -56,11 +56,49 @@ export function leafSprays(vertex, index, winter) {
       )
     }
   }
+  // A rounded bush: broad leaves laid like shingles from the crown down, over
+  // a dark heart that closes the gaps between them.
+  function dome(x, y, z, r, color, seed, count = 14) {
+    const heart = (up, out, a, light) => {
+      n.set(cos(a) * out, up + 0.25, sin(a) * out).normalize()
+      return vertex(x + 0.6 * r * out * cos(a), y + 0.64 * r * up, z + 0.6 * r * out * sin(a), tint.copy(winter ? frost : color).multiplyScalar(light), n)
+    }
+    const top = heart(1, 0, 0, 0.82)
+    const rings = [[0.62, 0.78, 0.68], [-0.12, 1, 0.46]].map(([up, out, light]) =>
+      Array.from({ length: 7 }, (_, k) => heart(up, out, seed + k * 0.8976, light)),
+    )
+    for (let k = 0; k < 7; k++) {
+      const next = (k + 1) % 7
+      const [[a, b], [c, d]] = rings.map((ring) => [ring[k], ring[next]])
+      index(top, b, a, a, b, c, c, b, d)
+    }
+    count = Math.round(count * 2.4)
+    for (let j = 0; j < count; j++) {
+      const t = (j + 0.4) / count
+      const up = 1 - 0.95 * t,
+        out = Math.sqrt(1 - up * up)
+      const a = j * 2.39996 + seed
+      const size = r * (0.94 + 0.14 * sin(5 * j + seed))
+      leaf(
+        x + 0.6 * r * out * cos(a),
+        y + 0.72 * r * up,
+        z + 0.6 * r * out * sin(a),
+        a,
+        size * (0.3 + 0.14 * out),
+        size * (0.4 * up - 0.13),
+        size * 0.22,
+        size * 0.14,
+        color,
+        (1.16 - 0.34 * t) * (0.94 + 0.09 * sin(j * 5.3)),
+        0.72,
+      )
+    }
+  }
   function bloom(x, y, z, r, base, angle) {
     for (let i = 0; i < 5; i++) {
       const a = angle + i * 1.256637
       leaf(x, y, z, a, r, 0.45 * r + 0.18 * r * sin(3 * a), r * 0.46, -r * 0.12, base, 0.92 + 0.13 * cos(a))
     }
   }
-  return { leaf, rosette, bloom }
+  return { leaf, rosette, dome, bloom }
 }

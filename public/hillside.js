@@ -16,7 +16,8 @@ import { gardenGround } from './garden-ground.js'
 import { drawJetty, jettyPlan } from './garden-jetty.js'
 import { towerStoreys } from './tower-storeys.js'
 import { conservatoryRoof, conservatoryStorey, forecourt } from './hq-grounds.js'
-import { detailFragment, detailMap, detailVertex } from './ground-detail.js'
+import { detailFragment, detailMap, detailVertex, joinery } from './ground-detail.js'
+import { sawn } from './sawn.js'
 import { inlet, seaLevel } from './inlet.js'
 import { finish, detailGeometry } from './architecture.js'
 import { shadeOf } from './greenery.js'
@@ -227,9 +228,9 @@ export function* raiseHeadland(scene, plan, season, region) {
     if (geo.index) for (const i of geo.index.array) ind.push(i0 + i)
     else for (let i = 0; i < p.length / 3; i++) ind.push(i0 + i)
   }
-  function box(x, y, z, a, b, c, tone, round = 0) {
+  function box(x, y, z, a, b, c, tone, round = 0, place = add) {
     const geo = round ? new RoundedBoxGeometry(a, b, c, 1, round) : new T.BoxGeometry(a, b, c)
-    add(geo.translate(x, y, z), tone)
+    place(geo.translate(x, y, z), tone)
   }
   const shadeSpots = []
   const terrace = bayCentre(ground.width)
@@ -464,7 +465,7 @@ export function* raiseHeadland(scene, plan, season, region) {
     }
   }
   // Layered maples, lagoon cypress and the low silver foliage of the Cape.
-  const { leaf, rosette, bloom } = leafSprays(vertex, (...ids) => ind.push(...ids), winter)
+  const { leaf, rosette, dome, bloom } = leafSprays(vertex, (...ids) => ind.push(...ids), winter)
   const regionalTree = regionalGroves(region, season, add, vertex, (...ids) => ind.push(...ids))
   const travel = ['kyoto', 'venice', 'cape'].includes(region)
   // Small alpine gardens sit at the two exposed edges of the slab.
@@ -518,8 +519,11 @@ export function* raiseHeadland(scene, plan, season, region) {
     : fall
       ? [0xc1683e, 0xe69140, 0xca8548]
       : [0x859c70, 0x96ad66, 0x628e71]
+  // Dry coasts grow spears. Everywhere greener, two in three are round bushes.
+  const spears = pacific || region === 'cape' || winter
   for (const [i, { x, z, size }] of groups.entries()) {
     if (i % 10 === 0) yield
+    const round = !spears && i % 3 !== 1
     if (dormant && i % 3 !== 1) tussock(x, z, size * 1.36, i * 2.4)
     for (let j = 0; j < 8; j++) {
       const a = j * 2.4
@@ -527,13 +531,14 @@ export function* raiseHeadland(scene, plan, season, region) {
         v = z + size * 0.77 * sin(a)
       const h = height(u, v)
       const r = (0.24 + rnd() * 0.51) * size
-      rosette(u, h, v, r, color(winter ? pine : bush[j % 3]), a, 14)
+      const grow = round ? dome : rosette
+      grow(u, h, v, r, color(winter ? pine : bush[j % 3]), a, 14)
       if (!cold || j % 3 === 0)
         for (let n = 0; n < 3; n++) {
           const p = u + cos(n * 2) * r * 0.49,
             q = v + sin(n * 2) * r * 0.49
           const bud = 0.028 + rnd() * 0.029
-          const top = h + r * (1.57 + 0.18 * cos(n * 2 + a))
+          const top = h + r * ((round ? 0.98 : 1.57) + 0.18 * cos(n * 2 + a))
           if (cold) add(new T.IcosahedronGeometry(bud, 0).translate(p, top, q), winterGarden.berry)
           else {
             leaf(u, h, v, n * 2, r * 0.49, top - h, r * 0.034, 0.014, color(bush[j % 3]))
@@ -543,12 +548,18 @@ export function* raiseHeadland(scene, plan, season, region) {
     }
   }
   const mark = (kind, places) => pieces.push({ start: pos.length / 3, kind, places })
-  gardenWalk({ mark, add, box, region, d, winter, headquarters: plan.headquarters, first: shape ? 1 : 0 })
+  // Fences, signs and decks out here are planed and painted, not bark.
+  const fit = (geo, tone, snow) => {
+    if (tone !== 'light' && !/Sphere/.test(geo.type)) mark(joinery, sawn(geo))
+    add(geo, tone, snow)
+  }
+  const plank = (x, y, z, a, b, c, tone, round) => box(x, y, z, a, b, c, tone, round, fit)
+  gardenWalk({ mark, add, fit, box: plank, region, d, winter, headquarters: plan.headquarters, first: shape ? 1 : 0 })
   if (plan.headquarters) solids.push(...forecourt({ w, d, path, height, box, add, winter }))
   else {
-    plantSign({ add, region, d, height })
+    plantSign({ add: fit, region, d, height })
     const lamp = (a, b, h) => new T.CylinderGeometry(a, b, h, 8)
-    drawJetty(jetty, { box, add, region, winter, height, lamp })
+    drawJetty(jetty, { box: plank, add, region, winter, height, lamp })
   }
   function flush(name) {
     const geo = new T.BufferGeometry()
@@ -697,7 +708,7 @@ export function* raiseHeadland(scene, plan, season, region) {
       if (j % 6 === 0) {
         const bush = cold ? winterGarden.juniper : spring ? 0xf1a8a0 : fall ? 0xe18e4c : 0x91b76e
         for (let q = 0; q < 4; q++)
-          rosette(x + 0.18 * cos(q * 1.6), y, z + 0.16 * sin(q * 1.6), 0.13 + 0.09 * rnd(), color(bush), q, 8)
+          (cold ? rosette : dome)(x + 0.18 * cos(q * 1.6), y, z + 0.16 * sin(q * 1.6), 0.13 + 0.09 * rnd(), color(bush), q, 8)
       } else if (pacific) {
         if (j % 5 === 0) palm({ x, y, z, h: size * 1.38 })
         else rosette(x, y, z, size * 0.35, color([0x93ae64, 0xed8b75, 0x6c9656][j % 3]), j, 9)
@@ -796,7 +807,8 @@ export function* raiseHeadland(scene, plan, season, region) {
           const v = l * 2.1
           const center = l ? 0.55 * size : 0
           const tone = color(tint[(i + k) % 3]).multiplyScalar(l ? 0.87 : 1.26)
-          rosette(x + center * cos(v), y, z + center * sin(v), r, tone, v + x, 8)
+          if (!spears && (i + k) % 3) dome(x + center * cos(v), y, z + center * sin(v), r * 1.12, tone, v + x, 8)
+          else rosette(x + center * cos(v), y, z + center * sin(v), r, tone, v + x, 8)
         }
       }
     }

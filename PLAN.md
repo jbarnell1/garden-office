@@ -564,9 +564,9 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 
 **Bodies.** People hold up at arm's length. Shoulders and hips have joints of their own, so a raised arm lifts the shoulder and a bent knee stays one piece of cloth. Everybody has the same jointed fingers as the visitor, in their own skin tone, with nails and paler palms. Hair grows from a crown to a real nape. Wool shows its stitches, trousers their twill and hair its strands, and all of it fades with distance. The cats have fur to match.
 
-**Planting.** Firs have drooping boughs, shrubs have many soft leaves and planters hold clumps instead of blobs. Snow settles on top and leaves some green showing. Roof trees, the campus, window plants and the reception orange tree have the same leaves.
+**Planting.** Firs have drooping boughs, shrubs have many soft leaves and planters hold clumps instead of blobs. Snow settles on top and leaves some green showing. Roof trees, the campus, window plants and every orange tree have the same leaves. Kyoto’s pond garden has a winter.
 
-**Timber, hands and faces.** One ash grain runs through floors, ceilings and furniture, and chairs are woven like the sofa. Hands hang relaxed until they have something to do. New names are dealt across all sixteen faces, so people who arrive together no longer look alike.
+**Timber, hands and faces.** One ash grain runs through floors, ceilings and furniture, and chairs are woven like the sofa. Outdoor rails, signs and benches show the grain of the wood they were cut from. Hands hang relaxed until they have something to do. New names are dealt across all sixteen faces, so people who arrive together no longer look alike.
 
 ## Pixel Agents coverage
 

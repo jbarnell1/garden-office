@@ -284,13 +284,15 @@ People in windows are the same people with simpler hands and no cloth pattern. T
 
 ### Plants and cats
 
-[Greenery](../public/greenery.js) holds the small plants: a clump of leaves, a hedge, settled snow. Each is one unit across, takes its colour from whoever plants it and carries its own shade, so the same clump works on a balcony, a campus lawn or a model garden. The [near firs](../public/fir-tree.js) are drawn bough by bough. Distant ones stay simple. A room may hold 78,000 triangles, so a richer plant has to be paid for by something plainer.
+[Greenery](../public/greenery.js) holds the small plants: a clump of leaves, a hedge, settled snow. Each is one unit across, takes its colour from whoever plants it and carries its own shade, so the same clump works on a balcony, a campus lawn or a model garden. The [near firs](../public/fir-tree.js) are drawn bough by bough. Distant ones stay simple. A room may hold 78,000 triangles, so a richer plant has to be paid for by something plainer. Green regions grow round, leafy bushes. Spears belong to the dry coasts and to winter.
 
 The cats wear the same [fabric](../public/fabric.js) as people, with a brushed coat. [Cat fur](../public/cat-fur.js) says which way it lies, for the sleeping cat and the walking one alike.
 
 ### Timber and cloth
 
 [Grain](../public/grain.js) draws one ash tile and one plaster tile when the office opens. Floors, decks, ceilings and furniture all read those two at true size, so a plank and a desk leg have the same rings. They are kept for the life of the page: a view that closes must not dispose of them. Chairs, books and bags wear the sofa’s [weave](../public/weave.js).
+
+Outdoors the grain is worked out in the shader. [Sawn](../public/sawn.js) measures which way each rail, post and board was cut, so its lines follow the piece. The hillside and the [courtyards](../public/terrace-material.js) both use it. Anything not marked that way is judged by its colour, and brown means bark. Mark new joinery on the hillside, or it will look like a tree. Kyoto’s courtyard also takes snow in winter, on everything that faces the sky except the deck and the water.
 
 ### Hands and faces
 

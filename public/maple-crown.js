@@ -79,14 +79,16 @@ export function paintMaple({x,y,z,h},seed,season,palette,vertex,index,{leaf,bloo
     }
   }
   const tips=nodes.filter(n=>n.tip)
-  const count=Math.floor((h<2.2?39:74)/tips.length)
+  // A small tree carries fewer leaves, each larger for its size, as young ones do.
+  const young=h<2.2
+  const count=Math.ceil((young?46:74)/tips.length)
   for(const [i,node] of tips.entries()){
     const base=root.clone().addScaledVector(node.point,h)
     const sway=i*2.4+seed
     const tint=Math.max(0,Math.min(palette.length-2,Math.floor((node.point.y-.45)*6)))
     for(let j=0;j<count;j++){
       const a=sway+j*2.4
-      const l=h*(.102+.024*sin(5*a))
+      const l=h*(.102+.024*sin(5*a))*(young?1.34:1.08)
       const rise=(.017+.047*cos(7*a))*h
       const reach=j===0?.025*h:.105*h
       const q=base.clone().add(v(reach*cos(a),rise,reach*sin(a)))

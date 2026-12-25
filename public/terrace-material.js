@@ -1,3 +1,4 @@
+import {BufferAttribute} from './three.js'
 import {waterLevel} from './garden-water.js'
 
 // The deck, furniture and bed share an indexed batch. The ranges are
@@ -46,19 +47,56 @@ function refractGeometry(shader,clock,fragmentDepth) {
   `)
 }
 
-export function finishTerrace(garden,root,region,deckEnd,bedStart) {
+// Snow lies on whatever faces the sky: moss, stones, the lantern and the rails
+// of the bridge. It thins at the edges and leaves the swept deck alone.
+const settle = `
+  float settled(vec3 n, vec3 p){
+    float drift=sin(p.x*9.+sin(p.z*7.))*.5+sin(p.z*13.+sin(p.x*11.))*.3+sin((p.x+p.z)*31.)*.12;
+    return smoothstep(.42,.82,n.y+.16*drift);
+  }
+`
+function snowOn(shader,frost,bare) {
+  shader.uniforms.frost=frost
+  shader.vertexShader='varying vec3 skyward,resting;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n      skyward=normal; resting=position;')
+  shader.fragmentShader='uniform float frost;\nvarying vec3 skyward,resting;\n'+settle+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      if(frost>0.) {
+        float snow=frost*settled(normalize(skyward)*(gl_FrontFacing?1.:-1.),resting)*(${bare});
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.97),snow);
+        roughnessFactor=mix(roughnessFactor,.95,snow);
+      }`)
+}
+
+/** Where each cut board lies along its grain. Anything turned, cast or grown stays at zero. */
+function grainMap(count,boards) {
+  const grain=new Float32Array(count*3)
+  for(const {start,places} of boards)
+    for(const [i,[along,across]] of places.entries()) grain.set([along,across,1],3*(start+i))
+  return grain
+}
+
+export function finishTerrace(garden,root,region,{deckEnd,bedStart,boards}) {
   const water=root.getObjectByName('Garden water')?.material.uniforms
+  const frost={value:0}
+  const snows=region==='kyoto'
+  const crown=snows&&root.getObjectByName('Bonsai leaves')
+  if(crown) {
+    crown.material.customProgramCacheKey=()=>'winter-crown'
+    crown.material.onBeforeCompile=shader=>snowOn(shader,frost,'.8')
+  }
   const timber=!['venice','cape','socal'].includes(region)
-  garden.material.customProgramCacheKey=()=>water?'terrace-pool':'terrace'
+  // Only the timber courts are joinery. The others are plaster and tile.
+  garden.geometry.setAttribute('sawn',new BufferAttribute(grainMap(garden.geometry.attributes.position.count,timber?boards:[]),3))
+  garden.material.customProgramCacheKey=()=>(water?'terrace-pool':'terrace')+(snows?'-winter':'')
   garden.material.onBeforeCompile=shader=>{
     shader.uniforms.deckEnd={value:deckEnd}
     shader.uniforms.timber={value:timber}
     shader.uniforms.crossGrain={value:region==='kyoto'}
-    shader.vertexShader='uniform int deckEnd;\nvarying vec3 plank;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader='uniform int deckEnd;\nattribute vec3 sawn;\nvarying vec3 plank,board;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       plank=vec3(position.xz,float(gl_VertexID<deckEnd && normal.y>.7));
+      board=vec3(sawn.xy,sawn.z*(1.-plank.z));
     `)
-    shader.fragmentShader='varying vec3 plank;\nuniform bool timber,crossGrain;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    shader.fragmentShader='varying vec3 plank,board;\nuniform bool timber,crossGrain;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       float strength = plank.z * (1.-smoothstep(.012,.038,length(fwidth(plank.xy))));
       if(strength>0.) {
@@ -70,10 +108,20 @@ export function finishTerrace(garden,root,region,deckEnd,bedStart) {
         diffuseColor.rgb*=1.+strength*(grain-.072*smoothstep(.76,1.,line));
         roughnessFactor=mix(roughnessFactor, (timber?.61:.78)+grain, strength);
       }
+      float cut=board.z*(1.-smoothstep(.003,.012,fwidth(board.y)));
+      // Straps and hoops are cut the same way, but iron has no grain.
+      cut*=smoothstep(.06,.12,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
+      if(cut>0.) {
+        float bend=.8*sin(board.x*4.3+board.y*7.)+.6*sin(board.x*1.7+3.);
+        float ring=sin(board.y*96.+bend+.5*sin(board.y*41.+bend));
+        float hair=sin(board.y*310.+bend*3.+sin(board.x*9.));
+        diffuseColor.rgb*=1.+cut*(.045*ring+.028*hair-.05*smoothstep(.8,1.,ring));
+      }
     `)
     if(water) {
       shader.uniforms.bedStart={value:bedStart}
       shader.vertexShader='uniform int bedStart;\n'+shader.vertexShader
+      if(snows) snowOn(shader,frost,'(1.-plank.z)*(1.-step(.001,wetPoint.z))')
       refractGeometry(shader,water.clock,'gl_VertexID>=bedStart ? '+waterLevel+' - transformed.y : 0.')
     }
   }
@@ -87,4 +135,6 @@ export function finishTerrace(garden,root,region,deckEnd,bedStart) {
       refractGeometry(shader,water.clock,'koiDepth-(world.y-modelMatrix[3].y)')
     }
   }
+  /** Winter is the only season that lies on the ground here. */
+  return season=>{frost.value=season==='Winter'?1:0}
 }

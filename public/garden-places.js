@@ -36,7 +36,8 @@ export function plantSign({ add, region, d, height }) {
     piece(0.11, 1.95, 0.11, side * (board.width / 2 + 0.07), -0.5, -0.02, timber)
     piece(0.17, 0.07, 0.17, side * (board.width / 2 + 0.07), 0.5, -0.02, 0xe2aa5b)
   }
-  piece(board.width + 0.06, board.height + 0.08, 0.05, 0, 0, -0.01, timber)
+  // The frame stops short of the board on both faces, which would flicker if they met.
+  piece(board.width + 0.06, board.height + 0.08, 0.05, 0, 0, 0, timber)
   piece(board.width, board.height, 0.07, 0, 0, 0, trim)
   piece(board.width - 0.13, 0.014, 0.075, 0, board.height / 2 - 0.05, 0, highlight)
   piece(board.width - 0.13, 0.014, 0.075, 0, -board.height / 2 + 0.05, 0, highlight)

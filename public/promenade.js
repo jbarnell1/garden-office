@@ -179,7 +179,9 @@ function plantCourt(plan, region, { garden, opening, level, facade }, { place, s
   const bed = profile.pond
     ? [[profile.x - 0.27 * profile.sx, shore], [garden.right, shore], ...opening.filter(([x, z]) => z > shore && x > profile.x), [profile.x - 0.27 * profile.sx, garden.front]]
     : opening
-  place(slab(bed, [], y, 0.12), stone, soil, 0, 0, 0)
+  // Moss keeps the seasons with the leaves around it. Bare soil has none.
+  if (region === 'kyoto') place(slab(bed, [], y, 0.12), thin, [soil, 0x857f45, 0x66755a, 0xe6ecf3], 0, 0, 0)
+  else place(slab(bed, [], y, 0.12), stone, soil, 0, 0, 0)
   if (facade) return
   // Only the front corners and the strip before the water are free.
   const inset = 0.2

@@ -344,8 +344,12 @@ function clouds(root, uniforms) {
     float t=smoothstep(-.88,.85,facing+.53*dot(n,light)+position.y);
     vec3 pearl=mix(vec3(1.08,1.04,.97),vec3(1.25,.86,.48),gold);
     vec3 lavender=mix(vec3(.64,.74,.87),vec3(.74,.45,.56),gold);
+    // Once the sun is down only the sky lights them, so the gold drains away.
+    float set=smoothstep(.45,1.,dusk);
+    pearl=mix(pearl,vec3(1.2,1.17,1.45),set);
+    lavender=mix(lavender,vec3(.72,.72,1.05),set);
     vec3 col=mix(lavender,pearl,t)*(1.-smoothstep(.5,1.,cover)*.34);
-    hue=mix(col*(1.-.65*dusk),mist,.22);
+    hue=mix(col*(1.-.65*dusk),mist,.22+.3*set);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
    }`,
     fragmentShader: `
