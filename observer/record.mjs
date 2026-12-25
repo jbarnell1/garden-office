@@ -49,6 +49,11 @@ export async function recordHook(scope, host, input, at = Date.now(), options) {
       if (process.env.GARDEN_RETURN.startsWith('window:')) value.windowReturn = true
     }
   }
+  await append(project, value, at)
+}
+
+/** Add one line to the project's log. */
+export async function append(project, value, at) {
   const dir = await observerDirectory(project, 'events', true)
   const last = (await segments(dir, at)).at(-1)
   const hour = String(at - (at % HOUR))

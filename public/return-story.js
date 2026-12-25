@@ -55,7 +55,7 @@ function attention({ latest, people, office, offline }) {
   const check = []
   const asked = new Map()
   for (const event of latest.values()) {
-    if (event.type !== 'waiting') continue
+    if (event.type !== 'waiting' || event.handled) continue
     const p = people.get(speaker(event))
     // An explicit parent close also ends its helper's lifetime.
     if (event.agent && (p?.retired || latest.get(event.session)?.type === 'end')) continue

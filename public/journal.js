@@ -16,6 +16,7 @@ export function eventLabel(event) {
   if (event.type === 'start' && event.agent) return 'Subagent started'
   if (event.type === 'end') return event.agent ? 'Subagent finished' : 'Session ended'
   if (event.type === 'idle') return 'Turn stopped'
+  if (event.handled) return 'Request already handled'
   if (event.type === 'waiting')
     return { permission: 'Approval requested', question: 'Question received' }[event.request] || 'Needs you'
   return activity[event.type]

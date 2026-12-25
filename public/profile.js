@@ -161,6 +161,13 @@ function deskNotes(p, updates, desk, now, writable, board) {
     }</div>`
 }
 
+// The office only watches this session, so its own person may know better.
+const unansweredHint = (settles) =>
+  settles
+    ? `<div class="p-hint">No answer seen yet. If you have dealt with it, turn off the light here. This doesn’t answer the request.</div>
+    <button class="secondary" data-settle>${icon('check', 15)} Already handled</button>`
+    : '<div class="p-hint">No answer seen yet. If you have already dealt with it, this clears at the next sign of activity.</div>'
+
 export function profileFacts({ p, local, seat, zone, disconnected }) {
   const area = Object.hasOwn(zoneNames, zone) ? zone : 'studio'
   if (local && p.resident)
@@ -217,6 +224,7 @@ export function profile({
   stage,
   writable = true,
   usage,
+  settles = false,
   exampleWatch = false,
 }) {
   if (!p) return ''
@@ -277,7 +285,7 @@ export function profile({
     <div class="p-state${local && (disconnected || ['end', 'stale', 'idle'].includes(p.type)) ? ' quiet' : local && ['waiting', 'error'].includes(p.type) ? ' alert' : ''}">
       <b>${esc(state)}</b>${local ? stamp(p.at, now) : ''}</div>
     ${local && !owned && p.history?.at(-1)?.presence ? `<div class="p-hint">Claude Code · ${p.history.at(-1).presence === 'background' ? 'Background' : 'Interactive'} session${canContinue ? '' : ' · Status only'}</div>` : ''}
-    ${local && !owned && !disconnected && p.type === 'waiting' && !pressing(p, now) ? '<div class="p-hint">No answer seen yet. If you have already dealt with it, this clears at the next sign of activity.</div>' : ''}
+    ${local && !owned && !disconnected && p.type === 'waiting' && !pressing(p, now) ? unansweredHint(settles) : ''}
     ${local && stage ? `<div class="p-hint">${esc(stage.label)} · ${stamp(stage.at, now)}</div>` : ''}
     ${local && usage ? '<div class="p-hint">' + esc(usage) + '</div>' : ''}
     ${hostAction}

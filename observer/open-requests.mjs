@@ -22,7 +22,7 @@ async function closing(path) {
     known.set(path, prior)
     return prior
   }
-  const said = { stamp, last: new Map(), rests: new Map(), cancelled: new Set(), turns: new WeakMap() }
+  const said = { stamp, last: new Map(), rests: new Map(), cancelled: new Set(), handled: new Set(), turns: new WeakMap() }
   for (const line of (await readFile(path, 'utf8').catch(() => '')).split('\n')) {
     if (!line || line.length > 512) continue
     try {
@@ -30,8 +30,9 @@ async function closing(path) {
       const event = fromDisk(record)
       const turn = event && isOpaque(record.turn) ? event.session + record.turn : undefined
       if (event?.type === 'interrupt' && turn) said.cancelled.add(turn)
+      if (event?.type === 'handled') said.handled.add(event.settles)
       // A task change or a model switch answers nothing.
-      if (!event || event.task || ['interrupt', 'model'].includes(event.type)) continue
+      if (!event || event.task || ['interrupt', 'model', 'handled'].includes(event.type)) continue
       if (!event.agent && ['idle', 'end'].includes(event.type)) later(said.rests, event.session, event.at)
       if (said.last.get(speaker(event))?.at > event.at) continue
       if (turn) said.turns.set(event, turn)
@@ -48,8 +49,9 @@ async function closing(path) {
 /**
  * Requests from before the recent activity that nobody has followed up, with
  * whoever a helper belongs to. Each carries its private turn, if it had one.
+ * Requests somebody marked as settled are added to `handled` and stay behind.
  */
-export async function openRequests(dir, files, recent, now) {
+export async function openRequests(dir, files, recent, now, handled = new Set()) {
   const last = new Map(), rests = new Map(), cancelled = new Set(), turns = new Map()
   for (const event of recent) {
     if (event.task || ['interrupt', 'model'].includes(event.type)) continue
@@ -63,6 +65,7 @@ export async function openRequests(dir, files, recent, now) {
     if (!said) continue
     for (const [session, at] of said.rests) later(rests, session, at)
     for (const turn of said.cancelled) cancelled.add(turn)
+    for (const id of said.handled) handled.add(id)
     for (const [id, event] of said.last) {
       if (last.has(id) || event.at > now || event.at < now - RETAIN) continue
       last.set(id, event)
@@ -73,7 +76,7 @@ export async function openRequests(dir, files, recent, now) {
   }
   const found = new Set()
   for (const event of open) {
-    if (cancelled.has(turns.get(event))) continue
+    if (handled.has(event.id) || cancelled.has(turns.get(event))) continue
     // Once a lead has finished a turn, its helper isn't waiting on that one.
     if (event.agent && rests.get(event.session) > event.at) continue
     const lead = event.agent && last.get(event.session)

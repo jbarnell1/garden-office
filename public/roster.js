@@ -138,7 +138,7 @@ export function roster(signals, prefs, now = Date.now(), previous = [], conversa
       p.worker = worker
     }
     // Whoever is waiting for an answer keeps their name until they get one.
-    const held = event.type === 'waiting' && !p.retired ? Infinity : { end: 0, idle: 120000 }[event.type] ?? 300000
+    const held = event.type === 'waiting' && !event.handled && !p.retired ? Infinity : { end: 0, idle: 120000 }[event.type] ?? 300000
     const kept = event.task && slots.get(worker)?.until === Infinity
     slots.set(worker, { id: p.id, until: kept ? Infinity : event.at + held })
   }

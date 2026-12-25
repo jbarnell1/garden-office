@@ -26,6 +26,7 @@ import { behindTheBuild, chapterFor, chapterShelf } from './inside.js'
 import { floorCards } from './miniature.js'
 import { liftPanel } from './lift-panel.js'
 import { tableNote } from './table-note.js'
+import { markHandled, unansweredAt } from './settle.js'
 import { doorNote } from './door-note.js'
 import { deskMarks, floorNews, markLabel } from './desk-marks.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
@@ -422,6 +423,8 @@ function refreshProfile(panel, input) {
     if (selectedId !== input.p.id || !driveAvailable() || modal.open) return
     chats.continueHere(input.p, input.seat, input.codexSession, invitations.client)
   }
+  const settle = panel.querySelector('[data-settle]')
+  if (settle) settle.onclick = () => settleDesk(input.p, settle)
   refreshPullWatch(input.p.worktree ?? null)
   const details = panel.querySelector('.family details')
   if (expanded && details) details.open = true
@@ -439,6 +442,21 @@ function refreshProfile(panel, input) {
     next?.focus({ preventScroll: true })
   }
   if (same) $('aside').scrollTop = scroll
+}
+async function settleDesk(p, button) {
+  const ids = unansweredAt(p, sessions, historyLog)
+  if (button.disabled || disconnected || !ids.length) return
+  button.disabled = true
+  try {
+    const settled = await markHandled(ids)
+    await polling
+    await poll()
+    if (selectedId === p.id) dismiss()
+    label('#returnStatus', settled ? `Marked as handled. ${p.name}’s next request will light up again.` : 'That request has already changed.')
+  } catch {
+    button.disabled = false
+    label('#returnStatus', 'Could not turn off the light. Try again.')
+  }
 }
 function showContext() {
   const selected = locate(selectedId)
@@ -484,6 +502,7 @@ function showContext() {
       codexSession: local && project.codex && chatKey(codexThread(desktop, p)),
       returnGrant: returnable.get(p.history?.at(-1)?.session),
       stage: local && story?.stages.get(p.id),
+      settles: local && unansweredAt(p, sessions, historyLog).length > 0,
       writable: !project.hosted && writableBoard(p),
       board,
       usage: !disconnected && local && usageText(usageFor(p), Date.now()),

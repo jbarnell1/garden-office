@@ -51,6 +51,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     bodies = [],
     waitCard,
     attending,
+    called,
     trip = 0,
     ahead,
     looked = 0,
@@ -367,6 +368,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
   function talk(id) {
     const asked = office.waiting().includes(id)
     attending = { id, name: find(id)?.name }
+    called = id
     office.visit(id)
     reconcile()
     // The request can take a moment to load. Never land on a button, and
@@ -387,7 +389,8 @@ export function walkMode({ canvas, stage, engine, options, office }) {
   }
   function next() {
     const ids = office.waiting()
-    const id = afterCaller(ids, office.selected() ?? attending?.id)
+    // Closing the panel ends the visit, not the round.
+    const id = afterCaller(ids, office.selected() ?? called)
     if (id) goTo(id, true)
     else hud.say('Nobody needs you right now.', 2.5)
   }
@@ -674,7 +677,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     office.grounds(false)
     const { width, depth } = engine.room
     if (restore && saved.level === office.level() && saved.width === width && saved.depth === depth) saved.view()
-    field = visitor = saved = attending = ahead = undefined
+    field = visitor = saved = attending = called = ahead = undefined
     bodies = []
     office.invalidate()
   }
@@ -724,6 +727,7 @@ export function walkMode({ canvas, stage, engine, options, office }) {
     const head = headOf(person.index)
     if (attending?.id !== id) {
       attending = { id, name: person.name }
+      called = id
       gazing.start()
       if (!head || Math.hypot(head[0] - visitor.x, head[2] - visitor.z) > 3.2) {
         hud.veil(undefined, true)

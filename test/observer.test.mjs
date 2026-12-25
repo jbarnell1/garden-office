@@ -6,7 +6,9 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { readEvents, recordHook, hookConfig, clearEvents } from '../observer/index.mjs'
-import { fromDisk, fromHook, isOpaque } from '../observer/events.mjs'
+import { fromDisk, fromHook, handledMark, isOpaque, sessionKey } from '../observer/events.mjs'
+import { settleRequests } from '../lib/settle.mjs'
+import { readOfficeCounts } from '../desktop/campus.mjs'
 import { nodePath } from '../observer/node-path.mjs'
 import { observe } from '../public/core.js'
 import { transitions } from '../public/work.js'
@@ -425,6 +427,57 @@ test('a request nobody answered outlasts a busy hour, and an answer still ends i
   assert.deepEqual((await asking()).open.map((p) => !!p.parent), [true])
   await recordHook(key, 'claude', { cwd, session_id: 'lead', hook_event_name: 'SessionEnd' })
   assert.deepEqual((await asking()).open, [])
+  await clearEvents(project)
+})
+
+test('a request marked as handled stays quiet in every office, and the next one does not', async () => {
+  const old = Date.now() - 1800000
+  const ask = (session_id, at, extra = {}) =>
+    recordHook(key, 'claude', { cwd, session_id, hook_event_name: 'PermissionRequest', ...extra }, at)
+  await ask('settled', old)
+  await ask('helped', old, { agent_id: 'helper' })
+  await ask('still', old)
+  const sources = { sources: async () => [{}, { path: project }] }
+  const people = async () => observe(await readEvents(project), Date.now())
+  const before = await people()
+  const idOf = (p) => p.history.at(-1).id
+  const still = sessionKey(key, 'claude', 'still')
+  const marked = before.filter((p) => p.type === 'waiting' && p.id !== still)
+  assert.equal(marked.length, 2)
+  assert.equal(await settleRequests(sources, [...marked.map(idOf), 'f'.repeat(24)]), 2)
+  const waiting = async () => (await people()).filter((p) => p.type === 'waiting').map((p) => p.id)
+  assert.deepEqual(await waiting(), [still])
+  assert.deepEqual(
+    (await people()).filter((p) => marked.some((q) => q.id === p.id)).map((p) => p.type),
+    ['stale', 'stale'],
+  )
+  // The other offices on this computer read the same log.
+  assert.equal((await readOfficeCounts(project)).waiting, 1)
+  // Once is enough, and only a request can be settled.
+  assert.equal(await settleRequests(sources, marked.map(idOf)), 0)
+  for (const bad of [[], ['x'], 'text', null, Array(51).fill(idOf(marked[0]))])
+    await assert.rejects(settleRequests(sources, bad), RangeError)
+  // Returning to a window treats the mark as if it were not there.
+  assert.ok((await readEvents(project, { targets: true })).every((e) => !e.returnUncertain && !e.handled))
+  await ask('settled', Date.now())
+  assert.equal((await waiting()).length, 2)
+  await clearEvents(project)
+})
+
+test('a busy hour cannot bring back a request marked as handled', async () => {
+  const now = Date.now()
+  const hour = now - (now % 3600000) - 3600000
+  const line = (session, event, at, extra = {}) =>
+    fromHook(key, 'claude', { ...base, session_id: session, hook_event_name: event, ...extra }, at)
+  const write = (part, rows) =>
+    appendFile(join(cache, hour + '-0000' + part + '.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + '\n')
+  await recordHook(key, 'claude', { cwd, session_id: 'first', hook_event_name: 'SessionStart' }, now)
+  const [one, two] = ['one', 'two'].map((s) => line(s, 'PermissionRequest', now - 3000000))
+  await write(0, [one, two, handledMark(one, now - 2900000)])
+  for (const [part, from] of [[1, 0], [2, 800]])
+    await write(part, Array.from({ length: 800 }, (_, i) => line('busy', 'PreToolUse', now - 1500000 + (from + i) * 900, { tool_name: 'Read', tool_use_id: 'h' + (from + i) })))
+  const open = observe(await readEvents(project), Date.now()).filter((p) => p.type === 'waiting')
+  assert.deepEqual(open.map((p) => p.id), [two.session])
   await clearEvents(project)
 })
 

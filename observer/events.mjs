@@ -142,6 +142,11 @@ export function fromHook(project, host, input, at = Date.now(), { interrupt = fa
   }
 }
 
+/** A person's word that a request the office only watches is settled. */
+export function handledMark({ id, session, agent, host }, at = Date.now()) {
+  return { id: digest('handled', id), session, host, ...(agent && { agent }), type: 'handled', settles: id, at }
+}
+
 const categories = new Set([...activity.values(), 'test', 'read', 'write', 'github', 'teams', 'plan'])
 
 // Reconstruct instead of spreading untrusted fields from disk.
@@ -159,6 +164,11 @@ export function fromDisk(value) {
     return { id, session, host, type, at }
   if (type === 'model' && host === 'claude' && !agent && (model === null || isClaudeModel(model)))
     return { id, session, host, type, at, model }
+  // Somebody at the office said this request is settled. It says nothing else.
+  if (type === 'handled') {
+    if (!isOpaque(value.settles)) return
+    return { id, session, host, ...(agent && { agent, parent: session }), type, at, settles: value.settles }
+  }
   if (!categories.has(type)) return
   const task =
     host === 'claude' &&

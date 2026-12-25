@@ -67,6 +67,10 @@ test('an old request says it may already be settled, and only when nobody can te
   assert.doesNotMatch(asked(60000), /No answer seen yet/)
   assert.match(asked(1800000), /No answer seen yet/)
   assert.doesNotMatch(asked(1800000, { disconnected: true }), /No answer seen yet/)
+  // It can be turned off by hand only when it came from the local log.
+  assert.doesNotMatch(asked(1800000), /data-settle/)
+  assert.match(asked(1800000, { settles: true }), /doesn’t answer the request[^]*data-settle/)
+  assert.doesNotMatch(asked(60000, { settles: true }), /data-settle/)
 })
 
 test('links point only to explicit parent or child IDs across floors', () => {

@@ -219,6 +219,11 @@ export async function createDemo(planFor, guided = false, preview = false, insid
       case 'api/review':
         reviewed = { ids: [...new Set([...reviewed.ids, ...body])], at: Date.now() }
         return json(reviewed)
+      case 'api/handled': {
+        const open = (morning?.events ?? events).filter((e) => body.includes(e.id) && e.type === 'waiting')
+        for (const event of open) event.handled = true
+        return json({ settled: open.length })
+      }
       case 'api/updates':
         return json(note(body.kind, body.seat, body.to, body.text))
       default:

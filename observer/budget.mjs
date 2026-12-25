@@ -21,7 +21,7 @@ export function officeEvents(events, limit = 600) {
       if (selected.size < limit) selected.add(event)
     }
   }
-  reserve((event) => event.type === 'waiting')
+  reserve((event) => event.type === 'waiting' && !event.handled)
   reserve(() => true)
   for (let i = events.length - 1; i >= 0 && selected.size < limit; i--) selected.add(events[i])
   return events.filter((event) => selected.has(event))

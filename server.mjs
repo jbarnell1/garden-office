@@ -13,6 +13,7 @@ import { terminalReturns } from './observer/return.mjs'
 
 import { workflowMemory } from './lib/workflow.mjs'
 import { checkIn } from './lib/checkin.mjs'
+import { settleRequests } from './lib/settle.mjs'
 import { chatKey } from './public/codex-link.js'
 import { preferences, chatLabel } from './lib/preferences.mjs'
 import { passPreference } from './lib/pass-preference.mjs'
@@ -414,6 +415,10 @@ export async function startServer({
             return [...events, ...notes].map((item) => item.id)
           }),
         )
+      }
+      if (file === 'api/handled') {
+        if (!allows('handled')) return send(403, 'Denied')
+        return json({ settled: await settleRequests(watched, await jsonBody(req, 2048)) })
       }
       if (file === 'api/return') {
         if (req.method === 'GET') return json(await terminals.list())

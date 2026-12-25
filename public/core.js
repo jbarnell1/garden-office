@@ -179,8 +179,10 @@ export function observe(events, now = Date.now()) {
     const sprite = prev?.sprite ?? identity % 6
     const type = signal.type
     const age = now - signal.at
-    // A request stands until something answers it. Silence isn't an answer.
-    const state = age > quietAfter && !['end', 'idle', 'waiting'].includes(type) ? 'stale' : type
+    // A request stands until something answers it, or somebody says it's
+    // settled. Silence isn't an answer.
+    const quiet = age > quietAfter && !['end', 'idle', 'waiting'].includes(type)
+    const state = quiet || signal.handled ? 'stale' : type
     sessions.set(id, {
       id,
       name: names[identity % names.length],

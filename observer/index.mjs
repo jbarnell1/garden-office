@@ -63,6 +63,7 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
   // campus reads. Neither the viewer nor callers need them after matching.
   const turns = new WeakMap()
   const metadata = (event) => event?.type === 'model' || event?.type === 'interrupt'
+  const handled = new Set()
   let markers = 0
   let gap = false
   let oldest = now
@@ -103,6 +104,10 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
           continue
         }
         if (event.at < now - RETAIN) continue
+        if (event.type === 'handled') {
+          handled.add(event.settles)
+          continue
+        }
         oldest = Math.min(oldest, event.at)
         if (targets && !event.agent && event.type !== 'model' && isOpaque(record.returnTarget)) {
           event.returnTarget = record.returnTarget
@@ -130,11 +135,14 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
   }
   // Returning to a window has its own rules, and never needs an old request.
   if (!targets)
-    for (const { event, turn } of await openRequests(dir, files.slice(read), found.values(), now)) {
+    for (const { event, turn } of await openRequests(dir, files.slice(read), found.values(), now, handled)) {
       if (found.has(event.id)) continue
       if (turn && event.host === 'claude' && !event.agent) turns.set(event, turn)
       found.set(event.id, event)
     }
+  if (!targets)
+    for (const event of found.values())
+      if (event.type === 'waiting' && handled.has(event.id)) event.handled = true
   const records = [...found.values()].sort((a, b) => a.at - b.at)
   const events = markers ? projectSignals(records, turns) : records
   // Returning to a window depends on an unbroken run of the latest signals.
