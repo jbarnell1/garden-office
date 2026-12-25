@@ -106,12 +106,23 @@ try {
     assert.equal((await room(page)).people, 1)
     await shot(page, 'asking')
   }
+  // Claude Code runs helpers in the background. The lead's turn ends while they
+  // wait, then a reminder arrives. The request still comes first in every label.
+  await hook('Stop')
+  await hook('Notification', { notification_type: 'permission_prompt' })
+  for (const page of pages) {
+    await page.waitForFunction(() => /Turn ended/.test(document.querySelector('#labels [data-person]').ariaLabel))
+    await page.waitForFunction(() => /Helper needs approval/.test(document.querySelector('#people small').textContent))
+    assert.doesNotMatch(await page.textContent('#people small'), /Turn ended/)
+    assert.equal(await page.locator(tag + '.ask').count(), 1)
+  }
   await wide.click(tag)
   await wide.waitForSelector('#profile .family .crew')
   assert.match(await wide.innerText('#profile .p-state'), /Helper needs approval/)
   assert.match(await wide.innerText('#profile .family'), /15 helpers\s+2 need you · 10 reading · 3 editing/)
   await shot(wide, 'profile')
   for (const n of [3, 4]) await helper(n, 'PostToolUse', { tool_name: 'Bash' })
+  await hook('PreToolUse', { tool_name: 'Edit' })
   for (const page of pages) await page.waitForSelector(tag + ':not(.ask)')
 
   for (let n = 1; n <= 15; n++) await helper(n, 'SubagentStop')
