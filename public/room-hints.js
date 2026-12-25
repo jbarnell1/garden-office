@@ -9,13 +9,16 @@ const titles = {
   layout: 'Plan the layout',
   board: 'Planning board',
   lift: 'Choose a floor',
-  invite: 'Invite someone',
   coffee: 'Watch a coffee break',
   pet: 'Say hello to {cat}',
   marmalade: 'Visit the cat tree',
   tend: 'Tend the garden',
   garden: 'Visit the corner garden',
+  seat: 'Take a seat outside',
   windowSeat: 'Visit the window seat',
+  campus: 'Walk down to the campus',
+  letterbox: 'See what came in',
+  sign: 'Your offices',
   food: 'Invite {cat} for a snack',
   water: 'Invite {cat} for a drink',
 }
@@ -44,13 +47,20 @@ export function roomHints(canvas, options = {}) {
   window.addEventListener('blur', clear)
   window.addEventListener('resize', clear)
   return (action, x, y, silent, label) => {
+    // An empty desk answers with its own card. Only the pointer changes here.
+    if (action === 'invite') {
+      origin = { x, y }
+      canvas.dataset.hover = action
+      hint.hidden = true
+      return
+    }
     if (!titles[action]) return clear()
     origin = { x, y }
     canvas.dataset.hover = action
     hint.hidden = silent
     if (silent) return
     if (hint.parentNode !== canvas.parentNode) canvas.after(hint)
-    hint.textContent = label || titles[action].replace('{cat}', officeCat(options.cat).name)
+    hint.textContent = label?.trim() || titles[action].replace('{cat}', officeCat(options.cat).name)
     const inset = hint.offsetWidth / 2 + 8
     hint.style.left = Math.max(inset, Math.min(canvas.clientWidth - inset, x)) + 'px'
     hint.style.top = (y < 55 ? y + 52 : y - 14) + 'px'

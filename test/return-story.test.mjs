@@ -67,7 +67,7 @@ test('current requests outrank stories and remain live after a review until host
   assert.match(offline.coverage, /unavailable/)
 })
 
-test('an overnight absence separates stale questions and live approvals, and never reconstructs missing hours', () => {
+test('an overnight absence keeps every unanswered request, and never reconstructs missing hours', () => {
   const events = [
     event('gone', 'waiting', 13 * hour),
     event('old', 'waiting', 6 * hour, { request: 'question', session: 'other', seat: 2 }),
@@ -80,10 +80,9 @@ test('an overnight absence separates stale questions and live approvals, and nev
   assert.equal(story.oldest, now - 6 * hour)
   assert.deepEqual(
     story.needs.map((r) => r.id),
-    ['upstairs'],
+    ['upstairs', 'old'],
   )
-  assert.equal(story.check[0].stale, true)
-  assert.equal(story.check[0].id, 'old')
+  assert.deepEqual(story.check, [])
   assert.deepEqual(story.ready, [])
   assert.equal(story.blocked[0].name, 'Desk 3')
   assert.deepEqual(story.moments, [])
@@ -263,13 +262,12 @@ test('an explicit ticket can connect the reviewer to a worker only inside the sa
   assert.equal(switched.ready.length, 0)
 })
 
-test('stale and pre-switch requests never surface an outdated ticket', () => {
+test('a request from before a branch switch never surfaces an outdated ticket', () => {
   const story = collect([
     event('old', 'waiting', 10 * minute, { ticket: 'PREV-12' }),
     event('recent', 'waiting', 100, { ticket: 'PREV-13', branchChanged: true, session: 'bob', seat: 2 }),
   ])
-  assert.equal(story.check[0].ticket, undefined)
-  assert.equal(story.needs[0].ticket, undefined)
+  assert.deepEqual(story.needs.map((r) => [r.id, r.ticket]), [['recent', undefined], ['old', 'PREV-12']])
 })
 
 test('copy preview contains only labels, sources, ages and a gap warning', () => {

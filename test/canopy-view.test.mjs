@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { crownOpacity, floorEdges } from '../public/canopy-view.js'
 import { Group, Vector3 } from '../public/three.js'
-import { headland } from '../public/hillside.js'
+import { floorRise, headland } from '../public/hillside.js'
+import { besideTerrace } from '../public/veranda-plan.js'
 
 const plan = { width: 12, depth: 10, veranda: true }
 const edges = floorEdges(plan)
@@ -54,7 +55,7 @@ test('a single canopy buffer survives orbit, still frames and visits to upper fl
   const group = new Group()
   const draw = headland(group, plan, 'Spring', 'kyoto')
   const camera = eye(25, 1)
-  const move = (level = 0) => draw(true, 0, 740, level, {}, 0, null, camera)
+  const move = (level = 0) => draw(true, 0, 740, floorRise(level), {}, 0, null, camera)
   move()
   const canopy = group.getObjectByName('Near trees')
   const { position, canopy: opacity } = canopy.geometry.attributes
@@ -70,4 +71,21 @@ test('a single canopy buffer survives orbit, still frames and visits to upper fl
   assert.deepEqual(opacity.array, first)
   draw(false, 0, 740)
   assert.equal(canopy.visible, false)
+})
+
+test('a trunk under the terrace moves to its nearest open side and any other stays put', () => {
+  for (const region of ['cascadia', 'kyoto', 'venice', 'cape'])
+    for (const width of [9.6, 12.8, 17.6]) {
+      const [, terrace] = floorEdges({ width, depth: 10.4, storey: 0 }, region)
+      const { x, z, width: w, depth: d } = terrace
+      const outside = (a, b) => Math.abs(a - x) > w / 2 - 1e-9 || Math.abs(b - z) > d / 2 - 1e-9
+      for (let i = -12; i <= 12; i++)
+        for (let j = -12; j <= 12; j++) {
+          const from = [x + (i * w) / 16, z + (j * d) / 16]
+          const to = besideTerrace(terrace, ...from)
+          assert.ok(outside(...to), `${region} ${width}`)
+          assert.deepEqual(besideTerrace(terrace, ...to), to, 'a planted tree does not drift')
+          if (from[0] >= x + w / 2 || from[1] <= z - d / 2) assert.deepEqual(to, from)
+        }
+    }
 })

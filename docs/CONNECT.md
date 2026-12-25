@@ -57,8 +57,8 @@ Only recognized Claude model IDs from `to_model` appear on switches. An unfamili
 
 Claude Code v2.1.290 and later can supply a stable `agent_id` on [task hooks](https://code.claude.com/docs/en/hooks#taskcompleted-input) and [TeammateIdle](https://code.claude.com/docs/en/hooks#teammateidle-input). Preview the configuration in each participating checkout. Merge only missing entries for `TaskCreated`, `TaskCompleted` and `TeammateIdle`. Leave your Claude team and permission settings as they are.
 
-- A named teammate with a verified ID appears under **Teammate**. The name in the office comes from your local cast. Open their profile to visit the lead, or expand the lead’s helper list to find a waiting teammate first.
-- **Creating a task** and **Closing a task** show attempts. A task hook cannot resolve an approval, end the worker’s session or prove a task succeeded. An idle teammate can return. Only an observed helper start or stop can illustrate a host handoff.
+- A named teammate with a verified ID appears under **Teammate**. The name in the office comes from your local cast. Open their profile to visit the lead, or expand the lead’s teammate list to find a waiting teammate first. Until the host identifies a teammate, the office counts it with the lead’s subagents.
+- **Creating a task** and **Closing a task** show attempts. A task hook cannot resolve an approval, end the worker’s session or prove a task succeeded. An idle teammate can return. Only an observed teammate start or stop can illustrate a host handoff. Subagents appear as a count on their lead.
 - If Claude provides only a name, the task or idle signal is skipped. Separate terminals may report separate sessions. The viewer never infers a relationship from similar names or a shared checkout.
 
 ## Copilot CLI preview

@@ -1,6 +1,7 @@
+import { groundHeight } from './levels.js'
 import { railMartin } from './rail-martin.js'
 import { mugPoint } from './desk-rhythm.js'
-import { windowLight } from './daylight.js'
+import { driftingPetals } from './drifting-petals.js'
 import { galleryEdge } from './architecture.js'
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
@@ -11,8 +12,10 @@ export function createAmbience(room, plan, inside) {
   const group = new T.Group()
   room.add(group)
   group.name = 'Weather & keepsakes'
+  // Nobody bumps into steam, petals or a photograph on a desk.
+  group.userData.unfelt = true
   const clock = { value: 0 }
-  const shafts = windowLight(group, plan)
+  const petals = driftingPetals(group, plan)
   const desks = plan.desks.map(([x, z], i) => {
     const id = ((plan.floor || 0) * 2 + i) % 4
     return { x, z, id, task: id === 1 || id === 2 }
@@ -35,6 +38,7 @@ export function createAmbience(room, plan, inside) {
   const seasons = ['Spring', 'Summer', 'Autumn', 'Winter'].map((name) => seasonal(group, plan, name))
   if (desks.length) keepsakes(group, desks)
   function update({
+    region,
     time = 0,
     dusk = 0,
     season = 'Spring',
@@ -46,6 +50,7 @@ export function createAmbience(room, plan, inside) {
     actors,
   } = {}) {
     clock.value = quiet ? 0 : time
+    petals({ region, time, season, quiet, rain, snow, dusk })
     beads.value = weather ? clock.value : 0
     drops.visible = !!rain
     vapour.visible = !quiet
@@ -78,7 +83,7 @@ export function createAmbience(room, plan, inside) {
     sway(time, quiet)
   }
   update()
-  return { update, shafts }
+  return { update }
 }
 
 // Batch the small, static pieces into one draw per visible collection.
@@ -143,9 +148,11 @@ function keepsakes(group, desks) {
 
 function seasonal(group, plan, name) {
   const { add, finish } = collection(group, name)
+  const [bedX, bedZ] = plan.frontage?.bed ?? [0.24, plan.depth / 2 - 0.29]
+  const run = (plan.frontage?.bedLength ?? 1.92) / 1.92
   for (let i = 0; i < 7; i++) {
-    const x = 0.24 + (i - 3) * 0.251,
-      z = plan.depth / 2 - 0.122 + 0.011 * sin(i * 7),
+    const x = bedX + (i - 3) * 0.251 * run,
+      z = bedZ + 0.168 + 0.011 * sin(i * 7),
       r = 0.083 + 0.018 * cos(i * 2.4)
     if (name === 'Winter') {
       // Little turned-wood firs sit among the live plants. Round the hem
@@ -213,7 +220,9 @@ function seasonal(group, plan, name) {
       )
     }
   }
-  return finish()
+  const mesh = finish()
+  mesh.position.y = groundHeight(plan, bedX, bedZ)
+  return mesh
 }
 
 function place(group, name, geometry, material) {
@@ -226,13 +235,14 @@ function place(group, name, geometry, material) {
 // The three apertures match the gallery wall and the recessed bookshelf in
 // atelier.js. Each rivulet leaves a fine trail where the bead just passed.
 function rainOnGlass(group, plan, clock) {
+  const cut = plan.frontage?.wallCut ?? 0
   const w = plan.width / 2,
     d = plan.depth / 2
   const end = galleryEdge(plan.width, plan.glass)
   const panes = [
     new T.PlaneGeometry(w - 1.28, 2.71).translate((-w - 1.08) / 2, 1.54, -d + 0.054),
     new T.PlaneGeometry(w - end - 0.1, 2.71).translate((w + end - 0.1) / 2, 1.54, -d + 0.054),
-    new T.PlaneGeometry(plan.depth - 2.32, 2.71).rotateY(PI / 2).translate(-w + 0.054, 1.54, 1.06),
+    new T.PlaneGeometry(plan.depth - cut - 2.32, 2.71).rotateY(PI / 2).translate(-w + 0.054, 1.54, 1.06 - cut / 2),
   ]
   if (plan.telescope) panes.splice(1, 1)
   const material = new T.ShaderMaterial({

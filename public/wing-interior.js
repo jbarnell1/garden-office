@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import { tuft } from './greenery.js'
 
 // One cutaway kit, including the arched conservatory bridge at HQ. Parts are
 // baked into the existing room buffers. No extra textures or per-frame work.
@@ -90,7 +91,7 @@ export function buildWing({ form, width, depth, passage }, palette, kit) {
     place(part.rotateZ(angle).rotateY(n * 0.37), clay, tint, a, y, z)
     if (n % 4 === 0)
       place(
-        new T.IcosahedronGeometry(0.042, 0),
+        tuft(7).scale(0.05, 0.04, 0.05).rotateY(n),
         clay,
         [swatches[0], 0xf7c45c, 0xe3dbc2, 0xeef7ff],
         a,

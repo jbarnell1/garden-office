@@ -12,6 +12,7 @@ import { hookConfig, readEvents } from '../observer/index.mjs'
 import { officeEvents, readActivity } from '../lib/activity.mjs'
 import { claudeSessions } from '../lib/claude.mjs'
 import { claudeWatch, withClaude } from '../public/claude.js'
+import { namedLook, outfit } from '../public/wardrobe.js'
 import { roster } from '../public/roster.js'
 import { familyRole } from '../public/helpers.js'
 import { eventLabel, journal } from '../public/journal.js'
@@ -182,7 +183,10 @@ test('replaying historical role changes never transfers an expired sweater', () 
   const current = team.find((p) => p.id === other.session)
   assert.equal(current.role, 'Reviewer')
   assert.equal(returning.role, 'Session')
-  assert.equal(returning.knit, undefined)
+  // They come back in their own name's sweater, not the one saved for the other seat.
+  assert.equal(current.knit, 'mint')
+  const own = outfit(namedLook(returning.name)).name
+  assert.equal(returning.knit, own === 'Original' ? undefined : own)
   assert.notEqual(current.worker, returning.worker)
 })
 
@@ -425,7 +429,7 @@ test('three command adapters and a nested worktree keep identities, approvals an
     [[sessionKey(currentKey, 'claude', raw), 'claude-opus-5']],
   )
   assert.equal(people.length, 7)
-  assert.equal(new Set(people.map((p) => p.worker)).size, 7)
+  assert.equal(new Set(people.map((p) => p.worker).filter(Boolean)).size, 5)
   assert.equal(new Set(people.map((p) => p.id)).size, 7)
   assert.equal(people.filter((p) => p.linked).length, 1)
   assert.equal(people.find((p) => p.linked).id, sessionKey(linkedKey, 'claude', raw))
@@ -446,9 +450,8 @@ test('three command adapters and a nested worktree keep identities, approvals an
   const after = await readActivity(connections)
   const next = roster(after.events, {}, Date.now(), people)
   const scenes = transitions(people, next, [], [])
-  assert.equal(scenes.length, 1)
-  assert.equal(scenes[0].kind, 'deliver')
-  assert.equal(scenes[0].to, sessionKey(currentKey, 'copilot', raw))
+  // A subagent finishing changes its lead's count, not the room.
+  assert.deepEqual(scenes, [])
   assert.deepEqual(returnStory({ events: after.events, sessions: next }).needs, [])
   for (const project of [currentKey, linkedKey]) {
     const dir = join(home, 'events', project)

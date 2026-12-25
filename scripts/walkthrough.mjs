@@ -14,20 +14,22 @@ export async function walkthrough({ lead, coder, note, reset }) {
     ],
     [
       'Finish the review',
-      'A reviewer joins the lead. Open the lead’s profile and expand the helper list to visit the reviewer.',
+      'The lead started four helpers. They share the lead’s desk, so the name tag shows +4. Hover over or tap the lead to see what they’re doing.',
       async () => {
-        await lead('SubagentStart', undefined, 'review')
-        await lead('PreToolUse', 'Read', 'review')
+        for (const helper of ['review', 'dates', 'copy']) {
+          await lead('SubagentStart', undefined, helper)
+          await lead('PreToolUse', 'Read', helper)
+        }
+        await lead('SubagentStart', undefined, 'tests')
+        await lead('PostToolUse', 'RunTests', 'tests')
       },
     ],
     [
       'Send a handoff',
-      'A second check finished in a flash. Open the lead’s recent helpers to see both histories.',
+      'The helpers finished and the count is gone. Open the lead’s profile to see what they left behind.',
       async () => {
-        await lead('SubagentStop', undefined, 'review')
-        await lead('SubagentStart', undefined, 'tests')
-        await lead('PostToolUse', 'RunTests', 'tests')
-        await lead('SubagentStop', undefined, 'tests')
+        for (const helper of ['review', 'dates', 'copy', 'tests'])
+          await lead('SubagentStop', undefined, helper)
       },
     ],
     [
@@ -55,10 +57,11 @@ export async function walkthrough({ lead, coder, note, reset }) {
     ],
     [
       'Replay simulation',
-      'The lead left. Their handoffs remain on the timeline. Replay clears this demo’s signals and notes.',
+      'The lead left. Upstairs the developer reported passing checks and stopped, so their lamp is on and a flower has opened. Visit them, or replay to clear this demo’s signals and notes.',
       async () => {
         await lead('SessionEnd')
         await coder('Stop')
+        await note('checks', 6, undefined, 'Keyboard and date checks passed.', 'pass')
       },
     ],
   ]

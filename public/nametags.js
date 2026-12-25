@@ -1,4 +1,5 @@
 import { ambientSchedule } from './ambient-action.js'
+import { crewCount, crewRequest } from './crew.js'
 
 // A brief receipt stays with its observed participant. It never replaces
 // the worker's name or a request that needs the user's attention.
@@ -10,8 +11,8 @@ export function receipt(id, connections, now) {
   const peer = sent ? e.b : e.a
   if (!peer) return ''
   const place = peer.name + (e.across ? ' · F' + (peer.level + 1) : '')
-  if (e.source === 'Subagent started') return (sent ? 'Helper · ' : 'Parent · ') + place
-  if (e.source === 'Subagent finished') return sent ? 'Finished → ' + place : peer.name + ' finished'
+  if (e.source === 'Teammate started') return (sent ? 'Teammate · ' : 'Lead · ') + place
+  if (e.source === 'Teammate finished') return sent ? 'Finished → ' + place : peer.name + ' finished'
   const verb = {
     deliver: 'Handoff',
     brief: 'Briefing',
@@ -126,19 +127,23 @@ export function nameTags(root, redraw) {
     redraw()
   })
 
-  function sync(people, selected, enabled) {
+  // An empty desk can keep a quiet tag for someone who is away. A free desk
+  // is a place for keyboard focus only, so it never crowds the people nearby.
+  function sync(people, selected, enabled, desks = []) {
     while (root.children.length > people.length) {
       resized.unobserve(root.lastChild)
       root.lastChild.remove()
     }
     people.forEach((p, i) => {
       let button = root.children[i]
-      if (!button || button.dataset.worker !== p?.id) {
+      const place = p ? undefined : desks[i]
+      if (!button || button.dataset.worker !== (p ?? place)?.id) {
         const next = document.createElement('button')
         next.className = 'label'
-        next.dataset.person = i
-        if (p) next.dataset.worker = p.id
-        next.innerHTML = '<span></span><small></small>'
+        if (place) next.dataset.free = i
+        else next.dataset.person = i
+        if (p || place) next.dataset.worker = (p ?? place).id
+        next.innerHTML = '<span></span><i class="crew" hidden></i><small></small>'
         if (button) {
           resized.unobserve(button)
           button.replaceWith(next)
@@ -146,13 +151,22 @@ export function nameTags(root, redraw) {
         button = next
         resized.observe(button)
       }
-      button.hidden = !p || !enabled
+      button.hidden = place ? false : !p || !enabled
+      if (place) {
+        button.classList.toggle('away', !!place.name && enabled)
+        button.classList.toggle('free', !place.name || !enabled)
+        button.firstChild.textContent = place.name ?? 'Free desk'
+        button.lastChild.textContent = place.name ? 'Away' : ''
+        button.ariaLabel = place.name
+          ? place.name + ' · Away from desk ' + place.number
+          : 'Desk ' + place.number + ' is free · Bring someone in'
+      }
       button.classList.toggle('on', !!p && p.id === selected)
       sizes.delete(button)
     })
   }
 
-  function update(people, { name, connections, standup, disconnected, motion, room, action, inspecting, now = Date.now() }) {
+  function update(people, { name, news = () => '', connections, standup, disconnected, motion, room, action, inspecting, now = Date.now() }) {
     // Give a handoff, speaker or an actual request precedence. Fit the
     // occasional aside in the same collision-aware button as its person's name.
     const candidates = []
@@ -177,9 +191,14 @@ export function nameTags(root, redraw) {
           : (p.type === 'idle' && p.dependency) || receipt(p.id, connections, now))
       const title = (!disconnected && p.claudeName) || name(p)
       const speaking = standup?.speaker === i
+      const crew = disconnected ? undefined : p.crew
+      const helping = crew ? '+' + crew.count : ''
+      const label = [title, cue?.full ?? (ask ? crewRequest(p) || 'Needs you' : note), crew && crewCount(crew), news(p)].filter(Boolean).join(' · ')
       if (
+        button.ariaLabel === label &&
         button.firstChild.textContent === title &&
         button.lastChild.textContent === note &&
+        button.children[1].textContent === helping &&
         button.classList.contains('aside-note') === !!cue &&
         button.classList.contains('speaking') === speaking &&
         button.classList.contains('ask') === ask &&
@@ -193,7 +212,9 @@ export function nameTags(root, redraw) {
       button.classList.toggle('ask', ask)
       button.firstChild.textContent = title
       button.lastChild.textContent = note
-      button.ariaLabel = [title, cue?.full ?? (ask ? 'Needs you' : note)].filter(Boolean).join(' · ')
+      button.children[1].textContent = helping
+      button.children[1].hidden = !crew
+      button.ariaLabel = label
       sizes.delete(button)
       redraw()
     }
@@ -205,14 +226,25 @@ export function nameTags(root, redraw) {
       bounds = {
         width: stage.clientWidth,
         top: top.offsetTop + top.offsetHeight + margin,
-        bottom: bottom.offsetTop - margin,
+        // Without a toolbar, as on foot, names can use the whole height.
+        bottom: (bottom.offsetTop || stage.clientHeight) - margin,
       }
     const rows = []
     for (const [index, label] of labels.entries()) {
       const button = root.children[index]
       if (!button || button.hidden) continue
       if (!sizes.has(button)) sizes.set(button, { w: button.offsetWidth, h: button.offsetHeight })
-      const priority = button.classList.contains('ask')
+      if (button.classList.contains('free')) {
+        const { w, h } = sizes.get(button)
+        const x = clamp(label.left - w / 2, margin, bounds.width - margin - w)
+        const y = clamp(label.top - h, bounds.top, bounds.bottom - h)
+        const off = label.left < 0 || label.left > bounds.width || label.top < 0 || label.top > bounds.bottom + h
+        button.style.visibility = off ? 'hidden' : ''
+        button.style.opacity = ''
+        button.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`
+        continue
+      }
+      const priority = button.classList.contains('away') ? -1 : button.classList.contains('ask')
         ? 4
         : button.classList.contains('speaking')
           ? 3

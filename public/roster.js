@@ -3,6 +3,7 @@ import { presenceFor } from './contracts-presence.js'
 import { faceOf, dressedLook, faces, namedLook, outfit } from './wardrobe.js'
 import { hosts, names, observe } from './core.js'
 import { isActive } from './architect.js'
+import { isSubagent, withLeads } from './crew.js'
 
 // Current-project keys predate worktree support. Scope linked characters
 // by opaque checkout ID, never their display order.
@@ -91,14 +92,23 @@ function continuing(previous, byId, now) {
 // Worker keys are only for drawing the cast. Observed hosts use reusable
 // slots, while office conversations keep a separate, verified identity.
 // Neither is a session, a return target or a key for reading desk notes.
-export function roster(events, prefs, now = Date.now(), previous = [], conversationFor) {
+export function roster(signals, prefs, now = Date.now(), previous = [], conversationFor) {
+  const events = withLeads(signals)
   const slots = new Map()
   const siblings = new Map()
+  const helpers = new Map()
   const rows = observe(events, now)
   const byId = new Map()
   for (const p of rows) {
     const row = !p.parent && conversationFor ? conversationFor(p.id) : undefined
     p.presence = presenceFor(p, row)
+    if (isSubagent(p)) {
+      // Someone without a desk doesn't take a name, a face or an outfit.
+      const n = (helpers.get(p.parent) ?? 0) + 1
+      helpers.set(p.parent, n)
+      p.name = 'Helper ' + n
+      continue
+    }
     if (conversationCharacter(p, row, prefs.studio?.cast)) continue
     byId.set(p.id, p)
   }
@@ -127,10 +137,36 @@ export function roster(events, prefs, now = Date.now(), previous = [], conversat
       worker = prefix + index
       p.worker = worker
     }
-    slots.set(worker, { id: p.id, until: event.at + ({ end: 0, idle: 120000 }[event.type] ?? 300000) })
+    // Whoever is waiting for an answer keeps their name until they get one.
+    const held = event.type === 'waiting' && !event.handled && !p.retired ? Infinity : { end: 0, idle: 120000 }[event.type] ?? 300000
+    const kept = event.task && slots.get(worker)?.until === Infinity
+    slots.set(worker, { id: p.id, until: kept ? Infinity : event.at + held })
   }
   for (const p of byId.values()) personalize(p, prefs)
+  share(rows, byId, previous)
   return rows.sort((a, b) => b.at - a.at)
+}
+
+// Somebody opened from the office may already have the name a watched session
+// would get. The newcomer takes the next free one and keeps it for the visit.
+function share(rows, byId, previous) {
+  const taken = new Set(rows.filter((p) => !byId.has(p.id) || p.named).map((p) => p.name))
+  const renamed = new Map(previous.map((p) => [p.id, p.renamed]))
+  const give = (p, name) => {
+    p.name = p.renamed = name
+    taken.add(name)
+    defaultAppearance(p)
+  }
+  const dealt = [...byId.values()].filter((p) => !p.named && names.includes(p.name))
+  for (const p of dealt) if (renamed.get(p.id) && !taken.has(renamed.get(p.id))) give(p, renamed.get(p.id))
+  const settled = dealt.filter((p) => !p.renamed && !taken.has(p.name))
+  for (const p of settled) taken.add(p.name)
+  for (const p of dealt) {
+    if (p.renamed || settled.includes(p)) continue
+    const from = names.indexOf(p.name)
+    const next = names.map((_, i) => names[(from + i) % names.length]).find((name) => !taken.has(name))
+    if (next) give(p, next)
+  }
 }
 
 // Apply the final role once. Replaying an expired slot must not leak its
@@ -158,6 +194,7 @@ function personalize(p, prefs) {
       : n < names.length
         ? name
         : name + ' ' + (Math.floor(n / names.length) + 1))
+  if (character?.name) p.named = true
   if (character?.knit) p.knit = character.knit
   p.sprite = character?.sprite ?? (offset + (p.seat ? n : index - 1 + look)) % faces
   if (!character) defaultAppearance(p)

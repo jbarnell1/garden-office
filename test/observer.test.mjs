@@ -6,9 +6,12 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { readEvents, recordHook, hookConfig, clearEvents } from '../observer/index.mjs'
-import { fromDisk, fromHook, isOpaque } from '../observer/events.mjs'
+import { fromDisk, fromHook, handledMark, isOpaque, sessionKey } from '../observer/events.mjs'
+import { settleRequests } from '../lib/settle.mjs'
+import { readOfficeCounts } from '../desktop/campus.mjs'
 import { nodePath } from '../observer/node-path.mjs'
 import { observe } from '../public/core.js'
+import { gatherCrews } from '../public/crew.js'
 import { transitions } from '../public/work.js'
 
 const fixture = await mkdtemp(join(tmpdir(), 'garden-observer-'))
@@ -315,7 +318,8 @@ test('model changes leave pending requests, activity clocks and real actions unt
   assert.equal(after[0].type, 'waiting')
   assert.equal(after[0].at, before[0].at)
   assert.equal(after[1].model, 'claude-haiku-4')
-  assert.equal(observe(switched, at + 300000)[0].type, 'stale')
+  assert.equal(observe(switched, at + 300000)[0].type, 'waiting')
+  assert.equal(observe(switched, at + 300000)[1].type, 'stale')
   await send('Stop', {}, -50)
   assert.equal(observe(await readEvents(project), at)[0].model, change.to_model)
   await send('PostModelSwitch', { to_model: secret }, -40)
@@ -351,6 +355,165 @@ test('a metadata-only segment does not count toward the 600 activity limit or re
   assert.equal(seen.length, 1)
   assert.equal(seen[0].type, 'waiting')
   assert.equal(seen[0].sessionModel, change.model)
+  await clearEvents(project)
+})
+
+test('a crowd reporting at once loses nothing as the log starts a new file', async () => {
+  const each = 1200
+  for (let i = 0; i < each; i += 16)
+    await Promise.all(
+      Array.from({ length: 16 }, (_, k) =>
+        recordHook(key, 'claude', { cwd, session_id: 'worker-' + k, hook_event_name: 'PreToolUse', tool_name: 'Read', tool_use_id: 't' + (i + k) }),
+      ),
+    )
+  let kept = 0
+  const files = await readdir(cache)
+  for (const file of files) kept += (await readFile(join(cache, file), 'utf8')).split('\n').filter(Boolean).length
+  assert.ok(files.length > 1)
+  assert.equal(kept, each)
+  await clearEvents(project)
+})
+
+test('a crowd cannot push somebody else’s fresh request out of the office', async () => {
+  const now = Date.now()
+  await recordHook(key, 'claude', { cwd, session_id: 'asking', hook_event_name: 'PermissionRequest' }, now - 200000)
+  // Fifteen helpers, each at an ordinary pace, over three minutes.
+  const burst = Array.from({ length: 1700 }, (_, i) =>
+    fromHook(key, 'claude', { ...base, session_id: 'lead', agent_id: 'helper-' + (i % 15), hook_event_name: 'PreToolUse', tool_name: 'Read', tool_use_id: 'b' + i }, now - 190000 + i * 100),
+  )
+  for (const [part, from] of [[1, 0], [2, 850]])
+    await appendFile(join(cache, now - (now % 3600000) + '-0000' + part + '.jsonl'), burst.slice(from, from + 850).map((e) => JSON.stringify(e)).join('\n') + '\n')
+  const seen = await readEvents(project)
+  assert.ok(seen.length <= 600)
+  assert.ok(seen.some((e) => e.type === 'waiting'), 'the request is still there')
+  assert.deepEqual(seen.map((e) => e.at), seen.map((e) => e.at).sort((a, b) => a - b))
+  await clearEvents(project)
+})
+
+test('a request nobody answered outlasts a busy hour, and an answer still ends it', async () => {
+  const now = Date.now()
+  const hour = now - (now % 3600000) - 3600000
+  const line = (session, event, at, extra = {}) =>
+    JSON.stringify(fromHook(key, 'claude', { ...base, session_id: session, hook_event_name: event, ...extra }, at))
+  const write = (part, rows) => appendFile(join(cache, hour + '-0000' + part + '.jsonl'), rows.join('\n') + '\n')
+  await recordHook(key, 'claude', { cwd, session_id: 'first', hook_event_name: 'SessionStart' }, now)
+  const old = now - 50 * 60000
+  await write(0, [
+    line('asking', 'PermissionRequest', old),
+    line('answered', 'PermissionRequest', old),
+    line('left', 'PermissionRequest', old),
+    line('lead', 'UserPromptSubmit', old - 1),
+    line('lead', 'PermissionRequest', old, { agent_id: 'helper' }),
+    line('stopped', 'PermissionRequest', old, { agent_id: 'helper' }),
+  ])
+  await write(1, [line('answered', 'PostToolUse', old + 1000, { tool_name: 'Bash' }), line('left', 'SessionEnd', old + 1000), line('stopped', 'Stop', old + 1000), line('stopped', 'UserPromptSubmit', old + 2000)])
+  for (const [part, from] of [[2, 0], [3, 800]])
+    await write(part, Array.from({ length: 800 }, (_, i) => line('busy', 'PreToolUse', now - 1500000 + (from + i) * 900, { tool_name: 'Read', tool_use_id: 'o' + (from + i) })))
+  const asking = async () => {
+    const seen = await readEvents(project)
+    assert.ok(seen.length <= 600)
+    return { seen, open: observe(seen, Date.now()).filter((p) => p.type === 'waiting') }
+  }
+  const { seen, open } = await asking()
+  assert.equal(open.length, 2)
+  assert.equal(open.filter((p) => p.parent).length, 1)
+  assert.ok(open.every((p) => p.at === old))
+  const person = open.find((p) => !p.parent)
+  // What is remembered between reads is never handed out to be changed.
+  seen.find((e) => e.session === person.id).type = 'idle'
+  assert.equal((await asking()).open.length, 2)
+  // Returning to a window still depends on recent signals alone.
+  assert.ok(!(await readEvents(project, { targets: true })).some((e) => e.session === person.id))
+  await recordHook(key, 'claude', { cwd, session_id: 'asking', hook_event_name: 'PostToolUse', tool_name: 'Bash' })
+  assert.deepEqual((await asking()).open.map((p) => !!p.parent), [true])
+  await recordHook(key, 'claude', { cwd, session_id: 'lead', hook_event_name: 'SessionEnd' })
+  assert.deepEqual((await asking()).open, [])
+  await clearEvents(project)
+})
+
+// The order real Claude Code 2.1.346 uses: helpers run in the background, the
+// lead finishes its turn while one of them asks, and a reminder follows.
+test('a helper’s request counts once and outlasts its lead’s later turns', async () => {
+  const say = (hook_event_name, at, extra = {}) =>
+    recordHook(key, 'claude', { cwd, session_id: 'busy lead', hook_event_name, ...extra }, at)
+  const [asker, other] = [{ agent_id: 'asker' }, { agent_id: 'other' }]
+  const people = async () => gatherCrews(observe(await readEvents(project), Date.now()))
+  const waiting = async () => (await people()).filter((p) => p.type === 'waiting')
+  for (const minutes of [1, 90]) {
+    // A request in an earlier segment is found and confirmed the same way.
+    const old = Date.now() - minutes * 60000 - 360000
+    await say('UserPromptSubmit', old)
+    await say('SubagentStart', old + 1, asker)
+    await say('SubagentStart', old + 2, other)
+    await say('Stop', old + 3)
+    await say('PermissionRequest', old + 4, { ...asker, tool_name: 'Bash' })
+    await say('Notification', old + 6000, { notification_type: 'permission_prompt' })
+    assert.equal((await readEvents(project)).filter((e) => e.type === 'waiting').length, 1)
+    // Another helper finishes, which starts and ends a turn of the lead's.
+    await say('SubagentStop', old + 7000, other)
+    await say('UserPromptSubmit', old + 7001)
+    await say('Stop', old + 9000)
+    const lead = (await waiting()).find((p) => !p.parent)
+    assert.equal(lead?.own.type, 'idle', minutes + ' minutes on, the lead still speaks for its helper')
+    assert.equal(lead.crew.asking.count, 1)
+    await say('PostToolUse', old + 10000, { ...asker, tool_name: 'Bash', tool_use_id: 'x' + minutes })
+    assert.deepEqual(await waiting(), [])
+    await clearEvents(project)
+  }
+  // With nobody else asking, the reminder is the only word there is.
+  await say('Notification', Date.now() - 1000, { notification_type: 'permission_prompt' })
+  assert.equal((await waiting()).length, 1)
+  await clearEvents(project)
+})
+
+test('a request marked as handled stays quiet in every office, and the next one does not', async () => {
+  const old = Date.now() - 1800000
+  const ask = (session_id, at, extra = {}) =>
+    recordHook(key, 'claude', { cwd, session_id, hook_event_name: 'PermissionRequest', ...extra }, at)
+  await ask('settled', old)
+  await ask('helped', old, { agent_id: 'helper' })
+  await ask('still', old)
+  const sources = { sources: async () => [{}, { path: project }] }
+  const people = async () => observe(await readEvents(project), Date.now())
+  const before = await people()
+  const idOf = (p) => p.history.at(-1).id
+  const still = sessionKey(key, 'claude', 'still')
+  const marked = before.filter((p) => p.type === 'waiting' && p.id !== still)
+  assert.equal(marked.length, 2)
+  assert.equal(await settleRequests(sources, [...marked.map(idOf), 'f'.repeat(24)]), 2)
+  const waiting = async () => (await people()).filter((p) => p.type === 'waiting').map((p) => p.id)
+  assert.deepEqual(await waiting(), [still])
+  assert.deepEqual(
+    (await people()).filter((p) => marked.some((q) => q.id === p.id)).map((p) => p.type),
+    ['stale', 'stale'],
+  )
+  // The other offices on this computer read the same log.
+  assert.equal((await readOfficeCounts(project)).waiting, 1)
+  // Once is enough, and only a request can be settled.
+  assert.equal(await settleRequests(sources, marked.map(idOf)), 0)
+  for (const bad of [[], ['x'], 'text', null, Array(51).fill(idOf(marked[0]))])
+    await assert.rejects(settleRequests(sources, bad), RangeError)
+  // Returning to a window treats the mark as if it were not there.
+  assert.ok((await readEvents(project, { targets: true })).every((e) => !e.returnUncertain && !e.handled))
+  await ask('settled', Date.now())
+  assert.equal((await waiting()).length, 2)
+  await clearEvents(project)
+})
+
+test('a busy hour cannot bring back a request marked as handled', async () => {
+  const now = Date.now()
+  const hour = now - (now % 3600000) - 3600000
+  const line = (session, event, at, extra = {}) =>
+    fromHook(key, 'claude', { ...base, session_id: session, hook_event_name: event, ...extra }, at)
+  const write = (part, rows) =>
+    appendFile(join(cache, hour + '-0000' + part + '.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + '\n')
+  await recordHook(key, 'claude', { cwd, session_id: 'first', hook_event_name: 'SessionStart' }, now)
+  const [one, two] = ['one', 'two'].map((s) => line(s, 'PermissionRequest', now - 3000000))
+  await write(0, [one, two, handledMark(one, now - 2900000)])
+  for (const [part, from] of [[1, 0], [2, 800]])
+    await write(part, Array.from({ length: 800 }, (_, i) => line('busy', 'PreToolUse', now - 1500000 + (from + i) * 900, { tool_name: 'Read', tool_use_id: 'h' + (from + i) })))
+  const open = observe(await readEvents(project), Date.now()).filter((p) => p.type === 'waiting')
+  assert.deepEqual(open.map((p) => p.id), [two.session])
   await clearEvents(project)
 })
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { zoomAim, zoomBoundary, wheelScale } from '../public/zoom-navigation.js'
+import { buildOffice } from '../public/work.js'
 import { buildAtelier } from '../public/atelier.js'
 
 test('a focal point stays under the cursor through successive zooms and returns to its starting pan', () => {
@@ -32,22 +33,23 @@ test('wheel units, momentum, reversed gestures and changing targets', () => {
 
 test('the rail planting changes color in place, without adding a draw call or leaving snow in spring', () => {
   for (const coast of ['cascadia', 'socal', 'atlantic']) {
-    const shell = buildAtelier({ veranda: true }, coast)
+    const shell = buildAtelier(buildOffice('rail', { veranda: true }).floors[0].plan, coast)
     const meshes = shell.root.children.filter((n) => n.geometry?.attributes?.color)
     const count = meshes.length
     shell.planting('Autumn')
     const changed = meshes.filter((n) => n.geometry.attributes.color.version)
-    assert.equal(changed.length, 1)
-    const colors = changed[0].geometry.attributes.color
-    const autumn = colors.array.slice()
+    // Solid planting and the thin leaves that let the sun through.
+    assert.equal(changed.length, 2)
+    const planted = changed.map((mesh) => mesh.geometry.attributes.color)
+    const autumn = planted.map((colors) => colors.array.slice())
     shell.planting('Winter')
-    assert.ok(colors.array.some((v, i) => v !== autumn[i]))
+    planted.forEach((colors, n) => assert.ok(colors.array.some((v, i) => v !== autumn[n][i])))
     shell.planting('Spring')
-    const spring = colors.array.slice()
+    const spring = planted.map((colors) => colors.array.slice())
     shell.planting('Dormant')
-    assert.ok(colors.array.some((v, i) => v !== spring[i]))
+    planted.forEach((colors, n) => assert.ok(colors.array.some((v, i) => v !== spring[n][i])))
     shell.planting('Summer')
-    assert.deepEqual(colors.array, spring)
+    planted.forEach((colors, n) => assert.deepEqual(colors.array, spring[n]))
     assert.equal(shell.root.children.filter((n) => n.geometry?.attributes?.color).length, count)
   }
 })

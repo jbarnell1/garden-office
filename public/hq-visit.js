@@ -92,6 +92,7 @@ export function headquartersVisit({
   campus,
   visitor,
   followVisitor,
+  stepIn,
 }) {
   let visit, returnFromCampus
   function stop() {
@@ -229,6 +230,7 @@ export function headquartersVisit({
           <button aria-label="Reset camera" data-lens="fit">100%</button>
           <button aria-label="Zoom in" data-lens="in">${icon('plus')}</button>
           <i></i><button aria-label="Fit room" data-lens="fit">${icon('scan')}</button>
+          <button aria-label="Step inside" title="Step inside (I)" data-hq-inside>${icon('person-standing')}</button>
         </div>
       </div>
       <div class="hq-directory">
@@ -256,6 +258,7 @@ export function headquartersVisit({
         }
         campus()
       }
+    find('[data-hq-inside]').onclick = walkIn
     find('[data-stargaze]').onclick = () => twilight(!visit.sky)
     find('[data-purpose]').onclick = () => use(visit.floor)
     tag.onclick = () => use(visit.floor)
@@ -279,6 +282,7 @@ export function headquartersVisit({
         key === 'nextFloor' || e.key === 'PageUp' ? 1 : key === 'prevFloor' || e.key === 'PageDown' ? -1 : 0
       if (step) ride(((visit.pending ?? visit.floor) + step + departments.length) % departments.length)
       else if (key === 'reset') find('[data-lens="fit"]').click()
+      else if (key === 'inside') walkIn()
       else if (key === 'board') use(1)
       else if (key === 'records' || key === 'light') visitUtility(key)
       else return
@@ -286,6 +290,13 @@ export function headquartersVisit({
     }
     show(floor)
     find('[data-hq-out]').focus({ preventScroll: true })
+  }
+  /** Same floor, on foot. The room goes home first and is borrowed again. */
+  function walkIn() {
+    const { floor } = visit
+    stop()
+    modal.close()
+    stepIn(floor)
   }
   function twilight(enabled) {
     const wasFollowing = visit.close

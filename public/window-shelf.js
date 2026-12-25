@@ -30,25 +30,15 @@ export function windowShelf(kit, region, zone, { x, y, z, span, seat }) {
       block(cream, a, base + 0.097, 0.243, 0.081, 0.022, 0.01)
     }
     const u = offset < -0.32 ? 0.298 : -0.313
-    at('crown', edge, u, base + 0.156, 0.15, 0.126, 0.128, 0.115)
-    for (let i = -1; i <= 1; i++)
-      at(
-        'crown',
-        i ? 0x4e8365 : 0x93ad68,
-        u + 0.072 * i,
-        base + 0.346 - 0.05 * Math.abs(i),
-        0.159,
-        0.06,
-        0.136,
-        0.045,
-        -i * 0.68,
-      )
+    at('ball', edge, u, base + 0.156, 0.15, 0.126, 0.128, 0.115)
+    at('leaf', 0x4e8365, u, base + 0.33, 0.155, 0.15, 0.2, 0.13)
+    at('leaf', 0x93ad68, u, base + 0.375, 0.155, 0.09, 0.16, 0.08)
   }
   function landscape() {
     block(shade, 0, 0.494, 0.04, 1.027, 0.865, 0.068)
     block(cream, 0, 0.494, 0.08, 0.955, 0.787, 0.03)
     block(sky, 0, 0.494, 0.102, 0.838, 0.682, 0.024)
-    at('crown', 0xffea98, 0.183, 0.634, 0.122, 0.122, 0.122, 0.012)
+    at('ball', 0xffea98, 0.183, 0.634, 0.122, 0.122, 0.122, 0.012)
     if (region === 'kyoto') {
       for (let i = 0; i < 3; i++) {
         block(0xb54833, -0.115, 0.288 + i * 0.154, 0.134, 0.211, 0.143, 0.022)
@@ -58,7 +48,7 @@ export function windowShelf(kit, region, zone, { x, y, z, span, seat }) {
       block(0xdb694c, -0.117, 0.422, 0.13, 0.149, 0.439, 0.029)
       at('gable', trim, -0.117, 0.709, 0.15, 0.188, 0.167, 0.022)
       block(cream, 0.136, 0.328, 0.125, 0.251, 0.191, 0.022)
-      at('crown', 0x4d8884, 0.136, 0.436, 0.135, 0.133, 0.172, 0.019)
+      at('ball', 0x4d8884, 0.136, 0.436, 0.135, 0.133, 0.172, 0.019)
     } else if (region === 'cape') {
       block(0x58577a, -0.048, 0.408, 0.134, 0.349, 0.286, 0.022)
       at('gable', trim, 0.174, 0.331, 0.157, 0.32, 0.343, 0.023)
@@ -72,7 +62,7 @@ export function windowShelf(kit, region, zone, { x, y, z, span, seat }) {
       block(shade, -0.167, 0.421, 0.13, 0.033, 0.457, 0.026, -0.11)
       for (let i = -1; i <= 1; i++)
         at(
-          'crown',
+          'ball',
           trim,
           -0.189 + 0.093 * i,
           0.642 - 0.03 * Math.abs(i),
@@ -116,21 +106,23 @@ export function windowShelf(kit, region, zone, { x, y, z, span, seat }) {
     for (const sign of [-1, 1])
       box(brass, px + sign * 0.069 * s, py + 0.59, pz, 0.014, 1.198, 0.016, 0, 0, sign * 0.12 * s)
     part('stem', field, px, py, pz, 0.352 * s, 0.25 * s, 0.352 * s, 0, 0, Math.PI)
-    part('crown', 0x46705b, px, py + 0.14 * s, pz, 0.246 * s, 0.134 * s, 0.206 * s)
+    part('leaf', 0x46705b, px, py + 0.2 * s, pz, 0.27 * s, 0.2 * s, 0.25 * s)
+    // Two trailing stems, each pair of leaves turned from the last.
     for (let i = 0; i < 9; i++) {
       const side = i % 2 ? 1 : -1
+      const taper = 1 - i * 0.045
       part(
-        'crown',
+        'leaf',
         i % 3 ? 0x74a25f : 0x9aba68,
-        px + s * (0.165 + 0.066 * Math.cos(i * 4)) * side,
-        py + s * (0.112 - 0.072 * i),
+        px + s * (0.165 + 0.04 * Math.cos(i * 4)) * side,
+        py + s * (0.13 - 0.072 * i),
         pz + 0.122 * s,
-        0.087 * s,
-        0.139 * s,
-        0.063 * s,
-        0,
-        0,
-        0.56 * side,
+        0.125 * s * taper,
+        0.13 * s * taper,
+        0.11 * s * taper,
+        0.35,
+        i * 2.4,
+        -0.5 * side,
       )
     }
   }

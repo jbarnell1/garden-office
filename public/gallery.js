@@ -397,7 +397,7 @@ export function buildGallery({ region, x, z, width, loft, vaseX }, kit) {
         cx + (i === 3 ? 0 : Math.sin(a) * 0.081),
         i === 3 ? 0.708 : 0.633,
         0.3 + (i === 3 ? 0 : Math.cos(a) * 0.081),
-        new T.IcosahedronGeometry(0.065, 1),
+        new T.SphereGeometry(0.065, 16, 10),
       )
     }
   }

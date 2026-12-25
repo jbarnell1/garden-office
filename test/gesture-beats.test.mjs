@@ -152,7 +152,9 @@ test('typing alternates contacts with the keys while keeping sleeves above the w
     }
     assert.ok(low >= 0.756 && low <= 0.759 && high > 0.766 && high < 0.776)
     actor.pose()
-    assert.ok(hand.morphTargetInfluences.every((x) => x === 0))
+    const [index, middle, grip, point, hanging] = hand.morphTargetInfluences
+    assert.deepEqual([index, middle, grip, point], [0, 0, 0, 0])
+    assert.equal(hanging, 1)
   }
 })
 

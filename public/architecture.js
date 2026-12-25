@@ -1,4 +1,6 @@
+import { ball, bower, crown, drift, tuft } from './greenery.js'
 import * as T from './three.js'
+import { riser } from './levels.js'
 import { winterGarden } from './climate.js'
 
 // The cutaway floor, room below and building directory are different views
@@ -20,6 +22,7 @@ const finishes = {
     offices: [0xffd8a7, 0xf7c294, 0xffe2ba],
     floor: [0xf0d9bc, 0xf2dec5, 0xf1d5b6, 0xf7e4cd, 0xf4ddbf],
     loft: [0xedd4b8, 0xe7c6a2, 0xeacaa5, 0xf2d9bc, 0xe4bf9f],
+    walk: [0xdfa674, 0xe5b183, 0xdba06c, 0xe9b98c],
   },
   atlantic: {
     name: 'Shingled boathouse',
@@ -37,6 +40,7 @@ const finishes = {
     offices: [0xe1eaf6, 0xffead5, 0xcddedb],
     floor: [0xf0e8d8, 0xece0cb, 0xf6eada, 0xf7efde, 0xe9dfcf],
     loft: [0xe5cfaf, 0xefd5b6, 0xe2c6ac, 0xe6d2b9, 0xf3ddc6],
+    walk: [0xd9bf9c, 0xe2c8a6, 0xd3b893, 0xe6cfb1],
   },
   socal: {
     name: 'Courtyard casita',
@@ -54,6 +58,7 @@ const finishes = {
     offices: [0xffd2b6, 0xffe5bc, 0xffc0a8],
     floor: [0xf0c9af, 0xecc3ab, 0xf4d1b4, 0xf5d6bc, 0xf6d2b5],
     loft: [0xf0d4b7, 0xf3e0c9, 0xf4d6be, 0xf5dbc3, 0xf8e2ce],
+    walk: [0xe9b18a, 0xeebf9b, 0xe6a980, 0xf1c8a6],
   },
 }
 finishes.kyoto = {
@@ -68,6 +73,7 @@ finishes.kyoto = {
   bookcase: [0x623b34, 0xb27652, 0xe8bd83],
   swatches: [0xc54a37, 0xf7c9be, 0x82a774, 0x3b5961],
   floor: [0xeace9f, 0xf0d8ac, 0xf4debc, 0xe6cda8, 0xefd6b3],
+  walk: [0xe0ab70, 0xe7b67e, 0xdca468, 0xebbf8a],
 }
 finishes.venice = {
   ...finishes.socal,
@@ -81,6 +87,7 @@ finishes.venice = {
   highlight: 0xffe1ac,
   swatches: [0xefad6c, 0xd47165, 0x68b1a5, 0x456779],
   floor: [0xffe2c0, 0xf6d7ba, 0xecba9d, 0xf5c9b2, 0xffe8d5],
+  walk: [0xeec9a6, 0xf6d8b8, 0xe3b896, 0xf2cfae],
 }
 finishes.cape = {
   ...finishes.atlantic,
@@ -94,6 +101,7 @@ finishes.cape = {
   bookcase: [0x427669, 0xfef1d6, 0xe0a978],
   swatches: [0xe87e8b, 0xfbd385, 0x6eaa8c, 0x225360],
   floor: finishes.cascadia.floor,
+  walk: [0xcfc2b0, 0xd9cdb9, 0xc6b8a7, 0xdfd4c2],
 }
 export function finish(region) {
   return Object.hasOwn(finishes, region) ? finishes[region] : finishes.cascadia
@@ -103,10 +111,11 @@ export const archLight = { spring: 2.081, height: 0.922, radius: 0.455, rise: 0.
 // On a compact floor the review room shares the gallery's last post.
 export const galleryEdge = (width, glass) => (glass ? Math.min(1.18, width / 2 - 4.08) : 1.18)
 
-export function cornerPots(width, depth) {
+export function cornerPots(width, depth, frontage) {
   return [
-    [-width / 2 + 0.72, depth / 2 - 0.66, 1.15],
-    [width / 2 - 0.6, -depth / 2 + 0.63, 0.91],
+    // The palm stands outside the café wall, on the gallery.
+    [...(frontage?.palm ?? [-width / 2 + 0.72, depth / 2 - 0.66]), 1.15, frontage ? -riser : 0],
+    [width / 2 - 0.6, -depth / 2 + 0.63, 0.91, 0],
   ]
 }
 
@@ -161,12 +170,20 @@ export function detailGeometry(kind) {
       shape.absellipse(0, -0.5, 0.5, 1, Math.PI, 0, true)
       return extrude(shape, 4)
     case 'rim':
-      return new T.TorusGeometry(0.441, 0.059, 6, 32)
+      return new T.TorusGeometry(0.441, 0.059, 6, 22)
     case 'pane':
-      return new T.CylinderGeometry(0.5, 0.5, 1, 32).rotateX(Math.PI / 2)
+      return new T.CylinderGeometry(0.5, 0.5, 1, 22).rotateX(Math.PI / 2)
     case 'leaf':
-      return new T.IcosahedronGeometry(1, 0)
+      return tuft()
     case 'crown':
+      return crown()
+    case 'bower':
+      return bower()
+    case 'snow':
+      return drift()
+    case 'ball':
+      return ball()
+    case 'stone':
       return new T.IcosahedronGeometry(1, 1)
     case 'stem':
       return new T.CylinderGeometry(0.264, 0.5, 1, 7)
@@ -309,28 +326,23 @@ export function facadeKit(region, season = 'Spring') {
     for (let j = 0; j < length * 7; j++) {
       const X = a - length / 2 + 0.1 + j / 7
       const y = b + 0.37 + Math.cos(7 * j) * 0.07
-      part('leaf', j % 3 ? leaf : accent, X, y, f, 0.18, 0.19 + (j % 4) * 0.05, 0.24, j)
-      if (snow || j % 3 === 0)
-        part(
-          'leaf',
-          snow ? 0xfffaf4 : dormant ? winterGarden.berry : bloom[(j / 3) % bloom.length],
-          X,
-          y + (snow ? 0.19 : 0.13),
-          f + 0.06,
-          0.14,
-          0.082,
-          0.15,
-        )
+      const tall = 0.19 + (j % 4) * 0.05
+      // Turn each plant about its own stem, so no two neighbours match.
+      part('leaf', j % 3 ? leaf : accent, X, y, f, 0.19, tall, 0.24, 0, j * 2.4)
+      if (snow) part('snow', 0xfffaf4, X, y + tall * 0.55, f, 0.17 + 0.03 * Math.sin(j * 5), 0.105, 0.2, 0, j)
+      else if (j % 3 === 0)
+        for (let k = 0; k < 3; k++)
+          part('leaf', dormant ? winterGarden.berry : bloom[(j / 3) % bloom.length], X + 0.07 * Math.sin(k * 2.1 + j), y + tall * 0.68 + 0.02 * k, f + 0.08 * Math.cos(k * 2.1 + j), 0.062, 0.048, 0.062, 0, k + j)
       if (j % 6 === 0)
         for (let k = 0; k < 4; k++)
-          part('leaf', leaf, X + 0.055 * Math.sin(k), y - k * 0.117, f + 0.26, 0.088, 0.14, 0.07, k)
+          part('leaf', leaf, X + 0.055 * Math.sin(k), y - k * 0.117, f + 0.26, 0.095, 0.12, 0.08, 0, k * 2)
     }
   }
   function assemble(parent) {
     // One draw per solid profile, shared across all storeys.
     for (const [kind, parts] of pieces) {
       const geometry = detailGeometry(kind)
-      const batch = new T.InstancedMesh(geometry, new T.MeshLambertMaterial(), parts.length)
+      const batch = new T.InstancedMesh(geometry, new T.MeshLambertMaterial({ vertexColors: !!geometry.attributes.color }), parts.length)
       const item = new T.Object3D()
       parts.forEach(([c, a, b, f, u, v, r, pitch, turn, roll], i) => {
         item.position.set(a, b, f)

@@ -8,14 +8,14 @@ const signal = {
   a: { name: 'Ivy', level: 0 },
   b: { name: 'Elias', level: 1 },
   kind: 'brief',
-  source: 'Subagent started',
+  source: 'Teammate started',
   across: true,
   expires: 100,
 }
 
-test('helper captions are directional, temporary and specific to each participant', () => {
-  assert.equal(receipt('a', [signal], 99), 'Helper · Elias · F2')
-  assert.equal(receipt('b', [signal], 99), 'Parent · Ivy · F1')
+test('teammate captions are directional, temporary and specific to each participant', () => {
+  assert.equal(receipt('a', [signal], 99), 'Teammate · Elias · F2')
+  assert.equal(receipt('b', [signal], 99), 'Lead · Ivy · F1')
   assert.equal(receipt('c', [signal], 99), '')
   assert.equal(receipt('b', [signal], 100), '')
   const reply = { ...signal, kind: 'visit', source: 'A reply', across: false }
@@ -23,8 +23,8 @@ test('helper captions are directional, temporary and specific to each participan
   assert.equal(receipt('b', [reply], 0), 'Reply ← Ivy')
 })
 
-test('completion names the helper even when both start and finish came between polls', () => {
-  const end = { ...signal, source: 'Subagent finished', kind: 'deliver', across: false }
+test('completion names the teammate even when both start and finish came between polls', () => {
+  const end = { ...signal, source: 'Teammate finished', kind: 'deliver', across: false }
   assert.equal(receipt('a', [end], 0), 'Finished → Elias')
   assert.equal(receipt('b', [end], 0), 'Ivy finished')
   const quick = { ...end, a: undefined, b: undefined, finishedBetweenPolls: 'Ivy' }

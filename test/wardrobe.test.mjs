@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPerson } from '../public/characters.js'
+import { names } from '../public/core.js'
 import { dressedLook, faces, faceOf, glassesOf, namedLook, outfit, swatches } from '../public/wardrobe.js'
 import { roster, dress } from '../public/roster.js'
 import { buildOffice } from '../public/work.js'
@@ -106,4 +107,14 @@ test('new characters keep the same identity in the window, portrait, preferences
     }
   }
   assert.equal(names.size, faces)
+})
+
+test('people who arrive together can be told apart', () => {
+  const looks = names.map(namedLook)
+  assert.equal(new Set(looks).size, names.length)
+  for (let i = 0; i < looks.length; i++) {
+    const office = Array.from({ length: 6 }, (_, j) => faceOf(looks[(i + j) % looks.length]))
+    assert.ok(new Set(office).size >= 5, names[i])
+  }
+  assert.equal(new Set(looks.map(faceOf)).size, faces)
 })

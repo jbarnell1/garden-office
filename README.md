@@ -13,7 +13,7 @@
 
 **[Explore the office](https://jbarnell1.github.io/garden-office/)** &nbsp; · &nbsp; **[Visit the campus](https://jbarnell1.github.io/garden-office/#campus)** &nbsp; · &nbsp; [Try a conversation](https://jbarnell1.github.io/garden-office/#conversation) &nbsp; · &nbsp; [Run it locally](#quick-start)
 
-<a href="https://jbarnell1.github.io/garden-office/"><img src="docs/screenshots/hero.webp" alt="Three martins above the Cascadia studio as Ada visits Theo’s desk" width="960"></a>
+<a href="https://jbarnell1.github.io/garden-office/"><img src="docs/screenshots/hero.webp" alt="The Cascadia studio at sunset, with its cedar lounge beside the front steps" width="960"></a>
 
 <sub>The 3D office runs in your browser. Screenshots and the live demo use fictional teams.</sub>
 
@@ -31,7 +31,7 @@ At [Reception](docs/HEADQUARTERS.md), Maya can walk through waiting desks across
 
 ## What it is
 
-Choose **A first visit with Maya** in an empty local office to link repositories and find a chat. Try **Practice chat** or open **Example** to rehearse with fictional agents. No account or model usage is needed for practice.
+The desktop app returns to the office you last used. [Name an office](docs/WORKSPACES.md#put-a-name-on-the-door) to keep its folders and people together. Rest on an empty desk to bring in a chat you’ve already started, or choose **A first visit with Maya** for a guided tour. Try **Practice chat** or **Office tools → Visit the example** to rehearse with fictional agents. No account or model usage is needed for practice.
 
 Pick an empty desk, choose Claude Code, Codex or the [GitHub Copilot CLI preview](docs/CONVERSATIONS.md#github-copilot-cli-preview) and start a conversation. Use **Ctrl/⌘+Shift+Y** to search conversations. While one worker fixes a bug, open a second conversation in the same folder to ask for a review. Switch between their desks, answer a permission request, or forward one reply after checking what you want to share.
 
@@ -72,9 +72,10 @@ Prefer to watch existing sessions? Optional hooks show activity from Claude Code
 
 Follow the hillside steps through Cascadia’s spring flowers. Zoom out to see people working across floors, then pull back again to [visit campus](https://jbarnell1.github.io/garden-office/#campus). Look for the little sailboat and zoom into an island, then a window. Try **Layout → Meeting terrace**, choose an office cat in **Motion and display**, or [flip a record](docs/LISTEN.md) by tapping its sleeve again.
 
+- **[Step inside](docs/GUIDE.md#step-inside).** Press **I** to walk around at standing height. Talk to people, pour a coffee, pet the cat, ride the lift or take the boat to Headquarters.
 - **Find the person who needs you.** Pick an amber window or press **N** to fly to the next waiting desk. Press **?** for more shortcuts. The profile shows the host, model when available and recent activity. Choose **Edit character** to personalize a worker’s name, role and knitwear.
 - **[Take a portrait](https://jbarnell1.github.io/garden-office/#portrait).** Select a character’s picture to give them a coffee or a sleepy cat. The image leaves out names and project details.
-- **Follow a handoff.** A second line under a name briefly shows who’s helping and on which floor. [Visit a helper](docs/GUIDE.md) from the lead’s profile or read their short history after they leave.
+- **Follow a handoff.** A second line under a name briefly shows who’s helping and on which floor. A small count on a name tag shows how many [subagents](docs/GUIDE.md#see-who-has-helpers) are working for that person.
 - **[Catch up with Iris](https://jbarnell1.github.io/garden-office/#iris).** Run two tiny booking experiments. See why one passes and the other makes a duplicate offer. Try **Pass the desk** after running a sample. Iris takes the measurements from a fictional Codex session to Claude Code and stays at her desk. Replay the story through independent review. In a local project, start a [release watch](docs/GUIDE.md#catch-up-with-iris) for Claude Code, Codex or Copilot CLI. Choose **Why this project?** to see a suggested experiment and a reason to keep the current workflow. Defer an idea, link a conversation or draft a reversible experiment. An optional [signed worker](docs/IRIS-WORKER.md) can check public releases while the office is closed.
 - **Check in from your phone.** [Pair Pocket view](docs/GUIDE.md#pocket-view) from a local project to see how many desks need you. The phone has read-only totals. This preview needs a direct connection between browsers.
 - **Catch up across floors.** [Try a morning return](https://jbarnell1.github.io/garden-office/#morning). Visit the worker with an open approval or open a completed reply from standup, one desk at a time.
@@ -88,7 +89,7 @@ Follow the hillside steps through Cascadia’s spring flowers. Zoom out to see p
 - **Give a lead a goal.** In the experimental [team planner](docs/TEAMS.md), mix providers across up to 12 desks. The planner separates writers into clean connected worktrees when available. See which teammates replied and whether more work followed the reviewer’s reply. Review the roster, shared context, folders and automatic delegation limits before starting. Your direct messages stay outside those limits on turns. Provider usage charges may apply.
 - **Plan the layout.** Choose 1–50 desks or get suggestions from local Git history and recent activity. Preview Cove, Loft or Atrium, name the rooms and reserve a review desk. Share the room shape and furniture with a short code. In your [local office](docs/GUIDE.md#frame-a-picture), put a favorite picture in the gallery for the day.
 - **Furnish a studio.** Open **Layout → Furnishings** to try a record player by the window or pick a new blanket for Marmalade. [Visit a furnished office](https://jbarnell1.github.io/garden-office/#postcard=2.cascadia.Spring.rain.535.64.52.2.3.ipsgrt.1323). **Office postcards** share the floor shape, reserved desk roles, furnishings and scenery.
-- **Walk the [project campus](https://jbarnell1.github.io/garden-office/#campus).** Visit six studios and Headquarters. Click the corner garden to watch koi in Kyoto, gulls on a Venice canal or penguins in Cape Town. Visit the upper terraces for tea, a café or a shaded daybed. [Compare the six studios and see which features still need work](docs/MILESTONE-AUDIT.md#comparing-the-studios). On desktop, each recently opened project gets its own island.
+- **Walk the [project campus](https://jbarnell1.github.io/garden-office/#campus).** Visit nine sample offices and Headquarters, sail between harbors and see where your next project could stand. Click the corner garden to watch koi in Kyoto, gulls on a Venice canal or penguins in Cape Town. Visit the upper terraces for tea, a café or a shaded daybed. [Compare the six studios and see which features still need work](docs/MILESTONE-AUDIT.md#comparing-the-studios). On desktop, each project gets its own island.
 - **Change the view.** Select the framed landscape to watch a [winter sunset](docs/GUIDE.md) over Cascadia’s blue firs, try a sunny afternoon in SoCal or bring snow to New England. Visit the [turntable](https://jbarnell1.github.io/garden-office/#listen) on the back cabinet. Press power and choose an illustrated sleeve to hear [each coast’s original score](docs/LISTEN.md). The local viewer remembers each project’s scenery, motion, quiet hours and standup time.
 
 <p align="center">

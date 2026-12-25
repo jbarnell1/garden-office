@@ -16,10 +16,17 @@ export const toolFolders = (home) => [
   ...(home.includes(':') ? [] : [posix.join(home, '.local/bin')]),
 ]
 
-async function prepareTools(directory, env, inspect, candidates, expected) {
+// Without a project the app shows an office with nothing in it. Never borrow
+// the folder the app happened to start in.
+export async function welcomeFolder(directory) {
   const root = join(directory, 'Welcome')
   await mkdir(root, { recursive: true, mode: 0o700 })
   if (!(await lstat(root)).isDirectory()) throw Error('Expected the private welcome directory')
+  return root
+}
+
+async function prepareTools(directory, env, inspect, candidates, expected) {
+  const root = await welcomeFolder(directory)
   delete env.npm_node_execpath
   for (const path of candidates) {
     try {

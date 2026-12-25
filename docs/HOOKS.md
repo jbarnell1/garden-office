@@ -50,7 +50,7 @@ node observer/doctor.mjs --project "/work/fern" --host claude --check-files
 node observer/doctor.mjs --project "/work/fern" --host codex --check-files --user
 ```
 
-The [doctor](DOCTOR.md) checks the selected scope only. It reports missing Node executables and compares recognized pinned files to the local capture code. For a new release, review the code change and repeat the original install with all options. A fresh snapshot has a new hash. A changed copy at the expected hash may indicate damage or an unexpected edit. Stop relying on it, review it privately and move it aside before reinstalling. Setup never patches an existing snapshot in place. The Codex registration check recognizes verified current snapshots. A stale snapshot can still deliver events while appearing unmatched.
+The [doctor](DOCTOR.md) checks the selected scope only. It reports missing Node executables and compares recognized pinned files to the local capture code. For a new release, review the code change and repeat the original install with all options. An older pinned copy keeps working, but it can count a helper’s request twice. A fresh snapshot has a new hash. A changed copy at the expected hash may indicate damage or an unexpected edit. Stop relying on it, review it privately and move it aside before reinstalling. Setup never patches an existing snapshot in place. The Codex registration check recognizes verified current snapshots. A stale snapshot can still deliver events while appearing unmatched.
 
 ## Remove hooks
 

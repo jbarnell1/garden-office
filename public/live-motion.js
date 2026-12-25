@@ -2,6 +2,8 @@ import { sightline } from './shared-glance.js'
 import { faceOf } from './wardrobe.js'
 import { boardVisit, dist, mix, passage, smooth } from './blocking.js'
 import { mouseBeat, pulse } from './gesture-beats.js'
+import { terraceWalk } from './terrace-walk.js'
+import { callBack, free, terraceBreaks } from './terrace-breaks.js'
 
 const typing = new Set(['working', 'write', 'plan', 'github', 'test', 'teams'])
 const receiptDelay = 0.72,
@@ -185,8 +187,10 @@ export function liveMotion() {
   let previous, floor
   const tracks = new Map()
   const frames = []
+  const breaks = terraceBreaks()
   function reset() {
     previous = null
+    breaks.reset()
     tracks.clear()
     frames.length = 0
   }
@@ -206,7 +210,40 @@ export function liveMotion() {
       return false
     }
   }
-  function animate(plan, level, people, poses, now, connections, wall = Date.now()) {
+  // Bring someone in as soon as their work, the weather or the view changes.
+  // The return reuses the corridor they already hold.
+  function terrace(plan, people, now, outside) {
+    const resting = breaks.next(people, now)
+    const [i, track] = [...tracks].find(([, t]) => t.terrace) ?? []
+    if (track) {
+      if (track.region !== outside?.region) tracks.delete(i)
+      else if (track.called === undefined && (!free(people[i]) || !outside.open)) {
+        track.called = now
+        track.visit.shorten(now - track.start)
+      }
+      return
+    }
+    if (!resting || !outside?.open || tracks.size) return
+    const dwell = breaks.begin(resting, now)
+    const visit = terraceWalk(plan, outside.region, [resting.index], 'break', dwell)
+    if (!visit) return
+    const path = {
+      get duration() {
+        return visit.duration
+      },
+      sample: (age) => visit.sample(age)[0],
+    }
+    tracks.set(resting.index, {
+      terrace: true,
+      board: true,
+      region: outside.region,
+      visit,
+      path,
+      id: resting.id,
+      start: now,
+    })
+  }
+  function animate(plan, level, people, poses, now, connections, wall = Date.now(), outside) {
     if (level !== floor) reset()
     floor = level
     const changed = previous && (previous.people !== people || previous.plan !== plan)
@@ -269,6 +306,7 @@ export function liveMotion() {
       }
     }
     previous = { people, plan, now }
+    terrace(plan, people, now, outside)
     let dock = 0
     const pairs = receipts(connections, wall)
     for (const [i, pose] of poses.entries()) {
@@ -312,6 +350,7 @@ export function liveMotion() {
           pose.type *= 1 - smooth(Math.min(age, duration - age), 0, 0.39)
           pose.stretch = pose.ponder = 0
           if (pose.attention) pose.offer = 0
+          if (track.terrace && pose.attention) callBack(pose, now - track.called)
         } else if (age < duration && (enter || age >= 0)) {
           entering = enter
           if (path) Object.assign(pose, path.sample(age))
@@ -338,5 +377,7 @@ export function liveMotion() {
     }
     return dock
   }
-  return { reset, animate, visitBoard }
+  // Someone already outside finishes their walk before another scene starts.
+  const outside = () => [...tracks.values()].some((t) => t.terrace)
+  return { reset, animate, visitBoard, outside }
 }

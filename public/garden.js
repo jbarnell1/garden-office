@@ -1,10 +1,12 @@
 import { leafBrush } from './leaf-shape.js'
+import { crown, drift as snowcap, dyed } from './greenery.js'
 import { winterGarden } from './climate.js'
 import { cornerPots } from './architecture.js'
 import { rainfall, snowfall } from './snow.js'
 import { world } from './world.js'
 import { martins } from './martins.js'
-import { floorRise, headland } from './hillside.js'
+import { floorRise, raiseHeadland } from './hillside.js'
+import { riser } from './levels.js'
 import { panorama } from './vista.js'
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
@@ -19,10 +21,7 @@ function noise(seed) {
 function batch(root, exterior = false) {
   const buckets = [[], []]
   function geo(g, color, leaves = false) {
-    const rgb = C(color)
-    const data = new Float32Array(g.attributes.position.count * 3)
-    for (let i = 0; i < data.length; i += 3) rgb.toArray(data, i)
-    g.setAttribute('color', new T.BufferAttribute(data, 3))
+    g.setAttribute('color', new T.BufferAttribute(dyed(g, color), 3))
     g.deleteAttribute('uv')
     buckets[leaves ? 1 : 0].push(g.index ? g.toNonIndexed() : g)
   }
@@ -63,11 +62,7 @@ function batch(root, exterior = false) {
   const blade = leafBrush(coords, colors, exterior ? 4 : 8)
   function finish() {
     if (coords.length) {
-      const g = new T.BufferGeometry()
-      g.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
-      g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-      g.computeVertexNormals()
-      buckets[1].push(g)
+      buckets[1].push(blade.geometry())
     }
     buckets.forEach((parts, i) => {
       if (!parts.length) return
@@ -109,19 +104,25 @@ export function growInside(plan) {
       )
     }
   }
-  function palm(x, z, s) {
+  function palm(x, z, s, y) {
     // Architectural pots can change glaze without regenerating the foliage.
     for (let i = 0; i < 16; i++) {
       const a = i * 2.4,
         l = (0.12 + rnd() * 0.34) * s
-      const o = V(x, 0.38 * s, z),
+      const o = V(x, y + 0.38 * s, z),
         p = o.clone().add(V(Math.sin(a) * l * 0.6, s * (0.32 + rnd() * 0.73), Math.cos(a) * l * 0.6))
-      stick(o, p, 0.013, 0.007, 0x557238)
-      blade(p, Math.PI / 2 - a, l, 0.37 * s, s * (0.09 + rnd() * 0.06), s * 0.16, pick(greens))
+      const heading = Math.PI / 2 - a
+      stick(o, p, 0.013, 0.008, 0x557238)
+      // The stalk carries on under the leaf as its rib.
+      const rib = p.clone().add(V(Math.cos(heading) * l * 0.4, s * (0.37 * 0.4 + 0.1 * 0.96) - 0.004, Math.sin(heading) * l * 0.4))
+      const start = p.clone().lerp(o, 0.02)
+      stick(start, p.clone().lerp(rib, 0.5).add(V(0, s * 0.012, 0)), 0.008, 0.005, 0x5f7d3d)
+      stick(p.clone().lerp(rib, 0.48).add(V(0, s * 0.011, 0)), rib, 0.005, 0.002, 0x678646)
+      blade(p, heading, l, 0.37 * s, s * (0.09 + rnd() * 0.06), s * 0.1, pick(greens))
     }
-    plant(x, 0.4 * s, z, 0.26 * s)
+    plant(x, y + 0.4 * s, z, 0.26 * s)
   }
-  for (const point of cornerPots(plan.width, plan.depth)) palm(...point)
+  for (const point of cornerPots(plan.width, plan.depth, plan.frontage)) palm(...point)
   if (plan.garden && !plan.floor && !plan.headquarters) {
     const [x, z] = plan.bed
     geo(new T.CylinderGeometry(0.73, 0.7, 0.32, 54).translate(x, 0.16, z), 0xe3bc9a)
@@ -245,20 +246,25 @@ export function growInside(plan) {
       plant(x + Math.cos(az) * r, 0.36, z + Math.sin(az) * r, 0.13 + 0.109 * rnd())
     }
   }
-  box(0.24, 0.132, d - 0.29, 1.92, 0.265, 0.55, 0xf1dac2, 0.04)
-  box(0.24, 0.266, d - 0.29, 1.78, 0.016, 0.45, 0x706548)
+  const [bedX, bedZ] = plan.frontage?.bed ?? [0.24, d - 0.29]
+  const bedLength = plan.frontage?.bedLength ?? 1.92,
+    ground = plan.frontage ? -riser : 0
+  const run = bedLength / 1.92
+  box(bedX, ground + 0.132, bedZ, bedLength, 0.265, 0.55, 0xf1dac2, 0.04)
+  box(bedX, ground + 0.266, bedZ, bedLength - 0.14, 0.016, 0.45, 0x706548)
   const flowers = new T.Group()
   flowers.name = 'Planter blooms'
+  flowers.userData.unfelt = true
   root.add(flowers)
   const stems = batch(flowers)
   for (let i = 0; i < 12; i++) {
-    const x = 0.24 + 0.149 * (i - 5.5),
-      z = d - 0.29 + (rnd() - 0.5) * 0.19
-    plant(x, 0.27, z, rnd() * 0.115 + 0.145)
+    const x = bedX + 0.149 * run * (i - 5.5),
+      z = bedZ + (rnd() - 0.5) * 0.19
+    plant(x, ground + 0.27, z, rnd() * 0.115 + 0.145)
     for (let k = 0; k < 3; k++) {
-      const o = V(x + 0.08 - rnd() * 0.16, 0.28, z + 0.1 - 0.2 * rnd()),
+      const o = V(x + 0.08 - rnd() * 0.16, ground + 0.28, z + 0.1 - 0.2 * rnd()),
         t = o.clone()
-      t.y = 0.51 + 0.2 * rnd()
+      t.y = ground + 0.51 + 0.2 * rnd()
       stems.stick(o, t, 0.005, 0.003, 0x798452)
       stems.geo(
         new T.IcosahedronGeometry(0.032, 1).scale(0.8, 2, 0.81).translate(...t.toArray()),
@@ -270,7 +276,7 @@ export function growInside(plan) {
   // Vines drape from the lintels, with stems attached to every leaf.
   for (const [x, z] of [
     [-w + 0.18, -d + 2.3],
-    [-w + 0.14, d - 0.58],
+    [-w + 0.14, d - 0.58 - (plan.frontage?.wallCut ?? 0)],
     ...(plan.telescope ? [] : [[w - 1.35, -d + 0.15]]),
     [-1.68, -d + 0.16],
   ]) {
@@ -434,12 +440,14 @@ export function outdoors(plan, season, region) {
     }
   }
   if (snow) {
+    const hedge = crown(),
+      cap = snowcap()
     for (let i = 0; i < 54; i++) {
       const x = w - rnd() * plan.width - 1,
         z = -d - 0.26 - rnd() * 0.48
       const r = 0.17 + rnd() * 0.3
-      geo(new T.IcosahedronGeometry(r, 1).scale(1, 0.74, 1).translate(x, -0.43, z), 0x73919c)
-      geo(new T.IcosahedronGeometry(r * 0.98, 1).scale(1, 0.68, 1).translate(x, -0.35, z), 0xfdfaff)
+      geo(hedge.clone().scale(r, r * 0.8, r).rotateY(i).translate(x, -0.43, z), i % 3 ? 0x587d73 : 0x73919c)
+      geo(cap.clone().scale(r * 0.94, r * 0.58, r * 0.94).rotateY(i * 2).translate(x, -0.43 + r * 0.42, z), 0xfdfaff)
     }
   }
   finish()
@@ -461,25 +469,48 @@ export function outdoors(plan, season, region) {
   scene.add(root)
   const studioFog = new T.Fog(0xf5f5ff, 23.5, 37.5)
   let last = -1
+  const build = () => {
+    while (!prepare());
+  }
+  let raising
+  /** One small step towards the open landscape. True once it's all there. */
+  function prepare() {
+    if (!hillside) {
+      raising ??= raiseHeadland(scene, plan, season, region)
+      const step = raising.next()
+      if (step.done) hillside = step.value
+      return false
+    }
+    if (!coast) {
+      coast = world(scene, region, season)
+      return false
+    }
+    return true
+  }
   return {
     scene,
+    prepare,
+    /** Where someone on foot can walk outside, once the hill has been made. */
+    get ground() {
+      build()
+      return scene.userData.ground
+    },
     update(time, dusk, weather, minutes, az, el, quiet = false, view, climate) {
       const moving = weather && !quiet
       const clock = quiet ? 0 : time
       landscape(clock, dusk, minutes, az, el, view, climate, moving)
-      if (view && !hillside) {
-        hillside = headland(scene, plan, season, region)
-        coast = world(scene, region, season)
-      }
+      if (view) build()
+      // Someone inside a tall building sees every storey of the drop.
+      const rise = view?.rise ?? floorRise(view?.level ?? 0)
       scene.fog = studioFog
       coast?.(clock, dusk, minutes, view, climate)
       fly(
         clock,
         !!view,
         moving && !climate?.rain && !climate?.snow && dusk < 0.8,
-        floorRise(view?.level ?? 0),
+        rise,
       )
-      hillside?.(!!view, dusk, minutes, view?.level, climate, clock, view?.motion, view?.camera?.position)
+      hillside?.(!!view, dusk, minutes, rise, climate, clock, view?.motion, view?.camera?.position, view?.notice, moving, view?.tower)
       for (const child of nearbyTrees) child.visible = !view
       if (last !== dusk) {
         const hue = C(0xffffff).lerp(C(0x726a98), dusk)
@@ -513,12 +544,18 @@ function petals(root, rnd, color) {
       opacity: 0.88,
     }),
   )
+  // A petal is a share of the picture. On a phone it is smaller too.
+  let fit = 1
+  const canvas = new T.Vector2()
+  particles.onBeforeRender = (renderer) => {
+    fit = T.MathUtils.clamp(renderer.getSize(canvas).y / 720, 0.42, 1)
+  }
   root.add(particles)
   return (time, view, enabled) => {
     particles.visible = enabled
     particles.material.stencilWrite = !view
     particles.material.opacity = view ? 0.52 : 0.88
-    particles.material.size = view ? 2.35 : 3
+    particles.material.size = (view ? 2.35 : 3) * fit
     if (!enabled) return
     const p = flakes.attributes.position
     for (let i = 0; i < p.count; i++) {

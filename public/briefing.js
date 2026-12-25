@@ -91,7 +91,7 @@ export function attentionRail(story, disconnected, morning, selectedId) {
 // The source timestamp stays visible even after a worker leaves.
 export function briefingMarkup(
   story,
-  { office, offline, now, canTour, savedTour, returnable, windows, morning },
+  { office, offline, now, canTour, savedTour, returnable, windows, morning, round = '' },
 ) {
   const rowMarkup = (row, group) => {
     const id = row.personId
@@ -144,7 +144,7 @@ export function briefingMarkup(
         .filter(Boolean)
         .join(' · ')
   return `<section id="briefing">
-    ${hint ? `<small class="brief-hint">${esc(hint)}</small>` : ''}
+    ${hint && !(round && !story.oldest) ? `<small class="brief-hint">${esc(hint)}</small>` : ''}
     ${
       sections
         .map(
@@ -158,8 +158,11 @@ export function briefingMarkup(
     </details>`,
         )
         .join('') ||
-      `<p>${story.oldest ? 'No recent requests or review reports.' : 'No recent history available.'}</p>`
+      (round
+        ? ''
+        : `<p>${story.oldest ? 'No recent requests or review reports.' : 'No recent history available.'}</p>`)
     }
+    ${round}
     <small role="status" id="journalStatus"></small>
     ${canTour ? `<button data-act="story" class="primary">${icon('messages-square', 16)} ${savedTour ? 'Resume standup' : 'Standup · ' + label(story.moments.length, 'update')}</button>` : ''}
     <div class="duo">

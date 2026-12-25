@@ -451,6 +451,34 @@ test('Claude reports a limit only on a matching top-level failed turn, without a
   await handle.close()
 })
 
+test('a failed turn says what to do about it without repeating the provider', async (t) => {
+  const { handle, hostId, push, events, event } = await fixture(t)
+  const cause = async (error) => {
+    const index = events.filter((e) => e.type === 'error').length
+    await handle.send('Check')
+    // Claude Code 2.1.346 reports a refused account as a successful result.
+    push(
+      {
+        type: 'assistant',
+        error,
+        session_id: hostId,
+        message: { role: 'assistant', content: [{ type: 'text', text: 'PRIVATE https://example.invalid' }] },
+      },
+      { type: 'result', subtype: 'success', is_error: true, api_error_status: 403, result: 'PRIVATE' },
+    )
+    return (await event('error', index)).text
+  }
+  for (const error of ['oauth_org_not_allowed', 'account_on_hold', 'billing_error'])
+    assert.match(await cause(error), /plan and billing/)
+  assert.match(await cause('authentication_failed'), /isn’t signed in/)
+  assert.match(await cause('model_not_found'), /Choose another/)
+  assert.match(await cause('server_error'), /Try again shortly/)
+  for (const error of ['unknown', 'constructor', { toString: 'PRIVATE' }])
+    assert.match(await cause(error), /could not finish this turn/)
+  assert.ok(!JSON.stringify(events).includes('PRIVATE'))
+  await handle.close()
+})
+
 test('model errors are recoverable but foreign session identity, abort and deferred resumes shut down safely', async (t) => {
   const { handle, events, push, written, event } = await fixture(t)
   await handle.send('turn')

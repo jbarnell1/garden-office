@@ -38,7 +38,7 @@ export function morningOffice(now = Date.now()) {
   signal(2, 'read', 90)
   signal(3, 'test', 80)
   signal(1, 'plan', 60)
-  signal(4, 'waiting', 34)
+  signal(4, 'write', 34)
   signal(2, 'write', 3)
   signal(3, 'read', 2)
   signal(5, 'test', 1.5)

@@ -31,7 +31,8 @@ export function changeSummary({ counts, at, overlap }, other) {
     ${compared ? `<div class="change-match">${icon('git-branch', 17)}<span>${overlap ? `<b>${paths(overlap)} in common</b> with ${esc(other)}. Check the edits before merging.` : `No tracked changes in common with ${esc(other)}.`}</span></div>` : ''}`
 }
 
-export function showChanges({ sheet, person, trees, demo, workers, practice, reviewFirst = false }) {
+// An added folder has a local status only. Pull requests stay with the project.
+export function showChanges({ sheet, person, trees, demo, workers, practice, reviewFirst = false, local = false }) {
   const tree = person.worktree ?? null
   const name =
     !person.worktreeLabel || person.worktreeLabel === 'Current' ? 'Current worktree' : person.worktreeLabel
@@ -43,10 +44,10 @@ export function showChanges({ sheet, person, trees, demo, workers, practice, rev
       .join(' · ')
   }
   sheet(
-    'Worktree changes',
+    local ? 'Local changes' : 'Worktree changes',
     `<section id="changes">
     <p>${esc(name)} · ${demo ? 'Fictional example' : 'Entire checkout'}</p>
-    <div class="change-switch" role="group" aria-label="Worktree view">
+    <div class="change-switch" role="group" aria-label="Worktree view" ${local ? 'hidden' : ''}>
       <button aria-pressed="true" aria-controls="local-changes">${icon('git-branch', 16)} Local</button>
       <button aria-pressed="false" aria-controls="pull-review">${icon('git-pull-request', 16)} GitHub</button>
     </div>

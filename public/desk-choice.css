@@ -491,6 +491,31 @@
   padding: 12px;
   border-radius: 14px;
 }
+.chat-setup .folder-access {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0;
+  padding: 0;
+  border: 0;
+}
+.chat-setup .folder-access legend {
+  padding: 0;
+  font-size: 12.5px;
+  color: #57675e;
+}
+.chat-setup .folder-access label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  min-height: 40px;
+  padding: 5px 0;
+  font-weight: 550;
+}
+.chat-setup .folder-access small {
+  display: block;
+  font-weight: 400;
+}
 .chat-setup .workspace-row button {
   justify-self: start;
   text-decoration: underline;
@@ -515,6 +540,109 @@
   font-size: 13px;
   color: var(--green);
   overflow-wrap: anywhere;
+}
+.chat-setup :is([data-places], [data-found], [data-reviews], [data-finish], [data-people]) {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+.chat-setup :is([data-places], [data-found], [data-reviews], [data-add], [data-from], [data-people]):empty {
+  display: none;
+}
+.chat-setup :is([data-add], .bring-from) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.chat-setup [data-add] button,
+.bring-group button {
+  color: var(--green);
+  font-size: 14px;
+  min-height: 34px;
+}
+#contents .chat-setup .bring-from label,
+#contents .chat-setup .bring-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 500;
+  cursor: pointer;
+}
+#contents .chat-setup .bring-row {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #f4f3eb;
+}
+#contents .chat-setup .bring-row:has(input:checked) {
+  background: #e8f1e8;
+}
+#contents .chat-setup .bring-row:has(input:disabled) {
+  cursor: default;
+  opacity: 0.7;
+}
+#contents .chat-setup :is(.bring-row, .bring-from) input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--green);
+}
+.bring-row span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.bring-row b {
+  font-weight: 600;
+}
+.bring-group {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.bring-group legend {
+  padding: 6px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green);
+  overflow-wrap: anywhere;
+}
+.bring-group button {
+  justify-self: start;
+}
+.bring-review {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fcf1df;
+}
+.bring-review ul {
+  display: grid;
+  gap: 3px;
+  max-height: 132px;
+  overflow-y: auto;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.bring-review :is(li, code) {
+  overflow-wrap: anywhere;
+}
+#bring-work [data-finish] {
+  position: sticky;
+  bottom: -26px;
+  margin-bottom: -26px;
+  padding: 12px 0 26px;
+  background: linear-gradient(#fffefa00, #fffefa 12px);
+}
+#bring-work h3 {
+  margin: 0;
+  font-size: 21px;
+  outline: none;
 }
 .chat-setup .linked-chats summary { cursor: pointer; }
 .chat-setup .return-list > small { display: block; }

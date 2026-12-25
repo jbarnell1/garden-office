@@ -4,6 +4,7 @@ import { nameFloors } from './floor-names.js'
 import { stageLabel } from './review-stages.js'
 import { allocate, generate, capacityOf, dimensions, inferZone, sampleRoles } from './architect.js'
 import { activity, hosts, names } from './core.js'
+import { isSubagent } from './crew.js'
 import { isHelper } from './helpers.js'
 import { exampleLooks } from './example-cast.js'
 
@@ -16,7 +17,14 @@ const cast = [
   'Finn',
   ...names.filter((v) => !['Maya', 'Ada', 'Theo', 'Iris', 'Ben', 'Aya', 'Finn'].includes(v)),
 ]
-export function buildOffice(key, settings = {}, sessions = null, now = Date.now(), linkedWorkspace = false) {
+export function buildOffice(
+  key,
+  settings = {},
+  sessions = null,
+  now = Date.now(),
+  linkedWorkspace = false,
+  kept = [],
+) {
   const example = sessions === null
   const {
     width,
@@ -30,15 +38,16 @@ export function buildOffice(key, settings = {}, sessions = null, now = Date.now(
   } = settings
   const capacity = width && depth ? capacityOf(width, depth) : 4
   const { assigned, occupied } = allocate(
-    sessions ?? [],
+    (sessions ?? []).filter((p) => !isSubagent(p)),
     prev,
     capacity,
     now,
     pins,
     settings.reviewSeat,
     settings.homes,
+    new Set(kept),
   )
-  const size = Math.max(1, roles.length, ...occupied.keys())
+  const size = Math.max(1, roles.length, ...occupied.keys(), ...kept)
   const inferred = [...(settings.inferred ?? [])]
   const bays = [...(settings.bays ?? [])]
   const floors = []
@@ -110,7 +119,9 @@ export function transitions(before, after, updates, previous, now = Date.now()) 
       if (source) scenes.push({ ...event, to: p.id, source })
     }
     const parent = current.get(p.parent)
+    // A subagent has no body to walk over. Its lead's count says enough.
     const linked =
+      !isSubagent(p) &&
       isHelper(parent, p) &&
       parent.host &&
       parent.host === p.host &&
@@ -123,7 +134,7 @@ export function transitions(before, after, updates, previous, now = Date.now()) 
         kind: 'deliver',
         from: p.id,
         to: p.parent,
-        source: p.teammate ? 'Teammate finished' : 'Subagent finished',
+        source: 'Teammate finished',
         at: p.at,
         ...(!old ? { finishedBetweenPolls: p.name } : {}),
       })
@@ -137,7 +148,7 @@ export function transitions(before, after, updates, previous, now = Date.now()) 
         kind: 'brief',
         from: p.parent,
         to: p.id,
-        source: p.teammate ? 'Teammate started' : 'Subagent started',
+        source: 'Teammate started',
         at: p.at,
       })
     if (p.type === 'idle' && now - p.at >= 60000 && now - p.at < 95000) {
@@ -213,6 +224,7 @@ export function recap(office, updates, example, board = officeSeats(office)) {
           personId: p.id,
           name: p.name,
           at: note?.at ?? p.at,
+          ...(p.linked && p.worktreeLabel && { worktreeLabel: p.worktreeLabel }),
           ...(p.type === 'idle' && !note && !example && { idle: true }),
           source: example ? 'Example' : note ? 'Local ' + note.kind : hosts[p.host] + ' activity',
           text: example

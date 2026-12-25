@@ -105,3 +105,11 @@ export function launchPolicy(url) {
 export function glassEnabled(platform, requested, reduced) {
   return platform === 'darwin' && requested === true && !reduced
 }
+
+// Copying, and the mouse for someone looking round the office on foot. The
+// window has to be the one in use, showing an office at its full size.
+export function mayUse(permission, { page, mainFrame, trusted, office, companion }) {
+  if (!page || !mainFrame || !trusted) return false
+  if (permission === 'clipboard-sanitized-write') return true
+  return permission === 'pointerLock' && page === office && !companion
+}

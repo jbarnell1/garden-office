@@ -3,10 +3,16 @@ import { join } from 'node:path'
 import { isOpaque, fromDisk } from './events.mjs'
 import { projectKey, observerDirectory } from './project.mjs'
 import { segments, RETAIN, maxSegment } from './record.mjs'
+import { officeEvents } from './budget.mjs'
+import { openRequests } from './open-requests.mjs'
+import { foldReminders } from './reminders.mjs'
 export { recordHook } from './record.mjs'
 export { hookConfig } from './handlers.mjs'
 
 const limit = 600
+// A crowd of helpers can fill the limit in two minutes. Look back this far
+// anyway, so that whoever asked before they started is still found.
+const lookBack = 600_000
 
 // Project the current session model onto the last ordinary signal without
 // changing the model reported at the time of that action. A switch alone
@@ -58,9 +64,13 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
   // campus reads. Neither the viewer nor callers need them after matching.
   const turns = new WeakMap()
   const metadata = (event) => event?.type === 'model' || event?.type === 'interrupt'
+  const handled = new Set()
   let markers = 0
   let gap = false
+  let oldest = now
+  let read = 0
   for (const file of files.reverse()) {
+    read++
     // Newest segment first, oldest line first within each segment. A torn
     // record could revoke any earlier binding here. Keep those claims for
     // conflict detection, but never authorize focus from them. Recompute
@@ -95,6 +105,11 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
           continue
         }
         if (event.at < now - RETAIN) continue
+        if (event.type === 'handled') {
+          handled.add(event.settles)
+          continue
+        }
+        oldest = Math.min(oldest, event.at)
         if (targets && !event.agent && event.type !== 'model' && isOpaque(record.returnTarget)) {
           event.returnTarget = record.returnTarget
           if (record.windowReturn === true) event.windowReturn = true
@@ -117,10 +132,22 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
         damaged()
       }
     }
-    if (found.size - markers >= limit) break
+    if (found.size - markers >= limit && (targets || oldest <= now - lookBack)) break
   }
+  // Returning to a window has its own rules, and never needs an old request.
+  if (!targets)
+    for (const { event, turn } of await openRequests(dir, files.slice(read), found.values(), now, handled)) {
+      if (found.has(event.id)) continue
+      if (turn && event.host === 'claude' && !event.agent) turns.set(event, turn)
+      found.set(event.id, event)
+    }
+  if (!targets)
+    for (const event of found.values())
+      if (event.type === 'waiting' && handled.has(event.id)) event.handled = true
   const records = [...found.values()].sort((a, b) => a.at - b.at)
-  return (markers ? projectSignals(records, turns) : records).slice(-limit)
+  const events = markers ? projectSignals(records, turns) : records
+  // Returning to a window depends on an unbroken run of the latest signals.
+  return targets ? events.slice(-limit) : officeEvents(foldReminders(events), limit)
 }
 
 export async function clearEvents(projectPath) {

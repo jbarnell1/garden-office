@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="connections.css" />
     <link rel="stylesheet" href="planning.css" />
     <link rel="stylesheet" href="briefing.css" />
+    <link rel="stylesheet" href="folder-round.css" />
     <link rel="stylesheet" href="inside.css" />
     <link rel="stylesheet" href="peek.css" />
     <link rel="stylesheet" href="codex.css" />
@@ -43,6 +44,7 @@
     <link rel="stylesheet" href="campus.css" />
     <link rel="stylesheet" href="decor-editor.css" />
     <link rel="stylesheet" href="listening-view.css" />
+    <link rel="stylesheet" href="walk.css" />
   </head>
   <body>
     <header>
@@ -64,6 +66,7 @@
               </div>
               <nav id="view-list" aria-label="Office views" hidden>
                 <div id="view-floors"></div>
+                <button data-destination="inside" hidden><span data-i="person-standing"></span>Step inside</button>
                 <button data-destination="building"><span data-i="building-2"></span>Whole building</button>
                 <button data-destination="hq" id="visitHQ"><span data-i="sprout"></span>Headquarters</button>
                 <button data-destination="campus" hidden><span data-i="map"></span>Project campus</button>
@@ -90,20 +93,20 @@
         <div class="under">
             <button class="hint" id="shortcut-hint" data-command="guide" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">Drag to rotate <span>·</span> Shift + drag to pan <kbd>?</kbd></button>
           <div class="pill tools">
-            <button data-act="out" aria-label="Zoom out" data-i="minus"></button>
-            <button data-act="reset" id="percent" title="Reset camera">100%</button>
-            <button data-act="in" aria-label="Zoom in" data-i="plus"></button>
-            <i></i
-            ><button
+            <button
               data-act="director"
               title="Follow the scene"
               aria-label="Follow the scene"
               aria-pressed="false"
               data-i="focus"
-            ></button
-            ><button data-act="reset" aria-label="Fit studio" data-i="scan"></button>
+            ></button>
+            <button data-act="reset" aria-label="Fit studio" data-i="scan"></button>
             <button data-act="tags" aria-label="Toggle labels" data-i="eye"></button>
             <button id="quiet" data-act="quiet" aria-label="Quiet view" aria-keyshortcuts="z" title="Quiet view (Z)" data-i="leaf"></button>
+            <i></i>
+            <button data-act="out" aria-label="Zoom out" data-i="minus"></button>
+            <button data-act="in" aria-label="Zoom in" data-i="plus"></button>
+            <button data-act="reset" id="percent" title="Reset camera">100%</button>
           </div>
         </div>
         <div id="loading">

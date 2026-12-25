@@ -1,4 +1,5 @@
 import { circulation, liftAxis } from './wing-plan.js'
+import { groundHeight } from './levels.js'
 import { bayCentre } from './veranda-plan.js'
 import { dishes, perch } from './cat-sites.js'
 
@@ -28,11 +29,13 @@ export function floorPlan({
   lounge,
   width = 10,
   depth = 7.6,
+  interior = depth,
   deskShift = 0,
   garden = true,
   glass = true,
   floor = 0,
   storey = floor,
+  frontage,
   stations,
   zones,
   guest,
@@ -48,7 +51,7 @@ export function floorPlan({
   const desks = seats.map(([x, z]) => [x, z + 0.7])
   const cafe = [-w + 0.39, 0.42],
     coffee = [-w + 1.12, 0.48]
-  table ??= [bayCentre(width), d - (veranda ? 0.52 : 1.76)]
+  table ??= frontage?.lounge ? [frontage.lounge.x, frontage.lounge.z] : [bayCentre(width), d - (veranda ? 0.52 : 1.76)]
   const stools = [-1, 1].map((s) => [table[0] + s * 0.97, table[1]])
   const host = seats[1] ?? seats[0]
   const visitor = [host[0] - 1.04, host[1] - 0.03]
@@ -60,7 +63,7 @@ export function floorPlan({
     [0.02, -d + 1.27],
   ]
   const study = { x: w - 4.08, z: -d + 3.37 }
-  const passage = circulation({ width, depth, form, headquarters })
+  const passage = circulation({ width, depth, interior, form, headquarters })
   const extension = passage?.extension ?? 0
   const blocks = [...(passage?.voids ?? [])]
   function box(name, x, z, W, D) {
@@ -84,9 +87,10 @@ export function floorPlan({
   box('feeding mat', nook[0] + dishes.x, nook[1] + dishes.z, 0.62, 0.3)
   box('shelves', -w + 0.21, -d + 1.2, 0.42, 2.4)
   box('console', 0, -d + 0.25, 2.22, 0.5)
-  box('book palm', -w + 0.72, d - 0.66, 0.65, 0.65)
+  const palm = frontage ? frontage.palm : [-w + 0.72, d - 0.66]
+  if (palm) box('book palm', ...palm, 0.65, 0.65)
   box('back palm', w - 0.6, -d + 0.63, 0.6, 0.6)
-  box('low garden', 0.24, d - 0.29, 1.92, 0.56)
+  box('low garden', ...(frontage?.bed ?? [0.24, d - 0.29]), frontage?.bedLength ?? 1.92, 0.56)
   return {
     form,
     passage,
@@ -104,9 +108,11 @@ export function floorPlan({
     lift: liftDock(w + extension),
     floor,
     storey,
+    frontage,
     nook,
     board,
     depth,
+    interior,
     desks,
     seats,
     cafe,
@@ -151,7 +157,7 @@ export function clear(a, b, boxes, r = 0.255) {
 }
 
 // A visibility graph is small enough to rebuild for every furniture edit.
-export function route(plan, from, to, obstacles = []) {
+export function route(plan, from, to, obstacles = [], finish = roundedPath) {
   const boxes = [...plan.blocks, ...obstacles]
   let points = [from, to]
   for (const { x, z, w, d } of boxes)
@@ -187,7 +193,10 @@ export function route(plan, from, to, obstacles = []) {
   }
   const path = []
   for (let n = 1; n != null; n = prev[n]) path.unshift(points[n])
-  const rounded = [from]
+  return finish(path, boxes)
+}
+export function roundedPath(path, boxes) {
+  const rounded = [path[0]]
   for (let i = 1; i < path.length - 1; i++) {
     const a = path[i - 1],
       b = path[i],
@@ -202,7 +211,11 @@ export function route(plan, from, to, obstacles = []) {
     if (arc.every((v, i) => !i || clear(arc[i - 1], v, boxes))) rounded.push(...arc)
     else rounded.push(b)
   }
-  rounded.push(to)
+  rounded.push(path.at(-1))
+  return measuredPath(rounded)
+}
+export function measuredPath(rounded) {
+  const from = rounded[0], to = rounded.at(-1)
   const lengths = [0]
   for (let i = 1; i < rounded.length; i++) lengths.push(lengths.at(-1) + dist(rounded[i - 1], rounded[i]))
   const length = lengths.at(-1)
@@ -214,7 +227,7 @@ export function route(plan, from, to, obstacles = []) {
   }
   return { length, points: rounded, at }
 }
-function seatBlock([x, z], i) {
+export function seatBlock([x, z], i) {
   return { name: 'chair' + i, x, z, w: 0.27, d: 0.27 }
 }
 
@@ -254,14 +267,17 @@ export function footfall(phase, side, step = 0.58, path) {
     x: mix(a.x, b.x, travel),
     z: mix(a.z, b.z, travel),
     yaw: turn(a.yaw, b.yaw, travel),
-    lift,
+    lift: a.y === undefined ? lift : mix(a.y, b.y, travel) + lift +
+      Math.abs(b.y - a.y) * Math.sin(Math.PI * swing),
     pitch,
   }
 }
 
 // Anchor contacts to the route through corners, including during scrubbing.
-function walking(r, back, elapsed, s, x, z, yaw) {
+export function walking(r, back, elapsed, s, x, z, yaw) {
   const count = Math.max(2, Math.round(r.length / 0.58))
+  // Shoes land on the actual tread. The hips follow a smoother line.
+  const elevation = r.elevation?.(s)
   const step = r.length / count
   const forward = back ? r.length - s : s
   const time = back ? r.duration - elapsed : elapsed
@@ -281,6 +297,7 @@ function walking(r, back, elapsed, s, x, z, yaw) {
     return {
       x: dx * Math.cos(yaw) - dz * Math.sin(yaw),
       z: dx * Math.sin(yaw) + dz * Math.cos(yaw),
+      y: r.surface ? r.surface(point) - elevation : undefined,
       yaw: angle - yaw,
     }
   }
@@ -294,6 +311,7 @@ function walking(r, back, elapsed, s, x, z, yaw) {
     settle: ramp(time, r.duration - (0.18 + (0.3 * step) / r.speed), r.duration),
   }
   return {
+    ...(elevation !== undefined && { elevation }),
     walk,
     stride,
     feet: [-1, 1].map((side) => footfall(stride, side, step, timing)),
@@ -328,11 +346,38 @@ function journey(plan, index, kind) {
           ? plan.cafe
           : plan.seats[1]
   const speed = 1.14 + 0.18 * smooth(path.length, 1.45, 3.5)
-  return { ...path, dest, speed, yaw: bearing(dest, target), duration: path.length / speed + 0.36 }
+  const ground = overGround(path.at, ([x, z]) => groundHeight(plan, x, z), path.length)
+  return { ...path, ...ground, dest, speed, yaw: bearing(dest, target), duration: path.length / speed + 0.36 }
+}
+// The height under each shoe and the height of the hips along one route. The
+// hips follow a stride-long average, measured once, so three steps read as
+// one even descent in either direction and at any playback speed.
+export function overGround(at, surface, length) {
+  const step = 0.03,
+    span = 14
+  let line
+  const measure = () => {
+    const count = Math.ceil(length / step) + 1
+    const raw = Array.from({ length: count + 2 * span }, (_, i) =>
+      surface(at(Math.max(0, Math.min(length, (i - span) * step)))),
+    )
+    return Array.from({ length: count }, (_, i) => {
+      let sum = 0
+      for (let k = -span + 1; k < span; k++) sum += raw[i + span + k] * (span - Math.abs(k))
+      return sum / span ** 2
+    })
+  }
+  const elevation = (s) => {
+    line ??= measure()
+    const at = Math.max(0, Math.min(line.length - 1, s / step))
+    const i = Math.min(line.length - 2, Math.floor(at))
+    return i < 0 ? line[0] : mix(line[i], line[i + 1], at - i)
+  }
+  return { surface, elevation }
 }
 // Check the two timelines together. If two paths cross, stagger getting
 // up from the desks. Both walks can then run at their natural cadence.
-function distanceAlong(route, seconds) {
+export function distanceAlong(route, seconds) {
   const u = Math.max(0, Math.min(route.duration, seconds))
   const accel = (s) => (s < 0.36 ? (s * s) / 0.72 : s - 0.18)
   return u < route.duration / 2
@@ -342,7 +387,7 @@ function distanceAlong(route, seconds) {
 // One reversible transfer for the swivel chair, meeting stool and live
 // arrivals. Gather the feet, lean over them, then lift the hips. The rig
 // uses the same setback as the route to keep both soles on the floor.
-function chairTransfer(phase, travel = 0.29) {
+export function chairTransfer(phase, travel = 0.29) {
   const sit = 1 - smooth(phase, 0.38, 1)
   const slide = smooth(phase, 0, 0.45)
   const setback = travel * slide * sit
@@ -362,7 +407,9 @@ function deskRoute(plan, index, dest, obstacles = [], limit = Infinity, from) {
   ])
   const length = Math.min(path.length, limit)
   const speed = 1.31
-  const r = { length, speed, duration: length / speed + 0.36, at: (s) => path.at(Math.min(length, s)) }
+  const at = (s) => path.at(Math.min(length, s))
+  const ground = overGround(at, ([x, z]) => groundHeight(plan, x, z), length)
+  const r = { length, speed, duration: length / speed + 0.36, at, ...ground }
   const stand = from ? 0.38 : 1.73
   const duration = stand + r.duration
   return {
@@ -427,7 +474,8 @@ export function tableArrival(plan) {
     seatBlock([a + 0.62, b], -2),
   ])
   const speed = 1.31
-  const r = { ...path, speed, duration: path.length / speed + 0.36 }
+  const ground = overGround(path.at, ([x, z]) => groundHeight(plan, x, z), path.length)
+  const r = { ...path, ...ground, speed, duration: path.length / speed + 0.36 }
   return {
     duration: r.duration + 1.62,
     sample(seconds) {
@@ -468,7 +516,7 @@ export function boardVisit(plan, index) {
   }
 }
 
-function departures(routes) {
+export function departures(routes) {
   const [a, b] = routes
   if (!b) return [0, 0]
   let best = [0, 0],

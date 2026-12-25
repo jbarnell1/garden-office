@@ -55,21 +55,28 @@ export function sloop(add, tide = 0) {
   add(new T.ShapeGeometry(pennant).translate(0, tide, 0), red)
 }
 
-export function campusSloop() {
-  const pieces = []
-  sloop((part, tone) => {
+// Merge plainly coloured solids into one mesh and one draw.
+/** @param {Array<[T.BufferGeometry, number]>} pieces */
+export function painted(pieces) {
+  const parts = pieces.map(([part, tone]) => {
     const g = part.index ? part.toNonIndexed() : part
     g.deleteAttribute('uv')
     const paint = new Float32Array(g.attributes.position.count * 3)
     const c = new T.Color(tone)
     for (let i = 0; i < paint.length; i += 3) c.toArray(paint, i)
     g.setAttribute('color', new T.BufferAttribute(paint, 3))
-    pieces.push(g)
+    return g
   })
-  const boat = new T.Mesh(
-    mergeGeometries(pieces),
+  return new T.Mesh(
+    mergeGeometries(parts),
     new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
   )
+}
+
+export function campusSloop() {
+  const pieces = []
+  sloop((part, tone) => pieces.push([part, tone]))
+  const boat = painted(pieces)
   boat.name = 'Harbor sloop'
   boat.scale.setScalar(3)
   return boat

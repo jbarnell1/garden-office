@@ -1,3 +1,6 @@
+import { bower, dyed } from './greenery.js'
+import { leafBrush } from './leaf-shape.js'
+
 // One set of finishes per room. Batches are released when the floor leaves the cache.
 const C = {
   jade: 0x6f9a83,
@@ -13,6 +16,8 @@ const C = {
   orange: 0xec8528,
   clay: 0xc8795a,
 }
+// From shade to sun.
+const greens = [0x44795a, 0x5a783d, 0x759450, 0x789b4f, 0x92b658, 0xa6be63]
 const leafy = [C.jade, C.deep, C.sage, C.cream, C.peach]
 
 export function centerpiece(T, floor) {
@@ -21,7 +26,8 @@ export function centerpiece(T, floor) {
     PI = Math.PI,
     TAU = PI * 2,
     { sin, cos } = Math
-  let on = group,
+  let foliage,
+    on = group,
     seed = 41
   const R = (a = 0, b = 1) => a + (b - a) * ((seed = (seed * 16807) % 2147483647) / 2147483647)
   const V = (x, y, z) => new T.Vector3(x, y, z)
@@ -107,19 +113,39 @@ export function centerpiece(T, floor) {
       a = i * 2.39996
     return V(cos(a) * q, y, sin(a) * q)
   }
+  // The same folded leaves as the tree in every project office. The ones in the
+  // middle are short and dark, and fill the head. The rest sit nearly level and turn their faces up to the light.
   const bush = (x, y, z, r, n, s) => {
-    ball(r * 0.9, C.deep, x, y, z, 12)
+    const coords = [],
+      colors = []
+    const grow = leafBrush(coords, colors, 4)
+    const heart = Math.ceil(n * 0.3)
+    for (let i = 0; i < heart; i++) {
+      const d = dir(i, heart)
+      const long = r * R(0.62, 0.8)
+      grow(V(x, y, z).addScaledVector(d, r * 0.1), Math.atan2(d.z, d.x), long * (0.5 + 0.4 * (1 - d.y * d.y)), long * 0.85 * d.y, long * 0.36, long * 0.1, i % 3 ? 0x2f5a45 : greens[0])
+    }
     for (let i = 0; i < n; i++) {
       const d = dir(i, n)
-      leaf(
-        V(x, y, z).addScaledVector(d, r * 0.9),
-        d,
-        R(0, TAU),
-        R(0.3, 0.8),
-        s,
-        [C.jade, C.sage, C.deep, C.jade][i % 4],
+      const long = s * R(0.8, 1.25)
+      const level = Math.sqrt(1 - d.y * d.y)
+      grow(
+        V(x, y, z).addScaledVector(d, r * R(0.3, 0.92)),
+        Math.atan2(d.z, d.x) + R(-0.6, 0.6),
+        long * (0.45 + 0.55 * level),
+        long * (0.62 * d.y - 0.12),
+        long * 0.27,
+        long * 0.14,
+        greens[(R(0, 6) + 0.8 * d.y) | 0] ?? greens[5],
       )
     }
+    plant(grow.geometry())
+  }
+  function plant(g) {
+    foliage ??= new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.83 })
+    const m = new T.Mesh(g, foliage)
+    m.castShadow = m.receiveShadow = true
+    on.add(m)
   }
   const flower = (p, d, s, c) => {
     for (let i = 0; i < 5; i++) leaf(p, d, (i * TAU) / 5, 0.35, s, c)
@@ -212,21 +238,20 @@ export function centerpiece(T, floor) {
         0.016,
         C.wood,
       )
-      bush(x, y, z, r, 39, 0.12)
+      bush(x, y, z, r, 84, 0.155)
       for (let i = 0; i < 4; i++) {
         const d = V(x * 1.5 + R(-0.7, 0.7), R(-0.8, 0.5), z * 1.5 + R(-0.7, 0.7)).normalize()
-        const p = V(x, y, z).addScaledVector(d, r + 0.02)
+        const p = V(x, y, z).addScaledVector(d, r + 0.045)
         if (i < 3) {
-          ball(0.037, C.orange, p.x, p.y, p.z)
+          ball(0.04, C.orange, p.x, p.y, p.z, 14)
           ball(0.009, C.deep, p.x, p.y + 0.036, p.z, 5)
         } else flower(p, d, 0.05, C.cream)
       }
     })
-    for (let i = 0; i < 12; i++) {
-      const a = (i * TAU) / 12,
-        p = V(cos(a) * 0.29, 0.6, sin(a) * 0.29)
-      leaf(p, V(cos(a), 0.5, sin(a)), R(-1, 1), 0.5, 0.09, C.sage)
-      if (i % 3 === 0) flower(p.setY(0.64), V(cos(a), 1, sin(a)), 0.045, C.peach)
+    for (let i = 0; i < 9; i++) {
+      const a = (i * TAU) / 9
+      bush(cos(a) * 0.27, 0.6, sin(a) * 0.27, 0.035, 15, 0.1)
+      if (i % 3 === 0) flower(V(cos(a) * 0.29, 0.69, sin(a) * 0.29), V(cos(a), 1.4, sin(a)), 0.045, C.peach)
     }
     ;[
       [0.5, 0.3],
@@ -326,8 +351,12 @@ export function centerpiece(T, floor) {
     box(0.13, 0.012, 0.07, C.wood, 0, 0.8, 0.25)
     const tree = (x, y, z, s) => {
       cyl(0.006, 0.009, s, C.wood, x, y + s / 2, z)
-      ball(s * 0.55, C.deep, x, y + s * 1.2, z, 8)
-      ball(s * 0.4, C.jade, x + s * 0.2, y + s * 1.7, z, 8)
+      // A model of the trees outside, so they are made the same way.
+      const head = bower(24)
+      head.setAttribute('color', new T.BufferAttribute(dyed(head, greens[1 + (R(0, 3) | 0)]), 3))
+      const g = head.toNonIndexed()
+      g.deleteAttribute('uv')
+      plant(g.rotateY(R(0, TAU)).scale(s * 0.66, s * 0.72, s * 0.66).translate(x, y + s * 1.42, z))
     }
     for (let i = 0; i < 14; i++) {
       const a = PI / 2 + ((i + 0.5) * TAU) / 14
@@ -402,7 +431,7 @@ export function centerpiece(T, floor) {
             z,
             16,
           )
-          bush(x, y + 0.25, z, 0.05, 12, 0.07)
+          bush(x, y + 0.24, z, 0.05, 20, 0.08)
         }
       }
     }
@@ -424,7 +453,7 @@ export function centerpiece(T, floor) {
         z,
         20,
       )
-      bush(x, i ? 1.79 : 1.88, z, i ? 0.09 : 0.14, 26, 0.1)
+      bush(x, i ? 1.78 : 1.87, z, i ? 0.09 : 0.14, i ? 34 : 60, i ? 0.1 : 0.12)
       if (i)
         for (let j = 0; j < 5; j++)
           leaf(

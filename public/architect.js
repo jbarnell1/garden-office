@@ -1,10 +1,14 @@
+import { courtDepth, planFrontage } from './veranda-plan.js'
 import { capacityOf, formOf, wingSlots } from './wing-plan.js'
 import { conversation } from './shared-glance.js'
 import { roomName } from './floor-names.js'
 import { coffeeBreak, handoffBeat, readingBreak } from './gesture-beats.js'
 import { preferredDesk, preferredDesks } from './preferred-desks.js'
 import { dist, sequence, smooth, turn } from './blocking.js'
+import { placeCentre } from './placement.js'
 import { tripLength } from './cat-trip.js'
+import { terraceWalk } from './terrace-walk.js'
+import { onTerrace } from './terrace-talks.js'
 export { capacityOf }
 export const rideSeconds = 2.6
 export const zones = ['intake', 'review', 'studio', 'github', 'planning', 'teams']
@@ -18,7 +22,7 @@ export const zoneNames = {
 }
 export const sampleRoles = ['intake', 'review', 'github', 'studio', 'planning', 'teams', 'studio', 'github']
 export const isActive = (p, now) =>
-  p.type !== 'end' && p.type !== 'stale' && (p.invited || p.type !== 'idle' || now - p.at < 120000)
+  p.type !== 'end' && p.type !== 'stale' && (p.invited || p.crew || p.type !== 'idle' || now - p.at < 120000)
 export function inferZone(p) {
   const activity = p?.history
     ?.slice()
@@ -41,6 +45,7 @@ export function allocate(
   pins = {},
   reviewSeat,
   homes,
+  kept = new Set(),
 ) {
   const active = sessions.filter((p) => isActive(p, now) || Object.values(pins).includes(p.id))
   const occupied = new Map(),
@@ -67,7 +72,7 @@ export function allocate(
     .sort((a, b) => Number(!!a.parent) - Number(!!b.parent) || a.at - b.at)
   const nearby = (p, desk) => {
     const base = Math.floor((desk - 1) / capacity) * capacity
-    for (let i = 1; i <= capacity; i++) take(p, base + i)
+    for (let i = 1; i <= capacity; i++) if (!kept.has(base + i)) take(p, base + i)
   }
   if (homes) {
     // Keep continuing occupants. Try all exact matches before seating a
@@ -83,7 +88,8 @@ export function allocate(
     if (parent) nearby(p, parent)
     if (!assigned[p.id]) {
       let n = 1
-      while (occupied.has(n) || n === reviewSeat) n++
+      // Someone who is away still has their desk. A newcomer sits elsewhere.
+      while (occupied.has(n) || n === reviewSeat || kept.has(n)) n++
       take(p, n)
     }
   }
@@ -103,15 +109,18 @@ export function dimensions(key, level, capacity) {
 // Preserve placed desks first. On a new plan, linked-folder workers get
 // first choice across the court without carrying any checkout identifiers.
 export function generate(key, level, roles, config, prior = [], colleagues = [], offsite = []) {
-  const { width, depth, deskShift } = config
-  const capacity = capacityOf(width, depth)
+  // "interior" is the depth a person chose. The building adds a garden court.
+  const { width, depth: interior, deskShift } = config
+  const court = courtDepth(width),
+    depth = interior + court
+  const capacity = capacityOf(width, interior)
   const form = formOf(capacity, config.linked)
   const w = width / 2,
     d = depth / 2
   if (roles.length > capacity) throw Error('Choose a larger footprint for this team.')
   const rand = random(key + '/' + level)
   const offset = () => rand() * 0.18 - 0.09
-  const front = d - 2.42 + offset()
+  const front = d - court - 2.42 + offset()
   const rear = -d + 2.6 + offset()
   const slots = [
     [-w + 2.69 + deskShift, front],
@@ -121,7 +130,7 @@ export function generate(key, level, roles, config, prior = [], colleagues = [],
     [-w + 5.67 + offset(), rear + 0.46],
     [-w + 8.93 + offset(), front + offset()],
   ].slice(0, capacity)
-  wingSlots(slots, { form, width, depth })
+  wingSlots(slots, { form, width, depth, interior })
   const priorities = {
     intake: [0, 3, 5],
     review: [1, 2, 4],
@@ -161,8 +170,12 @@ export function generate(key, level, roles, config, prior = [], colleagues = [],
   const floor = roles.includes('planning') ? 1 : roles.includes('intake') ? 0 : level % 2
   const glass = config.glass && bays.includes(1)
   const name = roomName(roles)
-  return {
+  const stations = bays.map((i) => slots[i])
+  const plan = {
     ...config,
+    depth,
+    interior,
+    bed: [0, 0.79 - court / 2],
     form,
     // "floor" selects the room layout. A planning room can be at street level.
     floor,
@@ -171,9 +184,11 @@ export function generate(key, level, roles, config, prior = [], colleagues = [],
     glass,
     zones: roles,
     bays,
-    stations: bays.map((i) => slots[i]),
+    stations,
+    frontage: planFrontage({ ...config, depth, court }, stations, level),
     capacity,
   }
+  return { ...plan, bed: placeCentre(plan) }
 }
 
 function seatedCast(plan) {
@@ -188,8 +203,49 @@ function seatedCast(plan) {
   }))
 }
 
+// One person takes a break outside, or two talk or look over a change together.
+// Without a clear route to the terrace, everyone stays indoors.
+function terraceStory(plan, kind, ids, region) {
+  const use = { porch: 'review', patio: 'chat' }[kind] ?? 'break'
+  const visit = terraceWalk(plan, region, ids, use, use === 'break' ? 10 : 9)
+  if (!visit) return
+  const { arrival, leave, routes } = visit
+  const guest = ids[0] === plan.seats.length
+  const duration = visit.duration + (guest ? rideSeconds : 0)
+  const chapters = [0, 0.7, arrival, leave, duration - 1.2]
+  return {
+    kind,
+    region,
+    chapters,
+    duration,
+    ids,
+    routes,
+    sample(t) {
+      const actors = seatedCast(plan)
+      const poses = visit.sample(Math.min(t, visit.duration))
+      const away = smooth(t, 0, 0.4) * (1 - smooth(t, visit.duration - 0.4, visit.duration))
+      for (const [j, i] of ids.entries()) actors[i] = { ...poses[j], type: guest && !j ? 0 : 1 - away }
+      if (use === 'chat') conversation('visit', actors[ids[0]], actors[ids[1]], t - arrival - 0.4)
+      if (guest) actors[ids[0]].yaw = turn(actors[ids[0]].yaw, 0, smooth(t, visit.duration - 0.5, visit.duration))
+      return {
+        actors,
+        participants: ids,
+        stage: chapters.filter((at) => t >= at).length - 1,
+        ride: guest ? smooth(t, visit.duration, duration) : 0,
+      }
+    },
+  }
+}
+
 // All actors share the room. Only the participants leave their assigned desks.
-export function choreography(plan, kind, first = 0, second = 1) {
+export function choreography(plan, kind, first = 0, second = 1, region = 'cascadia') {
+  if (onTerrace(kind)) {
+    const pair = kind !== 'terrace' && (plan.seats.length > 1 || first === plan.seats.length)
+    return (
+      terraceStory(plan, pair ? kind : 'terrace', pair ? [first, second] : [first], region) ??
+      choreography(plan, 'coffee', first, second)
+    )
+  }
   // A solo break still uses the pair path solver. Keep only the real rig
   // when projecting its frames onto a single-seat room.
   if (plan.seats.length === 1 && ['coffee', 'read'].includes(kind)) second = first

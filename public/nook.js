@@ -4,7 +4,7 @@ import { catHome } from './cat-home.js'
 import { originalLinen, upholstery } from './decor-textiles.js'
 
 export function readingNook(plan, catId) {
-  const { block, ovoid, spindle, add, cord, bake } = atelierKit()
+  const { block, ovoid, spindle, add, cord, cloth, bake } = atelierKit()
   const maple = 0xaa6d46
   const [linen, trim, leftPillow, rightPillow, stripe, blanket, fringe] = originalLinen(plan.floor)
   const brass = 0xb77b39
@@ -12,6 +12,7 @@ export function readingNook(plan, catId) {
   for (const s of [-1, 1])
     for (const j of [-1, 1]) spindle(0.041, 0.026, 0.21, maple, s * 0.809, 0.105, j * 0.285)
   block(1.85, 0.105, 0.748, 0.03, maple, 0, 0.193, 0)
+  cloth(true)
   block(1.89, 0.22, 0.797, 0.075, linen, 0, 0.295, 0)
   block(1.85, 0.51, 0.198, 0.087, linen, 0, 0.558, -0.298, -0.147)
   for (const s of [-1, 1]) {
@@ -61,6 +62,7 @@ export function readingNook(plan, catId) {
       )
   }
   // Fluted pleated brass reading lamp.
+  cloth(false)
   const X = -1.071,
     Z = 0.025
   spindle(0.16, 0.18, 0.042, brass, X, 0.025, Z)
@@ -77,6 +79,7 @@ export function readingNook(plan, catId) {
   spindle(0.153, 0.154, 0.008, 0xfff2c9, X, 1.609, Z)
   ovoid(0.021, 0.024, 0.021, brass, X, 1.641, Z)
   // A woven runner with terracotta and cream borders.
+  cloth(true)
   block(2.38, 0.009, 1.43, 0.004, plan.floor ? 0xc27e5b : 0xc1a071, 0, 0.006, 0.21)
   for (let i = 0; i < 5; i++) {
     block(

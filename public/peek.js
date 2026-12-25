@@ -3,6 +3,8 @@ import { validPortrait } from './studio-ui.js'
 import { profileFacts, timeText } from './profile.js'
 import { familyMembers, isHelper } from './helpers.js'
 import { isActive } from './architect.js'
+import { crewCount, crewDetail } from './crew.js'
+import { activity } from './core.js'
 
 const join = (...parts) => parts.filter(Boolean).join(' · ')
 const percent = (n) => Number.isFinite(n) && n >= 0 && n <= 100
@@ -93,12 +95,12 @@ export function peekFacts(input, now = Date.now()) {
   const shared = peers.filter((q) => q.worktree === p.worktree).length
   const children = peers.filter((q) => isHelper(p, q))
   const helpers = children.length
-  const role = children.every((q) => q.teammate) ? 'teammate' : 'helper'
   facts.team = join(
     p.worktreeLabel === 'Current' ? 'Current worktree' : p.worktreeLabel || (shared > 1 && 'This checkout'),
     shared > 1 && shared + ' agents',
-    helpers && helpers + ' ' + role + (helpers === 1 ? '' : 's'),
+    helpers && helpers + ' teammate' + (helpers === 1 ? '' : 's'),
   )
+  facts.crew = join(crewCount(p.crew), crewDetail(p.crew, activity))
 
   // A shared plan limit must never be presented as an agent's own usage.
   facts.usage = usageText(metrics, now)
@@ -159,7 +161,6 @@ function makeCard() {
   card.id = 'peek'
   card.hidden = true
   card.setAttribute('role', 'dialog')
-  card.setAttribute('aria-labelledby', 'peek-name')
   const content = node('div', card, 'peek-content')
   const head = node('div', content, 'peek-head')
   const face = node('img', head)
@@ -179,6 +180,7 @@ function makeCard() {
   const work = node('div', brief, 'peek-work')
   const ticket = node('b', work)
   const stage = node('span', work)
+  const crew = node('div', brief, 'peek-crew')
   const team = node('small', brief)
   const usage = node('small', brief)
   const related = node('div', content, 'peek-related')
@@ -193,9 +195,11 @@ function makeCard() {
   return {
     card,
     content,
-    dismiss,
+    label: 'peek-name',
+    description: 'peek-source peek-brief',
     recent,
     profile,
+    edges: () => [dismiss, profile],
     render(input) {
       const data = peekFacts(input)
       name.textContent = data.name
@@ -207,6 +211,7 @@ function makeCard() {
       line.classList.toggle('urgent', !!data.urgent)
       ticket.textContent = data.ticket || ''
       stage.textContent = data.stage || ''
+      crew.textContent = data.crew || ''
       team.textContent = data.team || ''
       usage.textContent = data.usage || ''
       const rows = input.links?.slice(0, 2) || []
@@ -239,6 +244,9 @@ function makeCard() {
         if (event.age) node('small', row, '', event.age)
       }
     },
+    reset() {
+      this.expand(false)
+    },
     expand(value) {
       list.hidden = !value
       recent.setAttribute('aria-expanded', String(value))
@@ -248,9 +256,12 @@ function makeCard() {
 
 const trigger = '#people .person, #labels .label, #windows .label, #directory .directoryDesk'
 
-export function bindPeek({ resolve, open, pick, highlight }) {
+// One card serves the room. It describes whoever is at a desk, or offers an
+// empty desk through a second view with the same timing, position and keys.
+export function bindPeek({ resolve, open, pick, highlight, desk }) {
   const ui = makeCard()
-  const { card, content, dismiss, recent, profile } = ui
+  const { card, recent, profile } = ui
+  let view = ui
   let anchor,
     id,
     timer,
@@ -259,6 +270,7 @@ export function bindPeek({ resolve, open, pick, highlight }) {
     mode,
     lastPointer,
     touchAnchor,
+    pinnedAnchor,
     hoverTimer,
     scope,
     restoring = false
@@ -283,7 +295,7 @@ export function bindPeek({ resolve, open, pick, highlight }) {
     const { left, top, max } = placePeek(
       rect,
       card.offsetWidth,
-      content.offsetHeight,
+      view.content.offsetHeight,
       innerWidth,
       innerHeight,
       tag,
@@ -299,7 +311,7 @@ export function bindPeek({ resolve, open, pick, highlight }) {
     scope = button.closest('#directory') || button.parentElement
     title = button.getAttribute('title')
     button.removeAttribute('title')
-    button.setAttribute('aria-describedby', 'peek-source peek-brief')
+    button.setAttribute('aria-describedby', view.description)
     button.setAttribute('aria-controls', card.id)
   }
 
@@ -321,7 +333,6 @@ export function bindPeek({ resolve, open, pick, highlight }) {
     anchor = null
     card.hidden = true
     highlight?.()
-    ui.expand(false)
   }
 
   function show(button, reason) {
@@ -329,10 +340,14 @@ export function bindPeek({ resolve, open, pick, highlight }) {
     const input = resolve(button)
     if (!input) return false
     close()
+    view = input.desk ? desk : ui
+    if (view.content.parentNode !== card) card.replaceChildren(view.content)
+    card.setAttribute('aria-labelledby', view.label)
+    view.reset()
     attach(button)
     mode = reason
     id = input.p.id
-    ui.render(input)
+    view.render(input)
     highlight?.(input)
     card.hidden = false
     card.scrollTop = 0
@@ -354,18 +369,19 @@ export function bindPeek({ resolve, open, pick, highlight }) {
       if (mode === 'focus' && document.activeElement === document.body) restore()
     }
     const input = visible(anchor) && resolve(anchor)
-    if (input?.p?.id !== id) return close()
-    ui.render(input)
+    if (input?.p?.id !== id || !!input.desk !== (view === desk)) return close()
+    view.render(input)
     highlight?.(input)
     position()
   }
 
-  dismiss.onclick = () => close(true)
+  if (desk) desk.resized = position
   recent.onclick = () => {
     ui.expand(recent.getAttribute('aria-expanded') !== 'true')
     position()
   }
   card.addEventListener('click', (event) => {
+    if (event.target.closest('.peek-dismiss')) return close(true)
     const peer = event.target.closest('[data-desk]')
     if (!peer || !anchor) return
     const input = resolve(anchor)
@@ -384,6 +400,7 @@ export function bindPeek({ resolve, open, pick, highlight }) {
   if (pick && canvas) {
     canvas.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse' || e.buttons || card.contains(document.activeElement)) return
+      if (anchor && mode === 'pinned') return
       clearTimeout(hoverTimer)
       if (mode === 'hover' && anchor) {
         clearTimeout(timer)
@@ -407,6 +424,16 @@ export function bindPeek({ resolve, open, pick, highlight }) {
     if (!button || button === touchAnchor) return false
     return show(button, 'touch')
   }
+  // Choosing an empty desk holds its offer open. Choosing it again lets it go.
+  function pin(button, focus = false) {
+    const again = button === pinnedAnchor
+    pinnedAnchor = null
+    if (!button || again) return close()
+    if ((button === anchor && view === desk) || show(button, 'pinned')) {
+      mode = 'pinned'
+      if (focus) view.first?.()?.focus({ preventScroll: true })
+    }
+  }
 
   // A roster row can appear under a stationary cursor when a standup
   // ends. Wait for the user to move onto it before opening a new card.
@@ -415,7 +442,8 @@ export function bindPeek({ resolve, open, pick, highlight }) {
       e.target === canvas ||
       e.pointerType !== 'mouse' ||
       e.buttons ||
-      card.contains(document.activeElement)
+      card.contains(document.activeElement) ||
+      (anchor && mode === 'pinned')
     )
       return
     if (inCard(e.target)) return clearTimeout(timer)
@@ -438,6 +466,7 @@ export function bindPeek({ resolve, open, pick, highlight }) {
     (e) => {
       lastPointer = e.pointerType
       touchAnchor = mode === 'touch' ? anchor : null
+      pinnedAnchor = mode === 'pinned' ? anchor : null
       if (!inCard(e.target)) close()
     },
     true,
@@ -447,6 +476,12 @@ export function bindPeek({ resolve, open, pick, highlight }) {
     (e) => {
       const button = e.target.closest(trigger)
       if (!button) return
+      if (button.dataset.free !== undefined) {
+        e.preventDefault()
+        e.stopPropagation()
+        pin(button, !e.detail)
+        return
+      }
       // Keyboard and mouse activation still go directly to the profile.
       const tapped = e.pointerType === 'touch' || (e.detail && lastPointer === 'touch')
       if (tapped && tap(button)) {
@@ -462,7 +497,7 @@ export function bindPeek({ resolve, open, pick, highlight }) {
     // then focus the canvas as part of the same tap, before firing click.
     if (
       e.target === canvas &&
-      mode === 'touch' &&
+      (mode === 'touch' || mode === 'pinned') &&
       lastPointer === 'touch' &&
       !canvas.matches(':focus-visible')
     )
@@ -480,11 +515,12 @@ export function bindPeek({ resolve, open, pick, highlight }) {
         e.preventDefault()
         close(true)
       } else if (e.key === 'Tab') {
-        if ((e.target === anchor && !e.shiftKey) || (e.target === dismiss && e.shiftKey)) {
+        const [first, last] = view.edges()
+        if ((e.target === anchor && !e.shiftKey) || (e.target === first && e.shiftKey)) {
           e.preventDefault()
           if (e.shiftKey) restore()
-          else dismiss.focus()
-        } else if (e.target === profile && !e.shiftKey) {
+          else first.focus()
+        } else if (e.target === last && !e.shiftKey) {
           restore()
           close()
         }
@@ -510,8 +546,12 @@ export function bindPeek({ resolve, open, pick, highlight }) {
     refresh,
     close,
     tap,
+    pin,
     get worker() {
       return anchor ? id : undefined
+    },
+    get anchor() {
+      return anchor
     },
     get active() {
       return !!anchor

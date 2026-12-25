@@ -23,9 +23,10 @@ test(
     })
     const files = await assembleSite()
     await writeFile(join(folder, 'package.json'), '{"type":"module"}')
-    for (const [name, bytes] of files) {
-      if (/^[\w-]+\.js$/.test(name)) await writeFile(join(folder, name), bytes)
-    }
+    // Hundreds of small modules. One at a time takes longer than the test may
+    // when the rest of the suite is keeping the disk busy.
+    const modules = [...files].filter(([name]) => /^[\w-]+\.js$/.test(name))
+    await Promise.all(modules.map(([name, bytes]) => writeFile(join(folder, name), bytes)))
     globalThis.location = { hash: '#conversation' }
     const { request } = await import(pathToFileURL(join(folder, 'api.js')).href)
     assert.equal(typeof request.demoConversation, 'function')

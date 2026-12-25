@@ -112,6 +112,8 @@ test('local commands do not consume edits or other keyboard actions', () => {
   assert.equal(shortcut({ key: 'r' }), 'records')
   assert.equal(shortcut({ key: 'p' }), 'board')
   assert.equal(shortcut({ key: 'c' }), 'windowSeat')
+  assert.equal(shortcut({ key: 's' }), 'seat')
+  assert.equal(shortcut({ key: 's' }, { rows: [] }), undefined)
   assert.equal(shortcut({ key: 'c' }, { rows: [] }), undefined)
   assert.equal(shortcut({ key: 'm' }), 'mute')
   assert.ok(matchesAction('windowSeat', 'Visit the window seat', 'Marmalade cat'))

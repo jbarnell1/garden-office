@@ -61,7 +61,18 @@ dialog.showMessageBoxSync = (_, options) => {
   if (choice === 'Close and quit') assert.match(options.message, /2 open/)
   return index
 }
+const workspaceSample = join(home, 'sample.code-workspace')
+let confirmList = false
 dialog.showMessageBox = async (_, options) => {
+  if (options.message === 'Add this folder to the office?') {
+    assert.equal(options.defaultId, 0)
+    assert.equal(options.cancelId, 0)
+    assert.ok(options.detail.startsWith(sibling + '\n'))
+    assert.match(options.detail, /Skipped 1 remote/)
+    const response = confirmList ? 1 : 0
+    confirmList = true
+    return { response }
+  }
   if (!welcome || !options.detail?.includes(process.env.GARDEN_CHECK_NODE))
     return fail('Unexpected native prompt.')
   assert.equal(options.defaultId, 0)
@@ -71,6 +82,15 @@ shell.openExternal = () => fail('Unexpected request to open an external app.')
 dialog.showOpenDialog = async (_, options) => {
   if (welcome && options.properties.includes('openFile'))
     return { filePaths: [process.env.GARDEN_CHECK_NODE] }
+  if (options.buttonLabel === 'Review folders') {
+    assert.deepEqual(options.properties, ['openFile'])
+    assert.deepEqual(options.filters, [{ name: 'VS Code workspace', extensions: ['code-workspace'] }])
+    return { filePaths: [workspaceSample] }
+  }
+  if (options.buttonLabel === 'Add folders') {
+    assert.deepEqual(options.properties, ['openDirectory', 'multiSelections'])
+    return { filePaths: [studio, sibling] }
+  }
   assert.deepEqual(options.properties, ['openDirectory'])
   if (options.buttonLabel === 'Use for this visit') return { canceled: true }
   if (options.buttonLabel === 'Remember folder') return { filePaths: [sibling] }
@@ -98,8 +118,9 @@ function pageCheck(page) {
 async function welcomeCheck(page) {
   const { run, until } = pageCheck(page)
   assert.deepEqual(readdirSync(join(profile, 'Welcome')), [])
-  assert.equal(menuItem('reopen').checked, false)
-  assert.equal(menuItem('reopen').enabled, false)
+  assert.equal(menuItem('reopen').checked, true)
+  // With no office to return to, an empty one asks where the work is.
+  await until("document.querySelector('#arrival-invite [data-arrival=folder]')?.checkVisibility()")
   assert.equal(menuItem('reader').enabled, false)
   assert.equal(menuItem('codexSignIn').enabled, false)
   assert.equal(await run('window.gardenDesktop.signInCodex()'), false)
@@ -146,7 +167,7 @@ async function companionCheck(win) {
   await until("document.querySelector('#catchup[data-visit]')")
   // Exercise the saved choice in the disposable profile. Do not reload
   // with it set or run any actual session listing.
-  if (packaged) assert.equal(menuItem('reopen').enabled, true)
+  assert.equal(menuItem('reopen').checked, true)
   assert.equal(await run('gardenDesktop.claudeChoice()'), undefined)
   assert.equal(await run("gardenDesktop.rememberClaude({tree:'path',names:true})"), false)
   assert.ok(await run('gardenDesktop.rememberClaude({tree:null,names:true})'))
@@ -258,6 +279,28 @@ async function checkWorkspace(page) {
   const { run, until } = pageCheck(page)
   assert.equal(await run("gardenDesktop.chooseWorkspace('/path').then(r=>r.status)"), 'invalid')
   assert.equal(await run('gardenDesktop.chooseWorkspace().then(r=>r.status)'), 'cancelled')
+  // Several folders at once, and a workspace file that needs a second yes.
+  const gather = (kind) => run('gardenDesktop.gatherFolders(' + JSON.stringify(kind) + ')')
+  const linked = () =>
+    run(
+      `fetch('api/conversations',{method:'POST',headers:{'Content-Type':'application/json','X-Garden':'conversations'},body:JSON.stringify({action:'catalog'})}).then(r=>r.json()).then(r=>r.workspaces)`,
+    )
+  assert.deepEqual(await gather('/path'), { status: 'invalid' })
+  writeFileSync(workspaceSample, '{"folders":[{"path":' + JSON.stringify(sibling) + '},{"uri":"vscode-remote://box/x"},]}')
+  assert.deepEqual(await gather('file'), { status: 'cancelled' })
+  assert.deepEqual(await linked(), [])
+  assert.deepEqual(await gather('file'), { status: 'ok', added: 1, failed: 0, skipped: 1 })
+  let [row] = await linked()
+  assert.equal(row.path, sibling)
+  assert.equal(row.remembered, true)
+  await run('gardenDesktop.disconnectWorkspace(' + JSON.stringify(row.id) + ')')
+  // The office's own folder is part of the selection and is not linked twice.
+  assert.deepEqual(await gather('folders'), { status: 'ok', added: 1, failed: 0, skipped: 0 })
+  ;[row] = await linked()
+  await run('gardenDesktop.disconnectWorkspace(' + JSON.stringify(row.id) + ')')
+  assert.deepEqual(await linked(), [])
+  writeFileSync(workspaceSample, 'not json')
+  assert.deepEqual(await gather('file'), { status: 'unreadable' })
   await openPicker(page)
   await run("document.querySelector('[data-manage]').click()")
   await run("document.querySelector('[data-persist]').click()")
@@ -478,7 +521,12 @@ async function verify(win, index) {
   assert.ok(await run("!!document.querySelector('dialog[open] #projectShelf')"))
   await run("document.querySelector('[data-campus]').click()")
   await until("document.querySelectorAll('#campus [data-site]').length === 3")
-  assert.equal(await run("document.querySelector('#campus [data-site]:last-child b').textContent"), 'Headquarters')
+  assert.equal(
+    await run("[...document.querySelectorAll('#campus [data-site] b')].at(-1).textContent"),
+    'Headquarters',
+  )
+  // Open ground offers the next office. Nothing is chosen until it is visited.
+  assert.equal(await run("document.querySelectorAll('#campus [data-plot]').length"), 1)
   assert.equal(await run("document.querySelectorAll('#campus .waiting').length"), 0)
   await run("document.querySelector('[data-survey]').click()")
   await until("!document.querySelector('[data-survey]').disabled")

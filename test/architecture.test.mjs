@@ -1,10 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Group, DirectionalLight } from '../public/three.js'
+import { Box3, Group } from '../public/three.js'
 import { buildAtelier } from '../public/atelier.js'
 import { facadeKit, finish } from '../public/architecture.js'
 import { roofline } from '../public/roof.js'
-import { windowLight } from '../public/daylight.js'
 
 const regions = ['cascadia', 'atlantic', 'socal']
 const sizes = [
@@ -118,17 +117,4 @@ test('roof profiles fit both footprints, independent of floor count and neighbou
         }
       }
     }
-})
-
-test('daylight follows the active glazing even at identical weather and time', () => {
-  const room = new Group()
-  const shafts = windowLight(room, sizes[0])
-  const sun = new DirectionalLight()
-  sun.position.set(-1, 1, -1)
-  const uniforms = room.getObjectByName('Window light').material.uniforms
-  for (const region of [...regions, 'cascadia']) {
-    shafts(sun, { region }, 0)
-    assert.equal(uniforms.sash.value, region === 'atlantic')
-    assert.equal(uniforms.arcade.value, region === 'socal')
-  }
 })

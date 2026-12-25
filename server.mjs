@@ -13,6 +13,7 @@ import { terminalReturns } from './observer/return.mjs'
 
 import { workflowMemory } from './lib/workflow.mjs'
 import { checkIn } from './lib/checkin.mjs'
+import { settleRequests } from './lib/settle.mjs'
 import { chatKey } from './public/codex-link.js'
 import { preferences, chatLabel } from './lib/preferences.mjs'
 import { passPreference } from './lib/pass-preference.mjs'
@@ -23,6 +24,7 @@ import { codexReader } from './lib/codex.mjs'
 import { readClaude } from './lib/claude.mjs'
 import { createDrive } from './lib/drive.mjs'
 import { teams } from './lib/team.mjs'
+import { experimentCheckout } from './lib/experiment-checkout.mjs'
 import { releaseWatch } from './lib/release-watch.mjs'
 import { projectInbox } from './lib/project-inbox.mjs'
 import { practice } from './lib/practice.mjs'
@@ -34,6 +36,7 @@ import { readPull } from './lib/github.mjs'
 import { readChanges } from './lib/changes.mjs'
 import { readWorktreeOverview } from './lib/worktree-overview.mjs'
 import { readActivity } from './lib/activity.mjs'
+import { folderRound, withFolders } from './lib/folder-round.mjs'
 
 const types = {
   '.html': 'text/html',
@@ -92,6 +95,7 @@ export async function startServer({
     checkingClaude = false,
     checkingPull = false,
     checkingTracking = false,
+    rounding = false,
     scanning = false
   const prefs = preferences(local.id)
   const memory = workflowMemory(local.id)
@@ -100,6 +104,9 @@ export async function startServer({
   const reviews = native && local.git ? pullFiles((body) => readPull(connections, body)) : undefined
   const drive = explicit && !rehearsal ? createDrive(connections) : undefined
   const workspaces = native && drive ? workspaceFolders({ root, project: local.id }) : undefined
+  // Each purpose has its own list. Neither one can manage worktrees.
+  const watched = withFolders(connections, workspaces, 'activity')
+  const reviewed = withFolders(connections, workspaces, 'git')
   const chats =
     drive &&
     conversations(connections, local.id, {
@@ -108,7 +115,9 @@ export async function startServer({
       workspaces,
       ...conversationAdapters,
     })
-  const team = chats && teams(chats, undefined, { root, project: local.id })
+  const team =
+    chats &&
+    teams(chats, undefined, { root, project: local.id }, local.git && experimentCheckout(connections))
   const inbox = chats && projectInbox(root, local.id)
   const terminals = terminalReturns(async () => {
     if (rehearsal) return []
@@ -294,7 +303,25 @@ export async function startServer({
           checkingPull = false
         }
       }
-      if ((file === 'api/changes' || file === 'api/worktree-overview') && local.git) {
+      if (file === 'api/folder-round') {
+        if (!workspaces || !allows('folder-round') || query !== undefined) return send(403, 'Denied')
+        const body = await jsonBody(req, 32)
+        if (rounding) return send(409, 'Already looking around')
+        rounding = true
+        const job = new AbortController()
+        const cancel = () => job.abort()
+        res.once('close', cancel)
+        try {
+          return json(await folderRound(reviewed.sources, body, job.signal))
+        } finally {
+          res.off('close', cancel)
+          rounding = false
+        }
+      }
+      if (
+        (file === 'api/changes' && (local.git || workspaces)) ||
+        (file === 'api/worktree-overview' && local.git)
+      ) {
         const overview = file === 'api/worktree-overview'
         if (!allows(overview ? 'worktree-overview' : 'changes')) return send(403, 'Denied')
         const body = await jsonBody(req, overview ? 32 : 160)
@@ -308,7 +335,7 @@ export async function startServer({
         res.once('close', cancel)
         try {
           if (overview) return json(await readWorktreeOverview(connections, body, job.signal))
-          return json(await readChanges(connections, body))
+          return json(await readChanges(reviewed, body))
         } finally {
           res.off('close', cancel)
           if (tracking) checkingTracking = false
@@ -383,11 +410,15 @@ export async function startServer({
         const ids = await jsonBody(req, 21000)
         return json(
           await review.mark(ids, async () => {
-            const { events, notes } = await readActivity(connections)
+            const { events, notes } = await readActivity(watched)
             if (!notes) throw new Error('Notes unavailable.')
             return [...events, ...notes].map((item) => item.id)
           }),
         )
+      }
+      if (file === 'api/handled') {
+        if (!allows('handled')) return send(403, 'Denied')
+        return json({ settled: await settleRequests(watched, await jsonBody(req, 2048)) })
       }
       if (file === 'api/return') {
         if (req.method === 'GET') return json(await terminals.list())
@@ -445,7 +476,13 @@ export async function startServer({
         let opened
         const feed =
           native && explicit && !rehearsal
-            ? { sources: async () => (opened = await connections.sources()) }
+            ? {
+                async sources() {
+                  const all = await watched.sources()
+                  opened = all.filter((s) => !s.row?.workspace)
+                  return all
+                },
+              }
             : connections
         const [{ currentEvents, ...activity }, desktop] = await Promise.all([
           readActivity(feed, { usage: !rehearsal }),
@@ -462,7 +499,7 @@ export async function startServer({
         }
         pollDuty(epoch ?? shutdown.signal)
         memory.observe(currentEvents).catch(() => {})
-        const reviewed = await review.load().catch(() => null)
+        const seen = await review.load().catch(() => null)
         if (opened) {
           loadedCheckouts =
             opened.length > 1
@@ -472,10 +509,12 @@ export async function startServer({
                 }))
               : undefined
         }
-        return json({ ...activity, reviewed, simulation: rehearsal?.status() })
+        return json({ ...activity, reviewed: seen, simulation: rehearsal?.status() })
       }
       if (file === 'api/hooks') {
-        const path = await connections.hookRoot(params.get('tree'))
+        const tree = params.get('tree')
+        const added = tree && (await workspaces?.granted('activity'))?.find((s) => s.row.id === tree)
+        const path = added?.path ?? (await connections.hookRoot(tree))
         return json(await hookConfig(path, params.get('host')))
       }
       if (file === 'api/plan') {
@@ -519,6 +558,9 @@ export async function startServer({
       ...(workspaces && {
         workspaces: {
           connect: workspaces.connect,
+          keep: workspaces.keep,
+          allow: workspaces.allow,
+          describe: async (id) => (await workspaces.catalog()).find((row) => row.id === id)?.path,
           disconnect: async (id, current = () => true) => {
             const busy = () => chats.count(id) || team.pendingIn(id)
             if (busy()) return { status: 'busy' }

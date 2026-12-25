@@ -78,7 +78,7 @@ test('both bridges carry real work, never crossing water, the setback or the ope
       const { bridges, court, wing } = plan.passage
       assert.equal(bridges.length, 2)
       assert.equal(layout.passage.wing.front, wing.front)
-      assert.equal(wing.front === depth / 2, office.capacity === 6)
+      assert.equal(Math.abs(wing.front - plan.depth / 2 + plan.frontage.court) < 1e-9, office.capacity === 6)
       assert.equal(plan.seats.filter(([x]) => x > width / 2).length, office.capacity === 6 ? 2 : 1)
       assert.doesNotMatch(miniature(first), /NaN|Infinity|undefined/)
       const a = [court.x - court.w - 0.5, court.z],
@@ -130,7 +130,8 @@ test('the rendered court is an opening in each regional floor and its galleries 
   const { wing, court, bridges } = plan.passage
   for (const region of ['cascadia', 'socal', 'atlantic', 'kyoto', 'venice', 'cape']) {
     const { root, planting } = buildAtelier(plan, region)
-    assert.ok(root.children.length <= 6)
+    // Six solid surfaces and one of thin leaves.
+    assert.ok(root.children.length <= 7)
     planting('Winter')
     root.updateMatrixWorld()
     const sample = (x, z) => {

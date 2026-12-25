@@ -31,7 +31,7 @@ try {
       const frame = await canvas.boundingBox()
       const garden = page.locator('#scene[aria-label^="Corner garden"]')
       if (['atlantic', 'socal'].includes(region)) await page.keyboard.press('v')
-      else await page.mouse.click(frame.x + frame.width * 0.151, frame.y + frame.height * 0.627)
+      else await page.mouse.click(frame.x + frame.width * 0.25, frame.y + frame.height * 0.6)
       await garden.waitFor()
       await page.mouse.move(1, 1)
       await page.waitForTimeout(1420)
@@ -80,7 +80,7 @@ try {
     )
     try {
       await page.goto(base + '#campus')
-      await page.waitForSelector('#campus [data-site="6"]')
+      await page.waitForSelector('#campus [data-site="7"]')
       await page.waitForTimeout(1250)
       if (values.shots) await page.screenshot({ path: join(values.shots, 'campus-' + width + '.png') })
       for (const pin of await page.locator('#campus [data-site]').all()) {
@@ -96,7 +96,7 @@ try {
       await page.waitForURL(base + new URL(postcards[index].link).hash)
       await page.waitForSelector('#labels .label')
       assert.deepEqual(issues, [])
-      console.log(width, 'all seven islands are reachable')
+      console.log(width, 'all seven buildings are reachable')
     } finally {
       await page.close()
     }

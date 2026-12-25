@@ -8,52 +8,24 @@ import { buildGallery } from './gallery.js'
 import { buildWing } from './wing-interior.js'
 import { libraryHearth } from './hearth-library.js'
 import { lobbyBoard } from './blocking.js'
+import { sharedTiles, surface } from './grain.js'
+import { dyed, shadeOf } from './greenery.js'
+import { weave } from './weave.js'
 
-// Fine grain stays attached to the boards and stone as the sun moves.
-// Grayscale, linear-space multipliers keep material colors predictable.
-export function surface(wood, size = 192) {
-  const pixels = new Uint8Array(size * size * 4)
-  const sin = Math.sin
-  let seed = 7
-  for (let row = 0; row < size; row++) {
-    for (let col = 0; col < size; col++) {
-      const x = (col * Math.PI * 2) / size,
-        y = (row * Math.PI * 2) / size
-      seed = (Math.imul(seed, 1664525) + 1013904223) | 0
-      const noise = (seed >>> 0) / 4294967296
-      const wave = y + 0.045 * sin(2 * x + 3 * sin(y)) + 0.02 * sin(x - y)
-      const color = wood
-        ? 232 + 8 * sin(wave * 13) + 6 * sin(wave * 36) + 14 * noise - 28 * sin(24 * wave) ** 16
-        : 235 + 4 * sin(wave * 9) + 14 * noise - (noise < 0.026 ? 56 : 0)
-      const start = (row * size + col) * 4
-      pixels.fill(Math.min(color, 255), start, start + 3)
-      pixels[start + 3] = 255
-    }
-  }
-  const map = new THREE.DataTexture(pixels, size, size)
-  map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.generateMipmaps = true
-  map.minFilter = THREE.LinearMipmapLinearFilter
-  map.magFilter = THREE.LinearFilter
-  map.anisotropy = 4
-  map.needsUpdate = true
-  return map
-}
-
-// The weave is deterministic and identical across regions. Keep the two
-// sources for the renderer's lifetime, like the contact-shadow map. A depth
-// pass can still sample the previous material just after a shell swap.
+// Fine grain stays attached to the boards and stone as the sun moves, and is
+// identical across regions. Keep the two tiles for the renderer's lifetime,
+// like the contact-shadow map. A depth pass can still sample the previous
+// material just after a shell swap.
 export function atelierSurfaces() {
-  const stone = surface(false)
-  const ash = surface(true)
-  stone.userData.shared = ash.userData.shared = true
-  return { stone, ash }
+  return { ...sharedTiles() }
 }
 
 export function buildAtelier(
   {
     form,
     passage,
+    frontage,
+    storey,
     width = 10,
     depth = 7.6,
     glass: study = true,
@@ -97,6 +69,10 @@ export function buildAtelier(
   const stone = material({ map: surfaces?.stone ?? surface(false) })
   const ash = material({ map: surfaces?.ash ?? surface(true), roughness: 0.62 })
   const clay = material()
+  // Fabric shares the clay's draw. Its own vertices say where the weave goes.
+  const cloth = {}
+  // Thin on both sides, so the sun shines through it.
+  const leaf = material({ side: THREE.DoubleSide, roughness: 0.83 })
   const metal = material({ metalness: 0.32, roughness: 0.42 })
   const glass = material({
     color: finishSet.glass,
@@ -121,15 +97,22 @@ export function buildAtelier(
 
   // Bake static detail into one draw per surface finish.
   function place(geo, mat, color, x, y, z) {
+    if (mat === cloth) {
+      geo.userData.cloth = true
+      mat = clay
+    }
     geo.translate(x, y, z)
     // The first tint is spring/summer. Preserve optional fall, dormant and
     // snowy tints until the clay parts are merged into one vertex buffer.
-    const rgb = new THREE.Color(Array.isArray(color) ? color[0] : color)
-    const colors = new Float32Array(geo.attributes.position.count * 3)
-    for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i)
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    const shaded = shadeOf(geo)?.clone()
+    geo.setAttribute('color', new THREE.BufferAttribute(dyed(geo, Array.isArray(color) ? color[0] : color), 3))
+    if (shaded) geo.setAttribute('shade', shaded)
     if (!batches.has(mat)) batches.set(mat, [])
     const part = geo.index ? geo.toNonIndexed() : geo
+    part.userData.cloth = geo.userData.cloth
+    // A plant's own shade stays with it when the season turns.
+    part.userData.shade = part.attributes.shade
+    part.deleteAttribute('shade')
     if (Array.isArray(color)) part.userData.seasons = color
     batches.get(mat).push(part)
   }
@@ -159,9 +142,9 @@ export function buildAtelier(
   }
 
   const { X, Z, galleryEnd, gallery, half, back, left } = buildEnvelope(
-    { width, depth, study, loft, headquarters, floor, veranda, region },
+    { width, depth, study, loft, headquarters, floor, veranda, region, frontage, storey },
     { finishSet, cedar, coastal, patio, oak, blonde, bronze, brass, cream },
-    { block, place, turned, stone, ash, clay, metal, glass, paper },
+    { block, place, turned, stone, ash, clay, cloth, metal, glass, paper, leaf },
   )
 
   function wire(from, to, radius, mat = metal, color = brass) {
@@ -175,7 +158,7 @@ export function buildAtelier(
     place(tube, mat, color, center.x, center.y, center.z)
   }
 
-  const kit = { block, place, turned, wire, metal, ash, stone, glass, paper, clay }
+  const kit = { block, place, turned, wire, metal, ash, stone, glass, paper, clay, cloth, leaf }
   buildWing({ form, width, depth, passage }, finishSet, kit)
   if (rooftop) skyTerrace(telescope, width, depth, kit)
   if (headquarters && floor === 2) archive([3.02, -Z + 0.21], kit)
@@ -536,22 +519,30 @@ export function buildAtelier(
     if (previousTint === index) return
     previousTint = index
     const tint = new THREE.Color()
-    for (const { colors, start, end, tones } of patches) {
+    for (const { colors, start, end, tones, shade } of patches) {
       tint.set(tones[index])
-      for (let i = start; i < end; i++) colors.setXYZ(i, tint.r, tint.g, tint.b)
+      for (let i = start; i < end; i++) {
+        const s = shade ? shade.getX(i - start) : 1
+        colors.setXYZ(i, tint.r * s, tint.g * s, tint.b * s)
+      }
     }
-    if (patches.length) patches[0].colors.needsUpdate = true
+    for (const { colors } of patches) colors.needsUpdate = true
   }
   for (const [mat, geometries] of batches) {
+    if (geometries.some((g) => g.userData.cloth)) {
+      weave(mat, { parts: true })
+      for (const g of geometries)
+        g.setAttribute('cloth', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(+!!g.userData.cloth), 1))
+    }
     const mesh = new THREE.Mesh(mergeGeometries(geometries), mat)
-    if (mat === clay) {
-      hearthPose?.attach(mesh)
+    if (mat === clay) hearthPose?.attach(mesh)
+    if (mat === clay || mat === leaf) {
       const colors = mesh.geometry.attributes.color
       let start = 0
       for (const part of geometries) {
         const end = start + part.attributes.position.count
         const tones = part.userData.seasons
-        if (tones) patches.push({ colors, start, end, tones })
+        if (tones) patches.push({ colors, start, end, tones, shade: part.userData.shade })
         start = end
       }
     }

@@ -27,8 +27,12 @@ export function mouseBeat(phase) {
 export const greetingLength = 2.36
 export function deskGreeting(pose, time, azimuth, elevation) {
   if (!(time >= 0 && time < greetingLength)) return
+  const off = azimuth - pose.yaw
+  const side = Math.abs(off) > Math.PI ? Math.atan2(Math.sin(off), Math.cos(off)) : off
+  // On the way somewhere, a glance to the side. Nobody turns right round.
+  const passing = pose.walk > 0 && !(pose.sit > 0) ? 0.85 * (1 - smooth(Math.abs(side), 1.5, 2.2)) : 0
   const free =
-    smooth(pose.sit, 0.85, 1) *
+    Math.max(smooth(pose.sit, 0.85, 1), passing) *
     (1 -
       Math.max(
         pose.wave ?? 0,
@@ -42,7 +46,7 @@ export function deskGreeting(pose, time, azimuth, elevation) {
         Math.abs(pose.offer ?? 0),
       ))
   if (!free) return
-  const turn = Math.max(-0.64, Math.min(0.64, azimuth - pose.yaw))
+  const turn = Math.max(-0.64, Math.min(0.64, side))
   const face = free * pulse(time, 0.08, 0.58, 1.34, greetingLength)
   return {
     weight: face,

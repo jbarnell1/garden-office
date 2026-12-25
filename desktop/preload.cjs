@@ -48,9 +48,23 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
     if (typeof remember !== 'boolean') return { status: 'invalid' }
     return ipcRenderer.invoke('garden:choose-workspace', await active, remember)
   },
+  gatherFolders: async (kind) => {
+    if (!['folders', 'file'].includes(kind)) return { status: 'invalid' }
+    return ipcRenderer.invoke('garden:gather-folders', await active, kind)
+  },
   disconnectWorkspace: async (id) => {
     if (typeof id !== 'string' || !/^[a-f0-9]{24}$/.test(id)) return { status: 'invalid' }
     return ipcRenderer.invoke('garden:disconnect-workspace', await active, id)
+  },
+  office: async () => ipcRenderer.invoke('garden:office', await active),
+  nameOffice: async (name) => {
+    if (typeof name !== 'string' || name.length > 160) return { status: 'invalid' }
+    return ipcRenderer.invoke('garden:name-office', await active, name)
+  },
+  folderAccess: async (id, kind, on) => {
+    if (typeof id !== 'string' || !/^[a-f0-9]{24}$/.test(id) || !['git', 'activity'].includes(kind))
+      return { status: 'invalid' }
+    return ipcRenderer.invoke('garden:folder-access', await active, id, kind, on === true)
   },
   signInCodex: async () => ipcRenderer.invoke('garden:codex-sign-in', await active),
   officeView: async (ids) => {
@@ -62,6 +76,7 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
     return ipcRenderer.invoke('garden:design', await active, region, floors)
   },
   campus: () => ipcRenderer.invoke('garden:campus'),
+  looks: async () => ipcRenderer.invoke('garden:looks', await active),
   claudeCampus: async () => ipcRenderer.invoke('garden:claude-campus', await active),
   leaveClaudeCampus: async () => ipcRenderer.invoke('garden:claude-leave', await active),
   visitClaude: async (key) => ipcRenderer.invoke('garden:claude-visit', await active, key),

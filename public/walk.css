@@ -1,0 +1,633 @@
+/* On foot the room fills the window. A conversation keeps its own panel. */
+body.walking header,
+.walking .location .top,
+.walking .location .under,
+.walking #lift-panel,
+.walking #table-note,
+.walking #roomHint,
+.walking #desk-caption {
+  display: none !important;
+}
+body.walking main {
+  width: 100%;
+  height: 100dvh;
+  padding: 0;
+  overflow: hidden;
+}
+body.walking main .location {
+  margin: 0;
+  border-radius: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.walking #scene {
+  filter: none;
+  outline: 0;
+}
+body.walking aside {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 8;
+  margin: 0;
+  width: min(384px, calc(100% - 32px));
+  box-shadow: 0 8px 40px #2b21152e;
+  transition: opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1), transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+body.walking:not(.walk-talking) aside {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(14px);
+  pointer-events: none;
+}
+.walking aside > :not(#profile, #conversation, #returnStatus) {
+  display: none !important;
+}
+#walk {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  color: var(--ink);
+  font-size: 13px;
+}
+#walk button {
+  pointer-events: auto;
+}
+#walk button.walk-focus {
+  pointer-events: none;
+}
+#walk kbd {
+  min-width: 21px;
+  padding: 1px 6px;
+  font: 700 11px/17px DM, sans-serif;
+  text-align: center;
+  color: #29483d;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 1px 0 #2b3a2f3d, 0 0 0 1px #2b3a2f1c;
+}
+#walk kbd:empty {
+  display: none;
+}
+.walk-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: #fffdf4;
+  box-shadow: 0 0 0 1.5px #2e2a1f6b;
+  transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.walk-dot.on {
+  transform: scale(1.6);
+}
+.walk-focus {
+  border: 0;
+  color: inherit;
+  font: inherit;
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 20px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(360px, 80%);
+  padding: 7px 13px 7px 8px;
+  border-radius: 20px;
+  background: #fffef6f2;
+  box-shadow: 0 3px 16px #2b211529;
+  font-weight: 650;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 0.13s, transform 0.13s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.walk-focus.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.walk-focus span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.walk-focus.ask {
+  background: #fff0ca;
+  color: #6d3f0f;
+}
+.walk-where {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  display: grid;
+  gap: 1px;
+  padding: 8px 14px;
+  border-radius: 15px;
+  background: #fffef6d9;
+  box-shadow: 0 2px 12px #2b211517;
+}
+.walk-where b {
+  font: 500 16px Fraunces, serif;
+}
+.walk-where span {
+  font-size: 12px;
+  color: #55665b;
+}
+.walk-side {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.walk-talking .walk-side {
+  right: 446px;
+}
+.walk-need,
+.walk-link,
+.walk-arrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 6px 12px 6px 14px;
+  border: 0;
+  border-radius: 20px;
+  background: #fff0ca;
+  color: #6d3f0f;
+  font: 650 13px DM, sans-serif;
+  box-shadow: 0 3px 16px #2b211529;
+}
+.walk-need::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d67733;
+}
+.walk-link {
+  background: #fffef6e6;
+  color: #55665b;
+}
+.walk-arrow {
+  position: absolute;
+  top: 44%;
+}
+.walk-arrow b {
+  display: flex;
+  flex: none;
+}
+.walk-arrow[data-side='right'] {
+  right: 20px;
+  flex-direction: row-reverse;
+}
+.walk-arrow[data-side='left'] {
+  left: 20px;
+}
+.walk-arrow[data-side='left'] b {
+  transform: scaleX(-1);
+}
+.walk-talking :is(.walk-arrow, .walk-dot, .walk-focus) {
+  visibility: hidden;
+}
+.walk-keys {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px 16px;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  padding: 8px 15px;
+  border-radius: 20px;
+  background: #fffef6d9;
+  box-shadow: 0 2px 12px #2b211517;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.walk-keys.on {
+  opacity: 1;
+}
+#walk:has(.walk-card:not([hidden])) .walk-keys,
+.walk-talking .walk-keys {
+  opacity: 0;
+}
+.walk-keys span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.walk-note {
+  position: absolute;
+  left: 50%;
+  top: 74px;
+  width: max-content;
+  max-width: min(440px, calc(100% - 40px));
+  padding: 9px 16px;
+  border-radius: 18px;
+  background: #203d33f0;
+  color: #fffdf2;
+  font-weight: 600;
+  opacity: 0;
+  transform: translate(-50%, -5px);
+  transition: opacity 0.18s, transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.walk-note.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.walk-said,
+.walk-told {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.walk-card {
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  gap: 8px;
+  width: min(310px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 22px;
+  border-radius: 24px;
+  background: #fffefaf7;
+  box-shadow: 0 12px 60px #2b211540;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+.walk-card h2 {
+  font: 500 24px Fraunces, serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.walk-card p {
+  margin-bottom: 6px;
+  color: #55665b;
+  line-height: 1.45;
+}
+.walk-card button {
+  min-height: 42px;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--green);
+  font-weight: 650;
+}
+.walk-card button > span {
+  flex: 1;
+  text-align: left;
+}
+#walk .walk-main {
+  background: var(--green);
+  color: #fff;
+}
+.walk-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 8px 2px 0;
+}
+.walk-card dd {
+  margin: 0;
+}
+.walk-veil {
+  position: absolute;
+  inset: 0;
+  background: #1c2a25;
+  opacity: 0;
+  transition: opacity 0.18s ease-out;
+}
+.walk-veil.on {
+  opacity: 1;
+}
+.walk-veil.cut {
+  transition: none;
+}
+/* One stride at a time dims the room. Only a journey goes dark. */
+.walk-veil.light {
+  transition-duration: 0.1s;
+}
+.walk-veil.light.on {
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* A fade is the gentle way to arrive, so the page's blanket rule can't cut it. */
+  .walk-veil {
+    transition: opacity 0.18s ease-out !important;
+  }
+  body.walking aside,
+  .walk-focus,
+  .walk-note {
+    transition: opacity 0.15s;
+    transform: none;
+  }
+  .walk-focus,
+  .walk-note {
+    transform: translateX(-50%);
+  }
+}
+#walk-list {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  z-index: 9;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(430px, calc(100% - 32px));
+  max-height: 70%;
+  padding: 10px;
+  border-radius: 24px;
+  background: #fffefaf7;
+  box-shadow: 0 12px 60px #2b211540;
+  transform: translateX(-50%);
+}
+#walk-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px 10px;
+  color: var(--quiet);
+  border-bottom: 1px solid var(--line);
+}
+#walk-list input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: 500 16px DM, sans-serif;
+}
+#walk-places {
+  overflow: auto;
+  padding-top: 6px;
+  scrollbar-width: thin;
+}
+#walk-places button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+#walk-places svg {
+  flex: none;
+  color: var(--accent);
+}
+#walk-places button:hover,
+#walk-places button:focus-visible {
+  background: var(--soft);
+}
+#walk-places b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#walk-places small {
+  margin-left: auto;
+  flex: none;
+  color: var(--quiet);
+}
+#walk-places .ask small,
+#walk-places .ask svg {
+  color: #9a5410;
+}
+#walk-list p {
+  padding: 16px 12px;
+  color: var(--quiet);
+}
+/* A panel has the floor. Where you are can wait, unless you're talking there. */
+.walk-busy:not(.walk-talking) :is(.walk-where, .walk-keys, .walk-side) {
+  visibility: hidden;
+}
+.walk-tones {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  color: #55665b;
+  font-size: 13px;
+}
+.walk-tones span {
+  margin-right: auto;
+}
+.walk-card .walk-tones button {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid #fffef9;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 1px #2f4a3b33;
+}
+.walk-card .walk-tones button[aria-checked='true'] {
+  box-shadow: 0 0 0 2px #2f6b4f;
+}
+
+#walk-comfort {
+  display: grid;
+  gap: 2px;
+  padding: 4px 6px 8px;
+}
+#walk-comfort[hidden],
+.walk-card dl[hidden] {
+  display: none;
+}
+#walk-comfort label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#walk-comfort span {
+  flex: 1;
+}
+#walk-comfort small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: #55665b;
+}
+#walk-comfort input {
+  accent-color: var(--green);
+}
+#walk-comfort input[type='checkbox'] {
+  width: 19px;
+  height: 19px;
+}
+#walk-comfort input[type='range'] {
+  width: 130px;
+}
+/* By touch, what is in reach becomes a button and the corners replace the keys. */
+.walk-round,
+.walk-thumb {
+  display: none;
+}
+#walk:not(.by-touch) [data-for='stick'] {
+  display: none;
+}
+.by-touch .walk-round:not([hidden]) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #fffef6e6;
+  color: var(--ink);
+  box-shadow: 0 2px 12px #2b211529;
+}
+.by-touch .walk-need {
+  min-height: 44px;
+}
+.by-touch .walk-need kbd {
+  display: none;
+}
+#walk.by-touch button.walk-focus {
+  top: auto;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  min-height: 48px;
+  padding: 10px 20px;
+  border-radius: 26px;
+  font-size: 15px;
+}
+/* A tap leaves its hover behind. */
+#walk button.walk-focus:not(.ask):hover {
+  background: #fffef6f2;
+}
+#walk button.walk-focus.ask:hover {
+  background: #fff0ca;
+}
+#walk.by-touch button.walk-focus.on {
+  pointer-events: auto;
+}
+.with-stick .walk-thumb {
+  position: absolute;
+  left: 22px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: #fffef65c;
+  box-shadow: inset 0 0 0 2px #fffef6b8, 0 2px 14px #2b21151f;
+  pointer-events: auto;
+  touch-action: none;
+}
+.walk-thumb i {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #fffef6ec;
+  box-shadow: 0 2px 9px #2b21153d;
+}
+.walk-talking .walk-thumb,
+.walk-busy .walk-thumb {
+  visibility: hidden;
+}
+@media (max-width: 800px) {
+  /* A phone reads a conversation from the bottom, with the person above it. */
+  body.walking main aside,
+  body.walking main aside:has(> #conversation:not([hidden])) {
+    top: auto;
+    left: 6px;
+    right: 6px;
+    bottom: max(5px, env(safe-area-inset-bottom));
+    width: auto;
+    margin: 0;
+    height: min(63dvh, 100%);
+    max-height: 63dvh;
+    overflow: auto;
+  }
+  body.walking main:has(aside > #conversation:not([hidden])) .location {
+    display: block;
+    height: 100%;
+  }
+  .walk-where {
+    top: calc(12px + env(safe-area-inset-top));
+    left: 12px;
+    max-width: 44%;
+  }
+  .walk-where b,
+  .walk-where span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .walk-side,
+  .walk-talking .walk-side {
+    top: calc(12px + env(safe-area-inset-top));
+    right: 12px;
+  }
+  .walk-need {
+    max-width: 38vw;
+  }
+  .walk-need span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 800px) and (max-height: 570px) {
+  body.walking main aside,
+  body.walking main aside:has(> #conversation:not([hidden])) {
+    top: 0;
+    left: auto;
+    right: 0;
+    bottom: 0;
+    width: min(420px, 60%);
+    height: 100%;
+    max-height: none;
+  }
+}
+/* The browser only rings what a keyboard focused. */
+.by-pad .walk-card :focus,
+.by-pad ~ #walk-list :focus {
+  outline: 3px solid #d67733;
+  outline-offset: 2px;
+}
+/* Next to a lift button, so the one below stays in sight. */
+#walk:not(.by-touch) .walk-focus.beside {
+  translate: calc(50% + 98px) -34px;
+}
+@media (max-width: 640px) {
+  #walk:not(.by-touch) .walk-focus.beside {
+    translate: 0 120px;
+  }
+}
+/* Focusing something near the edge would scroll the picture sideways. */
+body.walking main,
+.walking #stage,
+.walking #walk {
+  overflow: clip;
+}

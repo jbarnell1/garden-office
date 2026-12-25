@@ -2,12 +2,15 @@ import { contour, feather } from './plumage.js'
 import { loft } from './garden-craft.js'
 import * as T from './three.js'
 import { atelierKit } from './atelier-kit.js'
+import { riser } from './levels.js'
 import { bayCentre, bayDepth } from './veranda-plan.js'
 import { smooth } from './blocking.js'
 import { pulse } from './gesture-beats.js'
 
 // A single visitor on the central cap rail between passing flocks.
 export function railMartin(parent, plan) {
+  const rail = plan.frontage ? 0.545 - riser : 0.683
+  const front = plan.depth / 2 + (plan.frontage ? plan.frontage.reach - 0.055 : bayDepth * 0.977)
   const root = new T.Group()
   root.name = 'Terrace martin'
   parent.add(root)
@@ -143,8 +146,8 @@ export function railMartin(parent, plan) {
       pulse(t, 22.17, 22.32, 22.33, 22.46)
     root.position.set(
       bayCentre(plan.width) + 0.077 + 0.118 * u - land * 3.5 + leave * 4,
-      0.683 + flight * 2.15 + 0.089 * hop,
-      plan.depth / 2 + bayDepth * 0.977 + flight * 3.5,
+      rail + flight * 2.15 + 0.089 * hop,
+      front + flight * 3.5,
     )
     root.scale.setScalar(1.12 * pulse(t, 14, 14.45, 24.52, 25))
     // Feet stay planted during the two quick looks. The eyes lead the

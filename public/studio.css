@@ -1122,9 +1122,32 @@ summary {
   color: #7e420c;
   border-color: #f5d5a4;
 }
+/* How many helpers someone has. They work for one person, so there is one. */
+#labels .crew {
+  flex: none;
+  box-sizing: border-box;
+  width: max-content;
+  height: auto;
+  min-width: 22px;
+  margin: -1px -3px -1px 2px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  border-radius: 9px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: #35604b;
+  background: #e1eed9;
+}
+#labels .crew[hidden] {
+  display: none;
+}
 #labels .label.message {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   border-radius: 14px;
   row-gap: 1px;
   column-gap: 6px;
@@ -1194,7 +1217,7 @@ summary {
     height: 26px;
   }
 }
-@media (min-width: 801px) and (max-height: 940px) {
+@media (min-width: 801px) and (max-height: 1040px) {
   #clips .clip small {
     display: none;
   }
@@ -1207,7 +1230,7 @@ summary {
     width: 29px;
   }
 }
-@media (max-width: 800px), (max-height: 940px) {
+@media (max-width: 800px), (max-height: 1040px) {
   #clips {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1217,7 +1240,7 @@ summary {
     grid-column: 1 / -1;
   }
 }
-@media (min-width: 801px) and (max-height: 940px) {
+@media (min-width: 801px) and (max-height: 1040px) {
   #clips .clip {
     margin: 0;
     padding: 3px;
@@ -1684,4 +1707,416 @@ main[data-setting='hillside'] .location {
   background: var(--soft);
   font-size: 12px;
   font-weight: 650;
+}
+/* Eight moments fit beside the player on a short laptop screen. */
+@media (min-width: 801px) and (max-height: 780px) {
+  #clips {
+    gap: 2px 4px;
+  }
+  #clips .clip {
+    min-height: 31px;
+    padding: 1px 3px;
+  }
+  #clips .clip > span {
+    width: 24px;
+    height: 24px;
+  }
+}
+#office-looks .look-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding: 7px 3px;
+  margin: 0 -3px;
+}
+#office-looks .look-row button {
+  flex: 0 0 104px;
+  scroll-snap-align: start;
+  display: grid;
+  gap: 5px;
+  padding: 4px 4px 7px;
+  border-radius: 13px;
+  background: #fbf7ea;
+  border: 1px solid #e8e2d0;
+  text-align: center;
+}
+#office-looks .look-row button[aria-pressed='true'] {
+  border-color: var(--green);
+  box-shadow: 0 0 0 1px var(--green);
+}
+#office-looks .look-row img {
+  width: 100%;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+#office-looks .look-row b {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.look-back {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 16px;
+  background: #e6efe2;
+  color: var(--green);
+}
+.look-back[hidden] {
+  display: flex;
+  visibility: hidden;
+}
+
+/* Scrolling, dragging and the keys already move the camera. With a mouse, its
+   buttons fade until you reach for the corner. They keep their places, so
+   nothing moves under the pointer. */
+.tools {
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+.tools button,
+.tools i {
+  transition: opacity 0.16s;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 781px) {
+  .tools:not(:hover, :focus-within) {
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .tools:not(:hover, :focus-within) :is(button:not(#percent, [aria-pressed='true']), i) {
+    opacity: 0;
+  }
+  .tools:not(:hover, :focus-within) #percent {
+    background: #fffefae0;
+  }
+}
+
+/* Buttons that belong to things in the room. They stand over the object and
+   move with it, so there is nothing to look up in a corner. */
+#lift-panel,
+#table-note {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+}
+#lift-panel {
+  width: 0;
+  height: 0;
+}
+#lift-panel[hidden],
+#table-note[hidden] {
+  display: none;
+}
+#lift-panel button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #284d3f;
+  background: #fffef9f2;
+  border: 1px solid #fff9;
+  border-radius: 20px;
+  box-shadow: 0 2px 9px #5338201c;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#lift-panel i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  background: #e2eed9;
+}
+#lift-panel .lift-here {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 3px;
+  min-width: 0;
+  min-height: 0;
+  transform: translateX(-50%);
+}
+/* A finger needs more room than the lamp shows. */
+#lift-panel .lift-here::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+#lift-panel .lift-here i {
+  color: #fffef7;
+  background: var(--green);
+}
+#lift-panel .ask i {
+  color: #7e420c;
+  background: #ffdfa8;
+}
+#lift-panel .lift-here.ask {
+  box-shadow: 0 0 0 3px #f0b45c70;
+}
+/* Something new on another floor, in the colour of a desk lamp. A person who
+   is waiting always comes first, and turns the whole number amber. */
+#lift-panel .fresh i {
+  position: relative;
+}
+#lift-panel .fresh i::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffb63d;
+  box-shadow:
+    0 0 0 2px #fffef9,
+    0 0 7px 2px #ffb63d8c;
+}
+.lift-floors .fresh small {
+  color: #47705c;
+}
+.lift-floors {
+  position: absolute;
+  left: -15px;
+  bottom: 36px;
+  width: max-content;
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+}
+.inward .lift-floors {
+  left: auto;
+  right: -15px;
+  justify-items: end;
+}
+.lift-floors button {
+  padding: 3px 12px 3px 3px;
+  min-height: 36px;
+  max-width: min(240px, var(--space));
+}
+.inward .lift-floors button {
+  flex-direction: row-reverse;
+  padding: 3px 3px 3px 12px;
+}
+.lift-floors span {
+  display: grid;
+  min-width: 0;
+  text-align: start;
+  line-height: 1.2;
+}
+.lift-floors b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.inward .lift-floors span {
+  text-align: end;
+}
+.lift-floors small {
+  font-size: 11px;
+  font-weight: 500;
+  color: #8a4b12;
+}
+#lift-panel .lift-floors button:hover {
+  color: white;
+  background: var(--green);
+}
+#lift-panel .lift-floors button:hover small {
+  color: inherit;
+}
+#lift-panel:not(.open) .lift-floors {
+  visibility: hidden;
+}
+/* The bubble's tail points at the table. */
+#table-note {
+  width: 0;
+  height: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  background: none;
+  overflow: visible;
+}
+#table-note > span {
+  position: absolute;
+  left: 0;
+  bottom: 9px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  transform: translateX(-50%);
+  border-radius: 20px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: #fffef7;
+  background: var(--green);
+  box-shadow: 0 4px 14px #29443638;
+}
+#table-note > span::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  transform: translateX(-50%) rotate(45deg);
+  background: inherit;
+}
+#table-note:focus-visible {
+  outline: none;
+}
+#table-note:focus-visible > span {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+@media (max-width: 800px) {
+  .lift-floors {
+    gap: 4px;
+    bottom: 32px;
+  }
+  .lift-floors button {
+    min-height: 38px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lift-floors button {
+    transform-origin: 14px 100%;
+    transition:
+      transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1),
+      opacity 0.14s,
+      background 0.14s,
+      color 0.14s;
+  }
+  .inward .lift-floors button {
+    transform-origin: calc(100% - 14px) 100%;
+  }
+  #lift-panel.open .lift-floors button {
+    transition-delay: var(--wait), var(--wait), 0s, 0s;
+  }
+  .lift-floors {
+    transition: visibility 0s;
+  }
+  #lift-panel:not(.open) .lift-floors {
+    transition-delay: 0.14s;
+  }
+  #lift-panel:not(.open) .lift-floors button {
+    transform: translateY(10px) scale(0.9);
+    opacity: 0;
+  }
+  #table-note > span {
+    transform-origin: 50% calc(100% + 9px);
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @starting-style {
+    #table-note > span {
+      transform: translateX(-50%) scale(0.9);
+      opacity: 0;
+    }
+  }
+  .pill,
+  #sheet .primary,
+  .campus-go {
+    transition:
+      transform 0.14s cubic-bezier(0.23, 1, 0.32, 1),
+      background 0.14s;
+  }
+  button.pill:active,
+  #sheet .primary:active,
+  .campus-sign:active .campus-go {
+    transform: scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  #table-note:hover > span {
+    transform: translateX(-50%) translateY(-2px) scale(1.06);
+  }
+}
+/* With a mouse, the panel's copies rest while the room shows its own. */
+@media (hover: hover) and (pointer: fine) and (min-width: 801px) {
+  .room-leads :is([data-act='prevFloor'], [data-act='nextFloor'], #gather) {
+    transition: opacity 0.16s;
+  }
+  .room-leads:not(:hover, :focus-within) :is([data-act='prevFloor'], [data-act='nextFloor'], #gather) {
+    opacity: 0;
+  }
+}
+#door-note {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  overflow: visible;
+}
+#door-note[hidden] {
+  display: none;
+}
+#door-note > span {
+  position: absolute;
+  left: 0;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  padding: 6px;
+  transform: translateX(-50%);
+  border-radius: 20px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: #284d3f;
+  background: #fffef9f2;
+  box-shadow: 0 2px 9px #5338201c;
+}
+/* The words arrive when the steps or the figure are pointed at. */
+#door-note b {
+  display: none;
+  align-items: center;
+  gap: 7px;
+  padding: 0 5px 0 7px;
+  font-weight: 600;
+}
+#door-note:is(:hover, :focus-visible, .on) b {
+  display: flex;
+}
+#door-note kbd {
+  padding: 1px 6px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 11px;
+  background: #e4ecdc;
+}
+#door-note:focus-visible {
+  outline: none;
+}
+#door-note:focus-visible > span {
+  outline: 3px solid #d98a2b;
+  outline-offset: 2px;
+}
+@media (hover: none) {
+  #door-note > span {
+    padding: 14px;
+  }
+  #door-note kbd {
+    display: none;
+  }
 }

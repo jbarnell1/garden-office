@@ -7,82 +7,29 @@ import { gardenBays } from './garden-bays.js'
 import { roofline } from './roof.js'
 import { windowShelf } from './window-shelf.js'
 import { windowActors, windowDesk } from './window-actors.js'
-import { bayCentre, bayRadius, verandaOutline } from './veranda-plan.js'
+import { planFrontage } from './veranda-plan.js'
+import { riser } from './levels.js'
+import { sunWidth } from './soft-shadow.js'
 import { fitLens, aimLens } from './lens.js'
+import { renderLandscape, renderVeil, terrainBlocks } from './exterior-depth.js'
 import * as T from './three.js'
 
+import { promenadeModel } from './promenade.js'
 import { courtyard } from './courtyard.js'
 const step = 3.48
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const clamp = T.MathUtils.clamp
-
-function veranda(model, kit, region, width, y, z) {
-  const { post, trim, rail, floor } = finish(region)
-  const x = bayCentre(width)
-  const edge = verandaOutline(region)
-  const shape = new T.Shape(edge.map(([u, v]) => new T.Vector2(u, -v)))
-  const slab = new T.Mesh(
-    new T.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: false }).rotateX(-Math.PI / 2),
-    new T.MeshLambertMaterial({ color: floor[2] }),
-  )
-  slab.name = 'Meeting terrace'
-  slab.position.set(x, y - 0.03, z)
-  slab.castShadow = slab.receiveShadow = true
-  model.add(slab)
-  for (const [i, [a, b]] of edge.entries()) {
-    if (i) {
-      const [c, d] = edge[i - 1]
-      const length = Math.hypot(a - c, b - d)
-      const beam = (color, rise, h, span) =>
-        kit.box(
-          color,
-          x + (a + c) / 2,
-          y + rise,
-          z + (b + d) / 2,
-          length + 0.03,
-          h,
-          span,
-          0,
-          Math.atan2(d - b, a - c),
-        )
-      beam(trim, 0.03, 0.13, 0.063)
-      beam(post, 0.18, 0.09, 0.105)
-      beam(rail, 0.785, 0.037, 0.057)
-      beam(post, 0.835, 0.066, 0.089)
-      if (region === 'socal') {
-        beam(rail, 0.42, 0.02, 0.04)
-        beam(rail, 0.6, 0.02, 0.04)
-      } else {
-        const count = Math.ceil(length / (region === 'atlantic' ? 0.21 : 0.86))
-        for (let j = 1; j < count; j++)
-          kit.box(
-            region === 'atlantic' ? post : rail,
-            x + c + ((a - c) * j) / count,
-            y + 0.51,
-            z + d + ((b - d) * j) / count,
-            0.034,
-            0.59,
-            0.034,
-          )
-      }
-    }
-    if (region === 'socal' && i % 3) continue
-    kit.box(rail, x + a, y + 0.5, z + b, 0.068, 0.69, 0.068)
-    kit.box(0xe0ac68, x + a, y + 0.884, z + b, 0.094, 0.038, 0.095)
-    if (!i || i === edge.length - 1) {
-      kit.lamp(x + a, y + 1.014, z + b, 0.148, 0.198, 0.148)
-      for (const h of [0.916, 1.123]) kit.box(trim, x + a, y + h, z + b, 0.202, 0.055, 0.202)
-    }
-  }
-  kit.trough(x, y + 0.176, z + 1.324, 1.31)
-}
 
 // The front elevation is a directory. Each bay maps to a numbered desk,
 // even when a workstation faces a different way in the room.
 export function elevation(floors) {
   const width = Math.max(...floors.map((f) => f.plan.width))
   const depth = Math.max(...floors.map((f) => f.plan.depth))
-  const passage = circulation({ width, depth, form: floors[0].plan.form })
+  // The rooms stop short of the garden court. Balconies fill the difference.
+  const court = Math.max(0, ...floors.map((f) => f.plan.frontage?.court ?? 0))
+  const front = depth / 2 - court
+  const interior = Math.max(...floors.map((f) => f.plan.interior ?? f.plan.depth))
+  const passage = circulation({ width, depth, interior, form: floors[0].plan.form })
   const bays = floors.flatMap((f, level) =>
     f.people.map((p, index) => {
       const east = (i) => !!passage && f.plan.stations[i][0] > f.plan.width / 2
@@ -97,14 +44,14 @@ export function elevation(floors) {
         span,
         x: slab.x + (row.indexOf(index) + 0.5) * span - (slab.width - 0.64) / 2,
         y: level * step,
-        z: wing ? slab.front : depth / 2,
+        z: wing ? slab.front : front,
       }
     }),
   )
-  return { width, depth, height: step * floors.length, bays, passage, extension: passage?.extension ?? 0 }
+  return { width, depth, court, front, height: step * floors.length, bays, passage, extension: passage?.extension ?? 0 }
 }
 
-export function createBuilding(renderer, dispose) {
+export function createBuilding(renderer, dispose, develop) {
   const camera = new T.PerspectiveCamera(45, 1, 0.1, 1200)
   const scene = new T.Scene()
   const occupants = windowActors(scene)
@@ -175,6 +122,7 @@ export function createBuilding(renderer, dispose) {
   let halfSpan = 1
   let gardenPose
   let key, model, layout, windows, az, el, zoom, offsetX, offsetY
+  let landscape
   function reset() {
     az = 0.335
     el = 0.224
@@ -194,10 +142,15 @@ export function createBuilding(renderer, dispose) {
     model = new T.Group()
     scene.add(model)
     layout = elevation(floors)
-    const { width: w, depth: d, height: h, bays } = layout
-    const z = d / 2,
-      x = w / 2
-    const radius = Math.hypot(x + layout.extension + 1, z + 1, h / 2 + 3)
+    const { width: w, height: h, bays, court, front } = layout
+    // Walls and roof share a centre behind the court. Steps, balconies and
+    // the garden keep the edge that the hillside is graded to.
+    const d = layout.depth - court,
+      edge = layout.depth / 2,
+      z = d / 2,
+      x = w / 2,
+      set = -court / 2
+    const radius = Math.hypot(x + layout.extension + 1, edge + 1, h / 2 + 3)
     sun.target.position.set(0, h / 2, 0)
     Object.assign(sun.shadow.camera, {
       left: -radius,
@@ -208,6 +161,7 @@ export function createBuilding(renderer, dispose) {
       far: 2 * radius + 6,
     })
     sun.shadow.camera.updateProjectionMatrix()
+    sunWidth(sun)
     sunMinute = null
     const snow = season === 'Winter'
     const coastal = hasSashes(region)
@@ -220,11 +174,18 @@ export function createBuilding(renderer, dispose) {
       cream = 0xffedce
     const kit = facadeKit(region, season)
     const { box, part, trough, lamp } = kit
+    const body = {
+      ...kit,
+      box: (c, a, b, u, ...rest) => box(c, a, b, u + set, ...rest),
+      part: (kind, c, a, b, u, ...rest) => part(kind, c, a, b, u + set, ...rest),
+      trough: (a, b, u, ...rest) => trough(a, b, u + set, ...rest),
+      lamp: (a, b, u, ...rest) => lamp(a, b, u + set, ...rest),
+    }
     lighting = kit.lighting
     panelling(region)
     function sideWall(side, y, terrace) {
       const at = (tint, inset, height, along, thickness, high, wide, glow = false) =>
-        part(glow ? 'lamp' : 'box', tint, side * (x + inset), y + height, along, thickness, high, wide)
+        body.part(glow ? 'lamp' : 'box', tint, side * (x + inset), y + height, along, thickness, high, wide)
       // A few transoms catch warm light from the hall after closing.
       const hall = (i) => (i + Math.round(y / step)) % 3 === 1
       at(cedar ? trim : wall, -0.04, 1.72, 0, 0.16, 3.22, d)
@@ -264,25 +225,25 @@ export function createBuilding(renderer, dispose) {
             }
           } else {
             const pier = (kind, c, q, v, b, ...sizes) =>
-              part(kind, c, side * (x + b), v, q, ...sizes, 0, (side * Math.PI) / 2)
+              body.part(kind, c, side * (x + b), v, q, ...sizes, 0, (side * Math.PI) / 2)
             arcade(pier, u, y + 2.123, 0.155, wide + 0.156, 0.811, 0.129, region)
           }
           at(coastal ? wood : bronze, 0.16, 0.669, u, 0.302, 0.126, wide + 0.231)
         }
       }
       at(wood, -0.17, 1.76, z - 0.9, 0.34, 3.25, 1.99)
-      if (side < 0 || !terrace) trough(side * (x - 0.86), y + 0.17, z + 0.15, 1.24)
+      if (side < 0 || !terrace) body.trough(side * (x - 0.86), y + 0.17, z + 0.15, 1.24)
     }
 
     // Foundation, shaded soffits and wrap-around balconies.
-    box(0x8b7160, 0, -0.22, 0, w + 0.42, 0.42, d + 0.5)
+    body.box(0x8b7160, 0, -0.22, 0, w + 0.42, 0.42, d + 0.5)
     for (let row = 0; row <= floors.length; row++) {
       const y = row * step
       const roof = row === floors.length
       const extra = roof && cedar ? 1.44 : 0.84
-      box(bronze, 0, y - 0.046, 0, w + extra, 0.18, d + extra)
-      box(wood, 0, y + 0.039, 0, w + extra + 0.035, 0.092, d + extra + 0.035)
-      box(
+      body.box(bronze, 0, y - 0.046, 0, w + extra, 0.18, d + extra)
+      body.box(wood, 0, y + 0.039, 0, w + extra + 0.035, 0.092, d + extra + 0.035)
+      body.box(
         roof && snow ? 0xf9fcff : cedar ? cream : highlight,
         0,
         y + 0.114,
@@ -293,14 +254,24 @@ export function createBuilding(renderer, dispose) {
       )
       if (roof) break
       {
-        const wing = courtyard({ ...floors[row].plan, width: w, depth: d, storey: row }, region, true)
-        wing.root.position.y += y + 0.158
-        if (!row) gardenPose=wing.pose
+        // The widest floor sets the facade, so measure its walk again here.
+        // Keep the windows on one plane and bring the balcony forward of it.
+        const { plan } = floors[row]
+        const facing = { ...plan, width: w, depth: layout.depth, storey: row }
+        if (plan.frontage)
+          facing.frontage = { ...planFrontage({ ...facing, court }, [], row), recess: court + 0.14 }
+        const wing = courtyard(facing, region, true)
+        wing.root.position.y += y + 0.158 + (plan.frontage ? riser : 0)
+        if (!row) gardenPose = wing.pose
         model.add(wing.root)
+        if (plan.frontage) {
+          const walk = promenadeModel(facing, region)
+          walk.position.set(0, y + 0.164, court ? 0 : 0.27)
+          model.add(walk)
+        }
       }
       const terrace = floors[row].plan.veranda
-      if (terrace) veranda(model, kit, region, w, y, z)
-      box(0x7f6a5b, 0, y + 1.7, -0.96, w - 0.16, 3.34, d - 2)
+      body.box(0x7f6a5b, 0, y + 1.7, -0.96, w - 0.16, 3.34, d - 2)
       for (const side of [-1, 1]) {
         sideWall(side, y, terrace)
         gardenBays(
@@ -311,7 +282,7 @@ export function createBuilding(renderer, dispose) {
               c,
               side * (x - inset),
               y + b,
-              u - z,
+              u - edge,
               width,
               height,
               depth,
@@ -357,18 +328,18 @@ export function createBuilding(renderer, dispose) {
         } else brackets(part, a, y + 3.174, z + 0.131, span, wood)
       }
       const gate = -1.59
+      const walk = floors[level].plan.frontage && z === front
       // Leave the front balustrade open at the top of the hillside steps.
       const rail = (lo, hi) => {
-        if (hi > lo) box(iron, (lo + hi) / 2, y + 0.72, z + 0.27, hi - lo, 0.048, 0.055)
+        if (hi > lo && !walk) box(iron, (lo + hi) / 2, y + 0.72, z + 0.27, hi - lo, 0.048, 0.055)
       }
-      const end =
-        a < x && floors[level].plan.veranda ? Math.min(edge + span, bayCentre(w) - bayRadius) : edge + span
+      const end = edge + span
       if (level === 0) {
         rail(edge, Math.min(end, gate - 0.74))
         rail(Math.max(edge, gate + 0.74), end)
       } else rail(edge, end)
       for (const dir of [-1, 1]) {
-        if (a + dir * span * 0.42 <= end && (level || Math.abs(a + dir * span * 0.42 - gate) > 0.74))
+        if (!walk && a + dir * span * 0.42 <= end && (level || Math.abs(a + dir * span * 0.42 - gate) > 0.74))
           box(coastal ? wood : iron, a + dir * span * 0.42, y + 0.46, z + 0.27, 0.027, 0.57, 0.04)
         box(cedar ? 0xd8a26b : wood, a + dir * (span / 2 - 0.15), y + 1.74, z - 0.18, 0.075, 3.29, 0.223)
       }
@@ -408,13 +379,13 @@ export function createBuilding(renderer, dispose) {
     })
     for (const side of [-1, 1]) {
       const X = -1.59 + side * 0.75
-      box(trim, X, 0.5, z + 0.31, 0.082, 0.74, 0.082)
-      lamp(X, 0.916, z + 0.31, 0.14, 0.185, 0.14)
-      box(bronze, X, 1.024, z + 0.31, 0.176, 0.042, 0.176)
+      box(trim, X, 0.5, edge + 0.31, 0.082, 0.74, 0.082)
+      lamp(X, 0.916, edge + 0.31, 0.14, 0.185, 0.14)
+      box(bronze, X, 1.024, edge + 0.31, 0.176, 0.042, 0.176)
     }
-    box(wood, -1.59, 0.06, z + 0.53, 1.54, 0.18, 0.36)
-    box(sand, -1.59, 0.152, z + 0.53, 1.55, 0.027, 0.38)
-    roofline(region, layout, season, kit)
+    box(wood, -1.59, 0.06, edge + 0.53, 1.54, 0.18, 0.36)
+    box(sand, -1.59, 0.152, edge + 0.53, 1.55, 0.027, 0.38)
+    roofline(region, { ...layout, depth: d }, season, body)
     kit.finish(model)
     occupants.sync(windows, floors)
   }
@@ -525,10 +496,11 @@ export function createBuilding(renderer, dispose) {
       },
       air,
     )
-    renderer.clear()
-    renderer.render(exterior.scene, camera)
-    renderer.clearDepth()
+    renderLandscape(renderer, camera, exterior, true)
+    landscape = exterior
     renderer.render(scene, camera)
+    renderVeil(renderer, camera, exterior)
+    develop?.({ camera, dusk, sun })
     const probe = new T.Vector3()
     const labels = windows.map(({ anchor, span }) => {
       const point = anchor.clone().project(camera)
@@ -556,10 +528,11 @@ export function createBuilding(renderer, dispose) {
       if (el > 1.26) return
       const { clientWidth: w, clientHeight: h } = renderer.domElement
       ray.setFromCamera(new T.Vector2((x * 2) / w - 1, 1 - (y * 2) / h), camera)
-      return ray.intersectObjects(
+      const hit = ray.intersectObjects(
         windows.map((b) => b.hit),
         false,
-      )[0]?.object.userData
+      )[0]
+      if (hit && !terrainBlocks(landscape, ray.ray, hit.distance)) return hit.object.userData
     },
     orbit(dx, dy) {
       az = clamp(az + 0.006 * dx, 0.025, 1.08)

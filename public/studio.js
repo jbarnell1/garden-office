@@ -1,6 +1,8 @@
 import { bindWorkspace } from './workspace.js'
 import { roomHints } from './room-hints.js'
 import { officeCat } from './contracts-cat.js'
+import { skinTone } from './skin-tones.js'
+import { walkPrefs } from './contracts-walk.js'
 import { recordLink } from './record-session.js'
 import { soundPanel } from './sound-panel.js'
 import { frameRate, watchCanvas } from './frame-clock.js'
@@ -15,17 +17,25 @@ import { portraitEditor } from './portrait-editor.js'
 import { dressedLook, faceOf, outfit } from './wardrobe.js'
 import { bindProjects, readerShortcut } from './projects.js'
 import { campusView } from './campus-view.js'
+import { demoLooks } from './campus.js'
+import { officeLook, plainLight, wearRoom } from './look.js'
 import { viewPicker } from './view-picker.js'
 import { firstDay } from './first-day.js'
 import { furnishingEditor } from './decor-editor.js'
 import { behindTheBuild, chapterFor, chapterShelf } from './inside.js'
 import { floorCards } from './miniature.js'
+import { liftPanel } from './lift-panel.js'
+import { tableNote } from './table-note.js'
+import { markHandled, unansweredAt } from './settle.js'
+import { doorNote } from './door-note.js'
+import { deskMarks, floorNews, markLabel } from './desk-marks.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
 import { planningBoard } from './planning-board.js'
 import { deskControls } from './drive.js'
 import { conversationRequest, deskChat } from './desk-chat.js'
 import { peoplePractice } from './people-practice.js'
 import { headquartersVisit } from './hq-visit.js'
+import { headquartersOnFoot } from './hq-walk.js'
 import { receptionGuest } from './reception-guest.js'
 import { headquartersDesk } from './headquarters.js'
 import { claudeWatch, withClaude } from './claude.js'
@@ -46,6 +56,8 @@ import { releaseOffice } from './release-office.js'
 import { pocketDesk } from './pocket-desk.js'
 import { pocketCounts } from './pocket-link.js'
 import { terraceVisit } from './terrace-visit.js'
+import { seatTitle } from './terrace-seat.js'
+import { finished, onTerrace, terraceTalks } from './terrace-talks.js'
 import { postcards, readPostcard } from './postcards.js'
 import { assignDesks } from './desk-assignments.js'
 import { showChanges } from './changes.js'
@@ -73,6 +85,7 @@ import { arrivalGuide } from './arrival-guide.js'
 import { receptionActions } from './office-reception.js'
 import { esc, icon, secondary, display } from './studio-ui.js'
 import { helperEvidence } from './helpers.js'
+import { crewCount, crewRequest, gatherCrews, isSubagent } from './crew.js'
 import { bindPeek, peekLinks, usageText } from './peek.js'
 import { returnWindow, watchAbsence } from './arrival.js'
 import { historyPanel } from './history-search.js'
@@ -82,10 +95,12 @@ import { sameDecision, sameRecovery, sameReply } from './contracts-turn.js'
 import { liveStandup } from './standup.js'
 import { standupController, renderStandup } from './standup-controller.js'
 import { attentionRail, showBriefing } from './briefing.js'
+import { byFolder, officeRound, quietFolders, roundMarkup } from './folder-round.js'
 import { worktreePicker } from './worktree-picker.js'
-import { activity, hosts } from './core.js'
+import { activity, hosts, pressing } from './core.js'
 import { arrive as arriveView } from './zoom-navigation.js'
 import { cameraController } from './camera-controller.js'
+import { walkMode } from './walk.js'
 const $ = (s) => document.querySelector(s)
 const $$ = (s) => document.querySelectorAll(s)
 const label = (id, value) => {
@@ -105,6 +120,9 @@ const actions = {
   review: ['Peer review', 'Compare notes at the table', 'notebook-pen'],
   coffee: ['Coffee break', 'A quiet moment at the bar', 'coffee'],
   read: ['Reading break', 'By the library window', 'notebook-pen'],
+  terrace: ['Terrace break', 'A few minutes outside', 'leaf'],
+  porch: ['Terrace review', 'Look over a change outside', 'sun'],
+  patio: ['Terrace chat', 'Catch up outside', 'messages-square'],
   get marmalade() {
     return [officeCat(options.cat).name, 'A snack and a window seat', 'heart']
   },
@@ -118,15 +136,16 @@ const captions = {
   visit: 'Talking it through',
   read: 'Reading',
   coffee: 'Taking a sip',
+  terrace: 'Out on the terrace',
+  porch: 'Reviewing outside',
+  patio: 'Talking outside',
   brief: 'Briefing',
   deliver: 'Handing over',
 }
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let preferredMotion = true
 const defaults = {
-  minute: null,
-  season: 'Auto',
-  setting: 'hillside',
+  ...plainLight,
   tags: true,
   keys: true,
   requests: false,
@@ -134,8 +153,6 @@ const defaults = {
   quietStart: '18:00',
   quietEnd: '08:00',
   weather: true,
-  region: 'cascadia',
-  sky: 'auto',
   loop: true,
   illustrate: true,
   weekdays: false,
@@ -221,7 +238,7 @@ const directory = createDirectory({
   change: () => invalidate(),
   visit: (id) => visitDesk(id, true),
 })
-let windowLight, beforeFind, visitOrigin, campus, hq, practice, decorEditor, views
+let windowLight, beforeFind, visitOrigin, campus, hq, hqFoot, practice, decorEditor, views, shelf, walk
 let quiet = false
 const companion = createCompanion({
   native: window.gardenDesktop,
@@ -278,7 +295,8 @@ function bookmarkRoom() {
 }
 function dismiss(restore = true) {
   invitations.clear()
-  const prior = restore && selectedId && visitOrigin
+  // On foot, closing a conversation leaves you standing where you are.
+  const prior = restore && !walk?.active && selectedId && visitOrigin
   visitOrigin = undefined
   selectedId = null
   label('#returnStatus', '')
@@ -405,6 +423,8 @@ function refreshProfile(panel, input) {
     if (selectedId !== input.p.id || !driveAvailable() || modal.open) return
     chats.continueHere(input.p, input.seat, input.codexSession, invitations.client)
   }
+  const settle = panel.querySelector('[data-settle]')
+  if (settle) settle.onclick = () => settleDesk(input.p, settle)
   refreshPullWatch(input.p.worktree ?? null)
   const details = panel.querySelector('.family details')
   if (expanded && details) details.open = true
@@ -423,11 +443,26 @@ function refreshProfile(panel, input) {
   }
   if (same) $('aside').scrollTop = scroll
 }
+async function settleDesk(p, button) {
+  const ids = unansweredAt(p, sessions, historyLog)
+  if (button.disabled || disconnected || !ids.length) return
+  button.disabled = true
+  try {
+    const settled = await markHandled(ids)
+    await polling
+    await poll()
+    if (selectedId === p.id) dismiss()
+    label('#returnStatus', settled ? `Marked as handled. ${p.name}’s next request will light up again.` : 'That request has already changed.')
+  } catch {
+    button.disabled = false
+    label('#returnStatus', 'Could not turn off the light. Try again.')
+  }
+}
 function showContext() {
   const selected = locate(selectedId)
   if (introduction) {
     const empty = !chats.count && sessions.every(p=>p.resident)
-    introduction.show(empty)
+    introduction.show(empty, atDoor())
     if (selected || overview || playback.current || liveReplay || quiet) $('#arrival-invite').hidden = true
   }
   const ownChat =
@@ -440,7 +475,7 @@ function showContext() {
   const panel = $('#profile')
   panel.hidden = !selected
   $('#people').hidden = !!selected || overview || !!playback.current
-  $('#labels').hidden = overview
+  $('#labels').hidden = overview || !!hqFoot?.active
   $('#windows').hidden = $('#directory').hidden = !overview
   views.refresh(office.floors, level, overview)
   if (selected || overview) for (const node of $$('#stories,#observations,#gather')) node.hidden = true
@@ -467,6 +502,7 @@ function showContext() {
       codexSession: local && project.codex && chatKey(codexThread(desktop, p)),
       returnGrant: returnable.get(p.history?.at(-1)?.session),
       stage: local && story?.stages.get(p.id),
+      settles: local && unansweredAt(p, sessions, historyLog).length > 0,
       writable: !project.hosted && writableBoard(p),
       board,
       usage: !disconnected && local && usageText(usageFor(p), Date.now()),
@@ -573,6 +609,11 @@ async function returnHost(grant) {
 }
 const supportsInvitations = () => !!(local && project?.explicit && !project.simulation && !project.hosted)
 let resting = false
+// The desktop app opens on real work. Until a folder is chosen, that is an
+// empty office with the question at its door.
+const worksHere = () =>
+  !project.hosted && !project.simulation && (project.explicit || !!window.gardenDesktop?.chooseProject)
+const atDoor = () => local && worksHere() && !project.explicit
 const driveAvailable = () => supportsInvitations() && !disconnected && !resting
 let invitedVisit, chatVisit, profileOnly, irisSample
 let countsForPocket
@@ -629,6 +670,10 @@ const chats = deskChat({
     capacity: office.capacity,
     levels: floorCount(),
   }),
+  openFolder: () => introduction?.open(),
+  desksChanged() {
+    if (driveAvailable() && loaded && !playback.current && !liveReplay) sync()
+  },
   changed() {
     if (!driveAvailable() || !loaded) return
     hq?.refreshVisitor()
@@ -702,11 +747,36 @@ function occupants(events, settings, previous, includeOwned = driveAvailable()) 
     const resident = iris.person()
     if (resident) rows.push(resident)
   }
-  return rows
+  return gatherCrews(rows, project.simulation ? events.at(-1)?.at : undefined)
 }
-function inviteAt(index) {
-  if (!driveAvailable() || pair[index] || index < 0 || index >= pair.length) return
-  chats.launch({ seat: floor().base + index + 1 })
+// Say what the room already shows, once. The desks themselves do the rest.
+function deskNote(empty) {
+  if (!driveAvailable() || !loaded) return ''
+  const names = [...chats.desks.away().values()].map(chats.nameOf)
+  if (names.length) {
+    const shown = names.length > 3 ? [...names.slice(0, 2), names.length - 2 + ' others'] : names
+    return new Intl.ListFormat('en').format(shown) + (names.length === 1 ? ' is' : ' are') + ' away. Visit their ' + (names.length === 1 ? 'desk' : 'desks') + ' to welcome them back.'
+  }
+  if (empty) return 'Every desk is free. Rest on one to bring someone in.'
+  // Work from several folders is worth one line, and a way to see all of it.
+  const busy = workRound().filter((f) => f.here.length).map((f) => f.title)
+  return busy.length && chats.desks.folders().length > 1
+    ? 'People are in from ' + new Intl.ListFormat('en').format(busy) + '.'
+    : ''
+}
+// Empty desks on this floor, with whoever is away from them. Only a real
+// office offers a desk, only once it knows who is already here, and never in
+// the middle of a visit or a standup.
+function openDesks() {
+  if (!((driveAvailable() && loaded) || atDoor()) || selectedId || overview || playback.current || liveReplay || quiet || flight)
+    return []
+  const away = chats.desks.away()
+  return pair.map((p, i) => {
+    if (p) return
+    const number = floor().base + i + 1
+    const card = away.get(number)
+    return { id: card?.id ?? 'desk-' + number, name: card && chats.nameOf(card), number, door: atDoor() }
+  })
 }
 const claude = claudeWatch(() => {
   if (loaded && local && !playback.current && !liveReplay) updatePanel()
@@ -733,9 +803,74 @@ function floorScenes() {
     pair.filter(Boolean).length > 1
       ? [floor().plan.floor ? 'board' : 'visit', 'review', 'coffee', 'read']
       : ['coffee', 'read']
+  // Nobody carries a notebook out into the rain. A clip already under way
+  // keeps its place in the list until it finishes.
+  const dry = dryOutside()
+  if (!local) for (const key of pair.filter(Boolean).length > 1 ? ['terrace', 'porch'] : ['terrace'])
+    if (dry || kind === key) keys.push(key)
   if (!local && floorCount() > 1) keys.push('lift')
   if (!local) keys.push('marmalade')
   return Object.fromEntries(keys.map((key) => [key, actions[key]]))
+}
+// The lift and the table carry their own controls while the whole room is in
+// view. Keys and the side panel lead to the same places at any time.
+const lift = liftPanel({
+  stage: $('#stage'),
+  all: () => floorMenu(),
+  greet() {
+    engine?.greet('lift')
+    invalidate()
+  },
+  choose(next, animate) {
+    const direction = Math.sign(next - level)
+    changeFloor(next)
+    if (animate && options.motion) engine.arriveByLift(direction)
+    invalidate()
+  },
+})
+const note = tableNote({ stage: $('#stage'), start: () => runCommand('gather') })
+const entrance = doorNote({ stage: $('#stage'), enter: () => runCommand('inside') })
+// A desk's lamp and vase show what is new there. Standing at it is looking.
+const marks = deskMarks()
+function noticeDesks(rows, row, notes) {
+  const news = marks.update({ people: rows, rowOf: row, notes, owner: (note) => board.resolve(note) })
+  lookAtDesk()
+  if (!options.motion || !options.illustrate || document.hidden || overview || quiet) return
+  for (const { id, flower } of news) {
+    const spot = flower === 'pass' && locate(id)
+    if (spot && spot.level === level) engine.cheer(spot.index)
+  }
+}
+function lookAtDesk() {
+  if (selectedId && !document.hidden && marks.seen(selectedId)) invalidate()
+}
+function deskMark(p) {
+  if (!p || !local) return
+  return { ...(!disconnected && options.illustrate && marks.get(p.id)), id: p.id }
+}
+// What is new on a floor, for the lift and the list of floors.
+const storeyNews = (f) => (local && !disconnected ? floorNews(f.people.map((p) => p && marks.get(p.id))) : '')
+const news = (p) => (p && local && !disconnected ? markLabel(marks.get(p.id)) : '')
+// Real leads finish a turn while a helper asks. The person waiting comes first.
+const headline = (p) => (observedType(p) !== 'waiting' && news(p)) || observedActivity(p) || ''
+function roomControls(spots, detail) {
+  const { current: standup } = playback
+  const calm =
+    spots && !quiet && !detail && !selectedId && !standup && !liveReplay && !flight && !overview && !camera.byWindow
+  lift.place(calm ? spots.lift : undefined)
+  note.place(calm ? spots.table : undefined)
+  entrance.place(calm && !atDoor() && !options.walk?.been && canStepInside() ? spots.entrance : undefined)
+  // While both are in view their twins in the side panel can rest.
+  $('aside').classList.toggle('room-leads', !!(calm && spots.table && (spots.lift || floorCount() === 1)))
+}
+let pointed
+function pointAt(action) {
+  if (action !== pointed && action && !quiet && options.motion) {
+    engine.greet(action)
+    invalidate()
+  }
+  pointed = action
+  lift.hover(action === 'lift')
 }
 function floorMenu() {
   sheet('Choose a floor', '<div id="floorCards"></div>')
@@ -745,7 +880,7 @@ function floorMenu() {
 function refreshFloors() {
   const list = modal.open && $('#floorCards')
   if (!list) return
-  const cards = floorCards(office.floors, level, local && disconnected)
+  const cards = floorCards(office.floors, level, local && disconnected, storeyNews)
   if (cards === list.lastCards) return
   const focused = list.contains(document.activeElement) && document.activeElement.dataset.level
   list.innerHTML = cards
@@ -753,6 +888,21 @@ function refreshFloors() {
   if (focused) list.children[Math.min(+focused, list.children.length - 1)]?.focus({ preventScroll: true })
 }
 let introduction
+let desks = []
+const dryOutside = () => !landscape.air.rain && !landscape.air.snow
+const talks = terraceTalks()
+// A follow the viewer asked for can always go outside. Observed exchanges
+// leave a pause between visits.
+function placeFor(scene, ids, invited, plan = floor().plan) {
+  return talks.place(scene, {
+    plan: engine.layoutOf(plan),
+    region: options.region,
+    ids,
+    open: dryOutside() && !plan.headquarters,
+    now: Date.now(),
+    invited,
+  })
+}
 const terrace = terraceVisit()
 let terraceTime = 0
 function tendPlace() {
@@ -803,14 +953,16 @@ function savePreferences(section, data, label) {
 }
 // Keep one stable hillside around the building even when the two rooms
 // have slightly different widths. Studio window masks use the exact walls.
-function footprint(plan) {
-  if (options.setting === 'studio') return plan
+function footprint(plan, inside = walk?.active, { floors } = office) {
+  if (options.setting === 'studio' && !inside) return plan
   return {
     floor: 0,
+    groundFloor: floors[0].plan,
     form: plan.form,
-    width: Math.max(...office.floors.map((f) => f.plan.width)),
-    veranda: office.floors.some((f) => f.plan.veranda),
-    depth: Math.max(...office.floors.map((f) => f.plan.depth)),
+    width: Math.max(...floors.map((f) => f.plan.width)),
+    veranda: floors.some((f) => f.plan.veranda),
+    depth: Math.max(...floors.map((f) => f.plan.depth)),
+    interior: Math.max(...floors.map((f) => f.plan.interior ?? f.plan.depth)),
   }
 }
 function rebuild(reset = false) {
@@ -819,7 +971,7 @@ function rebuild(reset = false) {
   const plan = floor().plan
   const key = JSON.stringify({ ...plan, name: undefined })
   if (roomKey !== key) {
-    const resumeVisit = hq?.suspend()
+    const resumeVisit = hq?.suspend() ?? hqFoot?.suspend()
     engine.rebuild(plan, landscape.air.ground, landscape.air.region, footprint(plan))
     roomKey = key
     reset = true
@@ -835,10 +987,29 @@ function rebuild(reset = false) {
     updatePanel()
   }
 }
+const keptDesks = () => (driveAvailable() ? [...chats.desks.away().keys()] : [])
+const arrange = (settings) =>
+  dress(buildOffice(project.id, settings, sessions, Date.now(), worktrees.some((t) => t.workspace), keptDesks()), office)
+// Somebody walking about would feel a new wing or storey being built in one
+// frame. Build it a little at a time out of sight, then move everyone at once.
+let growing
+function grow() {
+  if (!walk.active || hqFoot.active || document.hidden) return sync()
+  if (growing) return
+  const patience = performance.now() + 4000
+  const step = () => {
+    growing = undefined
+    if (!local || resting || disconnected || liveReplay || playback.current) return
+    const next = arrange(config())
+    const { plan } = next.floors[Math.min(level, next.floors.length - 1)]
+    const { ground, region } = landscape.air
+    if (!walk.active || hqFoot.active || performance.now() > patience || engine.prepare(plan, ground, region, footprint(plan, true, next))) sync()
+    else growing = requestAnimationFrame(step)
+  }
+  step()
+}
 function sync(settings = config(), reset = false) {
-  office = local
-    ? dress(buildOffice(project.id, settings, sessions, Date.now(), worktrees.some((t) => t.workspace)), office)
-    : buildOffice('canopy', settings, null)
+  office = local ? arrange(settings) : buildOffice('canopy', settings, null)
   engine.preparePortraits(office.floors)
   const dest = locate(selectedId)
   if (!dest && selectedId) {
@@ -868,7 +1039,7 @@ function changeFloor(n, touring = false) {
   if (local && !touring) sync()
   level = Math.min(n, floorCount() - 1)
   rebuild(true)
-  if (options.motion && !exterior)
+  if (options.motion && !exterior && !walk?.active)
     $('#stage').animate(
       [
         { transform: 'translateY(' + direction * 23 + 'px)', opacity: 0.25 },
@@ -896,14 +1067,27 @@ function observedType(p) {
 }
 function observedActivity(p) {
   const state = observedType(p)
-  return state === 'dependency' ? p.dependency : activity[state]
+  return state === 'dependency' ? p.dependency : (state === 'waiting' && crewRequest(p)) || activity[state]
 }
 const isFeed = () => !!playback.current || (local && !liveReplay)
 function updatePanel() {
+  lookAtDesk()
   const { current: standup, saved: savedTour } = playback
   const feed = isFeed()
   refreshJournal()
   refreshFloors()
+  engine.setNotice({
+    sign: project.hosted || (!local && !atDoor()) ? 'Canopy' : atDoor() ? 'Garden Office' : project.title || project.name,
+    mail: peopleWaiting().length > 0,
+  })
+  lift.update(
+    office.floors.map((f) => ({
+      name: f.plan.name,
+      waiting: !!(local && !disconnected && f.people.some((p) => p?.type === 'waiting')),
+      news: storeyNews(f),
+    })),
+    level,
+  )
   label('#floor', 'Floor ' + twoDigits(level + 1) + ' of ' + twoDigits(floorCount()))
   label('#studioName', floor().plan.name)
   $('#studioName').title = overview ? '' : floor().plan.name
@@ -912,16 +1096,21 @@ function updatePanel() {
   $('#levels').title = waiting ? 'Choose floor · A session needs you' : 'Choose floor'
   $('#example').classList.toggle('on', !local)
   $('#local').classList.toggle('on', local)
+  // Real work needs no switch beside it. The example keeps a way back.
+  const settled = worksHere()
+  $('.choices').hidden = settled && local
+  $('#example').hidden = settled
+  if (settled) label('#local', project.explicit ? 'Back to ' + (project.title || project.name) : 'Back to your office')
   $('#add-chat').hidden = !driveAvailable() || !!standup || !!liveReplay
   $('#player').hidden = feed
   $('button[data-act=director]').hidden = feed
   $('#stories').hidden = local || !!standup || !!liveReplay
-  $('#observations').hidden = !local && !standup && !liveReplay
+  $('#observations').hidden = atDoor() || (!local && !standup && !liveReplay)
   $('#people').classList.toggle('dense', pair.filter(Boolean).length > 4)
   const highlights = local && !chats.waiting().length && offerStory()
   $('#gather').disabled =
     !highlights && !office.floors.some((f) => f.people.some((p) => p && (!p.resident || p.resident.tag)))
-  $('#gather').hidden = !!standup || !!liveReplay || (driveAvailable() && !sessions.length && $('#gather').disabled)
+  $('#gather').hidden = atDoor() || !!standup || !!liveReplay || (driveAvailable() && !sessions.length && $('#gather').disabled)
   $('#gather').innerHTML =
     icon('messages-square') +
     (highlights
@@ -929,7 +1118,15 @@ function updatePanel() {
         ? 'Resume standup'
         : 'Standup · ' + story.moments.length + (story.moments.length === 1 ? ' update' : ' updates')
       : 'Standup')
-  label('#projectTitle', project.hosted ? project.name + ' · Demo' : local ? project.name : 'Canopy')
+  note.say(
+    highlights && !standup && !liveReplay
+      ? savedTour
+        ? 'Pick up the standup'
+        : story.moments.length + (story.moments.length === 1 ? ' update' : ' updates')
+      : '',
+  )
+  label('#projectTitle', project.hosted ? project.name + ' · Demo' : atDoor() ? 'No project open' : local ? project.title || project.name : 'Canopy')
+  if (project.title && $('#projectSwitch')) $('#projectSwitch').title = 'Switch office · ' + project.name
   const need = story?.needs?.[0]
   const learning = practice?.display({
     active: local && arrival.morning && !standup && !disconnected,
@@ -949,13 +1146,14 @@ function updatePanel() {
       'afterbegin',
       `<button class="clip" data-act="practiceChat"><span>${icon('messages-square', 19)}</span><div><b>Practice chat</b><small>Fictional · No account</small></div>${icon('chevron-right', 16)}</button>`,
     )
-  tags.sync(pair, selectedId, options.tags)
+  desks = openDesks()
+  tags.sync(pair, selectedId, options.tags, desks)
   $('#people').innerHTML = pair
     .map((p, i) => {
       if (!p) return ''
       const desc = p.resident
         ? 'Iris’s watch · ' + p.resident.state
-        : [hosts[p.host], p.model, observedActivity(p)].filter(Boolean).join(' · ')
+        : [hosts[p.host], p.model, observedActivity(p), crewCount(p.crew), news(p)].filter(Boolean).join(' · ')
       return `<button title="${esc('Desk ' + (floor().base + i + 1) + ' · ' + (zoneNames[floor().plan.zones[i]] ?? 'Visitor') + ' · ' + desc)}" class="person ${observedType(p) === 'waiting' ? 'ask' : ''} ${camera.person === i ? 'on' : ''}" data-person="${i}"><img class="portrait" src="${engine.portraits[i]}" alt=""><span><b>${esc(labelAt(p))}</b><small class="${local ? 'hostInfo' : ''}" id="state${i}"></small></span><span class="pip"></span></button>`
     })
     .join('')
@@ -1014,6 +1212,7 @@ function updatePanel() {
     }
     const reception = driveAvailable() && !project.simulation
     if (reception) tools.push(secondary('introduction', 'First visit', 'sprout'))
+    if (worksHere()) tools.push(secondary('example', 'Visit the example', 'eye'))
     const actionsMarkup = reception
       ? receptionActions(engine.castPortraits[0], empty && !chats.count, tools, box.querySelector('[data-office-tools]')?.open)
       : '<div class="office-tools">' + tools.join('') + '</div>'
@@ -1031,7 +1230,8 @@ function updatePanel() {
             connectionHint(desktop, shortcut && readerShortcut(shortcut)))
     const markup = liveReplay
       ? `<h2>Illustration · ${actions[kind][0]}</h2><p>${esc(liveReplay.source)} · ${clockText(liveReplay.at)}. Movements are staged.</p>${liveReplay.trip ? '<p>' + esc(liveReplay.a.name) + ' · Floor ' + (liveReplay.a.level + 1) + ' → ' + esc(liveReplay.b.name) + ' · Floor ' + (liveReplay.b.level + 1) + '</p>' : ''}${secondary('feed', local ? 'Return to live view' : 'End visit')}`
-      : `<h2${reception && empty ? ' hidden' : ''}>${disconnected ? 'Feed unavailable' : empty ? 'No one at a desk' : office.occupied.size + ' seated · ' + sessions.length + ' recent'}</h2>
+      : `<h2${reception && empty ? ' hidden' : ''}>${disconnected ? 'Feed unavailable' : empty ? 'No one at a desk' : office.occupied.size + ' seated · ' + sessions.filter((p) => !isSubagent(p)).length + ' recent'}</h2>
+   ${deskNote(empty && reception) ? `<p class="desk-note">${esc(deskNote(empty && reception))}${reception && chats.desks.folders().length > 1 ? ' <button data-act="briefing">See your folders</button>' : ''}</p>` : ''}
    ${chats.ended ? `<p role="status">${esc(chats.ended)}</p>${secondary('acknowledgeChat', 'Dismiss', 'x')}` : ''}
    ${actionsMarkup}
    ${link ? secondary('follow', 'Follow ' + esc(link.a.name) + ' → ' + esc(link.b.name) + ' · F' + (link.b.level + 1), 'layers') : ''}
@@ -1077,7 +1277,9 @@ function rememberEvent(scene, building = office) {
     const same = (e) =>
       (e.from === event.from && e.to === event.to) || (e.from === event.to && e.to === event.from)
     connections = [event, ...connections.filter((e) => !same(e))].slice(0, 12)
+    const lasting = local && talks.note(event, now)
     if (liveReplay && same(liveReplay)) return
+    if (lasting && event.kind === 'visit') event.kind = 'patio'
   } else if (scene.target || scene.to) return
   if (options.motion && options.illustrate && !playback.current && !document.hidden)
     pending = combine(pending, event ?? scene, now)
@@ -1089,6 +1291,7 @@ function bubbles() {
     !modal.open && !playback.current && !liveReplay && !disconnected && !document.hidden
   tags.update(pair, {
     name: labelAt,
+    news,
     connections,
     standup: playback.current,
     disconnected,
@@ -1108,7 +1311,7 @@ function bubbles() {
 function replayLink(connection) {
   const home = level
   const { a, b } = connection
-  if (local && sessions.some((p) => p.type === 'waiting')) {
+  if (local && sessions.some((p) => pressing(p))) {
     notice = 'Respond to the pending request in your host before following a visit.'
     updatePanel()
     return
@@ -1151,7 +1354,8 @@ function arrive(remaining) {
   roomKey = plan.guest === undefined ? JSON.stringify(plan) : null
   if (plan.guest !== undefined) {
     pair = [...destination.people, guest]
-    changeStory(liveReplay.kind, true, pair.length - 1, b.index, true)
+    const ids = [pair.length - 1, b.index]
+    changeStory(placeFor(liveReplay, ids, true, plan), true, ...ids, true)
     liveReplay.trip *= -1
     prepareDestination({
       plan: floor(a.level).plan,
@@ -1174,8 +1378,9 @@ function exampleTrip() {
   const link = exchange(office, {
     seat: +a.id,
     target: +b.id,
-    kind: 'brief',
-    source: 'Example briefing',
+    // In dry weather the two of them look the change over on the terrace.
+    kind: dryOutside() ? 'review' : 'brief',
+    source: dryOutside() ? 'Example review' : 'Example briefing',
     example: true,
     at: Date.now(),
   })
@@ -1200,7 +1405,7 @@ function illustrate(scene) {
   if (pair[i]?.type === 'waiting' || pair[j]?.type === 'waiting') return false
   if (!to && pair[i].type !== 'idle') return false
   liveReplay = scene
-  changeStory(scene.kind, true, i, j)
+  changeStory(to ? placeFor(scene, [i, j], !!scene.example) : scene.kind, true, i, j)
   return true
 }
 function pump() {
@@ -1213,6 +1418,7 @@ function pump() {
     peek?.active ||
     quiet ||
     overview ||
+    walk.active ||
     selectedId ||
     !local ||
     liveReplay ||
@@ -1221,7 +1427,8 @@ function pump() {
     document.hidden ||
     !options.motion ||
     !options.illustrate ||
-    sessions.some((p) => p.type === 'waiting')
+    engine.outside() ||
+    sessions.some((p) => pressing(p))
   )
     return
   while (pending.length) {
@@ -1230,7 +1437,8 @@ function pump() {
     if (Date.now() - scene.queued < 18000 && illustrate(scene)) break
   }
 }
-function resume() {
+/** Back to the room as it is. Nothing queued may follow by itself. */
+function endReplay() {
   if (liveReplay?.trip) level = liveReplay.home
   if (!local) connections = []
   const restore = playback.end()
@@ -1246,6 +1454,9 @@ function resume() {
     overview = true
     updatePanel()
   }
+}
+function resume() {
+  endReplay()
   pump()
 }
 let polling = null,
@@ -1428,6 +1639,8 @@ async function readActivity() {
       connections = connections.filter(valid)
       pending = pending.filter(valid)
     }
+    if (scopeChanged || !loaded) marks.reset()
+    if (local) noticeDesks(rows, chats.activityRow, notes)
     if (changed) playback.reconcile(history, notes, board, local)
     if (changed && modal.open && $('#notes')) {
       const list = $('#notes')
@@ -1454,11 +1667,11 @@ async function readActivity() {
           const building =
             e.kind === 'deliver' && e.from
               ? before
-              : (current ??= buildOffice(project.id, config(), rows, Date.now(), office?.linkedWorkspace))
+              : (current ??= buildOffice(project.id, config(), rows, Date.now(), office?.linkedWorkspace, keptDesks()))
           rememberEvent(e, building)
         }
       }
-      const waiting = rows.some((p) => p.type === 'waiting')
+      const waiting = rows.some((p) => pressing(p))
       if (waiting || !rows.length) {
         pending = []
         if (liveReplay) {
@@ -1477,6 +1690,12 @@ async function readActivity() {
         liveReplay = null
         camera.follow(-1)
       }
+      if (liveReplay && onTerrace(kind) && (!dryOutside() || finished(liveReplay, rows))) {
+        if (liveReplay.trip) level = liveReplay.home
+        liveReplay = null
+        camera.follow(-1)
+        sync(config(), true)
+      }
       if (liveReplay && changed) {
         const latest = new Map(rows.map((p) => [p.id, p]))
         pair = pair.map((p) => (p ? { ...p, ...latest.get(p.id) } : p))
@@ -1487,9 +1706,9 @@ async function readActivity() {
         if (!liveReplay) {
           const freed = Array.from(office.occupied).some(
             ([n, p]) =>
-              p.type === 'idle' && !p.invited && Date.now() - p.at >= 120000 && config().pins?.[n] !== p.id,
+              p.type === 'idle' && !p.invited && !p.crew && Date.now() - p.at >= 120000 && config().pins?.[n] !== p.id,
           )
-          if (changed || freed) sync()
+          if (changed || freed) grow()
           if (chatVisit && !modal.open) {
             const row = chats.lookup(chatVisit.id)
             if (row?.state === 'closed' || Date.now() > chatVisit.until) chatVisit = undefined
@@ -1553,6 +1772,7 @@ function source(useLocal) {
     followedPull.clear()
   }
   local = useLocal
+  marks.reset()
   decorEditor?.setLocal(!!(local && project.explicit && !project.hosted && !project.simulation))
   chatVisit = profileOnly = undefined
   chats.enable(supportsInvitations())
@@ -1580,12 +1800,14 @@ function tour(highlights = false, inside = false) {
     ? behindTheBuild(office, location.hash)
     : highlights
       ? (playback.saved?.rows ?? story.moments)
-      : liveStandup(
+      : byFolder(liveStandup(
           recap(office, updates, !local, board),
           local ? chats.waiting() : [],
           local ? chats.replies() : [],
           local ? chats.recoveries() : [],
-        )
+        ))
+  const quietly = !inside && !highlights && rows.length && quietFolders(workRound())
+  if (quietly) rows.push(quietly)
   if (!rows.length || playback.current) return
   if (modal.open) modal.close()
   const restore = { level, overview, selectedId, visitOrigin, view: engine.saveView() }
@@ -1599,10 +1821,15 @@ function tour(highlights = false, inside = false) {
 function draw(dt, dirty, reserve) {
   if (resting) return 0
   const focused = document.hasFocus()
-  if (campus.draw(dt, dirty)) return frameRate({ focused, reserve, campus: true, animated: options.motion })
+  if (campus.draw(dt, dirty)) {
+    walk.abort()
+    return frameRate({ focused, reserve, campus: true, animated: options.motion })
+  }
+  if (walk.active && !canWalk()) walk.abort()
   const furnishing = decorEditor.active
   const player = sound.scene(performance.now() / 1000, options.motion)
   if (hq.active) {
+    roomControls()
     const rate = hq.draw(dt, player)
     if (rate !== undefined) return rate
   }
@@ -1612,6 +1839,7 @@ function draw(dt, dirty, reserve) {
   const feed = isFeed()
   const ambient = !modal.open && options.motion && !standup?.paused
   if (overview && !detail) {
+    roomControls()
     if (dirty || flight || ambient) drawBuilding(dt)
     return frameRate({ focused, reserve, quiet, moving: flight, animated: ambient })
   }
@@ -1638,8 +1866,15 @@ function draw(dt, dirty, reserve) {
     }
   }
   if (options.motion && (active || (feed && ambient))) elapsed += dt * (feed ? 1 : speed)
-  const visiting = camera.byWindow === 'garden'
+  const eye = walk.frame()
+  const visiting = !!eye || ['garden', 'seat'].includes(camera.byWindow)
   if (ambient && (visiting || feed || active)) terraceTime += dt
+  if (hqFoot.active) {
+    const result = hqFoot.draw({ dt, now: elapsed, eye, player })
+    walk.after(result, hqFoot.occupied)
+    if (!options.motion || modal.open) return walk.moving ? 60 : 0
+    return result.cameraMoving || result.catMoving || walk.moving ? 60 : 24
+  }
   const result = engine.render({
     t,
     dt,
@@ -1669,6 +1904,10 @@ function draw(dt, dirty, reserve) {
         ? { kind: voice.kind, seat: pair.findIndex((p) => p?.presence?.visit === voice.id) }
         : null,
     occupied: pair,
+    floors: floorCount(),
+    marks: pair.map(deskMark),
+    away: desks.map((d) => d?.name),
+    beckon: Number(peek?.anchor?.dataset.free ?? -1),
     rain: landscape.air.rain,
     setting: options.setting,
     level,
@@ -1679,7 +1918,10 @@ function draw(dt, dirty, reserve) {
     labels: !quiet && !detail,
     byWindow: !detail && camera.byWindow,
     director: !detail && camera.director,
+    eye,
   })
+  walk.after(result, pair)
+  roomControls(result.spots, detail)
   if (detail) invitations.position([], null, false)
   if (player.focused) {
     sound.position(engine.recordSpots(), !result.cameraMoving)
@@ -1700,9 +1942,11 @@ function draw(dt, dirty, reserve) {
     result.playerMoving ||
     result.catMoving ||
     result.greeting ||
+    result.turning ||
+    result.stirring ||
     (!feed && playing) ||
     (ambient && (standup || result.actors.some((p) => p.walk > 0 || p.departing)))
-  const hz = frameRate({ focused, reserve, quiet, moving: !modal.open && moving, animated: (feed || visiting) && ambient })
+  const hz = frameRate({ focused, reserve, quiet, moving: !modal.open && (moving || (eye && walk.moving)), animated: (feed || visiting) && ambient })
   // Leave hidden name tags, playback and desk text alone. Exiting quiet
   // view schedules a fresh frame, also when ambient motion is off.
   invitations.position(
@@ -1723,7 +1967,7 @@ function draw(dt, dirty, reserve) {
         : local
           ? [hosts[pair[i].host], pair[i].model].filter(Boolean).join(' · ') +
             ' · ' +
-            observedActivity(pair[i])
+            [headline(pair[i]), disconnected ? '' : crewCount(pair[i].crew).replace(' ', '\u00a0')].filter(Boolean).join(' · ')
           : actor.walk > 0.06
             ? 'Walking'
             : actor.reading > 0.1
@@ -1734,6 +1978,8 @@ function draw(dt, dirty, reserve) {
                   ? 'Speaking'
                   : actor.listen > 0.1
                     ? 'Listening'
+                    : actor.terrace
+                      ? 'On the terrace'
                     : actor.type > 0.1
                       ? zoneNames[floor().plan.zones[i]]
                       : actor.sit > 0.5
@@ -1778,6 +2024,24 @@ function sheet(title, body) {
   label('#heading', title)
   $('#contents').innerHTML = body
   if (!modal.open) modal.showModal()
+}
+
+// Dress this office like another, or put it back. Desks, people, roles, names
+// and conversations are not part of a look. The previous one is returned.
+function wear(look) {
+  const before = officeLook({ display: options, studio: config() })
+  playback.discard()
+  liveReplay = null
+  visitOrigin = undefined
+  Object.assign(options, look.light, { decor: look.decor })
+  if (!project.simulation) savePreferences('display', { ...look.light, decor: look.decor }, 'Scenery')
+  remember()
+  landscape.refresh()
+  roomKey = null
+  engine.setDecor(options.decor)
+  sync(wearRoom(config(), look.room), true)
+  landscape.update()
+  return before
 }
 
 function layout() {
@@ -1941,7 +2205,54 @@ let historyLog = [],
   journalView = 'all',
   savingReview = false
 
+// The folders this office holds and who works in each one. Git is read when
+// someone opens the sheet, never by the poll that keeps it current.
+let gitRound = { rows: [], at: 0 }
+const workRound = () =>
+  driveAvailable() && loaded
+    ? officeRound({
+        folders: chats.desks.folders().map((f) => ({
+          ...f,
+          title: f.id === null ? project.name : f.title,
+          checks: f.id === null || !f.path ? !!project.git : chats.desks.allows(f.id, 'git'),
+        })),
+        people: sessions
+          .filter((p) => projectWorker(p) && !p.parent)
+          .map((p) => ({
+            id: p.id,
+            name: labelAt(p),
+            topic: chats.person(p.id)?.topic,
+            type: p.type,
+            at: p.at,
+            tree: !p.linked ? null : p.worktree,
+          })),
+        away: chats.desks.saved(),
+        git: gitRound.rows,
+        nameOf: chats.nameOf,
+      })
+    : []
+async function lookRound() {
+  if (gitRound.looking || Date.now() - gitRound.at < 20000 || !workRound().some((f) => f.checks)) return
+  gitRound = { ...gitRound, looking: true }
+  let rows = []
+  try {
+    const response = await request('api/folder-round', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Garden': 'folder-round' },
+      body: '{}',
+    })
+    if (response.ok) rows = (await response.json()).rows
+  } catch {
+    // The people are still worth showing without a Git reading.
+  }
+  gitRound = { rows, at: Date.now() }
+  if (modal.open && $('#briefing')) briefing(true)
+}
 function briefing(refresh = false) {
+  if (!refresh && local) {
+    chats.desks.load()
+    lookRound()
+  }
   showBriefing(
     sheet,
     story,
@@ -1955,6 +2266,10 @@ function briefing(refresh = false) {
       canTour:
         !playback.current && !liveReplay && !disconnected && !!(story.moments.length || playback.saved),
       savedTour: playback.saved,
+      round: roundMarkup(workRound(), {
+        looking: gitRound.looking,
+        changes: (f) => f.checks && (f.id === null || !!f.path || worktrees.some((t) => t.id === f.id)),
+      }),
     },
     refresh,
   )
@@ -2079,7 +2394,7 @@ function editWorker() {
     ? 'Conversation'
     : p.seat
       ? 'Host seat ' + p.seat
-      : hosts[p.host] + (p.parent ? ' subagent ' : ' worker ') + worker.match(/\d+$/)[0]
+      : hosts[p.host] + (p.parent ? ' teammate ' : ' worker ') + worker.match(/\d+$/)[0]
   sheet(
     'Edit character',
     `<form id="worker">
@@ -2392,6 +2707,9 @@ function handleAction(id) {
     case 'reviewMoment':
       markSeen(playback.row.ids)
       break
+    case 'example':
+      source(false)
+      break
     case 'introduction':
       introduction?.open()
       break
@@ -2536,6 +2854,102 @@ function visitDesk(id, keyboard) {
 function cycleTarget(action) {
   return nearbyDesk(office.floors, level, selectedId, action === 'prevDesk' ? -1 : 1)
 }
+// Everyone with a request, whether they are talking here or only observed.
+function peopleWaiting() {
+  if (!local || !loaded || disconnected) return []
+  const ids = [...chats.waiting().map((row) => row.session), ...(story?.needs ?? []).map((row) => row.personId)]
+  return [...new Set(ids)].filter((id) => id && locate(id))
+}
+// A raised flag leads to a person, then to the next one. Otherwise it's post.
+function openLetterbox() {
+  const ids = peopleWaiting()
+  if (ids.length) visitRequest(ids[(ids.indexOf(selectedId) + 1) % ids.length])
+  else briefing()
+}
+// The board and the letterbox by the steps say what choosing them will do.
+function outsideTitle(action) {
+  if (action === 'letterbox') {
+    const count = peopleWaiting().length
+    return count ? (count === 1 ? 'Someone needs you' : count + ' people need you') : undefined
+  }
+  if (action === 'sign') return project.hosted ? 'Explore the demos' : shelf?.unnamed() ? 'Name this office' : undefined
+}
+const canVisitCampus = () =>
+  project.hosted || !!(project.explicit && !project.simulation && window.gardenDesktop?.campus)
+function catTitle(action) {
+  const cat = officeCat(options.cat).name
+  const title = options.motion && {
+    pet: 'Say hello to ' + cat,
+    food: 'Invite ' + cat + ' for a snack',
+    water: 'Invite ' + cat + ' for a drink',
+    marmalade: 'Invite ' + cat + ' up the tree',
+  }[action]
+  return title ? { title } : undefined
+}
+// What E does with whatever is in front of someone on foot.
+function insideTitle({ index, action, outside }) {
+  if (hqFoot.active) return hqFoot.describe({ index, action }) ?? catTitle(action)
+  if (index !== undefined) {
+    const p = pair[index]
+    if (!p) return driveAvailable() || atDoor() ? { title: 'Bring someone to this desk' } : undefined
+    if (peopleWaiting().includes(p.id)) return { title: 'See what ' + p.name + ' needs', ask: true }
+    return { title: (p.presence?.kind === 'conversation' ? 'Talk to ' : 'Visit ') + p.name }
+  }
+  if (action === 'lift') return floorCount() > 1 ? { title: 'Step into the lift' } : undefined
+  const tend = action === 'tend' && tendInside(outside)
+  if (tend) return { title: tend.title }
+  const play = catTitle(action)
+  if (play) return play
+  if (action === 'sign') return shelf && { title: outsideTitle(action) ?? 'See your offices' }
+  if (action === 'letterbox' && local && loaded && !disconnected && story && chats)
+    return { title: outsideTitle(action) ?? 'Open the letterbox', ask: peopleWaiting().length > 0 }
+  if (action === 'records') return { title: 'Look through the records' }
+  if (action === 'light') return { title: 'Light and landscape' }
+  if (action === 'board' && commandAvailable('board')) return { title: 'Planning board' }
+  if (action === 'gather' && commandAvailable('gather')) return { title: 'Step out and start standup' }
+}
+const tendInside = (outside) =>
+  terrace.action(
+    { region: options.region, level, byWindow: outside && 'garden', rain: landscape.air.rain, motion: options.motion },
+    terraceTime,
+  )
+// The same actions the room offers from above. Returns something to say, or
+// false when nothing happened.
+function useInside({ index, action, outside }) {
+  if (index !== undefined) return peek.pin(pickTag(index), true)
+  if (action === 'tend') return tendInside(outside)?.use()
+  if (action === 'sign') return shelf.open()
+  if (action === 'letterbox') return openLetterbox()
+  if (action === 'pet') return engine.pet(performance.now() / 1000, !options.motion)
+  if (action === 'marmalade' || action === 'food' || action === 'water') {
+    const { name } = officeCat(options.cat)
+    return engine.inviteCat(elapsed, action === 'food') ? name + ' is on the way.' : name + ' is already up and about.'
+  }
+  if (hqFoot.active) return hqFoot.use({ action })
+  runCommand(action)
+}
+// Put the keyboard on the request itself, never on an answer to it.
+function focusVisit(asked) {
+  const target = asked
+    ? chats.requestTarget()
+    : $('#conversation:not([hidden]) .cv-entry textarea') ?? $('#profile:not([hidden]) [data-act=dismiss]')
+  target?.focus({ preventScroll: true })
+  return !!target && document.activeElement === target
+}
+// Walking needs a room of its own and enough window to see it. The companion
+// view is for a glance, so it stays outside.
+const canWalk = (scene = liveReplay) =>
+  !overview && !flight && !quiet && !playback.current && !scene && !hq.active &&
+  !decorEditor.active && !camera.byWindow && (walk.active || !sound.active)
+// The office illustrates an exchange by itself, often just after somebody
+// steps out. That gives way to anyone who wants to come back in.
+const canStepInside = () =>
+  canWalk(null) && !modal.open && innerWidth >= 320 && innerHeight >= 300 && document.documentElement.dataset.companion !== 'true'
+function stepInside() {
+  if (!canStepInside()) return false
+  if (liveReplay) endReplay()
+  return walk.enter()
+}
 function commandAvailable(action) {
   if (action === 'findOffice')
     return !project.hosted && !project.simulation && !!window.gardenDesktop?.findOffice && !playback.current
@@ -2553,9 +2967,12 @@ function commandAvailable(action) {
       return options.motion && (!standup.inside || standup.index + 1 < standup.rows.length)
     return captionTarget(standup, action) !== undefined
   }
+  if (action === 'inside') return canStepInside()
   if (action === 'hq') return !flight && !quiet && !disconnected
   if (liveReplay || flight) return false
   if (action === 'board') return (!overview || hq.active) && !quiet && !disconnected
+  if (action === 'seat')
+    return !overview && !selectedId && !hq.active && !decorEditor.active && engine.canSit()
   if (action === 'garden' || action === 'tend')
     return !overview && !selectedId && !hq.active && !decorEditor.active &&
       (action === 'garden' || !!tendPlace())
@@ -2623,6 +3040,7 @@ function runCommand(action, preview = false) {
       available: driveAvailable(),
       layout,
     }, preview === true)
+  if (action === 'inside') return stepInside()
   if (action === 'lift') return floorMenu()
   if (action === 'light') return landscape.open()
   if (action === 'mute') return sound.mute()
@@ -2630,7 +3048,16 @@ function runCommand(action, preview = false) {
   if (action === 'garden') {
     camera.toggleWindow('garden')
     const gesture = tendPlace()
-    $('#terrace-status').textContent = camera.byWindow === 'garden' && gesture && options.keys
+    $('#terrace-status').textContent = camera.byWindow === 'garden' && options.keys
+      ? [gesture && gesture.title + ' with F.', commandAvailable('seat') && seatTitle(options.region, level) + ' with S.']
+          .filter(Boolean).join(' ')
+      : ''
+    return
+  }
+  if (action === 'seat') {
+    camera.toggleWindow('seat')
+    const gesture = tendPlace()
+    $('#terrace-status').textContent = camera.byWindow === 'seat' && gesture && options.keys
       ? gesture.title + ' with F.'
       : ''
     return
@@ -2681,8 +3108,13 @@ function bind() {
   keyHints()
   const hint = roomHints(canvas, options)
   peek = bindPeek({
-    highlight: highlightWindows,
+    desk: chats.desks.view,
+    highlight(input) {
+      highlightWindows(input)
+      invalidate()
+    },
     pick(x, y) {
+      if (walk.active) return
       const rect = canvas.getBoundingClientRect()
       const left = x - rect.left,
         top = y - rect.top
@@ -2693,12 +3125,18 @@ function bind() {
         return
       }
       const action = roomAction(hit)
+      entrance.point(action === 'campus')
+      pointAt(modal.open ? undefined : action)
+      // The lift answers with its buttons. Only the pointer changes here.
       const title =
         (action === 'windowSeat'||action==='garden') && camera.byWindow
           ? 'Return to the room'
           : action === 'tend' ? tendPlace()?.title
-          : action === 'gather' && $('#gather').textContent
-      hint(action, left, top, quiet || modal.open, title)
+          : action === 'seat' ? (camera.byWindow === 'seat' ? 'Return to the room' : seatTitle(options.region, level))
+          : action === 'gather' ? $('#gather').textContent
+          : outsideTitle(action)
+      hint(action, left, top, quiet || modal.open || action === 'lift', title)
+      if (action === 'invite') return pickTag(hit.index)
       if (
         !hit ||
         action ||
@@ -2717,6 +3155,11 @@ function bind() {
       // A same-floor illustration can start just before a desk hover.
       // Keep its occupants inspectable. A lift has a temporary guest.
       if (quiet || playback.current || liveReplay?.trip || flight) return
+      const free = button.dataset.free
+      if (free !== undefined) {
+        const place = desks[+free]
+        return place && { p: { id: place.id }, desk: place }
+      }
       const m = locate(button.dataset.peer || pair[+button.dataset.person]?.id)
       if (!m || m.p.id === selectedId) return
       const zone = floor(m.level).plan.zones[m.index]
@@ -2793,8 +3236,8 @@ function bind() {
     if (button.id === 'local' || button.id === 'example') source(button.id === 'local')
     if (data.person) inspect(+data.person)
     if (data.peer) visitDesk(data.peer, !e.detail)
-    if (data.helperLog && local && !disconnected) {
-      const ids = helperEvidence(historyLog, locate(selectedId)?.p, data.helperLog)
+    if (data.helperLog !== undefined && local && !disconnected) {
+      const ids = helperEvidence(historyLog, locate(selectedId)?.p)
       if (ids.length) showJournal('all', false, ids)
     }
     if (data.view) showJournal(data.view, false, sourceIds)
@@ -2809,6 +3252,20 @@ function bind() {
         )
     }
     if (data.return) returnHost(data.return)
+    if (data.roundCard) {
+      const card = chats.desks.saved().find((row) => row.id === data.roundCard)
+      if (card) chats.launch({ card })
+      return
+    }
+    if (data.roundChanges !== undefined) {
+      const folder = chats.desks.folders().find((f) => (f.id ?? '') === data.roundChanges)
+      if (folder) showChanges({
+        sheet, practice, demo: false, trees: folder.path ? [] : worktrees, workers: workersAtDesks(),
+        local: !!folder.path,
+        person: { worktree: folder.id ?? worktrees.find((t) => t.current)?.id, worktreeLabel: folder.title },
+      })
+      return
+    }
     if (data.visit) {
       modal.close()
       visitRequest(data.visit, !e.detail)
@@ -2871,15 +3328,22 @@ function bind() {
   function roomAction(hit) {
     const action =
       hit?.action ??
-      (driveAvailable() && Number.isInteger(hit?.index) && !pair[hit.index] ? 'invite' : undefined)
+      ((driveAvailable() || atDoor()) && Number.isInteger(hit?.index) && !pair[hit.index]
+        ? 'invite'
+        : undefined)
     if (!action || overview || flight || (modal.open && !decorEditor.active)) return
     if (action === 'pet') return options.motion ? action : undefined
     if (decorEditor.active) return
     if (action === 'records' || action === 'light') return action
     if (action === 'board') return commandAvailable(action) ? action : undefined
+    // From across the room the whole terrace is one place to visit. The
+    // individual seats answer once the viewer is close enough to pick one.
+    if (action === 'seat' && !(camera.byWindow && commandAvailable('seat')))
+      return commandAvailable('garden') ? 'garden' : undefined
+    if (action === 'seat') return action
     if (action === 'bowl' || action === 'pond') {
       if (!commandAvailable('garden')) return
-      return camera.byWindow === 'garden' && commandAvailable('tend') ? 'tend' : 'garden'
+      return ['garden', 'seat'].includes(camera.byWindow) && commandAvailable('tend') ? 'tend' : 'garden'
     }
     if (action === 'garden' || action === 'tend') return commandAvailable(action) ? action : undefined
     if (action === 'windowSeat') return commandAvailable(action) ? action : undefined
@@ -2888,6 +3352,9 @@ function bind() {
     if (selectedId || playback.current || liveReplay || quiet) return
     if (action === 'coffee' && (local || !options.motion || !pair[0])) return
     if (action === 'gather' && !commandAvailable(action)) return
+    if (action === 'campus' && !canVisitCampus()) return
+    if (action === 'letterbox' && !(local && loaded && !disconnected && story && chats)) return
+    if (action === 'sign' && !shelf) return
     return action
   }
   function useObject(action) {
@@ -2902,6 +3369,10 @@ function bind() {
       }
     } else if (action === 'layout') layout()
     else if (action === 'coffee') changeStory('coffee')
+    else if (action === 'lift' && lift.shown) lift.toggle()
+    else if (action === 'campus') campus.visit()
+    else if (action === 'letterbox') openLetterbox()
+    else if (action === 'sign') shelf.open()
     else runCommand(action)
   }
   camera.bind({
@@ -2910,7 +3381,8 @@ function bind() {
     select(hit, touch) {
       if (hq.active) return hq.select(hit)
       const action = roomAction(hit)
-      if (action === 'invite') return inviteAt(hit.index)
+      if (action !== 'lift') lift.close()
+      if (action === 'invite') return peek.pin(pickTag(hit.index))
       if (action) return useObject(action)
       if (decorEditor.active) return
       if (overview) {
@@ -3042,7 +3514,6 @@ async function start() {
   engine.setCat(options.cat)
   engine.setDecor(options.decor)
   decorEditor = furnishingEditor({ modal, canvas, engine, refresh: () => invalidate() })
-  const canVisitCampus = project.hosted || (project.explicit && !project.simulation && window.gardenDesktop?.campus)
   function approachBuilding() {
     if (resting || modal.open || decorEditor.active || hq?.active) return
     if (!overview) toggleBuilding()
@@ -3065,7 +3536,7 @@ async function start() {
     },
     showCampus(atHQ) {
       if (atHQ) modal.querySelector('[data-hq-campus]')?.click()
-      else if (canVisitCampus) campus.zoom()
+      else if (canVisitCampus()) campus.zoom()
     },
     enterFloor(next = level) {
       changeFloor(next)
@@ -3083,7 +3554,14 @@ async function start() {
     loadView: (region) => engine.loadView(region),
     changeGround(ground, region) {
       campus?.remember(region, floorCount())
-      engine.changeSeason(ground, region, footprint(floor().plan))
+      // Headquarters keeps its own grounds through a change of season.
+      engine.changeSeason(ground, region, hq?.active || hqFoot?.active ? undefined : footprint(floor().plan))
+    },
+    looks: {
+      // Only offices this computer already knows. Nothing is read until the
+      // picture is opened.
+      read: async () => (project.hosted ? demoLooks() : project.explicit && (await window.gardenDesktop?.looks?.())) || [],
+      wear,
     },
     resting: () => resting,
     invalidate: () => invalidate(),
@@ -3109,7 +3587,7 @@ async function start() {
         at: Date.now(),
         waiting: story.needs.length,
         working: sessions.filter(
-          (p) => projectWorker(p) && !['waiting', 'stale', 'end', 'idle', 'error'].includes(p.type),
+          (p) => projectWorker(p) && !isSubagent(p) && !['waiting', 'stale', 'end', 'idle', 'error'].includes(p.type),
         ).length,
       },
   })
@@ -3121,14 +3599,16 @@ async function start() {
       return { name: spot.p.name, look: floor(spot.level).plan.looks[spot.index] }
     },
   })
-  function hqAction(department) {
+  // The same desk opens beside the department's room from above, and as a
+  // sheet for someone standing in it.
+  function hqAction(department, panel = hq.panel, back = hq.dismiss) {
     const example = !driveAvailable()
     const portraits = engine.castPortraits
     function board() {
       runCommand('board')
     }
     if (department === 0) return headquartersDesk({
-      sheet, modal, chats, example, available: driveAvailable, panel: hq.panel,
+      sheet, modal, chats, example, available: driveAvailable, panel,
       project: project.name, git: !!project.git, portraits,
       resident: () => iris.person(), visitResident: (card) => iris.open(card),
       request: conversationRequest, board, invite: guest.invite,
@@ -3136,16 +3616,16 @@ async function start() {
       findOffice: commandAvailable('findOffice') ? () => runCommand('findOffice') : null,
     })
     if (department === 1) return board()
-    if (department === 2) return peoplePractice({ sheet: hq.panel, example, portraits, back: hq.dismiss })
+    if (department === 2) return peoplePractice({ sheet: panel, example, portraits, back })
     if (department === 3) {
       if (!example) return iris.open()
       if (project.hosted) {
-        hq.panel('Release watch', '<div class="hq-watch">' + briefMarkup(true) + '</div>')
-        const panel = modal.querySelector('.hq-watch')
+        panel('Release watch', '<div class="hq-watch">' + briefMarkup(true) + '</div>')
+        const watch = modal.querySelector('.hq-watch')
         import('./release-example.js').then(({ exampleWatch }) => {
-          if (panel.isConnected && modal.open) releaseBrief(panel, { example: true, watch: exampleWatch() })
-        }).catch(() => { panel.textContent = 'The example could not load. Try again from the terrace.' })
-      } else hq.panel('Observatory', '<p>Look for Iris in a connected project to set up a release or research watch.</p>')
+          if (watch.isConnected && modal.open) releaseBrief(watch, { example: true, watch: exampleWatch() })
+        }).catch(() => { watch.textContent = 'The example could not load. Try again from the terrace.' })
+      } else panel('Observatory', '<p>Look for Iris in a connected project to set up a release or research watch.</p>')
       return
     }
     runCommand(department)
@@ -3154,17 +3634,91 @@ async function start() {
     canvas, modal, sheet, engine, options, landscape, use: hqAction, refresh: () => invalidate(),
     visitor: guest.visitor, followVisitor: guest.followVisitor,
     campus: project.hosted || window.gardenDesktop?.campus ? () => campus.open() : undefined,
+    stepIn: (floor) => walk.enter({ id: 'hq', floor }),
+  })
+  hqFoot = headquartersOnFoot({
+    engine, landscape, options, run: runCommand, invalidate: () => invalidate(),
+    open: (department) => hqAction(
+      department,
+      (title, html) => sheet(title, '<section class="hq-panel hq-on-foot">' + html + '</section>'),
+      () => modal.close(),
+    ),
+  })
+  walk = walkMode({
+    canvas,
+    stage: $('#stage'),
+    engine,
+    options,
+    office: {
+      available: canStepInside,
+      level: () => (hqFoot.active ? hqFoot.level : level),
+      floors: () => (hqFoot.active ? hqFoot.floors() : office.floors.map((f) => f.plan.name)),
+      building: () => (hqFoot.active ? 'Headquarters · ' : ''),
+      ways: () =>
+        hqFoot.active
+          ? [{ title: 'Your office', verb: 'Go back to your office' }]
+          : commandAvailable('hq') ? [{ id: 'hq', title: 'Headquarters', verb: 'Take the boat to headquarters' }] : [],
+      travel(id, floor) {
+        if (id) hqFoot.enter(floor)
+        else hqFoot.leave()
+        $('#labels').hidden = hqFoot.active
+      },
+      clock: () => $('#clock').textContent,
+      linked: () => !(local && disconnected),
+      people: () => {
+        const asking = peopleWaiting()
+        const away = hqFoot.active
+        const workers = office.floors.flatMap((f, level) =>
+          f.people.flatMap((p, index) =>
+            p ? [{ away, id: p.id, name: p.name, level, index, ask: asking.includes(p.id), detail: headline(p), usual: !news(p) && !['error', 'stale', 'waiting', 'dependency'].includes(observedType(p)) }] : [],
+          ),
+        )
+        return away ? [...hqFoot.hosts(), ...workers] : workers
+      },
+      waiting: peopleWaiting,
+      selected: () => selectedId,
+      occupied: () => modal.open || !!selectedId || peek.active,
+      visit: (id) => (hqFoot.active && hqFoot.visit(id)) || (selectedId !== id && visitDesk(id, false)),
+      focusVisit,
+      changeFloor: (n) => (hqFoot.active ? hqFoot.changeFloor(n) : changeFloor(n)),
+      describe: insideTitle,
+      use: useInside,
+      hands: () => skinTone(options.walk?.hands),
+      prefs: () => options.walk,
+      prefer: (patch) => {
+        options.walk = walkPrefs({ ...options.walk, ...patch })
+        remember('walk')
+        invalidate()
+      },
+      dismiss,
+      saveView: () => (visitOrigin?.level === level ? visitOrigin.view : engine.saveView()),
+      grounds: (on) =>
+        engine.changeSeason(landscape.air.ground, landscape.air.region, footprint(floor().plan, on)),
+      invalidate: () => invalidate(),
+    },
   })
   views = viewPicker({
     toggleBuilding, changeFloor, headquarters: visitHeadquarters,
-    campus: canVisitCampus ? campus.visit : undefined,
+    inside: { available: canStepInside, enter: stepInside },
+    campus: canVisitCampus() ? campus.visit : undefined,
   })
-  bindProjects({ project, sheet, catalog: () => conversationRequest({ action: 'catalog' }), title: $('#projectTitle'), beforeSwitch, showCampus: campus.open, showHQ: visitHeadquarters })
+  shelf = bindProjects({ project, sheet, catalog: () => conversationRequest({ action: 'catalog' }), title: $('#projectTitle'), beforeSwitch, showCampus: campus.open, showHQ: visitHeadquarters })
+  if (project.explicit && !project.simulation && window.gardenDesktop?.office) {
+    const named = (name) => {
+      project.title = name
+      document.title = name ? name + ' · Garden Office' : 'Garden Office'
+      if (loaded) updatePanel()
+      else label('#projectTitle', name || project.name)
+    }
+    // The bridge answers once this window is the open office. Don't wait for it.
+    window.gardenDesktop.office().then((office) => office?.name && named(office.name)).catch(() => {})
+    window.addEventListener('garden-office-named', ({ detail }) => named(detail.name))
+  }
   if (!project.hosted && !project.simulation && (project.explicit || window.gardenDesktop?.chooseProject)) {
     introduction = arrivalGuide({
       invite: $('#arrival-invite'), project, portrait: engine.castPortraits[0],
       sheet, modal, desktop: window.gardenDesktop, chats, practice: practiceChat,
-      beforeSwitch, available: driveAvailable,
+      beforeSwitch, available: driveAvailable, visitExample: () => source(false),
       canPractice: () => !local || (sessions.every(p => p.resident) && !chats.count),
       finished: () => options.visitedOffice,
       remember() {
@@ -3173,13 +3727,17 @@ async function start() {
       },
     })
   }
-  source(project.explicit)
+  source(project.explicit || worksHere())
   landscape.update()
   bind()
   window.gardenDesktop?.onResting?.(setResting)
   window.gardenDesktop?.onApproach?.(approachBuilding)
   companion.bind(window, document.documentElement)
-  invalidate = watchCanvas(canvas, draw)
+  invalidate = watchCanvas(canvas, (...frame) => {
+    const rate = draw(...frame)
+    engine.paced(rate)
+    return rate
+  })
   $('#loading').hidden = true
   if (project.hosted && history.state?.building === location.hash) {
     history.replaceState(null, '', location.href)
@@ -3209,6 +3767,7 @@ async function start() {
     const now = new Date()
     if (
       overview ||
+      walk.active ||
       selectedId ||
       camera.byWindow ||
       peek?.active ||
@@ -3227,7 +3786,7 @@ async function start() {
       liveReplay ||
       $('#gather').disabled ||
       (local && offerStory()) ||
-      (local && sessions.some((p) => p.type === 'waiting'))
+      (local && sessions.some((p) => pressing(p)))
     )
       return
     options.lastTour = localDay(now)

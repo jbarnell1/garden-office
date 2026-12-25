@@ -247,9 +247,9 @@ function collar(b, p) {
 function shawl(b, p) {
   b.pattern(
     [
-      [0.463, 0.099, 0.119],
-      [0.489, 0.141, 0.138],
-      [0.518, 0.117, 0.111],
+      [0.459, 0.112, 0.126],
+      [0.489, 0.156, 0.146],
+      [0.518, 0.124, 0.116],
       [0.529, 0.086, 0.089],
       [0.524, 0.061, 0.061],
     ],
@@ -273,6 +273,7 @@ function shawl(b, p) {
 export const collection = [
   {
     name: 'Zuri',
+    cut: { clumps: 32, swirl: 0, depth: 0.005, parted: true },
     trim: shawl,
     coif: coils,
     shape: [1.049, 0.974],
@@ -294,6 +295,7 @@ export const collection = [
   },
   {
     name: 'Hugo',
+    cut: { clumps: 26, swirl: 1.9, nape: 0.01 },
     trim: collar,
     coif: brushed,
     shape: [1.083, 1.018],
@@ -316,6 +318,7 @@ export const collection = [
   },
   {
     name: 'Lina',
+    cut: { clumps: 14, swirl: 3.5, depth: 0.006 },
     coif: wrap,
     shape: [0.966, 1.04],
     fit: 0.968,
@@ -336,6 +339,7 @@ export const collection = [
   },
   {
     name: 'Rowan',
+    cut: { clumps: 20, swirl: 1, curl: 1 },
     coif: tousled,
     shape: [0.96, 1.05],
     fit: 0.935,
@@ -357,6 +361,7 @@ export const collection = [
   },
   {
     name: 'Leila',
+    cut: { clumps: 28, swirl: 0, depth: 0.006, parted: true },
     trim: shawl,
     coif: braids,
     shape: [1.04, 0.974],
@@ -377,6 +382,7 @@ export const collection = [
   },
   {
     name: 'Ravi',
+    cut: { clumps: 24, swirl: -1.3, nape: -0.006 },
     trim: collar,
     coif: part,
     shape: [0.98, 1.07],

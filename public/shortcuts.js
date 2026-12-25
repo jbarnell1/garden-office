@@ -9,6 +9,7 @@ const commands = [
   ['nextDesk', 'Next occupied desk', 'J', 'chevron-right'],
   ['prevDesk', 'Previous occupied desk', 'K', 'chevron-left'],
   ['building', 'Building or floor', 'B', 'layers'],
+  ['inside', 'Step inside', 'I', 'person-standing'],
   ['prevFloor', 'Previous floor', '[', 'chevron-down'],
   ['nextFloor', 'Next floor', ']', 'chevron-up'],
   ['worktreeOverview', 'Worktrees and Git status', 'W', 'git-branch'],
@@ -20,6 +21,7 @@ const commands = [
   ['light', 'Light and landscape', 'L', 'sunrise'],
   ['records', 'Visit the turntable', 'R', 'music'],
   ['garden', 'Visit the corner garden', 'V', 'leaf'],
+  ['seat', 'Take a seat on the terrace', 'S', 'sun'],
   ['tend', 'Tend the fire or touch the water', 'F', 'sprout'],
   ['windowSeat', 'Visit the window seat', 'C', 'heart'],
   ['mute', 'Mute music and landscape', 'M', 'volume-x'],
@@ -159,9 +161,11 @@ const synonyms = {
   records: 'music vinyl radio record player album listen audio soundtrack mix volume',
   mute: 'silence stop player sound audio',
   garden: 'terrace courtyard veranda hearth pond porch',
+  seat: 'sit stand chair bench outside terrace view fire pond porch lookout',
   tend: 'flame fireplace fish pond',
   windowSeat: 'cat marmalade couch sofa bowls food water perch',
   quiet: 'hide controls',
+  inside: 'walk around first person enter room explore',
 }
 
 export function matchesAction(id, text, query) {

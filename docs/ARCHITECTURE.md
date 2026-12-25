@@ -8,9 +8,33 @@ A room’s `floor` selects its furniture arrangement. The new `storey` records i
 
 [Terrace gestures](../public/terrace-visit.js) have a local animation clock and no provider dependency. Picking tests a cached world bound, then resolves the visible surface. A submerged fish or the bed below the clear water can receive a ripple. The bridge and boat occlude the water. [Regional checks](TERRACES.md) cover actual scene visits and mesh budgets.
 
+One outline describes the building. The frontage plan sets the last row of desks, the garden court, the entrance and the café. [The footprint](../public/footprint.js) turns those into a closed line that runs from the café wall, around the bay, past the stair and around the garden. The floorboards, handrail, trim, foundation, terrain, trees, camera and layout thumbnails all read that line, so they cannot disagree. [Groundworks](../public/groundworks.js) gives any part of it boards, a mitred moulding or a slab.
+
+The floor has [four levels](../public/levels.js), each one 15 cm step apart: the studio, the garden gallery, a wide tread and the café lounge. `groundHeight` is the only answer to how high the floor is. The first step falls behind the last desk’s rug, so a desk, its rug and its chair always share a level. A walking person’s hips follow a stride-long average of the ground, while each shoe meets the step it is on. Headquarters has no frontage plan and stays level.
+
+[Placement](../public/placement.js) chooses where the tree or drafting table stands. A spot has to leave a passage on every side, including behind a chair that is rolled back. Among those, it prefers one that keeps the board and library in view from the entrance, the garden in view from the desks, and each face in view from the usual camera. The same room always gets the same answer. This is a small search over fixed candidates. A general solver would be harder to predict and to test.
+
+The [garden walk](../public/promenade.js) builds from the same outline in the room and on each storey of the facade. The facade draws one level, because its numbered windows are placed on it. [Terrace places](../public/terrace-sites.js) name the seats, surfaces and obstacles for a region. [Terrace routes](../public/terrace-walk.js) join them to the indoor aisles and sample the deck height under each step. A layout without a clear route returns nothing, and the visit falls back to coffee indoors.
+
+[Break scheduling](../public/terrace-breaks.js) reads worker state and chooses an illustration. It cannot start, delay or claim work. Only one person is outside at a time, and nobody leaves while someone is waiting for an answer. A change in work state or weather shortens the visit from wherever the person is. The status label and conversation never wait for the character.
+
+[Terrace exchanges](../public/terrace-talks.js) count distinct receipts between two people, in memory only. An uninvited outing needs an observed review, or at least four receipts in both directions within ten minutes. Everything else stays indoors. A visitor from another floor starts at the lift, uses the same reserved places and rides home. The [seat view](../public/terrace-seat.js) moves only the viewer’s camera. It reads the positions already in the frame and gives its place up as a person reaches it.
+
+A [working session](../public/working-session.js) is a pure function of two poses and a clock. It aims the reviewer’s arm at the notebook’s actual position, so new terrace places need no authored gestures. It receives no message, file or outcome. [The memory check](../scripts/check-memory.mjs) counts graphics objects where they enter WebGL, independently of the renderer’s own totals. A cache may fill, but a new record on every lap fails the check.
+
+The front court adds to the depth a person chose. `plan.interior` keeps that choice for the editor, room codes and postcards. `plan.depth` is the total, and `plan.frontage.court` is the difference, from 0.75 to 1.75 metres depending on width. The facade stands behind the court, while the steps and terraces keep to the outer edge.
+
 The [terrace outline](../public/veranda-plan.js) drives both the studio and facade. The room code reserves bit 4 for the terrace. Old codes retain their rectangular floors. Seasonal planting updates the existing vertex colors. [Window actors](../public/window-actors.js) reuse desk activity rules and the main studio reports provider state independently of animation.
 
 [Room circulation](ARCHITECTURE-16.md) shares one structural plan between pathfinding, terrain, the facade and the lift. [Reception](MAYA-DAY.md) and [specialist memory](LIVING-COMPANY.md) use attributed, reviewable evidence. Scene placement grants no authority.
+
+[Bringing in existing work](../public/bring-work.js) composes the same per-folder requests rather than adding a wider one. The page sends opaque folder and chat IDs. Each provider and folder pair keeps its own review, so a confirmation cannot cover another folder. A reviewed list stays usable for 15 minutes because it can only save a link. Resuming always repeats the checks. [Desk and label rules](../public/contracts-bring.js) are pure. The desktop owns [folder gathering](../desktop/gather.mjs). The page asks for a kind of picker and never supplies a path. A VS Code workspace file is untrusted input. Only its local folder entries are read, and a native dialog shows every path before linking.
+
+[An empty desk’s invitation](../public/desk-invitation.js) reuses those requests for one seat. Hovering makes no request. Opening its list reads only the provider whose history is a local file, because listing the others starts a program. Titles stay in page memory and are dropped on a visit to the example. An away person is a saved link drawn at a desk. They are never added to the office’s people, so they cannot hold a request, receive a message or count as working. The layout seats new arrivals around them, and an observed or connected person always takes precedence. The tradeoff is that a full office can show somebody live where a saved person last sat. Their link remains in Recent.
+
+[Named offices](../desktop/offices.mjs) belong to the desktop app, because only it may hold a folder path between launches. The [shelf](../desktop/projects.mjs) gives each one a random key for the run and the page never sees the path. Opening a name checks the folder’s physical identity again, so a replacement at the same address is refused. The added folders and saved people stay in the project’s own private store. The name is a pointer to them, not a second copy that could drift. The tradeoff is two writes when an office is named. The page says if the second one fails.
+
+[The folder round](../lib/folder-round.mjs) and activity watching read added folders through a wrapper made for one purpose. The base connection list, which manages worktrees, commits and terminal returns, never includes them. A grant is looked up on every read and again before the answer leaves, so taking it back during a slow Git command still removes the folder. [Grouping people](../public/folder-round.js) is pure and uses only the current feed and saved links.
 
 [Native history](../lib/native-history.mjs) separates a reviewed metadata lookup from a reviewed resume. Both reuse the ordinary adapters. The picker never supplies a thread identifier. A [writer lease](../lib/writer-lease.mjs) protects a provider thread across services sharing one local data directory. It is acquired before native resume and released after confirmed shutdown. An outside client does not participate. The user must still release it. The [working-day evidence](WORKDAY.md) distinguishes isolated tests from live runs.
 
@@ -143,6 +167,14 @@ An explicit [specialist card](../public/contracts-specialist.js) carries a respo
 
 [Routing](../lib/team-run.mjs) exposes pending dependencies independently of the provider state. A private set of completed member indices supplies [practice](../lib/practice.mjs) with eligibility. The service accepts a single explicit rating per assignment and index after checking current project, record version and return identity. Fixed roles, opaque identifiers, optional names and bounded aggregates stay in a separate project-local record. The planner can consult named preferences only when filling an existing role. A preference cannot increase headcount, recover credentials, resume a thread or launch a process. Outcomes and costs still require human review.
 
+## Verified experiments
+
+[Experiment terms](../public/contracts-experiment.js) are a pure contract shared by the planner and server. The rule is fixed at approval and belongs to one assignment. [Checkout reads](../lib/experiment-checkout.mjs) use the same fixed Git commands as change review. They run before approval, again before dispatch, when the lead requests a review, when a person checks the result and once more when figures arrive. [The experiment](../lib/team-experiment.mjs) accepts figures only for the revision it just checked, and only when that is the commit the lead submitted for review.
+
+Reading the commit at the review request matters. The lead’s turn has ended, so a later commit by either agent cannot pass as reviewed work. The cost is strictness. A reviewer who commits a small fix has to be reviewed as well.
+
+A person runs the test. Running a trial’s code from the server would execute agent-written code outside the provider’s sandbox. That would be a new permission, so the office applies the rule and leaves the measurement to the person. The team journal keeps one of three outcomes and none of the terms, branch names or figures.
+
 ## Continuity across visits
 
 The [Recent store](../lib/conversation-history.mjs) binds a draft copy to a verified personal thread and a changing copy key. A stale window cannot replace a newer draft. The [team journal](../lib/team-recovery.mjs) records uncertain status before dispatch and queues observations in order. A saved summary cannot grant authority to send or resume. A damaged journal blocks team startup for that folder.
@@ -160,6 +192,30 @@ Only the real desk controller enables voice. `voice-controls.js` owns input gest
 The [region registry](../public/climate.js) controls accepted identifiers, season offset and shared window shapes. Each region has a local horizon, finish palette, roof, travel prints and a record. [Corner gardens](../public/courtyard.js) attach outside the walkable floor. Their extents depend on the room dimensions and level. This preserves route and seat identity when changing scenery. The building uses the same model with a still pose. The room samples animal motion from its existing clock and returns to a deterministic pose under reduced motion.
 
 Each sleeve has two arrangements. The deck keeps three physical jackets and swaps their artwork as a set. Hit targets come from the visible meshes, so the volume dial and power button retain their position. Changing a record while stopped does not request audio playback.
+
+### Growth, joinery and light
+
+Each of these has one module and no knowledge of the others. The room is drawn once, then finished.
+
+| Module | What it does |
+| --- | --- |
+| [`space-colony.js`](../public/space-colony.js) | Grows stems toward scattered points of light on a flat strip. It returns numbers only. |
+| [`shape-grammar.js`](../public/shape-grammar.js) | Splits a rail bay into named pieces with each region's rules. A longer rail gets more bays. |
+| [`climbing-vine.js`](../public/climbing-vine.js) | Wraps both results around the building's outline and gives them regional leaves, flowers and joinery. |
+| [`drifting-petals.js`](../public/drifting-petals.js) | Works out one petal's fall from its number and the clock, ending on a floor or open water that is really there. One instanced draw. |
+| [`soft-shadow.js`](../public/soft-shadow.js) | Replaces one branch of Three's shadow filter, so a shadow is crisp at the foot of a chair and soft far from a window frame. |
+| [`room-light.js`](../public/room-light.js) | Adds passing cloud, light through thin leaves and light thrown up from the pond to the room's materials. |
+| [`picture-finish.js`](../public/picture-finish.js) | Reads the finished picture and its depth, then adds contact shade, sunbeams, lamp glow and color. |
+
+Choices and their costs:
+
+- **Vines join the room's own batches.** Longer growth never adds a draw. Thin leaves need a two-sided material, so a room now has seven surfaces instead of six.
+- **The finish reads the canvas after the normal frame.** Every existing pass, including the hillside, the lift ride and picking, stays as it was. Shade and beams run at half size and are joined back along real edges.
+- **Sunbeams march through the sun's own shadow map.** Anything that casts a shadow also cuts the beam. This replaced 14 transparent layers with their own copy of each region's window shapes.
+- **The finish steps aside.** It stays off if the browser cannot copy the canvas depth. It also turns off for the rest of the visit after a sustained run of late frames, judged against the rate the office asked for. A quiet or background office draws less often and does not count as slow. The room is complete without it.
+- **The campus has its own renderer** and does not use the finish.
+
+[Rendering comparisons](TERRACES.md#rendering-comparisons) records what each technique changes and what was dropped.
 
 ## Character motion
 
@@ -183,7 +239,9 @@ All six regions now use two [batched landmarks](../public/landmarks.js) with sep
 
 The garden walk and terrain share a curve and landing height. Seasonal foliage joins the hillside mesh with a per-vertex sway weight. A single clock drives the breeze, and reduced motion holds it still. The building derives window dressing from the same work areas and rug palette as the room. The cache key includes the work areas so a role change can refresh the windows while the picking coordinates remain stable.
 
-The exterior and the room render separately, with a depth clear between them. The [canopy pass](../public/canopy-view.js) projects each camera-facing slab edge to the depth of each near tree. It uses measured crown height, radius and the floor rise to fade the entire tree before the cutaway can clip it. One extra draw handles the grove. A normalized byte attribute changes only for affected trees. The [sightline tests](../test/canopy-view.test.mjs) exercise terraces, secondary wings, camera travel and floor changes. Distant islands keep less expensive foliage.
+The distant panorama never writes depth. [Exterior depth](../public/exterior-depth.js) keeps the hillside, stairs and supports in the same depth buffer as the room, so a near railing hides what is behind it and the slope hides a distant pier. The windowed Studio view still clears depth after the landscape because its glass masks an independent scene. Picking tests the same terrain in indexed batches, so a click cannot pass through the hill.
+
+A trunk that would stand under the terrace moves to its nearest open side. The [canopy pass](../public/canopy-view.js) projects each camera-facing slab edge to the depth of each near tree. It uses measured crown height, radius and the floor rise to fade the entire tree before the cutaway can clip it. One extra draw handles the grove. A normalized byte attribute changes only for affected trees. The [sightline tests](../test/canopy-view.test.mjs) exercise terraces, secondary wings, camera travel and floor changes. Distant islands keep less expensive foliage.
 
 The courtyard shares its footprint across room and building views. The ground floor combines a baked shore with a transparent water surface. A single scene clock moves the fish, wakes, birds and gondola. Reduced motion and building previews use the initial pose. The bonsai borrows the centerpiece’s folded leaf geometry at a lower subdivision count. Its whole crown draws once. Individual sprays on nearby trees give way to simpler silhouettes on distant islands. The [garden tests](../test/courtyard.test.mjs) check finite coordinates, reproducible poses, upper floors and a limit of seven draws and fewer than 35,000 triangles per garden.
 
@@ -193,7 +251,90 @@ Wardrobe identity is separate from seat capacity. The room still prepares six de
 
 The flock belongs to the exterior pass. One mesh follows the same terrain offset as the shore during a lift ride. Studio mode clips it to the panorama. Hillside and building views use exterior depth and the subsequent interior render to occlude it. Keeping it outside the room also avoids duplicate birds when both floors are captured.
 
-The coast and campus share a hull and sail model. Campus batches the boat separately so it can rock at anchor. The water shader reads that position for the wake. Resize chooses open water outside the islands and bridges, hiding the boat when space runs out. Only the existing island targets participate in navigation.
+The coast and campus share a hull and sail model. Campus batches the boat separately so it can rock at anchor. The water shader reads that position for the wake. Resize chooses open water outside the islands and bridges, hiding the boat when space runs out.
+
+[Harbors](../public/campus.js) divide the full project list into pages of six. The desktop app still sends the whole list once, so a check covers every harbor and its counts travel with the map. The boat, the [harbor light](../public/harbor-light.js) and [open ground](../public/open-ground.js) are drawn in the water, and ordinary buttons sit beside them. On a small screen the buttons move into the dock. Open ground has no project key. It never joins a check and no bridge reaches it.
+
+## Looks and places
+
+An office’s [look](../public/look.js) is its landscape, light, room shape and furnishings. The module has no field for a path, person, desk or role, so copying a look between offices cannot carry one. The desktop app builds looks from the saved settings of offices it already knows, when the panel is opened. The same module picks the least-used region for a new office. The desktop app writes that region only when no settings file exists.
+
+[Garden places](../public/garden-places.js) are tested only after the room finds nothing under the pointer. A place behind the hill or the building does not answer. Each one calls an existing command, so it adds a route and no new authority. Every place keeps an equivalent button or key, because a canvas object is not reachable by a screen reader.
+
+The [lift panel](../public/lift-panel.js) and [table note](../public/table-note.js) are ordinary buttons placed over their objects each frame. The engine reports where the objects are and the studio decides whether the room is calm enough to show them. A choice runs the existing floor and standup commands. The parked lift does not widen the camera’s view. Only a trip does.
+
+[Springs](../public/spring.js) drive every small reaction, so one can turn around part way without a jump. [Nudges](../public/nudge.js) record where an object stands before moving it and restore exactly that. Without motion a spring goes straight to its goal. [Open ground](../public/open-ground.js) keeps one building and moves a water line through its materials in the shader, instead of fading between two models.
+
+[Crews](../public/crew.js) fold subagents into the session that started them, using only the host's explicit parent. The rules run after every other source has named and marked people, so desk assignment, the scene and the building never see a subagent. The lead shows the most urgent state in its group and keeps its own last signal beside it. Desk marks and requests read that own signal, so a helper's answer never looks like the lead finishing. The host log is bounded, so a running helper also vouches for a lead whose signals have scrolled out. A finished helper doesn't. The full list stays in the activity log as evidence.
+
+[Desk marks](../public/desk-marks.js) decide what is new at a desk and know nothing about the scene. They compare verified state between two reads: a conversation’s latest completed turn, an observed session’s signal and the ID of an explicit check report. The status board resolves which person a report belongs to. A dropped connection keeps the last known turn, so an old reply is not announced again. [Desk signals](../public/desk-signals.js) draw the marks and know nothing about their source. The marks hold a kind and a result, never message text. The lift and the list of floors summarize the same marks, and the lift chooses which floors to offer without reading the scene.
+
+Observed signals land in small journal segments, written by many hooks at once. A hook that finds its segment already taken moves to the next instead of giving up, so none are lost. The reader goes back at least ten minutes, whatever the traffic, and [the budget](../observer/budget.mjs) then trims busy people first. A crowd can't push out somebody's fresh request.
+
+A request stands until that session says something else or ends, because silence after a question isn't an answer. [Open requests](../observer/open-requests.mjs) finds the last word from each worker in the segments behind the recent ones and brings back any request nobody followed up. It remembers what each older segment says until the file changes. A helper's old request goes once its lead has finished a turn, since stopping a lead sends nothing for its helpers. Claude Code runs helpers in the background, though, so a lead can finish several turns while one of them waits. A few seconds after a request it also sends a reminder for the session, without saying who asked. [Reminders](../observer/reminders.mjs) folds that into the request it repeats, so one question counts once, and marks the request as confirmed. A confirmed request outlasts its lead's later turns. A reminder with nothing to repeat stands as the lead's own request. The log holds twelve hours or fourteen segments, whichever is less, so a very busy office can forget a request sooner. **Already handled** is a person's word that a watched request is settled. [Settling](../lib/settle.mjs) checks that the request is still the last word from that worker, then adds one line naming it to the log it came from. Every office that reads that log agrees, and clearing the log clears the mark. The line has its own type, so it can never pass for an answer, a finished turn or a sign of work. Returning to a window ignores all of this and uses recent signals only. Scenes, breaks and the scheduled standup wait five minutes for a request the office only watches, then carry on around it. For its own conversations it knows when the answer comes, and waits for that.
+
+## People
+
+[Characters](../public/characters.js) decides who somebody is and how they move. Four modules make what you see:
+
+- [Tailor](../public/tailor.js) lofts panels, cords and rounds into one mesh for each moving part, and records which way every panel was knitted, cut or combed.
+- [Limb rig](../public/limb-rig.js) hangs each sleeve and trouser leg from the chest or pelvis, a socket, a hinge and a wrist or ankle. Joints share their weight with the neighbouring cloth, so nothing pulls apart in a chair.
+- [Cast hand](../public/cast-hand.js) bends the visitor's own [hand](../public/hand-form.js) into the five shapes an office needs. A hand stays one still mesh that blends between them, shared by everyone with that skin tone.
+- [Fabric](../public/fabric.js) draws stitches, twill, strands and skin in the shader. It costs no extra draw and no image files.
+
+People in windows are the same people with simpler hands and no cloth pattern. They must stay under 7,500 points each. Tests hold hands to the keys, mouse, mug, paper and chin within a few millimetres, so a new shape has to be seated again before it ships.
+
+### Plants and cats
+
+[Greenery](../public/greenery.js) holds the small plants: a clump of leaves, a hedge, settled snow. Each is one unit across, takes its colour from whoever plants it and carries its own shade, so the same clump works on a balcony, a campus lawn or a model garden. Single large leaves come from the [leaf brush](../public/leaf-shape.js), which shades each half smoothly and folds it once. The [near firs](../public/fir-tree.js) are drawn bough by bough. Distant ones stay simple. A room may hold 78,000 triangles, so a richer plant has to be paid for by something plainer. Green regions grow round, leafy bushes. Spears belong to the dry coasts and to winter.
+
+The cats wear the same [fabric](../public/fabric.js) as people, with a brushed coat. [Cat fur](../public/cat-fur.js) says which way it lies, for the sleeping cat and the walking one alike.
+
+### Timber and cloth
+
+[Grain](../public/grain.js) draws one ash tile and one plaster tile when the office opens. Floors, decks, ceilings and furniture all read those two at true size, so a plank and a desk leg have the same rings. They are kept for the life of the page: a view that closes must not dispose of them. Chairs, books and bags wear the sofa’s [weave](../public/weave.js).
+
+Outdoors the grain is worked out in the shader. [Sawn](../public/sawn.js) measures which way each rail, post and board was cut, so its lines follow the piece. The hillside and the [courtyards](../public/terrace-material.js) both use it. Anything not marked that way is judged by its colour, and brown means bark. Mark new joinery on the hillside, or it will look like a tree. Cut stone, footings and boulders have a mark of their own. Kyoto’s courtyard also takes snow in winter, on everything that faces the sky except the deck and the water. The Atlantic hydrangeas dry on their stems from autumn. A court that sits below the gallery has sides, so nobody can see out underneath it.
+
+### Joints
+
+A jumper is one mesh on the chest, and [the person](../public/characters.js) bends it after the bones are set: ribs round between waist and shoulders, the top of the neck goes with the skull, and cloth over a shoulder rises with its collarbone. Shoulders themselves never move with the back, so hands, cups and books need no correction.
+
+### Hands and faces
+
+[Everyone’s hands](../public/cast-hand.js) come from one skeleton bent into six shapes. A hand that no gesture has claimed hangs with its fingers together. A name’s first look comes from the [wardrobe](../public/wardrobe.js), which deals every face before repeating one. It is only a default. It never identifies anyone, and a saved outfit always wins.
+
+## Walking inside
+
+Stepping inside gives the existing scene a second camera. There is no second world to keep in step. The engine accepts an `eye` for a frame, draws the same room and reports what is in front of it. [The visit](../public/walk.js) reads people, floors and requests through ports the studio supplies and calls the commands the overhead view already uses. It has no way of its own to message, approve or launch.
+
+| Module | Reason to change |
+| --- | --- |
+| [Rules](../public/walk-rules.js), [ground](../public/walk-ground.js) | How far a step goes, what stops it and which floor is under it. No drawing. |
+| [Lift buttons](../public/walk-lift.js), [ride](../public/walk-ride.js), [panel](../public/lift-controls.js) | Where the buttons are and how presses become a floor, the timing of a trip, and how the panel is drawn |
+| [Session](../public/walk-session.js) | Whether you are walking, talking, riding, paused or leaving, and so who owns the camera and keys |
+| [Input](../public/walk-input.js), [thumbstick](../public/walk-thumb.js), [controller](../public/walk-pad.js) | Turning each device into the same few intentions |
+| [Focus](../public/walk-focus.js), [display](../public/walk-hud.js), [list](../public/walk-list.js) | What is within reach and how it is offered |
+| [Shell](../public/walk-shell.js), [hands](../public/walk-hands.js), [storeys](../public/tower-storeys.js) | Parts the overhead camera never needed: a roof, front doors, hands and the building around an upper floor |
+| [Ceiling](../public/walk-ceiling.js), [ground detail](../public/ground-detail.js), [weave](../public/weave.js), [lift lining](../public/lift-lining.js) | What surfaces look like from a metre away |
+| [Trail](../public/walk-trail.js) | Which spot the way back leads to |
+| [Comfort choices](../public/contracts-walk.js) | Validating what is saved. A position is never one of them. |
+
+Ground is surveyed from what is drawn, on a 5 cm grid, so furniture and walls can’t disagree with the picture. Each cell also knows how far it is from the nearest edge. A body that touches something is eased out along that slope and slides past, where whole blocked cells used to catch it on their corners. A frame’s travel is split into short steps, so a stall cannot carry anyone through a wall. Only ground connected to the lift counts, which is what keeps people out of sealed corners.
+
+Close-up detail is worked out in the shaders the surfaces already have, from where a point sits on its piece. It fades before a thread or a blade of grass is finer than a pixel, so it adds no texture to download, no extra pass and nothing to the usual view from above. Needles and bark follow the slope of each facet and are told apart by colour, so plants store nothing extra. Fabric is marked per vertex, which keeps a room within its limit of seven draws. The ceiling is the one new object. It adds one or two draws, casts no shadow and exists only while somebody is inside with a floor above them.
+
+An approval needs a fresh press on its own button. Opening a request puts focus on its text and ignores keys until they are released. The person is found by their verified ID each time, so someone who leaves is reported as gone and nobody is put in their place.
+
+Headquarters on foot uses the same visit with [other rooms behind the ports](../public/hq-walk.js). People at the office are marked as away, and going to one brings you home first. It borrows the room the way the overhead visit does, hands it back when you leave and steps aside while the project’s layout is rebuilt.
+
+Everything here has to happen without the picture stopping. [Same ground](../public/same-ground.js) keeps the last three surveys and compares the triangles that were drawn, so somebody else sitting down never costs a new one. Things nobody can stand on, such as painted shadows, petals and glass, are marked `unfelt` and left out. When the building itself grows, `engine.prepare` builds the new room and hillside a few milliseconds at a time and the office moves in when both are ready. [Kept programs](../public/kept-programs.js) holds on to compiled shaders between Headquarters and home. Only Three's built-in kinds are kept, because it numbers a hand-written shader afresh each time and a kept copy would never be found.
+
+Balconies at Headquarters look down on storeys that are drawn like any others. [The balustrade](../public/hq-balustrade.js) follows the open edges of each floor plan, so a new bridge gets one without being told.
+
+The trade-off is that each floor is surveyed when you reach it, and only one floor is held in memory. Neighbouring storeys are shells with lit windows, not live rooms.
+
+Desktop mouse capture is the one new permission. [One rule](../desktop/policy.mjs) allows it for the main office window and nothing else.
 
 ## Visiting Headquarters
 

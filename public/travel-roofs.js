@@ -46,7 +46,7 @@ export function tiledEaves({ box, part, w, d, h, z, snow }) {
   for (const side of [-1, 1]) {
     const x = side * (w * 0.5 - 0.065)
     box(edge, x, h + rise + 0.648, 0, 0.55, 0.293, 0.333, 0, 0, side * 0.41)
-    part('crown', brass, x, h + rise + 0.762, 0, 0.119, 0.182, 0.119)
+    part('ball', brass, x, h + rise + 0.762, 0, 0.119, 0.182, 0.119)
   }
   box(edge, 0, h + rise + 0.49, 0, w - 0.1, 0.273, 0.331)
   box(tile, 0, h + rise + 0.629, 0, w - 0.1, 0.097, 0.374)
@@ -63,7 +63,7 @@ export function palazzo({ box, part, w, d, h, z, snow, trough }) {
     for (let i = 0; i <= n; i++) {
       const x = w * (i / n - 0.5)
       box(ivory, x, h + 0.681, s * z, 0.086, 0.488, 0.103)
-      part('crown', ivory, x, h + 0.676, s * z, 0.101, 0.152, 0.1)
+      part('ball', ivory, x, h + 0.676, s * z, 0.101, 0.152, 0.1)
     }
     box(ivory, (s * w) / 2, h + 0.612, 0, 0.221, 0.631, d)
     box(terracotta, (s * w) / 2, h + 0.972, 0, 0.263, 0.086, d)

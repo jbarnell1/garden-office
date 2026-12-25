@@ -4,15 +4,29 @@
 
 [Try the courtyard wing](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.clear.920.84.58.2.7.irgspt) or use **Layout → Room templates → Atrium**. [See how the bridges, pavilion desks and HQ lift work](ARCHITECTURE-16.md). For a local introduction, follow the [six-desk working day](WORKDAY.md).
 
-**First visit.** On desktop, choose a project folder. In an empty local office open **A first visit with Maya**. Link related repositories individually if needed. The guide lists installed command-line tools. Each provider handles sign-in. Continue to Maya, choose **+** to start or resume, or try a fictional chat when practice is available. The introduction runs locally and sends nothing to a model. Skip it with **×** and reopen it under **Office tools → First visit**.
+**First visit.** The desktop app opens on your own office. The first time, it asks where you’re working today. After that it returns to the office you last used. The example is a quiet link at the door and stays under **Office tools → Visit the example**. For a guided introduction, open **A first visit with Maya**. Choose **Bring in work I’ve started** to gather several folders and pick up existing conversations. The guide lists installed command-line tools. Each provider handles sign-in. Continue to Maya, choose **+** to start or resume, or try a fictional chat when practice is available. The introduction runs locally and sends nothing to a model. Skip it with **×** and reopen it under **Office tools → First visit**.
 
 See [How Garden Office works](ARCHITECTURE.md) for the relationship between a character, a conversation, a provider turn and a resident assignment. It includes the recovery rules and offline evaluation commands.
 
 ## Bring your existing work into the studio
 
+Most work is already under way when you open an office. Rest the pointer on an empty desk, tap it, or press **Tab** until you reach its **Free desk** tag. The desk offers a seat:
+
+- **Bring a chat you’ve started** opens a short list of recent Claude Code chats from this office’s folders, with a search box when there are more. The list is read when you open it, never when you hover. Choose one and it belongs to that desk.
+- **Start something new** begins a fresh conversation there.
+- **Codex, Copilot or several at once…**, inside that list, opens the full view described below.
+
+Someone you brought in keeps their desk while they’re away. Their chair wears a shawl and a quiet tag shows their name. Select them and choose **Welcome back** to review the folder and resume. **Someone else** gives the desk to another chat, and the first person’s link stays in **Recent**. Nobody is shown as working until their conversation is open. [How desks work](WORKSPACES.md#start-from-an-empty-desk)
+
+To gather a lot at once, choose **Conversations → Bring in your work**. Add several folders at once, or use a VS Code workspace file. Tick where to look, then pick the conversations you still need. Each gets a name, a task label and a private link in **Recent**. Nothing opens or sends until you review that person’s folder and choose **Resume**. [Step by step](WORKSPACES.md#bring-in-work-youve-already-started)
+
+The rest of this section starts or resumes one desk at a time.
+
 In **Local sessions**, use **+** to choose a provider and folder. Pick **Start fresh** or choose an open desk or saved link under **Continue in this folder**. For an older conversation, choose **Browse** under the selected provider. Codex and Copilot ask you to verify the application and folder before listing recent titles. Expand **Model & settings** to name a new desk or keep a link in **Recent**. Click the model below the worker’s name to change settings between turns. [Conversation guide](CONVERSATIONS.md)
 
 On desktop, open the project name → **Workspace folders**. Link each repository you want included in local suggestions. A parent folder can hold the office without being a Git repository. [Workspace guide](WORKSPACES.md)
+
+[Name the office](WORKSPACES.md#put-a-name-on-the-door) to find it on the front door tomorrow, with the same folders and people. **See your folders** lists who works in each one.
 
 Choose **Talk to Maya** to continue an intake conversation or review a new connection. Describe what you need once. Open **Planning with Maya** to inspect or skip the planning instructions for the next message. A response with a proposed team offers a role count to review. **Suggest team** uses a local estimate if no proposal was recognized. Read who will do what and where. Choose **Adjust with Maya** to change the scope in conversation, then review the revised plan before choosing **Approve and start**. [Walk through a morning with Maya](MAYA-DAY.md). [Team guide](TEAMS.md)
 
@@ -44,7 +58,7 @@ Open the private address printed in your terminal. The example opens **Canopy**,
 
 Choose **Practice chat** in an empty office or in **Example**. Review a fictional edit, type **review**, then choose **Try every pair** to explore a second opinion. Practice uses scripted replies on your device. Returning from Example restores your open draft and staged files.
 
-For a guided workflow across both hosts, run `npm run demo` and open the separate private link. **Simulation** walks through a review, a fast subagent, an upstairs handoff, an approval, a standup and a departure. Click the action in the lavender card to advance. The walkthrough uses fictional events, sample Git history and a fresh temporary folder. It needs no accounts or hooks. Replay clears the simulated signals and desk notes. Keep real notes out of the demo.
+For a guided workflow across both hosts, run `npm run demo` and open the separate private link. **Simulation** walks through a review, a group of subagents, an upstairs handoff, an approval, a standup and a departure. Click the action in the lavender card to advance. The walkthrough uses fictional events, sample Git history and a fresh temporary folder. It needs no accounts or hooks. Replay clears the simulated signals and desk notes. Keep real notes out of the demo.
 
 1. Choose **Peer review** and turn on **Follow the scene** using the focus icon next to the zoom controls. The camera moves closer as the pair meet, then pulls back. Click a name tag to stay with one person instead.
 2. Drag to orbit, Shift-drag to pan, scroll or pinch to zoom, and press Escape to reset. With the canvas focused, use the arrow keys and + or −.
@@ -61,10 +75,11 @@ Pause the pointer on a piece to discover what it does, or tap it directly. Dragg
 
 - Tap the [turntable](LISTEN.md) on the back cabinet or press **R**. Use its power button and choose a sleeve. You can browse the artwork in silence.
 - Hover over a computer or the front of a desk to find its owner, even when they’re across the room. Click to visit. On a phone, tap once for a preview and again to visit. Someone typing may look up to greet you. A hand resting under the chin is a thinking pause. Look for the raised hand and amber light when the host needs you.
-- The framed landscape opens the weather and light controls. Select the lift to travel between floors. In Local sessions, select an empty desk to [start a conversation](CONVERSATIONS.md) or [invite a Claude background worker](INVITE.md).
+- A lit desk lamp means something new to read: a **New reply**, or **Turn ended** in a session you are only watching. The bud vase shows the last checks that desk reported. It flowers on a pass and droops on a failure. Visit the desk to reset both. The same words appear beside the name in the roster. To hide the lamp and vase signals, turn off **Illustrate local events and breaks**. To see them now, choose **Guided demo** and step through to the end.
+- The framed landscape opens the weather and light controls. The glass lift waits beside a building with two or more floors, and its lamp shows the floor you are on. Point at it or tap it to choose another. From the keyboard, tab to the lamp, press Enter and use the arrow keys. An amber number means someone on another floor needs you, and a gold dot means something is new there. Each floor’s button says what it is. In a tall building the lift offers the floors that matter most and **All floors** lists the rest. In Local sessions, rest on an empty desk to [bring in a chat or start one](WORKSPACES.md#start-from-an-empty-desk). You can also [invite a Claude background worker](INVITE.md).
 - Open the planning board on either floor or press **P**. It links to **Layout** and can show how many commits each tracked checkout is behind. Counts use the remote-tracking refs already on disk. The fetch age belongs to the checkout and may reflect a different branch. Garden Office does not contact the remote or show commit text.
 - With invitations enabled, select an invited lead at the board and review the check-in before sending it. To answer a question addressed to the [owner’s seat](STATUS.md), visit the requesting desk during standup and reply in Desk notes. The reply stays on the local board.
-- Select the round table to start a standup. In [Morning return](https://jbarnell1.github.io/garden-office/#morning), a blue envelope on the table invites you to catch up. It clears when the standup ends. Hover over the table to see how many updates are waiting.
+- Select the round table to start a standup. In [Morning return](https://jbarnell1.github.io/garden-office/#morning), a blue envelope on the table invites you to catch up. It clears when the standup ends. A bubble over the table counts the updates waiting, and choosing it starts the standup too. With a mouse, the side panel’s floor arrows and **Standup** button fade while the lift and table are in view. Move to the panel to bring them back.
 - In the animated example, the coffee counter plays a coffee break.
 
 Choose **Follow the scene** and play **Desk visit** or **Peer review**. The camera moves in as the two workers meet. Watch the listener lean forward or both workers glance at their notes. These gestures illustrate the scene and carry no approval or completion status.
@@ -94,15 +109,35 @@ In a connected office she wanders on her own every few minutes. Tapping a bowl i
 
 Pull back with the wheel or pinch inward over a room. Pause at **All floors** and keep pulling back to reach campus in the demo or a connected desktop project. Zoom in over a building, then over the window of the floor you want. The camera aims toward your pointer or the midpoint of a pinch. Scrolling over open water stays on campus. For a direct visit, click the island or use the view picker. HQ has its own wide view and lift.
 
-At **All floors**, look for the planning boards, books and framed prints behind the desks. The rug colours follow the work areas inside. Try switching regions in spring to see purple flower spikes in Cascadia, golden poppies in SoCal and blue blooms in New England. In winter the garden goes quiet and snow settles on the rails. The letterbox and sailboat are scenery. Turn off ambient motion to still the grasses and the boat.
+At **All floors**, look for the planning boards, books and framed prints behind the desks. The rug colours follow the work areas inside. Try switching regions in spring to see purple flower spikes in Cascadia, golden poppies in SoCal and blue blooms in New England. In winter the garden goes quiet and snow settles on the rails. Turn off ambient motion to still the grasses and the boat.
 
 [![The SoCal building with a rounded terrace and occupied windows](screenshots/socal-windows.webp)](https://jbarnell1.github.io/garden-office/#campus)
 
-Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or choose **Explore campus** from the project menu. Select a building or use the arrow keys between its name tags and press Enter. **Esc** returns to the room. The public map contains six fictional offices and Headquarters.
+Open the [project campus](https://jbarnell1.github.io/garden-office/#campus) or choose **Explore campus** from the project menu. Select a building or use the arrow keys between its name tags and press Enter. **Esc** returns to the room. The public map contains nine fictional offices in two harbors. Headquarters stands in both.
 
-[![Six regional offices and the four-storey Headquarters connected by footbridges](screenshots/campus.webp)](https://jbarnell1.github.io/garden-office/#campus)
+Six offices share a harbor. Choose the **sailboat** for the next six. The **lighthouse** checks who needs you across all of them and lights up while its answer is fresh. If the person waiting is in another harbor, the map sails there. Landscapes repeat, so go by the name on the tag.
 
-The [desktop app](DESKTOP.md) shows the folders you opened this run. The map shares the office’s 3D renderer. For legibility its miniatures show at most three storeys, while the detail below gives the actual floor count. The map follows reduced motion.
+The faint outline is **open ground**. Point at it to see the building fill like rising water, then choose it in the desktop app to pick a folder and start a project there.
+
+[![Six regional offices and Headquarters connected by footbridges, with an outline on open ground, a sailboat and a lighthouse](screenshots/campus.webp)](https://jbarnell1.github.io/garden-office/#campus)
+
+The [desktop app](DESKTOP.md) shows the folders you opened this run and every office you named. The map shares the office’s 3D renderer. For legibility its miniatures show at most three storeys, while the detail below gives the actual floor count. The map follows reduced motion.
+
+### By the front steps
+
+| Choose | To |
+| --- | --- |
+| The path, or the boat moored below it | Walk down to the campus |
+| The letterbox | Go to whoever needs you while its flag is up. Otherwise, see recent activity |
+| The board with the office’s name | Name this office, or see your other offices |
+
+The project menu, **Recent activity** and the arrow beside **All floors** still lead to the same places. The letterbox belongs to a local office, so it stays still in the example.
+
+With a mouse, the camera buttons in the corner fade to the zoom level. Move there or press **Tab** to bring them back.
+
+### Match another office
+
+Press **L** or choose the picture on the wall to open **Light & landscape**. **Match another office** shows a postcard of each one. Choosing it copies the landscape, light, room shape and furnishings at once. Your desks, people, roles, names and conversations stay as they were. Try several, then choose **Put it back** to return to how the office looked when you opened the panel. After you close the panel the new look is kept. The copy is made once, so later changes in either office stay there.
 
 ### Find a desk across projects
 
@@ -143,7 +178,7 @@ For a research watch, choose **Hugging Face Daily Papers** instead. [Familiar sp
 - **Suggest topics and experiments for new findings** is optional. Iris can match keywords such as permissions or worktrees on this computer and suggest a question to check here. A match can be wrong. Verify it against the source. Turn the option off to remove saved topic hints and any associated research measurements.
 - **Why this project?** appears for releases with topic hints. It compares the topics with the project’s connected worktrees and up to seven days of visible signals from the watched tool. Iris favors a local match, then topics that appear in more saved releases. When there’s no matching signal she says so. Expand the source section to check the selected tag and up to one related tag. **Draft a question** or **Draft a proposal** carries the suggested test, a reason to keep the current workflow and the source links. Check the wording before sending.
 - From **Why this project?**, choose **Record a local decision**. **Defer** marks the item read and saves it for follow-up. **Keep current approach** marks it read and clears its follow-up. **Reopen** clears the decision alone. Changing the follow-up manually clears the decision, and dropping the release from history removes both.
-- Choose **Plan an experiment** to edit a brief asking for a baseline, an isolated comparison, an independent check and a rollback plan. This opens the ordinary team planner. It does not create a checkout or authorize work. Review the budget and permissions there before starting any team.
+- Choose **Plan an experiment** to edit a brief asking for a baseline, an isolated comparison, an independent check and a rollback plan. This opens the ordinary team planner. It does not create a checkout or authorize work. Review the budget and permissions there before starting any team. When you’re ready to try the change, [run a verified experiment](TEAMS.md#run-a-verified-experiment).
 - Visit Iris and choose **What did I miss?** to page through unread findings, sightings since Monday, or the last seven calendar days. Filters use the first local sighting. Expand the source to see the publication date and exact release URL. Standup offers one unread tag at a time. **Mark read** removes that tag from future standups.
 - Choose **Follow up** on a release to find it in **Follow-ups** after restarting. The usual history limit still applies. **Keep new findings at Iris’s desk** skips standup announcements without marking anything read.
 - **Draft a question** includes the source. Review it and **Send to desk** for an active conversation. **Draft in new conversation** opens a composer after the folder and provider review. Keep the suggested task label and check **Keep a local link in Recent** if you want to return later. Once the thread is saved and closed, choose **Continue a recent conversation** from another finding. Confirm the folder, model and provider before resuming. Opening a new or saved desk leaves the draft unsent. The provider may need permission to read the URL.
@@ -204,10 +239,50 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 | **A** | Talk to Maya in a connected local office. |
 | **L** | Choose the light, region and weather. |
 | **C** | Visit the window seat or return to the room. |
+| **V** | Visit the terrace or return to the room. |
+| **S** | Look out from a free seat on the terrace. |
+| **F** | Tend the fire, call the koi or touch the water in view. |
 | **R** | Visit the turntable. Press Tab to reach the power button. |
+| **I** | [Step inside](#step-inside) and walk around. |
 | **M** | Mute music and landscape sounds. Another press leaves them muted. |
 | **0** | Reset the camera. |
 | **Esc** | Close the current view or return from a visit. |
+
+## Step inside
+
+Press **I**, or choose **Step inside** in the view menu, to walk around the office at standing height. Until your first visit, a small figure on the garden steps offers the same thing. You arrive beside the person you had selected, or at the lift. If the office is acting out an exchange, stepping in ends it. Press **Esc** to pause and **Esc** again to return to the view you left.
+
+<p align="center">
+  <img src="screenshots/step-inside.webp" width="24%" alt="A studio at standing height, with a label offering the coffee counter">
+  <img src="screenshots/step-inside-ceiling.webp" width="24%" alt="Looking up at a batten ceiling in the Kyoto studio, with another floor above">
+  <img src="screenshots/step-inside-lift.webp" width="24%" alt="The brass panel inside the lift, called from floor 1 to floor 3">
+  <img src="screenshots/step-inside-hq.webp" width="24%" alt="Maya at her reception desk in Headquarters, seen on foot">
+</p>
+
+Walking up to someone never starts a conversation, sends a message or approves a request. Press **E** to open the usual conversation panel. Closing it puts you back on your feet.
+
+| | Keyboard and mouse | Touch | Controller |
+| --- | --- | --- | --- |
+| Walk | **W A S D**, with **Shift** to go faster | Tap a spot | Left stick |
+| Look | Mouse, or **←** and **→** | Drag | Right stick |
+| Use what you’re facing | **E** | Tap it or its label | **A** |
+| Go to someone who needs you | **N** | Tap **needs you** | **Y** |
+| Find a person or place | **G** | Pin button | **X** |
+| Back to where you were | **B** | Arrow button | **LB** |
+| Pause | **Esc** | Pause button | **B** |
+
+To get around without walking, press **G** and type a name or place. **Tab** turns to the next thing you can use, and **Enter** goes there.
+
+- **Help someone.** A person waiting shows an amber light, and an arrow at the edge points their way. **N** takes you to them, even on another floor or from Headquarters, and opens the request to read. A key you were already holding never answers it. Answer with the panel’s own buttons. A controller can take you there but can’t answer.
+- **Pick up where you were.** After **N** or **G** has taken you somewhere, **B** puts you back on the same spot, facing the same way. Helping several people in a row still leads back to where you started. It shows only when there is somewhere to go back to, and lift rides you take yourself don’t count.
+- **Take a break.** Make a coffee, pet the cat, sit down, flip a record or tend the fire. None of this changes what an agent is reported to be doing.
+- **Ride the lift.** Walk in and look at the brass panel. Press **E** on **▲** or **▼** to go one floor, and press again right away to go further. The bottom button lists every floor. An amber lamp beside an arrow means someone that way needs you. **Tab** steps through the buttons, and on a phone you can tap them. While you ride, **E** skips ahead.
+- **Go down to the garden.** From the ground floor, steps lead to the water.
+- **Visit Headquarters.** Take the boat from the landing stage, or press **G** and type “headquarters”. Climb the front steps to meet Maya, then ride up to Planning, People and the Observatory. **G** also has **Your office** to bring you home.
+
+On the pause card, **Comfort** has the field of view, **Hop between spots**, **Turn in steps**, **Press once to walk** and a thumbstick for touch. With reduced motion, hopping and stepped turns start on and lift rides become a short fade. You can also choose the skin tone of your hands. These choices are saved with your display settings. Where you walked is not.
+
+If the browser won’t capture the mouse, drag to look. The desktop companion window is too small to walk in. With a screen reader, the people list in the normal view is the quicker route.
 
 ## Quiet view
 
@@ -251,7 +326,7 @@ A furnished postcard adds four digits for the gallery, planter, meeting rug and 
 
 [Take the six-terrace tour](TERRACES.md) with a fictional office.
 
-Select the terrace left of the entry stairs or press **V**. Click the deck or press **Esc** to return. **F** acts on the place you’re looking at. With keyboard shortcuts off, click the object itself. These gestures affect the scene only.
+Select the terrace left of the entry stairs or press **V**. Click the deck or press **Esc** to return. Press **S**, or click a seat from the garden view, to look out from a free place on the terrace. If someone needs that place, you move to the other one or back to the garden view. **F** acts on the place you’re looking at. With keyboard shortcuts off, click the object itself. These gestures affect the scene only.
 
 - In [Cascadia at dusk](https://jbarnell1.github.io/garden-office/#postcard=1.cascadia.Spring.partly.966.64.52.2.7.ipsgrt), click the arched library hearth from the room. Visit the cedar lounge to tend the fire bowl separately. Rain puts the bowl out. Upstairs, the benches surround a tea table.
 - In [Kyoto](https://jbarnell1.github.io/garden-office/#postcard=1.kyoto.Spring.clear.920.64.52.2.7.irgspt), tap open water. The koi gather near the bridge, then drift back over about 18 seconds. Follow the bamboo spout as it fills and tips.
@@ -262,7 +337,13 @@ Choose **All floors** to see how the terraces fit the building. Automatic season
 
 [![Three koi beside the bonsai and bridge in the Kyoto garden](screenshots/koi-garden.webp)](https://jbarnell1.github.io/garden-office/#postcard=1.kyoto.Spring.clear.920.64.52.2.7.irgspt)
 
-Upstairs, click the terrace to visit Kyoto’s tea room, the Venice café or Cape Town’s shaded daybed. These are scenic spaces. They do not add seats.
+Upstairs, click the terrace to visit Kyoto’s tea room, the Venice café or Cape Town’s shaded daybed. Colleagues can use these places for a moment. They do not add desks or workers.
+
+Follow the curved walk from the garden to the café. One long step leads down from the desks. Two more lead into the sunken café lounge, where a curved bench follows the railing around the meeting table. In the animated example, play **Terrace break** to send one person outside, or **Terrace review** to watch two people look over a shared notebook. One explains a page, the other points something out, and they agree. Each region has its own version of both. Rain and snow hide the two clips. **Take the lift** ends with a review on the terrace upstairs in dry weather.
+
+In a connected office, a review or a lasting exchange between two people can be drawn outside, at most once every ten minutes. Choose the exchange yourself to see it sooner. The picture ends if either person leaves, finishes or needs a decision, or if it starts to rain. Messages are delivered as usual and never wait for the characters.
+
+In a connected office, someone who has been idle for at least 20 seconds may take a short break outside in dry weather. Breaks are occasional and only one person goes at a time. Select the person or their desk to open the same conversation, wherever they are. If a request needs you, their status changes immediately and the character heads back. Turn off ambient motion to keep everyone at their desks.
 
 Try the same office in all six regions. Look along the side windows for cedar rain gardens in Cascadia, tiled fountains in SoCal and cushioned library bays in New England. The bays expand with the depth of the floor. At HQ, look for copper arches. On a clear terrace a martin occasionally lands on the rail. **Listen** adds birds, soft wood sounds and coffee drips.
 
@@ -274,7 +355,7 @@ Hillside uses one perspective camera for the office, garden, inlet, islands and 
 
 Choose **Listen** below Weather to hear the landscape. Switch from rain in Cascadia to clear skies in SoCal to hear the patter fade into surf. Snow softens the wind. The office synthesizes stereo sound locally, without streaming audio or using a microphone.
 
-Choose **Layout → Meeting terrace** or preview **Cove** to bring the meeting table out to the edge of the studio. The same floor plan gets a glass bay in Cascadia, a curved patio in SoCal and a clipped porch in New England. Look for the café menu, tiny desk prints and table garden. The projecting bay leaves the desk count unchanged.
+Choose **Layout → Meeting terrace** or preview **Cove** to push the café out into a deep, rounded bay. The railing, trim and stone foundation continue around it from the garden. Turn it off for a shallower front. Both keep the sunken lounge. Look for the café menu, tiny desk prints and table garden. Neither choice changes the desk count.
 
 Click the turntable on the cabinet along the back wall or press **R** to [play a record](LISTEN.md). Press the power button and tap an illustrated sleeve. Tap the selected sleeve again to flip the record. Drag the dial for volume, or click it to mix the music and landscape. The music note in **Light & landscape** also takes you to the turntable. Choose **Back** to return to your previous view.
 
@@ -282,9 +363,11 @@ While sound is on, the clock shows a speaker. Open it to adjust the mix or choos
 
 For a winter sunset, choose **Cascadia → Partly cloudy → Sunset → Winter**. Look for red berries and straw-colored grasses along the steps. Choose **Snow** to cover the slopes and firs. In New England the snow stays on the ground under clear winter skies, while rain reveals a dormant garden. SoCal keeps its palms in the mild winter unless you choose snow.
 
-![The Canopy studio above Cascadia’s winter garden at sunset](screenshots/winter.webp)
+![The Canopy studio above New England’s winter garden at sunset](screenshots/winter.webp)
 
-The passing cloud, indoor shadows and window light share the same timing. The renderer approximates atmospheric scattering by sampling toward the sun and tracing light through the window openings. The 8 AM to 5 PM clock reaches golden hour around 4:20 PM. Disable ambient motion to freeze the weather.
+The passing cloud, indoor shadows and window light share the same timing. Sunbeams follow the real window frames and furniture, and thicken in mist. Leaves glow when the sun is behind them, and the pond throws moving light onto its banks. The 8 AM to 5 PM clock reaches golden hour around 4:20 PM. Disable ambient motion to freeze the weather.
+
+On a dry day in spring, petals drift onto the deck and float on the pond. In autumn they are leaves, except in SoCal and Cape Town. Climbing plants along the terrace edge change with the seasons. Reduced motion keeps only the petals that have already landed. If your computer falls behind, the office turns off its finishing light and color by itself to keep movement smooth.
 
 ## Talk to your agents
 
@@ -334,17 +417,21 @@ Hover a character or name, focus a worker with the keyboard or tap a name to pre
 
 For Claude Code, review **PostModelSwitch** in the [hook preview](CONNECT.md) to refresh the badge after a supported model change. For Copilot CLI or a compatible desktop VS Code client, choose **Office tools → Connect a host → Copilot** and confirm a fresh signal in the selected checkout.
 
-In **All floors**, hover a window, focus a directory entry or tap a name. The selected desk turns green and related windows light up. An amber request keeps its color. The preview links to up to two people, with parent and helper links first. **Same worktree** means two sessions share a checkout. It does not establish that they exchanged messages.
+In **All floors**, hover a window, focus a directory entry or tap a name. The selected desk turns green and related windows light up. An amber request keeps its color. The preview links to up to two people, with lead and teammate links first. **Same worktree** means two sessions share a checkout. It does not establish that they exchanged messages.
 
 ![Ivy’s preview links to Finn upstairs without hiding his open request](screenshots/linked-desks.webp)
 
-### Visit a helper
+### See who has helpers
 
-In the [guided demo](https://jbarnell1.github.io/garden-office/#tour), choose **Start a review**. Open Ivy’s profile and expand **1 helper**. Select Elias to see what he’s doing. **Parent · Ivy** brings you back. Close the profile and choose **Finish the review**. Ivy’s **2 recent helpers** now lead to their separate histories.
+A subagent works for its lead, so it doesn't take a desk. The lead's name tag shows a count such as **+15** and the room stays as it was. Hover over the lead, or tap on a phone, to see what the helpers are doing: **15 helpers · 12 reading · 3 editing**.
 
-![Ivy’s helper list with Elias reading at the next desk](screenshots/helpers.webp)
+When a helper needs approval or has a question, its lead turns amber and says **Helper needs approval**. Several requests turn the lead amber once. Answer in the lead's conversation. The lead goes back to its own work when the last request is answered. Claude Code can finish the lead’s turn while a helper is still waiting, and the lead stays amber until that helper is answered.
 
-In a local office, look for a helper portrait just below the lead’s activity. Expand the list to see each seated helper’s task, floor and desk. Requests come first. Hover or focus a name for a shortcut. The last three helpers with a recorded end can open their own retained signals, even if their work happened between refreshes. An end signal says the session stopped. It does not establish that a task succeeded.
+![Ivy's name tag shows four helpers and the bubble says what they are doing](screenshots/helpers.webp)
+
+In the [guided demo](https://jbarnell1.github.io/garden-office/#tour), choose **Start a review** and hover over Ivy. Choose **Finish the review** and the count goes away. Open Ivy's profile and select **4 helpers finished** to read the signals they left. An end signal says a helper stopped. It does not establish that a task succeeded.
+
+A lead keeps their desk while helpers are working, even through a long quiet spell. A Claude Code teammate is different. You can message a teammate directly, so they have their own desk once the host identifies them.
 
 Only host signals with an explicit parent can make this connection. If your host reports separate conversations with no parent, use **All floors → Worktrees** to find people in the same checkout. Approvals and messages stay in the host.
 
@@ -414,14 +501,14 @@ The PR head must match the checked-out commit. A different SHA, a checkout switc
 
 [Try a fictional morning](https://jbarnell1.github.io/garden-office/#morning). Finn is waiting upstairs. The small button beside his request opens the morning check. Choose **Standup** to hear from the team through short captions. The demo runs in your browser and has no access to local sessions.
 
-- **Go straight to a decision.** Select the amber request to visit its worker. Approvals stay in the original host. If a request goes quiet for over five minutes, look under **Check in host**. An old request could still need attention.
+- **Go straight to a decision.** Select the amber request to visit its worker. Approvals stay in the original host. They keep their desk and their amber light until something answers them or their session ends, however long that takes. The office only knows what the host reports. If you turned a request down with **Esc** or closed the terminal, the light can stay on. After five minutes the desk offers **Already handled**, which turns it off. That doesn’t answer the request or contact the provider. The next request from that session lights up as usual. While the connection is down, look under **Check in host**.
 - **Check a reviewed reply.** If you asked for tests or a revision through [Review tracked changes](DELIVERY.md), reopen the review and expand **Reply to your request**. The latest reviewed reply is also reachable directly through **Review reply** in standup. Check whether Git still matches that request before relying on the response. **Copy exchange** includes your full request, any inserted patch, the reply and revision. Review it before sharing.
 - **Read a reply.** In a regular standup, open **Read reply** to return to a desk’s latest completed response. The card keeps the conversation private. If another turn has started, use **Conversations** to check the latest. Interrupted turns and older provider history have no reply shortcut.
 - **Follow a short story.** A return after at least five minutes away can offer one to three moments from voluntary notes and observed helper activity. Pause, replay, open the source, review one update or visit its desk. A new request remains reachable. After visiting, close the profile and choose **Resume standup**. With ambient motion off, the camera stays still and you advance each caption.
 - **Check the morning.** After a known absence of at least twelve hours, the office flags partial history. Open the summary to see requests, reported reviews and blockers. **Copy as text** previews selected labels and ages. Ticket keys are optional. Note bodies stay out of the clipboard. Nothing posts to a team channel.
 - **Go deeper.** Open **History** and search by worker, ticket, checkout label or activity. **Review shown** acknowledges the matching conversations and notes in that snapshot. **Stops & handoffs** includes stopped turns and reported ends, which cannot establish success. **Recent activity** takes you to the short briefing.
 
-The viewer uses the most recent 12 hours with up to 600 signals and 120 notes. Busy offices may have less coverage. In a browser, a departure time stays with the same site and port. In the [desktop app](DESKTOP.md#switch-project-offices), the 3D studio can recognize a return after you work in another project during this run. A cleared shortcut, changed selection of linked checkouts or a fresh launch can leave the absence unknown. The office never assumes an empty history means the work succeeded.
+The viewer uses the most recent 12 hours with up to 600 signals and 120 notes. Busy offices may have less coverage, but a request nobody has answered is kept as long as its log is. In a browser, a departure time stays with the same site and port. In the [desktop app](DESKTOP.md#switch-project-offices), the 3D studio can recognize a return after you work in another project during this run. A cleared shortcut, changed selection of linked checkouts or a fresh launch can leave the absence unknown. The office never assumes an empty history means the work succeeded.
 
 ![A two-part morning standup with a live approval still available](screenshots/morning.webp)
 
@@ -430,7 +517,7 @@ The viewer uses the most recent 12 hours with up to 600 signals and 120 notes. B
 Open **Motion and display** beside the floor name. The local viewer remembers these choices per project. If your system reduces motion, the office pauses ambient movement and camera easing while keeping your personal preference. You can still advance a standup or play an example manually.
 
 - **Local session sounds** offers optional chimes for new requests and stopped turns. Chimes need browser audio access after a gesture and play only while the local office is visible. Quiet hours default to 6 PM through 8 AM. Choose **Clear hours** to remove that interval.
-- **Daily standup** uses local time. The viewer checks for a visible, available room during the chosen minute. Set a time to reveal **Weekdays only** and **Wait up to 30 minutes for a quiet moment**. Waiting ends at local midnight. A desk visit, a pending request or a paused project takes priority. The schedule runs while the office is open and never contacts a provider. The last scheduled standup date is saved locally to prevent a repeat on reopening. Select **×** beside the time to turn off the schedule.
+- **Daily standup** uses local time. The viewer checks for a visible, available room during the chosen minute. Set a time to reveal **Weekdays only** and **Wait up to 30 minutes for a quiet moment**. Waiting ends at local midnight. A desk visit, a paused project or a request in one of the office’s own conversations takes priority. A request in a session it only watches holds the standup for five minutes. The schedule runs while the office is open and never contacts a provider. The last scheduled standup date is saved locally to prevent a repeat on reopening. Select **×** beside the time to turn off the schedule.
 
 ![The motion controls, optional local sounds, quiet hours and daily standup time](screenshots/display.webp)
 
@@ -455,15 +542,15 @@ In **Layout**, use the arrows beside the miniature to preview each level while a
 In **Local sessions**, start with zero reserved desks to follow activity. **Layout → Suggest team** uses local Git history and recent activity labels on demand. Preview the suggested floors and choose **Use these dimensions** to try the footprint. **Fit roles to size** keeps your chosen headcount. Applying the plan reserves those desks, including vacant ones. The example and local project have separate plans.
 
 - A project seed varies the dimensions and desk placements within two architectural styles. The planner keeps the café, reading nook, central aisle and review table clear and scores open bays by role and proximity to collaborators. The footprint holds two to six desks. By default, desk 5 starts floor 2 and desk 9 starts floor 3.
-- A numbered host session claims its desk before automatic seating. A new subagent prefers a free spot on its parent's floor. Use **Assign desks** to pin a session manually. Pins take priority. Higher desk numbers reserve space up to that number, so a project can include empty floors.
-- Existing desks keep their positions through arrivals and departures. Automatic assignments are released after two idle minutes, a finish or five minutes without a fresh signal. Unneeded top floors close as seats clear. Deliberately applying a new layout can move desks.
+- A numbered host session claims its desk before automatic seating. A subagent never takes a desk. A teammate prefers a free spot on the lead's floor. Use **Assign desks** to pin a session manually. Pins take priority. Higher desk numbers reserve space up to that number, so a project can include empty floors.
+- Existing desks keep their positions through arrivals and departures. Automatic assignments are released after two idle minutes, a finish or five minutes without a fresh signal. Anyone waiting for an answer keeps their desk. Unneeded top floors close as seats clear. Deliberately applying a new layout can move desks.
 
 ### What happens when agents collaborate
 
 Garden Office checks the local feed about every 2.4 seconds while visible. **History** opens the full project timeline. An edit appears as **Editing**. A generic shell call appears as **Working**. No terminal output or conversation text is reconstructed.
 
 - Workers arrive, read, type, signal for help and leave as activity changes. A quick handoff can get a nod instead of a walk. Reduced motion keeps the states legible without staging the movement.
-- **Name tags** keep each person’s name in view. A lavender dot marks a brief second line with their helper, parent or handoff partner. **F2** means the other person is on floor two. An amber request takes priority over a handoff. A reported subagent start waits 3.2 seconds before a possible briefing walk. A finish during that wait cancels the walk. Explicit reviews can bring two characters to the table. After a minute at rest a character may read or get coffee.
+- **Name tags** keep each person’s name in view. A small **+4** counts the helpers working for that person. A lavender dot marks a brief second line with their teammate, lead or handoff partner. **F2** means the other person is on floor two. An amber request takes priority over a handoff. A reported teammate start waits 3.2 seconds before a possible briefing walk. A finish during that wait cancels the walk. Explicit reviews can bring two characters to the table. After a minute at rest a character may read or get coffee.
 - **Follow** replays an exchange across floors when both people are still seated. The camera changes floors only when you choose to follow. All visits are illustrations. The host can finish while the characters are walking. The viewer combines repeated signals, limits the queue to three, drops old walks and interrupts scenes for a waiting signal. You can disable automatic illustrations under **Motion and display**.
 - **Desk notes** is a voluntary project bulletin board. Post a short local request or reply in the viewer. Existing agents can explicitly publish checks, ready, rework and blocked reports alongside status, briefing, review and delivery notes and read their inbox with the [local CLI](STATUS.md). [Board seat numbers](STATUS.md#board-seats-and-physical-desks) stay with the checkout when workers move desks. Shared seat numbers can’t identify individual speakers. Avoid secrets. Nothing is automatically sent to a model or added to a prompt.
 - **Standup** tours occupied desks using an observed activity or a recent voluntary update from a matching numbered seat. When a desk conversation needs a decision, a manual standup pauses there first. **Open desk** checks for the same request and takes you to the conversation. Read and respond at the desk. Standup leaves private prompts out of the tour. Times and sources are shown. The example uses fictional notes. Set a daily time under **Motion and display** for automatic playback while the office is visible. Clear the time to turn it off.
@@ -481,6 +568,8 @@ Choose **Expand table** or **Expand diagram** under a reply to read it in the wi
 ## Run an assignment
 
 Use **Conversations → Team planner** or press **P** in a trusted local project. Describe the goal, review the suggested people and choose each one's provider and worktree. **Separate editing desks** uses available clean worktrees at the current commit. Override any choice before starting. One person opens an ordinary conversation with an unsent draft. For a team, **Advanced** adjusts automatic delegation. You can talk directly to open desks even after the automatic work ends. Automatic handoffs can share work between providers. After the lead replies, check how many specialists replied and when the review was requested. Visit the reviewer’s desk for the actual findings. After requesting a local commit, reopen **Review tracked changes** at the same desk to check the saved revision against the request. [Read the limits and controls](TEAMS.md).
+
+To compare a change with what you have now, tick **Verified experiment → Agree what success means first** in the planner. The team works in a separate worktree. You measure both versions, and the office applies the rule you approved. [How a verified experiment works](TEAMS.md#run-a-verified-experiment).
 
 ## Headquarters
 

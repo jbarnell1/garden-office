@@ -37,6 +37,23 @@ The provider still owns its tools and permissions. A small message protocol conn
 
 Progress stays visible at the desk. When the provider distinguishes a final answer from progress, only that answer can trigger a handoff. If a handoff fails, inspect team activity and the affected desk. Resume continues queued work without repeating the failed step. During a connection problem the panel labels its last known status. Check for confirmation after asking the team to stop.
 
+## Run a verified experiment
+
+Use this when a change should earn its place. You agree what success means before anyone starts, and the office applies that rule afterwards.
+
+1. Connect a linked worktree on its own branch in [Worktrees](WORKTREES.md). Both it and the current folder need to be clean at the same commit.
+2. In **Team planner**, open **Verified experiment** and tick **Agree what success means first**. You need at least two people, so someone else reviews the work.
+3. Choose the trial folder, one measure, the smallest improvement worth keeping, the number of matched cases and when to stop early. A brief that starts with “Planning only.” has to be edited first.
+4. Check the agreement and approve the plan. Everyone works in the trial folder. The office checks both folders again before the lead starts.
+5. When the lead has replied, choose **Stop team**, then **Check both versions**. The office reads local Git to confirm that the baseline has not moved and the trial still holds the commit the reviewer was asked to check.
+6. Run the same cases on both versions yourself and enter what you saw. **Apply the agreed rule** gives one of two verified results: worth adopting, or keep the current design.
+
+**Replay the experiment** retells the agreement, the change, your figures and the result. It sends nothing and starts nothing.
+
+The result stays **unverified** when the work or review did not finish, someone committed after asking for the review, a folder has local edits, the branch changed or the baseline moved. If a folder changes while you measure, the office discards the check. Agent replies never count as figures.
+
+The office does not run your test, judge whether your figures are right or read the review for you. It never merges, publishes or removes the trial. The terms and figures stay in memory until you dismiss the team or close the office. After a restart, only the outcome remains. An unfinished experiment comes back as unverified.
+
 ## Keep a limit
 
 The approved roster caps office launches and concurrent workers. Automatic turns count the initial brief, helper assignments, reviews and returns. You can still talk to running desks when those turns run out. A direct reply cannot dispatch work. Pausing or ending the team still blocks new messages. All provider usage can incur charges. The clock starts on approval. Reservations happen before work begins. An attempted launch or message can consume capacity even when delivery fails.
@@ -56,11 +73,12 @@ Open **Team planner** to check the last saved assignment for this project. The o
 ## Offline verification
 
 ```sh
-node --test test/team-budget.test.mjs test/team-messages.test.mjs test/team-integration.test.mjs test/team-planner.test.mjs test/team-recovery.test.mjs
+node --test test/team-budget.test.mjs test/team-messages.test.mjs test/team-integration.test.mjs test/team-planner.test.mjs test/team-recovery.test.mjs test/team-experiment.test.mjs
 node scripts/check-teams.mjs
+node scripts/check-experiment.mjs
 ```
 
-The optional browser check uses Playwright. The six-person server test exercises a lead, four contributors and a reviewer with a seeded defect. The scripted agents verify routing, accounting and refusals. These tests do not need a signed-in account.
+The optional browser check uses Playwright. The six-person server test exercises a lead, four contributors and a reviewer with a seeded defect. The scripted agents verify routing, accounting and refusals. The experiment checks use disposable Git worktrees. Verified experiments have not been tried with a live provider. These tests do not need a signed-in account.
 
 ## Live trials
 

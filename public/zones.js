@@ -1,6 +1,7 @@
 import * as T from './three.js'
 import { mergeGeometries, RoundedBoxGeometry } from './merge.js'
 import { postcardUV } from './regional-interiors.js'
+import { weave } from './weave.js'
 
 // All details live in front of the shared desk, clear of the sitter and tools.
 // A rug's last thread is at 11 mm, below the contact shadows at 14 mm.
@@ -398,6 +399,7 @@ export function furnishZones(room, plan, album) {
       roughness: batch === metal ? 0.29 : 0.82,
       metalness: batch === metal ? 0.41 : 0.02,
     })
+    if (batch === textile) weave(material)
     const mesh = new T.Mesh(mergeGeometries(batch.parts), material)
     if (batch !== textile) owners.set(mesh, batch.ends)
     mesh.name = batch === textile ? 'Woven rugs' : batch === metal ? 'Brass fittings' : 'Workshop details'

@@ -12,6 +12,15 @@ import {
 } from './contracts-team.js'
 import { esc, icon } from './studio-ui.js'
 import { folderChoices, folderPanel, withTeamFolder } from './team-folders.js'
+import {
+  agreement,
+  experimentChoice,
+  experimentEntry,
+  experimentForm,
+  experimentPanel,
+  recoveredExperiment,
+  trialFolders,
+} from './team-experiment.js'
 
 import { workShape, suggestedTurns } from './work-shape.js'
 import { advice } from './staffing-advice.js'
@@ -216,6 +225,7 @@ export function reviewTeam(data, locations, warnings = [], quick = false, origin
   }
   return `<h2 tabindex="-1">Review before starting</h2>
     ${briefSummary(data)}
+    ${data.experiment ? agreement(data.experiment) : ''}
     <div class="tp-limits"><strong>Automatic work · ${number(turns, 'turn')} total · ${number(minutes, 'minute')}</strong>
     <small>Up to ${number(count, 'launch')} and ${number(count, 'worker')} at once. Your direct messages stay outside this count. These limits do not cap spending. Check each provider’s plan and usage controls before approving.</small></div>
     ${[...groups.values()]
@@ -240,7 +250,7 @@ export function reviewTeam(data, locations, warnings = [], quick = false, origin
     <button class="primary" data-start disabled>Start lead</button></div>`
 }
 
-const briefForm = (source) => `<form autocomplete="off" class="tp-goal">
+const briefForm = (source, trials) => `<form autocomplete="off" class="tp-goal">
     <h2 class="tp-heading" tabindex="-1">${icon('sprout', 21)} <span>${source ? 'Review a suggestion from ' + source : 'Start with a shared goal'}</span></h2>
     <label>What should the team accomplish?
       <textarea name="goal" rows="4" maxlength="${teamLimits.brief}" required spellcheck="false" placeholder="Find why bookings overlap, fix the issue and add a regression test."></textarea>
@@ -256,18 +266,19 @@ const briefForm = (source) => `<form autocomplete="off" class="tp-goal">
       <label class="chat-save"><input name="baseline" type="checkbox">Run one lead as a comparison</label>
       <small>Overrides the suggested size for this trial. Uses a timed assignment with no helpers. For ordinary work leave this off. No repeat runs are scheduled.</small>
     </details>
+    ${experimentEntry(trials)}
     <small role="status"></small>
     <button class="primary" type="submit">Review suggestion ${icon('arrow-right')}</button>
   </form>`
 
-function rosterForm(draft, ctx, catalog) {
+function rosterForm(draft, ctx, catalog, experiment) {
   const { members, minutes, turns, explanation } = draft
   const n = members.length
   const folders = projectFolders(ctx, catalog)
   return `<form autocomplete="off" class="tp-roster">
     <h2 tabindex="-1">Meet the team</h2><small>${esc(explanation)} Open a desk to make changes.</small>
     ${folders.some((f) => f.workspace) ? '<small>Choose a linked folder at a desk to include it. Each worker starts a new conversation.</small>' : ''}
-    ${folderPanel(members, ctx)}
+    ${experiment ? experimentForm(trialFolders(ctx)) : folderPanel(members, ctx)}
     ${members
       .map(
         ({ name, role, seat, provider, tree }, i) => `<details class="tp-person">
@@ -307,7 +318,7 @@ function rewindPlanner(root, modal) {
 }
 
 function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profiles }, suggestion, route) {
-  root.innerHTML = briefForm(suggestion?.source)
+  root.innerHTML = briefForm(suggestion?.source, trialFolders(ctx()))
   const brief = root.querySelector('form')
   if (suggestion) {
     // Suggestions can fill a brief and propose a size, never approve it.
@@ -334,6 +345,7 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
     const note = brief.querySelector('[role=status]')
     const { goal, context, size } = brief.elements
     const baseline = brief.elements.baseline.checked
+    const experiment = brief.elements.experiment.checked
     const request = {
       goal: goal.value.trim(),
       context: context.value.trim(),
@@ -345,13 +357,22 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
       goal.focus()
       return
     }
-    if (!suggestion && !baseline && request.size === 'auto' && workShape(request.goal).count > 1) quick = true
+    if (experiment) {
+      if (baseline || request.size === 1) {
+        note.textContent = 'An experiment needs an independent reviewer. Choose at least two people.'
+        return
+      }
+      quick = false
+      if (request.size === 'auto') request.size = Math.max(2, workShape(request.goal).count)
+    } else if (!suggestion && !baseline && request.size === 'auto' && workShape(request.goal).count > 1)
+      quick = true
     lock(brief, true)
     note.textContent = 'Checking available desks and project activity…'
     try {
       if (
         !baseline &&
         !quick &&
+        !experiment &&
         (request.size === 1 || (request.size === 'auto' && workShape(request.goal).count === 1))
       ) {
         return solo(request)
@@ -373,10 +394,12 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
       if (preferred && installed.includes(preferred)) draft.members[0].provider = preferred
       if (baseline)
         draft.explanation = 'One lead for comparison. Rate the outcome in HQ before dismissing the team.'
+      if (experiment)
+        draft.explanation = 'Someone does the work and someone else checks it, in one trial folder.'
       current?.remove()
-      root.insertAdjacentHTML('beforeend', rosterForm(draft, ctx(), hosts))
+      root.insertAdjacentHTML('beforeend', rosterForm(draft, ctx(), hosts, experiment))
       const form = (current = root.lastElementChild)
-      const rows = [...form.querySelectorAll('fieldset')]
+      const rows = [...form.querySelectorAll('.tp-person fieldset')]
       rows.forEach((row, i) => {
         row.oninput = () => {
           const { nickname, provider, role, tree } = row.elements
@@ -431,6 +454,7 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
           row.oninput()
         },
       })
+      const trial = experiment && experimentChoice(form)
       form.querySelector('[data-back]').onclick = () => {
         quick = false
         folders.clear()
@@ -458,6 +482,14 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
           message.textContent = problem
           return
         }
+        if (trial) {
+          const { terms, issue } = trial.read(data)
+          if (issue) {
+            message.textContent = issue
+            return
+          }
+          data.experiment = terms
+        }
         message.textContent = 'Checking folders and applications…'
         lock(form, true)
         try {
@@ -470,6 +502,11 @@ function teamDraft({ root, ctx, active, call, catalog, plan, watch, solo, profil
           message.textContent = ''
           const warnings = folders.warnings()
           folders.clear()
+          if (preview.experiment) {
+            // Show the exact context and revisions that approval will share.
+            data.context = preview.context
+            data.experiment = { ...data.experiment, ...preview.experiment }
+          }
           approve(form, data, preview, warnings, quick)
         } catch (err) {
           message.textContent = err.message
@@ -747,6 +784,7 @@ function teamStatus({ root, modal, team, active, call, visit, context }) {
       <div class="tp-controls"><button class="secondary" data-cancel>Cancel</button>
        <button class="primary" data-control="stop">Stop team</button></div>
     </div>
+    ${team.experiment ? '<div class="tp-trial"></div>' : ''}
     <details><summary>Goal and context</summary>${briefSummary(team)}</details>
     <div class="tp-members"></div>
     <b data-count></b><div class="tp-events"></div>
@@ -779,6 +817,14 @@ function teamStatus({ root, modal, team, active, call, visit, context }) {
       links[i].disabled = stale || !worker.id || worker.state === 'closed' || team.finished
     })
   }
+  const trial =
+    team.experiment &&
+    experimentPanel({
+      root: get('.tp-trial'),
+      active,
+      call: (body) => call({ ...body, id: team.id }),
+      update: (next) => next?.id === team.id && render(next),
+    })
   function confirm(show) {
     panel.hidden = !show
     controls.hidden = show
@@ -853,6 +899,7 @@ function teamStatus({ root, modal, team, active, call, visit, context }) {
       button.dataset.member = label
     })
     availability(false)
+    trial?.render(team)
     showEvents(root, team.events)
     if (root.contains(focused) && focused.closest('[hidden]'))
       get('[data-state]').focus({ preventScroll: true })
@@ -888,7 +935,7 @@ function teamStatus({ root, modal, team, active, call, visit, context }) {
 }
 
 export function recoveryPanel(recovery) {
-  const { members, leadReplied, incomplete, review, at } = recovery
+  const { members, leadReplied, incomplete, review, at, experiment } = recovery
   const date = new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
   const evidence =
     review === 'requested'
@@ -905,6 +952,7 @@ export function recoveryPanel(recovery) {
     <h2 tabindex="-1">${leadReplied ? 'The lead replied' : 'No final reply recorded'}</h2>
     <small>Last saved · ${esc(date)}</small>
     ${evidence ? `<p>${esc(evidence)}</p>` : ''}
+    ${experiment ? `<p data-recovered-trial>${esc(recoveredExperiment(experiment))}</p>` : ''}
     <p>${incomplete ? 'The outcome is uncertain.' : 'A reply alone doesn’t verify the result.'} Check provider history and the project for changes before assigning more work.</p>
     </div>
     <details class="tp-recovery"><summary>Last known desks · ${members.length}</summary>

@@ -71,7 +71,11 @@ test('campus wake follows the hull on resize and stops when time is held', () =>
     },
   }
   const size = { w: 390, h: 844 }
-  const model = createCampus(renderer, () => size, [...demoCampus(''), { headquarters: true }])
+  const model = createCampus(renderer, () => size, [
+    ...demoCampus('').slice(0, 6),
+    { plot: true, region: 'kyoto' },
+    { headquarters: true },
+  ])
   try {
     for (const [w, h] of [
       [390, 844],

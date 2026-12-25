@@ -101,6 +101,7 @@ export function fire({ x, y, z, width, height, indoor = false }) {
   mesh.position.set(x, y, z)
   if (indoor) mesh.rotation.y = Math.PI / 2
   mesh.name = indoor ? 'Library firelight' : 'Terrace firelight'
+  mesh.userData.unfelt = true
   function pose(t = 0, dusk = 0, lit = true, wet = false) {
     mesh.visible = lit && !wet
     uniforms.clock.value = t

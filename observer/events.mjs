@@ -136,10 +136,16 @@ export function fromHook(project, host, input, at = Date.now(), { interrupt = fa
     ...(task && { task }),
     ...((teammateIdle || (task && isIdentifier(input.teammate_name))) && { teammate: true }),
     ...(type === 'waiting' && { request: permission ? 'permission' : 'question' }),
+    ...(permission && event === 'Notification' && !agent && { reminder: true }),
     ...(isModel(input.model) && { model: input.model }),
     type,
     at,
   }
+}
+
+/** A person's word that a request the office only watches is settled. */
+export function handledMark({ id, session, agent, host }, at = Date.now()) {
+  return { id: digest('handled', id), session, host, ...(agent && { agent }), type: 'handled', settles: id, at }
 }
 
 const categories = new Set([...activity.values(), 'test', 'read', 'write', 'github', 'teams', 'plan'])
@@ -159,6 +165,11 @@ export function fromDisk(value) {
     return { id, session, host, type, at }
   if (type === 'model' && host === 'claude' && !agent && (model === null || isClaudeModel(model)))
     return { id, session, host, type, at, model }
+  // Somebody at the office said this request is settled. It says nothing else.
+  if (type === 'handled') {
+    if (!isOpaque(value.settles)) return
+    return { id, session, host, ...(agent && { agent, parent: session }), type, at, settles: value.settles }
+  }
   if (!categories.has(type)) return
   const task =
     host === 'claude' &&
@@ -176,6 +187,7 @@ export function fromDisk(value) {
       (type === 'idle' || task) && { teammate: true }),
     ...(type === 'waiting' &&
       ['permission', 'question'].includes(value.request) && { request: value.request }),
+    ...(type === 'waiting' && value.request === 'permission' && !agent && value.reminder === true && { reminder: true }),
     ...(!agent &&
       Number.isInteger(value.seat) &&
       value.seat >= 1 &&

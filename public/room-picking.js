@@ -1,9 +1,11 @@
+import { nearPlace, terracePlaces } from './terrace-seat.js'
 import { hasArcades, hasSashes } from './climate.js'
 import { Box3, Raycaster, Vector2, Vector3 } from './three.js'
 import { sofa } from './cat-sites.js'
 import { galleryEdge } from './architecture.js'
 import { lobbyBoard } from './blocking.js'
 import { fittingSeat } from './zones.js'
+import { terrainBlocks } from './exterior-depth.js'
 
 // Give the smallest pieces a fingertip-sized halo. It only applies on
 // their own cabinet or cushion, never through a worker, tree or desk.
@@ -57,6 +59,7 @@ export function roomPicker({
   nook,
   stereo,
   desks = [],
+  chairs = [],
   actors = [],
   lift,
   doors = [],
@@ -95,7 +98,7 @@ export function roomPicker({
     )
   // Include the curved reception apron and front shelves in the broad
   // pass. The actual triangle decides ownership, never the nearest seat.
-  const stations = desks.map((desk) => target(desk, 0.35))
+  const stations = [...desks.map((desk) => target(desk, 0.35)), ...chairs.map((chair) => target(chair, 0.2))]
   // The cast can move to a neighbour's desk. Only the approximate bounds
   // move with them. The final hit uses their posed clothing and furniture.
   const garden = new Box3()
@@ -103,7 +106,7 @@ export function roomPicker({
     new Vector3(-plan.width / 2 + 0.48, 0.83, -plan.depth / 2 + 1.225),
     new Vector3(0.64, 1.01, 1.25),
   )
-  let lastGarden
+  let lastGarden, places
   const person = new Box3()
   function nearPerson({ root }) {
     if (!root.visible) return false
@@ -112,11 +115,83 @@ export function roomPicker({
     person.max.set(x + 1, 2.4, z + 1)
     return ray.ray.intersectsBox(person)
   }
-  return (root, structure, camera, width, height, x, y) => {
+  // Everything someone on foot can put a hand on, with the box around it.
+  // Checking only these keeps a frame free of a search through the whole room.
+  const handy = [
+    [player, stereo],
+    [tabletop, table],
+    [counter, bar],
+    ...(tree ? [[tree, nook.tree]] : []),
+    ...(dishes ? [[dishes, nook.dishes]] : []),
+    ...desks.map((desk, i) => [stations[i], desk]),
+    ...chairs.map((chair, i) => [stations[desks.length + i], chair]),
+  ]
+  const spot = new Vector3()
+  /** What the middle of the view rests on, no further away than an arm and a step. */
+  function near(structure, camera, reach) {
+    ray.far = reach
+    ray.setFromCamera(point.set(0, 0), camera)
+    const { origin } = ray.ray
+    const along = (box) =>
+      box.containsPoint(origin) ? 0 : ray.ray.intersectBox(box, spot) ? spot.distanceTo(origin) : Infinity
+    let best = Infinity,
+      found
+    const offer = (distance, what) => {
+      if (distance > reach || distance >= best) return
+      best = distance
+      found = what
+    }
+    // People move, so a person counts as the space they take up.
+    actors.forEach(({ root }, index) => {
+      if (!root.visible) return
+      const { x, y, z } = root.position
+      person.min.set(x - 0.26, y, z - 0.26)
+      person.max.set(x + 0.26, y + 1.72, z + 0.26)
+      offer(along(person), root.userData.departing ? undefined : { index })
+    })
+    const close = handy.filter(([box, object]) => object.visible && along(box) <= reach).map(([, object]) => object)
+    const hit = close.length && ray.intersectObjects(close, true).find(visible)
+    if (hit) offer(hit.distance, belongs(hit))
+    // The cat curls up lower than a glance lands, so the cushion counts.
+    if (cat && !nook.away?.()) offer(along(cat), 'pet')
+    if (lift?.visible) offer(along(cab.setFromCenterAndSize(lift.position, cabSize)), 'lift')
+    if (structure.hearthPose) offer(along(hearth), 'tend')
+    // Pictures and boards are flat, so meet the wall itself.
+    const wall = (-plan.depth / 2 + 0.24 - origin.z) / ray.ray.direction.z
+    if (wall > 0 && wall <= reach) offer(wall, onWall(ray.ray.at(wall, spot), structure.region))
+    return found
+  }
+  // Furniture that answers for itself, wherever the look came from.
+  function belongs(hit) {
+    const seat = fittingSeat(hit) ?? desks.findIndex((desk) => inside(hit.object, desk))
+    if (seat >= 0) return { index: seat }
+    const chair = chairs.findIndex((item) => inside(hit.object, item))
+    if (chair >= 0) return { index: chair }
+    if (inside(hit.object, stereo)) return 'records'
+    if (inside(hit.object, table)) return 'gather'
+    if (inside(hit.object, bar)) return 'coffee'
+    if (tree && inside(hit.object, nook.tree)) return 'marmalade'
+    if (dishes && inside(hit.object, nook.dishes))
+      return hit.point.x < plan.nook[0] + nook.dishes.position.x ? 'water' : 'food'
+  }
+  function onWall(at, region) {
+    if (
+      !plan.floor &&
+      Math.abs(at.x - lobbyBoard.x) <= lobbyBoard.w / 2 + 0.032 &&
+      Math.abs(at.y - lobbyBoard.y) <= lobbyBoard.h / 2 + 0.054 &&
+      at.z + plan.depth / 2 > 0.13 &&
+      at.z + plan.depth / 2 < 0.34
+    )
+      return 'board'
+    if (galleryPoint(at, plan, region)) return plan.floor === 1 ? 'board' : 'light'
+  }
+  function pick(root, structure, camera, width, height, x, y, exterior, reach = Infinity) {
     if (!width || !height) return
+    ray.far = reach
     ray.setFromCamera(point.set((2 * x) / width - 1, 1 - (2 * y) / height), camera)
     if (structure.garden && structure.garden !== lastGarden) {
       lastGarden = structure.garden
+      places = undefined
       garden.setFromObject(lastGarden).expandByScalar(0.12)
     }
     const records = ray.ray.intersectsBox(player)
@@ -147,19 +222,22 @@ export function roomPicker({
         if (hit && pane.distance > hit.distance) break
         const material = pane.object.material
         if (!material?.visible || material.opacity < 0.06) continue
-        if (!inside(pane.object, lift) && !doors.some((item) => inside(pane.object, item))) continue
+        // The study's own doors only stand in for a lift that isn't here.
+        if (!inside(pane.object, lift) && (lift?.visible || !doors.some((item) => inside(pane.object, item)))) continue
         let node = pane.object
         while (node?.visible) node = node.parent
-        if (!node) return 'lift'
+        if (!node && !terrainBlocks(exterior, ray.ray, pane.distance)) return 'lift'
       }
     }
     if (!hit) return door()
+    if (terrainBlocks(exterior, ray.ray, hit.distance)) return door()
     // A monitor still belongs to its assigned seat when the owner is
     // across the room. A visitor in front of it takes priority.
     const index = actors.findIndex((actor) => inside(hit.object, actor.root))
     if (index >= 0) return actors[index].root.userData.departing ? undefined : { index }
-    const seat = fittingSeat(hit) ?? desks.findIndex((desk) => inside(hit.object, desk))
-    if (seat >= 0) return { index: seat }
+    // An empty chair speaks for its desk.
+    const own = belongs(hit)
+    if (own?.index !== undefined) return own
     if (telescope && inside(hit.object, telescope)) return 'telescope'
     if (exhibit && inside(hit.object, exhibit)) return 'exhibit'
     if (inside(hit.object, lift)) return 'lift'
@@ -178,29 +256,19 @@ export function roomPicker({
         )
           return 'pond'
       }
-      return 'garden'
+      places ??= terracePlaces(plan, structure.region)
+      return nearPlace(places, hit.point.x, hit.point.z) ? 'seat' : 'garden'
     }
-    if (inside(hit.object, stereo)) return 'records'
-    if (inside(hit.object, table)) return 'gather'
-    if (inside(hit.object, bar)) return 'coffee'
     if (inside(hit.object, nook.cat)) return 'pet'
-    if (tree && inside(hit.object, nook.tree)) return 'marmalade'
-    if (dishes && inside(hit.object, nook.dishes))
-      return hit.point.x < plan.nook[0] + nook.dishes.position.x ? 'water' : 'food'
+    if (own) return own
     if (pet && inside(hit.object, nook.root) && !nook.away?.()) return 'pet'
     if (tree && inside(hit.object, nook.root) && hit.point.y > 0.2) return 'windowSeat'
     if (!inside(hit.object, structure.root)) return door()
     if (structure.hearthPose && hearth.containsPoint(hit.point)) return 'tend'
-    if (
-      !plan.floor &&
-      Math.abs(hit.point.x - lobbyBoard.x) <= lobbyBoard.w / 2 + 0.032 &&
-      Math.abs(hit.point.y - lobbyBoard.y) <= lobbyBoard.h / 2 + 0.054 &&
-      hit.point.z + plan.depth / 2 > 0.13 &&
-      hit.point.z + plan.depth / 2 < 0.34
-    )
-      return 'board'
-    if (galleryPoint(hit.point, plan, structure.region)) return plan.floor === 1 ? 'board' : 'light'
+    const hung = onWall(hit.point, structure.region)
+    if (hung) return hung
     if (records && hit.point.y <= 0.9 && hit.point.z + plan.depth / 2 < 0.66) return 'records'
     return door()
   }
+  return Object.assign(pick, { near })
 }

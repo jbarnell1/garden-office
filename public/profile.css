@@ -336,3 +336,10 @@
     margin-bottom: 7px;
   }
 }
+
+#profile .family-seat.crew {
+  cursor: default;
+}
+#profile .family-seat.crew:hover {
+  background: none;
+}

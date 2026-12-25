@@ -119,6 +119,11 @@ test('the deployed lift, moving glass door and board respect actor and furniture
     const room = sample(1)
     const target = room[key]
     const expected = key === 'wall' ? 'board' : 'lift'
+    if (key === 'door') {
+      // The study door stands in only while no lift is waiting outside.
+      assert.equal(room.click(target.position), undefined)
+      room.lift.visible = false
+    }
     assert.equal(room.click(target.position), expected)
     const shield = room.block(target.position)
     assert.equal(room.click(target.position), undefined)

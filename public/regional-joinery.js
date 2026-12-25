@@ -47,8 +47,8 @@ export function transom(part, x, y, z, w, h, wood) {
 }
 
 // Woven mat seams and lagoon stone inlay sit below the shoe clearance.
-export function border({ block, clay, ash }, X, Z, mat) {
-  for (const front of [true, false]) {
+export function border({ block, clay, ash }, X, Z, mat, along = true) {
+  for (const front of along ? [true, false] : [false]) {
     const edge = mat ? 0.65 : 0.51
     const span = (front ? 2 * X : 2 * Z) - (front && mat ? 0 : edge)
     const n = Math.round(span / (mat ? 1.74 : 0.29)),

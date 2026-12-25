@@ -127,7 +127,7 @@ function currentCard(catalog, card) {
   return row
 }
 
-export function conversationChooser({ sheet, modal, context, call, visit, background, opened, team }) {
+export function conversationChooser({ sheet, modal, context, call, visit, background, opened, team, bring }) {
   let pending
   function step(title, markup) {
     pending?.abort()
@@ -557,12 +557,14 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
         </section>
         <small role="status" data-request-note></small>
         <button class="primary" data-new> ${icon('plus')} New conversation</button>
+        <button type="button" class="secondary" data-bring>${icon('layers')} Bring in your work</button>
         <button type="button" class="secondary" data-team>${icon('users-round')} Team planner</button>
         <label>Find a conversation<input type="search" placeholder="Person, task, folder or provider" autocomplete="off"></label>
         <div data-results></div>
         <small>${historyUnavailable ? 'Recent links are unavailable.' : 'Forget removes the local link and any saved draft. Provider history stays intact.'}</small>`
       root.querySelector('[data-new]').onclick = () => launch({ from })
       root.querySelector('[data-team]').onclick = team
+      root.querySelector('[data-bring]').onclick = bring
       const input = root.querySelector('input')
       const results = root.querySelector('[data-results]')
       const next = root.querySelector('[data-next]')

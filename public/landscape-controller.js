@@ -1,6 +1,7 @@
 import { locations, skies, climate, passingLight, localMonth } from './climate.js'
 import { currentSeason, timeLabel } from './core.js'
 import { range, display } from './studio-ui.js'
+import { lookShelf } from './office-looks.js'
 
 const clockPresets = { local: null, early: 480, day: 720, gold: 980 }
 const previewMinute = (time) => Math.max(480, Math.min(1020, time))
@@ -24,6 +25,7 @@ const label = (id, value) => {
  *   remember: (key: string) => void,
  *   loadView: (region: string) => Promise<unknown>,
  *   changeGround: (ground: string, region: string) => void,
+ *   looks: Parameters<typeof lookShelf>[1],
  *   resting: () => boolean,
  *   invalidate: () => void
  * }} ports
@@ -36,6 +38,7 @@ export function landscapeController({
   remember,
   loadView,
   changeGround,
+  looks,
   resting,
   invalidate,
 }) {
@@ -133,6 +136,7 @@ export function landscapeController({
     sheet(
       'Light & landscape',
       `<div id="landscapes">${cards}</div>
+ <section id="office-looks" hidden></section>
  <div class="between"><h2>Weather</h2><small id="forecast" aria-live="polite"></small></div>
  ${choices('sky', skies)}
  <small>Auto simulates weather without location access.</small>
@@ -148,6 +152,7 @@ export function landscapeController({
     )
     syncLightControls(minutes())
     sound.sync()
+    lookShelf($('#office-looks'), looks)
   }
 
   modal.addEventListener('click', (event) => {

@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { startServer } from '../server.mjs'
-import { assign, observe, daylight, currentSeason, example } from '../public/core.js'
+import { assign, observe, pressing, daylight, currentSeason, example } from '../public/core.js'
 import { filterPrefs } from '../lib/preferences.mjs'
 import { readEvents, recordHook, hookConfig } from '../observer/index.mjs'
 
@@ -41,6 +41,16 @@ test('current state ignores late events and distinguishes a child from the owner
   assert.equal(state[0].type, 'write')
   assert.equal(state[1].parent, 'aa')
   assert.equal(observe(events, 400000)[0].type, 'stale')
+  // Silence after a request is only somebody waiting.
+  assert.equal(observe([...events, { session: 'aa', type: 'waiting', at: 300 }], 40000000)[0].type, 'waiting')
+})
+
+test('the room holds still for its own open requests, and only briefly for one it watches', () => {
+  const asked = { type: 'waiting', at: 1000 }
+  assert.ok(pressing(asked, 200000))
+  assert.ok(!pressing(asked, 400000))
+  assert.ok(pressing({ ...asked, invited: true }, 40000000))
+  assert.ok(!pressing({ ...asked, type: 'read' }, 2000))
 })
 
 test('preferences cannot smuggle arbitrary fields or unsafe seat numbers', () => {

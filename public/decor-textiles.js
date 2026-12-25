@@ -68,7 +68,8 @@ const palettes = {
 // Each design is cut inside the original ellipse. Millimetre-high layers
 // stay below chair shadows and the feet of anyone crossing the rug.
 export function meetingRug(kind = 'classic', floor = 0) {
-  const { add, bake } = atelierKit()
+  const { add, cloth, bake } = atelierKit()
+  cloth(true)
   const [base, cream, accent, ink, rust] = palettes[kind]
   const flat = (g, tint, y, x = 0, z = 0) => add(g, tint, x, y, z, -Math.PI / 2)
   const ring = (inner, outer, tint, y = 0.005, start = 0, len = tau, n = 72) =>

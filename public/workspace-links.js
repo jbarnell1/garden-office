@@ -16,6 +16,13 @@ export function workspaceLinks(root, links, active, refresh, selected) {
       .map(
         (r) => `<div class="workspace-row"><strong>${esc(r.label)}</strong>
       <small>${esc(r.path)} · ${r.missing ? 'Unavailable' : r.remembered ? 'Saved' : 'This visit'}</small>
+      ${
+        native.folderAccess && !r.missing
+          ? `<fieldset class="folder-access"><legend>This office may also</legend>
+        <label><input type="checkbox" data-allow="git" value="${esc(r.id)}" ${r.git ? 'checked' : ''}><span>Check Git here<small>Branch, changed files and patches you review</small></span></label>
+        <label><input type="checkbox" data-allow="activity" value="${esc(r.id)}" ${r.activity ? 'checked' : ''}><span>Show agent activity here<small>Sessions that report through hooks in this folder</small></span></label></fieldset>`
+          : ''
+      }
       <button type="button" data-unlink="${esc(r.id)}">Unlink ${esc(r.label)}</button></div>`,
       )
       .join('')}
@@ -29,6 +36,27 @@ export function workspaceLinks(root, links, active, refresh, selected) {
     }
   const status = settings.querySelector('[role=status]')
   const buttons = [...settings.querySelectorAll('button')]
+  // The native window confirms the folder's full path before allowing a read.
+  for (const box of settings.querySelectorAll('[data-allow]'))
+    box.onchange = async () => {
+      const on = box.checked
+      box.disabled = true
+      const result = await native.folderAccess(box.value, box.dataset.allow, on).catch(() => undefined)
+      if (!active() || !box.isConnected) return
+      box.disabled = false
+      if (result?.status !== 'ok') box.checked = !on
+      status.textContent =
+        result?.status === 'ok'
+          ? on
+            ? box.dataset.allow === 'git'
+              ? 'Your folder round will include Git here.'
+              : 'Connect a host in this folder to see its sessions.'
+            : 'Stopped reading that here.'
+          : result?.status === 'cancelled'
+            ? ''
+            : 'Couldn’t confirm the change. Check the folder and try again.'
+      window.dispatchEvent(new Event('garden-folders-changed'))
+    }
   for (const b of buttons)
     b.onclick = async () => {
       if (b.disabled || !active() || !settings.isConnected) return

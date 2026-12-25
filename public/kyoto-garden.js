@@ -1,4 +1,6 @@
 import { bambooRocker } from './bamboo-rocker.js'
+import { bridgePath } from './terrace-sites.js'
+export { bridgePath }
 import { leafBrush } from './leaf-shape.js'
 import * as T from './three.js'
 import { blade, clump, flower, stone } from './garden-craft.js'
@@ -17,7 +19,7 @@ function bonsai(k, root) {
   const foliage = [0x245649, 0x3e7751, 0x6e9c51, 0x51865c, 0x79a855, 0xacc85e, 0xbdd276]
   let seed = 458
   const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const x = -1.24,
+  const x = -1.33,
     z = -0.53
   const bark = 0x704333
   function branch(r, ...nodes) {
@@ -51,9 +53,9 @@ function bonsai(k, root) {
     )
   for (const [u, v, w, width, start] of [
     [-0.23, 0.502, 0.119, 0.336, 0.308],
-    [0.508, 0.689, 0.159, 0.432, 0.456],
+    [0.31, 0.689, 0.159, 0.372, 0.456],
     [-0.19, 0.915, -0.063, 0.338, 0.656],
-    [0.37, 0.976, 0.12, 0.292, 0.794],
+    [0.26, 0.976, 0.12, 0.272, 0.794],
     [0.026, 1.173, 0, 0.397, 0.958],
   ]) {
     branch(0.046, [0.122, start, 0], [u * 0.83, v - 0.117, w], [u, v, w])
@@ -87,11 +89,8 @@ function bonsai(k, root) {
       }
     }
   }
-  const geometry = new T.BufferGeometry()
-  geometry.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
-  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  const geometry = leaf.geometry()
   geometry.setIndex(Array.from({ length: coords.length / 3 }, (_, i) => i))
-  geometry.computeVertexNormals()
   // Bend only the foliage. A small differential along the crown keeps
   // neighbouring pads moving together without turning the trunk.
   const breeze = geometry.attributes.position.clone()
@@ -114,10 +113,6 @@ function bonsai(k, root) {
 }
 
 // Normalized walking axis. Endpoints meet the two engawa landings.
-export function bridgePath(t) {
-  return [-0.67 - 0.16 * t, 0.213 + 0.176 * (1 - t * t), t * 0.82]
-}
-
 function crossing(k) {
   const red = vermilion
   for (let j = -10; j <= 10; j++) {
@@ -129,7 +124,7 @@ function crossing(k) {
       x,
       y - 0.021,
       z,
-      0.63,
+      0.84,
       0.042,
       0.076 / cos(pitch),
       pitch,
@@ -138,12 +133,12 @@ function crossing(k) {
   for (const side of [-1, 1]) {
     const edge = (t, h) => {
       const [u, y, z] = bridgePath(t)
-      return [u + side * 0.291, y + h, z]
+      return [u + side * 0.396, y + h, z]
     }
     for (const [level, r, c] of [
       [-0.05, 0.043, 0x8a3829],
-      [0.098, 0.012, red],
-      [0.223, 0.024, red],
+      [0.235, 0.014, red],
+      [0.475, 0.027, red],
     ]) {
       k.line(c, r, ...Array.from({ length: 11 }, (_, i) => edge((i - 5) / 5, level)))
     }
@@ -151,11 +146,11 @@ function crossing(k) {
       const t = j / 4
       const [u, y, z] = edge(t, 0)
       if (j % 2 === 0) {
-        k.pot(red, u, y + 0.12, z, 0.022, 0.026, 0.263, 10)
-        k.pot(slate, u, y + 0.257, z, 0.029, 0.029, 0.043, 10)
-        k.pot(brass, u, y + 0.274, z, 0.031, 0.031, 0.011, 10)
-        k.add(new T.SphereGeometry(1, 7, 4).scale(0.025, 0.031, 0.025), brass, u, y + 0.301, z)
-      } else k.box(red, u, y + 0.103, z, 0.021, 0.194, 0.024)
+        k.pot(red, u, y + 0.246, z, 0.024, 0.029, 0.515, 10)
+        k.pot(slate, u, y + 0.509, z, 0.032, 0.032, 0.048, 10)
+        k.pot(brass, u, y + 0.529, z, 0.034, 0.034, 0.012, 10)
+        k.add(new T.SphereGeometry(1, 7, 4).scale(0.028, 0.035, 0.028), brass, u, y + 0.56, z)
+      } else k.box(red, u, y + 0.228, z, 0.021, 0.446, 0.024)
     }
   }
 }
@@ -216,8 +211,8 @@ export function kyotoGarden(k, root, craft) {
   // Cluster high, split rocks in unequal groups, leaving quiet stretches
   // of wet gravel between them. The pine stands on the largest outcrop.
   for (const [x, z, r] of [
-    [-1.265, -0.446, 0.27],
-    [-1.197, -0.184, 0.142],
+    [-1.33, -0.446, 0.25],
+    [-1.31, -0.184, 0.142],
     [-1.356, 0.276, 0.139],
     [1.239, -0.434, 0.241],
     [1.428, -0.19, 0.162],

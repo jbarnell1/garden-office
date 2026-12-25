@@ -20,8 +20,12 @@ export function withClaude(history, snapshot, trees, now = Date.now()) {
   const source = trees.find((t) => !t.missing && t.id === snapshot.tree)
   if (!source && (snapshot.tree !== null || trees.length)) return history
   const last = new Map(history.filter((row) => !row.agent).map((row) => [row.session, row]))
+  // The listing knows a session is waiting, not that a helper is the one asking.
+  const helpers = new Map(history.filter((row) => row.agent).map((row) => [row.agent, row]))
+  const asking = new Set([...helpers.values()].flatMap((e) => (e.type === 'waiting' && !e.handled ? [e.session] : [])))
   const extra = []
   for (const row of snapshot.rows) {
+    if (row.type === 'waiting' && asking.has(row.session)) continue
     const prev = last.get(row.session)
     if (prev) {
       if (prev.at >= snapshot.at || prev.host !== 'claude' || (prev.worktree ?? null) !== snapshot.tree)

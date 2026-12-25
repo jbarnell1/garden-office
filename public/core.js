@@ -57,7 +57,7 @@ export const activity = {
   idle: 'At rest',
   dependency: 'Waiting for a teammate',
   end: 'Finished',
-  error: 'Tool issue',
+  error: 'Hit a problem',
   stale: 'Last seen',
   seat: 'Proposed seat',
 }
@@ -146,6 +146,16 @@ export function nextSignal(previous, event) {
   return event.task && (previous?.type === 'waiting' || previous?.type === 'end') ? previous : event
 }
 
+/** Without a sign for this long, nobody can say somebody is still at work. */
+export const quietAfter = 300_000
+/**
+ * Whether the room should hold still for this request. The office knows when
+ * its own conversations are answered. One it only watches may have been settled
+ * without a word, so scenes and breaks wait for that one a few minutes at most.
+ */
+export const pressing = (p, now = Date.now()) =>
+  p?.type === 'waiting' && (!!p.invited || !(now - p.at > quietAfter))
+
 export function currentSignal(person) {
   return person?.pendingSignal ?? person?.history?.at(-1)
 }
@@ -153,12 +163,14 @@ export function currentSignal(person) {
 export function observe(events, now = Date.now()) {
   const sessions = new Map()
   const closed = new Map()
+  const rested = new Map()
   for (const event of events) {
     const id = event.agent || event.session,
       prev = sessions.get(id)
     if (prev && prev.history.at(-1).at > event.at) continue
     const signal = nextSignal(currentSignal(prev), event)
     if (!event.agent && event.type === 'end') closed.set(id, event.at)
+    if (!event.agent && event.type === 'idle') rested.set(id, event.at)
     const inactiveParent = event.agent && sessions.get(event.session)?.type === 'end'
     const teammate = event.teammate || prev?.teammate
     const seed = parseInt(id.slice(0, 6), 16) || 0
@@ -167,7 +179,10 @@ export function observe(events, now = Date.now()) {
     const sprite = prev?.sprite ?? identity % 6
     const type = signal.type
     const age = now - signal.at
-    const state = age > 300000 && !['end', 'idle'].includes(type) ? 'stale' : type
+    // A request stands until something answers it, or somebody says it's
+    // settled. Silence isn't an answer.
+    const quiet = age > quietAfter && !['end', 'idle', 'waiting'].includes(type)
+    const state = quiet || signal.handled ? 'stale' : type
     sessions.set(id, {
       id,
       name: names[identity % names.length],
@@ -196,6 +211,19 @@ export function observe(events, now = Date.now()) {
   // exits. Keep the actual history available without inventing a completion.
   for (const p of sessions.values()) {
     if (!p.parent || p.type === 'end') continue
+    // Stopping a lead stops its helpers without a word from any of them. Once
+    // that lead has finished a turn, an old request of theirs has had its day,
+    // unless the host said again afterwards that somebody was still waiting.
+    if (
+      p.type === 'waiting' &&
+      !currentSignal(p).confirmed &&
+      now - p.at > quietAfter &&
+      rested.get(p.parent) > p.at
+    ) {
+      p.type = 'stale'
+      p.action = activity.stale
+      delete p.ticket
+    }
     const exit = closed.get(p.parent)
     if (!p.retired && (exit === undefined || exit < p.at)) continue
     p.retired = true

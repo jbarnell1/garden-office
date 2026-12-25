@@ -21,7 +21,7 @@ test('each postcard is a bounded floor plan that opens as a fictional office', (
     assert.deepEqual(readPostcard(new URL(link).hash), { plan, light })
     const office = buildOffice('canopy', plan)
     assert.deepEqual(office.floors.flatMap((f) => f.people.filter(Boolean)).length, plan.roles.length)
-    assert.ok(office.floors.every((f) => f.plan.width === plan.width && f.plan.depth === plan.depth))
+    assert.ok(office.floors.every((f) => f.plan.width === plan.width && f.plan.interior === plan.depth))
     assert.equal(postcardLink(office.settings, light), link)
   }
 })

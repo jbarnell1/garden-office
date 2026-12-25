@@ -97,33 +97,98 @@
   bottom: 34px;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 4px;
   background: #fffdf6ef;
   border: 1px solid #fffefa;
   backdrop-filter: blur(18px);
   box-shadow: 0 14px 42px #173d341f;
-  padding: 12px 13px 12px 24px;
-  border-radius: 29px;
+  padding: 6px;
+  border-radius: 32px;
   width: max-content;
   max-width: 94%;
 }
-.campus-dock .primary,
-.campus-dock .secondary {
-  white-space: nowrap;
-  margin: 0;
-  min-height: 44px;
-  width: auto;
-  flex: none;
-  border-radius: 24px;
-  padding: 0 18px;
+.campus-sign {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 5px 8px 5px 22px;
+  border-radius: 26px;
+  background: none;
+  text-align: left;
 }
-.campus-dock .secondary {
+.campus-go {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  padding: 0 17px;
+  min-height: 40px;
+  border-radius: 22px;
+  font-weight: 650;
+  font-size: 14px;
+  color: #fffef5;
+  background: #295b47;
+}
+.campus-sign:hover .campus-go {
+  background: #1f4a39;
+}
+/* The boat, the harbor light and the empty plot are drawn in the water. Their
+   buttons only name them. */
+.campus-way {
+  position: absolute;
+  transform: translate(-50%, 12px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #234736;
+  background: #fffdf4d9;
+}
+.campus-way[hidden] {
+  display: none;
+}
+/* The picture above the name answers too. */
+.campus-way:not(.ashore)::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 74px;
+  height: 78px;
+  transform: translateX(-50%);
+}
+.campus-way:hover {
+  background: #fffdf4;
+}
+.campus-way.waiting {
+  background: #ffedc7;
+  color: #783b17;
+}
+.campus-way.ashore {
+  position: static;
+  transform: none;
   background: #eff3e8;
+}
+.campus-ground .campus-pin {
+  background: #fffdf4a8;
+  border: 1px dashed #4a7a66;
+  box-shadow: none;
+}
+.campus-ground .campus-pin b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 .campus-readout {
   display: grid;
   min-width: 0;
-  padding-right: 12px;
   gap: 3px;
 }
 .campus-readout strong {
@@ -168,21 +233,20 @@
 @media (max-width: 650px) {
   .campus-dock {
     bottom: 37px;
-    gap: 8px;
-    padding: 10px 10px 10px 16px;
+    padding: 5px;
     width: 94%;
     flex-wrap: wrap;
-    border-radius: 23px;
+    justify-content: center;
+    border-radius: 27px;
   }
-  .campus-dock .secondary {
-    order: 3;
+  .campus-sign {
     width: 100%;
-    min-height: 32px;
-    font-size: 13px;
+    padding: 3px 3px 3px 14px;
   }
-  .campus-dock .primary {
-    margin-left: auto;
-    padding: 0 13px;
+  .campus-way.ashore {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
   }
   .campus-readout {
     flex: 1;
@@ -205,21 +269,63 @@
   }
 }
 @media (max-height: 502px) {
+  .campus-pin {
+    font-size: 12px;
+    padding: 5px 9px;
+  }
   .campus-dock {
     bottom: 20px;
     flex-wrap: nowrap;
     width: max-content;
-    padding: 6px 8px 6px 15px;
+    padding: 3px;
   }
-  .campus-dock .primary,
-  .campus-dock .secondary {
-    min-height: 34px;
-    font-size: 12px;
+  .campus-sign {
+    min-height: 36px;
     width: auto;
-    padding: 0 10px;
+    padding: 0 2px 0 15px;
+  }
+  .campus-readout {
+    gap: 0;
+  }
+  .campus-readout strong {
+    font-size: 14px;
+  }
+  .campus-readout span {
+    font-size: 11px;
+  }
+  .campus-go,
+  .campus-way.ashore {
+    min-height: 32px;
+    font-size: 12px;
   }
   .campus-status {
     bottom: 1px;
     font-size: 10px;
+  }
+}
+
+/* Name tags float. They lean toward the pointer and settle, and give a little
+   when pressed. The curve runs slightly past the end before coming back. */
+@media (prefers-reduced-motion: no-preference) {
+  .campus-pin,
+  .campus-way {
+    transition:
+      transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+      background 0.16s,
+      color 0.16s;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .campus-stop:hover .campus-pin {
+      transform: translateY(-3px) scale(1.06);
+    }
+    .campus-way:not(.ashore):hover {
+      transform: translate(-50%, 9px) scale(1.05);
+    }
+  }
+  .campus-stop:active .campus-pin {
+    transform: scale(0.96);
+  }
+  .campus-way:not(.ashore):active {
+    transform: translate(-50%, 12px) scale(0.96);
   }
 }

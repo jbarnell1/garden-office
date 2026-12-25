@@ -31,6 +31,7 @@ export const dressedLook = (face, knit) =>
 
 // Defaults for named characters. This is a paint choice only. Never use
 // display names to match workers, saved preferences or provider sessions.
+// No two names in the directory share a look, and neighbours never share a face.
 const defaults = new Map(
   Object.entries({
     leila: 14,
@@ -54,26 +55,26 @@ const defaults = new Map(
     nell: dressedLook(4, 'Sage'),
     ivy: dressedLook(0, 'Sage'),
     elias: 3,
-    june: 4,
+    june: dressedLook(14, 'Lagoon'),
     piper: 4,
     fern: 5,
     rory: 2,
-    wren: 0,
-    pip: 1,
-    jules: 2,
-    sol: 3,
-    linden: 4,
-    joy: 0,
-    eden: 4,
-    kit: 5,
-    noa: 2,
-    ren: 1,
-    cleo: 4,
-    jude: 3,
-    jasper: 5,
-    hazel: 2,
-    skye: 0,
-    briar: 4,
+    wren: dressedLook(13, 'Bluebell'),
+    pip: dressedLook(9, 'Bluebell'),
+    jules: dressedLook(6, 'Rosehip'),
+    sol: dressedLook(7, 'Sage'),
+    linden: dressedLook(8, 'Lagoon'),
+    joy: dressedLook(10, 'Rosehip'),
+    eden: dressedLook(12, 'Sage'),
+    kit: dressedLook(11, 'Marigold'),
+    noa: dressedLook(13, 'Mulberry'),
+    ren: dressedLook(6, 'Marigold'),
+    cleo: dressedLook(14, 'Marigold'),
+    jude: dressedLook(15, 'Rosehip'),
+    jasper: dressedLook(7, 'Bluebell'),
+    hazel: dressedLook(2, 'Mulberry'),
+    skye: dressedLook(4, 'Lagoon'),
+    briar: dressedLook(9, 'Rosehip'),
   }),
 )
 

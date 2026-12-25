@@ -37,16 +37,16 @@ export function windowDesk(kit, bay) {
   const oak = 0xd39e68
   const linen = [0x72a597, 0xcb7960, 0x85a1bd, 0xc79756][bay.seat % 4]
   // Low upholstered swivel chair and contact shadow beneath it.
-  part(0x946755, 0, 0.013, 0.33, 0.68, 0.011, 0.67, 'crown')
+  part(0x946755, 0, 0.013, 0.33, 0.68, 0.011, 0.67, 'ball')
   part(0x785e50, 0, 0.21, 0, 0.086, 0.4, 0.086)
-  part(linen, 0, 0.416, 0, 0.34, 0.065, 0.293, 'crown')
-  part(linen, 0, 0.66, -0.232, 0.316, 0.3, 0.069, 'crown')
+  part(linen, 0, 0.416, 0, 0.34, 0.065, 0.293, 'ball')
+  part(linen, 0, 0.66, -0.232, 0.316, 0.3, 0.069, 'ball')
   part(0xffdeaa, 0, 0.71, 0.67, 1.68, 0.06, 0.74)
   part(oak, 0, 0.656, 0.67, 1.55, 0.078, 0.66)
   for (const side of [-1, 1])
     for (const c of [0.404, 0.93]) part(oak, side * 0.687, 0.33, c, 0.055, 0.66, 0.055, 'box', side * 0.12)
   part(linen, 0, 0.748, 0.5, 0.4, 0.018, 0.14)
-  part(0xf4f4ec, -0.302, 0.76, 0.51, 0.036, 0.023, 0.052, 'crown')
+  part(0xf4f4ec, -0.302, 0.76, 0.51, 0.036, 0.023, 0.052, 'ball')
   // A taped postcard and a pair of page markers on the display back.
   part(0xb0ada6, 0, 0.917, 0.9, 0.065, 0.341, 0.063)
   part(0xc4c1be, 0, 1.064, 0.843, 0.642, 0.366, 0.041)
@@ -56,18 +56,8 @@ export function windowDesk(kit, bay) {
   part(0xedad91, 0.254, 1.168, 0.875, 0.08, 0.09, 0.016, 'box', 0.09)
   const side = bay.seat % 2 ? 1 : -1
   part(0xd88e68, side * 0.568, 0.809, 0.76, 0.22, 0.165, 0.22, 'stem', Math.PI)
-  for (let j = -1; j <= 1; j++)
-    part(
-      j ? 0x6c9a68 : 0x9bb966,
-      side * 0.568 + j * 0.069,
-      0.98 - 0.026 * Math.abs(j),
-      0.769,
-      0.064,
-      0.127,
-      0.072,
-      'crown',
-      -j * 0.79,
-    )
+  part(0x6c9a68, side * 0.568, 0.95, 0.76, 0.17, 0.2, 0.17, 'leaf')
+  part(0x9bb966, side * 0.568, 1.0, 0.76, 0.1, 0.17, 0.1, 'leaf')
   for (let j = 0; j < 3; j++)
     part(
       [linen, 0xffe5b5, 0xf9bd94][j],

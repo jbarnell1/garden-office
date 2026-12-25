@@ -154,20 +154,20 @@ async function check(browser, url, touch) {
     await page.goto(url)
     await wait('#labels .label')
     if (touch) {
-      await page.touchscreen.tap(103, 303)
+      await page.touchscreen.tap(130, 298)
       await wait('#peek-name')
       assert.equal(await read('#peek-name'), 'Ada')
       await fit('#peek')
-      await page.touchscreen.tap(103, 303)
+      await page.touchscreen.tap(130, 298)
     } else {
       // The front desk stays Ada's while she gets coffee.
       await press('[data-clip=coffee]')
       await page.locator('#timeline').fill('525')
       await wait('#state0:has-text("Coffee break")')
-      await page.mouse.move(241, 426)
+      await page.mouse.move(275, 440)
       await wait('#peek-name')
       assert.equal(await read('#peek-name'), 'Ada')
-      await page.mouse.click(241, 426)
+      await page.mouse.click(275, 440)
     }
     await wait('#profile h3')
     assert.equal(await read('#profile h3'), 'Ada')
@@ -566,7 +566,7 @@ async function check(browser, url, touch) {
     const before = await portrait()
     await press('#profile [data-act=worker]')
     await wait('#worker .fitting')
-    assert.equal(await page.locator('#worker input[name=look]').count(),10)
+    assert.equal(await page.locator('#worker input[name=look]').count(), 16)
     await press('#worker label:has(input[name=look][value="8"])')
     const sweater = '#worker label:has(input[value=Rosehip])'
     await press(sweater)
@@ -627,10 +627,11 @@ async function check(browser, url, touch) {
       await wait('#simulation[data-step="' + step + '"]')
       if (step === 1 || step === 2) {
         if (step === 1) {
-          const tag = '#labels .label.message[data-person="0"]'
-          await wait(tag)
+          const tag = '#labels .label[data-person="0"]'
+          await wait(tag + ' .crew:not([hidden])')
           assert.equal(await read(tag + ' span'), 'Ivy')
-          assert.equal(await read(tag + ' small'), 'Helper · Elias')
+          assert.equal(await read(tag + ' .crew'), '+4')
+          assert.equal(await page.locator('#people [data-person]').count(), 1)
           await fit(tag)
         }
         const lead = '#people [data-person="0"]'
@@ -639,20 +640,12 @@ async function check(browser, url, touch) {
         await wait('.peek-visit')
         assert.equal(await read('#peek-name'), 'Ivy')
         if (step === 1) {
-          await wait('.peek-related button')
-          assert.match(await read('#peek'), /Subagent · Elias · Reading/)
+          assert.equal(await read('.peek-crew'), '4 helpers · 3 reading · 1 testing')
         }
         await press('.peek-visit')
-        await press('.family summary')
-        if (step === 1) {
-          await wait('.family [data-peer]')
-          await press('.family [data-peer]')
-          assert.equal(await read('#profile h3'), 'Elias')
-          assert.match(await read('.family'), /Parent · Ivy/)
-          await press('.family [data-peer]')
-          assert.equal(await read('#profile h3'), 'Ivy')
-        } else {
-          assert.equal(await page.locator('.family [data-helper-log]').count(), 2)
+        if (step === 1) assert.match(await read('.family'), /4 helpers\s*3 reading · 1 testing/)
+        else {
+          assert.match(await read('.family [data-helper-log]'), /4 helpers finished/)
           await press('.family [data-helper-log]')
           await wait('#journal')
           assert.match(await read('#journal'), /Subagent finished/)

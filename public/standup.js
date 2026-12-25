@@ -19,6 +19,7 @@ export function liveStandup(rows, waiting, replies = [], recoveries = []) {
       level: seat.level,
       index: seat.index,
       name: seat.name,
+      ...(seat.worktreeLabel && { worktreeLabel: seat.worktreeLabel }),
       at,
       source: 'Waiting for you',
       text:
@@ -42,6 +43,7 @@ export function liveStandup(rows, waiting, replies = [], recoveries = []) {
       level: seat.level,
       index: seat.index,
       name: seat.name,
+      ...(seat.worktreeLabel && { worktreeLabel: seat.worktreeLabel }),
       at,
       source: kind === 'usage' ? 'Usage limit' : kind === 'rate' ? 'Rate limit' : 'Interrupted',
       text: 'I stopped mid-task. My last completed exchange is at my desk. Check what changed before continuing.',

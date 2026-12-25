@@ -1,9 +1,10 @@
 import * as T from './three.js'
 import { atelierKit } from './atelier-kit.js'
+import { mergeVertices } from './merge.js'
 import { pulse } from './gesture-beats.js'
 import { sofa } from './cat-sites.js'
 import { officeCat } from './contracts-cat.js'
-import { catFur, bodyMarkings, faceMarkings, tailMarkings } from './cat-fur.js'
+import { brush, brushed, catFur, bodyMarkings, faceMarkings, tailMarkings, wearFur } from './cat-fur.js'
 
 const { sin, cos, abs, PI } = Math
 const { smoothstep } = T.MathUtils
@@ -49,7 +50,7 @@ function articulate(mesh, ...poses) {
 // opens into a rounded ribcage, tucked waist and fuller hindquarters.
 export function tabbyCoat(standing = false, fur = catFur()) {
   const { cream } = fur
-  const body = coat(new T.SphereGeometry(1, 80, 50), (c, x, y, z) => {
+  const body = coat(brush(new T.SphereGeometry(1, 80, 50), 'body'), (c, x, y, z) => {
     bodyMarkings(c, fur, x, y, z, standing)
     if (standing) {
       const bib = smoothstep(-x, 0.29, 0.88)
@@ -93,9 +94,10 @@ export function tabbyCoat(standing = false, fur = catFur()) {
 
 function torso(fur) {
   const kit = atelierKit()
-  kit.add(tabbyCoat(false, fur), null, 0, 0, 0)
+  const flank = tabbyCoat(false, fur)
+  kit.add(flank, null, 0, 0, 0)
   return articulate(
-    kit.bake(),
+    wearFur(kit.bake(), flank.userData.thread),
     // Expand the ribcage, leaving the resting belly and haunch planted.
     (v, x, y, z) => {
       const rib = smoothstep(y, 0.012, 0.144) * (1 - smoothstep(x, 0.05, 0.185))
@@ -120,7 +122,8 @@ function forelegs({ honey, stripe, cream }) {
     new T.Vector3(0, 0.027, 0.169),
   ])
   const sides = 36,
-    rows = 26
+    rows = 26,
+    thread = []
   for (const s of [-1, 1]) {
     const leg = new T.SphereGeometry(1, sides, rows)
     const p = leg.attributes.position
@@ -134,6 +137,7 @@ function forelegs({ honey, stripe, cream }) {
       const depth = (0.042 - 0.008 * smoothstep(u, 0.34, 0.7)) * taper
       for (let j = 0; j <= sides; j++) {
         const a = (2 * PI * j) / sides
+        thread.push(...brushed(a * 0.035, u * 0.27))
         const x = -width * cos(a)
         const fold = smoothstep(u, 0.71, 0.91) * (1 - smoothstep(abs(abs(x) - 0.013), 0, 0.01))
         const r = depth * sin(a) * (1 - 0.065 * fold)
@@ -159,7 +163,7 @@ function forelegs({ honey, stripe, cream }) {
     if (raised) v.set(-0.002 * side * weight, 0.026 * weight, -0.008 * weight)
     else v.set((0.12 * finger + 0.004 * side) * weight, -0.16 * y * weight, 0.045 * weight)
   }
-  return articulate(kit.bake(), press(-1, false), press(-1, true), press(1, false), press(1, true))
+  return articulate(wearFur(kit.bake(), thread), press(-1, false), press(-1, true), press(1, false), press(1, true))
 }
 
 export function tailPath() {
@@ -183,7 +187,8 @@ function curledTail(fur) {
     sides = 18
   const tube = new T.TubeGeometry(curve, steps, 1, sides, false)
   const p = tube.attributes.position
-  const center = new T.Vector3()
+  const center = new T.Vector3(),
+    thread = []
   for (let i = 0; i <= steps; i++) {
     const t = i / steps
     curve.getPointAt(t, center)
@@ -191,6 +196,7 @@ function curledTail(fur) {
     const r = fur.tail * (0.041 - 0.01 * t) * Math.sqrt(Math.max(0, 1 - end * end))
     for (let j = 0; j <= sides; j++) {
       const k = i * (sides + 1) + j
+      thread.push(...brushed((2 * PI * j * 0.034) / sides, t * 0.5))
       p.setXYZ(
         k,
         center.x + (p.getX(k) - center.x) * r,
@@ -205,7 +211,7 @@ function curledTail(fur) {
   })
   tube.computeVertexNormals()
   kit.add(tube, null, -0.15, -0.081, 0.048)
-  const tail = kit.bake()
+  const tail = wearFur(kit.bake(), thread)
   tail.position.set(0.15, 0.081, -0.048)
   // The curl travels around the rump first. The pale tip follows it
   // across the cushion a fraction later, without tugging at the root.
@@ -231,18 +237,26 @@ function ear(side, fur) {
   outline.quadraticCurveTo(0.014, 0.09, 0.023, 0.071)
   outline.quadraticCurveTo(0.041, 0.033, 0.04, 0)
   outline.closePath()
-  const shell = new T.ExtrudeGeometry(outline, {
+  let shell = new T.ExtrudeGeometry(outline, {
     depth: 0.009,
     bevelThickness: 0.009,
     bevelSize: 0.006,
-    bevelSegments: 3,
-    curveSegments: 7,
+    bevelSegments: 4,
+    curveSegments: 12,
   })
-  const inset = new T.ShapeGeometry(outline, 7).scale(0.73, 0.75, 1)
+  // One skin all the way round, or every facet of the rim shows.
+  shell.deleteAttribute('uv')
+  shell.deleteAttribute('normal')
+  shell = mergeVertices(shell, 1e-5)
+  shell.computeVertexNormals()
+  const lie = Array.from({ length: shell.attributes.position.count }, (_, i) =>
+    brushed(shell.attributes.position.getX(i) + shell.attributes.position.getZ(i), shell.attributes.position.getY(i)),
+  ).flat()
+  const inset = new T.ShapeGeometry(outline, 12).scale(0.73, 0.75, 1)
   kit.add(shell, side < 0 ? fur.left : fur.right, 0, 0, -0.012)
   coat(inset, (c, x, y) => c.setHex(0xcc7060).lerp(fur.cream, 0.64 * smoothstep(y, 0.01, 0.065)))
   kit.add(inset, null, 0, 0.005, 0.012)
-  const pinna = kit.bake()
+  const pinna = wearFur(kit.bake(), lie)
   const p = pinna.geometry.attributes.position
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i)
@@ -295,7 +309,7 @@ function eyelids(fur) {
 // so either the resting shoulders or a neck can carry the same face.
 export function tabbyHead(fur = catFur()) {
   const kit = atelierKit()
-  const head = coat(new T.SphereGeometry(1, 64, 44), (c, x, y, z) => faceMarkings(c, fur, x, y, z))
+  const head = coat(brush(new T.SphereGeometry(1, 64, 44), 'head'), (c, x, y, z) => faceMarkings(c, fur, x, y, z))
   head.scale(0.122, 0.102, 0.1)
   kit.add(head, null, 0, 0, 0)
   for (const s of [-1, 1]) {
@@ -332,7 +346,7 @@ export function tabbyHead(fur = catFur()) {
   for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 + 0.58 * p.getY(i)))
   nose.scale(0.011, 0.008, 0.007).computeVertexNormals()
   kit.add(nose, 0x9f4f4c, 0, -0.013, 0.111)
-  const muzzle = kit.bake()
+  const muzzle = wearFur(kit.bake(), head.userData.thread)
   const left = ear(-1, fur),
     right = ear(1, fur),
     eyes = eyelids(fur)

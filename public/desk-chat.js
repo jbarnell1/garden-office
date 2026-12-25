@@ -20,12 +20,16 @@ import {
   sameReply,
   waitingConversations,
 } from './desk-choice.js'
+import { bringWork } from './bring-work.js'
+import { deskInvitations } from './desk-invitation.js'
 import { esc } from './studio-ui.js'
 
 const errors = {
   uncertain: 'The new provider did not confirm the note. Check its history. Nothing will be retried.',
   noImages: 'This Copilot CLI doesn’t support images. Remove the image and send again.',
   folderChanged: 'An automatic folder changed or is in use. Go back and check worktrees again.',
+  trialUnready:
+    'The trial can’t start. Both folders need to be clean at the same commit, the trial needs its own branch, and nobody else can be working there.',
   staleReview: 'The tracked changes or revision changed. Refresh the patch before sending.',
   limited: 'Check the team plan. This assignment is paused, busy or closed.',
   changed: 'This conversation or folder changed. Review the current desk before trying again.',
@@ -87,6 +91,8 @@ export function deskChat({
   profile,
   plan,
   activityTick,
+  desksChanged,
+  openFolder,
 }) {
   const away = new Set()
   const planning = new Set()
@@ -115,7 +121,10 @@ export function deskChat({
   }
   const call = async (body, signal) => {
     if (!ctx().available) throw Error(errors.offline)
-    return conversationRequest(body, signal)
+    const result = await conversationRequest(body, signal)
+    // Someone gained or gave up a desk. Show it without another look around.
+    if (['rememberClaude', 'rememberNative', 'forget'].includes(body.action)) desks.load()
+    return result
   }
   let focusRequest
   const visit = (id, decision = false) => {
@@ -153,6 +162,23 @@ export function deskChat({
       visit(id)
     },
     team,
+    bring: () => bring(),
+  })
+  const bring = bringWork({
+    sheet,
+    modal,
+    context: ctx,
+    call,
+    launch: (options) => chooser.launch(options),
+    list: () => chooser.list(),
+  })
+  const desks = deskInvitations({
+    call,
+    context: ctx,
+    launch: (options) => chooser.launch(options),
+    bring,
+    changed: () => desksChanged?.(),
+    openFolder,
   })
   function hide() {
     if (!selected) return
@@ -177,6 +203,7 @@ export function deskChat({
       ...data,
       planning: planning.has(data.id) && isReception(data),
       git: office.git && !data.workspace,
+      patch: data.workspace ? desks.allows(data.tree, 'git') : office.git,
       name: office.name(data),
       folderLabel: data.workspace ?? office.folderLabel(data.tree),
     })
@@ -317,7 +344,9 @@ export function deskChat({
   function review(id, snapshot) {
     const row = requireRow(id)
     const office = ctx()
-    if (!office.git || row.workspace) return
+    // An added folder shows its patch once Git is agreed there. Commits and
+    // branches stay with the main project.
+    if (row.workspace ? !desks.allows(row.tree, 'git') : !office.git) return
     const binding = (action) => {
       let turn
       return {
@@ -342,10 +371,11 @@ export function deskChat({
       sheet,
       modal,
       name,
-      folder: office.folderLabel(row.tree),
+      folder: row.workspace ?? office.folderLabel(row.tree),
       showExchange: !!snapshot,
       ...binding('review'),
     })
+    if (row.workspace) return opening
     const root = document.createElement('div')
     modal.querySelector('#review-desk').append(root)
     mountDelivery({ root, name, ...binding('delivery') })
@@ -478,6 +508,8 @@ export function deskChat({
       chooser.update(rows, response.passWarnings)
       changed()
     }
+    // The first check waits for a live office. A failed one is tried again.
+    if (needsUpdate || !desks.loaded) desks.load()
   }
   async function watch(immediate) {
     if (!enabled || resting) return
@@ -521,6 +553,7 @@ export function deskChat({
       rows = []
       ended = ''
       paused = false
+      desks.forget()
     } else refresh()
   }
   function setResting(value) {
@@ -599,7 +632,8 @@ export function deskChat({
       )
         return false
       let snapshot
-      if (row.reviewedReply && ctx().git) {
+      const current = lookup(row.id)
+      if (row.reviewedReply && (current?.workspace ? desks.allows(current.tree, 'git') : ctx().git)) {
         snapshot = await call({ action: 'review', id: row.id })
         if (
           !stillHere() ||
@@ -634,6 +668,9 @@ export function deskChat({
     launch: chooser.launch,
     continueHere: chooser.continueHere,
     list: chooser.list,
+    bring,
+    desks,
+    nameOf: (row) => ctx().name(row),
     merge: (history, trees) => applyPresence(history, rows, trees),
     mark(people) {
       for (const p of people) {

@@ -24,6 +24,7 @@ const shared = new Set(
     'branch-step',
     'climate',
     'decor',
+    'look',
     'review-stages',
     'decisions',
   ].map((name) => 'public/' + name + '.js'),

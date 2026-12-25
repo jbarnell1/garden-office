@@ -12,13 +12,17 @@ Maya is fixing a double booking at Marmalade’s window seat. Try declining the 
 node server.mjs --project "/path/to/your/project"
 ```
 
-1. In **Local sessions**, select **+**, click an empty desk or choose **New conversation**. No observer hooks are required.
+1. In **Local sessions**, rest on an [empty desk](WORKSPACES.md#start-from-an-empty-desk) and choose **Start something new**, or select **+**. No observer hooks are required.
 2. Choose [Claude Code](CLAUDE-SESSION.md), [Codex](CODEX-SESSION.md) or [GitHub Copilot CLI](#github-copilot-cli-preview) and a folder. **Continue in this folder** shows open desks and saved links for that combination. Choose a desk to visit it or review a saved connection.
 3. For a new conversation, you can keep the suggested name and provider defaults. Expand **Model & settings** to change the name, task label, model or permissions. **Other model** accepts a model ID your provider supports. Check **Keep a local link in Recent** to save a shortcut after work starts. Leave sensitive details out of names and labels.
 4. Choose **Start fresh**. Check the absolute path and native program before trusting them. **Back** lets you edit the settings. The CLI runs as you. Project configuration and hooks may run. Your account, tool policies and provider history apply. A request may incur usage and change files.
 5. Send a message. Use **Shift+Enter** for a new line. Expand tool activity for details, select the worker’s name for their profile or use the back arrow to leave them working. **Escape** backs out of a confirmation or conversation.
 
 The [Codex desktop sign-in flow](CODEX-SESSION.md#connect-an-account) opens the provider’s browser login. Configure Claude Code separately with an approved account. Keep secrets out of the conversation and model fields.
+
+## Bring in several at once
+
+Start with [Bring in your work](WORKSPACES.md#bring-in-work-youve-already-started) to check several folders and apps together and keep the conversations you still need. The steps below cover one folder and one chat at a time.
 
 ## Bring in Claude Code sessions
 

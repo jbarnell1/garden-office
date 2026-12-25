@@ -1,6 +1,8 @@
 import * as THREE from './three.js'
 import { drawAlbum, drawPrint, postcardUV, studios } from './regional-interiors.js'
 import { espressoHousing } from './espresso.js'
+import { alongGrain, sharedTiles } from './grain.js'
+import { weave } from './weave.js'
 
 // All dimensions are metres. Materials stay shared so the room can batch static meshes.
 const { PI, sin, cos } = Math
@@ -24,42 +26,20 @@ function texture(w, h, draw) {
   map.anisotropy = 4
   return map
 }
-function grain(kind) {
-  return texture(512, 256, (c, random) => {
-    c.fillStyle = '#f9f7f2'
-    c.fillRect(0, 0, 512, 256)
-    if (kind === 'oak') {
-      for (let i = 0; i < 440; i++) {
-        c.beginPath()
-        const row = random() * 266 - 5
-        const t = 2 * sin(row / 11) + 6
-        for (let x = 0; x <= 512; x += 8) {
-          c.lineTo(x, row + t * sin(x * 0.011 + row * 0.026) + random() * 0.5)
-        }
-        c.strokeStyle = random() > 0.5 ? '#ffffff53' : '#92472128'
-        c.lineWidth = random() * 1.5
-        c.stroke()
-      }
-    }
-    for (let i = 0; i < (kind === 'linen' ? 44000 : 9000); i++) {
-      const size = random()
-      c.fillStyle = i % 2 ? '#ffffffb0' : '#76595142'
-      c.fillRect(random() * 512, random() * 256, kind === 'stone' ? size * 3.5 : size * 1.7, size * 2)
-    }
-  })
-}
 function mat(color, finish = '') {
   if (color.isMaterial) return color
   return cached(materials, color + '/' + finish, () => {
-    const textured = ['oak', 'linen', 'stone'].includes(finish)
     const metal = finish === 'metal'
-    return new THREE.MeshStandardMaterial({
+    const tile = { oak: 'ash', stone: 'stone' }[finish]
+    const material = new THREE.MeshStandardMaterial({
       color,
       metalness: metal ? 0.38 : 0.03,
       roughness: metal ? 0.3 : finish === 'glaze' ? 0.27 : 0.78,
-      map: textured ? cached(materials, 'grain/' + finish, () => grain(finish)) : null,
+      map: tile ? sharedTiles()[tile] : null,
       side: finish === 'leaf' ? THREE.DoubleSide : THREE.FrontSide,
     })
+    // Chairs are upholstered in the same cloth as the sofa.
+    return finish === 'linen' ? weave(material, { count: 120 }) : material
   })
 }
 const oak = () => mat('#efc795', 'oak')
@@ -98,6 +78,8 @@ function geometry(vertices, uvs, triangles, normals) {
 // Mill the top and bottom edges independently of the plan's corner radius.
 function rounded(w, h, d, r, bevel) {
   if (!r) return new THREE.BoxGeometry(w, h, d)
+  // Grain runs down the length of a board, at its own size.
+  const grain = (x, z) => (w >= d ? alongGrain(x + h, z + d) : alongGrain(z + h, x + w))
   r = Math.min(r, w * 0.49, d * 0.49)
   const b = Math.min(r * 0.94, h * 0.48, bevel)
   const verts = [],
@@ -118,7 +100,7 @@ function rounded(w, h, d, r, bevel) {
         const z = (corner > 1 ? -1 : 1) * (d * 0.5 - r) + radius * sin(t)
         verts.push(x, y, z)
         normals.push(cos(t) * cos(angle), sin(angle), sin(t) * cos(angle))
-        uvs.push(x / w + 0.5, z / d + 0.5)
+        uvs.push(...grain(x, z + 0.5 * y))
         if (row) {
           const k = corner * (steps + 1) + j
           const a = (row - 1) * ring + k,

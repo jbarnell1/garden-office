@@ -15,6 +15,9 @@ export const conversationLimits = Object.freeze({
   message: 16000,
   handover: 8000,
   previewMs: 120000,
+  // A reviewed list can only save a link, so choosing from it may take longer.
+  listMs: 900000,
+  recent: 48,
   files: 4,
   imageBytes: 3 * 1024 * 1024,
   textBytes: 128 * 1024,

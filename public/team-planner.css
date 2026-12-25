@@ -310,3 +310,57 @@
 #team-planner .tp-roster.tp-checking > :not([role='status']) {
   display: none;
 }
+#team-planner form .tp-terms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 13px 15px;
+  border: 0;
+  border-radius: 15px;
+  background: linear-gradient(110deg, #e8f2e4, #f8f5e9);
+}
+#team-planner .tp-terms legend {
+  float: left;
+  padding: 0;
+  color: var(--green);
+  font-weight: 600;
+}
+#team-planner .tp-terms .tp-budget {
+  align-items: end;
+}
+#team-planner .tp-trial :is([data-trial-body], form) {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+#team-planner .tp-trial :is(p, table) {
+  margin: 0;
+}
+#team-planner .tp-trial .secondary {
+  background: #fffefa;
+}
+#team-planner .tp-trial strong:focus {
+  outline: none;
+}
+#team-planner .tp-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+#team-planner .tp-trial table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+#team-planner .tp-trial :is(th, td) {
+  padding: 6px 4px;
+  text-align: right;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+#team-planner .tp-trial th[scope='row'] {
+  text-align: left;
+}

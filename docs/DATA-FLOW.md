@@ -17,10 +17,10 @@ Selected local folder             Private per-user Garden state
 ```
 
 - **Process permissions.** Run under a regular user account with approved local folders and trusted executables. The selected path scopes normal behavior. File access still depends on the OS user, Git configuration, environment and optional child programs. Avoid untrusted repositories, shared state directories and network mounts.
-- **Project selection.** `--project` resolves a local path. The page gets a project label and opaque identifier. A browser launch without a path uses the current directory. A packaged desktop welcome window uses a private example directory. Selecting a previously connected project can show existing history and linked worktrees immediately.
+- **Project selection.** `--project` resolves a local path. The page gets a project label and opaque identifier. A browser launch without a path uses the current directory. The desktop app returns to the last office you opened, and its first window uses a private empty directory. Selecting a previously connected project can show existing history and linked worktrees immediately.
 - **Loopback boundary.** [The server](../server.mjs) listens on `127.0.0.1` and gives each launch a random 24-byte path token. It checks the Host header and any Origin header. Explicit mutations require the same origin, POST and an action-specific `X-Garden` header. API responses use `no-store`. Images and fonts can be cached privately for an hour.
 - **Local access.** Treat the launch address like a secret. It is printed in the terminal and may appear in browser history. A local process or extension that learns the address may access the viewer. Do not expose the server through a tunnel, remote port forwarding, reverse proxy or shared browser session.
-- **Presentation.** Fonts, images and scene assets are bundled. Weather and daylight use simulated settings and local time. The [desktop window](../desktop/main.mjs) uses an isolated session, restricts renderer requests to its private viewer and allows controlled clipboard writes. Browser extensions, screen recording, clipboard history, notification logs and OS backup policies remain separate.
+- **Presentation.** Fonts, images and scene assets are bundled. Weather and daylight use simulated settings and local time. The [desktop window](../desktop/main.mjs) uses an isolated session, restricts renderer requests to its private viewer, allows controlled clipboard writes and lets the main office window capture the mouse on foot. Where you walk stays in memory and is never saved. The display settings keep your comfort choices and skin tone. Browser extensions, screen recording, clipboard history, notification logs and OS backup policies remain separate.
 
 ## Choose data sources individually
 
@@ -48,6 +48,10 @@ These features have different trust requirements. Only use approved integrations
 ### Workspace links and session discovery
 
 In the desktop app a workspace link grants one personal chat a choice of working folder. Planning reads bounded Git change lists from explicitly linked repositories. Saved links retain local folder paths and physical identifiers. Temporary links live in memory. Unlinking leaves files and saved conversations intact. [Folder controls](WORKSPACES.md)
+
+**Named offices.** The desktop app’s own data folder keeps a list of up to 24 names with each folder’s path, an identity check, the building’s region and floor count, and the time you last left. The page receives the name and folder label only. In an added folder you can separately allow Git status or agent activity. The native window confirms the full path. The Git round returns a branch name and counts, with no filenames or diffs. An agreed review shows the patch in that conversation, as it does in the main project. Nothing here is sent to a provider or the network.
+
+**New offices and matching looks.** Opening a folder for the first time in the desktop app saves a starting region with its settings in `studios/`. Nothing is written in the project folder. **Match another office** reads the saved settings of your other offices on this computer. The page receives each office’s name, landscape, light, room dimensions and furnishings. It receives no paths, people or roles from them.
 
 Choosing **Resume a conversation** for Claude Code checks the selected local project directory under the Claude configuration home and calls the provider's local session listing. It considers at most 96 recent candidate logs and reads up to 64 KiB at each end of each. The list returns custom titles, timestamps, availability and opaque selections. Message bodies and native thread IDs stay out of the picker. A saved link retains the native ID, folder identity and desk metadata locally. Imported links are checked again on resume. A confirmed Claude import can display up to 12 recent messages totaling at most 16,000 characters from the verified local log. It selects visible user and assistant text and excludes tool and thinking blocks. The excerpt stays in the open conversation’s memory.
 
@@ -93,11 +97,11 @@ Use a private local directory with appropriate OS access controls. The default i
 
 | Directory | Stored information | Retention |
 | --- | --- | --- |
-| `residents/<project>/team-summary.json` | Last assignment time, desk numbers, standard roles, providers and reply and review states | Replaced at the next start. Dismiss or forget to clear. No message or goal text. |
+| `residents/<project>/team-summary.json` | Last assignment time, desk numbers, standard roles, providers, reply and review states and, for an experiment, whether it was unverified, adopted or declined | Replaced at the next start. Dismiss or forget to clear. No message or goal text. |
 | `residents/<project>/inbox.json` | Local pairing IDs, excerpts, relay destinations, receipt status and duplicate fingerprints | Up to 12 references across the project and 512 fingerprints per source. Disconnect each source to clear it. |
 | `writers/` | Temporary lock directories keyed by a hash of provider and native thread. An empty file names the holder PID and random nonce. | Released after the native handle closes. Only a confirmed dead owner can be recovered automatically. |
 | `conversations/` | Optional saved draft text and local resume links with provider thread IDs, model preference, optional local voice identifier, name, task label, desk, timestamp and opaque checkout identity | Up to 48 per project. Use **Forget** on a closed link or remove the directory after shutdown. Provider history is separate. |
-| `events/` | Activity signals and any optional return-target fingerprints | The viewer reads up to 600 events from 12 hours. Storage rotates in hourly segments, up to 14 completed segments plus the active segment. |
+| `events/` | Activity signals, any optional return-target fingerprints and the opaque ID of a request you marked **Already handled** | The viewer reads up to 600 events from 12 hours, and looks through the older segments for requests nobody has answered. Storage rotates in hourly segments, up to 14 completed segments plus the active segment. |
 | `updates/` | Explicit local note text, seat and timing | Up to 120 shown from 12 hours. |
 | `usage/` | Validated numeric Claude readings and opaque keys | Latest sample per session, up to 50 sessions per project. Expires after five minutes. |
 | `reviews/` | Last review time and up to 720 opaque reviewed IDs | Updated on review or removed by project clear. |
