@@ -62,11 +62,7 @@ function batch(root, exterior = false) {
   const blade = leafBrush(coords, colors, exterior ? 4 : 8)
   function finish() {
     if (coords.length) {
-      const g = new T.BufferGeometry()
-      g.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
-      g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-      g.computeVertexNormals()
-      buckets[1].push(g)
+      buckets[1].push(blade.geometry())
     }
     buckets.forEach((parts, i) => {
       if (!parts.length) return
@@ -115,8 +111,14 @@ export function growInside(plan) {
         l = (0.12 + rnd() * 0.34) * s
       const o = V(x, y + 0.38 * s, z),
         p = o.clone().add(V(Math.sin(a) * l * 0.6, s * (0.32 + rnd() * 0.73), Math.cos(a) * l * 0.6))
-      stick(o, p, 0.013, 0.007, 0x557238)
-      blade(p, Math.PI / 2 - a, l, 0.37 * s, s * (0.09 + rnd() * 0.06), s * 0.16, pick(greens))
+      const heading = Math.PI / 2 - a
+      stick(o, p, 0.013, 0.008, 0x557238)
+      // The stalk carries on under the leaf as its rib.
+      const rib = p.clone().add(V(Math.cos(heading) * l * 0.4, s * (0.37 * 0.4 + 0.1 * 0.96) - 0.004, Math.sin(heading) * l * 0.4))
+      const start = p.clone().lerp(o, 0.02)
+      stick(start, p.clone().lerp(rib, 0.5).add(V(0, s * 0.012, 0)), 0.008, 0.005, 0x5f7d3d)
+      stick(p.clone().lerp(rib, 0.48).add(V(0, s * 0.011, 0)), rib, 0.005, 0.002, 0x678646)
+      blade(p, heading, l, 0.37 * s, s * (0.09 + rnd() * 0.06), s * 0.1, pick(greens))
     }
     plant(x, y + 0.4 * s, z, 0.26 * s)
   }

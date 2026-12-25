@@ -139,11 +139,7 @@ export function centerpiece(T, floor) {
         greens[(R(0, 6) + 0.8 * d.y) | 0] ?? greens[5],
       )
     }
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
-    g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    g.computeVertexNormals()
-    plant(g)
+    plant(grow.geometry())
   }
   function plant(g) {
     foliage ??= new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.83 })

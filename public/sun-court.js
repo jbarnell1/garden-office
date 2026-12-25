@@ -65,20 +65,17 @@ function citrus(k, x, mini) {
       k.pot(0x4d7a43, fx, h - 0.016, fz, 0.009, 0.013, 0.012, 5)
     }
   }
-  k.add(foliage(coords, colors), greens[0], 0, 0, 0)
+  k.add(foliage(leaf.geometry()), greens[0], 0, 0, 0)
 }
 // Both faces of every leaf, each lit from its own side. A few millimetres
 // between them keep a leaf from shading itself.
-function foliage(coords, colors) {
-  const front = new T.BufferGeometry()
-  front.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
-  front.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+function foliage(front) {
   const back = front.clone()
-  for (const { array } of [back.attributes.position, back.attributes.color])
+  back.attributes.normal.array.forEach((value, i, all) => (all[i] = -value))
+  for (const { array } of Object.values(back.attributes))
     for (let i = 0; i < array.length; i += 9)
       for (let n = 0; n < 3; n++) [array[i + 3 + n], array[i + 6 + n]] = [array[i + 6 + n], array[i + 3 + n]]
   for (const [side, lift] of [[front, 0.0025], [back, -0.0025]]) {
-    side.computeVertexNormals()
     side.translate(0, lift, 0)
     // The rest of the court shares its corners, and one loose piece would undo that.
     side.setIndex(Array.from({ length: side.attributes.position.count }, (_, i) => i))

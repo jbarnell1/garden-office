@@ -284,7 +284,7 @@ People in windows are the same people with simpler hands and no cloth pattern. T
 
 ### Plants and cats
 
-[Greenery](../public/greenery.js) holds the small plants: a clump of leaves, a hedge, settled snow. Each is one unit across, takes its colour from whoever plants it and carries its own shade, so the same clump works on a balcony, a campus lawn or a model garden. The [near firs](../public/fir-tree.js) are drawn bough by bough. Distant ones stay simple. A room may hold 78,000 triangles, so a richer plant has to be paid for by something plainer. Green regions grow round, leafy bushes. Spears belong to the dry coasts and to winter.
+[Greenery](../public/greenery.js) holds the small plants: a clump of leaves, a hedge, settled snow. Each is one unit across, takes its colour from whoever plants it and carries its own shade, so the same clump works on a balcony, a campus lawn or a model garden. Single large leaves come from the [leaf brush](../public/leaf-shape.js), which shades each half smoothly and folds it once. The [near firs](../public/fir-tree.js) are drawn bough by bough. Distant ones stay simple. A room may hold 78,000 triangles, so a richer plant has to be paid for by something plainer. Green regions grow round, leafy bushes. Spears belong to the dry coasts and to winter.
 
 The cats wear the same [fabric](../public/fabric.js) as people, with a brushed coat. [Cat fur](../public/cat-fur.js) says which way it lies, for the sleeping cat and the walking one alike.
 

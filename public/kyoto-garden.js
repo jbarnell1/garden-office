@@ -89,11 +89,8 @@ function bonsai(k, root) {
       }
     }
   }
-  const geometry = new T.BufferGeometry()
-  geometry.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
-  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  const geometry = leaf.geometry()
   geometry.setIndex(Array.from({ length: coords.length / 3 }, (_, i) => i))
-  geometry.computeVertexNormals()
   // Bend only the foliage. A small differential along the crown keeps
   // neighbouring pads moving together without turning the trunk.
   const breeze = geometry.attributes.position.clone()
