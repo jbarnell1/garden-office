@@ -119,7 +119,7 @@ export function courtyard(plan, region, mini = false) {
   const k = craft()
   terraceDeck(k, { ...profile, y: profile.step }, region)
   const deckEnd = k.count()
-  let bedStart
+  let bedStart, flowers
   let pose = () => {}
   if (profile.pond) {
     const detail = { kyoto: kyotoGarden, venice, cape }[region]
@@ -138,11 +138,11 @@ export function courtyard(plan, region, mini = false) {
     pose = (t, dusk, conditions) => fire(t, dusk, conditions?.lit, !!conditions?.rain)
     pose.attach = fire.attach
   } else if (!plan.headquarters && region === 'socal') sunCourt(k, mini)
-  else if (!plan.headquarters && region === 'atlantic') readingPorch(k)
+  else if (!plan.headquarters && region === 'atlantic') flowers = readingPorch(k)
   else retreat(k, region, plan.headquarters)
   const garden = k.bake()
   if (!mini) {
-    const winter = finishTerrace(garden, root, region, { deckEnd, bedStart, boards: k.boards })
+    const winter = finishTerrace(garden, root, region, { deckEnd, bedStart, flowers, boards: k.boards })
     const move = pose
     pose = (t, dusk, conditions, visitAge) => {
       move(t, dusk, conditions, visitAge)

@@ -16,7 +16,7 @@ export function regionalGroves(region, season, add, vertex, index) {
     region === 'venice'
       ? winter
         ? [0x4e6868, 0x819991, 0xc3d2c5]
-        : [0x204b42, 0x3d6d4c, 0x789658]
+        : [0x2c5b47, 0x4a7a50, 0x7f9c5b]
       : region === 'cape'
         ? [0x396553, 0x609481, 0x84ae8f, 0xb9ba82]
         : maple

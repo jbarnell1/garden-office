@@ -292,7 +292,7 @@ The cats wear the same [fabric](../public/fabric.js) as people, with a brushed c
 
 [Grain](../public/grain.js) draws one ash tile and one plaster tile when the office opens. Floors, decks, ceilings and furniture all read those two at true size, so a plank and a desk leg have the same rings. They are kept for the life of the page: a view that closes must not dispose of them. Chairs, books and bags wear the sofa’s [weave](../public/weave.js).
 
-Outdoors the grain is worked out in the shader. [Sawn](../public/sawn.js) measures which way each rail, post and board was cut, so its lines follow the piece. The hillside and the [courtyards](../public/terrace-material.js) both use it. Anything not marked that way is judged by its colour, and brown means bark. Mark new joinery on the hillside, or it will look like a tree. Kyoto’s courtyard also takes snow in winter, on everything that faces the sky except the deck and the water.
+Outdoors the grain is worked out in the shader. [Sawn](../public/sawn.js) measures which way each rail, post and board was cut, so its lines follow the piece. The hillside and the [courtyards](../public/terrace-material.js) both use it. Anything not marked that way is judged by its colour, and brown means bark. Mark new joinery on the hillside, or it will look like a tree. Cut stone, footings and boulders have a mark of their own. Kyoto’s courtyard also takes snow in winter, on everything that faces the sky except the deck and the water. The Atlantic hydrangeas dry on their stems from autumn. A court that sits below the gallery has sides, so nobody can see out underneath it.
 
 ### Joints
 

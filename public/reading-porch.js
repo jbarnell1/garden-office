@@ -238,6 +238,7 @@ function hydrangeas(k) {
   }
   for (const y of [0.104, 0.395]) box(cream, x, y, z, 0.674, 0.056, 0.462)
   box(dark, x, 0.424, z, 0.579, 0.026, 0.379)
+  const from = k.count()
   for (let i = 0; i < 22; i++) {
     const a = i * 2.4
     blade(
@@ -285,6 +286,7 @@ function hydrangeas(k) {
       add(new T.CylinderGeometry(0.004, 0.005, 0.082, 4), 0x557359, fx, flowerY - 0.043, fz)
     }
   }
+  return [from, k.count()]
 }
 
 function railings(k) {
@@ -294,7 +296,7 @@ function railings(k) {
     for (const z of [-0.74, 0.783]) {
       box(cream, x, 0.401, z, 0.087, 0.716, 0.091)
       box(blue, x, 0.731, z, 0.136, 0.047, 0.133)
-      pot(brass, x, 0.793, z, 0.043, 0.063, 0.088, 8)
+      pot(brass, x, 0.793, z, 0.043, 0.063, 0.088, 14)
     }
     box(blue, x, 0.688, 0.025, 0.076, 0.055, 1.588)
     box(cream, x, 0.134, 0.025, 0.062, 0.067, 1.577)
@@ -324,7 +326,7 @@ function railings(k) {
   for (const x of [-0.52, 0.52]) {
     box(cream, x, 0.291, 0.812, 0.074, 0.512, 0.076)
     box(navy, x, 0.551, 0.812, 0.105, 0.053, 0.103)
-    pot(brass, x, 0.587, 0.812, 0.032, 0.046, 0.055, 8)
+    pot(brass, x, 0.587, 0.812, 0.032, 0.046, 0.055, 14)
   }
   for (let i = -1; i <= 1; i++) {
     const x = i * 1.016
@@ -341,6 +343,7 @@ function railings(k) {
   }
 }
 
+/** Returns which points are the flowers, so that they can fade with the year. */
 export function readingPorch(k) {
   railings(k)
   bookcase(k, -1, 3)
@@ -348,5 +351,5 @@ export function readingPorch(k) {
   schooner(k)
   chair(k)
   readingTable(k)
-  hydrangeas(k)
+  return hydrangeas(k)
 }

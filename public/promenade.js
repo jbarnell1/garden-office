@@ -4,7 +4,7 @@ import { finish } from './architecture.js'
 import { hasArcades, hasSashes } from './climate.js'
 import { boards, footprint, offsetLine } from './footprint.js'
 import { boardSurface, moulding, slab, stations, tracer } from './groundworks.js'
-import { climber, railInfill } from './climbing-vine.js'
+import { blade, climber, railInfill } from './climbing-vine.js'
 import { railing } from './shape-grammar.js'
 import { riser } from './levels.js'
 import { terracePlan } from './veranda-plan.js'
@@ -123,6 +123,9 @@ export function buildPromenade(plan, region, kit, facade = false) {
   const { garden } = shape
   const ring = opening.slice(1).concat([opening[0]])
   band(ring, level + 0.012, 0.05, 0.11, f.post, ash, 0.03)
+  // A sunken garden needs sides too, or you look out under the gallery.
+  const { step } = terracePlan(plan, region)
+  if (!facade && step < 0) band(ring, level + step / 2 - 0.09, 0.1 - step, 0.03, f.shade, patio ? stone : ash, 0.02)
 
   plantCourt(plan, region, { garden, opening, level, facade }, kit)
   if (!facade) plantEdge(shape, region, plan, level, kit)
@@ -137,11 +140,11 @@ export function buildPromenade(plan, region, kit, facade = false) {
   const pitch = facade ? 0.138 : 0.069
   for (let i = 0; i < ceil((run * 0.97) / pitch); i++) {
     const x = left + 0.38 + i * pitch
-    const leaf = new T.SphereGeometry(1, facade ? 5 : 6, facade ? 3 : 4)
-      .scale(facade ? 0.09 : 0.059, 0.165 + 0.072 * sin(i * 3.5), 0.038)
-      .rotateZ(0.5 * sin(2 * i))
-      .rotateX(0.52 * cos(i))
-    place(leaf, thin, [i % 2 ? 0x719751 : 0x458069, 0xb68b46, 0x73916c, 0xe3ece4], x, level + 0.337, side + 0.23)
+    const tone = [i % 2 ? 0x719751 : 0x458069, 0xb68b46, 0x73916c, 0xe3ece4]
+    for (let j = 0; j < (facade ? 1 : 3); j++) {
+      const leaf = blade(0.3 + 0.1 * sin(i * 3.5 + j), facade ? 0.07 : 0.034, 0.35 + 0.3 * sin(i + 2 * j) ** 2)
+      place(leaf.rotateY(i * 2.4 + j * 2.1), thin, tone, x, level + 0.24, side + 0.23 + 0.05 * sin(i * 1.7))
+    }
   }
   return garden
 }
@@ -201,12 +204,8 @@ function plantCourt(plan, region, { garden, opening, level, facade }, { place, s
     }
     for (let j = 0; j < 7; j++) {
       const a = i + (j * PI * 2) / 7
-      const leaf = new T.SphereGeometry(1, 5, 4)
-        .scale(0.026, tall * 0.5, 0.012)
-        .translate(0, tall * 0.5, 0)
-        .rotateX(0.35 + 0.3 * cos(j * 3 + i) ** 2)
-        .rotateY(a)
-      place(leaf, thin, greens[(i + j) % 3], x, y, z)
+      const leaf = blade(tall * (1.02 + 0.3 * cos(j * 3 + i) ** 2), 0.02, 0.5 + 0.5 * sin(j * 5 + i) ** 2)
+      place(leaf.rotateY(a), thin, greens[(i + j) % 3], x, y, z)
     }
   })
 }

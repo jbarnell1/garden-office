@@ -66,6 +66,20 @@ function snowOn(shader,frost,bare) {
       }`)
 }
 
+// Hydrangeas keep their heads after summer. They dry to paper on the stem.
+const dried = { Autumn: .42, Dormant: .85, Winter: 1 }
+function fadeOn(shader,faded,[from,to]) {
+  shader.uniforms.faded=faded
+  shader.vertexShader=`varying vec2 petal;\n`+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      petal=vec2(float(gl_VertexID>=${from}&&gl_VertexID<${to}),normal.y);`)
+  shader.fragmentShader='uniform float faded;\nvarying vec2 petal;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      if(petal.x*faded>0.) {
+        float pale=dot(diffuseColor.rgb,vec3(.3,.55,.15));
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.2,.13,.075),vec3(.78,.55,.37),smoothstep(.08,.62,pale)),faded);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.97),step(1.,faded)*smoothstep(.5,.85,petal.y));
+      }`)
+}
+
 /** Where each cut board lies along its grain. Anything turned, cast or grown stays at zero. */
 function grainMap(count,boards) {
   const grain=new Float32Array(count*3)
@@ -74,9 +88,9 @@ function grainMap(count,boards) {
   return grain
 }
 
-export function finishTerrace(garden,root,region,{deckEnd,bedStart,boards}) {
+export function finishTerrace(garden,root,region,{deckEnd,bedStart,flowers,boards}) {
   const water=root.getObjectByName('Garden water')?.material.uniforms
-  const frost={value:0}
+  const frost={value:0},faded={value:0}
   const snows=region==='kyoto'
   const crown=snows&&root.getObjectByName('Bonsai leaves')
   if(crown) {
@@ -86,7 +100,7 @@ export function finishTerrace(garden,root,region,{deckEnd,bedStart,boards}) {
   const timber=!['venice','cape','socal'].includes(region)
   // Only the timber courts are joinery. The others are plaster and tile.
   garden.geometry.setAttribute('sawn',new BufferAttribute(grainMap(garden.geometry.attributes.position.count,timber?boards:[]),3))
-  garden.material.customProgramCacheKey=()=>(water?'terrace-pool':'terrace')+(snows?'-winter':'')
+  garden.material.customProgramCacheKey=()=>(water?'terrace-pool':'terrace')+(snows?'-winter':'')+(flowers?'-flowers':'')
   garden.material.onBeforeCompile=shader=>{
     shader.uniforms.deckEnd={value:deckEnd}
     shader.uniforms.timber={value:timber}
@@ -118,6 +132,7 @@ export function finishTerrace(garden,root,region,{deckEnd,bedStart,boards}) {
         diffuseColor.rgb*=1.+cut*(.045*ring+.028*hair-.05*smoothstep(.8,1.,ring));
       }
     `)
+    if(flowers) fadeOn(shader,faded,flowers)
     if(water) {
       shader.uniforms.bedStart={value:bedStart}
       shader.vertexShader='uniform int bedStart;\n'+shader.vertexShader
@@ -136,5 +151,8 @@ export function finishTerrace(garden,root,region,{deckEnd,bedStart,boards}) {
     }
   }
   /** Winter is the only season that lies on the ground here. */
-  return season=>{frost.value=season==='Winter'?1:0}
+  return season=>{
+    frost.value=season==='Winter'?1:0
+    faded.value=dried[season]??0
+  }
 }

@@ -23,6 +23,23 @@ function leaf(size, wide, lift) {
   return g
 }
 
+/** A blade of a border plant, folded along its middle and arching over at the tip. */
+export function blade(tall, wide, bend) {
+  const g = new T.BufferGeometry()
+  const points = [0, 0, 0]
+  for (const [t, w] of [[0.34, 1], [0.72, 0.74]]) {
+    const y = tall * (t - 0.22 * bend * t * t),
+      z = tall * bend * 0.8 * t * t
+    points.push(-w * wide, y, z, 0, y + wide * 0.1, z - w * wide * 0.5, w * wide, y, z)
+  }
+  points.push(0, tall * (1 - 0.34 * bend), tall * bend * 0.86)
+  g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(16), 2))
+  g.setIndex([0, 2, 1, 0, 3, 2, 1, 2, 5, 1, 5, 4, 2, 3, 6, 2, 6, 5, 4, 5, 7, 5, 6, 7])
+  g.computeVertexNormals()
+  return g
+}
+
 // Follow a line of the building at `offset` metres outside it. Everything
 // joins the seasonal batches of the room, so its length never adds a draw.
 export function climber(trace, region, { from, to, foot, top, root, seed, density }, { place, clay, leaf: thin = clay }) {
