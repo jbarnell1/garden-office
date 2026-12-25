@@ -250,7 +250,7 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 
 ## Step inside
 
-Press **I**, or choose **Step inside** in the view menu, to walk around the office at standing height. Until your first visit, a small figure on the garden steps offers the same thing. You arrive beside the person you had selected, or at the lift. Press **Esc** to pause and **Esc** again to return to the view you left.
+Press **I**, or choose **Step inside** in the view menu, to walk around the office at standing height. Until your first visit, a small figure on the garden steps offers the same thing. You arrive beside the person you had selected, or at the lift. If the office is acting out an exchange, stepping in ends it. Press **Esc** to pause and **Esc** again to return to the view you left.
 
 <p align="center">
   <img src="screenshots/step-inside.webp" width="24%" alt="A studio at standing height, with a label offering the coffee counter">

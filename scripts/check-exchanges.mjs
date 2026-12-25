@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
+import { pretendPointer } from './pretend-pointer.mjs'
 import { recordHook } from '../observer/index.mjs'
 import { projectKey } from '../observer/project.mjs'
 import { publishUpdate } from '../observer/status.mjs'
@@ -39,6 +40,7 @@ async function office(name, scene, seats = [1, 2]) {
   const issues = []
   page.on('pageerror', (error) => issues.push(error.message))
   page.setDefaultTimeout(15000)
+  await pretendPointer(page)
   try {
     await page.route('**/*', (route) => {
       if (route.request().url().startsWith(app.url)) return route.continue()
@@ -135,7 +137,25 @@ try {
     },
     [1, 6],
   )
-  const results = await Promise.allSettled([review, talk, trip, recalled])
+  // An illustration waits while somebody walks about, so stepping out is just
+  // when one begins. Stepping back in has to work there and then.
+  // Four pages at a time is plenty, so this one follows the shortest.
+  const visitor = review.catch(() => {}).then(() => office('Visitor', async ({ page, note }) => {
+    const walking = (on) => page.waitForFunction((on) => document.body.classList.contains('walking') === on, on, { timeout: 5000 })
+    await note(1, 2, 'review', 'Please check the garden gate')
+    await heading(page).filter({ hasText: 'Terrace review' }).waitFor()
+    await page.keyboard.press('i')
+    await walking(true)
+    await heading(page).filter({ hasText: 'Terrace review' }).waitFor({ state: 'detached' })
+    await page.waitForFunction(() => !document.querySelector('.walk-veil.on'))
+    await page.waitForTimeout(1500)
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(300)
+    await page.keyboard.press('Escape')
+    await walking(false)
+    console.log('Stepping inside ended an illustration instead of waiting for it')
+  }))
+  const results = await Promise.allSettled([review, talk, trip, recalled, visitor])
   const failed = results.filter((r) => r.status === 'rejected')
   if (failed.length) throw new AggregateError(failed.map((r) => r.reason), failed.map((r) => r.reason.message).join('\n'))
 } finally {

@@ -1416,7 +1416,8 @@ function pump() {
     if (Date.now() - scene.queued < 18000 && illustrate(scene)) break
   }
 }
-function resume() {
+/** Back to the room as it is. Nothing queued may follow by itself. */
+function endReplay() {
   if (liveReplay?.trip) level = liveReplay.home
   if (!local) connections = []
   const restore = playback.end()
@@ -1432,6 +1433,9 @@ function resume() {
     overview = true
     updatePanel()
   }
+}
+function resume() {
+  endReplay()
   pump()
 }
 let polling = null,
@@ -2913,11 +2917,18 @@ function focusVisit(asked) {
 }
 // Walking needs a room of its own and enough window to see it. The companion
 // view is for a glance, so it stays outside.
-const canWalk = () =>
-  !overview && !flight && !quiet && !playback.current && !liveReplay && !hq.active &&
+const canWalk = (scene = liveReplay) =>
+  !overview && !flight && !quiet && !playback.current && !scene && !hq.active &&
   !decorEditor.active && !camera.byWindow && (walk.active || !sound.active)
+// The office illustrates an exchange by itself, often just after somebody
+// steps out. That gives way to anyone who wants to come back in.
 const canStepInside = () =>
-  canWalk() && !modal.open && innerWidth >= 320 && innerHeight >= 300 && document.documentElement.dataset.companion !== 'true'
+  canWalk(null) && !modal.open && innerWidth >= 320 && innerHeight >= 300 && document.documentElement.dataset.companion !== 'true'
+function stepInside() {
+  if (!canStepInside()) return false
+  if (liveReplay) endReplay()
+  return walk.enter()
+}
 function commandAvailable(action) {
   if (action === 'findOffice')
     return !project.hosted && !project.simulation && !!window.gardenDesktop?.findOffice && !playback.current
@@ -3008,7 +3019,7 @@ function runCommand(action, preview = false) {
       available: driveAvailable(),
       layout,
     }, preview === true)
-  if (action === 'inside') return walk.enter()
+  if (action === 'inside') return stepInside()
   if (action === 'lift') return floorMenu()
   if (action === 'light') return landscape.open()
   if (action === 'mute') return sound.mute()
@@ -3667,7 +3678,7 @@ async function start() {
   })
   views = viewPicker({
     toggleBuilding, changeFloor, headquarters: visitHeadquarters,
-    inside: { available: canStepInside, enter: () => walk.enter() },
+    inside: { available: canStepInside, enter: stepInside },
     campus: canVisitCampus() ? campus.visit : undefined,
   })
   shelf = bindProjects({ project, sheet, catalog: () => conversationRequest({ action: 'catalog' }), title: $('#projectTitle'), beforeSwitch, showCampus: campus.open, showHQ: visitHeadquarters })

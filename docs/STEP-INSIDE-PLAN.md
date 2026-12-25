@@ -236,7 +236,7 @@ Conversations are tested with simulated providers. A live provider, a real phone
 
 - You only ride the lift from inside or at its door. **G** and **N** fade to another floor instead.
 - If your floor closes, you're moved to one that's still open.
-- Starting a standup steps you out. A standup or illustration that would start by itself waits until you leave.
+- Starting a standup steps you out. A standup or illustration that would start by itself waits until you leave. Stepping back in ends an illustration at once.
 - Requests in other projects aren't counted in the display.
 - Hopping and stepped turns both start on with reduced motion.
 - There is no text size setting in the app, so labels follow browser zoom.

@@ -320,7 +320,18 @@ try {
     const errand = order[turn++ % order.length]
     try {
       await timed(errand, errands[errand])
-      if (!(await page.evaluate(() => globalThis.visit.walk.ground.stands(globalThis.visit.walk.at.x, globalThis.visit.walk.at.z)))) fault(clock, errand + ' left the visitor inside something at ' + JSON.stringify(await at()))
+      // Upstairs is no errand in an office with one floor. They stay on the sofa,
+      // and then what counts is that they are still on it, wherever it is now.
+      const placed = await page.evaluate(async () => {
+        const { walk, engine } = globalThis.visit
+        for (let i = 0; i < 40; i++) {
+          const { x, z, seat } = walk.at, sofa = engine.seats().find((s) => s.id === seat)
+          if (!seat) return walk.ground.stands(x, z)
+          if (sofa && Math.hypot(sofa.x - x, sofa.z - z) < 0.02) return true
+          await new Promise((done) => setTimeout(done, 50))
+        }
+      })
+      if (!placed) fault(clock, errand + ' left the visitor inside something at ' + JSON.stringify(await at()))
     } catch (e) {
       if (values.shots) await page.screenshot({ path: join(values.shots, 'workday-' + errand + '.png') })
       fault(clock, `${errand}: ${e.message.split('\n')[0]} ${JSON.stringify(await at())}`)
