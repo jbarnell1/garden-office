@@ -566,7 +566,7 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 
 **Planting.** Firs have drooping boughs, shrubs have many soft leaves and planters hold clumps instead of blobs. Snow settles on top and leaves some green showing. Roof trees, the campus, window plants and every orange tree have the same leaves. Kyoto’s pond garden has a winter.
 
-**Timber, hands and faces.** One ash grain runs through floors, ceilings and furniture, and chairs are woven like the sofa. Outdoor rails, signs and benches show the grain of the wood they were cut from. Hands hang relaxed until they have something to do. New names are dealt across all sixteen faces, so people who arrive together no longer look alike.
+**Timber, hands and faces.** One ash grain runs through floors, ceilings and furniture, and chairs are woven like the sofa. Outdoor rails, signs and benches show the grain of the wood they were cut from. Hands hang relaxed until they have something to do. Backs round over a keyboard, necks bend and shoulders lift with an arm. New names are dealt across all sixteen faces, so people who arrive together no longer look alike.
 
 ## Pixel Agents coverage
 

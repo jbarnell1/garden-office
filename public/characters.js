@@ -564,6 +564,7 @@ function yoke(b, p, panels, drapeKnit) {
   }
 }
 
+const headRest = v(0, 0.683, 0.015)
 function makeBody(parent, p, theo) {
   const b = new Tailor(p)
   const rib = (x, y, z, a) => [x, y, z, 0.92 + 0.08 * cos(36 * a)]
@@ -572,11 +573,15 @@ function makeBody(parent, p, theo) {
     [
       [0.407, 0.074],
       [0.49, 0.065],
+      [0.52, 0.06],
+      [0.545, 0.057],
       [0.568, 0.056],
       [0.601, 0.064],
+      [0.626, 0.056],
     ],
     p.skin,
   )
+  const neckEnd = b.xyz.length / 3
   const panels = [
     [0.061, 0.181, 0.122],
     [0.084, 0.182, 0.125],
@@ -714,29 +719,66 @@ function makeBody(parent, p, theo) {
   if (p.fit) chest.geometry.scale(p.fit, 1, 1 + (p.fit - 1) * 0.44)
   const pos = chest.geometry.attributes.position
   pos.setUsage(THREE.DynamicDrawUsage)
-  const rows = []
+  const rows = [],
+    neck = [],
+    yokes = []
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
       y = pos.getY(i),
       z = pos.getZ(i)
-    if (y < 0.34)
-      rows.push({ i, x, y, z, anchor: 1 - ease((y - 0.082) / 0.225), rise: 1 - ease((y - 0.014) / 0.326) })
+    if (i < neckEnd && y > 0.5) neck.push({ i, at: v(x, y, z), follow: ease((y - 0.5) / 0.1) })
+    // Cloth over the shoulder, from the root of the neck out to the sleeve.
+    const over = ease((abs(x) - 0.07) / 0.06) * (1 - 0.7 * ease((abs(x) - 0.125) / 0.05)) * ease((y - 0.4) / 0.06)
+    if (y >= 0.41 && over) yokes.push({ i, x, y, over, side: Math.sign(x) })
+    // The ribs bend between the waist and the shoulders. The shoulders
+    // themselves stay put, so arms and neck need no correction.
+    if (y < 0.41)
+      rows.push({
+        i,
+        x,
+        y,
+        z,
+        anchor: 1 - ease((y - 0.082) / 0.225),
+        rise: 1 - ease((y - 0.014) / 0.326),
+        bend: Math.sin(Math.PI * ease((y - 0.09) / 0.32)) * (0.62 - 0.38 * clamp(z / 0.12)),
+        side: Math.sin(Math.PI * ease((y - 0.09) / 0.32)),
+      })
   }
   const inverse = new THREE.Quaternion(),
     point = v()
-  function drape(sit, crouch, walk, draft) {
+  function drape(sit, crouch, walk, draft, round = 0) {
     inverse.copy(chest.quaternion).invert()
     const lift = 0.105 * sit + 0.045 * crouch
     const step = 0.031 * walk * (1 - sit)
-    for (const { i, x, y, z, anchor, rise } of rows) {
+    const lean = 0.17 * chest.rotation.z
+    for (const { i, x, y, z, anchor, rise, bend, side } of rows) {
       const hem = step + lift * (0.5 + 0.5 * ease((z + 0.06) / 0.105))
       point
         .set(x + 0.007 * draft * rise, y + hem * rise, z + 0.003 * draft * rise * Math.sin(24 * x))
         .sub(chest.position)
         .applyQuaternion(inverse)
-      pos.setXYZ(i, blend(x, point.x, anchor), blend(y, point.y, anchor), blend(z, point.z, anchor))
+      pos.setXYZ(
+        i,
+        blend(x, point.x, anchor) + lean * side,
+        blend(y, point.y, anchor),
+        blend(z, point.z, anchor) - round * bend,
+      )
     }
     pos.needsUpdate = true
+  }
+  // The neck belongs to the shoulders at one end and the skull at the other.
+  // A stiff one would leave its rim behind whenever the head goes down.
+  function crane(head) {
+    for (const { i, at, follow } of neck) {
+      point.copy(at).sub(headRest).applyQuaternion(head.quaternion).add(head.position)
+      pos.setXYZ(i, blend(at.x, point.x, follow), blend(at.y, point.y, follow), blend(at.z, point.z, follow))
+    }
+    pos.needsUpdate = true
+  }
+  // It rides up with the collarbone when that arm is raised.
+  function shrug(side, lift) {
+    for (const { i, x, y, over, side: own } of yokes)
+      if (own === side) pos.setXY(i, x - side * 0.012 * lift * over, y + 0.027 * lift * over)
   }
   const pants = new Tailor(p)
   pants.pattern(
@@ -756,7 +798,7 @@ function makeBody(parent, p, theo) {
     p.pants,
   )
   pants.attach(parent, 'Waist')
-  return { chest, drape }
+  return { chest, drape, crane, shrug }
 }
 
 function makeShoe(root, p, side) {
@@ -1051,9 +1093,9 @@ export function createPerson(look = 0, { miniature = false } = {}) {
   const root = new THREE.Group()
   root.name = p.name
   const pelvis = add(root, new THREE.Bone(), 'Pelvis')
-  const { chest, drape } = makeBody(pelvis, p, theo)
+  const { chest, drape, crane, shrug } = makeBody(pelvis, p, theo)
   const head = add(chest, new THREE.Bone(), 'Head')
-  head.position.set(0, 0.683, 0.015)
+  head.position.copy(headRest)
   const [width, height] = p.shape ?? [1, 1]
   head.scale.set(0.94 * width, 0.94 * height, 0.94)
   const { gaze, speak } = makeFace(head, p, theo)
@@ -1234,7 +1276,14 @@ export function createPerson(look = 0, { miniature = false } = {}) {
         0.014 * sin(1.7 * t) +
         0.063 * rest * sin(t * 1.53),
     )
-    drape(sit, crouch, walk, draft)
+    // A back rounds over a keyboard or a page and opens out in a stretch.
+    drape(
+      sit,
+      crouch,
+      walk,
+      draft,
+      0.012 * sit + 0.02 * keys + 0.022 * read + 0.03 * fold + 0.016 * listen + 0.02 * collect - 0.03 * rest - 0.022 * releaseBack,
+    )
     head.rotation.set(
       (visitor?.pitch ?? 0) +
         (contact?.pitch ?? 0) +
@@ -1283,6 +1332,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
     const bow = 0.55 * head.rotation.x,
       sway = 0.5 * head.rotation.z
     head.position.set(-0.12 * sin(sway), 0.683 + 0.018 * max(0, bow), 0.015 + 0.13 * sin(bow))
+    crane(head)
     const keysActive = type * (1 - (visitor?.eyes ?? 0)) * (1 - releaseBack)
     gaze(t, {
       look,
@@ -1590,7 +1640,7 @@ export function createPerson(look = 0, { miniature = false } = {}) {
         -0.84 + (0.835 + 0.46 * abs(look)) * keys - 1.2 * prop + 0.095 * pointing,
         -0.94 + 0.14 * keys + 0.27 * prop,
       )
-      arm(shoulder, wrist, pole, sit)
+      shrug(s, arm(shoulder, wrist, pole, sit))
     }
   }
   pose()

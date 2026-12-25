@@ -162,6 +162,24 @@ export function boards(polygons, height, origin) {
       }
     return hits.sort((a, b) => a - b)
   }
+  // An edge may curve on its way across a row. Keep the corners that matter.
+  const bends = polygons.flat().map(([, z]) => z).sort((a, b) => a - b)
+  const chain = (levels, hits, k) => {
+    const kept = [[hits[0][k], levels[0]]]
+    for (let i = 1; i < levels.length; i++) {
+      const [x, z] = kept.at(-1)
+      const strays = (to) => {
+        for (let j = i; j < to; j++)
+          if (Math.abs(x + ((hits[to][k] - x) * (levels[j] - z)) / (levels[to] - z) - hits[j][k]) > 0.003) return true
+        return false
+      }
+      let next = levels.length - 1
+      while (next > i && strays(next)) next--
+      kept.push([hits[next][k], levels[next]])
+      i = next
+    }
+    return kept
+  }
   const pieces = []
   for (let i = 1; i < rows.length; i++) {
     const a = rows[i - 1],
@@ -171,8 +189,20 @@ export function boards(polygons, height, origin) {
       bottom = cross(b - 1e-6)
     if (top.length !== bottom.length) continue
     const row = Math.floor((a + 1e-6 - origin) / height)
+    const inside = bends.filter((z, n) => z > a + 1e-4 && z < b - 1e-4 && z - (bends[n - 1] ?? -Infinity) > 1e-9)
+    const levels = [a, ...inside, b],
+      hits = [top, ...inside.map(cross), bottom]
+    if (hits.some((row) => row.length !== top.length)) continue
     for (let k = 0; k + 1 < top.length; k += 2)
-      pieces.push({ row, near: a, far: b, a: [top[k], top[k + 1]], b: [bottom[k], bottom[k + 1]] })
+      pieces.push({
+        row,
+        near: a,
+        far: b,
+        a: [top[k], top[k + 1]],
+        b: [bottom[k], bottom[k + 1]],
+        left: chain(levels, hits, k),
+        right: chain(levels, hits, k + 1),
+      })
   }
   return pieces
 }

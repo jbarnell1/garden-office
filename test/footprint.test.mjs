@@ -10,6 +10,7 @@ import { walkPoint } from '../public/garden-walk.js'
 import { buildAtelier } from '../public/atelier.js'
 import { terraceSites } from '../public/terrace-sites.js'
 import { foundation } from '../public/foundation.js'
+import { boardSurface } from '../public/groundworks.js'
 import { terracePlan } from '../public/veranda-plan.js'
 
 const regions = ['cascadia', 'kyoto', 'socal', 'atlantic', 'venice', 'cape']
@@ -72,6 +73,26 @@ test('boards cover each level once and never the garden or a lower level', () =>
           }
       }
     }
+})
+
+test('a tile that meets a curve is cut along it, with no shard over the edge and no bare gap', () => {
+  for (const plan of rooms(1)) {
+    const shape = footprint(plan, 'venice')
+    for (const [polygon, holes] of [[shape.gallery, [shape.court]], [shape.tread, []], [shape.lounge, []]]) {
+      let laid = 0
+      for (const { attributes, index } of boardSurface(boards([polygon, ...holes], 0.33, 0), 0, 0.33, 0)(3))
+        for (let i = 0; i < index.count; i += 3) {
+          const corners = [0, 1, 2].map((k) => index.getX(i + k)).map((v) => [attributes.position.getX(v), attributes.position.getZ(v)])
+          const size = area(corners)
+          laid += size
+          if (size < 1e-4) continue
+          const [x, z] = [0, 1].map((axis) => corners.reduce((sum, p) => sum + p[axis], 0) / 3)
+          assert.ok(within(polygon, x, z) || distanceTo([...polygon, polygon[0]], x, z) < 0.01, `${x} ${z}`)
+        }
+      const wanted = area(polygon) - holes.reduce((sum, hole) => sum + area(hole), 0)
+      assert.ok(Math.abs(laid / wanted - 1) < 0.004, `${laid} of ${wanted}`)
+    }
+  }
 })
 
 test('the deck passes the garden stair without meeting its handrail', () => {

@@ -5,42 +5,59 @@ import { offsetLine } from './footprint.js'
 // from footprint.js. This file only gives them boards, edges and thickness.
 const { max, min, hypot, atan2 } = Math
 
-// Flat boards and tiles as one surface. Two triangles each, all facing up.
+/** Keep the part of a shape on one side of a line along x (0) or z (1). */
+function trim(points, axis, at, side) {
+  const out = []
+  points.forEach((q, i) => {
+    const p = points.at(i - 1)
+    const from = (p[axis] - at) * side,
+      to = (q[axis] - at) * side
+    if (from > 0 !== to > 0) {
+      const t = from / (from - to)
+      out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t])
+    }
+    if (to > 0) out.push(q)
+  })
+  return out
+}
+
+// Flat boards and tiles as one surface, all facing up. A board that meets the
+// outline is cut along it, however sharply the edge curves across that board.
 export function boardSurface(pieces, y, length, gap, phase = 0) {
   const position = [],
     normal = [],
     uv = [],
     index = []
   const list = []
-  for (const { row, near, far, a, b } of pieces) {
-    const lo = min(a[0], b[0]),
-      hi = max(a[1], b[1])
+  for (const { row, near, far, left, right } of pieces) {
+    const lo = min(...left.map(([x]) => x)),
+      hi = max(...right.map(([x]) => x))
     const shift = length > 1 ? ((((row % 3) + 3) % 3) / 3) * length : 0
     const from = Math.floor((lo - phase - shift) / length)
+    const g = min(gap, (far - near) / 4) / 2
+    const strip = trim(trim([...left, ...right.toReversed()], 1, near + g, 1), 1, far - g, -1)
     for (let i = from; phase + shift + i * length < hi; i++) {
-      const u = phase + shift + i * length,
-        v = u + length
-      const p = [max(a[0], u), min(a[1], v)],
-        q = [max(b[0], u), min(b[1], v)]
-      if (p[1] - p[0] < 0 && q[1] - q[0] < 0) continue
-      for (const s of [p, q]) if (s[1] < s[0]) s[0] = s[1] = min(max(s[0], u), v)
-      const g = min(gap, (far - near) / 4) / 2
-      const cut = (s, end) => [s[0] + (s[0] > u - 1e-6 && s[0] < u + 1e-6 ? g : 0), s[1] - (end > v - 1e-6 ? g : 0)]
-      list.push({ tone: i * 3 + row * 2, near: near + g, far: far - g, p: cut(p, p[1]), q: cut(q, q[1]) })
+      const u = phase + shift + i * length
+      const cut = trim(trim(strip, 0, u + g, 1), 0, u + length - g, -1)
+      if (cut.length > 2) list.push({ tone: i * 3 + row * 2, cut })
     }
   }
   return (tones) =>
     Array.from({ length: tones }, (_, tone) => {
       position.length = normal.length = uv.length = index.length = 0
-      for (const { tone: t, near, far, p, q } of list) {
+      for (const { tone: t, cut } of list) {
         if (((t % tones) + tones) % tones !== tone) continue
         const k = position.length / 3
-        for (const [x, z] of [[p[0], near], [p[1], near], [q[1], far], [q[0], far]]) {
+        for (const [x, z] of cut) {
           position.push(x, y, z)
           normal.push(0, 1, 0)
           uv.push(x * 0.68 + t * 0.31, z * 1.8)
         }
-        index.push(k, k + 2, k + 1, k, k + 3, k + 2)
+        const flat = cut.map(([x, z]) => new T.Vector2(x, z))
+        for (const [a, b, c] of cut.length === 4 ? [[0, 1, 2], [0, 2, 3]] : T.ShapeUtils.triangulateShape(flat, [])) {
+          const up = (flat[b].x - flat[a].x) * (flat[c].y - flat[a].y) - (flat[b].y - flat[a].y) * (flat[c].x - flat[a].x) < 0
+          index.push(k + a, k + (up ? b : c), k + (up ? c : b))
+        }
       }
       return geometry(position, normal, uv, index)
     })

@@ -294,6 +294,10 @@ The cats wear the same [fabric](../public/fabric.js) as people, with a brushed c
 
 Outdoors the grain is worked out in the shader. [Sawn](../public/sawn.js) measures which way each rail, post and board was cut, so its lines follow the piece. The hillside and the [courtyards](../public/terrace-material.js) both use it. Anything not marked that way is judged by its colour, and brown means bark. Mark new joinery on the hillside, or it will look like a tree. Kyoto’s courtyard also takes snow in winter, on everything that faces the sky except the deck and the water.
 
+### Joints
+
+A jumper is one mesh on the chest, and [the person](../public/characters.js) bends it after the bones are set: ribs round between waist and shoulders, the top of the neck goes with the skull, and cloth over a shoulder rises with its collarbone. Shoulders themselves never move with the back, so hands, cups and books need no correction.
+
 ### Hands and faces
 
 [Everyone’s hands](../public/cast-hand.js) come from one skeleton bent into six shapes. A hand that no gesture has claimed hangs with its fingers together. A name’s first look comes from the [wardrobe](../public/wardrobe.js), which deals every face before repeating one. It is only a default. It never identifies anyone, and a saved outfit always wins.

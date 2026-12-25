@@ -192,9 +192,9 @@ export function makeLimb(root, p, { arm, theo, side, trunk, anchor }) {
     none = new THREE.Quaternion(),
     sewnAt = new THREE.Quaternion().setFromRotationMatrix(cut)
   return (start, end, bend, sit) => {
+    // A shoulder blade slides up and in once the hand passes it.
+    const lift = arm ? ease((end.y - start.y + 0.12) / 0.6) : 0
     if (arm) {
-      // A shoulder blade slides up and in once the hand passes it.
-      const lift = ease((end.y - start.y + 0.12) / 0.6)
       start.y += 0.032 * lift
       start.x -= side * 0.014 * lift
     }
@@ -234,5 +234,6 @@ export function makeLimb(root, p, { arm, theo, side, trunk, anchor }) {
     root.position.copy(start)
     knee.position.copy(joint)
     calf.position.copy(joint)
+    return lift
   }
 }
