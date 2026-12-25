@@ -184,8 +184,9 @@ function fixture(t) {
     maximize() {
       this.max = true
     },
-    setAlwaysOnTop(on) {
+    setAlwaysOnTop(on, level) {
       this.pin = on
+      this.level = level
     },
     setFullScreenable() {},
     setMinimumSize() {},
@@ -304,6 +305,7 @@ test('only two geometry rectangles persist, independently positioned and clamped
   win.max = true
   find('pin').click()
   assert.ok(controller.setSmall(true))
+  assert.equal(win.level, process.platform === 'win32' ? 'pop-up-menu' : undefined)
   assert.equal(win.max, false)
   assert.equal(win.pin, true)
   const companion = { x: -1020, y: -122, width: 430, height: 375 }
