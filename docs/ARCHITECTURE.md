@@ -233,6 +233,12 @@ The native controller bounds its own map to four pages and rejects a parked page
 
 The [intake helper](../lib/intake-tools.mjs) checks a fixed set of relevant command names and optionally asks the active Codex thread for advertised MCP tools. A local deadline limits waiting on that metadata request. Only known names cross into the provider prompt. The original goal stays in the office history. Availability, sign-in and authorization remain distinct. No agent sees the workspace contents.
 
+## Questions from connectors
+
+An MCP server can ask the person something in the middle of a turn. Both providers forward it, and one [translator](../lib/connector-questions.mjs) turns either into the desk's ordinary steps. A small [answer contract](../public/contracts-answers.js) says what each field accepts. The page uses it to explain a mistake while someone types. The server uses it before the answer leaves, because a rejected reply would otherwise end the session.
+
+Labels are shown and the connector's own values go back. A question that can't be shown whole is declined and the conversation says so. Codex uses the same message to ask about running a connector's tool, so that one keeps the wording and rules of a permission, including in read-only mode.
+
 ## Pages from a project
 
 An HTML file an agent wrote is untrusted code. The office shows it without giving it anything.
