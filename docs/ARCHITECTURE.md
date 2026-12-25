@@ -259,6 +259,8 @@ The coast and campus share a hull and sail model. Campus batches the boat separa
 
 An office’s [look](../public/look.js) is its landscape, light, room shape and furnishings. The module has no field for a path, person, desk or role, so copying a look between offices cannot carry one. The desktop app builds looks from the saved settings of offices it already knows, when the panel is opened. The same module picks the least-used region for a new office. The desktop app writes that region only when no settings file exists.
 
+The [review lantern](../public/review-lantern.js) draws a followed pull request beside the office sign, which belongs to everyone, so the room doesn't credit a person at a desk. The [pull request watch](../public/pull-watch.js) decides what may be shown and the lantern only draws it. A result that is hidden or stopped puts the light out. During the routine check each minute it keeps the last light and says **Checking…**, which lasts 20 seconds at most. The lantern makes no requests.
+
 [Garden places](../public/garden-places.js) are tested only after the room finds nothing under the pointer. A place behind the hill or the building does not answer. Each one calls an existing command, so it adds a route and no new authority. Every place keeps an equivalent button or key, because a canvas object is not reachable by a screen reader.
 
 The [lift panel](../public/lift-panel.js) and [table note](../public/table-note.js) are ordinary buttons placed over their objects each frame. The engine reports where the objects are and the studio decides whether the room is calm enough to show them. A choice runs the existing floor and standup commands. The parked lift does not widen the camera’s view. Only a trip does.

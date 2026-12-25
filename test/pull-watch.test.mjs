@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { copyPull, createPullWatch, followMinutes, pullLink } from '../public/pull-watch.js'
-import { pullResult } from '../public/pull.js'
+import { pullCue, pullResult } from '../public/pull.js'
 
 const minute = 60_000
 
@@ -337,4 +337,31 @@ test('demo updates are manual and passing checks are independent of approval', (
   f.watch.clear()
   f.watch.step()
   assert.equal(f.watch.current, undefined)
+})
+
+test('the lantern reports the pull request, never a stale result or a person', () => {
+  const at = { number: 42, tree: 'aa' }
+  const result = (checks, review) => ({ status: 'matched', number: 42, state: 'OPEN', checks, review, at: 1 })
+  const cue = (mode, value, last) => {
+    const { tone, title } = pullCue({ target: at, mode, ...value }, last)
+    return [tone, title]
+  }
+  assert.equal(pullCue(undefined, { target: at, tone: 'clear' }), undefined)
+  assert.deepEqual(cue('following', { result: result({ passed: 3 }, 'APPROVED') }), ['clear', 'PR #42 · Checks passed · Approved'])
+  assert.deepEqual(cue('following', { result: result({ passed: 3, pending: 1 }) }), ['busy', 'PR #42 · Checks in progress'])
+  assert.equal(cue('following', { result: result({ passed: 3, failed: 1 }) })[0], 'trouble')
+  // Passing checks don't settle a review that asked for changes.
+  assert.deepEqual(cue('following', { result: result({ passed: 3 }, 'CHANGES_REQUESTED') }), [
+    'trouble',
+    'PR #42 · Checks passed · Changes requested',
+  ])
+  const last = pullCue({ target: at, mode: 'following', result: result({ passed: 3 }) })
+  // A routine check keeps the light and says it is checking.
+  assert.deepEqual(cue('reading', {}, last), ['clear', 'PR #42 · Checking…'])
+  assert.equal(cue('reading', {}, { ...last, target: { ...at } })[0], 'busy')
+  // Anything that hides the result puts the light out, and it stays out.
+  for (const mode of ['paused', 'waiting', 'retry']) assert.equal(cue(mode, { minutes: 2 }, last)[0], 'quiet')
+  assert.deepEqual(cue('stopped', { reason: 'different' }, last), ['quiet', 'PR #42 · Following stopped'])
+  const paused = pullCue({ target: at, mode: 'paused' }, last)
+  assert.equal(cue('reading', {}, paused)[0], 'quiet')
 })

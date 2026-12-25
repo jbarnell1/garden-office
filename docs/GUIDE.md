@@ -130,8 +130,11 @@ The [desktop app](DESKTOP.md) shows the folders you opened this run and every of
 | The path, or the boat moored below it | Walk down to the campus |
 | The letterbox | Go to whoever needs you while its flag is up. Otherwise, see recent activity |
 | The board with the office’s name | Name this office, or see your other offices |
+| The paper lantern, while you follow a pull request | Open that review |
 
 The project menu, **Recent activity** and the arrow beside **All floors** still lead to the same places. The letterbox belongs to a local office, so it stays still in the example.
+
+The lantern hangs beside the board only while you [follow a pull request](#check-a-pull-request). A tick means the checks passed, an exclamation mark means a check or the review needs attention, and dots mean checks are still running. A dash on unlit paper means there’s no clear result to show, such as when following is paused. Point at it for the details in words. It reports on the pull request and doesn’t say who wrote it.
 
 With a mouse, the camera buttons in the corner fade to the zoom level. Move there or press **Tab** to bring them back.
 

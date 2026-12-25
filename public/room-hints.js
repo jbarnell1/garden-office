@@ -19,6 +19,7 @@ const titles = {
   campus: 'Walk down to the campus',
   letterbox: 'See what came in',
   sign: 'Your offices',
+  review: 'See the pull request',
   food: 'Invite {cat} for a snack',
   water: 'Invite {cat} for a drink',
 }

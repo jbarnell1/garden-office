@@ -62,7 +62,7 @@ import { postcards, readPostcard } from './postcards.js'
 import { assignDesks } from './desk-assignments.js'
 import { showChanges } from './changes.js'
 import { showWorktreeOverview } from './worktree-overview.js'
-import { followedPull, refreshPullWatch } from './pull.js'
+import { followedPull, pullCue, refreshPullWatch } from './pull.js'
 import { addReviewBeat } from './review-beat.js'
 import { chatKey } from './codex-link.js'
 import { codexLabel, codexThread, showCodex, prepareChat, refreshCodex } from './codex.js'
@@ -1069,6 +1069,8 @@ function observedActivity(p) {
   const state = observedType(p)
   return state === 'dependency' ? p.dependency : (state === 'waiting' && crewRequest(p)) || activity[state]
 }
+// What the lantern by the front steps shows.
+let followed
 const isFeed = () => !!playback.current || (local && !liveReplay)
 function updatePanel() {
   lookAtDesk()
@@ -1079,6 +1081,7 @@ function updatePanel() {
   engine.setNotice({
     sign: project.hosted || (!local && !atDoor()) ? 'Canopy' : atDoor() ? 'Garden Office' : project.title || project.name,
     mail: peopleWaiting().length > 0,
+    review: followed,
   })
   lift.update(
     office.floors.map((f) => ({
@@ -2866,12 +2869,19 @@ function openLetterbox() {
   if (ids.length) visitRequest(ids[(ids.indexOf(selectedId) + 1) % ids.length])
   else briefing()
 }
+// The lantern opens the review it reports on, whoever is or isn't at a desk.
+function openFollowed() {
+  if (!followed) return
+  const { tree } = followed.target
+  changesFor({ worktree: tree, worktreeLabel: worktrees.find((t) => t.id === tree)?.label }, true)
+}
 // The board and the letterbox by the steps say what choosing them will do.
 function outsideTitle(action) {
   if (action === 'letterbox') {
     const count = peopleWaiting().length
     return count ? (count === 1 ? 'Someone needs you' : count + ' people need you') : undefined
   }
+  if (action === 'review') return followed?.title
   if (action === 'sign') return project.hosted ? 'Explore the demos' : shelf?.unnamed() ? 'Name this office' : undefined
 }
 const canVisitCampus = () =>
@@ -2901,6 +2911,7 @@ function insideTitle({ index, action, outside }) {
   const play = catTitle(action)
   if (play) return play
   if (action === 'sign') return shelf && { title: outsideTitle(action) ?? 'See your offices' }
+  if (action === 'review') return followed && { title: outsideTitle(action) }
   if (action === 'letterbox' && local && loaded && !disconnected && story && chats)
     return { title: outsideTitle(action) ?? 'Open the letterbox', ask: peopleWaiting().length > 0 }
   if (action === 'records') return { title: 'Look through the records' }
@@ -2920,6 +2931,7 @@ function useInside({ index, action, outside }) {
   if (action === 'tend') return tendInside(outside)?.use()
   if (action === 'sign') return shelf.open()
   if (action === 'letterbox') return openLetterbox()
+  if (action === 'review') return openFollowed()
   if (action === 'pet') return engine.pet(performance.now() / 1000, !options.motion)
   if (action === 'marmalade' || action === 'food' || action === 'water') {
     const { name } = officeCat(options.cat)
@@ -3103,7 +3115,8 @@ function bind() {
   })
   followedPull.subscribe((watch) => {
     playback.reviewChanged(watch)
-    if (local && loaded && !disconnected) updatePanel()
+    followed = pullCue(watch, followed)
+    if (loaded && !disconnected) updatePanel()
   })
   keyHints()
   const hint = roomHints(canvas, options)
@@ -3355,6 +3368,7 @@ function bind() {
     if (action === 'campus' && !canVisitCampus()) return
     if (action === 'letterbox' && !(local && loaded && !disconnected && story && chats)) return
     if (action === 'sign' && !shelf) return
+    if (action === 'review' && !followed) return
     return action
   }
   function useObject(action) {
@@ -3372,6 +3386,7 @@ function bind() {
     else if (action === 'lift' && lift.shown) lift.toggle()
     else if (action === 'campus') campus.visit()
     else if (action === 'letterbox') openLetterbox()
+    else if (action === 'review') openFollowed()
     else if (action === 'sign') shelf.open()
     else runCommand(action)
   }
