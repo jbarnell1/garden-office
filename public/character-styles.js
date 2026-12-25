@@ -151,6 +151,7 @@ function cap(h, p) {
 export const newStyles = [
   {
     name: 'Mei',
+    cut: { clumps: 30, swirl: 0, depth: 0.005 },
     coif: ribbon,
     skin: 0xeab38a,
     blush: 0xe19279,
@@ -169,6 +170,7 @@ export const newStyles = [
   },
   {
     name: 'Samir',
+    cut: { clumps: 24, curl: 1, depth: 0.008, nape: -0.01 },
     coif: waves,
     skin: 0x9d5738,
     blush: 0xa5503d,
@@ -188,6 +190,7 @@ export const newStyles = [
   },
   {
     name: 'Alba',
+    cut: { clumps: 24, swirl: -1.5 },
     coif: silver,
     skin: 0xc38360,
     blush: 0xae6554,
@@ -206,6 +209,7 @@ export const newStyles = [
   },
   {
     name: 'Niko',
+    cut: { clumps: 22, swirl: 0.7, nape: 0.012 },
     coif: cap,
     skin: 0xe9a878,
     blush: 0xcc7156,

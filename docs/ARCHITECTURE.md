@@ -271,6 +271,17 @@ The [lift panel](../public/lift-panel.js) and [table note](../public/table-note.
 
 Observed signals land in small journal segments, written by many hooks at once. A hook that finds its segment already taken moves to the next instead of giving up, so none are lost. The reader goes back at least ten minutes, whatever the traffic, and [the budget](../observer/budget.mjs) then trims busy people first. A crowd can't push out somebody's fresh request.
 
+## People
+
+[Characters](../public/characters.js) decides who somebody is and how they move. Four modules make what you see:
+
+- [Tailor](../public/tailor.js) lofts panels, cords and rounds into one mesh for each moving part, and records which way every panel was knitted, cut or combed.
+- [Limb rig](../public/limb-rig.js) hangs each sleeve and trouser leg from the chest or pelvis, a socket, a hinge and a wrist or ankle. Joints share their weight with the neighbouring cloth, so nothing pulls apart in a chair.
+- [Cast hand](../public/cast-hand.js) bends the visitor's own [hand](../public/hand-form.js) into the five shapes an office needs. A hand stays one still mesh that blends between them, shared by everyone with that skin tone.
+- [Fabric](../public/fabric.js) draws stitches, twill, strands and skin in the shader. It costs no extra draw and no image files.
+
+People in windows are the same people with simpler hands and no cloth pattern. They must stay under 7,500 points each. Tests hold hands to the keys, mouse, mug, paper and chin within a few millimetres, so a new shape has to be seated again before it ships.
+
 ## Walking inside
 
 Stepping inside gives the existing scene a second camera. There is no second world to keep in step. The engine accepts an `eye` for a frame, draws the same room and reports what is in front of it. [The visit](../public/walk.js) reads people, floors and requests through ports the studio supplies and calls the commands the overhead view already uses. It has no way of its own to message, approve or launch.

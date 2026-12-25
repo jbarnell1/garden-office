@@ -69,7 +69,7 @@ totalEmissiveRadiance += glow * pow(1. - saturate(dot(normal, normalize(vViewPos
 }
 
 const mixed = new T.Color(), warm = new T.Color(), pale = new T.Color()
-function paint(colors, form, tone) {
+export function paint(colors, form, tone) {
   const skin = new T.Color(tone)
   const { r, g, b } = skin
   const light = 0.2126 * r + 0.7152 * g + 0.0722 * b

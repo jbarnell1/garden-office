@@ -562,6 +562,8 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 
 **A simulated workday.** `scripts/check-workday.mjs` plays a fictional day of eight hours, about 42,000 signals and 37 people, to the real server and hook journal. One visitor runs errands on foot and compares the office with the day's own record every seven minutes. It found lost signals, freezes of up to two seconds and a sofa that stood people up. All three are fixed. Nothing here ran a real provider.
 
+**Bodies.** People hold up at arm's length. Shoulders and hips have joints of their own, so a raised arm lifts the shoulder and a bent knee stays one piece of cloth. Everybody has the same jointed fingers as the visitor, in their own skin tone, with nails and paler palms. Hair grows from a crown to a real nape. Wool shows its stitches, trousers their twill and hair its strands, and all of it fades with distance.
+
 ## Pixel Agents coverage
 
 Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.

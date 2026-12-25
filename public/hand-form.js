@@ -245,8 +245,7 @@ export function handForm(step) {
 }
 
 /** A nail: rounded at the cuticle, gently curved across, with a soft free edge. */
-export function nailForm(width, length) {
-  const cols = 14, rows = 12
+export function nailForm(width, length, cols = 14, rows = 12) {
   const position = [], index = []
   for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
     const v = r / rows, u = (c / cols) * 2 - 1
