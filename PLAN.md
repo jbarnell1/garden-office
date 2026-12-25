@@ -543,7 +543,7 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
    - **Opening the office is not news.** The first reading is the starting point. Marks live in the window and are not saved.
    - **The lift tells you where to look.** A gold dot on its lamp means something is new on another floor, and an amber number means someone there needs you. Each floor’s button says what it is, and so does the full list of floors. When they don’t all fit, whoever is waiting comes first, then the floors next door, then anything new.
    - **Subagents share their lead’s desk.** They have no desk, name or face. The lead’s name tag carries a count and a bubble says what they are doing. A request from a helper turns the lead amber once. Fifteen helpers leave the floors, desks and names as they were. A teammate you can message keeps a desk.
-   - **Next candidates.** Show a followed pull request’s result somewhere that does not credit the person at a desk.
+   - **A lantern reports the pull request.** While you follow one, a paper lantern hangs beside the office’s sign with a tick, an exclamation mark, dots or a dash. It belongs to the office, so it credits nobody at a desk. Choosing it opens the review. With nothing followed, there is no lantern.
 
 **Pass when** someone with three repositories and a dozen old chats can reach the right conversation in the right folder within a few minutes, without copying history, exposing a transcript or starting an agent by accident. Test cancelled pickers, missing folders, a folder that moved, a chat still open elsewhere, a full Recent list, no provider and a narrow screen. Record simulated and live provider results separately.
 
@@ -569,6 +569,26 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 **Planting.** Firs have drooping boughs, shrubs have many soft leaves and planters hold clumps instead of blobs. Snow settles on top and leaves some green showing. Roof trees, the campus, window plants and every orange tree have the same leaves. Kyoto’s pond garden has a winter.
 
 **Timber, hands and faces.** One ash grain runs through floors, ceilings and furniture, and chairs are woven like the sofa. Outdoor rails, signs and benches show the grain of the wood they were cut from. Hands hang relaxed until they have something to do. Backs round over a keyboard, necks bend and shoulders lift with an arm. New names are dealt across all sixteen faces, so people who arrive together no longer look alike.
+
+### 24. Read what they made
+
+**24.1 to 24.3 are built and checked with made-up projects.** A real provider’s own reports, a Mac and a signed-in Claude or ChatGPT page are still to be tried. Agents leave plans, notes and small pages behind. Those should open where the conversation is, the way tickets and pull requests already do.
+
+1. **24.1 · Open a page from the project.** A file name in a reply opens Markdown, HTML or a picture beside the chat, set aside and picked up like any other page. The office reads only the folder that desk works in, or one you connected yourself.
+2. **24.2 · The bookcase holds them.** Choose the bookcase from above, walk up to it or press **D** to see what the folder has to read, newest first.
+3. **24.3 · Pages people share.** A shared Claude page or ChatGPT canvas opens in the desktop app’s window by its exact address. Anything that needs another site still goes to the browser.
+
+**Pass when** a page written by an agent can be read and used without leaving the office, and a hostile one can’t reach the office, the network or anything outside its folder. Record made-up and live results separately.
+
+### 25. The same reach as a terminal
+
+**25.1 and 25.2 are built.** An agent at a desk should be able to do what it can do in a terminal.
+
+1. **25.1 · Connectors can ask.** Forms, confirmations and web pages from a connector appear at the desk, and so does Codex’s permission to use a connector’s tool. Checked with the real Claude Code, a made-up connector and a made-up model. Codex is checked with simulated messages only.
+2. **25.2 · Work in the cloud.** Keep a Claude cloud session’s link, open it and send it a message. A kite marks that one is saved. The real Claude Code correctly refused a made-up session. No real one has been used.
+3. **25.3 · Continue a cloud session at a desk.** Today this takes one command in a terminal. Try it with a real session before the office runs it.
+
+**Pass when** one real connector and one real cloud session have each been used for a piece of work without opening a terminal.
 
 ## Pixel Agents coverage
 

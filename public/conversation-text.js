@@ -77,14 +77,20 @@ function copy(text, report) {
   })
 }
 
-function body(text, report, streaming) {
-  const fragment = document.createDocumentFragment()
-  const budget = { remaining: 640 }
-  let previews = streaming ? 0 : 3
-  function codeBlock(value, language) {
+const pages = { html: 'page', htm: 'page', svg: 'page', markdown: 'words', md: 'words' }
+export function codeBlocks(report, streaming, previews = streaming ? 0 : 3) {
+  return function codeBlock(value, language) {
     const block = element('div', 'cv-code')
     const bar = element('div', 'cv-code-bar')
     bar.append(element('span', '', language || 'Code'), copy(value, report))
+    const kind = !streaming && value.trim() && pages[language?.toLowerCase()]
+    if (kind) {
+      const view = action('View as page', 'file-text', () =>
+        view.dispatchEvent(new CustomEvent('garden-view-page', { bubbles: true, detail: { text: value, kind } })),
+      )
+      view.setAttribute('aria-haspopup', 'dialog')
+      bar.append(view)
+    }
     const code = element('pre', '', value)
     if (!streaming) readCode(code, value, language, bar)
     code.tabIndex = 0
@@ -97,6 +103,12 @@ function body(text, report, streaming) {
     } else block.append(bar, code)
     return block
   }
+}
+
+function body(text, report, streaming) {
+  const fragment = document.createDocumentFragment()
+  const budget = { remaining: 640 }
+  const codeBlock = codeBlocks(report, streaming)
   const parts = textParts(text)
   if (parts.length === 1 && !parts[0].code && /^ {0,3}(?:\x60{3}|~{3})/m.test(text))
     return element('p', '', text)

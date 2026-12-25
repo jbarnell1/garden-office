@@ -130,8 +130,12 @@ The [desktop app](DESKTOP.md) shows the folders you opened this run and every of
 | The path, or the boat moored below it | Walk down to the campus |
 | The letterbox | Go to whoever needs you while its flag is up. Otherwise, see recent activity |
 | The board with the office’s name | Name this office, or see your other offices |
+| The paper lantern, while you follow a pull request | Open that review |
+| The kite, while you keep a cloud session | Open your cloud sessions |
 
 The project menu, **Recent activity** and the arrow beside **All floors** still lead to the same places. The letterbox belongs to a local office, so it stays still in the example.
+
+The lantern hangs beside the board only while you [follow a pull request](#check-a-pull-request). A tick means the checks passed, an exclamation mark means a check or the review needs attention, and dots mean checks are still running. A dash on unlit paper means there’s no clear result to show, such as when following is paused. Point at it for the details in words. It reports on the pull request and doesn’t say who wrote it.
 
 With a mouse, the camera buttons in the corner fade to the zoom level. Move there or press **Tab** to bring them back.
 
@@ -243,6 +247,7 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 | **S** | Look out from a free seat on the terrace. |
 | **F** | Tend the fire, call the koi or touch the water in view. |
 | **R** | Visit the turntable. Press Tab to reach the power button. |
+| **D** | [Read the project’s pages](#read-a-page-or-note-from-the-project). |
 | **I** | [Step inside](#step-inside) and walk around. |
 | **M** | Mute music and landscape sounds. Another press leaves them muted. |
 | **0** | Reset the camera. |
@@ -473,7 +478,33 @@ Select a web link in an agent reply to preview its destination. Check the actual
 
 On desktop, choose **Open here**. Expand for a wide diff or use **Set aside** (the minimize icon on smaller screens) to continue chatting. Keep up to four pages open. The layers button beside the agent brings back the same page or shows the pages you’ve set aside. Close a page with **×** or **Escape** to free a place. [Try the fictional release](https://jbarnell1.github.io/garden-office/#release) or read the [workspace guide](CONNECTED-WORKSPACES.md). Save work on the site before switching projects or leaving the office.
 
-**This visit** starts fresh. For GitHub.com and other sites configured to remember sessions, choose **Work** or **Personal** to keep a separate sign-in across projects on this device. To clear one, close its open pages, preview a link for that site, select that profile and choose **Forget sign-in**. Check which account is active. Browser, CLI and office sessions are independent. If sign-in needs another site or the page looks incomplete, the arrow opens the original link in your browser after confirmation. The browser viewer and web demo use a new tab for real sites. The demo’s release pages are local examples.
+**This visit** starts fresh. For GitHub.com, Claude, ChatGPT and other sites configured to remember sessions, choose **Work** or **Personal** to keep a separate sign-in across projects on this device. To clear one, close its open pages, preview a link for that site, select that profile and choose **Forget sign-in**. Check which account is active. Browser, CLI and office sessions are independent. If sign-in needs another site or the page looks incomplete, the arrow opens the original link in your browser after confirmation. The browser viewer and web demo use a new tab for real sites. The demo’s release pages are local examples.
+
+### Read a page or note from the project
+
+When an agent mentions a file such as `docs/plan.md` or `report.html`, select its name to read it in the office. Markdown is laid out as a document with its tables, checklists, diagrams and pictures. HTML opens as a page. Links between files in the folder work, and the back arrow returns. **Set aside** keeps your place while you chat.
+
+![A plan written in Markdown, open beside the conversation that made it](screenshots/read-a-plan.webp)
+
+To see everything there is to read, choose the **bookcase** in the corner of the room, press **D**, or walk up to it. The book beside a conversation does the same for that desk’s folder. The list is newest first and leaves out hidden folders, `node_modules` and build output. When a reply contains a whole HTML page, SVG or Markdown file, **View as page** opens it without saving anything.
+
+If a page has code in it, the office asks first. **Only show it** lays it out with nothing running. **Open and run** lets its buttons and charts work. Either way the page is sealed: it can’t see your office, use the internet or send a form. A page that loads its charts or fonts from the internet will look incomplete, and a note says so. Open that one in your browser.
+
+The office reads files only in the folder the desk works in, or one you connected. It never changes them. Pages can be up to 4 MB and notes up to 512 KB.
+
+**Shared Claude and ChatGPT pages.** A link to a published Claude artifact, a ChatGPT canvas or a shared chat opens like any other site. In the desktop app choose **Open here**. Public pages need no sign-in. For a private one, choose **Work** or **Personal** and sign in. If the sign-in goes through another company’s page, use the arrow to open it in your browser. The browser viewer opens these in a new tab. These windows are for you to read. An agent at a desk uses its own access, which is the same as in your terminal.
+
+### Work in the cloud
+
+Claude Code can run a session on Anthropic’s computers and carry on while yours is off. Press **U**, or choose **Conversations → Bring in your work → Add a Claude cloud session**, and paste its link from claude.ai/code. A kite flies over the front garden while this office keeps one.
+
+![A kite over the water beside the office](screenshots/cloud-kite.webp)
+
+- **Open** shows the session’s page. In the desktop app choose **Open here** and sign in to Claude, or use your browser.
+- **Send a message** passes it on through your installed Claude Code and uses your Claude plan. Replies appear on the session’s page, not in the office. If the office can’t confirm a message arrived, it says so. Look before sending again.
+- **Continue here** gives you the command that copies the session to this computer. It needs a clean copy of the same repository and moves the folder to the session’s branch. Afterwards, bring the conversation to a desk like any other.
+
+The kite says that a session is saved. It doesn’t know whether Claude is working or waiting. An office keeps up to 12, and **Remove** never touches the session itself.
 
 ### Check a pull request
 

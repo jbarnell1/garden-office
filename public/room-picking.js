@@ -106,6 +106,16 @@ export function roomPicker({
     new Vector3(-plan.width / 2 + 0.48, 0.83, -plan.depth / 2 + 1.225),
     new Vector3(0.64, 1.01, 1.25),
   )
+  // The bookcase fills the same corner in every region. Cascadia's fireplace
+  // is built into its lower half.
+  const shelves = new Box3(),
+    corner = new Vector3(),
+    end = new Vector3()
+  const library = (structure) =>
+    shelves.set(
+      corner.set(-plan.width / 2 - 0.02, structure.hearthPose ? 1.46 : 0.5, -plan.depth / 2 + 0.19),
+      end.set(-plan.width / 2 + 0.44, 2.97, -plan.depth / 2 + 2.29),
+    )
   let lastGarden, places
   const person = new Box3()
   function nearPerson({ root }) {
@@ -156,6 +166,7 @@ export function roomPicker({
     if (cat && !nook.away?.()) offer(along(cat), 'pet')
     if (lift?.visible) offer(along(cab.setFromCenterAndSize(lift.position, cabSize)), 'lift')
     if (structure.hearthPose) offer(along(hearth), 'tend')
+    if (!plan.headquarters) offer(along(library(structure)), 'library')
     // Pictures and boards are flat, so meet the wall itself.
     const wall = (-plan.depth / 2 + 0.24 - origin.z) / ray.ray.direction.z
     if (wall > 0 && wall <= reach) offer(wall, onWall(ray.ray.at(wall, spot), structure.region))
@@ -202,6 +213,7 @@ export function roomPicker({
       !(collection && ray.ray.intersectsBox(collection)) &&
       !ray.ray.intersectsBox(garden) &&
       !(structure.hearthPose && ray.ray.intersectsBox(hearth)) &&
+      !(!plan.headquarters && ray.ray.intersectsBox(library(structure))) &&
       !records &&
       !pet &&
       !dock &&
@@ -265,6 +277,7 @@ export function roomPicker({
     if (tree && inside(hit.object, nook.root) && hit.point.y > 0.2) return 'windowSeat'
     if (!inside(hit.object, structure.root)) return door()
     if (structure.hearthPose && hearth.containsPoint(hit.point)) return 'tend'
+    if (!plan.headquarters && library(structure).containsPoint(hit.point)) return 'library'
     const hung = onWall(hit.point, structure.region)
     if (hung) return hung
     if (records && hit.point.y <= 0.9 && hit.point.z + plan.depth / 2 < 0.66) return 'records'

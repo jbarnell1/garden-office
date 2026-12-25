@@ -4,6 +4,7 @@ const titles = {
   telescope: 'Stargaze',
   exhibit: 'Visit the desk',
   records: 'Visit the turntable',
+  library: 'Read the project’s pages',
   gather: 'Start or resume standup',
   light: 'Light and landscape',
   layout: 'Plan the layout',
@@ -19,6 +20,8 @@ const titles = {
   campus: 'Walk down to the campus',
   letterbox: 'See what came in',
   sign: 'Your offices',
+  review: 'See the pull request',
+  cloud: 'Your cloud sessions',
   food: 'Invite {cat} for a snack',
   water: 'Invite {cat} for a drink',
 }

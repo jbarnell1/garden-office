@@ -78,6 +78,30 @@ async function verify(touch, demo) {
     }
     assert.ok((await now()) >= deadline, 'The simulated page clock did not advance')
   }
+  // The lantern by the front steps names the review and opens it. The mouse is
+  // Playwright's own and never the one on this computer.
+  const visitLantern = async () => {
+    const { x, y } = await page.locator('#scene').boundingBox()
+    let found
+    for (const [dx, dy] of [[0, 0], [0, -22], [0, 22], [-26, 0], [26, 0], [-30, -30], [30, 30]]) {
+      const spot = [x + 397 + dx, y + 546 + dy]
+      await page.mouse.move(spot[0] - 12, spot[1])
+      await page.mouse.move(...spot)
+      // The room answers a pointer that has come to rest.
+      const answer = page.waitForFunction(() => document.querySelector('#scene').dataset.hover === 'review', null, { timeout: 700 })
+      if (await answer.catch(() => false)) {
+        found = spot
+        break
+      }
+    }
+    assert.ok(found, 'The review lantern did not answer the pointer')
+    assert.equal(await page.innerText('#roomHint'), 'PR #42 · Checks passed · Review required')
+    await picture('lantern')
+    await page.mouse.click(...found)
+    await wait('#changes [data-followed]:has-text("Checks passed")')
+    assert.equal(await page.isVisible('#local-changes'), false)
+    await click('.modalHead button')
+  }
   try {
     await page.goto(app.url + '#morning')
     await click('#catchup[data-visit]')
@@ -154,6 +178,7 @@ async function verify(touch, demo) {
       await click('.modalHead button')
       // The example is a place to visit once nobody's desk is open.
       await click('#profile [data-act=dismiss]')
+      if (!touch) await visitLantern()
       const tools = page.locator('[data-office-tools]:not([open]) summary')
       if (await tools.count()) await click('[data-office-tools] summary')
       await click('[data-act=example]')

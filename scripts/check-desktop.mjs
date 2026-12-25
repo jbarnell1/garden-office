@@ -7,6 +7,7 @@ import electron from '../desktop/node_modules/electron/index.js'
 import { isolatedProfile } from './desktop-profile.mjs'
 
 const workspace = process.argv.includes('--workspace')
+const documents = process.argv.includes('--documents')
 const home = realpathSync(mkdtempSync(join(tmpdir(), 'garden-desktop-')))
 try {
   for (const name of ['Juniper Studio', 'Orchard']) mkdirSync(join(home, name))
@@ -25,7 +26,11 @@ try {
   const result = spawnSync(
     electron,
     [
-      workspace ? 'desktop/check-workspace.mjs' : 'desktop/check.mjs',
+      workspace
+        ? 'desktop/check-workspace.mjs'
+        : documents
+          ? 'desktop/check-documents.mjs'
+          : 'desktop/check.mjs',
       '--user-data-dir=' + join(home, 'profile'),
     ],
     {
@@ -40,6 +45,8 @@ try {
   console.log(
     workspace
       ? 'Workspace view passed.'
+      : documents
+        ? 'Documents passed: notes, pictures and a sealed page.'
       : 'Desktop passed: WebGL, companion and pin, request visit, hook preview, canceled picker, project and reload isolation, quit.',
   )
 } finally {

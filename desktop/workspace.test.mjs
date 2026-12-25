@@ -71,6 +71,23 @@ test('asset exceptions do not allow navigating off-site, frames or using other a
   assert.equal(allowedRequest(gh, 'https://github.com', 'subFrame'), false)
   assert.ok(allowedRequest(gh, 'wss://alive.github.com', 'webSocket'))
 })
+test('only the domain Claude keeps for shared pages may sit inside one', () => {
+  const claude = workspaceTarget('https://claude.ai/public/artifacts/0123456789', 'temporary')
+  assert.equal(claude.site.service, 'claude')
+  assert.ok(allowedRequest(claude, 'https://www.claudeusercontent.com/artifact/published', 'subFrame'))
+  assert.ok(allowedRequest(claude, 'https://www.claudeusercontent.com/a.js', 'script'))
+  assert.ok(allowedRequest(claude, 'https://assets-proxy.anthropic.com/a.js', 'script'))
+  for (const raw of [
+    'https://claude.ai/login', 'http://www.claudeusercontent.com/', 'https://claudeusercontent.com.evil.org/',
+    'https://notclaudeusercontent.com/', 'https://www.claudeusercontent.com:444/', 'https://example.org/',
+    'data:text/html,x', 'file:///a', 'about:config', null,
+  ])
+    assert.equal(allowedRequest(claude, raw, 'subFrame'), false, String(raw))
+  assert.equal(allowedRequest(claude, 'https://www.claudeusercontent.com/', 'mainFrame'), false)
+  for (const other of ['https://github.com/o/r', 'https://chatgpt.com/share/0123456789', 'https://claude.ai.evil.org/'])
+    for (const raw of ['https://www.claudeusercontent.com/', 'about:blank', 'about:srcdoc'])
+      assert.equal(allowedRequest(workspaceTarget(other, 'temporary'), raw, 'subFrame'), false)
+})
 test('native content stays below the office header and inside the window at different zooms', () => {
   assert.deepEqual(boundsForView([10, 70, 400, 320], 900, 800, 2), { x: 20, y: 140, width: 800, height: 640 })
   for (const rect of [

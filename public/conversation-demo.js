@@ -3,6 +3,8 @@ import { releaseReply } from './workspace-example.js'
 import { conversationPanel } from './conversation.js'
 import { reviewDesk } from './change-review.js'
 import { esc } from './studio-ui.js'
+import { showDocument } from './document-window.js'
+import { sampleReport } from './document-example.js'
 
 const before = 'a.start === b.start'
 const after = 'a.start < b.end && b.start < a.end'
@@ -12,7 +14,7 @@ const prompt = {
   detail: 'reservations.js\n− ' + before + '\n+ ' + after,
   options: ['allow', 'deny'],
 }
-const tip = 'Try “release”, “review”, “tests”, “show the diff” or “start over”.'
+const tip = 'Try “release”, “report”, “review”, “tests”, “show the diff” or “start over”.'
 const reviewQuestion = {
   type: 'question',
   title: 'Which check should June try?',
@@ -207,6 +209,7 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
           ? releaseReply
           : 'The edit was declined, so there is no new release. Try “start over” to review it again.',
       )
+    if (/^(?:show )?(?:me )?(?:the )?(?:report|write-?up|documents?|pages?)[.!]?$/i.test(text.trim())) return stream(sampleReport)
     if (/^(?:review|copilot|ask june|ask copilot)[.!]?$/i.test(text.trim())) {
       session.messages.push(turn('note', 'Scripted handoff · ' + session.name + ' → June · Copilot'))
       return stream('June can check whether the order of the bookings changes the answer.', reviewQuestion)
@@ -367,7 +370,8 @@ export function demoConversation({ root, profile, name, dismiss, motion, sheet, 
       },
     })
   }
-  const panel = conversationPanel({ root: stage, ...sample, pass, review, dismiss: leave, stop: leave })
+  const pages = (_id, anchor) => showDocument(anchor, { sample: true, place: 'Fictional project' })
+  const panel = conversationPanel({ root: stage, ...sample, pass, review, pages, dismiss: leave, stop: leave })
   const selection = new MutationObserver(() => {
     if (profile.hidden || profile.dataset.session !== worker) clear()
   })

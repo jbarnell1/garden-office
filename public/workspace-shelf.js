@@ -84,7 +84,7 @@ function refresh() {
     row.type = 'button'
     row.dataset.platform = item.info.service ?? ''
     row.innerHTML =
-      siteIcon(item.info.service, 19) + '<span><b></b><small></small></span>' + icon('arrow-up-right')
+      (item.document ? icon('file-text', 19) : siteIcon(item.info.service, 19)) + '<span><b></b><small></small></span>' + icon('arrow-up-right')
     row.querySelector('b').textContent = item.label
     row.querySelector('small').textContent = [
       item.desk.name,
@@ -93,7 +93,7 @@ function refresh() {
     ]
       .filter(Boolean)
       .join(' · ')
-    row.title = item.url
+    row.title = item.document ? item.label : item.url
     row.onclick = item.resume
     list.append(row)
   }

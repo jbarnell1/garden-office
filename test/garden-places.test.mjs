@@ -28,6 +28,35 @@ test('the path, letterbox and sign answer where they stand, on any floor', () =>
   }
 })
 
+test('a lantern hangs by the sign only while a pull request is followed', () => {
+  for (const level of [0, 1]) {
+    const rise = floorRise(level)
+    const quiet = garden(level)
+    const { x, y, z } = quiet.places.where('review')
+    // It says where it is in the room, however many storeys up that room is.
+    assert.ok(Math.abs(garden(0).places.where('review').y - rise - y) < 1e-6)
+    const seen = (places) => places.pick(down(x, y, z))?.action
+    assert.notEqual(seen(quiet.places), 'review')
+    const { places } = garden(level, { review: { tone: 'busy' } })
+    assert.equal(seen(places), 'review')
+    // The sign still answers for itself.
+    const sign = places.where('sign')
+    assert.equal(places.pick(down(sign.x - 0.4, sign.y, sign.z)).action, 'sign')
+  }
+})
+
+test('a kite flies only while a cloud session is saved', () => {
+  for (const level of [0, 1]) {
+    const quiet = garden(level)
+    const { x, y, z } = quiet.places.where('cloud')
+    const seen = (places) => places.pick(down(x, y, z))?.action
+    assert.notEqual(seen(quiet.places), 'cloud')
+    const { places } = garden(level, { cloud: 2 })
+    assert.equal(seen(places), 'cloud')
+    assert.equal(places.pick(down(...Object.values(places.where('letterbox')))).action, 'letterbox')
+  }
+})
+
 test('the letterbox flag is up only while someone is waiting', () => {
   assert.ok(garden(0, { mail: false }).flag.rotation.x < -1.4)
   assert.equal(Math.abs(garden(0, { mail: true }).flag.rotation.x), 0)

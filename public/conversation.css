@@ -660,7 +660,7 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   background: var(--white);
   padding: 9px;
 }
-#conversation .cv-question pre {
+#conversation :is(.cv-question, .cv-connector) pre {
   background: none;
   font: inherit;
   font-size: 13px;
@@ -674,6 +674,24 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   border-radius: 10px;
   padding: 8px;
   margin-top: 9px;
+}
+#conversation .cv-eyeline b {
+  font-weight: inherit;
+}
+#conversation .cv-link {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  margin-top: 10px;
+}
+#conversation .cv-link small,
+#conversation .cv-source {
+  color: #5d685e;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#conversation .cv-source {
+  margin-top: 8px;
 }
 #conversation .cv-options {
   margin-top: 12px;

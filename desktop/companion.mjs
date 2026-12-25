@@ -2,7 +2,14 @@ import { watchRequests } from './attention.mjs'
 
 // Own a single active window. Resizing it keeps playback, WebGL resources,
 // polling and the document's private session intact.
-export function companionController({ positions, menu, status, busy, otherOffices = () => false }) {
+export function companionController({
+  positions,
+  menu,
+  status,
+  busy,
+  otherOffices = () => false,
+  platform = process.platform,
+}) {
   let win, studio, project, restoreMaximized
   let small = false
   let pin = false
@@ -38,13 +45,20 @@ export function companionController({ positions, menu, status, busy, otherOffice
     },
   })
 
+  // On Windows the usual level is also tucked behind the taskbar, which can
+  // take the window off the top again. This one stays.
+  function keepOnTop(on) {
+    if (on && platform === 'win32') win.setAlwaysOnTop(true, 'pop-up-menu')
+    else win.setAlwaysOnTop(on)
+  }
+
   function setSmall(on) {
     if (!available() || !studio || win.isFullScreen() || on === small) return small
     if (win.isMinimized()) win.restore()
     positions.capture(win, small)
     if (on) restoreMaximized = win.isMaximized()
     small = on
-    win.setAlwaysOnTop(small && pin)
+    keepOnTop(small && pin)
     win.setFullScreenable(!small)
     positions.change(win, small)
     if (!small && restoreMaximized) win.maximize()
@@ -94,7 +108,7 @@ export function companionController({ positions, menu, status, busy, otherOffice
         click: () => {
           if (!available() || !studio) return
           pin = !pin
-          if (small) win.setAlwaysOnTop(pin)
+          if (small) keepOnTop(pin)
           refresh()
         },
       },

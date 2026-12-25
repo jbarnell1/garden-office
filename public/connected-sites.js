@@ -1,4 +1,4 @@
-import { serviceNames, siteFor, environmentName, resolveReference } from './contracts-sites.js'
+import { siteNames, siteFor, environmentName, resolveReference } from './contracts-sites.js'
 import { icon } from './studio-ui.js'
 
 import { siteRules } from './site-policy.js'
@@ -8,7 +8,25 @@ export function setSites(rows) {
 }
 export const siteDetails = (target) => describeSite(target, rules)
 export const referenceUrl = (token) => resolveReference(token, rules)
-const symbols = { github: 'git-pull-request', jira: 'layers', argo: 'git-branch', grafana: 'panels-top-left' }
+const symbols = {
+  github: 'git-pull-request',
+  jira: 'layers',
+  argo: 'git-branch',
+  grafana: 'panels-top-left',
+  claude: 'file-text',
+  chatgpt: 'file-text',
+}
+// What somebody shared, from the shape of the address alone.
+const shared = {
+  claude: [
+    [/^\/(?:public\/artifacts|artifacts?|code\/artifact)\/[\w-]{8,64}(?:\/|$)/, 'Shared page'],
+    [/^\/share\/[\w-]{8,64}\/?$/, 'Shared chat'],
+  ],
+  chatgpt: [
+    [/^\/canvas\/shared\/[\w-]{8,64}\/?$/, 'Shared canvas'],
+    [/^\/(?:share|s)\/[\w-]{8,64}\/?$/, 'Shared chat'],
+  ],
+}
 export const siteIcon = (service, size = 15) => icon(symbols[service] ?? 'sprout', size)
 
 export function decorateLink(button, target) {
@@ -50,11 +68,12 @@ export function describeSite(target, rules = []) {
             : hostname.endsWith('.atlassian.net') && pathname.startsWith('/jira/')
               ? 'jira'
               : undefined)
-  const name = serviceNames[service]
+  const name = siteNames[service]
   let subject
   if (service === 'jira') subject = issue?.[1]
   if (service === 'github' && pull) subject = pull[1] + ' #' + pull[2]
   if (service === 'argo') subject = app?.[1]
+  if (Object.hasOwn(shared, service)) subject = shared[service].find(([shape]) => shape.test(pathname))?.[1]
   if (service === 'grafana' && graph) {
     subject = (graph[2] || graph[1]).replaceAll('-', ' ')
     const from = searchParams.get('from')

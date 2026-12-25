@@ -3,11 +3,14 @@ import { finish } from './architecture.js'
 import { walkPoint } from './garden-walk.js'
 import { seaLevel } from './inlet.js'
 import { spring } from './spring.js'
+import { reviewLantern } from './review-lantern.js'
+import { cloudKite } from './cloud-kite.js'
 
 // Things by the front steps that answer a visitor: the office's name on a
-// board, a letterbox whose flag goes up when somebody needs you, and the way
-// down to the water. They sit on the ground, one or more storeys below the
-// floor you may be standing on.
+// board, a letterbox whose flag goes up when somebody needs you, a lantern for
+// the pull request you are following, a kite for work in the cloud, and the way
+// down to the water. They sit on the ground, one or more storeys below the floor
+// you may be standing on.
 const board = { width: 1.72, height: 0.56, lift: 1.02, lean: -0.3, turn: 0.42 }
 const letterbox = (d) => walkPoint(d, 1.51, 1.06)
 
@@ -72,6 +75,13 @@ export function gardenPlaces({ scene, flag, boat, d, height }) {
     const { x, y, z } = walkPoint(d, i * 0.64, 0)
     spots.push(['campus', box([x, y + 0.02, z], 1.3, 0.34, 0.72)])
   }
+  const lantern = reviewLantern({
+    scene,
+    post: new T.Vector3(board.width / 2 + 0.07, 0.53, -0.02).applyMatrix4(frame),
+    turn: board.turn,
+  })
+  const tied = walkPoint(d, 2.7, -1.25)
+  const kite = cloudKite({ scene, peg: new T.Vector3(tied.x, tied.y, tied.z) })
   // A flick of the flag, whichever way it is standing.
   const wag = spring({ duration: 0.4, bounce: 0.6 })
   let lettering,
@@ -114,13 +124,18 @@ export function gardenPlaces({ scene, flag, boat, d, height }) {
     ],
     /** The middle of one of them, in the room's coordinates. */
     where(name) {
+      const hung = { review: lantern, cloud: kite }[name]
+      if (hung) return { x: hung.centre.x, y: hung.centre.y - rise, z: hung.centre.z }
       const area = spots.find(([action]) => action === name)[1]
       const { x, y, z } = area.getCenter(new T.Vector3())
       return { x, y: y - rise, z }
     },
     wag: () => wag.kick(5),
-    pose(enabled, floorRise, dusk, moving, { sign: name, mail } = {}) {
+    nudge: (name) => (name === 'cloud' ? kite : lantern).nudge(),
+    pose(enabled, floorRise, dusk, moving, { sign: name, mail, review, cloud } = {}) {
       rise = floorRise
+      lantern.pose(enabled, rise, dusk, moving, review)
+      kite.pose(enabled, rise, dusk, moving, cloud)
       if (name) write(name)
       if (lettering) {
         lettering.visible = enabled
@@ -140,6 +155,10 @@ export function gardenPlaces({ scene, flag, boat, d, height }) {
       local.origin.y += rise
       const point = new T.Vector3()
       let best
+      // The lantern hangs close to the sign, whose box is loose. It goes first.
+      for (const [action, { spot }] of [['review', lantern], ['cloud', kite]])
+        if (spot && local.intersectBox(spot, point))
+          return { action, distance: point.distanceTo(local.origin) }
       for (const [action, area] of spots)
         if (local.intersectBox(area, point)) {
           const distance = point.distanceTo(local.origin)

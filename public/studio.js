@@ -1,4 +1,6 @@
 import { bindWorkspace } from './workspace.js'
+import { bindDocuments, showDocument } from './document-window.js'
+import { cloudVisits, kiteTitle } from './cloud-visits.js'
 import { roomHints } from './room-hints.js'
 import { officeCat } from './contracts-cat.js'
 import { skinTone } from './skin-tones.js'
@@ -62,7 +64,7 @@ import { postcards, readPostcard } from './postcards.js'
 import { assignDesks } from './desk-assignments.js'
 import { showChanges } from './changes.js'
 import { showWorktreeOverview } from './worktree-overview.js'
-import { followedPull, refreshPullWatch } from './pull.js'
+import { followedPull, pullCue, refreshPullWatch } from './pull.js'
 import { addReviewBeat } from './review-beat.js'
 import { chatKey } from './codex-link.js'
 import { codexLabel, codexThread, showCodex, prepareChat, refreshCodex } from './codex.js'
@@ -648,7 +650,24 @@ function stopPocket() {
   pocket.stop()
 }
 window.addEventListener('pagehide', stopPocket)
+// Sessions working in the cloud. A kite in the garden stands for them.
+const clouds = cloudVisits({
+  sheet,
+  modal,
+  bring: () => chats.bring(),
+  changed: () => loaded && updatePanel(),
+  async call(body) {
+    const response = await request('api/cloud', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Garden': 'cloud' },
+      body: JSON.stringify(body),
+    })
+    if (!response.ok) throw Error()
+    return response.json()
+  },
+})
 const chats = deskChat({
+  cloud: () => clouds.open(),
   experiments: () => iris.experiments(),
   activityTick(rows) {
     if (!rows || !driveAvailable()) return stopPocket()
@@ -1069,6 +1088,8 @@ function observedActivity(p) {
   const state = observedType(p)
   return state === 'dependency' ? p.dependency : (state === 'waiting' && crewRequest(p)) || activity[state]
 }
+// What the lantern by the front steps shows.
+let followed
 const isFeed = () => !!playback.current || (local && !liveReplay)
 function updatePanel() {
   lookAtDesk()
@@ -1079,6 +1100,8 @@ function updatePanel() {
   engine.setNotice({
     sign: project.hosted || (!local && !atDoor()) ? 'Canopy' : atDoor() ? 'Garden Office' : project.title || project.name,
     mail: peopleWaiting().length > 0,
+    review: followed,
+    cloud: clouds?.rows.length,
   })
   lift.update(
     office.floors.map((f) => ({
@@ -1646,6 +1669,7 @@ async function readActivity() {
       const list = $('#notes')
       list.innerHTML = updateList(list.boardScope)
     }
+    if (!loaded && driveAvailable()) clouds.refresh()
     loaded = true
     disconnected = false
     if (local) {
@@ -2866,12 +2890,20 @@ function openLetterbox() {
   if (ids.length) visitRequest(ids[(ids.indexOf(selectedId) + 1) % ids.length])
   else briefing()
 }
+// The lantern opens the review it reports on, whoever is or isn't at a desk.
+function openFollowed() {
+  if (!followed) return
+  const { tree } = followed.target
+  changesFor({ worktree: tree, worktreeLabel: worktrees.find((t) => t.id === tree)?.label }, true)
+}
 // The board and the letterbox by the steps say what choosing them will do.
 function outsideTitle(action) {
   if (action === 'letterbox') {
     const count = peopleWaiting().length
     return count ? (count === 1 ? 'Someone needs you' : count + ' people need you') : undefined
   }
+  if (action === 'review') return followed?.title
+  if (action === 'cloud') return kiteTitle(clouds.rows)
   if (action === 'sign') return project.hosted ? 'Explore the demos' : shelf?.unnamed() ? 'Name this office' : undefined
 }
 const canVisitCampus = () =>
@@ -2901,9 +2933,12 @@ function insideTitle({ index, action, outside }) {
   const play = catTitle(action)
   if (play) return play
   if (action === 'sign') return shelf && { title: outsideTitle(action) ?? 'See your offices' }
+  if (action === 'review') return followed && { title: outsideTitle(action) }
+  if (action === 'cloud') return commandAvailable('cloud') ? { title: outsideTitle(action) } : undefined
   if (action === 'letterbox' && local && loaded && !disconnected && story && chats)
     return { title: outsideTitle(action) ?? 'Open the letterbox', ask: peopleWaiting().length > 0 }
   if (action === 'records') return { title: 'Look through the records' }
+  if (action === 'library') return commandAvailable('library') ? { title: 'Read the project’s pages' } : undefined
   if (action === 'light') return { title: 'Light and landscape' }
   if (action === 'board' && commandAvailable('board')) return { title: 'Planning board' }
   if (action === 'gather' && commandAvailable('gather')) return { title: 'Step out and start standup' }
@@ -2920,6 +2955,7 @@ function useInside({ index, action, outside }) {
   if (action === 'tend') return tendInside(outside)?.use()
   if (action === 'sign') return shelf.open()
   if (action === 'letterbox') return openLetterbox()
+  if (action === 'review') return openFollowed()
   if (action === 'pet') return engine.pet(performance.now() / 1000, !options.motion)
   if (action === 'marmalade' || action === 'food' || action === 'water') {
     const { name } = officeCat(options.cat)
@@ -2956,7 +2992,7 @@ function commandAvailable(action) {
   if(action==='askMaya')return driveAvailable()&&!playback.current&&!liveReplay&&!quiet&&!flight&&!modal.open
   if (action === 'focusDecision')
     return driveAvailable() && !playback.current && !liveReplay && !!chats.requestTarget()
-  if (action === 'invite' || action === 'conversations')
+  if (action === 'invite' || action === 'conversations' || action === 'cloud')
     return driveAvailable() && !playback.current && !liveReplay && !$('#conversation .cv-confirm')
   if (action === 'mute') return sound.enabled
   if (action === 'attention') return !!(local && !disconnected && story?.needs.length)
@@ -2968,6 +3004,8 @@ function commandAvailable(action) {
     return captionTarget(standup, action) !== undefined
   }
   if (action === 'inside') return canStepInside()
+  if (action === 'library')
+    return !hq.active && !decorEditor.active && !quiet && !flight && !disconnected && (project.hosted || (project.explicit && !project.simulation))
   if (action === 'hq') return !flight && !quiet && !disconnected
   if (liveReplay || flight) return false
   if (action === 'board') return (!overview || hq.active) && !quiet && !disconnected
@@ -3045,6 +3083,10 @@ function runCommand(action, preview = false) {
   if (action === 'light') return landscape.open()
   if (action === 'mute') return sound.mute()
   if (action === 'records') return sound.open()
+  if (action === 'cloud') return clouds.open()
+  // The bookcase holds what the project's own folder has to read.
+  if (action === 'library')
+    return showDocument(undefined, project.hosted ? { sample: true, place: 'Fictional project' } : { tree: null, place: project.name })
   if (action === 'garden') {
     camera.toggleWindow('garden')
     const gesture = tendPlace()
@@ -3103,7 +3145,8 @@ function bind() {
   })
   followedPull.subscribe((watch) => {
     playback.reviewChanged(watch)
-    if (local && loaded && !disconnected) updatePanel()
+    followed = pullCue(watch, followed)
+    if (loaded && !disconnected) updatePanel()
   })
   keyHints()
   const hint = roomHints(canvas, options)
@@ -3351,10 +3394,11 @@ function bind() {
       return options.motion && !playback.current && !liveReplay && !selectedId ? action : undefined
     if (selectedId || playback.current || liveReplay || quiet) return
     if (action === 'coffee' && (local || !options.motion || !pair[0])) return
-    if (action === 'gather' && !commandAvailable(action)) return
+    if (['gather', 'library', 'cloud'].includes(action) && !commandAvailable(action)) return
     if (action === 'campus' && !canVisitCampus()) return
     if (action === 'letterbox' && !(local && loaded && !disconnected && story && chats)) return
     if (action === 'sign' && !shelf) return
+    if (action === 'review' && !followed) return
     return action
   }
   function useObject(action) {
@@ -3372,6 +3416,7 @@ function bind() {
     else if (action === 'lift' && lift.shown) lift.toggle()
     else if (action === 'campus') campus.visit()
     else if (action === 'letterbox') openLetterbox()
+    else if (action === 'review') openFollowed()
     else if (action === 'sign') shelf.open()
     else runCommand(action)
   }
@@ -3450,6 +3495,7 @@ function bind() {
 }
 async function start() {
   await bindWorkspace(() => options.motion)
+  bindDocuments(() => options.motion)
   $$('[data-i]').forEach((b) => (b.innerHTML = icon(b.dataset.i)))
   const [mod, p, config] = await Promise.all([import('./scene.js'), api('project'), api('preferences')])
   project = p
@@ -3677,7 +3723,7 @@ async function start() {
       },
       waiting: peopleWaiting,
       selected: () => selectedId,
-      occupied: () => modal.open || !!selectedId || peek.active,
+      occupied: () => modal.open || !!selectedId || peek.active || !!document.querySelector('.ws-window[open]'),
       visit: (id) => (hqFoot.active && hqFoot.visit(id)) || (selectedId !== id && visitDesk(id, false)),
       focusVisit,
       changeFloor: (n) => (hqFoot.active ? hqFoot.changeFloor(n) : changeFloor(n)),

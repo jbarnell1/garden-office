@@ -1570,6 +1570,9 @@ export function createStudio(canvas) {
         ...(structure.hearthPose
           ? [{ id: 'fire', title: 'Fireplace', x: -plan.width / 2 + 1.75, z: back + 1.35, look: [-plan.width / 2 + 0.48, back + 1.225], high: 0.85 }]
           : []),
+        ...(plan.headquarters
+          ? []
+          : [{ id: 'library', title: 'Bookcase', x: -plan.width / 2 + 1.9, z: back + 1.5, look: [-plan.width / 2 + 0.3, back + 1.24], high: 2.05 }]),
         ...((plan.storey ?? plan.floor) > 1
           ? []
           : [{ id: 'board', title: 'Planning board', x: plan.floor ? 0 : lobbyBoard.x, z: back + 1.55, look: [plan.floor ? 0 : lobbyBoard.x, back + 0.24], high: plan.floor ? 1.635 : lobbyBoard.y }]),
@@ -1593,7 +1596,7 @@ export function createStudio(canvas) {
       const spot = garden()?.gate()
       return spot && { x: spot[0], z: spot[1], look: [-0.8, 0], high: 1.5 }
     },
-    /** Where the sign or the letterbox stands. */
+    /** Where the sign, the letterbox, the lantern or the kite is. */
     outsideThing: (name) => exterior?.scene.userData.places?.where(name),
     /** Places to sit on this floor, with the eyes of someone sitting there. */
     seats() {
@@ -1726,6 +1729,7 @@ export function createStudio(canvas) {
     // A small answer to being pointed at. Nothing is chosen by it.
     greet(action) {
       if (action === 'letterbox') return exterior?.scene.userData.places?.wag()
+      if (action === 'review' || action === 'cloud') return exterior?.scene.userData.places?.nudge(action)
       greetings.greet({ gather: table, records: stereo, coffee: bar, lift: cab }[action], action === 'lift' ? 0.3 : 0.6)
     },
     // Good news at a desk that is in view.
@@ -1734,7 +1738,8 @@ export function createStudio(canvas) {
     arriveByLift(direction) {
       if (parked) arriving.value = -direction * 1.7
     },
-    // What the board by the steps says, and whether the letterbox flag is up.
+    // What the board by the steps says, whether the letterbox flag is up, what
+    // the lantern shows and whether a kite is flying.
     setNotice(next) {
       notice = next
     },

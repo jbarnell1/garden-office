@@ -7,6 +7,7 @@ import { briefProblem, dependencyLabel, teamLimits } from './contracts-team.js'
 import { mountBranch } from './branch-request.js'
 import { mountDelivery } from './delivery.js'
 import { reviewDesk } from './change-review.js'
+import { showDocument } from './document-window.js'
 import { teamPlanner } from './team-planner.js'
 import { conversationName, conversationWorker } from './roster.js'
 import { request } from './api.js'
@@ -93,6 +94,7 @@ export function deskChat({
   activityTick,
   desksChanged,
   openFolder,
+  cloud,
 }) {
   const away = new Set()
   const planning = new Set()
@@ -171,6 +173,7 @@ export function deskChat({
     call,
     launch: (options) => chooser.launch(options),
     list: () => chooser.list(),
+    cloud,
   })
   const desks = deskInvitations({
     call,
@@ -388,6 +391,10 @@ export function deskChat({
     voice: true,
     saveVoice: perform,
     review,
+    pages(id, anchor) {
+      const row = requireRow(id)
+      showDocument(anchor, { chat: id, place: row.workspace ?? ctx().folderLabel(row.tree) })
+    },
     savedDraft: perform,
     departure: async (id) => (await call({ action: 'departure', id })).review,
     root,

@@ -233,6 +233,31 @@ The native controller bounds its own map to four pages and rejects a parked page
 
 The [intake helper](../lib/intake-tools.mjs) checks a fixed set of relevant command names and optionally asks the active Codex thread for advertised MCP tools. A local deadline limits waiting on that metadata request. Only known names cross into the provider prompt. The original goal stays in the office history. Availability, sign-in and authorization remain distinct. No agent sees the workspace contents.
 
+## Questions from connectors
+
+An MCP server can ask the person something in the middle of a turn. Both providers forward it, and one [translator](../lib/connector-questions.mjs) turns either into the desk's ordinary steps. A small [answer contract](../public/contracts-answers.js) says what each field accepts. The page uses it to explain a mistake while someone types. The server uses it before the answer leaves, because a rejected reply would otherwise end the session.
+
+Labels are shown and the connector's own values go back. A question that can't be shown whole is declined and the conversation says so. Codex uses the same message to ask about running a connector's tool, so that one keeps the wording and rules of a permission, including in read-only mode.
+
+## Sessions in the cloud
+
+A cloud session has no process here, no folder and no events, so it isn't a person at a desk. The office keeps a link and draws a [kite](../public/cloud-kite.js), which only says that links are saved. [The sender](../lib/cloud-sessions.mjs) passes a message to Claude Code and accepts one answer as proof: its own `ok`. A reply that is cut short is reported as unconfirmed, because the message may have arrived.
+
+Moving a session to this computer switches a branch. Claude Code documents that as a terminal command, so the office shows it and picks the conversation up afterwards from the normal local history.
+
+## Pages from a project
+
+An HTML file an agent wrote is untrusted code. The office shows it without giving it anything.
+
+- **Which folder.** The page sends an open desk or a connected folder, never a path to a root. The [server](../lib/documents.mjs) looks the folder up itself. The [reader](../lib/document-files.mjs) resolves the file, refuses links that lead out, checks that it opened the same file it checked and stops at a [shared size limit](../public/contracts-documents.js). Listing reads names and dates only.
+- **A separate address.** Each open page gets a random address outside the office’s private one, so the page never learns where the office is. At most eight are held, and closing a page or resting the project ends its address.
+- **Sealed.** Response headers, not markup in the page, apply a sandbox with an opaque origin. They refuse network requests, frames, workers and forms. Scripts are allowed only after someone chooses to run that page. Pictures and styles beside the file load from inside the folder.
+- **Markdown never becomes HTML.** The [renderer](../public/document-paper.js) builds elements from tokens. HTML inside a document is parsed without running and gives up only its words, pictures and links.
+
+The [window](../public/document-window.js) joins the same shelf as web pages. In the desktop app, [one rule](../desktop/policy.mjs) lets a frame load only an address the server is holding. The hosted demo has no reader: it shows [three fictional files](../public/document-example.js) with nothing running.
+
+Shared Claude and ChatGPT pages are ordinary connected sites, recognized by exact address in the [site contract](../public/contracts-sites.js). Claude draws interactive pages in a frame on `claudeusercontent.com`, so that domain alone may sit inside a `claude.ai` page. Every other site still has no frames. A site’s address list is the cost of this: if Claude moves its files, pages look incomplete until the list is updated, and the browser fallback remains.
+
 ## From hillside to campus
 
 All six regions now use two [batched landmarks](../public/landmarks.js) with separate dusk lamps and a shared reflection pass. The [new shores](../public/shorelines.js) use the same construction kit. [Regional joinery](../public/regional-joinery.js) and gallery reliefs are baked into existing surfaces. [Wildlife paths](../public/shore-travel.js) define foot placement separately from pelvis movement and use the existing pose clock. See the [six-room comparison](STUDIOS-17.md).
@@ -258,6 +283,8 @@ The coast and campus share a hull and sail model. Campus batches the boat separa
 ## Looks and places
 
 An office’s [look](../public/look.js) is its landscape, light, room shape and furnishings. The module has no field for a path, person, desk or role, so copying a look between offices cannot carry one. The desktop app builds looks from the saved settings of offices it already knows, when the panel is opened. The same module picks the least-used region for a new office. The desktop app writes that region only when no settings file exists.
+
+The [review lantern](../public/review-lantern.js) draws a followed pull request beside the office sign, which belongs to everyone, so the room doesn't credit a person at a desk. The [pull request watch](../public/pull-watch.js) decides what may be shown and the lantern only draws it. A result that is hidden or stopped puts the light out. During the routine check each minute it keeps the last light and says **Checking…**, which lasts 20 seconds at most. The lantern makes no requests.
 
 [Garden places](../public/garden-places.js) are tested only after the room finds nothing under the pointer. A place behind the hill or the building does not answer. Each one calls an existing command, so it adds a route and no new authority. Every place keeps an equivalent button or key, because a canvas object is not reachable by a screen reader.
 

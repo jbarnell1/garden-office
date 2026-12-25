@@ -36,11 +36,11 @@ A single contextual action should sit beside the evidence. Keep the current conv
 
 A [WebContentsView](https://www.electronjs.org/docs/latest/api/web-contents-view) runs the original site in its own sandbox, with the office controls around it. Garden Office does not restyle the page, collect its contents or send it to an agent. Use the small minimize control to return to chat without losing the page. Close the page when done. The [page stack](CONNECTED-WORKSPACES.md) keeps up to four pages alive. Only the selected page can appear over the office.
 
-The default session lasts for this visit. GitHub.com and approved sites in remember mode offer two separate remembered [sessions](https://www.electronjs.org/docs/latest/api/session) shared across local projects. **Forget sign-in** clears the selected local profile. Your CLI, usual browser and office may each have a different identity.
+The default session lasts for this visit. GitHub.com, Claude, ChatGPT and approved sites in remember mode offer two separate remembered [sessions](https://www.electronjs.org/docs/latest/api/session) shared across local projects. **Forget sign-in** clears the selected local profile. Your CLI, usual browser and office may each have a different identity.
 
 ## When to use the browser
 
-The office blocks pop-ups, downloads, permission requests, subframes and navigation to a different origin. A site relying on an external login or additional assets may need your browser. Use the arrow to open the original address after checking it. The browser can use its own work profile and authentication. The desktop app never imports its cookies. A company can require a managed browser even if password login works in the app.
+The office blocks pop-ups, downloads, permission requests, pages inside pages and navigation to a different origin. The one exception is a shared Claude page, which may show its content from Claude’s own `claudeusercontent.com`. A site relying on an external login or additional assets may need your browser. Use the arrow to open the original address after checking it. The browser can use its own work profile and authentication. The desktop app never imports its cookies. A company can require a managed browser even if password login works in the app.
 
 ## Boundary for future integrations
 

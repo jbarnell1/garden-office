@@ -143,6 +143,24 @@ function progress({ mode, reason, result, minutes }) {
   }
 }
 
+// The lantern by the front steps. It names the pull request and never a
+// person. A routine check each minute keeps the light the last one earned,
+// because that result is about a minute old and this one is on its way.
+/** @returns {{ target: object, tone: 'clear'|'trouble'|'busy'|'quiet', title: string } | undefined} */
+export function pullCue(watch, last) {
+  if (!watch) return
+  const { target, mode, result } = watch
+  const { tone, title } = progress(watch)
+  const verdict = verdicts[result?.review]
+  const say = (...words) => ['PR #' + target.number, ...words].filter(Boolean).join(' · ')
+  if (mode === 'reading' && last?.target === target) return { ...last, title: say(title) }
+  return {
+    target,
+    tone: result?.review === 'CHANGES_REQUESTED' ? 'trouble' : tone,
+    title: say(title, verdict),
+  }
+}
+
 // One compact row per matching profile. Every Changes sheet can also stop
 // the watch, even if the original worker has left the office.
 function pullLine(slot, tree, onStop) {

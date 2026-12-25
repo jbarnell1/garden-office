@@ -86,6 +86,11 @@ async function fixture(t, options = {}, handshake = {}) {
     assert.equal(config.cwd, cwd)
     assert.equal(config.shell, false)
     assert.deepEqual(config.stdio, ['pipe', 'pipe', 'ignore'])
+    // A desk has what the terminal has. Only the sealed text trial is quieter.
+    assert.equal(
+      config.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,
+      options.textOnly ? '1' : process.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,
+    )
     child = spawn(binary, [file, ...args], {
       ...config,
       stdio: [...config.stdio, 'ipc'],

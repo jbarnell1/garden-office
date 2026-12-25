@@ -1,6 +1,8 @@
 import { permissionText } from './review-lines.js'
 export { permissionText }
 import { previewFile } from './reply-code.js'
+import { readAnswer } from './contracts-answers.js'
+import { webAddress } from './web-address.js'
 import { answerOptions } from './answer-options.js'
 import { voiceControls } from './voice-controls.js'
 import { intakeGuide, isReception } from './contracts-intake.js'
@@ -72,6 +74,11 @@ function signature(prompt) {
     prompt.step,
     prompt.total,
     prompt.scope,
+    prompt.source,
+    prompt.link,
+    prompt.rule,
+    prompt.initial,
+    prompt.optional,
   ])
 }
 
@@ -133,6 +140,7 @@ function layout(uploads, newConversation, switchConversation, profile, configure
       <div class="cv-bar">
         ${uploads ? `${control('attach', 'Attach image, text or code', 'plus')}<input type="file" hidden multiple>` : ''}
         <button type="button" data-chat="review" aria-label="Review tracked changes" title="Review tracked changes" hidden>${icon('git-branch', 16)}</button>
+        <button type="button" data-chat="pages" aria-label="Read pages in this folder" title="Read pages in this folder" aria-haspopup="dialog" hidden>${icon('book-open', 16)}</button>
         <small class="cv-help"></small>
         <small class="cv-usage" hidden></small>
         <button type="button" data-chat="interrupt" hidden>${icon('circle-pause', 16)} Interrupt</button>
@@ -174,6 +182,7 @@ export function conversationPanel({
   team,
   departure,
   review,
+  pages,
   profile,
   savedDraft,
   voice = false,
@@ -382,19 +391,36 @@ export function conversationPanel({
         return
       run(record, 'respond', () => respond(record.id, prompt.key, payload))
     }
-    action.innerHTML = `<div class="cv-ask ${approval ? 'cv-approval' : 'cv-question'}">
-      <div class="cv-eyeline">${icon(approval ? 'hand' : 'message-circle', 15)}${approval ? 'Permission request' : 'Question'}<span></span>
+    action.innerHTML = `<div class="cv-ask ${approval ? 'cv-approval' : 'cv-question'}${prompt.source ? ' cv-connector' : ''}">
+      <div class="cv-eyeline">${icon(approval && !prompt.source ? 'hand' : 'message-circle', 15)}<b></b><span></span>
         <button type="button" class="cv-pause" title="Interrupt this turn">${icon('circle-pause', 15)} Interrupt</button></div>
       <strong id="cv-request-title" role="status"></strong>
       ${prompt.detail ? '<pre tabindex="0"></pre>' : ''}
       <div class="cv-options"></div>
     </div>`
+    // A connector's question is not the agent's, and it says so.
+    action.querySelector('.cv-eyeline b').textContent = prompt.source
+      ? 'Question from ' + permissionText(prompt.source)
+      : approval
+        ? 'Permission request'
+        : 'Question'
     action.querySelector('.cv-pause').onclick = () => confirmAction(v, 'interrupt')
     action.querySelector('strong').textContent = approval ? permissionText(title) : title
     if (prompt.detail)
       action.querySelector('pre').textContent = approval ? permissionText(prompt.detail) : prompt.detail
     const buttons = action.querySelector('.cv-options')
     if (approval) {
+      const target = prompt.link && webAddress(prompt.link)
+      if (target) {
+        const page = document.createElement('div')
+        page.className = 'cv-link'
+        page.innerHTML = '<button type="button" class="ws-link"></button><small></small>'
+        const button = page.firstChild
+        button.dataset.webLink = target.href
+        button.textContent = 'Open ' + target.host
+        page.lastChild.textContent = target.href
+        buttons.before(page)
+      }
       const heading = action.querySelector('strong')
       heading.tabIndex = -1
       heading.setAttribute('aria-keyshortcuts', 'Control+Shift+Space Meta+Shift+Space')
@@ -402,7 +428,15 @@ export function conversationPanel({
         const button = document.createElement('button')
         button.type = 'button'
         button.textContent =
-          decision === 'allow' ? (prompt.scope === 'turn' ? 'Allow for this turn' : 'Allow once') : 'Decline'
+          decision !== 'allow'
+            ? 'Decline'
+            : target
+              ? 'Continue'
+              : prompt.scope === 'connector'
+                ? 'Agree'
+                : prompt.scope === 'turn'
+                  ? 'Allow for this turn'
+                  : 'Allow once'
         button.onclick = (event) => {
           if (event.detail < 2) submit({ decision })
         }
@@ -415,16 +449,35 @@ export function conversationPanel({
       buttons.textContent = 'Unsupported request. Check the session.'
       return
     }
-    if (record.question?.key !== prompt.key) record.question = { key: prompt.key, text: '' }
+    if (record.question?.key !== prompt.key) record.question = { key: prompt.key, text: prompt.initial ?? '' }
     const form = document.createElement('form')
     form.autocomplete = 'off'
     form.innerHTML =
       '<textarea rows="1" aria-label="Your answer" placeholder="Your answer…" spellcheck="false"></textarea><div class="cv-options"><button type="button">Decline</button><small></small><button type="submit">Reply</button></div>'
     form.querySelector('[type=button]').onclick = () => submit({ decision: 'deny' })
+    if (prompt.optional) {
+      const skip = document.createElement('button')
+      skip.type = 'button'
+      skip.textContent = 'Skip'
+      skip.onclick = () => submit({ decision: 'skip' })
+      form.querySelector('small').before(skip)
+    }
+    const problem = () => prompt.rule && readAnswer(prompt.rule, field.value, choices).problem
+    if (prompt.source) {
+      const note = document.createElement('p')
+      note.className = 'cv-source'
+      note.textContent =
+        'Your answer goes to ' + permissionText(prompt.source) + '. Don’t enter a password or key.'
+      form.append(note)
+    }
     buttons.after(form)
     const field = form.querySelector('textarea')
     field.setAttribute('aria-describedby', 'cv-request-title')
     field.setAttribute('aria-keyshortcuts', 'Control+Shift+Space Meta+Shift+Space')
+    // With a fixed list there is nothing to type.
+    field.hidden = !!prompt.rule && !!choices.length
+    if (prompt.rule?.kind === 'number') field.inputMode = 'decimal'
+    if (prompt.rule?.format === 'email') field.inputMode = 'email'
     const syncOptions = answerOptions(buttons, field, record, prompt, choices)
     field.value = record.question.text
     field.onkeydown = onEnter
@@ -433,15 +486,16 @@ export function conversationPanel({
       record.question.text = field.value
       fit(field)
       syncOptions()
+      const wrong = problem()
       form.querySelector('small').textContent =
         field.value.length > messageLimit
           ? 'Limit ' + messageLimit.toLocaleString('en-US') + ' characters'
-          : ''
-      form.querySelector('[type=submit]').disabled = !!record.pending || !messageOk(field.value)
+          : (field.value && wrong) || ''
+      form.querySelector('[type=submit]').disabled = !!record.pending || !!wrong || !messageOk(field.value)
     }
     form.onsubmit = (event) => {
       event.preventDefault()
-      if (messageOk(field.value)) submit({ answer: field.value })
+      if (messageOk(field.value) && !problem()) submit({ answer: field.value })
     }
     field.oninput()
   }
@@ -542,7 +596,11 @@ export function conversationPanel({
       v.slot !== signature(v.prompt)
     )
       return
-    return v.action.querySelector('.cv-approval strong, .cv-question textarea:enabled')
+    // Typing comes first. A fixed list has nothing to type into.
+    return (
+      v.action.querySelector('.cv-approval strong, .cv-question textarea:enabled:not([hidden])') ??
+      v.action.querySelector('.cv-question .cv-options button')
+    )
   }
 
   function mount(session, record) {
@@ -636,6 +694,9 @@ export function conversationPanel({
     if (newConversation) button('new').onclick = () => navigate(v, newConversation)
     v.review = button('review')
     if (review) v.review.onclick = () => navigate(v, review)
+    v.pages = button('pages')
+    v.pages.hidden = !pages
+    if (pages) v.pages.onclick = () => navigate(v, (id) => pages(id, v.pages))
     v.team = button('team')
     if (team) v.team.onclick = () => navigate(v, team)
     if (switchConversation) button('switch').onclick = () => navigate(v, switchConversation)
@@ -796,18 +857,18 @@ export function conversationPanel({
 
   // Read a particular table or diagram in the existing conversation.
   // Re-anchor after the side panel's width transition changes line wrapping.
-  root.addEventListener('garden-expand-reply',({target})=>{
-    const v=view
-    if(!v?.expand || !target.matches('.cv-table,.cv-drawing') || !root.contains(target))return
+  root.addEventListener('garden-expand-reply', ({ target }) => {
+    const v = view
+    if (!v?.expand || !target.matches('.cv-table,.cv-drawing') || !root.contains(target)) return
     v.expand(true)
-    target.focus({preventScroll:true})
-    const reveal=()=>{
-      if(view===v && document.activeElement===target && root.classList.contains('cv-focus'))
-        target.scrollIntoView({block:'nearest',inline:'nearest'})
+    target.focus({ preventScroll: true })
+    const reveal = () => {
+      if (view === v && document.activeElement === target && root.classList.contains('cv-focus'))
+        target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }
     requestAnimationFrame(reveal)
-    const panel=root.closest('aside')
-    if(panel)Promise.allSettled(panel.getAnimations().map(m=>m.finished)).then(reveal)
+    const panel = root.closest('aside')
+    if (panel) Promise.allSettled(panel.getAnimations().map((m) => m.finished)).then(reveal)
   })
   root.addEventListener('click', (event) => event.stopPropagation())
   root.addEventListener('keydown', (event) => {

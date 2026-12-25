@@ -554,3 +554,11 @@ test('observing never authorizes an ambiguous, moved, interactive or replaced Cl
   assert.equal((await request(reviewed)).status, 'changed')
   assert.ok(host.calls.every(([action]) => ['agents', '--version'].includes(action)))
 })
+
+test('a background agent starts with the setup it has in a terminal', async () => {
+  const name = 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'
+  const saw = async (...args) =>
+    (await execute(process.execPath, ['-p', `process.env.${name} ?? 'unset'`, '--', ...args])).stdout.trim()
+  assert.equal(await saw('--bg'), process.env[name] ?? 'unset')
+  assert.equal(await saw('agents'), '1')
+})

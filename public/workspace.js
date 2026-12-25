@@ -3,7 +3,7 @@ import { icon } from './studio-ui.js'
 
 import { setSites, siteDetails, siteIcon } from './connected-sites.js'
 import { samplePage } from './workspace-example.js'
-import { environmentName, pageLimit } from './contracts-sites.js'
+import { environmentName, pageLimit, sharedAddress } from './contracts-sites.js'
 import * as shelf from './workspace-shelf.js'
 
 let motion = () => true
@@ -20,7 +20,8 @@ export async function bindWorkspace(enabled = () => true) {
     'click',
     (event) => {
       const link = event.target.closest?.('button[data-web-link]')
-      if (link && event.isTrusted) {
+      // A document sets itself aside first, then opens the link.
+      if (link && event.isTrusted && !link.closest('.ws-window')) {
         event.stopPropagation()
         showWorkspace(link, link.dataset.webLink)
       }
@@ -36,7 +37,7 @@ export async function bindWorkspace(enabled = () => true) {
 }
 
 export function showWorkspace(anchor, url, ticket) {
-  const target = webAddress(url)
+  const target = webAddress(sharedAddress(String(url)))
   if (!target) return
   if (shelf.showing()) return
   const previous = shelf.existing(target.href)

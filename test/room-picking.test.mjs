@@ -179,3 +179,27 @@ test('a person standing in front wins, but clear glass and hidden objects stay o
     assert.equal(room.click(point), expected)
   }
 })
+
+test('the built bookcase answers in each region, below the ceiling and apart from the fire', () => {
+  const surfaces = atelierSurfaces()
+  for (const region of ['cascadia', 'atlantic', 'socal']) {
+    const plan = floorPlan({ floor: 0 })
+    const structure = buildAtelier(plan, region, surfaces)
+    structure.root.updateMatrixWorld()
+    const blank = new Group()
+    const pick = roomPicker({ plan, table: blank, bar: blank, stereo: blank, nook: { root: blank } })
+    const camera = new PerspectiveCamera(45, 1, 0.1, 60)
+    camera.position.set(5, 7, 13)
+    camera.lookAt(0, 0, 0)
+    camera.updateMatrixWorld()
+    const click = (x, y, z) => {
+      const point = new Vector3(x, y, z).project(camera)
+      return pick(structure.root, structure, camera, 600, 600, (1 + point.x) * 300, (1 - point.y) * 300)
+    }
+    const wall = -plan.width / 2,
+      back = -plan.depth / 2
+    assert.equal(click(wall + 0.4, 2.2, back + 1.2), 'library', region)
+    assert.notEqual(click(wall + 2.6, 0.01, back + 1.2), 'library', region)
+    if (structure.hearthPose) assert.equal(click(wall + 0.6, 0.8, back + 1.22), 'tend')
+  }
+})
