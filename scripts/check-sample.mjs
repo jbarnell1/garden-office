@@ -32,7 +32,6 @@ async function check(browser, touch) {
     hasTouch: touch,
     isMobile: touch,
     reducedMotion: touch ? 'reduce' : 'no-preference',
-    serviceWorkers: 'block',
     offline: true,
   })
   const issues = []
@@ -114,6 +113,20 @@ async function check(browser, touch) {
     await click('.cv-question button:text-is("Reply")')
     await page.waitForSelector('.cv-feed:has-text("441 of 441")')
     await fit('.cv-feed')
+    // Fictional files open without a server, and the page never runs code.
+    await page.fill('.cv-entry textarea', 'report')
+    await click('[data-chat=send]')
+    await page.waitForSelector('.cv-feed [data-document$=".html"]')
+    await click('.cv-feed [data-document$=".md"]')
+    await page.waitForSelector('#paper h2')
+    await fit('#paper')
+    await click('#document [data-doc=close]')
+    await page.locator('#document').waitFor({ state: 'detached' })
+    await click('.cv-feed [data-document$=".html"]')
+    await page.frameLocator('#paper iframe').locator('h1').waitFor()
+    assert.ok(!(await page.locator('#paper iframe').getAttribute('sandbox')).includes('scripts'))
+    await click('#document [data-doc=close]')
+    await page.locator('#document').waitFor({ state: 'detached' })
     await fit('body')
     assert.deepEqual(issues, [])
     console.log(viewport.width + 'px offline sample passed. Booking edit, patch and fictional test reply.')
@@ -268,8 +281,7 @@ const browser = await chromium.launch({ channel: values.channel, headless: true 
 const home = process.env.GARDEN_OFFICE_HOME
 const root = await mkdtemp(join(await realpath(tmpdir()), 'garden-example-'))
 try {
-  await check(browser, false)
-  await check(browser, true)
+  await Promise.all([check(browser, false), check(browser, true)])
   process.env.GARDEN_OFFICE_HOME = join(root, 'state')
   const payload = join(root, 'app')
   await stageDesktop(payload)

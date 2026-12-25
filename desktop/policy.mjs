@@ -102,6 +102,19 @@ export function launchPolicy(url) {
   }
 }
 
+// The office loads its own files, and nothing in a frame, except a page from
+// the project that the office is holding open at its own address.
+export function officeRequest(url, holdsPage) {
+  const allows = launchPolicy(url)
+  const { origin } = new URL(url)
+  return (raw, type) => {
+    if (type !== 'subFrame' && allows(raw)) return true
+    if (!['subFrame', 'image', 'stylesheet', 'script'].includes(type) || !URL.canParse(raw)) return false
+    const target = new URL(raw)
+    return target.origin === origin && !target.username && !target.password && holdsPage?.(target.pathname) === true
+  }
+}
+
 export function glassEnabled(platform, requested, reduced) {
   return platform === 'darwin' && requested === true && !reduced
 }

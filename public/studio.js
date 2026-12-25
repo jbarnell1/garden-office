@@ -1,4 +1,5 @@
 import { bindWorkspace } from './workspace.js'
+import { bindDocuments, showDocument } from './document-window.js'
 import { roomHints } from './room-hints.js'
 import { officeCat } from './contracts-cat.js'
 import { skinTone } from './skin-tones.js'
@@ -2915,6 +2916,7 @@ function insideTitle({ index, action, outside }) {
   if (action === 'letterbox' && local && loaded && !disconnected && story && chats)
     return { title: outsideTitle(action) ?? 'Open the letterbox', ask: peopleWaiting().length > 0 }
   if (action === 'records') return { title: 'Look through the records' }
+  if (action === 'library') return commandAvailable('library') ? { title: 'Read the project’s pages' } : undefined
   if (action === 'light') return { title: 'Light and landscape' }
   if (action === 'board' && commandAvailable('board')) return { title: 'Planning board' }
   if (action === 'gather' && commandAvailable('gather')) return { title: 'Step out and start standup' }
@@ -2980,6 +2982,8 @@ function commandAvailable(action) {
     return captionTarget(standup, action) !== undefined
   }
   if (action === 'inside') return canStepInside()
+  if (action === 'library')
+    return !hq.active && !decorEditor.active && !quiet && !flight && !disconnected && (project.hosted || (project.explicit && !project.simulation))
   if (action === 'hq') return !flight && !quiet && !disconnected
   if (liveReplay || flight) return false
   if (action === 'board') return (!overview || hq.active) && !quiet && !disconnected
@@ -3057,6 +3061,9 @@ function runCommand(action, preview = false) {
   if (action === 'light') return landscape.open()
   if (action === 'mute') return sound.mute()
   if (action === 'records') return sound.open()
+  // The bookcase holds what the project's own folder has to read.
+  if (action === 'library')
+    return showDocument(undefined, project.hosted ? { sample: true, place: 'Fictional project' } : { tree: null, place: project.name })
   if (action === 'garden') {
     camera.toggleWindow('garden')
     const gesture = tendPlace()
@@ -3364,7 +3371,7 @@ function bind() {
       return options.motion && !playback.current && !liveReplay && !selectedId ? action : undefined
     if (selectedId || playback.current || liveReplay || quiet) return
     if (action === 'coffee' && (local || !options.motion || !pair[0])) return
-    if (action === 'gather' && !commandAvailable(action)) return
+    if (['gather', 'library'].includes(action) && !commandAvailable(action)) return
     if (action === 'campus' && !canVisitCampus()) return
     if (action === 'letterbox' && !(local && loaded && !disconnected && story && chats)) return
     if (action === 'sign' && !shelf) return
@@ -3465,6 +3472,7 @@ function bind() {
 }
 async function start() {
   await bindWorkspace(() => options.motion)
+  bindDocuments(() => options.motion)
   $$('[data-i]').forEach((b) => (b.innerHTML = icon(b.dataset.i)))
   const [mod, p, config] = await Promise.all([import('./scene.js'), api('project'), api('preferences')])
   project = p
@@ -3692,7 +3700,7 @@ async function start() {
       },
       waiting: peopleWaiting,
       selected: () => selectedId,
-      occupied: () => modal.open || !!selectedId || peek.active,
+      occupied: () => modal.open || !!selectedId || peek.active || !!document.querySelector('.ws-window[open]'),
       visit: (id) => (hqFoot.active && hqFoot.visit(id)) || (selectedId !== id && visitDesk(id, false)),
       focusVisit,
       changeFloor: (n) => (hqFoot.active ? hqFoot.changeFloor(n) : changeFloor(n)),

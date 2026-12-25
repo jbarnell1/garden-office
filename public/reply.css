@@ -1,65 +1,65 @@
 /* Agent replies only. Prompts, errors, approvals and tools stay literal. */
-#conversation .cv-text {
+:is(#conversation, #paper) .cv-text {
   min-width: 0;
   font-size: 14.5px;
   line-height: 1.58;
   color: var(--ink);
 }
-#conversation .cv-text :is(h3, h4, h5, h6) {
+:is(#conversation, #paper) .cv-text :is(h3, h4, h5, h6) {
   margin: 1em 0 .34em;
   color: var(--ink);
   font: 650 15px/1.26 DM, sans-serif;
   letter-spacing: -.01em;
   text-transform: none;
 }
-#conversation .cv-text h3 {
+:is(#conversation, #paper) .cv-text h3 {
   font: 500 21px/1.19 Fraunces, serif;
   letter-spacing: -.03em;
 }
-#conversation .cv-text h4 { font-size: 17px; }
-#conversation .cv-text > :first-child { margin-top: 0; }
-#conversation .cv-text :is(ol, ul) { margin: .55em 0; padding-left: 1.35em; }
-#conversation .cv-text li + li { margin-top: .25em; }
-#conversation .cv-text li::marker { color: var(--cv-accent); }
-#conversation .cv-text li.cv-task { list-style: none; margin-left: -1.18em; }
-#conversation .cv-text blockquote {
+:is(#conversation, #paper) .cv-text h4 { font-size: 17px; }
+:is(#conversation, #paper) .cv-text > :first-child { margin-top: 0; }
+:is(#conversation, #paper) .cv-text :is(ol, ul) { margin: .55em 0; padding-left: 1.35em; }
+:is(#conversation, #paper) .cv-text li + li { margin-top: .25em; }
+:is(#conversation, #paper) .cv-text li::marker { color: var(--cv-accent); }
+:is(#conversation, #paper) .cv-text li.cv-task { list-style: none; margin-left: -1.18em; }
+:is(#conversation, #paper) .cv-text blockquote {
   margin: .8em 0;
   padding: 6px 12px;
   background: #f4f5ed;
   border-radius: 0 10px 10px 0;
   border-left: 3px solid #86b18f;
 }
-#conversation .cv-text hr { border: 0; border-top: 1px solid var(--line); }
-#conversation .cv-table {
+:is(#conversation, #paper) .cv-text hr { border: 0; border-top: 1px solid var(--line); }
+:is(#conversation, #paper) .cv-table {
   overflow: auto;
   max-height: 50dvh;
   margin: .8em 0;
   border-radius: 12px;
   border: 1px solid #dce5db;
 }
-#conversation .cv-table table {
+:is(#conversation, #paper) .cv-table table {
   width: 100%;
   font-size: 13px;
   line-height: 1.4;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
-#conversation .cv-table :is(th, td) {
+:is(#conversation, #paper) .cv-table :is(th, td) {
   text-align: left;
   padding: 8px 11px;
   vertical-align: top;
   overflow-wrap: normal;
 }
-#conversation .cv-table th { position: sticky; top: 0; background: #e9f1e6; }
-#conversation .cv-table tr:nth-child(even) { background: #f7f7f1; }
-#conversation .cv-code-bar span { overflow-wrap: anywhere; }
-#conversation .cv-source summary {
+:is(#conversation, #paper) .cv-table th { position: sticky; top: 0; background: #e9f1e6; }
+:is(#conversation, #paper) .cv-table tr:nth-child(even) { background: #f7f7f1; }
+:is(#conversation, #paper) .cv-code-bar span { flex: 1; overflow-wrap: anywhere; }
+:is(#conversation, #paper) .cv-source summary {
   color: var(--green);
   font-size: 12px;
   padding: 7px 12px;
   cursor: pointer;
 }
-#conversation .cv-drawing {
+:is(#conversation, #paper) .cv-drawing {
   --pencil: #658777;
   background: #fffef8;
   padding: 16px 11px;
@@ -68,17 +68,17 @@
   font-size: 12px;
   line-height: 1.28;
 }
-#conversation .cv-lanes {
+:is(#conversation, #paper) .cv-lanes {
   display: grid;
   grid-auto-rows: auto;
   isolation: isolate;
 }
-#conversation .cv-lane {
+:is(#conversation, #paper) .cv-lane {
   border-left: 1px dashed #aabbac;
   justify-self: center;
   z-index: -1;
 }
-#conversation :is(.cv-actor, .cv-node) {
+:is(#conversation, #paper) :is(.cv-actor, .cv-node) {
   border-radius: 9px;
   color: #265943;
   font-weight: 650;
@@ -86,9 +86,9 @@
   border: 1px solid #c7dbca;
   background: #e6f2e7;
 }
-#conversation .cv-actor { margin: 0 5px; padding: 8px; }
-#conversation .cv-actor:nth-child(4n) { background: #f9eade; color: #774636; border-color: #edcfbb; }
-#conversation .cv-signal {
+:is(#conversation, #paper) .cv-actor { margin: 0 5px; padding: 8px; }
+:is(#conversation, #paper) .cv-actor:nth-child(4n) { background: #f9eade; color: #774636; border-color: #edcfbb; }
+:is(#conversation, #paper) .cv-signal {
   margin-block: 11px 3px;
   text-align: center;
   padding: 2px 4px 6px;
@@ -96,9 +96,9 @@
   border-bottom: 1.5px solid var(--pencil);
   background: #fffef8de;
 }
-#conversation .cv-signal.loop { margin: 10px 7px 3px 50%; border-right: 1px solid var(--pencil); }
-#conversation .cv-signal::after,
-#conversation .cv-edge.pointed::after {
+:is(#conversation, #paper) .cv-signal.loop { margin: 10px 7px 3px 50%; border-right: 1px solid var(--pencil); }
+:is(#conversation, #paper) .cv-signal::after,
+:is(#conversation, #paper) .cv-edge.pointed::after {
   content: '';
   width: 6px;
   height: 6px;
@@ -109,41 +109,41 @@
   border-right: 1.5px solid var(--pencil);
   transform: rotate(45deg);
 }
-#conversation :is(.cv-signal, .cv-edge):is(.back, .loop)::after {
+:is(#conversation, #paper) :is(.cv-signal, .cv-edge):is(.back, .loop)::after {
   right: auto;
   left: 1px;
   transform: rotate(-135deg);
 }
-#conversation .cv-plot { position: relative; margin: 0 auto; }
-#conversation :is(.cv-node, .cv-edge-label) {
+:is(#conversation, #paper) .cv-plot { position: relative; margin: 0 auto; }
+:is(#conversation, #paper) :is(.cv-node, .cv-edge-label) {
   position: absolute;
   transform: translate(-50%, -50%);
   white-space: nowrap;
 }
-#conversation .cv-node-title { line-height: 34px; }
-#conversation .cv-node.decision { background: #fff0d9; border-color: #e9cf9f; color: #754b1c; }
-#conversation .cv-node.round { border-radius: 20px; }
-#conversation .cv-member {
+:is(#conversation, #paper) .cv-node-title { line-height: 34px; }
+:is(#conversation, #paper) .cv-node.decision { background: #fff0d9; border-color: #e9cf9f; color: #754b1c; }
+:is(#conversation, #paper) .cv-node.round { border-radius: 20px; }
+:is(#conversation, #paper) .cv-member {
   background: #f4f8f3;
   font: 11.5px/19px ui-monospace, monospace;
   text-align: left;
   padding-inline: 9px;
 }
-#conversation .cv-member:last-child { border-radius: 0 0 9px 9px; }
-#conversation .cv-edge {
+:is(#conversation, #paper) .cv-member:last-child { border-radius: 0 0 9px 9px; }
+:is(#conversation, #paper) .cv-edge {
   position: absolute;
   border-bottom: 1.5px solid var(--pencil);
   transform-origin: left;
 }
-#conversation .cv-drawing .dotted { border-bottom-style: dashed; }
-#conversation .cv-edge.triangle::after {
+:is(#conversation, #paper) .cv-drawing .dotted { border-bottom-style: dashed; }
+:is(#conversation, #paper) .cv-edge.triangle::after {
   width: 8px;
   height: 8px;
   bottom: -4.6px;
   background: #fffef8;
   border-color: var(--green);
 }
-#conversation .cv-edge.diamond::after {
+:is(#conversation, #paper) .cv-edge.diamond::after {
   content: '';
   position: absolute;
   width: 8px;
@@ -154,8 +154,8 @@
   background: var(--pencil);
   border: 1px solid var(--pencil);
 }
-#conversation .cv-edge.diamond.open::after { background: #fffef8; }
-#conversation .cv-edge-label {
+:is(#conversation, #paper) .cv-edge.diamond.open::after { background: #fffef8; }
+:is(#conversation, #paper) .cv-edge-label {
   background: #fffef8;
   border-radius: 7px;
   padding: 2px 5px;
@@ -163,7 +163,7 @@
   z-index: 1;
 }
 
-#conversation .cv-open-sheet {
+:is(#conversation, #paper) .cv-open-sheet {
   display: inline-flex;
   gap: 5px;
   align-items: center;
@@ -172,8 +172,8 @@
   color: var(--green);
   background: transparent;
 }
-#conversation .cv-open-sheet:hover { background: #e9f1e6; }
-#conversation .cv-code-bar:has(.cv-open-sheet) { flex-wrap: wrap; }
+:is(#conversation, #paper) .cv-open-sheet:hover { background: #e9f1e6; }
+:is(#conversation, #paper) .cv-code-bar:has(.cv-open-sheet) { flex-wrap: wrap; }
 #conversation.cv-focus .cv-open-sheet { display: none; }
 #conversation.cv-focus :is(.cv-table, .cv-drawing) {
   max-height: 65dvh;
@@ -182,15 +182,15 @@
 #conversation.cv-focus .cv-table table { font-size: 0.94em; line-height: 1.56; }
 #conversation.cv-focus .cv-table :is(td,th) { padding: 10px 15px; }
 
-#conversation .cv-syntax-keyword, #conversation .cv-syntax-hunk { color: #755090; font-weight: 650; }
-#conversation .cv-syntax-string, #conversation .cv-syntax-add { color: #23604c; }
-#conversation .cv-syntax-number { color: #8a4f21; }
-#conversation .cv-syntax-note, #conversation .cv-syntax-meta { color: #596e70; }
-#conversation .cv-syntax-add { background: #dcf0df; }
-#conversation .cv-syntax-remove { color: #873f38; background: #fbe6de; }
-#conversation .cv-inspect { min-width: 0; font-size: 12px; color: var(--cv-muted); }
-#conversation .cv-inspect summary { cursor: pointer; padding: 5px 8px; }
-#conversation .cv-inspect[open] { flex: 1 0 100%; }
-#conversation .cv-inspect div { max-height: min(22vh, 220px); overflow: auto; border-radius: 10px; background: #f6f4eb; }
-#conversation .cv-inspect pre { margin: 8px; color: var(--ink); white-space: pre; }
-#conversation .cv-inspect img { display: block; max-width: 100%; max-height: 21vh; margin: auto; }
+:is(#conversation, #paper) .cv-syntax-keyword, :is(#conversation, #paper) .cv-syntax-hunk { color: #755090; font-weight: 650; }
+:is(#conversation, #paper) .cv-syntax-string, :is(#conversation, #paper) .cv-syntax-add { color: #23604c; }
+:is(#conversation, #paper) .cv-syntax-number { color: #8a4f21; }
+:is(#conversation, #paper) .cv-syntax-note, :is(#conversation, #paper) .cv-syntax-meta { color: #596e70; }
+:is(#conversation, #paper) .cv-syntax-add { background: #dcf0df; }
+:is(#conversation, #paper) .cv-syntax-remove { color: #873f38; background: #fbe6de; }
+:is(#conversation, #paper) .cv-inspect { min-width: 0; font-size: 12px; color: var(--cv-muted); }
+:is(#conversation, #paper) .cv-inspect summary { cursor: pointer; padding: 5px 8px; }
+:is(#conversation, #paper) .cv-inspect[open] { flex: 1 0 100%; }
+:is(#conversation, #paper) .cv-inspect div { max-height: min(22vh, 220px); overflow: auto; border-radius: 10px; background: #f6f4eb; }
+:is(#conversation, #paper) .cv-inspect pre { margin: 8px; color: var(--ink); white-space: pre; }
+:is(#conversation, #paper) .cv-inspect img { display: block; max-width: 100%; max-height: 21vh; margin: auto; }

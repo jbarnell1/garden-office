@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { projectOptions } from '../lib/launch.mjs'
-import { glassEnabled, launchPolicy, mayUse, returnToChat } from './policy.mjs'
+import { glassEnabled, launchPolicy, mayUse, officeRequest, returnToChat } from './policy.mjs'
 
 test('only the explicit launch project can opt in to Codex or account limits', () => {
   const path = resolve('Project A')
@@ -125,4 +125,19 @@ test('only the office window in use can take the mouse, and nothing else is gran
   assert.equal(mayUse('pointerLock', { ...office, page: undefined, office: undefined }), false)
   for (const other of ['media', 'geolocation', 'notifications', 'fullscreen', 'keyboardLock', 'clipboard-read', 'hid', 'openExternal', 'display-capture', 'unknown'])
     assert.equal(mayUse(other, office), false, other)
+})
+
+test('a frame in the office may hold only a page the server has open', () => {
+  const host = 'http://127.0.0.1:4173'
+  const held = '/' + 'a'.repeat(48) + '/'
+  const allows = officeRequest(host + '/token/', (path) => path.startsWith(held))
+  assert.ok(allows(host + '/token/studio.js', 'script'))
+  assert.ok(allows(host + held + 'report.html', 'subFrame'))
+  assert.ok(allows(host + held + 'picture.png', 'image'))
+  assert.equal(allows(host + '/token/index.html', 'subFrame'), false)
+  assert.equal(allows(host + held + 'report.html', 'mainFrame'), false)
+  assert.equal(allows(host + held + 'report.html', 'xhr'), false)
+  for (const raw of ['http://127.0.0.1:4174' + held, 'https://example.org' + held, 'http://a@127.0.0.1:4173' + held, 'nonsense'])
+    assert.equal(allows(raw, 'subFrame'), false)
+  assert.equal(officeRequest(host + '/token/')(host + held, 'subFrame'), false)
 })

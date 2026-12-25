@@ -37,7 +37,7 @@ export function validateSites(rows, validOrigin) {
     if (
       !validOrigin(origin) ||
       origins.has(origin) ||
-      !Object.hasOwn(serviceNames, service) ||
+      !Object.hasOwn(siteNames, service) ||
       typeof service !== 'string' ||
       !modes.includes(mode) ||
       (environment !== '' && !environments.includes(environment)) ||
@@ -67,10 +67,33 @@ export const githubSite = {
   environment: '',
   assets: [],
 }
+// Pages people share from Claude and ChatGPT. Claude draws what somebody made
+// on a domain of its own, so that one domain may sit inside the page. Seen on
+// live public pages, December 2026.
+const sharedSites = [
+  {
+    service: 'claude',
+    mode: 'remember',
+    origin: 'https://claude.ai',
+    environment: '',
+    assets: ['https://assets-proxy.anthropic.com', 'https://s-cdn.anthropic.com', 'https://cdnjs.cloudflare.com'],
+    content: 'claudeusercontent.com',
+  },
+  { service: 'chatgpt', mode: 'remember', origin: 'https://chatgpt.com', environment: '', assets: [] },
+]
+/** Services the office knows by address, besides the ones a build configures. */
+export const siteNames = Object.freeze({ ...serviceNames, claude: 'Claude', chatgpt: 'ChatGPT' })
 /** @param {{origin:string,github:boolean}} target @param {Site[]} rules */
 export function siteFor(target, rules) {
-  return rules.find((r) => r.origin === target.origin) ?? (target.github ? githubSite : undefined)
+  return (
+    rules.find((r) => r.origin === target.origin) ??
+    (target.github ? githubSite : sharedSites.find((site) => site.origin === target.origin))
+  )
 }
+// Older Claude links lead through another address. Go straight to the page.
+/** @param {string} href */
+export const sharedAddress = (href) =>
+  href.replace(/^https:\/\/claude\.site\/(?:public\/)?artifacts\/([a-f0-9-]{36})\/?$/i, 'https://claude.ai/public/artifacts/$1')
 /** @param {string} token @param {Site[]} rules */
 export function resolveReference(token, rules) {
   const match = /^([A-Z][A-Z0-9]{1,15})-([1-9]\d{0,8})$/.exec(token)

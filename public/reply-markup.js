@@ -1,15 +1,19 @@
 import { decorateLink, referenceUrl } from './connected-sites.js'
 import { webAddress } from './web-address.js'
 import { lexer } from './marked.js'
+import { documentName, documentPath } from './contracts-documents.js'
+import { icon } from './studio-ui.js'
 
 // Use Marked's GFM tokenizer only. A reply can contain arbitrary HTML,
 // image URLs and model-invented protocols. Only web links get a preview button.
 // Cap the source before lexing, including possible expansion of sparse
 // tables, and check the resulting tree before spending a DOM node budget.
-export function replyTokens(text, budget = { remaining: 640 }) {
-  if (!text || text.length > 16384 || budget.remaining <= 0) return
+const replySize = { text: 16384, lines: 350, line: 2048 }
+export function replyTokens(text, budget = { remaining: 640 }, size = replySize) {
+  if (!text || text.length > size.text || budget.remaining <= 0) return
   const lines = text.split('\n')
-  if (lines.length > 350 || lines.some((line) => line.length > 2048 || line.split('|').length > 34)) return
+  if (lines.length > size.lines || lines.some((line) => line.length > size.line || line.split('|').length > 34))
+    return
   function allow(tokens, depth) {
     if (depth > 12) return false
     for (const token of tokens) {
@@ -31,7 +35,29 @@ export function replyTokens(text, budget = { remaining: 640 }) {
   }
 }
 
-export function prose(text, budget, code) {
+// Names of files that read better as a page. A site's own path keeps its
+// address, so github.com/team/repo/README.md is still a web link.
+const fileNames =
+  /(?:^|[\s("'“‘])((?:[a-z]:[\\/]|\.{0,2}[\\/])?(?:[\w.@+-]+[\\/])*[\w.@+-]*\w\.(?:md|markdown|html?|svg|png|jpe?g|gif|webp)(?::\d+(?:-\d+)?)?)(?=$|[\s,;:!?)"'”’]|\.(?:\s|$))/gi
+const siteFirst = /^(?:[a-z0-9-]+\.)+[a-z]{2,}[\\/]/i
+
+/** A button that opens a file from the project. It holds a name, never a promise that the file is there. */
+export function documentLink(path, label = path) {
+  const el = document.createElement('button')
+  el.type = 'button'
+  el.className = 'ws-link ws-file'
+  el.innerHTML = icon('file-text', 14)
+  el.append(label)
+  el.title = path
+  el.dataset.document = path
+  el.setAttribute('aria-label', label + ' · Open ' + documentName(path))
+  el.setAttribute('aria-haspopup', 'dialog')
+  return el
+}
+
+// A document has room for more than a reply, and says how to draw its own
+// pictures, links to other places in it and pieces of HTML.
+export function prose(text, budget, code, { size, open = documentLink, image, html, heading } = {}) {
   function add(parent, tag, value) {
     const el = document.createElement(tag)
     if (value !== undefined) el.textContent = value
@@ -76,9 +102,22 @@ export function prose(text, budget, code) {
     parent.append(text.slice(last))
   }
   function plain(parent, text) {
+    let last = 0
+    for (const match of text.matchAll(fileNames)) {
+      const name = match[1]
+      const file = !siteFirst.test(name) && documentPath(name)
+      const button = file && budget.remaining-- > 0 && open(file, name)
+      if (!button) continue
+      const i = match.index + match[0].length - name.length
+      addresses(parent, text.slice(last, i))
+      parent.append(button)
+      last = i + name.length
+    }
+    addresses(parent, text.slice(last))
+  }
+  function addresses(parent, text) {
     // GFM already covers protocol links and www. Also accept bare site paths
-    // and explicit ports from dev servers, without guessing at local filenames.
-
+    // and explicit ports from dev servers.
     let last = 0
     for (const match of text.matchAll(bare)) {
       if (budget.remaining-- <= 0) break
@@ -123,12 +162,23 @@ export function prose(text, budget, code) {
             : token.href.startsWith('//')
               ? 'https:' + token.href
               : token.href
+          // An address without a protocol can end like a file: site.dev/a.md.
+          const file = !siteFirst.test(href) && documentPath(href)
+          const button = (file || (heading && href.startsWith('#'))) && open(file || href, labelText(token))
+          if (button) {
+            parent.append(button)
+            break
+          }
           const implicit = href.match(bare)?.[0] === href && !/^https?:/i.test(href)
           link(parent, implicit ? implicitAddress(href) : href, labelText(token), token.raw)
           break
         }
         case 'heading':
-          render(add(parent, 'h' + Math.min(6, token.depth + 2)), token.tokens)
+          {
+            const title = add(parent, 'h' + Math.min(6, token.depth + (heading ? 1 : 2)))
+            render(title, token.tokens)
+            heading?.(title)
+          }
           break
         case 'paragraph':
           render(add(parent, 'p'), token.tokens)
@@ -163,19 +213,26 @@ export function prose(text, budget, code) {
           parent.append(code(token.text, token.lang))
           break
         case 'codespan':
-          add(parent, 'code', token.text)
+          {
+            const file = !/\s/.test(token.text) && !siteFirst.test(token.text) && documentPath(token.text)
+            const button = file && open(file, token.text)
+            if (button) parent.append(button)
+            else add(parent, 'code', token.text)
+          }
           break
         case 'escape':
           parent.append(token.text)
           break
-        default:
+        default: {
           // Preserve images and raw HTML without fetching or interpreting them.
-          parent.append(token.raw)
+          const drawn = token.type === 'image' ? image?.(token) : token.type === 'html' && html?.(token)
+          parent.append(drawn || token.raw)
+        }
       }
     }
   }
   const root = document.createDocumentFragment()
-  const tokens = replyTokens(text, budget)
+  const tokens = replyTokens(text, budget, size)
   if (tokens) render(root, tokens)
   else add(root, 'p', text)
   return root

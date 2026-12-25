@@ -1,4 +1,4 @@
-#conversation .cv-text .ws-link,
+:is(#conversation, #paper) .cv-text .ws-link,
 .ws-link {
   display: inline;
   min-height: 0;
@@ -27,7 +27,7 @@
   background: #e3efdf;
   text-decoration-color: currentColor;
 }
-#workspace {
+:is(#workspace, .ws-window) {
   box-sizing: border-box;
   padding: 10px;
   overflow: hidden;
@@ -47,32 +47,32 @@
     width 0.27s cubic-bezier(0.22, 0.85, 0.27, 1),
     height 0.27s cubic-bezier(0.22, 0.85, 0.27, 1);
 }
-#workspace[open] {
+:is(#workspace, .ws-window)[open] {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   animation: ws-arrive 0.25s ease-out;
 }
-#workspace::backdrop {
+:is(#workspace, .ws-window)::backdrop {
   background: #233d3229;
   backdrop-filter: blur(7px);
   animation: ws-veil 0.25s ease-out;
 }
-#workspace.ws-live {
+:is(#workspace, .ws-window).ws-live {
   width: min(1200px, 94vw);
   height: 91dvh;
 }
-#workspace.ws-settled {
+:is(#workspace, .ws-window).ws-settled {
   transition: none;
 }
-#workspace.ws-wide {
+:is(#workspace, .ws-window).ws-wide {
   width: calc(100vw - 12px);
   height: calc(100dvh - 12px);
   transition: none;
 }
-#workspace.ws-leaving {
+:is(#workspace, .ws-window).ws-leaving {
   animation: ws-arrive 0.16s ease-in reverse forwards;
 }
-#workspace.ws-leaving::backdrop {
+:is(#workspace, .ws-window).ws-leaving::backdrop {
   animation: ws-veil 0.16s ease-in reverse forwards;
 }
 @keyframes ws-arrive {
@@ -136,11 +136,11 @@
 .ws-tools {
   gap: 2px;
 }
-#workspace .ws-tools button {
+:is(#workspace, .ws-window) .ws-tools button {
   border-radius: 50%;
   color: #3b5d49;
 }
-#workspace .ws-tools button:last-child {
+:is(#workspace, .ws-window) .ws-tools button:last-child {
   background: #ffffffce;
   border: 1px solid #dee6dc;
 }
@@ -168,7 +168,7 @@
   width: 46px;
   height: 46px;
 }
-#workspace h2 {
+:is(#workspace, .ws-window) h2 {
   color: var(--ink);
   text-transform: none;
   font:
@@ -178,7 +178,7 @@
   margin: 5px 0 9px;
   overflow-wrap: anywhere;
 }
-#workspace p {
+:is(#workspace, .ws-window) p {
   font-size: 14px;
   line-height: 1.45;
   max-width: 336px;
@@ -214,23 +214,23 @@
   border-radius: 9px;
   background: #fafef8;
 }
-#workspace .ws-profile button {
+:is(#workspace, .ws-window) .ws-profile button {
   font-size: 12px;
   color: #8c503c;
 }
 .ws-actions {
   margin-top: 16px;
 }
-#workspace .ws-actions > * {
+:is(#workspace, .ws-window) .ws-actions > * {
   padding: 10px 18px;
   border-radius: 22px;
 }
-#workspace .ws-primary,
+:is(#workspace, .ws-window) .ws-primary,
 .ws-return {
   background: var(--green);
   color: white;
 }
-#workspace .ws-primary:hover,
+:is(#workspace, .ws-window) .ws-primary:hover,
 .ws-return:hover {
   background: #346c53;
 }
@@ -261,17 +261,17 @@
   animation: ws-arrive 0.24s ease-out;
 }
 @media (max-width: 620px) {
-  #workspace.ws-live .ws-bar {
+  :is(#workspace, .ws-window).ws-live .ws-bar {
     flex-wrap: wrap;
     gap: 3px;
     justify-content: center;
   }
-  #workspace.ws-live .ws-title {
+  :is(#workspace, .ws-window).ws-live .ws-title {
     flex-basis: 100%;
     text-align: center;
   }
-  #workspace.ws-live .ws-title small,
-  #workspace.ws-live .ws-mark,
+  :is(#workspace, .ws-window).ws-live .ws-title small,
+  :is(#workspace, .ws-window).ws-live .ws-mark,
   .ws-mark {
     display: none;
   }
@@ -284,23 +284,23 @@
   .ws-actions {
     margin-top: 10px;
   }
-  #workspace h2 {
+  :is(#workspace, .ws-window) h2 {
     margin-block: 4px;
   }
   .ws-title strong {
     font-size: 13px;
   }
 }
-#workspace.ws-still,
-#workspace.ws-still[open],
-#workspace.ws-still::backdrop {
+:is(#workspace, .ws-window).ws-still,
+:is(#workspace, .ws-window).ws-still[open],
+:is(#workspace, .ws-window).ws-still::backdrop {
   animation: none;
   transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  #workspace,
-  #workspace[open],
-  #workspace::backdrop,
+  :is(#workspace, .ws-window),
+  :is(#workspace, .ws-window)[open],
+  :is(#workspace, .ws-window)::backdrop,
   .ws-return:not(.ws-still):popover-open {
     animation: none;
     transition: none;
@@ -319,11 +319,19 @@
   --site: #386767;
   --tint: #dff2ec;
 }
+[data-platform='claude'] {
+  --site: #9c4f2c;
+  --tint: #fcede2;
+}
+[data-platform='chatgpt'] {
+  --site: #2d6757;
+  --tint: #e4f3ec;
+}
 [data-platform='grafana'] {
   --site: #985226;
   --tint: #fff0da;
 }
-#conversation .cv-text .ws-link[data-platform],
+:is(#conversation, #paper) .cv-text .ws-link[data-platform],
 .ws-link[data-platform] {
   color: var(--site);
   background: var(--tint);
@@ -338,7 +346,7 @@
   vertical-align: -0.14em;
   margin-right: 0.25em;
 }
-#conversation .cv-text p:has(> .ws-link[data-platform]:only-child) {
+:is(#conversation, #paper) .cv-text p:has(> .ws-link[data-platform]:only-child) {
   line-height: 1.8;
 }
 @media (min-width: 701px) {
@@ -375,7 +383,7 @@
   background: #ffe1cd;
   color: #8d3826;
 }
-#workspace:has([data-env='production']) .ws-primary {
+:is(#workspace, .ws-window):has([data-env='production']) .ws-primary {
   background: #963f2e;
 }
 .ws-return {
@@ -424,31 +432,31 @@
   margin-top: 3px;
   color: var(--quiet);
 }
-#workspace.ws-live:has(.ws-example) {
+:is(#workspace, .ws-window).ws-live:has(.ws-example) {
   width: min(780px, 94vw);
   height: min(660px, 92dvh);
 }
-#workspace.ws-wide:has(.ws-example) {
+:is(#workspace, .ws-window).ws-wide:has(.ws-example) {
   width: 98vw;
   height: 97dvh;
 }
-#workspace .ws-example {
+:is(#workspace, .ws-window) .ws-example {
   margin: auto;
   width: min(580px, 100%);
   padding: clamp(18px, 4vw, 40px);
   line-height: 1.6;
 }
-#workspace .ws-example h2 {
+:is(#workspace, .ws-window) .ws-example h2 {
   font-size: clamp(26px, 3vw, 38px);
   line-height: 1.2;
   margin: 14px 0;
 }
-#workspace .ws-example small {
+:is(#workspace, .ws-window) .ws-example small {
   color: var(--site);
   font-weight: 600;
   letter-spacing: 0.03em;
 }
-#workspace .ws-example strong {
+:is(#workspace, .ws-window) .ws-example strong {
   display: inline-block;
   background: var(--tint);
   color: var(--site);
@@ -456,7 +464,7 @@
   border-radius: 16px;
   font-size: 13px;
 }
-#workspace .ws-example p {
+:is(#workspace, .ws-window) .ws-example p {
   max-width: none;
   font-size: 16px;
   margin: 15px 0;
@@ -509,7 +517,7 @@
   }
 }
 
-#workspace .ws-tools [data-ws='park'] {
+:is(#workspace, .ws-window) .ws-tools [data-ws='park'] {
   border-radius: 22px;
   padding-inline: 10px;
   background: var(--soft);
@@ -518,7 +526,7 @@
   width: auto;
 }
 @media (max-width: 790px) {
-  #workspace .ws-tools [data-ws='park'] {
+  :is(#workspace, .ws-window) .ws-tools [data-ws='park'] {
     font-size: 0;
     gap: 0;
     padding-inline: 8px;

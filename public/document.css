@@ -1,0 +1,212 @@
+/* A page from the project, read like paper. Replies lend it their type and
+   tables. Everything here belongs to the open document only. */
+#document {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+#document[open] {
+  --cv-accent: #6b957a;
+  --cv-muted: #5d7064;
+}
+#document.ws-live:not(.ws-wide):has(#paper[data-kind='list']) {
+  width: min(620px, 94vw);
+  height: min(640px, 91dvh);
+}
+#document.ws-live:not(.ws-wide):has(#paper[data-kind='words']) {
+  width: min(900px, 94vw);
+}
+#paper {
+  position: relative;
+  outline: none;
+  scroll-padding-top: 20px;
+}
+#paper > .cv-text {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: clamp(22px, 5vw, 58px) clamp(18px, 5vw, 48px) 72px;
+  height: max-content;
+  font-size: 16px;
+  line-height: 1.66;
+  overflow-wrap: break-word;
+}
+#document #paper .cv-text p {
+  max-width: none;
+  margin: 0 0 0.95em;
+  font-size: inherit;
+  line-height: inherit;
+  color: var(--ink);
+}
+#paper .cv-text :is(li, blockquote) > p:last-child {
+  margin-bottom: 0;
+}
+#document #paper .cv-text h2 {
+  font: 500 clamp(30px, 4.4vw, 42px)/1.12 Fraunces, serif;
+  letter-spacing: -0.03em;
+  margin: 0 0 0.62em;
+}
+#paper .cv-text h3 {
+  font-size: 25px;
+  margin: 1.7em 0 0.5em;
+}
+#paper .cv-text h4 {
+  font-size: 18.5px;
+  margin: 1.5em 0 0.4em;
+}
+#paper .cv-text :is(h2, h3, h4, h5, h6):focus {
+  outline: none;
+}
+#paper .cv-text :is(ol, ul) {
+  margin: 0.7em 0 1em;
+}
+#paper .cv-table {
+  max-height: none;
+  margin: 1.1em 0 1.4em;
+}
+#paper .cv-table table {
+  font-size: 14.5px;
+}
+#paper :is(code, pre) {
+  font: 13.5px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+  tab-size: 2;
+}
+#paper code {
+  background: #ecf0e8;
+  color: #2a5742;
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+#paper .cv-code {
+  margin: 1.1em 0 1.3em;
+  border-radius: 13px;
+  background: #f1f3ed;
+  border: 1px solid #e2e7de;
+}
+#paper .cv-code-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #596c60;
+  font: 500 12px/1.4 DM, sans-serif;
+  padding: 4px 4px 4px 14px;
+  border-bottom: 1px solid #dde4dc;
+}
+#paper .cv-code-bar span {
+  flex: 1;
+}
+#paper .cv-code-bar button {
+  font-size: 12px;
+  min-height: 30px;
+  padding: 3px 8px;
+  color: var(--cv-muted);
+}
+#paper .cv-code pre {
+  overflow-x: auto;
+  white-space: pre;
+  margin: 12px 14px;
+  padding-bottom: 4px;
+}
+#paper .cv-drawing {
+  max-height: none;
+}
+#paper .cv-text > :is(p, div):not([class]) img,
+#paper .cv-text img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  vertical-align: middle;
+}
+.paper-missing {
+  display: inline-block;
+  padding: 3px 11px;
+  border-radius: 12px;
+  background: #f3f1e6;
+  color: #6a6a55;
+  font-size: 13px;
+}
+.paper-settings {
+  margin-bottom: 22px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.paper-settings summary {
+  cursor: pointer;
+}
+.paper-settings pre {
+  white-space: pre-wrap;
+  background: #f4f5ed;
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.ws-file svg {
+  display: inline-block;
+  vertical-align: -0.16em;
+  margin-right: 0.24em;
+}
+.ws-link:is(.ws-file, .ws-here)::after {
+  content: none;
+}
+.paper-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 100%;
+  border: 0;
+  background: white;
+}
+.paper-picture {
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.paper-list {
+  list-style: none;
+  width: 100%;
+  margin: 0;
+  padding: 10px;
+}
+#document .paper-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  text-align: left;
+  color: var(--green);
+}
+#document .paper-list button:is(:hover, :focus-visible) {
+  background: var(--soft);
+}
+.paper-list svg {
+  flex: none;
+}
+.paper-list span {
+  flex: 1;
+  min-width: 0;
+}
+.paper-list :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.paper-list b {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.paper-list small,
+.paper-list time {
+  color: var(--quiet);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.paper-list time {
+  flex: none;
+}
+@media (max-width: 620px) {
+  #paper > .cv-text {
+    font-size: 15.5px;
+  }
+}

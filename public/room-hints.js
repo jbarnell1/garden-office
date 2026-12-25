@@ -4,6 +4,7 @@ const titles = {
   telescope: 'Stargaze',
   exhibit: 'Visit the desk',
   records: 'Visit the turntable',
+  library: 'Read the project’s pages',
   gather: 'Start or resume standup',
   light: 'Light and landscape',
   layout: 'Plan the layout',

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { conversationSample } from '../public/conversation-demo.js'
@@ -143,4 +144,17 @@ test('fictional Copilot review exercises the fixed sample without applying a dec
   f.sample.respond(f.view.id, question.key, { answer: 'Another answer' })
   f.flush()
   assert.equal(f.last, before)
+})
+
+test('the practice chat never loads the API that waits for it', async () => {
+  const seen = new Set()
+  const follow = async (name) => {
+    if (seen.has(name)) return
+    seen.add(name)
+    const source = await readFile(new URL('../public/' + name, import.meta.url), 'utf8')
+    for (const [, next] of source.matchAll(/^(?:import|export|\})[^'\n]*'\.\/([\w-]+\.js)'/gm)) await follow(next)
+  }
+  await follow('conversation-demo.js')
+  assert.ok(seen.has('document-window.js') && seen.has('reply-markup.js'))
+  assert.equal(seen.has('api.js'), false, 'the hosted demo would never finish loading')
 })

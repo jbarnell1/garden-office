@@ -133,6 +133,7 @@ function layout(uploads, newConversation, switchConversation, profile, configure
       <div class="cv-bar">
         ${uploads ? `${control('attach', 'Attach image, text or code', 'plus')}<input type="file" hidden multiple>` : ''}
         <button type="button" data-chat="review" aria-label="Review tracked changes" title="Review tracked changes" hidden>${icon('git-branch', 16)}</button>
+        <button type="button" data-chat="pages" aria-label="Read pages in this folder" title="Read pages in this folder" aria-haspopup="dialog" hidden>${icon('book-open', 16)}</button>
         <small class="cv-help"></small>
         <small class="cv-usage" hidden></small>
         <button type="button" data-chat="interrupt" hidden>${icon('circle-pause', 16)} Interrupt</button>
@@ -174,6 +175,7 @@ export function conversationPanel({
   team,
   departure,
   review,
+  pages,
   profile,
   savedDraft,
   voice = false,
@@ -636,6 +638,9 @@ export function conversationPanel({
     if (newConversation) button('new').onclick = () => navigate(v, newConversation)
     v.review = button('review')
     if (review) v.review.onclick = () => navigate(v, review)
+    v.pages = button('pages')
+    v.pages.hidden = !pages
+    if (pages) v.pages.onclick = () => navigate(v, (id) => pages(id, v.pages))
     v.team = button('team')
     if (team) v.team.onclick = () => navigate(v, team)
     if (switchConversation) button('switch').onclick = () => navigate(v, switchConversation)

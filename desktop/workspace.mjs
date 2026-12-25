@@ -94,7 +94,7 @@ export function workspaceController(rules = sites) {
       return { action: 'deny' }
     })
     const guard = (event) => {
-      if (!event.isMainFrame || !allowedRequest(target, event.url, 'mainFrame')) {
+      if (!allowedRequest(target, event.url, event.isMainFrame ? 'mainFrame' : 'subFrame')) {
         event.preventDefault()
         if (event.isMainFrame) send('blocked')
       }

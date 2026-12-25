@@ -37,6 +37,7 @@ import { readChanges } from './lib/changes.mjs'
 import { readWorktreeOverview } from './lib/worktree-overview.mjs'
 import { readActivity } from './lib/activity.mjs'
 import { folderRound, withFolders } from './lib/folder-round.mjs'
+import { documents } from './lib/documents.mjs'
 
 const types = {
   '.html': 'text/html',
@@ -118,6 +119,16 @@ export async function startServer({
   const team =
     chats &&
     teams(chats, undefined, { root, project: local.id }, local.git && experimentCheckout(connections))
+  // Reading a page needs a desk that works in its folder, or a folder this
+  // office already shows changes for.
+  const pages =
+    chats &&
+    documents(async ({ chat, tree }) => {
+      if (chat) return chats.folderOf(chat)
+      const all = await reviewed.sources()
+      const found = all.filter((s) => (tree === null ? !s.row || s.row.current : s.row?.id === tree))
+      return found.length === 1 && !found[0].row?.missing ? found[0].path : undefined
+    })
   const inbox = chats && projectInbox(root, local.id)
   const terminals = terminalReturns(async () => {
     if (rehearsal) return []
@@ -194,6 +205,15 @@ export async function startServer({
       res.end(data)
     }
     const json = (data) => send(200, JSON.stringify(data), 'application/json')
+    // A page from the project has its own address and rules. It never learns
+    // the office's address, and only a frame in the office can show it.
+    if (pages && req.headers.host === host && pages.holds(req.url)) {
+      if (req.method !== 'GET' || req.headers.origin || epoch?.aborted) return send(403, 'Denied')
+      const page = await pages.serve(req.url, origin).catch(() => undefined)
+      if (!page) return send(404, 'Missing')
+      res.writeHead(200, { 'Content-Type': page.type, ...page.headers })
+      return res.end(page.data)
+    }
     if (
       req.headers.host !== host ||
       (req.headers.origin && req.headers.origin !== origin) ||
@@ -301,6 +321,18 @@ export async function startServer({
         } finally {
           res.off('close', cancel)
           checkingPull = false
+        }
+      }
+      if (file === 'api/documents') {
+        if (!pages || !allows('documents') || query !== undefined) return send(403, 'Denied')
+        const body = await jsonBody(req, 400000)
+        const job = new AbortController()
+        const cancel = () => job.abort()
+        res.once('close', cancel)
+        try {
+          return json(await pages.request(body, epoch ? AbortSignal.any([epoch, job.signal]) : job.signal))
+        } finally {
+          res.off('close', cancel)
         }
       }
       if (file === 'api/folder-round') {
@@ -547,6 +579,7 @@ export async function startServer({
     ...(visit && {
       setResting: (on) => {
         if (on) reviews?.clear()
+        if (on) pages?.clear()
         if (on) team.suspend()
         return visit.setResting(on)
       },
@@ -555,6 +588,7 @@ export async function startServer({
       native && { resolveChat: (...args) => (visit?.signal.aborted ? undefined : reader.link(...args)) }),
     ...(native && {
       resolvePullFiles: reviews?.resolve,
+      holdsPage: (pathname) => !visit?.signal.aborted && !!pages?.holds(pathname),
       ...(workspaces && {
         workspaces: {
           connect: workspaces.connect,

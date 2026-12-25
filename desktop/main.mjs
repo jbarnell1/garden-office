@@ -43,6 +43,7 @@ import {
   launchPolicy,
   returnToChat,
   mayUse,
+  officeRequest,
 } from './policy.mjs'
 
 app.setName('Garden Office')
@@ -449,10 +450,10 @@ ipcMain.handle('garden:return-chat', async (event, session) => {
 })
 nativeTheme.on('updated', applyGlass)
 
-function privateSession(allows) {
+function privateSession(allows, request) {
   const ses = session.fromPartition('garden-' + randomUUID(), { cache: false })
   ses.webRequest.onBeforeRequest((details, done) => {
-    done({ cancel: details.resourceType === 'subFrame' || !allows(details.url) })
+    done({ cancel: !request(details.url, details.resourceType) })
   })
   ses.on('will-download', (event) => event.preventDefault())
   const allowed = (contents, permission, details) =>
@@ -590,7 +591,7 @@ async function openProject(options, folder, startWatch = false, switching = fals
       autoHideMenuBar: !isMac,
       ...(isMac && { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 20 } }),
       webPreferences: {
-        session: privateSession(allows),
+        session: privateSession(allows, officeRequest(server.url, server.holdsPage)),
         preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)),
         sandbox: true,
         contextIsolation: true,

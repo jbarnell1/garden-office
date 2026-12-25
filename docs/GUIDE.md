@@ -246,6 +246,7 @@ Press **?** to see available commands. Type a word like “weather” or “appr
 | **S** | Look out from a free seat on the terrace. |
 | **F** | Tend the fire, call the koi or touch the water in view. |
 | **R** | Visit the turntable. Press Tab to reach the power button. |
+| **D** | [Read the project’s pages](#read-a-page-or-note-from-the-project). |
 | **I** | [Step inside](#step-inside) and walk around. |
 | **M** | Mute music and landscape sounds. Another press leaves them muted. |
 | **0** | Reset the camera. |
@@ -476,7 +477,21 @@ Select a web link in an agent reply to preview its destination. Check the actual
 
 On desktop, choose **Open here**. Expand for a wide diff or use **Set aside** (the minimize icon on smaller screens) to continue chatting. Keep up to four pages open. The layers button beside the agent brings back the same page or shows the pages you’ve set aside. Close a page with **×** or **Escape** to free a place. [Try the fictional release](https://jbarnell1.github.io/garden-office/#release) or read the [workspace guide](CONNECTED-WORKSPACES.md). Save work on the site before switching projects or leaving the office.
 
-**This visit** starts fresh. For GitHub.com and other sites configured to remember sessions, choose **Work** or **Personal** to keep a separate sign-in across projects on this device. To clear one, close its open pages, preview a link for that site, select that profile and choose **Forget sign-in**. Check which account is active. Browser, CLI and office sessions are independent. If sign-in needs another site or the page looks incomplete, the arrow opens the original link in your browser after confirmation. The browser viewer and web demo use a new tab for real sites. The demo’s release pages are local examples.
+**This visit** starts fresh. For GitHub.com, Claude, ChatGPT and other sites configured to remember sessions, choose **Work** or **Personal** to keep a separate sign-in across projects on this device. To clear one, close its open pages, preview a link for that site, select that profile and choose **Forget sign-in**. Check which account is active. Browser, CLI and office sessions are independent. If sign-in needs another site or the page looks incomplete, the arrow opens the original link in your browser after confirmation. The browser viewer and web demo use a new tab for real sites. The demo’s release pages are local examples.
+
+### Read a page or note from the project
+
+When an agent mentions a file such as `docs/plan.md` or `report.html`, select its name to read it in the office. Markdown is laid out as a document with its tables, checklists, diagrams and pictures. HTML opens as a page. Links between files in the folder work, and the back arrow returns. **Set aside** keeps your place while you chat.
+
+![A plan written in Markdown, open beside the conversation that made it](screenshots/read-a-plan.webp)
+
+To see everything there is to read, choose the **bookcase** in the corner of the room, press **D**, or walk up to it. The book beside a conversation does the same for that desk’s folder. The list is newest first and leaves out hidden folders, `node_modules` and build output. When a reply contains a whole HTML page, SVG or Markdown file, **View as page** opens it without saving anything.
+
+If a page has code in it, the office asks first. **Only show it** lays it out with nothing running. **Open and run** lets its buttons and charts work. Either way the page is sealed: it can’t see your office, use the internet or send a form. A page that loads its charts or fonts from the internet will look incomplete, and a note says so. Open that one in your browser.
+
+The office reads files only in the folder the desk works in, or one you connected. It never changes them. Pages can be up to 4 MB and notes up to 512 KB.
+
+**Shared Claude and ChatGPT pages.** A link to a published Claude artifact, a ChatGPT canvas or a shared chat opens like any other site. In the desktop app choose **Open here**. Public pages need no sign-in. For a private one, choose **Work** or **Personal** and sign in. If the sign-in goes through another company’s page, use the arrow to open it in your browser. The browser viewer opens these in a new tab. The office can’t read your Claude or ChatGPT chats, so to bring in something private, share it or save it in the project folder.
 
 ### Check a pull request
 

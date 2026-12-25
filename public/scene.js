@@ -1570,6 +1570,9 @@ export function createStudio(canvas) {
         ...(structure.hearthPose
           ? [{ id: 'fire', title: 'Fireplace', x: -plan.width / 2 + 1.75, z: back + 1.35, look: [-plan.width / 2 + 0.48, back + 1.225], high: 0.85 }]
           : []),
+        ...(plan.headquarters
+          ? []
+          : [{ id: 'library', title: 'Bookcase', x: -plan.width / 2 + 1.9, z: back + 1.5, look: [-plan.width / 2 + 0.3, back + 1.24], high: 2.05 }]),
         ...((plan.storey ?? plan.floor) > 1
           ? []
           : [{ id: 'board', title: 'Planning board', x: plan.floor ? 0 : lobbyBoard.x, z: back + 1.55, look: [plan.floor ? 0 : lobbyBoard.x, back + 0.24], high: plan.floor ? 1.635 : lobbyBoard.y }]),

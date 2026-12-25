@@ -570,6 +570,16 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 
 **Timber, hands and faces.** One ash grain runs through floors, ceilings and furniture, and chairs are woven like the sofa. Outdoor rails, signs and benches show the grain of the wood they were cut from. Hands hang relaxed until they have something to do. Backs round over a keyboard, necks bend and shoulders lift with an arm. New names are dealt across all sixteen faces, so people who arrive together no longer look alike.
 
+### 24. Read what they made
+
+**24.1 to 24.3 are built and checked with made-up projects.** A real provider’s own reports, a Mac and a signed-in Claude or ChatGPT page are still to be tried. Agents leave plans, notes and small pages behind. Those should open where the conversation is, the way tickets and pull requests already do.
+
+1. **24.1 · Open a page from the project.** A file name in a reply opens Markdown, HTML or a picture beside the chat, set aside and picked up like any other page. The office reads only the folder that desk works in, or one you connected yourself.
+2. **24.2 · The bookcase holds them.** Choose the bookcase from above, walk up to it or press **D** to see what the folder has to read, newest first.
+3. **24.3 · Pages people share.** A shared Claude page or ChatGPT canvas opens in the desktop app’s window by its exact address. Anything that needs another site still goes to the browser.
+
+**Pass when** a page written by an agent can be read and used without leaving the office, and a hostile one can’t reach the office, the network or anything outside its folder. Record made-up and live results separately.
+
 ## Pixel Agents coverage
 
 Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.

@@ -57,6 +57,8 @@ Choosing **Resume a conversation** for Claude Code checks the selected local pro
 
 **Browse Codex or Copilot** starts the reviewed local executable for an explicit folder-scoped list request. Local protocol results may contain previews. The picker projects only a bounded title, time, availability and a temporary opaque selection. The provider may derive its title from a prompt. The reviewed selection expires after two minutes. A separate connection confirmation is required before loading history.
 
+**Pages and notes.** Opening a file reads it from the folder that desk works in, or one you connected, and shows it in the window. Listing a folder reads names and dates. Nothing is copied, saved or sent to a provider, and the file’s text stays in memory until you close it. A page from the project can’t use the network. A shared Claude or ChatGPT link loads from that service only after you choose **Open here**, and the service sees an ordinary visit.
+
 ### Conversations you open in the office
 
 **New conversation** checks for native executables. The review screen receives the resolved project folder and application path. Trusting them starts a CLI with your account environment. Codex desktop sign-in opens a verified provider login URL in your browser. Credentials remain managed by Codex. Provider hooks, configured tools and model requests may transmit data, change files or incur usage.

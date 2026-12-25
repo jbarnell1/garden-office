@@ -1,6 +1,6 @@
 # Garden Office · downstream Electron build
 
-**Contract revision 6** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
+**Contract revision 7** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
 
 Garden Office is a local desktop workspace for conversations with installed coding assistants. The 3D office shows people, projects and requests for attention. Provider tools keep their credentials, permissions and execution. Each person runs an independent app.
 
@@ -17,6 +17,15 @@ Garden Office is a local desktop workspace for conversations with installed codi
 - Follow [Mac builds](MAC.md) with native Node 22.12+ per target architecture. Run `npm run mac:check`, `npm run mac:build` and the unsigned app checks before signing. Keep the original digest for that step. Test a fresh install and an upgrade separately, including stored project choices, CLI discovery from Finder, hooks at the final install path and a fictional conversation.
 - For direct DMG distribution, confirm access to a **Developer ID Application** identity and Apple notarization for the chosen team. Check any profile requirements against actual restricted capabilities. Sign nested components and the app with an Electron-aware signing tool, hardened runtime and secure timestamps. Inspect final entitlements individually. Use only the runtime exceptions needed by the pinned Electron build. Package and sign the DMG, submit for notarization, review the result and staple the ticket. See [Electron signing](https://www.electronjs.org/docs/latest/tutorial/code-signing) and [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 - Verify the installed app with `codesign --verify --deep --strict --verbose=2` and `spctl --assess --type execute --verbose=4` followed by the app path. Run `xcrun stapler validate` on the DMG. Test a downloaded copy on a clean managed Mac. Record the final DMG SHA-256 separately from the unsigned checks. Retain the previous approved DMG for rollback.
+
+## Revision 7 · reading pages from the project
+
+No Apple entitlement or browser permission is added. Two request rules change.
+
+- **Frames in the office window.** The office window used to refuse every frame. It now allows a frame, picture, style or script from the local server when [one rule](../desktop/policy.mjs) confirms the server is holding that exact page open. The page is sandboxed by response headers with no network access, and its scripts run only after a person chooses to. Keep the rule when patching session handlers. If your policy forbids running project HTML, return false from `officeRequest` for frames. Notes still open.
+- **Two public services.** `claude.ai` and `chatgpt.com` join GitHub.com as built-in connected sites with optional remembered sign-in. A `claude.ai` page may load Anthropic’s asset hosts and a frame from `claudeusercontent.com`. If your organization doesn’t allow these services, give each origin a reviewed rule with service `claude` or `chatgpt` and mode `browser`. Links then open only in the browser.
+
+Run `node scripts/check-desktop.mjs --documents` on the Mac runner beside the existing desktop checks. It opens a made-up note and a page that tries to leave.
 
 ## Revision 6 · looking round the office on foot
 

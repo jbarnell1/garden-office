@@ -24,6 +24,8 @@ Select a reply link to check the host and complete address. A recognizable path 
 | Argo CD | `/applications/bookings` or `/applications/namespace/bookings` | Revision, health and destination |
 | Grafana | `/d/uid/slug` or `/d-solo/uid/slug` | Dashboard variables and [time parameters](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/manage-dashboard-links/) stay in the original link |
 
+Published Claude artifacts, ChatGPT canvases and shared chats are recognized by their exact address. [Notes and pages in the project folder](GUIDE.md#read-a-page-or-note-from-the-project) open in the same kind of window.
+
 The desktop app keeps up to four pages per active office, including the one on screen. Set a page aside to mute it and keep it running. The layers button appears only when needed. Pages from the current conversation come first. Other pages identify their original desk. Select the same link at the same desk to resume it. Close a page with **×** or Escape to free a place. Save work on the site before closing, reloading the office or switching projects. Pages do not survive those transitions.
 
 Real web links in the browser edition open in a separate tab. In the desktop app, use the arrow to open the original link in the default browser if authentication requires another origin, the site requires a pop-up or the page looks incomplete. The browser determines which profile opens.

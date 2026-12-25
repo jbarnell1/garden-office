@@ -233,6 +233,19 @@ The native controller bounds its own map to four pages and rejects a parked page
 
 The [intake helper](../lib/intake-tools.mjs) checks a fixed set of relevant command names and optionally asks the active Codex thread for advertised MCP tools. A local deadline limits waiting on that metadata request. Only known names cross into the provider prompt. The original goal stays in the office history. Availability, sign-in and authorization remain distinct. No agent sees the workspace contents.
 
+## Pages from a project
+
+An HTML file an agent wrote is untrusted code. The office shows it without giving it anything.
+
+- **Which folder.** The page sends an open desk or a connected folder, never a path to a root. The [server](../lib/documents.mjs) looks the folder up itself. The [reader](../lib/document-files.mjs) resolves the file, refuses links that lead out, checks that it opened the same file it checked and stops at a [shared size limit](../public/contracts-documents.js). Listing reads names and dates only.
+- **A separate address.** Each open page gets a random address outside the office’s private one, so the page never learns where the office is. At most eight are held, and closing a page or resting the project ends its address.
+- **Sealed.** Response headers, not markup in the page, apply a sandbox with an opaque origin. They refuse network requests, frames, workers and forms. Scripts are allowed only after someone chooses to run that page. Pictures and styles beside the file load from inside the folder.
+- **Markdown never becomes HTML.** The [renderer](../public/document-paper.js) builds elements from tokens. HTML inside a document is parsed without running and gives up only its words, pictures and links.
+
+The [window](../public/document-window.js) joins the same shelf as web pages. In the desktop app, [one rule](../desktop/policy.mjs) lets a frame load only an address the server is holding. The hosted demo has no reader: it shows [three fictional files](../public/document-example.js) with nothing running.
+
+Shared Claude and ChatGPT pages are ordinary connected sites, recognized by exact address in the [site contract](../public/contracts-sites.js). Claude draws interactive pages in a frame on `claudeusercontent.com`, so that domain alone may sit inside a `claude.ai` page. Every other site still has no frames. A site’s address list is the cost of this: if Claude moves its files, pages look incomplete until the list is updated, and the browser fallback remains.
+
 ## From hillside to campus
 
 All six regions now use two [batched landmarks](../public/landmarks.js) with separate dusk lamps and a shared reflection pass. The [new shores](../public/shorelines.js) use the same construction kit. [Regional joinery](../public/regional-joinery.js) and gallery reliefs are baked into existing surfaces. [Wildlife paths](../public/shore-travel.js) define foot placement separately from pelvis movement and use the existing pose clock. See the [six-room comparison](STUDIOS-17.md).
