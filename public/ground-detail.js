@@ -6,6 +6,7 @@ export const meadow = 1
 export const timberTread = 2
 export const stoneTread = 3
 export const joinery = 4
+export const hewn = 5
 
 export const detailVertex = `
   attribute vec3 texel;
@@ -131,7 +132,8 @@ export const detailFragment = `
     float slope=length(fall);
     fall=slope>.05?normalize(fall):vec3(.8,0.,.6);
     float across=dot(at,cross(face,fall)), along=dot(at,fall);
-    float leafy=grain.y, bark=grain.z*smoothstep(.1,.35,slope);
+    float known=step(grain.x,.5);
+    float leafy=known*grain.y, bark=known*grain.z*smoothstep(.1,.35,slope);
     vec2 needle=vec2(across*105.+sin(along*17.)*1.3,along*8.);
     float fine=1.-smoothstep(.25,1.,fwidth(needle.x));
     float stroke=drift(needle)-.5;
@@ -149,7 +151,8 @@ export const detailFragment = `
   vec3 groundDetail(vec3 c, vec3 at, vec3 eye, float range){
     float near=1.-smoothstep(5.,14.,range);
     if(near<=0.) return c;
-    if(grain.x<.5) return plant(c,at,near);
+    // A dressed stone is pitted all over and has no grain of its own.
+    if(grain.x<.5||grain.x>4.5) return plant(c,at,near);
     if(grain.x>3.5) return planed(c,grain,near);
     if(grain.x>1.5){
       // Only the top of a step is walked on and snowed on.

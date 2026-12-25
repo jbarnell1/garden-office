@@ -1,3 +1,4 @@
+import { bower, dyed } from './greenery.js'
 import { leafBrush } from './leaf-shape.js'
 
 // One set of finishes per room. Batches are released when the floor leaves the cache.
@@ -112,13 +113,18 @@ export function centerpiece(T, floor) {
       a = i * 2.39996
     return V(cos(a) * q, y, sin(a) * q)
   }
-  // The same folded leaves as the tree in every project office, round a small
-  // dark heart. They sit nearly level and turn their faces up to the light.
+  // The same folded leaves as the tree in every project office. The ones in the
+  // middle are short and dark, and fill the head. The rest sit nearly level and turn their faces up to the light.
   const bush = (x, y, z, r, n, s) => {
     const coords = [],
       colors = []
     const grow = leafBrush(coords, colors, 4)
-    ball(r * 0.42, C.deep, x, y, z, 8)
+    const heart = Math.ceil(n * 0.3)
+    for (let i = 0; i < heart; i++) {
+      const d = dir(i, heart)
+      const long = r * R(0.62, 0.8)
+      grow(V(x, y, z).addScaledVector(d, r * 0.1), Math.atan2(d.z, d.x), long * (0.5 + 0.4 * (1 - d.y * d.y)), long * 0.85 * d.y, long * 0.36, long * 0.1, i % 3 ? 0x2f5a45 : greens[0])
+    }
     for (let i = 0; i < n; i++) {
       const d = dir(i, n)
       const long = s * R(0.8, 1.25)
@@ -137,6 +143,9 @@ export function centerpiece(T, floor) {
     g.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     g.computeVertexNormals()
+    plant(g)
+  }
+  function plant(g) {
     foliage ??= new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.83 })
     const m = new T.Mesh(g, foliage)
     m.castShadow = m.receiveShadow = true
@@ -346,8 +355,12 @@ export function centerpiece(T, floor) {
     box(0.13, 0.012, 0.07, C.wood, 0, 0.8, 0.25)
     const tree = (x, y, z, s) => {
       cyl(0.006, 0.009, s, C.wood, x, y + s / 2, z)
-      ball(s * 0.55, C.deep, x, y + s * 1.2, z, 8)
-      ball(s * 0.4, C.jade, x + s * 0.2, y + s * 1.7, z, 8)
+      // A model of the trees outside, so they are made the same way.
+      const head = bower(24)
+      head.setAttribute('color', new T.BufferAttribute(dyed(head, greens[1 + (R(0, 3) | 0)]), 3))
+      const g = head.toNonIndexed()
+      g.deleteAttribute('uv')
+      plant(g.rotateY(R(0, TAU)).scale(s * 0.66, s * 0.72, s * 0.66).translate(x, y + s * 1.42, z))
     }
     for (let i = 0; i < 14; i++) {
       const a = PI / 2 + ((i + 0.5) * TAU) / 14

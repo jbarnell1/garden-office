@@ -16,7 +16,7 @@ import { gardenGround } from './garden-ground.js'
 import { drawJetty, jettyPlan } from './garden-jetty.js'
 import { towerStoreys } from './tower-storeys.js'
 import { conservatoryRoof, conservatoryStorey, forecourt } from './hq-grounds.js'
-import { detailFragment, detailMap, detailVertex, joinery } from './ground-detail.js'
+import { detailFragment, detailMap, detailVertex, hewn, joinery, stoneTread } from './ground-detail.js'
 import { sawn } from './sawn.js'
 import { inlet, seaLevel } from './inlet.js'
 import { finish, detailGeometry } from './architecture.js'
@@ -377,25 +377,44 @@ export function* raiseHeadland(scene, plan, season, region) {
   const pieces = []
   const seabed = pos.slice(),
     shoreline = ind.slice()
-  if (shape) foundation({ shape, plan: ground, deck, region, height, add, box, w, d })
+  const mark = (kind, places) => pieces.push({ start: pos.length / 3, kind, places })
+  // Fences, signs and decks out here are planed and painted, not bark.
+  const fit = (geo, tone, snow) => {
+    if (tone !== 'light' && !/Sphere/.test(geo.type)) mark(joinery, sawn(geo))
+    add(geo, tone, snow)
+  }
+  const plank = (x, y, z, a, b, c, tone, round) => box(x, y, z, a, b, c, tone, round, fit)
+  // Raised beds are built from cut stone, like the steps beside them.
+  const wall = (x, y, z, a, b, c, tone, round) =>
+    box(x, y, z, a, b, c, tone, round, (geo, shade) => {
+      const { position } = geo.attributes
+      mark(stoneTread, Array.from({ length: position.count }, (_, i) => [position.getX(i) - x, position.getZ(i) - z]))
+      add(geo, shade)
+    })
+  const masonry = (geo, tone) => {
+    mark(hewn, Array(geo.attributes.position.count).fill([0, 0]))
+    add(geo, tone)
+  }
+  const footing = (x, y, z, a, b, c, tone, round) => box(x, y, z, a, b, c, tone, round, masonry)
+  if (shape) foundation({ shape, plan: ground, deck, region, height, fit, stone: masonry, w, d })
   else {
     // The projecting joists rest on the hill. Sink each pier separately
     // through its slope, particularly where the outer end meets a cliff.
     const fascia = finish(region)
     const beamZ = deck.z + .12 * deck.sz
     const beamTop = deck.y - .155
-    box(deck.x, beamTop - .122, beamZ, deck.sx * 2.97, .244, .214, fascia.shade)
+    plank(deck.x, beamTop - .122, beamZ, deck.sx * 2.97, .244, .214, fascia.shade)
     for (const side of [-1, 1]) {
       const x = deck.x + side * deck.sx * 1.19
       const base = Math.min(beamTop - .26, height(x, beamZ))
-      box(x, (base + beamTop) / 2 - .14, beamZ, .182, beamTop - base + .22, .189, fascia.trim)
-      box(x, beamTop - .29, beamZ, .254, .101, .255, fascia.post)
-      box(x, base - .071, beamZ, .336, .49, .331, 0x8b7e73)
-      box(x, base + .18, beamZ, .349, .067, .342, 0xc0a995)
+      plank(x, (base + beamTop) / 2 - .14, beamZ, .182, beamTop - base + .22, .189, fascia.trim)
+      plank(x, beamTop - .29, beamZ, .254, .101, .255, fascia.post)
+      footing(x, base - .071, beamZ, .336, .49, .331, 0x8b7e73)
+      footing(x, base + .18, beamZ, .349, .067, .342, 0xc0a995)
     }
     // A stone plinth with a recessed timber shadow line follows the footprint.
     for (const [y, margin, size, tint] of [[-.58,.08,.68,0x998675],[-.271,.0225,.06,0x785e4d]]) {
-      box(0, y, 0, 2 * (w - margin), size, 2 * (d - margin), tint)
+      footing(0, y, 0, 2 * (w - margin), size, 2 * (d - margin), tint)
     }
     for (const side of [false, true]) {
       const span = side ? d : w
@@ -403,7 +422,7 @@ export function* raiseHeadland(scene, plan, season, region) {
       for (let i = 0; i < count; i++) {
         const p = (-1 + (2 * (i + 0.5)) / count) * (span - 0.04)
         const l = (2 * span - 0.08) / count - 0.014
-        box(
+        footing(
           side ? w - 0.063 : p,
           -0.506,
           side ? p : d - 0.063,
@@ -472,7 +491,7 @@ export function* raiseHeadland(scene, plan, season, region) {
   function stone(x, z, r, tone) {
     const g = new T.IcosahedronGeometry(r, 1)
     g.scale(1.12, 0.48 + rnd() * 0.37, 0.71 + rnd() * 0.44).rotateY(rnd() * PI)
-
+    mark(hewn, Array(g.attributes.position.count).fill([0, 0]))
     add(g.translate(x, height(x, z) + r * 0.04, z), tone, true)
   }
   yield
@@ -547,15 +566,8 @@ export function* raiseHeadland(scene, plan, season, region) {
         }
     }
   }
-  const mark = (kind, places) => pieces.push({ start: pos.length / 3, kind, places })
-  // Fences, signs and decks out here are planed and painted, not bark.
-  const fit = (geo, tone, snow) => {
-    if (tone !== 'light' && !/Sphere/.test(geo.type)) mark(joinery, sawn(geo))
-    add(geo, tone, snow)
-  }
-  const plank = (x, y, z, a, b, c, tone, round) => box(x, y, z, a, b, c, tone, round, fit)
   gardenWalk({ mark, add, fit, box: plank, region, d, winter, headquarters: plan.headquarters, first: shape ? 1 : 0 })
-  if (plan.headquarters) solids.push(...forecourt({ w, d, path, height, box, add, winter }))
+  if (plan.headquarters) solids.push(...forecourt({ w, d, path, height, box, add, fit, wall, winter }))
   else {
     plantSign({ add: fit, region, d, height })
     const lamp = (a, b, h) => new T.CylinderGeometry(a, b, h, 8)

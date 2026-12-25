@@ -1,5 +1,5 @@
 import { liftDock } from './blocking.js'
-import { crown, tuft } from './greenery.js'
+import { bower, tuft } from './greenery.js'
 import { planks } from './planks.js'
 import { skywalk } from './wing-plan.js'
 import * as T from './three.js'
@@ -11,12 +11,12 @@ const stone = 0xffebc9,
   teal = 0x30645d,
   shade = 0x234949
 const tau = Math.PI * 2
-const shrub = crown(),
+const shrub = bower(34),
   leaves = tuft(),
   petals = tuft(8)
 
 /** Lanterns and rose beds to walk round. */
-export function forecourt({ w, d, path, height, box, add, winter }) {
+export function forecourt({ w, d, path, height, box, add, fit = add, wall = box, winter }) {
   const solids = []
   const [liftX, liftZ] = liftDock(w + skywalk)
   box(liftX, -0.75, liftZ, 1.38, 1.07, 1.56, 0xa08c78, 0.046)
@@ -31,7 +31,7 @@ export function forecourt({ w, d, path, height, box, add, winter }) {
       const post = (a, b, h, k, color) =>
         add(new T.CylinderGeometry(a, b, h, 8).translate(x, y + k, z), color)
       post(0.11, 0.15, 0.58, 0.29, stone)
-      post(0.053, 0.074, 1.29, 1.1, teal)
+      fit(new T.CylinderGeometry(0.053, 0.074, 1.29, 8).translate(x, y + 1.1, z), teal)
       for (const k of [0.56, 0.69, 1.68, 1.78]) post(0.084, 0.084, 0.045, k, brass)
       post(0.174, 0.085, 0.092, 1.864, teal)
       post(0.18, 0.14, 0.34, 2.08, 'light')
@@ -44,21 +44,21 @@ export function forecourt({ w, d, path, height, box, add, winter }) {
     const z = d + 0.69,
       y = height(x, z)
     for (const u of [-0.45, 0, 0.45]) solids.push([x + u, z, 0.48])
-    box(x, y - 0.12, z, 1.6, 0.93, 0.76, 0xc19e7e, 0.065)
+    wall(x, y - 0.12, z, 1.6, 0.93, 0.76, 0xc19e7e, 0.065)
     box(x, y + 0.35, z, 1.66, 0.12, 0.83, stone, 0.04)
     for (let i = 0; i < 10; i++) {
       const a = i * 2.4,
         u = x + (i - 4.5) * 0.145,
         v = z + 0.17 * Math.sin(a)
       const top = y + 0.49 + 0.05 * Math.sin(2 * a)
-      add(shrub.clone().scale(0.25, 0.24, 0.25).rotateY(a).translate(u, top, v), i % 2 ? 0x648766 : 0x86a06a, true)
+      add(shrub.clone().scale(0.225, 0.2, 0.225).rotateY(a).translate(u, top, v), i % 2 ? 0x648766 : 0x86a06a, true)
       if (!winter)
         for (let j = 0; j < 4; j++) {
           const b = a + j * 1.57
           add(
             petals.clone().scale(0.082, 0.06, 0.082).rotateY(b).translate(
               u + 0.147 * Math.cos(b),
-              top + 0.165,
+              top + 0.17,
               v + 0.147 * Math.sin(b),
             ),
             [0xffc6a8, 0xffddab, 0xdd8b86][(i + j) % 3],

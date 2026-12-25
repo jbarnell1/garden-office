@@ -235,8 +235,8 @@ test('nothing holding up the terrace comes through a floor', () => {
     const { left, back } = plan.frontage.lounge
     foundation({
       shape, plan, deck: terracePlan({ ...plan, storey: 0 }, 'cascadia'), region: 'cascadia', height: () => -2,
-      w: plan.width / 2, d: plan.depth / 2, box() {},
-      add(geometry) {
+      w: plan.width / 2, d: plan.depth / 2, stone() {},
+      fit(geometry) {
         const p = geometry.attributes.position
         for (let i = 0; i < p.count; i++)
           if (p.getX(i) > left + 0.05 && p.getZ(i) > back + 0.05) assert.ok(p.getY(i) < -3 * riser, `${width} by ${depth}: ${p.getY(i)}`)
