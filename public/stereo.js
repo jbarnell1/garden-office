@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import { surface } from './atelier.js'
+import { surface } from './grain.js'
 import { atelierKit } from './atelier-kit.js'
 import { RoundedBoxGeometry } from './merge.js'
 import { grooves, sleeve } from './stereo-art.js'

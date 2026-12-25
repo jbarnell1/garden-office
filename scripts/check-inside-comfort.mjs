@@ -65,14 +65,15 @@ async function visit(name, context, steps) {
   try {
     await page.goto(office.server.url)
     await page.waitForFunction(() => globalThis.visit && document.querySelector('#labels [data-person]'))
-    await page.waitForFunction(() => document.querySelector('#floor').textContent.includes('Floor 0'))
+    // Stepping in before everyone has arrived finds a building one floor tall.
+    await page.waitForFunction(() => document.querySelector('#floor').textContent.includes('of 02'))
     await steps(kit)
     await kit.mode('outside')
     assert.deepEqual(issues, [])
     assert.deepEqual(office.host.messages, ['Please write the report'])
   } catch (error) {
     if (values.shots) await page.screenshot({ path: join(values.shots, 'comfort-' + name + '-failed.png') })
-    throw Error(name + ': ' + error.stack + '\n' + JSON.stringify(await at().catch(() => null)) + issues.join('\n'))
+    throw Error(name + ': ' + error.stack + '\n' + JSON.stringify(await at().catch(() => null)) + '\nLast said: ' + (await page.textContent('.walk-told').catch(() => '')) + '\n' + issues.join('\n'))
   }
   await page.close()
 }
@@ -170,12 +171,13 @@ const keys = (name, context) =>
     await text('.walk-told', 'floor 1 of 2')
     let before = await at()
     if (less) {
-      // A press is one hop. Nothing glides on the way.
+      // A press is one hop. Nothing glides on the way. A held key hops again
+      // after 0.6 seconds, however few frames that takes, so let go before then.
       const seen = await page.evaluate(async () => {
         const spots = new Set()
         dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w', bubbles: true }))
         const { walk } = globalThis.visit
-        for (let i = 0; i < 20; i++) {
+        for (const began = performance.now(); performance.now() - began < 400; ) {
           await new Promise(requestAnimationFrame)
           spots.add(walk.at.x.toFixed(2) + ' ' + walk.at.z.toFixed(2))
         }

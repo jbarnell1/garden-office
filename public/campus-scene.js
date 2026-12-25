@@ -128,7 +128,7 @@ export function garden(kit, region, seed, snow) {
       for (let j = 0; j < 6; j++) {
         const a = j * 2.4
         part(
-          'crown',
+          'bower',
           j % 2 ? 0xffc9bd : 0xe89a96,
           x + h * 0.17 * Math.sin(a),
           h * (0.53 + 0.048 * j),
@@ -142,7 +142,7 @@ export function garden(kit, region, seed, snow) {
       for (let j = 0; j < 4; j++) {
         const a = j * 2.4
         part(
-          'crown',
+          'bower',
           j % 2 ? 0x6c9c81 : 0x89ab73,
           x + 0.72 * Math.cos(a),
           h * 0.283,
@@ -152,12 +152,12 @@ export function garden(kit, region, seed, snow) {
           0.997,
         )
       }
-      part('crown', 0xec9585, x, h * 0.61, z, 0.5, h * 0.132, 0.5)
+      part('leaf', 0xec9585, x, h * 0.61, z, 0.5, h * 0.132, 0.5)
     } else if (region === 'venice') {
       part('crown', 0x386653, x, h * 0.638, z, h * 0.133, h * 0.561, h * 0.124)
     } else if (region === 'atlantic' && !snow) {
-      part('crown', x > 0 ? 0xefab61 : 0xcdb366, x, h * 0.62, z, h * 0.27, h * 0.38, h * 0.27, z)
-      part('crown', x > 0 ? 0xf5be76 : 0x95aa6f, x + 0.54, h * 0.64, z + 0.56, h * 0.2, h * 0.31, h * 0.22, x)
+      part('bower', x > 0 ? 0xefab61 : 0xcdb366, x, h * 0.62, z, h * 0.27, h * 0.38, h * 0.27, z)
+      part('bower', x > 0 ? 0xf5be76 : 0x95aa6f, x + 0.54, h * 0.64, z + 0.56, h * 0.2, h * 0.31, h * 0.22, x)
     } else {
       if (snow)
         for (let j = 0; j < 4; j++)

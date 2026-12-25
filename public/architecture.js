@@ -1,4 +1,4 @@
-import { ball, crown, drift, tuft } from './greenery.js'
+import { ball, bower, crown, drift, tuft } from './greenery.js'
 import * as T from './three.js'
 import { riser } from './levels.js'
 import { winterGarden } from './climate.js'
@@ -177,6 +177,8 @@ export function detailGeometry(kind) {
       return tuft()
     case 'crown':
       return crown()
+    case 'bower':
+      return bower()
     case 'snow':
       return drift()
     case 'ball':

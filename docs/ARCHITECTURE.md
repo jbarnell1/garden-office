@@ -288,6 +288,14 @@ People in windows are the same people with simpler hands and no cloth pattern. T
 
 The cats wear the same [fabric](../public/fabric.js) as people, with a brushed coat. [Cat fur](../public/cat-fur.js) says which way it lies, for the sleeping cat and the walking one alike.
 
+### Timber and cloth
+
+[Grain](../public/grain.js) draws one ash tile and one plaster tile when the office opens. Floors, decks, ceilings and furniture all read those two at true size, so a plank and a desk leg have the same rings. They are kept for the life of the page: a view that closes must not dispose of them. Chairs, books and bags wear the sofa’s [weave](../public/weave.js).
+
+### Hands and faces
+
+[Everyone’s hands](../public/cast-hand.js) come from one skeleton bent into six shapes. A hand that no gesture has claimed hangs with its fingers together. A name’s first look comes from the [wardrobe](../public/wardrobe.js), which deals every face before repeating one. It is only a default. It never identifies anyone, and a saved outfit always wins.
+
 ## Walking inside
 
 Stepping inside gives the existing scene a second camera. There is no second world to keep in step. The engine accepts an `eye` for a frame, draws the same room and reports what is in front of it. [The visit](../public/walk.js) reads people, floors and requests through ports the studio supplies and calls the commands the overhead view already uses. It has no way of its own to message, approve or launch.

@@ -9,6 +9,8 @@ import { placeCentre, score, sightlines, surroundings } from '../public/placemen
 import { walkPoint } from '../public/garden-walk.js'
 import { buildAtelier } from '../public/atelier.js'
 import { terraceSites } from '../public/terrace-sites.js'
+import { foundation } from '../public/foundation.js'
+import { terracePlan } from '../public/veranda-plan.js'
 
 const regions = ['cascadia', 'kyoto', 'socal', 'atlantic', 'venice', 'cape']
 const sizes = [[9.6, 7.6], [10.8, 8.8], [11, 10.2], [12.4, 10.2], [13.8, 10.4], [14, 11.4], [16.4, 11.4], [18, 14]]
@@ -203,4 +205,21 @@ test('a parallel line stays on its own side', () => {
   const line = [[0, 0], [0, 1], [-1, 2]]
   assert.ok(offsetLine(line, 0.1)[0][0] > 0)
   assert.ok(offsetLine(line, -0.1)[0][0] < 0)
+})
+
+test('nothing holding up the terrace comes through a floor', () => {
+  for (const [width, depth] of [[9.6, 8], [12.8, 10.4], [15, 11]]) {
+    const { plan } = buildOffice('beam', { width, depth, veranda: true, glass: true, garden: true }).floors[0]
+    const shape = footprint(plan, 'cascadia')
+    const { left, back } = plan.frontage.lounge
+    foundation({
+      shape, plan, deck: terracePlan({ ...plan, storey: 0 }, 'cascadia'), region: 'cascadia', height: () => -2,
+      w: plan.width / 2, d: plan.depth / 2, box() {},
+      add(geometry) {
+        const p = geometry.attributes.position
+        for (let i = 0; i < p.count; i++)
+          if (p.getX(i) > left + 0.05 && p.getZ(i) > back + 0.05) assert.ok(p.getY(i) < -3 * riser, `${width} by ${depth}: ${p.getY(i)}`)
+      },
+    })
+  }
 })

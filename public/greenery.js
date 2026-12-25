@@ -73,6 +73,43 @@ export function tuft(leaves = 11) {
   return stamp(points, normals, shades, index)
 }
 
+/** The head of a small tree: leaves all the way round, laid like shingles over a soft core. */
+export function bower(leaves = 44) {
+  const core = lump(9, 6, () => 0.8, (y) => 0.66 + 0.12 * y)
+  const { position, normal, color } = core.attributes
+  const points = [...position.array],
+    normals = [...normal.array],
+    shades = Array.from({ length: color.count }, (_, i) => color.getX(i)),
+    index = [...core.index.array]
+  const out = new T.Vector3(),
+    side = new T.Vector3(),
+    fall = new T.Vector3()
+  for (let i = 0; i < leaves; i++) {
+    const y = 1 - (1.86 * (i + 0.5)) / leaves,
+      a = i * golden,
+      r = sqrt(1 - y * y)
+    out.set(cos(a) * r, y, sin(a) * r)
+    // Each leaf hangs down the outside of the head, tipped away from it.
+    side.set(-sin(a), 0, cos(a)).applyAxisAngle(out, 0.7 * (chance(i) - 0.5))
+    fall.crossVectors(side, out)
+    if (fall.y > 0) fall.negate()
+    const long = 0.5 + 0.16 * chance(i + 40),
+      wide = 0.23 + 0.07 * chance(i + 80),
+      at = points.length / 3
+    for (const [t, w, lift, shade] of [[-0.3, 0, 0.76, 0.72], [0.25, -1, 0.86, 0.94], [0.3, 0, 0.98, 1.04], [0.25, 1, 0.86, 0.88], [0.9, 0, 0.87, 1.14]]) {
+      for (const c of ['x', 'y', 'z']) {
+        points.push(out[c] * lift + fall[c] * t * long + side[c] * w * wide)
+        normals.push(out[c] + side[c] * w * 0.3 + fall[c] * t * 0.3)
+      }
+      shades.push(shade * (0.88 + 0.14 * y))
+    }
+    index.push(at, at + 2, at + 1, at, at + 3, at + 2, at + 1, at + 2, at + 4, at + 2, at + 3, at + 4)
+  }
+  const g = stamp(points, normals, shades, index)
+  g.normalizeNormals()
+  return g
+}
+
 /** A round head of foliage. Its clumps are shallow, so a row of them reads as a hedge. */
 export function crown(across = 12, tall = 7) {
   return lump(across, tall, (x, y, z) => {

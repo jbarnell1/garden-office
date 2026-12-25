@@ -244,13 +244,13 @@ function plantedRoof({ box, part, trough, w, d, h, z, snow, season, leaf, accent
               : dormant
                 ? accent
                 : 0x749362
-      part('crown', tint, X, v, Z, 0.42, 0.38, 0.38, angle)
+      part('bower', tint, X, v, Z, 0.45, 0.4, 0.41, 0.16 * Math.sin(k * 3), angle)
       if (snow) part('snow', 0xfafcfe, X, v + 0.213, Z, 0.42, 0.24, 0.38)
     }
   }
   for (let k = 0; k < 21; k++) {
     const X = deck + w * 0.097 * ((k - 10) / 10)
-    part('crown', k % 3 ? leaf : accent, X, h + 2.265, -d * 0.045, 0.22, 0.132, 0.285, k)
+    part('leaf', k % 3 ? leaf : accent, X, h + 2.27, -d * 0.045 + 0.09 * Math.sin(k * 5), 0.24, 0.2, 0.3, 0, k * 2.4)
   }
   for (let i = 0; i < 3; i++) trough(w * (i * 0.125 - 0.24), h + 0.245, d * 0.27, w * 0.115)
 }

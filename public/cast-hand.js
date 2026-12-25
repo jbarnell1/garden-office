@@ -20,7 +20,10 @@ const shapes = [
   [[0.95, 1.3, 0.7], [0.98, 1.34, 0.72], [1.02, 1.34, 0.72], [1.06, 1.3, 0.7], [0.3, 0.42, 0.4]],
   // One finger out. The thumb rests on the others.
   [[-0.04, 0.05, 0.04], [1.15, 1.5, 0.8], [1.2, 1.5, 0.8], [1.24, 1.45, 0.8], [0.42, 0.5, 0.45]],
+  // Hanging at someone's side: fingers together, each a little more curled than the last.
+  [[0.2, 0.36, 0.22], [0.27, 0.42, 0.25], [0.34, 0.48, 0.28], [0.4, 0.52, 0.3], [0.1, 0.2, 0.16]],
 ]
+const hanging = shapes.at(-1)
 
 const joints = digits.map(({ joints }) => joints.map((p) => v(...p)))
 const sideways = digits.map(({ joints }, i) => {
@@ -29,14 +32,20 @@ const sideways = digits.map(({ joints }, i) => {
   const top = i === 4 ? v(-0.62, 0.78, 0) : v(0, 1, 0)
   return top.cross(back).normalize()
 })
+// How far each finger swings in to lie against the middle one, and the thumb along the palm.
+const gather = [-0.14, 0, 0.13, 0.29, -0.3]
 /** Where every bone takes a point, once each joint has folded by its own angle. */
-function skeleton(bends) {
+function skeleton(bends, gathered) {
   const bones = Array.from({ length: boneCount }, () => new THREE.Matrix4())
   const turn = new THREE.Matrix4(),
     there = new THREE.Matrix4(),
     back = new THREE.Matrix4()
   bends.forEach((folds, i) => {
     const whole = new THREE.Matrix4()
+    if (gathered) {
+      const { x, y, z } = joints[i][0]
+      whole.makeTranslation(x, y, z).multiply(turn.makeRotationY(gather[i])).multiply(back.makeTranslation(-x, -y, -z))
+    }
     folds.forEach((angle, j) => {
       const { x, y, z } = joints[i][j]
       there.makeTranslation(x, y, z)
@@ -89,7 +98,7 @@ function sculpted() {
     n = v(),
     moved = v()
   const bent = [relaxed, ...shapes].map((bends) => {
-    const bones = skeleton(bends)
+    const bones = skeleton(bends, bends === hanging)
     const at = new Float32Array(count * 3),
       facing = new Float32Array(count * 3)
     for (let k = 0; k < count; k++) {

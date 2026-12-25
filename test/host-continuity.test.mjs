@@ -12,6 +12,7 @@ import { hookConfig, readEvents } from '../observer/index.mjs'
 import { officeEvents, readActivity } from '../lib/activity.mjs'
 import { claudeSessions } from '../lib/claude.mjs'
 import { claudeWatch, withClaude } from '../public/claude.js'
+import { namedLook, outfit } from '../public/wardrobe.js'
 import { roster } from '../public/roster.js'
 import { familyRole } from '../public/helpers.js'
 import { eventLabel, journal } from '../public/journal.js'
@@ -182,7 +183,10 @@ test('replaying historical role changes never transfers an expired sweater', () 
   const current = team.find((p) => p.id === other.session)
   assert.equal(current.role, 'Reviewer')
   assert.equal(returning.role, 'Session')
-  assert.equal(returning.knit, undefined)
+  // They come back in their own name's sweater, not the one saved for the other seat.
+  assert.equal(current.knit, 'mint')
+  const own = outfit(namedLook(returning.name)).name
+  assert.equal(returning.knit, own === 'Original' ? undefined : own)
   assert.notEqual(current.worker, returning.worker)
 })
 

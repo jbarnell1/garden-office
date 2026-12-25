@@ -145,8 +145,8 @@ function observatory({ box, part, trough }) {
   box(peach, -3.36, terrace + 0.77, -0.72, 1.89, 0.65, 0.18, -0.15)
   for (const [u, v] of [[-2.02, -2.23], [4.13, 2.16]]) {
     part('stem', clay, u, terrace + 0.35, v, 0.81, 0.56, 0.81, pi)
-    part('crown', fern, u, terrace + 0.88, v, 0.55, 0.54, 0.55)
-    part('crown', sage, u - 0.14, terrace + 1.21, v, 0.41, 0.36, 0.41)
+    part('bower', fern, u, terrace + 0.88, v, 0.55, 0.54, 0.55)
+    part('bower', sage, u - 0.14, terrace + 1.21, v, 0.41, 0.36, 0.41)
   }
 }
 
@@ -186,7 +186,7 @@ function orchard({ box, part, lamp }) {
       const u = x + Math.sin(a) * radius, v = z + Math.cos(a) * radius
       const y = h * (0.61 + i * 0.035)
       if (i < 4) box(cedar, (x + u) / 2, h * 0.54, (z + v) / 2, 0.14, h * 0.34, 0.14, 0, a - pi / 2, -0.5)
-      part('crown', blossom[i],
+      part('bower', blossom[i],
         u, y, v, h * 0.193, h * 0.159, h * 0.178, i, a)
     }
   }

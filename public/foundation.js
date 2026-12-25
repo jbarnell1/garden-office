@@ -21,8 +21,14 @@ export function foundation({ shape, plan, deck, region, height, add, box, w, d }
   const line = [...shape.cafe, ...shape.around]
   const wall = offsetLine(line, -0.3)
   const beam = offsetLine(line, -0.34)
-  add(moulding(beam, under - 0.05, 0.16, 0.19), f.shade)
   const lounge = ([x, z]) => x > frontage.lounge.left - 0.3 && z > frontage.lounge.back - 0.3
+  // It steps down with the lounge, or it would come up through that floor.
+  const low = (i) => lounge([(beam[i - 1][0] + beam[i][0]) / 2, (beam[i - 1][1] + beam[i][1]) / 2])
+  for (let i = 1, from = 0; i < beam.length; i++) {
+    if (i < beam.length - 1 && low(i) === low(i + 1)) continue
+    add(moulding(beam.slice(from, i + 1), low(i) ? -0.7 : under - 0.05, 0.16, 0.19), f.shade)
+    from = i
+  }
   let course = 0
   const posts = stations(wall, 0.52)
   for (let i = 1; i < posts.length; i++) {

@@ -1385,7 +1385,10 @@ export function createPerson(look = 0, { miniature = false } = {}) {
         yaw = -0.053 * s,
         roll = -1.28 * s
       // Blend wrist targets before solving the elbow, to keep gestures continuous.
+      // Whatever no gesture has claimed hangs with its fingers together.
+      let loose = 1
       function reach(amount, x, y, z, rx, ry, rz) {
+        loose *= 1 - amount
         wrist.lerp(target.set(x, y, z), amount)
         pitch = blend(pitch, rx, amount)
         yaw = blend(yaw, ry, amount)
@@ -1578,6 +1581,8 @@ export function createPerson(look = 0, { miniature = false } = {}) {
           hand.quaternion.slerp(grip.setFromEuler(handEuler), trace)
         }
       }
+      const shape = hand.morphTargetInfluences
+      if (shape.length > 4) shape[4] = loose * (1 - clamp(read / 0.65)) * (1 - max(shape[2], shape[3]))
       // Support the forearm across the bevel without burying the cuff in
       // the desk. Let the elbow fold inward again as hands return to lap.
       pole.set(
