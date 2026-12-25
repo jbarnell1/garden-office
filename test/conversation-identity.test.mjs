@@ -80,6 +80,30 @@ test('live, resumed and Recent names resolve through the same verified character
   assert.equal(conversationWorker(undefined), undefined)
 })
 
+test('a watched session never shares a name with somebody opened here, and keeps the one it gets', () => {
+  const ivy = row('mine', { name: 'Ivy', provider: 'claude' })
+  const start = (id, at = now) => ({ id: digest('e', id), session: digest(id), host: 'claude', type: 'read', at })
+  const named = (list) => Object.fromEntries(list.map((p) => [p.id, p.name]))
+  const alone = people([], {}, [start('a')])
+  assert.equal(alone[0].name, 'Ivy')
+  const both = people([ivy], {}, [start('a')])
+  const { [ivy.session]: mine, [digest('a')]: theirs } = named(both)
+  assert.equal(mine, 'Ivy')
+  assert.notEqual(theirs, 'Ivy')
+  const face = person(both, digest('a')).sprite
+  assert.notEqual(face, person(both, ivy.session).sprite)
+  // More people arrive, then the conversation closes. Nobody is renamed.
+  const crowd = people([ivy], {}, [start('a'), ...[1, 2, 3, 4, 5].map((n) => start('n' + n))], both)
+  assert.equal(new Set(crowd.map((p) => p.name)).size, 7)
+  assert.equal(person(crowd, digest('a')).name, theirs)
+  const later = people([], {}, [start('a')], crowd)
+  assert.equal(later[0].name, theirs)
+  assert.equal(later[0].sprite, face)
+  // A name somebody chose is theirs to repeat.
+  const cast = { studio: { cast: { claude1: { name: 'Ivy', sprite: 2 } } } }
+  assert.equal(person(people([ivy], cast, [start('a')]), digest('a')).name, 'Ivy')
+})
+
 test('Copilot appears only when installed and has a separate verified desk identity', () => {
   assert.deepEqual(providerChoices(['claude']), ['claude', 'codex'])
   assert.deepEqual(providerChoices(['copilot']), ['claude', 'codex', 'copilot'])

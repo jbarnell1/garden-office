@@ -144,6 +144,17 @@ test('hook and CLI share one worker, preserve tool details, and let newer host e
   assert.equal(withClaude([], { ...snapshot, tree }, [{ id: tree, missing: true }], now).length, 0)
 })
 
+test('a listing cannot count a helper’s request a second time', () => {
+  const lead = { ...event, type: 'idle', at: now - 1000 }
+  const helper = { ...event, id: digest('ask'), agent: digest('helper'), parent: event.session, at: now - 2000 }
+  const waiting = { ...snapshot, rows: snapshot.rows.map((r) => ({ ...r, type: 'waiting' })) }
+  const asking = [{ ...helper, type: 'waiting', request: 'permission' }, lead]
+  assert.equal(withClaude(asking, waiting, [], now), asking)
+  // Once the helper has moved on, the listing's word counts again.
+  for (const change of [{ type: 'read' }, { type: 'waiting', handled: true }])
+    assert.equal(withClaude([{ ...helper, ...change }, lead], waiting, [], now).length, 3)
+})
+
 test('unassigned sessions from three hosts keep distinct workers and costumes', () => {
   const rows = ['claude', 'codex', 'copilot'].map((host) => ({
     ...event,

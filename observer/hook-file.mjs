@@ -6,7 +6,8 @@ import { join, dirname, resolve, isAbsolute } from 'node:path'
 import { hookFiles } from '../public/host-files.js'
 
 export const maxSize = 256 * 1024
-const fold = (path) => (process.platform === 'win32' ? path.toLowerCase() : path)
+// Windows takes either slash. A folder set as C:/office is still C:\office.
+const fold = (path) => (process.platform === 'win32' ? path.replaceAll('/', '\\').toLowerCase() : path)
 export const same = (a, b) => fold(a) === fold(b)
 const trusted = (info) =>
   process.platform === 'win32' || (info.uid === process.getuid() && !(info.mode & 0o022))

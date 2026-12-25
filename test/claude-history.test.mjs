@@ -5,6 +5,7 @@ import { appendFile, link, mkdir, mkdtemp, realpath, rename, rm, symlink, writeF
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { claudeHistory } from '../lib/claude-history.mjs'
+import { conversationHistory } from '../lib/conversation-history.mjs'
 
 async function fixture(t) {
   const root = await mkdtemp(join(await realpath(tmpdir()), 'garden-history-'))
@@ -41,6 +42,20 @@ async function fixture(t) {
   const list = (query = async () => []) => claudeHistory(cwd, { home, query })
   return { root, cwd, home, dir, first, label, file, add, list }
 }
+
+test('a Windows home written with forward slashes is the same home', { skip: process.platform !== 'win32' }, async (t) => {
+  const { cwd, home, add } = await fixture(t)
+  const hostId = await add()
+  const rows = await claudeHistory(cwd, { home: home.replaceAll('\\', '/'), query: async () => [] })
+  assert.deepEqual(rows.map((row) => row.hostId), [hostId])
+  const settings = process.env.GARDEN_OFFICE_HOME
+  t.after(() => (settings === undefined ? delete process.env.GARDEN_OFFICE_HOME : (process.env.GARDEN_OFFICE_HOME = settings)))
+  process.env.GARDEN_OFFICE_HOME = home.replaceAll('\\', '/')
+  const recent = conversationHistory('a'.repeat(24))
+  const card = { provider: 'claude', hostId, folder: 'b'.repeat(24), name: 'Ivy', topic: '', model: '', seat: 1, at: 1 }
+  await recent.remember(card)
+  assert.deepEqual((await recent.list()).map((row) => row.name), ['Ivy'])
+})
 
 test('only explicit names in the exact Claude checkout qualify, with no message or tool content', async (t) => {
   const { cwd, first, label, add, list, dir } = await fixture(t)

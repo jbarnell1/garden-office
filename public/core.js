@@ -57,7 +57,7 @@ export const activity = {
   idle: 'At rest',
   dependency: 'Waiting for a teammate',
   end: 'Finished',
-  error: 'Tool issue',
+  error: 'Hit a problem',
   stale: 'Last seen',
   seat: 'Proposed seat',
 }
@@ -212,8 +212,14 @@ export function observe(events, now = Date.now()) {
   for (const p of sessions.values()) {
     if (!p.parent || p.type === 'end') continue
     // Stopping a lead stops its helpers without a word from any of them. Once
-    // that lead has finished a turn, an old request of theirs has had its day.
-    if (p.type === 'waiting' && now - p.at > quietAfter && rested.get(p.parent) > p.at) {
+    // that lead has finished a turn, an old request of theirs has had its day,
+    // unless the host said again afterwards that somebody was still waiting.
+    if (
+      p.type === 'waiting' &&
+      !currentSignal(p).confirmed &&
+      now - p.at > quietAfter &&
+      rested.get(p.parent) > p.at
+    ) {
       p.type = 'stale'
       p.action = activity.stale
       delete p.ticket

@@ -7,6 +7,8 @@ import { identifyFolder } from './projects.mjs'
 export const gatherLimit = 32
 const maxBytes = 256 * 1024
 const hidden = /[\p{Cc}\p{Cs}\p{Bidi_Control}\uFFFD]/u
+// Mac and Linux would read //server/share as an ordinary folder at the root.
+const network = /^[\\/]{2}/
 
 // VS Code workspace files are JSON with comments and trailing commas.
 // Keep text inside strings intact and let JSON.parse reject everything else.
@@ -55,8 +57,8 @@ export async function workspaceFile(path) {
   for (const item of data.folders) {
     let folder
     try {
-      if (typeof item?.path !== 'string' || !item.path || item.path.length > 2048 || hidden.test(item.path))
-        throw RangeError()
+      if (typeof item?.path !== 'string' || !item.path || item.path.length > 2048) throw RangeError()
+      if (hidden.test(item.path) || network.test(item.path)) throw RangeError()
       folder = localPath(resolve(dirname(file), item.path))
     } catch {
       skipped++

@@ -425,7 +425,7 @@ In **All floors**, hover a window, focus a directory entry or tap a name. The se
 
 A subagent works for its lead, so it doesn't take a desk. The lead's name tag shows a count such as **+15** and the room stays as it was. Hover over the lead, or tap on a phone, to see what the helpers are doing: **15 helpers · 12 reading · 3 editing**.
 
-When a helper needs approval or has a question, its lead turns amber and says **Helper needs approval**. Several requests turn the lead amber once. Answer in the lead's conversation. The lead goes back to its own work when the last request is answered.
+When a helper needs approval or has a question, its lead turns amber and says **Helper needs approval**. Several requests turn the lead amber once. Answer in the lead's conversation. The lead goes back to its own work when the last request is answered. Claude Code can finish the lead’s turn while a helper is still waiting, and the lead stays amber until that helper is answered.
 
 ![Ivy's name tag shows four helpers and the bubble says what they are doing](screenshots/helpers.webp)
 

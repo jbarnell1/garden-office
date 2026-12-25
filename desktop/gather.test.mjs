@@ -37,6 +37,7 @@ test('a workspace file supplies local folders only, relative to its own location
           { name: 'Service', path: api },
           { uri: 'vscode-remote://ssh-remote+box/srv/app' },
           { path: '//server/share' },
+          { path: '\\\\server\\share' },
           { path: 'bad\u202e' },
           { path: 7 },
           null,
@@ -45,7 +46,7 @@ test('a workspace file supplies local folders only, relative to its own location
       }),
   )
   const result = await workspaceFile(file)
-  assert.deepEqual(result, { paths: [web, api], skipped: 5 })
+  assert.deepEqual(result, { paths: [web, api], skipped: 6 })
   await writeFile(file, '{"settings":{}}')
   await assert.rejects(workspaceFile(file))
   await writeFile(file, ' '.repeat(256 * 1024 + 1))

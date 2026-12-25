@@ -136,6 +136,7 @@ export function fromHook(project, host, input, at = Date.now(), { interrupt = fa
     ...(task && { task }),
     ...((teammateIdle || (task && isIdentifier(input.teammate_name))) && { teammate: true }),
     ...(type === 'waiting' && { request: permission ? 'permission' : 'question' }),
+    ...(permission && event === 'Notification' && !agent && { reminder: true }),
     ...(isModel(input.model) && { model: input.model }),
     type,
     at,
@@ -186,6 +187,7 @@ export function fromDisk(value) {
       (type === 'idle' || task) && { teammate: true }),
     ...(type === 'waiting' &&
       ['permission', 'question'].includes(value.request) && { request: value.request }),
+    ...(type === 'waiting' && value.request === 'permission' && !agent && value.reminder === true && { reminder: true }),
     ...(!agent &&
       Number.isInteger(value.seat) &&
       value.seat >= 1 &&

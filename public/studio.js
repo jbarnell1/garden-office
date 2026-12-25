@@ -851,6 +851,8 @@ function deskMark(p) {
 // What is new on a floor, for the lift and the list of floors.
 const storeyNews = (f) => (local && !disconnected ? floorNews(f.people.map((p) => p && marks.get(p.id))) : '')
 const news = (p) => (p && local && !disconnected ? markLabel(marks.get(p.id)) : '')
+// Real leads finish a turn while a helper asks. The person waiting comes first.
+const headline = (p) => (observedType(p) !== 'waiting' && news(p)) || observedActivity(p) || ''
 function roomControls(spots, detail) {
   const { current: standup } = playback
   const calm =
@@ -1965,7 +1967,7 @@ function draw(dt, dirty, reserve) {
         : local
           ? [hosts[pair[i].host], pair[i].model].filter(Boolean).join(' · ') +
             ' · ' +
-            [news(pair[i]) || observedActivity(pair[i]), disconnected ? '' : crewCount(pair[i].crew).replace(' ', '\u00a0')].filter(Boolean).join(' · ')
+            [headline(pair[i]), disconnected ? '' : crewCount(pair[i].crew).replace(' ', '\u00a0')].filter(Boolean).join(' · ')
           : actor.walk > 0.06
             ? 'Walking'
             : actor.reading > 0.1
@@ -3668,7 +3670,7 @@ async function start() {
         const away = hqFoot.active
         const workers = office.floors.flatMap((f, level) =>
           f.people.flatMap((p, index) =>
-            p ? [{ away, id: p.id, name: p.name, level, index, ask: asking.includes(p.id), detail: news(p) || observedActivity(p) || '', usual: !news(p) && !['error', 'stale', 'waiting', 'dependency'].includes(observedType(p)) }] : [],
+            p ? [{ away, id: p.id, name: p.name, level, index, ask: asking.includes(p.id), detail: headline(p), usual: !news(p) && !['error', 'stale', 'waiting', 'dependency'].includes(observedType(p)) }] : [],
           ),
         )
         return away ? [...hqFoot.hosts(), ...workers] : workers

@@ -143,7 +143,30 @@ export function roster(signals, prefs, now = Date.now(), previous = [], conversa
     slots.set(worker, { id: p.id, until: kept ? Infinity : event.at + held })
   }
   for (const p of byId.values()) personalize(p, prefs)
+  share(rows, byId, previous)
   return rows.sort((a, b) => b.at - a.at)
+}
+
+// Somebody opened from the office may already have the name a watched session
+// would get. The newcomer takes the next free one and keeps it for the visit.
+function share(rows, byId, previous) {
+  const taken = new Set(rows.filter((p) => !byId.has(p.id) || p.named).map((p) => p.name))
+  const renamed = new Map(previous.map((p) => [p.id, p.renamed]))
+  const give = (p, name) => {
+    p.name = p.renamed = name
+    taken.add(name)
+    defaultAppearance(p)
+  }
+  const dealt = [...byId.values()].filter((p) => !p.named && names.includes(p.name))
+  for (const p of dealt) if (renamed.get(p.id) && !taken.has(renamed.get(p.id))) give(p, renamed.get(p.id))
+  const settled = dealt.filter((p) => !p.renamed && !taken.has(p.name))
+  for (const p of settled) taken.add(p.name)
+  for (const p of dealt) {
+    if (p.renamed || settled.includes(p)) continue
+    const from = names.indexOf(p.name)
+    const next = names.map((_, i) => names[(from + i) % names.length]).find((name) => !taken.has(name))
+    if (next) give(p, next)
+  }
 }
 
 // Apply the final role once. Replaying an expired slot must not leak its
@@ -171,6 +194,7 @@ function personalize(p, prefs) {
       : n < names.length
         ? name
         : name + ' ' + (Math.floor(n / names.length) + 1))
+  if (character?.name) p.named = true
   if (character?.knit) p.knit = character.knit
   p.sprite = character?.sprite ?? (offset + (p.seat ? n : index - 1 + look)) % faces
   if (!character) defaultAppearance(p)

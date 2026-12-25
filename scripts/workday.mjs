@@ -70,6 +70,8 @@ export function fictionalDay({ hours = 8, seed = 1 } = {}) {
             // Most answers come quickly. Some wait through a meeting.
             w.until = m + (random() < 0.7 ? between(1, 4) : between(8, 45))
             say(w, 'PermissionRequest', { tool_name: 'Bash' })
+            // Claude Code repeats itself a few seconds later.
+            say(w, 'Notification', { notification_type: 'permission_prompt' })
           } else {
             w.state = 'idle'
             w.until = m + between(1, 30)

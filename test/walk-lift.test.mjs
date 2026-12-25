@@ -88,5 +88,5 @@ test('the list drops a word everyone shares, and never hides trouble or a reques
   assert.equal(repeated([at('Working'), at('Working'), { detail: 'Needs you', usual: false, ask: true }]), 'Working')
   assert.equal(repeated([at('Working'), at('Testing')]), undefined)
   assert.equal(repeated([at('Working')]), undefined)
-  assert.equal(repeated([at('Tool issue', { usual: false }), at('Tool issue', { usual: false })]), undefined)
+  assert.equal(repeated([at('Hit a problem', { usual: false }), at('Hit a problem', { usual: false })]), undefined)
 })

@@ -11,6 +11,7 @@ import { settleRequests } from '../lib/settle.mjs'
 import { readOfficeCounts } from '../desktop/campus.mjs'
 import { nodePath } from '../observer/node-path.mjs'
 import { observe } from '../public/core.js'
+import { gatherCrews } from '../public/crew.js'
 import { transitions } from '../public/work.js'
 
 const fixture = await mkdtemp(join(tmpdir(), 'garden-observer-'))
@@ -427,6 +428,41 @@ test('a request nobody answered outlasts a busy hour, and an answer still ends i
   assert.deepEqual((await asking()).open.map((p) => !!p.parent), [true])
   await recordHook(key, 'claude', { cwd, session_id: 'lead', hook_event_name: 'SessionEnd' })
   assert.deepEqual((await asking()).open, [])
+  await clearEvents(project)
+})
+
+// The order real Claude Code 2.1.346 uses: helpers run in the background, the
+// lead finishes its turn while one of them asks, and a reminder follows.
+test('a helper’s request counts once and outlasts its lead’s later turns', async () => {
+  const say = (hook_event_name, at, extra = {}) =>
+    recordHook(key, 'claude', { cwd, session_id: 'busy lead', hook_event_name, ...extra }, at)
+  const [asker, other] = [{ agent_id: 'asker' }, { agent_id: 'other' }]
+  const people = async () => gatherCrews(observe(await readEvents(project), Date.now()))
+  const waiting = async () => (await people()).filter((p) => p.type === 'waiting')
+  for (const minutes of [1, 90]) {
+    // A request in an earlier segment is found and confirmed the same way.
+    const old = Date.now() - minutes * 60000 - 360000
+    await say('UserPromptSubmit', old)
+    await say('SubagentStart', old + 1, asker)
+    await say('SubagentStart', old + 2, other)
+    await say('Stop', old + 3)
+    await say('PermissionRequest', old + 4, { ...asker, tool_name: 'Bash' })
+    await say('Notification', old + 6000, { notification_type: 'permission_prompt' })
+    assert.equal((await readEvents(project)).filter((e) => e.type === 'waiting').length, 1)
+    // Another helper finishes, which starts and ends a turn of the lead's.
+    await say('SubagentStop', old + 7000, other)
+    await say('UserPromptSubmit', old + 7001)
+    await say('Stop', old + 9000)
+    const lead = (await waiting()).find((p) => !p.parent)
+    assert.equal(lead?.own.type, 'idle', minutes + ' minutes on, the lead still speaks for its helper')
+    assert.equal(lead.crew.asking.count, 1)
+    await say('PostToolUse', old + 10000, { ...asker, tool_name: 'Bash', tool_use_id: 'x' + minutes })
+    assert.deepEqual(await waiting(), [])
+    await clearEvents(project)
+  }
+  // With nobody else asking, the reminder is the only word there is.
+  await say('Notification', Date.now() - 1000, { notification_type: 'permission_prompt' })
+  assert.equal((await waiting()).length, 1)
   await clearEvents(project)
 })
 

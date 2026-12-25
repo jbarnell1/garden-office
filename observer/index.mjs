@@ -5,6 +5,7 @@ import { projectKey, observerDirectory } from './project.mjs'
 import { segments, RETAIN, maxSegment } from './record.mjs'
 import { officeEvents } from './budget.mjs'
 import { openRequests } from './open-requests.mjs'
+import { foldReminders } from './reminders.mjs'
 export { recordHook } from './record.mjs'
 export { hookConfig } from './handlers.mjs'
 
@@ -146,7 +147,7 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
   const records = [...found.values()].sort((a, b) => a.at - b.at)
   const events = markers ? projectSignals(records, turns) : records
   // Returning to a window depends on an unbroken run of the latest signals.
-  return targets ? events.slice(-limit) : officeEvents(events, limit)
+  return targets ? events.slice(-limit) : officeEvents(foldReminders(events), limit)
 }
 
 export async function clearEvents(projectPath) {
