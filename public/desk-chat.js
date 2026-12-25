@@ -94,6 +94,7 @@ export function deskChat({
   activityTick,
   desksChanged,
   openFolder,
+  cloud,
 }) {
   const away = new Set()
   const planning = new Set()
@@ -172,6 +173,7 @@ export function deskChat({
     call,
     launch: (options) => chooser.launch(options),
     list: () => chooser.list(),
+    cloud,
   })
   const desks = deskInvitations({
     call,

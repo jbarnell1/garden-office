@@ -45,6 +45,18 @@ test('a lantern hangs by the sign only while a pull request is followed', () => 
   }
 })
 
+test('a kite flies only while a cloud session is saved', () => {
+  for (const level of [0, 1]) {
+    const quiet = garden(level)
+    const { x, y, z } = quiet.places.where('cloud')
+    const seen = (places) => places.pick(down(x, y, z))?.action
+    assert.notEqual(seen(quiet.places), 'cloud')
+    const { places } = garden(level, { cloud: 2 })
+    assert.equal(seen(places), 'cloud')
+    assert.equal(places.pick(down(...Object.values(places.where('letterbox')))).action, 'letterbox')
+  }
+})
+
 test('the letterbox flag is up only while someone is waiting', () => {
   assert.ok(garden(0, { mail: false }).flag.rotation.x < -1.4)
   assert.equal(Math.abs(garden(0, { mail: true }).flag.rotation.x), 0)

@@ -1596,7 +1596,7 @@ export function createStudio(canvas) {
       const spot = garden()?.gate()
       return spot && { x: spot[0], z: spot[1], look: [-0.8, 0], high: 1.5 }
     },
-    /** Where the sign, the letterbox or the lantern is. */
+    /** Where the sign, the letterbox, the lantern or the kite is. */
     outsideThing: (name) => exterior?.scene.userData.places?.where(name),
     /** Places to sit on this floor, with the eyes of someone sitting there. */
     seats() {
@@ -1729,7 +1729,7 @@ export function createStudio(canvas) {
     // A small answer to being pointed at. Nothing is chosen by it.
     greet(action) {
       if (action === 'letterbox') return exterior?.scene.userData.places?.wag()
-      if (action === 'review') return exterior?.scene.userData.places?.nudge()
+      if (action === 'review' || action === 'cloud') return exterior?.scene.userData.places?.nudge(action)
       greetings.greet({ gather: table, records: stereo, coffee: bar, lift: cab }[action], action === 'lift' ? 0.3 : 0.6)
     },
     // Good news at a desk that is in view.
@@ -1738,8 +1738,8 @@ export function createStudio(canvas) {
     arriveByLift(direction) {
       if (parked) arriving.value = -direction * 1.7
     },
-    // What the board by the steps says, whether the letterbox flag is up and
-    // what the lantern shows.
+    // What the board by the steps says, whether the letterbox flag is up, what
+    // the lantern shows and whether a kite is flying.
     setNotice(next) {
       notice = next
     },

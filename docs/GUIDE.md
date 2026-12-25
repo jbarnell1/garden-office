@@ -131,6 +131,7 @@ The [desktop app](DESKTOP.md) shows the folders you opened this run and every of
 | The letterbox | Go to whoever needs you while its flag is up. Otherwise, see recent activity |
 | The board with the office’s name | Name this office, or see your other offices |
 | The paper lantern, while you follow a pull request | Open that review |
+| The kite, while you keep a cloud session | Open your cloud sessions |
 
 The project menu, **Recent activity** and the arrow beside **All floors** still lead to the same places. The letterbox belongs to a local office, so it stays still in the example.
 
@@ -492,6 +493,18 @@ If a page has code in it, the office asks first. **Only show it** lays it out wi
 The office reads files only in the folder the desk works in, or one you connected. It never changes them. Pages can be up to 4 MB and notes up to 512 KB.
 
 **Shared Claude and ChatGPT pages.** A link to a published Claude artifact, a ChatGPT canvas or a shared chat opens like any other site. In the desktop app choose **Open here**. Public pages need no sign-in. For a private one, choose **Work** or **Personal** and sign in. If the sign-in goes through another company’s page, use the arrow to open it in your browser. The browser viewer opens these in a new tab. These windows are for you to read. An agent at a desk uses its own access, which is the same as in your terminal.
+
+### Work in the cloud
+
+Claude Code can run a session on Anthropic’s computers and carry on while yours is off. Press **U**, or choose **Conversations → Bring in your work → Add a Claude cloud session**, and paste its link from claude.ai/code. A kite flies over the front garden while this office keeps one.
+
+![A kite over the water beside the office](screenshots/cloud-kite.webp)
+
+- **Open** shows the session’s page. In the desktop app choose **Open here** and sign in to Claude, or use your browser.
+- **Send a message** passes it on through your installed Claude Code and uses your Claude plan. Replies appear on the session’s page, not in the office. If the office can’t confirm a message arrived, it says so. Look before sending again.
+- **Continue here** gives you the command that copies the session to this computer. It needs a clean copy of the same repository and moves the folder to the session’s branch. Afterwards, bring the conversation to a desk like any other.
+
+The kite says that a session is saved. It doesn’t know whether Claude is working or waiting. An office keeps up to 12, and **Remove** never touches the session itself.
 
 ### Check a pull request
 

@@ -239,6 +239,12 @@ An MCP server can ask the person something in the middle of a turn. Both provide
 
 Labels are shown and the connector's own values go back. A question that can't be shown whole is declined and the conversation says so. Codex uses the same message to ask about running a connector's tool, so that one keeps the wording and rules of a permission, including in read-only mode.
 
+## Sessions in the cloud
+
+A cloud session has no process here, no folder and no events, so it isn't a person at a desk. The office keeps a link and draws a [kite](../public/cloud-kite.js), which only says that links are saved. [The sender](../lib/cloud-sessions.mjs) passes a message to Claude Code and accepts one answer as proof: its own `ok`. A reply that is cut short is reported as unconfirmed, because the message may have arrived.
+
+Moving a session to this computer switches a branch. Claude Code documents that as a terminal command, so the office shows it and picks the conversation up afterwards from the normal local history.
+
 ## Pages from a project
 
 An HTML file an agent wrote is untrusted code. The office shows it without giving it anything.

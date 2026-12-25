@@ -596,8 +596,10 @@ export function conversationPanel({
       v.slot !== signature(v.prompt)
     )
       return
-    return v.action.querySelector(
-      '.cv-approval strong, .cv-question textarea:enabled:not([hidden]), .cv-question .cv-options button',
+    // Typing comes first. A fixed list has nothing to type into.
+    return (
+      v.action.querySelector('.cv-approval strong, .cv-question textarea:enabled:not([hidden])') ??
+      v.action.querySelector('.cv-question .cv-options button')
     )
   }
 

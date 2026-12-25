@@ -47,7 +47,7 @@ function gatherNote(result) {
 // Bring in the work someone already has. Looking happens only on request, in
 // the ticked folders. Each result is a title, date and branch. Giving someone a
 // desk saves a private link. Every chat keeps its own review before it resumes.
-export function bringWork({ sheet, modal, context, call, launch, list }) {
+export function bringWork({ sheet, modal, context, call, launch, list, cloud }) {
   return async function open() {
     if (!context().available) return
     sheet(
@@ -62,11 +62,13 @@ export function bringWork({ sheet, modal, context, call, launch, list }) {
         <div data-reviews></div>
         <input type="search" data-filter aria-label="Find in these conversations" placeholder="Find by title, branch or folder" hidden>
         <div data-found></div>
+        <button type="button" class="quiet-link" data-cloud>${icon('wind', 15)} Working in the cloud? Add a Claude cloud session</button>
         <div data-finish hidden><small data-room></small><button type="button" class="primary" data-seat disabled></button></div>
       </section>`,
     )
     const root = modal.querySelector('#bring-work')
     const get = (name) => root.querySelector('[data-' + name + ']')
+    get('cloud').onclick = () => cloud()
     const job = new AbortController()
     const { signal } = job
     modal.addEventListener('close', () => { if (!modal.open || !root.isConnected) job.abort() }, { signal })

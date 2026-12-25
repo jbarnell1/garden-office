@@ -153,6 +153,9 @@ try {
   assert.match(await page.innerText('.cv-eyeline'), /Question from nursery/)
   assert.match(await page.innerText('.cv-ask'), /Where should the saplings go\?[^]*Your answer goes to nursery/)
   assert.equal(await page.isVisible(field), false)
+  // With nothing to type into, the keyboard starts on the choices.
+  await page.keyboard.press('Control+Shift+Space')
+  await page.waitForSelector('.cv-options button:focus')
   await choose('North, by the wall')
   await page.waitForTimeout(300)
   await shot('choice')

@@ -37,6 +37,8 @@ import { readChanges } from './lib/changes.mjs'
 import { readWorktreeOverview } from './lib/worktree-overview.mjs'
 import { readActivity } from './lib/activity.mjs'
 import { folderRound, withFolders } from './lib/folder-round.mjs'
+import { cloudSessions } from './lib/cloud-sessions.mjs'
+import { findClaude } from './lib/drive-cli.mjs'
 import { documents } from './lib/documents.mjs'
 
 const types = {
@@ -73,6 +75,7 @@ export async function startServer({
   codex,
   native = false,
   conversationAdapters,
+  cloudAdapters,
   residentRead,
 } = {}) {
   const explicit = Boolean(projectPath)
@@ -128,6 +131,15 @@ export async function startServer({
       const all = await reviewed.sources()
       const found = all.filter((s) => (tree === null ? !s.row || s.row.current : s.row?.id === tree))
       return found.length === 1 && !found[0].row?.missing ? found[0].path : undefined
+    })
+  const clouds =
+    chats &&
+    cloudSessions(local.id, {
+      find: async () => {
+        const all = await connections.sources()
+        return (await findClaude(all.map((s) => s.path).filter(Boolean)))?.file
+      },
+      ...cloudAdapters,
     })
   const inbox = chats && projectInbox(root, local.id)
   const terminals = terminalReturns(async () => {
@@ -334,6 +346,12 @@ export async function startServer({
         } finally {
           res.off('close', cancel)
         }
+      }
+      if (file === 'api/cloud') {
+        if (!clouds || !allows('cloud') || query !== undefined) return send(403, 'Denied')
+        const body = await jsonBody(req, 80000)
+        if (res.destroyed) return
+        return json(await clouds.request(body, epoch ?? shutdown.signal))
       }
       if (file === 'api/folder-round') {
         if (!workspaces || !allows('folder-round') || query !== undefined) return send(403, 'Denied')

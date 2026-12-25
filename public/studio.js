@@ -1,5 +1,6 @@
 import { bindWorkspace } from './workspace.js'
 import { bindDocuments, showDocument } from './document-window.js'
+import { cloudVisits, kiteTitle } from './cloud-visits.js'
 import { roomHints } from './room-hints.js'
 import { officeCat } from './contracts-cat.js'
 import { skinTone } from './skin-tones.js'
@@ -649,7 +650,24 @@ function stopPocket() {
   pocket.stop()
 }
 window.addEventListener('pagehide', stopPocket)
+// Sessions working in the cloud. A kite in the garden stands for them.
+const clouds = cloudVisits({
+  sheet,
+  modal,
+  bring: () => chats.bring(),
+  changed: () => loaded && updatePanel(),
+  async call(body) {
+    const response = await request('api/cloud', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Garden': 'cloud' },
+      body: JSON.stringify(body),
+    })
+    if (!response.ok) throw Error()
+    return response.json()
+  },
+})
 const chats = deskChat({
+  cloud: () => clouds.open(),
   experiments: () => iris.experiments(),
   activityTick(rows) {
     if (!rows || !driveAvailable()) return stopPocket()
@@ -1083,6 +1101,7 @@ function updatePanel() {
     sign: project.hosted || (!local && !atDoor()) ? 'Canopy' : atDoor() ? 'Garden Office' : project.title || project.name,
     mail: peopleWaiting().length > 0,
     review: followed,
+    cloud: clouds?.rows.length,
   })
   lift.update(
     office.floors.map((f) => ({
@@ -1650,6 +1669,7 @@ async function readActivity() {
       const list = $('#notes')
       list.innerHTML = updateList(list.boardScope)
     }
+    if (!loaded && driveAvailable()) clouds.refresh()
     loaded = true
     disconnected = false
     if (local) {
@@ -2883,6 +2903,7 @@ function outsideTitle(action) {
     return count ? (count === 1 ? 'Someone needs you' : count + ' people need you') : undefined
   }
   if (action === 'review') return followed?.title
+  if (action === 'cloud') return kiteTitle(clouds.rows)
   if (action === 'sign') return project.hosted ? 'Explore the demos' : shelf?.unnamed() ? 'Name this office' : undefined
 }
 const canVisitCampus = () =>
@@ -2913,6 +2934,7 @@ function insideTitle({ index, action, outside }) {
   if (play) return play
   if (action === 'sign') return shelf && { title: outsideTitle(action) ?? 'See your offices' }
   if (action === 'review') return followed && { title: outsideTitle(action) }
+  if (action === 'cloud') return commandAvailable('cloud') ? { title: outsideTitle(action) } : undefined
   if (action === 'letterbox' && local && loaded && !disconnected && story && chats)
     return { title: outsideTitle(action) ?? 'Open the letterbox', ask: peopleWaiting().length > 0 }
   if (action === 'records') return { title: 'Look through the records' }
@@ -2970,7 +2992,7 @@ function commandAvailable(action) {
   if(action==='askMaya')return driveAvailable()&&!playback.current&&!liveReplay&&!quiet&&!flight&&!modal.open
   if (action === 'focusDecision')
     return driveAvailable() && !playback.current && !liveReplay && !!chats.requestTarget()
-  if (action === 'invite' || action === 'conversations')
+  if (action === 'invite' || action === 'conversations' || action === 'cloud')
     return driveAvailable() && !playback.current && !liveReplay && !$('#conversation .cv-confirm')
   if (action === 'mute') return sound.enabled
   if (action === 'attention') return !!(local && !disconnected && story?.needs.length)
@@ -3061,6 +3083,7 @@ function runCommand(action, preview = false) {
   if (action === 'light') return landscape.open()
   if (action === 'mute') return sound.mute()
   if (action === 'records') return sound.open()
+  if (action === 'cloud') return clouds.open()
   // The bookcase holds what the project's own folder has to read.
   if (action === 'library')
     return showDocument(undefined, project.hosted ? { sample: true, place: 'Fictional project' } : { tree: null, place: project.name })
@@ -3371,7 +3394,7 @@ function bind() {
       return options.motion && !playback.current && !liveReplay && !selectedId ? action : undefined
     if (selectedId || playback.current || liveReplay || quiet) return
     if (action === 'coffee' && (local || !options.motion || !pair[0])) return
-    if (['gather', 'library'].includes(action) && !commandAvailable(action)) return
+    if (['gather', 'library', 'cloud'].includes(action) && !commandAvailable(action)) return
     if (action === 'campus' && !canVisitCampus()) return
     if (action === 'letterbox' && !(local && loaded && !disconnected && story && chats)) return
     if (action === 'sign' && !shelf) return

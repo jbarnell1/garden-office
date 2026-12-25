@@ -580,6 +580,16 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 
 **Pass when** a page written by an agent can be read and used without leaving the office, and a hostile one can’t reach the office, the network or anything outside its folder. Record made-up and live results separately.
 
+### 25. The same reach as a terminal
+
+**25.1 and 25.2 are built.** An agent at a desk should be able to do what it can do in a terminal.
+
+1. **25.1 · Connectors can ask.** Forms, confirmations and web pages from a connector appear at the desk, and so does Codex’s permission to use a connector’s tool. Checked with the real Claude Code, a made-up connector and a made-up model. Codex is checked with simulated messages only.
+2. **25.2 · Work in the cloud.** Keep a Claude cloud session’s link, open it and send it a message. A kite marks that one is saved. The real Claude Code correctly refused a made-up session. No real one has been used.
+3. **25.3 · Continue a cloud session at a desk.** Today this takes one command in a terminal. Try it with a real session before the office runs it.
+
+**Pass when** one real connector and one real cloud session have each been used for a piece of work without opening a terminal.
+
 ## Pixel Agents coverage
 
 Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.

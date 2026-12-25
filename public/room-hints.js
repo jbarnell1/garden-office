@@ -21,6 +21,7 @@ const titles = {
   letterbox: 'See what came in',
   sign: 'Your offices',
   review: 'See the pull request',
+  cloud: 'Your cloud sessions',
   food: 'Invite {cat} for a snack',
   water: 'Invite {cat} for a drink',
 }
