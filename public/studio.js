@@ -3779,12 +3779,20 @@ async function start() {
   window.gardenDesktop?.onResting?.(setResting)
   window.gardenDesktop?.onApproach?.(approachBuilding)
   companion.bind(window, document.documentElement)
+  // Everything beside the picture already works while the first one is readied.
+  let ready = false
   invalidate = watchCanvas(canvas, (...frame) => {
+    if (!ready) return 0
     const rate = draw(...frame)
     engine.paced(rate)
     return rate
   })
-  $('#loading').hidden = true
+  const show = () => {
+    ready = true
+    $('#loading').hidden = true
+    invalidate()
+  }
+  engine.readyPicture(() => draw(0, true, false)).then(show, show)
   if (project.hosted && history.state?.building === location.hash) {
     history.replaceState(null, '', location.href)
     approachBuilding()

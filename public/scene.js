@@ -48,6 +48,7 @@ import { makeDesk, makeChair, makeCafe, studioFinishes } from './furniture.js'
 import { tableGarden } from './table-gardens.js'
 import { growInside, outdoors } from './garden.js'
 import { keepPrograms } from './kept-programs.js'
+import { readyPrograms } from './ready-programs.js'
 import { floorPlan, smooth, mix, dist, tableArrival, lobbyBoard } from './blocking.js'
 import { deskGreeting, greetingLength } from './gesture-beats.js'
 import { backgroundDesks, liveMotion, seated } from './live-motion.js'
@@ -1732,6 +1733,8 @@ export function createStudio(canvas) {
       if (action === 'review' || action === 'cloud') return exterior?.scene.userData.places?.nudge(action)
       greetings.greet({ gather: table, records: stereo, coffee: bar, lift: cab }[action], action === 'lift' ? 0.3 : 0.6)
     },
+    /** Prepare what one picture needs before anyone waits for it. */
+    readyPicture: (frame) => readyPrograms(renderer, frame),
     // Good news at a desk that is in view.
     cheer: (i) => signals.cheer(desks[i]),
     // Step out on another floor as the lift comes to rest there.
