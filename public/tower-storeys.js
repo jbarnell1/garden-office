@@ -1,3 +1,4 @@
+import { drift, tuft } from './greenery.js'
 import { planks } from './planks.js'
 
 // The rest of the building, seen from the garden or from inside the lift.
@@ -8,7 +9,7 @@ const most = 14
  * @param {import('./three.js').Scene} scene
  * @param {import('./three.js').Mesh} facade one storey tall, hanging from its own top
  */
-export function towerStoreys(scene, facade, { w, d, front = d, storey, finish, box, flush }) {
+export function towerStoreys(scene, facade, { w, d, front = d, storey, finish, box, add, flush, winter = false }) {
   const { trim, highlight, shade, rail, post, walk } = finish
   // Rooms stop at their glass doors and the terrace carries on, as it does
   // on the floor that is really there.
@@ -42,7 +43,14 @@ export function towerStoreys(scene, facade, { w, d, front = d, storey, finish, b
     // Planters along the rail, as on every terrace.
     for (const x of [-0.6, 0.12, 0.68]) {
       box(x * w, 0.2, d - 0.32, 1.5, 0.34, 0.34, shade)
-      for (let j = 0; j < 5; j++) box(x * w + (j - 2) * 0.27, 0.45 + 0.05 * (j % 2), d - 0.32, 0.24, 0.24, 0.27, j % 2 ? 0x6f9a66 : 0x4f8061, 0.08)
+      // Nobody gets closer to these than the ground, so a few clumps will do.
+      for (let j = 0; j < 8; j++) {
+        const px = x * w + (j - 3.5) * 0.185,
+          tall = 0.17 + 0.035 * Math.sin(j * 2.3 + x * 9)
+        add(tuft(11).scale(0.2, tall, 0.22).rotateY(j * 2.4).translate(px, 0.42, d - 0.32 + 0.03 * Math.cos(j * 3)), j % 3 ? 0x4f8061 : 0x7ba268)
+        if (winter) add(drift(8, 5).scale(0.15, 0.07, 0.17).translate(px, 0.42 + tall * 0.7, d - 0.32), 0xfffaf4)
+        else if (j % 3 === 0) add(tuft(7).scale(0.07, 0.055, 0.07).translate(px, 0.44 + tall, d - 0.27), 0xf3b7a2)
+      }
     }
     balcony = flush('Storey terrace')
     balcony.material = facade.material

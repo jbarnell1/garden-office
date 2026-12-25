@@ -1,8 +1,9 @@
-import { Color, MathUtils } from './three.js'
+import { BufferAttribute, Color, MathUtils } from './three.js'
 import { officeCat } from './contracts-cat.js'
+import { fabric } from './fabric.js'
 
 const { smoothstep: smooth } = MathUtils
-const { abs, cos, PI } = Math
+const { abs, atan2, cos, hypot, PI } = Math
 
 // The head and torso use normalized, unposed coordinates. Match the
 // leggings, ears and tail to the same markings on both rigs.
@@ -16,6 +17,33 @@ const palettes = {
   poppy: palette(0xffedcf, 0xe48a42, 0x54404a, 0xfff4df, 0xd8b059, 0xe58f4e, 0x53434e, 1.06),
   harbor: palette(0xffedda, 0xd7c6be, 0x706780, 0xfff8e9, 0x69bbe6, 0x67607a, 0x67607a, 1.22),
 }
+
+// Which way the coat lies: how far round, how far along, and that it is fur.
+// The parting hides under the chin and the belly.
+const hair = 0.0026
+export const brushed = (around, along) => [around / hair, along / hair, 8]
+const lie = {
+  body: (x, y, z) => brushed(atan2(z, y) * 0.12, x * 0.228),
+  head: (x, y, z) => brushed(atan2(x, y) * 0.085, atan2(hypot(x, y), z) * 0.108),
+}
+/** Comb a coat given as a unit ball, before it is shaped. */
+export function brush(g, part) {
+  const { position } = g.attributes
+  const thread = new Float32Array(position.count * 3)
+  for (let i = 0; i < position.count; i++)
+    thread.set(lie[part](position.getX(i), position.getY(i), position.getZ(i)), 3 * i)
+  g.userData.thread = thread
+  return g
+}
+/** Give a finished mesh its coat. Whatever comes after the fur stays smooth. */
+export function wearFur(mesh, thread) {
+  const all = new Float32Array(mesh.geometry.attributes.position.count * 3)
+  all.set(thread)
+  mesh.geometry.setAttribute('thread', new BufferAttribute(all, 3))
+  fabric(mesh.material)
+  return mesh
+}
+
 export const catFur = (id) => palettes[officeCat(id).id]
 
 // A light muzzle and bib leave a negative-space blaze between two ears.

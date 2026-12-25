@@ -321,7 +321,7 @@ export function buildEnvelope(plan, palette, kit) {
             for (let k = 0; k < 5; k++) {
               const a = k * Math.PI * 0.4
               part(
-                'leaf',
+                'ball',
                 highlight,
                 u + Math.sin(a) * 0.107,
                 2.51 + Math.cos(a) * 0.107,
@@ -377,7 +377,7 @@ export function buildEnvelope(plan, palette, kit) {
         part('arch', trim, u, 3.24 + peak / 2, 0.052, w, peak, 0.082)
         for (const side of [-1, 1]) {
           const x = u + (side * w) / 2
-          part('crown', brass, x, 3.31, 0.052, 0.061, 0.107, 0.061)
+          part('ball', brass, x, 3.31, 0.052, 0.061, 0.107, 0.061)
           for (let i = 0; i < 10; i++) {
             const v = x - (side * w * (i + 0.5)) / 20
             const y = 3.315 + Math.sin(i * 9 + j) * 0.035

@@ -76,7 +76,7 @@ export function garden(kit, region, seed, snow) {
     if (z < 0 || side || i % 4 !== 0) {
       const s = 0.25 + 0.09 * (i % 5)
       part('crown', i % 2 ? bush : 0x97ad67, x, 0.16, z, s, s * 0.88, s, i)
-      if (snow) part('crown', 0xf6fcff, x, 0.38, z, s * 0.89, s * 0.66, s * 0.91, i)
+      if (snow) part('snow', 0xf6fcff, x, 0.38, z, s * 0.89, s * 0.66, s * 0.91, i)
       else if (i % 3 === 0)
         for (let j = 0; j < 5; j++)
           part('leaf', flowers, x + 0.4 * Math.sin(j), s * 0.75, z + 0.3 * Math.cos(j), 0.17, 0.19, 0.17, j)
@@ -197,7 +197,7 @@ export function garden(kit, region, seed, snow) {
       const x = 10.9 * r * Math.cos(a),
         z = 8.9 * r * Math.sin(a)
       kit.part(
-        'crown',
+        'stone',
         region === 'socal' ? [0xb77c5c, 0xd3a175, 0xe4b481][i % 3] : [0x66767a, 0x869393, 0xae9b87][i % 3],
         x,
         -1.416,
@@ -211,7 +211,7 @@ export function garden(kit, region, seed, snow) {
       )
       if (snow)
         kit.part(
-          'crown',
+          'snow',
           0xf5fbff,
           x,
           -1.416 + 0.57 * size,
@@ -313,7 +313,7 @@ function pier(kit, a, b) {
       if (i % 8 === 0 || i === count) {
         kit.lamp(u, y + 1.168, v, 0.246, 0.313, 0.246)
         kit.box(0x35635c, u, y + 1.355, v, 0.353, 0.099, 0.353)
-        kit.part('crown', 0xe7a84f, u, y + 1.467, v, 0.088, 0.095, 0.088)
+        kit.part('ball', 0xe7a84f, u, y + 1.467, v, 0.088, 0.095, 0.088)
       }
     }
   }

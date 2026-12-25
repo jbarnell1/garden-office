@@ -282,6 +282,12 @@ Observed signals land in small journal segments, written by many hooks at once. 
 
 People in windows are the same people with simpler hands and no cloth pattern. They must stay under 7,500 points each. Tests hold hands to the keys, mouse, mug, paper and chin within a few millimetres, so a new shape has to be seated again before it ships.
 
+### Plants and cats
+
+[Greenery](../public/greenery.js) holds the small plants: a clump of leaves, a hedge, settled snow. Each is one unit across, takes its colour from whoever plants it and carries its own shade, so the same clump works on a balcony, a campus lawn or a model garden. The [near firs](../public/fir-tree.js) are drawn bough by bough. Distant ones stay simple. A room may hold 78,000 triangles, so a richer plant has to be paid for by something plainer.
+
+The cats wear the same [fabric](../public/fabric.js) as people, with a brushed coat. [Cat fur](../public/cat-fur.js) says which way it lies, for the sleeping cat and the walking one alike.
+
 ## Walking inside
 
 Stepping inside gives the existing scene a second camera. There is no second world to keep in step. The engine accepts an `eye` for a frame, draws the same room and reports what is in front of it. [The visit](../public/walk.js) reads people, floors and requests through ports the studio supplies and calls the commands the overhead view already uses. It has no way of its own to message, approve or launch.

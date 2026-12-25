@@ -1,9 +1,10 @@
 import * as T from './three.js'
 import { tabbyCoat } from './marmalade.js'
-import { catFur, legMarkings, tailMarkings } from './cat-fur.js'
+import { brushed, catFur, legMarkings, tailMarkings } from './cat-fur.js'
 import { officeCat } from './contracts-cat.js'
 import { limbs } from './cat-trip.js'
 import { smooth } from './blocking.js'
+import { fabric } from './fabric.js'
 
 const { PI, sin, cos, abs } = Math
 const v = (...args) => new T.Vector3(...args)
@@ -17,6 +18,7 @@ export function catSkin(body) {
     xyz = [],
     rgb = [],
     normals = [],
+    thread = [...body.geometry.attributes.thread.array],
     triangles = [],
     indices = [],
     weights = []
@@ -61,6 +63,7 @@ export function catSkin(body) {
         const k = xyz.length / 3
         xyz.push(x * w, y * h, 0)
         c.toArray(rgb, rgb.length)
+        thread.push(...brushed(a * 0.034, u * 0.055 * (count - 1)))
         const cap = 2 * (smooth(u, 0.92, 1) - smooth(1 - u, 0.94, 1))
         v(x, y, cap).normalize().toArray(normals, normals.length)
         bind(u)
@@ -106,6 +109,7 @@ export function catSkin(body) {
     ['position', xyz],
     ['normal', normals],
     ['color', rgb],
+    ['thread', thread],
   ])
     g.setAttribute(name, new T.Float32BufferAttribute(array, 3))
   g.setAttribute('skinIndex', new T.Uint16BufferAttribute(indices, 4))
@@ -126,7 +130,7 @@ export function catSkin(body) {
     }
     g.morphAttributes[name] = [delta]
   }
-  const mesh = new T.SkinnedMesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 }))
+  const mesh = new T.SkinnedMesh(g, fabric(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 })))
   mesh.name = officeCat(body.userData.catId).name + ' · coat'
   mesh.castShadow = mesh.receiveShadow = true
   mesh.frustumCulled = false

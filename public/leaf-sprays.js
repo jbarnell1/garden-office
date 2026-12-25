@@ -7,13 +7,16 @@ const frost = new Color(0xf5f6f2)
 // Emit into the terrain batch so an entire shrub costs no extra draw.
 export function leafSprays(vertex, index, winter) {
   const n = new Vector3()
+  const mound = new Vector3()
   const tint = new Color()
-  function leaf(x, y, z, a, reach, lift, width, curl, color, light = 1) {
+  function leaf(x, y, z, a, reach, lift, width, curl, color, light = 1, soft = 0) {
     const u = cos(a),
       v = sin(a)
     const base = winter && lift > 0 ? frost : color
     function point(t, w, h, shade) {
       n.set(-u * lift - w * v * width, reach + 0.25 * width, -v * lift + w * u * width).normalize()
+      // In a clump, light belongs to the whole mound more than to each leaf.
+      if (soft) n.lerp(mound.set(u * 0.62 - v * w * 0.2, 0.75, v * 0.62 + u * w * 0.2), soft).normalize()
       return vertex(
         x + reach * t * u - v * w * width,
         y + lift * t + h * curl,
@@ -33,6 +36,7 @@ export function leafSprays(vertex, index, winter) {
   }
   // Fans are irregular in height, with a taller heart and trailing outer leaves.
   function rosette(x, y, z, r, color, seed, count = 14) {
+    count = Math.round(count * 1.75)
     for (let j = 0; j < count; j++) {
       const t = (j + 0.4) / count,
         a = j * 2.39996 + seed
@@ -44,10 +48,11 @@ export function leafSprays(vertex, index, winter) {
         a,
         h * (0.24 + t),
         h * (1.72 - 1.44 * t),
-        r * (0.175 + 0.133 * t),
+        r * (0.105 + 0.085 * t) * (1 + 0.2 * sin(j * 3.1)),
         h * (0.11 + t * 0.29),
         color,
-        1.12 - 0.34 * t,
+        (1.12 - 0.34 * t) * (0.93 + 0.1 * sin(j * 5.3)),
+        0.6,
       )
     }
   }

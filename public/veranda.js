@@ -1,3 +1,4 @@
+import { tuft } from './greenery.js'
 import * as T from './three.js'
 
 // Planted boxes hang outside the café rail. The trailing stems leave the
@@ -41,8 +42,8 @@ export function windowBoxes(spots, rail, palette, kit) {
     ])
     const petals = [blossom, 0xcb522e, 0xcb4c39, 0xecf3ff]
     const centers = [cream, 0xf8ca59, 0xf28a57, 0xfafcff]
-    const leaf = new T.IcosahedronGeometry(1, 0)
-    const bloom = new T.IcosahedronGeometry(0.04, 0)
+    const leaf = tuft()
+    const bloom = tuft(5).scale(0.046, 0.036, 0.046)
     for (let j = 0; j < 8; j++) {
       const a = (j - 3.5) * 0.104,
         h = 0.6 + 0.04 * Math.sin(2.6 * j + side)
@@ -51,8 +52,7 @@ export function windowBoxes(spots, rail, palette, kit) {
         const [u, v] = here(a + 0.06 * Math.sin(t), 0.134 + 0.081 * Math.cos(t))
         const g = leaf
           .clone()
-          .scale(0.059, patio ? 0.123 : 0.093, 0.049)
-          .rotateX(0.78)
+          .scale(0.076, patio ? 0.112 : 0.086, 0.07)
           .rotateY(t + angle)
         place(g, clay, leaves[(j + k) % 3], u, at(h), v)
       }
@@ -66,9 +66,8 @@ export function windowBoxes(spots, rail, palette, kit) {
           const [u, v] = here(a + 0.027 * Math.sin(1.5 * k), 0.3 + 0.01 * Math.cos(k))
           const g = leaf
             .clone()
-            .scale(0.045, 0.071, 0.026)
-            .rotateZ((k % 2 ? 1 : -1) * 0.65)
-            .rotateY(angle)
+            .scale(0.047, 0.062, 0.04)
+            .rotateY(angle + k * 2)
           place(g, clay, leaves[k % 3], u, at(0.58 - 0.052 * k), v)
         }
       }

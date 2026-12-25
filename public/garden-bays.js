@@ -32,13 +32,13 @@ export function gardenBays({ region, depth, floor = 0, headquarters = false, sno
           0.175,
           0.24 + (j % 3) * 0.058,
           0.29,
-          j * 0.47,
           0,
-          0.34 * Math.cos(j * 4),
+          j * 2.4,
+          0.2 * Math.cos(j * 4),
         )
         if (snow || j % 3 === 1)
           part(
-            'leaf',
+            snow ? 'snow' : 'leaf',
             snow ? pale : region === 'socal' ? 0xe4818d : 0xffd69d,
             x,
             y + 0.36,

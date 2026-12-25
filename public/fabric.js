@@ -61,6 +61,18 @@ const surface = `
       roughnessFactor=.5;
     } else if(kind==7) {
       roughnessFactor=.16;
+    } else if(kind==8) {
+      // A brushed coat. Short hairs wander a little and lie over each other,
+      // and the tips catch the light round the outline.
+      t.x+=1.6*strands(t*vec2(.16,.05));
+      float broad=1.-smoothstep(.3,.9,max(fine.x,fine.y)*.3);
+      float comb=strands(t*vec2(1.,.13))-.5;
+      float tuft=strands(t*vec2(.24,.045)+31.)-.5;
+      diffuseColor.rgb*=1.+near*.3*comb+broad*.2*tuft;
+      threadHeight=.5*comb+.4*tuft;
+      float edge=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.95,.88),.3*edge*edge*edge*(1.+comb));
+      roughnessFactor=.95;
     }
   }
 `

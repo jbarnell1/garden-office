@@ -8,6 +8,7 @@ import { buildGallery } from './gallery.js'
 import { buildWing } from './wing-interior.js'
 import { libraryHearth } from './hearth-library.js'
 import { lobbyBoard } from './blocking.js'
+import { dyed, shadeOf } from './greenery.js'
 import { weave } from './weave.js'
 
 // Fine grain stays attached to the boards and stone as the sun moves.
@@ -135,13 +136,15 @@ export function buildAtelier(
     geo.translate(x, y, z)
     // The first tint is spring/summer. Preserve optional fall, dormant and
     // snowy tints until the clay parts are merged into one vertex buffer.
-    const rgb = new THREE.Color(Array.isArray(color) ? color[0] : color)
-    const colors = new Float32Array(geo.attributes.position.count * 3)
-    for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i)
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    const shaded = shadeOf(geo)?.clone()
+    geo.setAttribute('color', new THREE.BufferAttribute(dyed(geo, Array.isArray(color) ? color[0] : color), 3))
+    if (shaded) geo.setAttribute('shade', shaded)
     if (!batches.has(mat)) batches.set(mat, [])
     const part = geo.index ? geo.toNonIndexed() : geo
     part.userData.cloth = geo.userData.cloth
+    // A plant's own shade stays with it when the season turns.
+    part.userData.shade = part.attributes.shade
+    part.deleteAttribute('shade')
     if (Array.isArray(color)) part.userData.seasons = color
     batches.get(mat).push(part)
   }
@@ -548,9 +551,12 @@ export function buildAtelier(
     if (previousTint === index) return
     previousTint = index
     const tint = new THREE.Color()
-    for (const { colors, start, end, tones } of patches) {
+    for (const { colors, start, end, tones, shade } of patches) {
       tint.set(tones[index])
-      for (let i = start; i < end; i++) colors.setXYZ(i, tint.r, tint.g, tint.b)
+      for (let i = start; i < end; i++) {
+        const s = shade ? shade.getX(i - start) : 1
+        colors.setXYZ(i, tint.r * s, tint.g * s, tint.b * s)
+      }
     }
     for (const { colors } of patches) colors.needsUpdate = true
   }
@@ -568,7 +574,7 @@ export function buildAtelier(
       for (const part of geometries) {
         const end = start + part.attributes.position.count
         const tones = part.userData.seasons
-        if (tones) patches.push({ colors, start, end, tones })
+        if (tones) patches.push({ colors, start, end, tones, shade: part.userData.shade })
         start = end
       }
     }

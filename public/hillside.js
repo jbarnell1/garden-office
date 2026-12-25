@@ -19,6 +19,8 @@ import { conservatoryRoof, conservatoryStorey, forecourt } from './hq-grounds.js
 import { detailFragment, detailMap, detailVertex } from './ground-detail.js'
 import { inlet, seaLevel } from './inlet.js'
 import { finish, detailGeometry } from './architecture.js'
+import { shadeOf } from './greenery.js'
+import { firTree } from './fir-tree.js'
 import { sunlight, winterGarden } from './climate.js'
 import * as T from './three.js'
 import { RoundedBoxGeometry } from './merge.js'
@@ -213,11 +215,14 @@ export function* raiseHeadland(scene, plan, season, region) {
     const tint =
         tone === 'light' ? new T.Color(2, 1, 0.5) : tone === 'glass' ? new T.Color(0.4, 0.5, 2) : color(tone),
       cap = color(0xfffcf2)
+    const shade = shadeOf(geo)
     for (let i = 0; i < p.length; i += 3) {
-      const c = winter && snow && n[i + 1] > 0.43 ? cap : tint
+      const capped = winter && snow && n[i + 1] > 0.43
+      const c = capped ? cap : tint
+      const s = shade && !capped ? shade.getX(i / 3) : 1
       pos.push(p[i], p[i + 1], p[i + 2])
       norm.push(n[i], n[i + 1], n[i + 2])
-      rgb.push(c.r, c.g, c.b)
+      rgb.push(c.r * s, c.g * s, c.b * s)
     }
     if (geo.index) for (const i of geo.index.array) ind.push(i0 + i)
     else for (let i = 0; i < p.length / 3; i++) ind.push(i0 + i)
@@ -411,66 +416,13 @@ export function* raiseHeadland(scene, plan, season, region) {
     }
   }
 
-  // Each whorl has an asymmetric hem, overlapping skirts and fine upturned tips.
-  // Side normals are slanted, so the morning and evening light pick out new folds.
   function fir({ x, y, z, h }, small = false) {
-    const radius = h * (0.142 + rnd() * 0.087)
+    const radius = h * (0.15 + rnd() * 0.08)
     const lean = (rnd() - 0.5) * 0.18
     const base = color(pine).lerp(color(0x314f5a), rnd() * 0.51)
     const lit = color(dormant ? 0xa6c2c7 : winter ? 0xfaffff : fall ? 0xb6b67f : 0xb1ce99)
-    add(new T.CylinderGeometry(0.013 * h, 0.027 * h, h * 0.81, 7).translate(x, y + h * 0.33, z), 0x816252)
-    const whorls = small ? 6 : h > 3 ? 10 : 8
-    for (let k = 0; k < whorls; k++) {
-      const t = k / whorls
-      const r = radius * (1 - 0.76 * t) * (0.86 + rnd() * 0.26)
-      const b = 0.12 + 0.81 * t
-      const top = k === whorls - 1 ? 1 : min(1, b + 0.24 * (1 - 0.56 * t))
-      const a0 = rnd() * PI
-      const count = small ? 12 : k < whorls - 2 && h > 2.5 ? 30 : 18
-      const tone = base.clone().lerp(lit, ((winter ? 0.07 : 0.12) * k) / whorls)
-      const jitter = Array.from({ length: count / 3 }, () => 0.74 + rnd() * 0.36)
-      if (h > 1.6) {
-        for (let i = 0; i < count; i += 3) {
-          const a = a0 + (2 * PI * (i + 1)) / count
-          const reach = r * jitter[i / 3]
-          for (const s of [-1, 0, 1]) {
-            const mid = reach * 0.51
-            leaf(
-              x + cos(a) * mid + lean * b,
-              y + h * (b + 0.062),
-              z + sin(a) * mid,
-              a + s * 0.43,
-              reach * (s ? 0.54 : 0.68),
-              -0.062 * h,
-              reach * 0.137,
-              0.011 * h,
-              tone.clone().lerp(lit, s ? 0.34 : 0.19),
-            )
-          }
-        }
-      }
-      const start = pos.length / 3
-      for (let row = 0; row <= 4; row++) {
-        for (let i = 0; i < count; i++) {
-          const a = a0 + (2 * PI * i) / count
-          const tip = i % 3 === 1
-          const variation = jitter[Math.floor(i / 3)] * (tip ? 1 : 0.76)
-          const width = r * [0.32, variation, 0.82 * variation, 0.52 * variation, 0.015][row]
-          const point = [0.04, tip ? 0 : 0.09, 0.18, 0.44, 1][row]
-          const v = b + (top - b) * point + (0.018 * sin(3 * a) + 0.014 * cos(5 * a)) * (1 - point)
-          const tint = tone
-            .clone()
-            .lerp(lit, [0, 0, winter ? 0.77 : 0.26, winter ? 0.95 : 0.43, winter ? 1 : 0.52][row])
-          const n = vec(cos(a), row === 0 ? -0.82 : row === 1 ? 0.06 : 0.63, sin(a)).normalize()
-          vertex(x + cos(a) * width + lean * v, y + h * v, z + sin(a) * width, tint, n)
-          if (row) {
-            const m = start + row * count + i,
-              l = start + row * count + ((i + 1) % count)
-            ind.push(m - count, m, l, l, l - count, m - count)
-          }
-        }
-      }
-    }
+    add(new T.CylinderGeometry(0.02 * h, 0.03 * h, h * 0.34, 7).translate(x + lean * 0.1, y + h * 0.1, z), 0x816252)
+    firTree(vertex, (...ids) => ind.push(...ids), { x, y, z, h, radius, lean, base, lit, snowy: winter, small })
   }
   // Tapered, bent fronds follow the same rounded shapes as the coastal skyline.
   function palm({ x, y, z, h }) {
@@ -919,7 +871,7 @@ export function* raiseHeadland(scene, plan, season, region) {
     below.material = mat.clone()
     below.material.uniforms = { ...uniforms, coverage }
     tiers.push(below)
-    storeys = towerStoreys(scene, below, { w, d, front: ground.frontage?.edge, storey, finish: finish(region), box, flush })
+    storeys = towerStoreys(scene, below, { w, d, front: ground.frontage?.edge, storey, finish: finish(region), box, add, flush, winter })
     for (let i = 1; i < 5; i++) {
       const copy = below.clone()
       scene.add(copy)

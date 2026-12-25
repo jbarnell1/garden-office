@@ -562,7 +562,9 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 
 **A simulated workday.** `scripts/check-workday.mjs` plays a fictional day of eight hours, about 42,000 signals and 37 people, to the real server and hook journal. One visitor runs errands on foot and compares the office with the day's own record every seven minutes. It found lost signals, freezes of up to two seconds and a sofa that stood people up. All three are fixed. Nothing here ran a real provider.
 
-**Bodies.** People hold up at arm's length. Shoulders and hips have joints of their own, so a raised arm lifts the shoulder and a bent knee stays one piece of cloth. Everybody has the same jointed fingers as the visitor, in their own skin tone, with nails and paler palms. Hair grows from a crown to a real nape. Wool shows its stitches, trousers their twill and hair its strands, and all of it fades with distance.
+**Bodies.** People hold up at arm's length. Shoulders and hips have joints of their own, so a raised arm lifts the shoulder and a bent knee stays one piece of cloth. Everybody has the same jointed fingers as the visitor, in their own skin tone, with nails and paler palms. Hair grows from a crown to a real nape. Wool shows its stitches, trousers their twill and hair its strands, and all of it fades with distance. The cats have fur to match.
+
+**Planting.** Firs have drooping boughs, shrubs have many soft leaves and planters hold clumps instead of blobs. Snow settles on top and leaves some green showing.
 
 ## Pixel Agents coverage
 

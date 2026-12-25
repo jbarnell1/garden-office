@@ -103,12 +103,12 @@ function observatory({ box, part, trough }) {
   disk(gold, terrace + 0.32, 4.39, 0.117)
   disk(jade, y - 0.11, 4.45, 0.2)
   disk(gold, y + 0.036, 4.54, 0.105)
-  part('crown', jade, x, y, z, 2.16, 1.74, 2.16)
+  part('ball', jade, x, y, z, 2.16, 1.74, 2.16)
   for (let i = 0; i < 6; i++)
     part('arch', gold, x, y + 0.91, z, 4.53, 1.81, 0.07, 0, i * pi / 6)
   disk(gold, y + 1.75, 0.68, 0.16)
   part('stem', gold, x, y + 2.12, z, 0.1, 0.76, 0.1)
-  part('crown', gold, x, y + 2.5, z, 0.103, 0.103, 0.103)
+  part('ball', gold, x, y + 2.5, z, 0.103, 0.103, 0.103)
   box(0xc55945, x + 0.35, y + 2.25, z, 0.67, 0.39, 0.071)
   // Aim across the silhouette so the telescope reads from both campus angles.
   const a = 0.64
@@ -172,7 +172,7 @@ function glassLift({ box, lamp, part }) {
   box(aqua,x,terrace+1.05,z,1.18,1.93,1.24)
   for (const y of [terrace+.2,terrace+1.86,terrace+2.14])box(gold,x,y,z,1.38,.085,1.42)
   box(jade,x,terrace+2.25,z,1.57,.147,1.61)
-  part('crown',jade,x,terrace+2.33,z,.77,.45,.78)
+  part('ball',jade,x,terrace+2.33,z,.77,.45,.78)
   lamp(x,terrace+2.83,z,.14,.19,.14)
 }
 

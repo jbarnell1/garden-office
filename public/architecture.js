@@ -1,3 +1,4 @@
+import { ball, crown, drift, tuft } from './greenery.js'
 import * as T from './three.js'
 import { riser } from './levels.js'
 import { winterGarden } from './climate.js'
@@ -169,12 +170,18 @@ export function detailGeometry(kind) {
       shape.absellipse(0, -0.5, 0.5, 1, Math.PI, 0, true)
       return extrude(shape, 4)
     case 'rim':
-      return new T.TorusGeometry(0.441, 0.059, 6, 32)
+      return new T.TorusGeometry(0.441, 0.059, 6, 22)
     case 'pane':
-      return new T.CylinderGeometry(0.5, 0.5, 1, 32).rotateX(Math.PI / 2)
+      return new T.CylinderGeometry(0.5, 0.5, 1, 22).rotateX(Math.PI / 2)
     case 'leaf':
-      return new T.IcosahedronGeometry(1, 0)
+      return tuft()
     case 'crown':
+      return crown()
+    case 'snow':
+      return drift()
+    case 'ball':
+      return ball()
+    case 'stone':
       return new T.IcosahedronGeometry(1, 1)
     case 'stem':
       return new T.CylinderGeometry(0.264, 0.5, 1, 7)
@@ -317,28 +324,23 @@ export function facadeKit(region, season = 'Spring') {
     for (let j = 0; j < length * 7; j++) {
       const X = a - length / 2 + 0.1 + j / 7
       const y = b + 0.37 + Math.cos(7 * j) * 0.07
-      part('leaf', j % 3 ? leaf : accent, X, y, f, 0.18, 0.19 + (j % 4) * 0.05, 0.24, j)
-      if (snow || j % 3 === 0)
-        part(
-          'leaf',
-          snow ? 0xfffaf4 : dormant ? winterGarden.berry : bloom[(j / 3) % bloom.length],
-          X,
-          y + (snow ? 0.19 : 0.13),
-          f + 0.06,
-          0.14,
-          0.082,
-          0.15,
-        )
+      const tall = 0.19 + (j % 4) * 0.05
+      // Turn each plant about its own stem, so no two neighbours match.
+      part('leaf', j % 3 ? leaf : accent, X, y, f, 0.19, tall, 0.24, 0, j * 2.4)
+      if (snow) part('snow', 0xfffaf4, X, y + tall * 0.55, f, 0.17 + 0.03 * Math.sin(j * 5), 0.105, 0.2, 0, j)
+      else if (j % 3 === 0)
+        for (let k = 0; k < 3; k++)
+          part('leaf', dormant ? winterGarden.berry : bloom[(j / 3) % bloom.length], X + 0.07 * Math.sin(k * 2.1 + j), y + tall * 0.68 + 0.02 * k, f + 0.08 * Math.cos(k * 2.1 + j), 0.062, 0.048, 0.062, 0, k + j)
       if (j % 6 === 0)
         for (let k = 0; k < 4; k++)
-          part('leaf', leaf, X + 0.055 * Math.sin(k), y - k * 0.117, f + 0.26, 0.088, 0.14, 0.07, k)
+          part('leaf', leaf, X + 0.055 * Math.sin(k), y - k * 0.117, f + 0.26, 0.095, 0.12, 0.08, 0, k * 2)
     }
   }
   function assemble(parent) {
     // One draw per solid profile, shared across all storeys.
     for (const [kind, parts] of pieces) {
       const geometry = detailGeometry(kind)
-      const batch = new T.InstancedMesh(geometry, new T.MeshLambertMaterial(), parts.length)
+      const batch = new T.InstancedMesh(geometry, new T.MeshLambertMaterial({ vertexColors: !!geometry.attributes.color }), parts.length)
       const item = new T.Object3D()
       parts.forEach(([c, a, b, f, u, v, r, pitch, turn, roll], i) => {
         item.position.set(a, b, f)

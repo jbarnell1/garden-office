@@ -1,8 +1,8 @@
-import * as T from './three.js'
 import { finish } from './architecture.js'
 import { offsetLine } from './footprint.js'
 import { riser } from './levels.js'
 import { moulding, slab, stations } from './groundworks.js'
+import { pillow } from './pillow.js'
 
 const floor = -3 * riser
 const fabrics = {
@@ -33,13 +33,12 @@ export function buildLounge(plan, region, { cafe }, { place, block, ash, clay, c
   const places = stations(offsetLine(line, -0.39), 0.62)
   for (const { x, z, yaw } of places.slice(1, -1))
     block(cloth, base, x, floor + 0.4255, z, 0.012, 0.004, 0.37, yaw)
-  for (const [i, { x, z, yaw }] of stations(offsetLine(line, -0.27), 0.62).entries()) {
+  for (const [i, { x, z, yaw }] of stations(offsetLine(line, -0.27), 0.62).slice(0, -1).entries()) {
     if (i % 3 === 1) continue
-    const pillow = new T.SphereGeometry(1, 12, 8)
-      .scale(0.17, 0.135, 0.062)
-      .rotateX(-0.32)
+    const loose = pillow(0.4, 0.36, 0.15, 8)
+      .rotateX(-0.36)
       .rotateY(yaw + Math.PI + 0.2 * Math.sin(i * 5))
-    place(pillow, cloth, [pale, accent, seat][i % 3], x, floor + 0.55, z)
+    place(loose, cloth, [pale, accent, seat][i % 3], x, floor + 0.588, z)
   }
   const rest = places[Math.floor(places.length / 2)]
   if (rest) {

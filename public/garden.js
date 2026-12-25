@@ -1,4 +1,5 @@
 import { leafBrush } from './leaf-shape.js'
+import { crown, drift as snowcap, dyed } from './greenery.js'
 import { winterGarden } from './climate.js'
 import { cornerPots } from './architecture.js'
 import { rainfall, snowfall } from './snow.js'
@@ -20,10 +21,7 @@ function noise(seed) {
 function batch(root, exterior = false) {
   const buckets = [[], []]
   function geo(g, color, leaves = false) {
-    const rgb = C(color)
-    const data = new Float32Array(g.attributes.position.count * 3)
-    for (let i = 0; i < data.length; i += 3) rgb.toArray(data, i)
-    g.setAttribute('color', new T.BufferAttribute(data, 3))
+    g.setAttribute('color', new T.BufferAttribute(dyed(g, color), 3))
     g.deleteAttribute('uv')
     buckets[leaves ? 1 : 0].push(g.index ? g.toNonIndexed() : g)
   }
@@ -440,12 +438,14 @@ export function outdoors(plan, season, region) {
     }
   }
   if (snow) {
+    const hedge = crown(),
+      cap = snowcap()
     for (let i = 0; i < 54; i++) {
       const x = w - rnd() * plan.width - 1,
         z = -d - 0.26 - rnd() * 0.48
       const r = 0.17 + rnd() * 0.3
-      geo(new T.IcosahedronGeometry(r, 1).scale(1, 0.74, 1).translate(x, -0.43, z), 0x73919c)
-      geo(new T.IcosahedronGeometry(r * 0.98, 1).scale(1, 0.68, 1).translate(x, -0.35, z), 0xfdfaff)
+      geo(hedge.clone().scale(r, r * 0.8, r).rotateY(i).translate(x, -0.43, z), i % 3 ? 0x587d73 : 0x73919c)
+      geo(cap.clone().scale(r * 0.94, r * 0.58, r * 0.94).rotateY(i * 2).translate(x, -0.43 + r * 0.42, z), 0xfdfaff)
     }
   }
   finish()

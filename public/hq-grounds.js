@@ -1,4 +1,5 @@
 import { liftDock } from './blocking.js'
+import { crown, tuft } from './greenery.js'
 import { planks } from './planks.js'
 import { skywalk } from './wing-plan.js'
 import * as T from './three.js'
@@ -10,6 +11,9 @@ const stone = 0xffebc9,
   teal = 0x30645d,
   shade = 0x234949
 const tau = Math.PI * 2
+const shrub = crown(),
+  leaves = tuft(),
+  petals = tuft(8)
 
 /** Lanterns and rose beds to walk round. */
 export function forecourt({ w, d, path, height, box, add, winter }) {
@@ -47,12 +51,12 @@ export function forecourt({ w, d, path, height, box, add, winter }) {
         u = x + (i - 4.5) * 0.145,
         v = z + 0.17 * Math.sin(a)
       const top = y + 0.49 + 0.05 * Math.sin(2 * a)
-      add(new T.IcosahedronGeometry(0.24, 1).translate(u, top, v), i % 2 ? 0x648766 : 0x86a06a, true)
+      add(shrub.clone().scale(0.25, 0.24, 0.25).rotateY(a).translate(u, top, v), i % 2 ? 0x648766 : 0x86a06a, true)
       if (!winter)
         for (let j = 0; j < 4; j++) {
           const b = a + j * 1.57
           add(
-            new T.IcosahedronGeometry(0.068, 1).translate(
+            petals.clone().scale(0.082, 0.06, 0.082).rotateY(b).translate(
               u + 0.147 * Math.cos(b),
               top + 0.165,
               v + 0.147 * Math.sin(b),
@@ -178,11 +182,11 @@ export function conservatoryStorey(level, w, d, rise, { box, add }) {
         for (let j = -3; j <= 3; j++) {
           const u = p + j * bay * 0.094
           add(
-            new T.IcosahedronGeometry(0.138, 1).translate(...at(u, low + 0.258, 0.119)),
+            leaves.clone().scale(0.15, 0.16, 0.15).rotateY(j * 2.4).translate(...at(u, low + 0.258, 0.119)),
             j % 2 ? 0x5a8865 : 0x759754,
           )
           add(
-            new T.IcosahedronGeometry(0.058, 1).translate(...at(u, low + 0.36, 0.192)),
+            petals.clone().scale(0.07, 0.052, 0.07).rotateY(j).translate(...at(u, low + 0.36, 0.192)),
             j % 2 ? 0xf8ac95 : 0xffddab,
           )
         }
