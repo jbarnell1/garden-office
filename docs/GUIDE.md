@@ -491,7 +491,7 @@ If a page has code in it, the office asks first. **Only show it** lays it out wi
 
 The office reads files only in the folder the desk works in, or one you connected. It never changes them. Pages can be up to 4 MB and notes up to 512 KB.
 
-**Shared Claude and ChatGPT pages.** A link to a published Claude artifact, a ChatGPT canvas or a shared chat opens like any other site. In the desktop app choose **Open here**. Public pages need no sign-in. For a private one, choose **Work** or **Personal** and sign in. If the sign-in goes through another company’s page, use the arrow to open it in your browser. The browser viewer opens these in a new tab. The office can’t read your Claude or ChatGPT chats, so to bring in something private, share it or save it in the project folder.
+**Shared Claude and ChatGPT pages.** A link to a published Claude artifact, a ChatGPT canvas or a shared chat opens like any other site. In the desktop app choose **Open here**. Public pages need no sign-in. For a private one, choose **Work** or **Personal** and sign in. If the sign-in goes through another company’s page, use the arrow to open it in your browser. The browser viewer opens these in a new tab. These windows are for you to read. An agent at a desk uses its own access, which is the same as in your terminal.
 
 ### Check a pull request
 

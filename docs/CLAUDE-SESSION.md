@@ -4,6 +4,12 @@ Open a local checkout you trust, select Claude Code and review the folder and ex
 
 Have [authentication](https://code.claude.com/docs/en/authentication) configured first. Use your organization's approved provider or API credentials. Garden Office has no embedded account login and doesn't ask for keys, tokens or login codes. Follow [Anthropic's guidance](https://code.claude.com/docs/en/legal-and-compliance) for provisioning access.
 
+## The same Claude Code as your terminal
+
+A desk runs your installed Claude Code with your sign-in, settings, skills, plugins, hooks and connectors. The office adds no limits of its own to what an agent can read or use, and your permission rules still apply. Until December 25, 2026 it passed a setting that hid some commands and agents. That setting now stays with quick lookups and the sealed text-only experiments.
+
+Three things still work only in a terminal: questions a connector asks through its own form, which the office declines, commands that draw their own screens, and picking up a [cloud session](https://code.claude.com/docs/en/claude-code-on-the-web). Chats on the claude.ai and ChatGPT websites are separate from Claude Code and Codex sessions.
+
 ## What reaches the desk
 
 - **Send** submits text and selected files to Claude Code. Native tools, hooks, transcripts, provider traffic and charges can apply. Print mode skips the interactive workspace trust dialog, so check the project before opening it.
