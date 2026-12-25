@@ -357,6 +357,8 @@ Headquarters on foot uses the same visit with [other rooms behind the ports](../
 
 Everything here has to happen without the picture stopping. [Same ground](../public/same-ground.js) keeps the last three surveys and compares the triangles that were drawn, so somebody else sitting down never costs a new one. Things nobody can stand on, such as painted shadows, petals and glass, are marked `unfelt` and left out. When the building itself grows, `engine.prepare` builds the new room and hillside a few milliseconds at a time and the office moves in when both are ready. [Kept programs](../public/kept-programs.js) holds on to compiled shaders between Headquarters and home. Only Three's built-in kinds are kept, because it numbers a hand-written shader afresh each time and a kept copy would never be found.
 
+The first picture needs about sixty small shader programs, and drawing waits for each one in turn. On a new computer that froze the page for up to eight seconds. [Ready programs](../public/ready-programs.js) goes through one picture without drawing it, asks for every program together and shows the room once they are built. The panel beside it works meanwhile, and after twelve seconds the room is drawn regardless.
+
 Balconies at Headquarters look down on storeys that are drawn like any others. [The balustrade](../public/hq-balustrade.js) follows the open edges of each floor plan, so a new bridge gets one without being told.
 
 The trade-off is that each floor is surveyed when you reach it, and only one floor is held in memory. Neighbouring storeys are shells with lit windows, not live rooms.

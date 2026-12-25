@@ -12,7 +12,8 @@ import { assembleSite } from '../scripts/site.mjs'
 // api.js from a dependency of that demo would leave the office loading forever.
 test(
   'the assembled conversation entry point finishes loading without a live API',
-  { timeout: 20000 },
+  // A real hang never ends. Copying the files alone can take 20 s on a busy disk.
+  { timeout: 60000 },
   async (t) => {
     const folder = await mkdtemp(join(tmpdir(), 'garden-demo-'))
     const previous = globalThis.location

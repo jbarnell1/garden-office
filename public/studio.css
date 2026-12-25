@@ -306,6 +306,10 @@ body:has(#sheet[open]) #stage #roomHint {
   background: #fffc;
   border-radius: 22px;
 }
+/* Nobody floats over a room that isn't there yet. */
+section:has(> #loading:not([hidden])) #scene ~ * {
+  visibility: hidden;
+}
 #loading a {
   text-decoration: underline;
   color: var(--green);
