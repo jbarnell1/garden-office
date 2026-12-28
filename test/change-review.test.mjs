@@ -345,6 +345,21 @@ test('tracked preview separates index and working edits, omits untracked data an
   declined(await read({ expected: result.digest }), 'changed')
 })
 
+test('a file with Unix line endings can be reviewed under Git for Windows defaults', async (t) => {
+  const { git, write, read } = await fixture(t)
+  // Git warns that it will convert these on the next checkout. Nothing is wrong.
+  git('config', 'core.autocrlf', 'true')
+  await write('office.txt', 'New room\nWith a view\n')
+  let review = await read()
+  assert.equal(review.status, 'ok')
+  assert.match(review.unstaged, /^\+With a view$/m)
+  git('add', 'office.txt')
+  await write('office.txt', 'New room\nWith a view\nAnd a cat\n')
+  review = await read()
+  assert.equal(review.status, 'ok')
+  assert.match(review.staged, /^\+With a view$/m)
+  assert.match(review.unstaged, /^\+And a cat$/m)
+})
 test('same text on another branch, commit, tree or replaced folder cannot confirm an earlier review', async (t) => {
   const { base, root, read, sources, write, git } = await fixture(t)
   await write('office.txt', 'New room\n')
