@@ -15,7 +15,7 @@ export function confirmLeaving(source, dialog, switching = false, additional = 0
           : 'Close all ' + count + ' open office conversations?',
       detail:
         (additional ? 'This includes conversations in other open projects. ' : '') +
-        'This ends the office connections and can interrupt work. Unsaved messages and pending decisions will disappear. Changes already made to files will remain.',
+        'This can interrupt work. Unsent messages and pending decisions will disappear. Saved desks reopen next time you visit this project, and file changes remain.',
       buttons: ['Keep open', switching ? 'Close and switch' : 'Close and quit'],
       defaultId: 0,
       cancelId: 0,

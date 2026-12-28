@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { floorPlan, dist, sequence, clear } from '../public/blocking.js'
-import { allocate, generate, dimensions, choreography, sampleRoles } from '../public/architect.js'
+import { allocate, deskHours, generate, dimensions, choreography, sampleRoles } from '../public/architect.js'
 import { buildOffice, combine, exchange, transitions, recap } from '../public/work.js'
 import { filterPrefs } from '../lib/preferences.mjs'
 
@@ -48,11 +48,23 @@ test('adding sessions preserves desk coordinates and frees finished or idle seat
   const c = buildOffice(
     'A',
     b.settings,
-    [...team.slice(0, 3), worker(4, { type: 'idle', at: now - 120000 }), worker(5, { type: 'end' })],
+    [...team.slice(0, 3), worker(4, { type: 'idle', at: now - deskHours }), worker(5, { type: 'end' })],
     now,
   )
   assert.equal(c.floors.length, 1)
   assert.equal(c.occupied.size, 3)
+  // An open session between messages is still here, however quiet it is.
+  for (const type of ['idle', 'stale']) {
+    const resting = [...team.slice(0, 3), worker(4, { type, at: now - 3 * 3600000 })]
+    assert.equal(buildOffice('A', b.settings, resting, now).occupied.get(4).id, team[3].id)
+  }
+  const handled = worker(4, { type: 'stale', at: now - 600000, handled: true })
+  assert.equal(buildOffice('A', b.settings, [...team.slice(0, 3), handled], now).occupied.size, 3)
+  // Hosts that never say goodbye can't fill the building with floors.
+  const runs = Array.from({ length: 30 }, (_, i) => worker(i + 10, { type: 'idle', at: now - 200000 - i * 1000 }))
+  const many = buildOffice('A', {}, [...team, ...runs], now)
+  assert.equal(many.occupied.size, 17)
+  assert.ok(Object.hasOwn(many.assigned, runs[11].id) && !Object.hasOwn(many.assigned, runs[12].id))
   assert.deepEqual(buildOffice('A', filterPrefs({ studio: b.settings }).studio, team, now).floors, b.floors)
   assert.notDeepEqual(buildOffice('B', {}, team, now).floors, b.floors)
   const child = worker(9, { parent: team[4].id })

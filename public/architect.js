@@ -21,8 +21,18 @@ export const zoneNames = {
   planning: 'Planning',
 }
 export const sampleRoles = ['intake', 'review', 'github', 'studio', 'planning', 'teams', 'studio', 'github']
-export const isActive = (p, now) =>
-  p.type !== 'end' && p.type !== 'stale' && (p.invited || p.crew || p.type !== 'idle' || now - p.at < 120000)
+// A session in a terminal is still open while it waits for its next message.
+// Only its end is a departure. Silence frees the desk after a few hours, in
+// case the terminal closed without a word. A helper leaves soon after it rests.
+export const deskHours = 4 * 3600000
+const quietDesks = 12
+export const isActive = (p, now) => {
+  if (p.type === 'end' || p.retired || p.handled) return false
+  if (p.invited) return p.type !== 'stale'
+  if (p.type !== 'idle' && p.type !== 'stale') return true
+  if (p.parent) return p.type === 'idle' && (!!p.crew || now - p.at < 120000)
+  return now - p.at < deskHours
+}
 export function inferZone(p) {
   const activity = p?.history
     ?.slice()
@@ -47,7 +57,15 @@ export function allocate(
   homes,
   kept = new Set(),
 ) {
-  const active = sessions.filter((p) => isActive(p, now) || Object.values(pins).includes(p.id))
+  // Not every host says goodbye. Keep the latest quiet sessions seated and let
+  // older ones go, so a day of short runs doesn't build floor after floor.
+  const quiet = sessions
+    .filter((p) => !p.invited && !p.crew && !p.seat && (p.type === 'stale' || (p.type === 'idle' && now - p.at >= 120000)))
+    .sort((a, b) => b.at - a.at)
+  const left = new Set(quiet.slice(quietDesks))
+  const active = sessions.filter(
+    (p) => (isActive(p, now) && !left.has(p)) || Object.values(pins).includes(p.id),
+  )
   const occupied = new Map(),
     assigned = {}
   const take = (p, n, explicit = false) => {

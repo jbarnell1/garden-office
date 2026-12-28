@@ -65,7 +65,13 @@ async function fixture(t) {
       return host
     },
   }
-  const create = () => conversations({ sources: async () => sources }, project, adapters)
+  const connections = {
+    sources: async () => {
+      if (adapters.unreadable) throw Error('Git is busy')
+      return sources
+    },
+  }
+  const create = () => conversations(connections, project, { settleMs: 5, ...adapters })
   let app = create()
   const request = (action, body = {}, signal) => app.request({ action, ...body }, signal)
   const preview = (overrides = {}) =>
@@ -204,8 +210,147 @@ test('separate chats in one folder cannot reuse a turn, interrupt or an approval
   assert.equal((await status(other)).state, 'waiting')
 })
 
+const settled = async (f, id, state = 'idle') => {
+  for (let i = 0; i < 400; i++) {
+    const view = await f.status(id)
+    if (view?.state === state) return view
+    await new Promise((ok) => setTimeout(ok, 5))
+  }
+  assert.fail('The desk never became ' + state)
+}
+
+test('a dropped connection comes back at the same desk without repeating anything', async (t) => {
+  const f = await fixture(t)
+  const { id } = await f.start({ remember: true })
+  await f.send(id)
+  f.hosts[0].emit({ type: 'text', text: 'Halfway' })
+  f.hosts[0].emit({ type: 'approval', key: 1, title: 'Run?', detail: '', options: ['allow', 'deny'] })
+  const before = await f.status(id)
+  const [asked] = before.prompts
+  // The application may have updated itself in the meantime.
+  f.adapters.stamp = 'updated'
+  f.hosts[0].emit({ type: 'exit', text: 'Gone' })
+  const after = await settled(f, id)
+  assert.equal(f.hosts.length, 2)
+  assert.equal(f.hosts[1].id, f.hosts[0].id)
+  assert.equal(f.hosts[0].closed, true)
+  assert.deepEqual([after.seat, after.session, after.name], [before.seat, before.session, before.name])
+  assert.deepEqual(f.hosts[1].messages, [])
+  assert.equal(after.prompts.length, 0)
+  assert.ok(after.messages.some((m) => m.text === 'Halfway'))
+  assert.match(after.messages.at(-1).text, /may be incomplete/)
+  assert.equal((await f.request('respond', { id, key: asked.key, decision: 'allow' })).status, 'changed')
+  assert.equal((await f.request('send', { id, turn: before.turn, text: 'Old' })).status, 'changed')
+  // A late word from the old process changes nothing.
+  f.hosts[0].emit({ type: 'text', text: 'Stale' })
+  f.hosts[0].emit({ type: 'exit' })
+  assert.equal((await f.status(id)).state, 'idle')
+  assert.ok(!JSON.stringify(await f.status(id)).includes('Stale'))
+  // Without a completed reply in between, a second drop is not retried.
+  f.hosts[1].emit({ type: 'exit', text: 'Gone again' })
+  const closed = (await f.request('status')).rows.find((r) => r.id === id)
+  assert.deepEqual([closed.state, closed.reason], ['closed', 'Gone again'])
+  assert.equal(f.hosts.length, 2)
+})
+
+test('a completed reply earns another reconnection, and a closed desk is never reopened', async (t) => {
+  const f = await fixture(t)
+  const { id } = await f.start()
+  for (let i = 0; i < 3; i++) {
+    await f.send(id)
+    f.hosts[i].emit({ type: 'text', text: 'Done' })
+    f.hosts[i].emit({ type: 'done' })
+    f.hosts[i].emit({ type: 'exit' })
+    const view = await settled(f, id)
+    assert.doesNotMatch(view.messages.at(-1).text, /incomplete/)
+  }
+  let release
+  const held = new Promise((ok) => (release = ok))
+  f.adapters.beforeOpen = () => held
+  await f.send(id)
+  f.hosts[3].emit({ type: 'done' })
+  f.hosts[3].emit({ type: 'exit' })
+  const closing = f.request('close', { id })
+  release()
+  await closing
+  assert.equal((await f.request('status')).rows.length, 0)
+  assert.ok(f.hosts.slice(3).every((h) => h.closed))
+})
+
+test('open conversations return to their desks after a restart, and ended ones stay away', async (t) => {
+  const f = await fixture(t)
+  const kept = await f.start({ remember: true, name: 'Finch', topic: 'Refunds' })
+  const linked = await f.start({ remember: true, name: 'Wren', seat: 2, tree: f.tree })
+  const ended = await f.start({ remember: true, name: 'Lark', seat: 3 })
+  const forgotten = await f.start({ remember: false, name: 'Robin', seat: 4 })
+  for (const { id } of [kept, linked, ended, forgotten]) await f.send(id)
+  for (const host of f.hosts) host.emit({ type: 'done' })
+  await f.request('close', { id: ended.id })
+  const threads = f.hosts.map((h) => h.id)
+  await f.restart()
+  assert.equal((await f.request('comeBack')).status, 'ok')
+  const seated = async () => {
+    let rows = []
+    for (let i = 0; i < 600 && !(rows.length === 2 && rows.every((r) => r.state === 'idle')); i++) {
+      await new Promise((ok) => setTimeout(ok, 10))
+      rows = (await f.request('status')).rows
+    }
+    return rows
+  }
+  const rows = await seated()
+  assert.deepEqual(rows.map((r) => [r.name, r.seat, r.tree]).sort(), [['Finch', 1, null], ['Wren', 2, f.tree]])
+  const again = f.hosts.slice(4)
+  assert.deepEqual(new Set(again.map((h) => h.id)), new Set(threads.slice(0, 2)))
+  assert.ok(again.every((h) => !h.messages.length))
+  // Asking twice opens nobody twice.
+  await f.request('comeBack')
+  await new Promise((ok) => setTimeout(ok, 30))
+  assert.equal(f.hosts.length, 6)
+  // Coming back once is enough to be here next time too.
+  await f.restart()
+  await f.request('comeBack')
+  assert.equal((await seated()).length, 2)
+})
+
+test('nobody comes back to a replaced folder, a taken desk or a missing application', async (t) => {
+  for (const change of ['folder', 'desk', 'application']) {
+    await t.test(change, async (t) => {
+      const f = await fixture(t)
+      const { id } = await f.start({ remember: true })
+      await f.send(id)
+      f.hosts[0].emit({ type: 'done' })
+      await f.request('catalog')
+      if (change === 'application') f.adapters.find = async () => undefined
+      await f.restart()
+      if (change === 'folder') {
+        await rename(f.path, f.path + '-old')
+        await mkdir(f.path)
+      }
+      if (change === 'desk') await f.start({ name: 'Wren', provider: 'copilot' })
+      const opened = f.hosts.length
+      await f.request('comeBack')
+      await new Promise((ok) => setTimeout(ok, 120))
+      assert.equal(f.hosts.length, opened)
+    })
+  }
+})
+
+test('a folder that cannot be read for a moment sends nobody home', async (t) => {
+  const f = await fixture(t)
+  const { id } = await f.start()
+  f.adapters.unreadable = true
+  await f.recheck()
+  assert.equal((await f.request('send', { id, turn: (await f.status(id)).turn, text: 'Hi' })).status, 'unavailable')
+  f.adapters.unreadable = false
+  assert.equal((await f.status(id)).state, 'idle')
+  assert.equal((await f.send(id)).status, 'ok')
+  await rm(f.path, { recursive: true })
+  await f.recheck()
+  assert.equal((await f.request('status')).rows[0].state, 'closed')
+})
+
 test('questions, streaming, context and recovery are scoped to the open view', async (t) => {
-  const { start, request, status, send, hosts } = await fixture(t)
+  const { start, request, status, send, hosts, adapters } = await fixture(t)
   const { id } = await start()
   await send(id)
   const { emit } = hosts[0]
@@ -230,7 +375,11 @@ test('questions, streaming, context and recovery are scoped to the open view', a
   assert.equal(hosts[0].messages.length, 1)
   await send(id, 'Try once more')
   assert.equal(hosts[0].messages.length, 2)
+  adapters.beforeOpen = async () => {
+    throw Error('The provider is gone')
+  }
   emit({ type: 'exit' })
+  while ((await status(id)).state === 'starting') await new Promise((ok) => setTimeout(ok, 5))
   assert.deepEqual((await status(id)).messages, [])
   assert.equal((await send(id)).status, 'changed')
 })

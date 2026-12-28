@@ -21,7 +21,7 @@ async function check(phone) {
   const launches = []
   const queries = []
   const lookups = []
-  const app = await startServer({
+  const launch = () => startServer({
     projectPath,
     native: true,
     conversationAdapters: {
@@ -51,6 +51,7 @@ async function check(phone) {
       },
     },
   })
+  let app = await launch()
   const page = await browser.newPage({
     viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 850 },
     reducedMotion: 'reduce',
@@ -78,7 +79,7 @@ async function check(phone) {
     await click('#add-chat')
     await click('[data-provider=claude]')
     assert.equal(await page.isVisible('[name=nickname]'), false)
-    assert.equal(await page.isChecked('[name=remember]'), false)
+    assert.equal(await page.isChecked('[name=remember]'), true)
     await click('[data-preview]')
     await wait('[data-trust]')
     assert.equal(launches.length, 0)
@@ -167,6 +168,33 @@ async function check(phone) {
     assert.equal(await page.locator('[data-workspace] .workspace-row').count(), 1)
     await click('[data-workspace] [data-back]')
     await wait('#projectShelf')
+    // Close the whole office with Willow still here. She is back at her desk
+    // next time, with nothing to review and nothing sent.
+    await page.goto('about:blank')
+    await app.close()
+    assert.ok(launches[1].closed)
+    app = await launch()
+    await page.goto(app.url)
+    await wait('#people .person:has-text("Willow")')
+    assert.equal(launches.length, 3)
+    assert.deepEqual(
+      [launches[2].resumeId, launches[2].cwd, launches[2].mode],
+      [hostId, sibling, 'plan'],
+    )
+    await shot('back')
+    // Ending the conversation is what sends someone home.
+    await click('#people .person:has-text("Willow")')
+    await wait('.cv-who strong:text-is("Willow")')
+    await click('[data-chat=end]')
+    await click('.cv-danger')
+    await page.goto('about:blank')
+    await app.close()
+    app = await launch()
+    await page.goto(app.url)
+    await wait('#add-chat')
+    await page.waitForTimeout(1500)
+    assert.equal(launches.length, 3)
+    assert.equal(await page.locator('#people .person:has-text("Willow")').count(), 0)
     assert.deepEqual(errors, [])
     console.log(phone ? 'Phone' : 'Laptop', 'verified')
   } catch (error) {

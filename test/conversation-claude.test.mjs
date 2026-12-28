@@ -127,10 +127,11 @@ async function fixture(t, options = {}, handshake = {}) {
     assert.equal(input.length, 1)
     return
   }
-  push(success(init.request_id, handshake))
+  const wanted = options.textOnly ? undefined : { manual: 'manual', plan: 'plan', settings: undefined, '': 'auto' }[options.mode ?? '']
+  push(success(init.request_id, { ...(wanted === 'auto' && { current_permission_mode: 'auto' }), ...handshake }))
   if (
     handshake.current_permission_mode === 'bypassPermissions' ||
-    (options.mode && handshake.current_permission_mode !== options.mode)
+    (options.mode === 'plan' && handshake.current_permission_mode !== 'plan')
   ) {
     await assert.rejects(opened, /permission mode/)
     assert.deepEqual(events, [])
@@ -145,8 +146,8 @@ async function fixture(t, options = {}, handshake = {}) {
   assert.equal(identity.cwd, cwd)
   assert.equal(events[0].type, 'ready')
   assert.ok(!args.some((arg) => /bypass|skip-permissions|--exec|--settings/.test(arg)))
-  assert.equal(args.includes('--permission-mode'), !!options.mode)
-  if (options.mode) assert.equal(args[args.indexOf('--permission-mode') + 1], options.mode)
+  assert.equal(args.includes('--permission-mode'), !!wanted)
+  if (wanted) assert.equal(args[args.indexOf('--permission-mode') + 1], wanted)
   for (const [flag, value] of [
     ['--output-format', 'stream-json'],
     ['--input-format', 'stream-json'],
@@ -206,6 +207,53 @@ test('Claude requires a confirmed native plan mode and stops if the mode changes
   f.push({ type: 'system', subtype: 'init', session_id: resumeId, cwd: f.cwd, permissionMode: 'manual' })
   assert.match((await f.event('exit')).text, /permission mode/)
   assert.equal(f.input.length, 1)
+})
+
+test('auto is the default, follows Claude between its own modes and never becomes bypass', async (t) => {
+  const f = await fixture(t)
+  const frame = (permissionMode) => ({
+    type: 'system',
+    subtype: 'init',
+    session_id: f.hostId,
+    cwd: f.cwd,
+    permissionMode,
+  })
+  for (const [n, mode] of ['auto', 'plan', 'default', 'acceptEdits', 'auto'].entries()) {
+    await f.handle.send('Turn ' + n)
+    f.push(frame(mode), { ...complete, session_id: f.hostId })
+    await f.event('done', n)
+  }
+  assert.ok(!f.events.some((e) => e.type === 'note' || e.type === 'exit'))
+  f.push(frame('bypassPermissions'))
+  assert.match((await f.event('exit')).text, /permission mode/)
+})
+
+test('an account without auto still opens, asks first and says why', async (t) => {
+  const f = await fixture(t, {}, { current_permission_mode: 'default' })
+  assert.match((await f.event('note')).text, /ask first/)
+  await f.handle.close()
+  for (const mode of ['manual', 'settings']) {
+    const chosen = await fixture(t, { mode }, { current_permission_mode: 'default' })
+    await chosen.handle.close()
+    assert.ok(!chosen.events.some((e) => e.type === 'note'))
+  }
+})
+
+test('an agent that changes folder keeps its desk, but a session must open in the reviewed one', async (t) => {
+  const f = await fixture(t)
+  const frame = (cwd) => ({ type: 'system', subtype: 'init', session_id: f.hostId, cwd })
+  await f.handle.send('Run the tests in web')
+  f.push(frame(f.cwd), { ...complete, session_id: f.hostId })
+  await f.event('done')
+  await f.handle.send('And again')
+  f.push(frame(join(f.cwd, 'web')), { ...complete, session_id: f.hostId })
+  await f.event('done', 1)
+  assert.ok(!f.events.some((e) => e.type === 'exit'))
+  await f.handle.close()
+  const other = await fixture(t)
+  await other.handle.send('Hello')
+  other.push({ type: 'system', subtype: 'init', session_id: other.hostId, cwd: join(other.cwd, 'web') })
+  assert.match((await other.event('exit')).text, /unexpected/)
 })
 
 test('Claude team handoffs use the final result while progress remains visible at the desk', async (t) => {
@@ -644,7 +692,7 @@ test('native model updates are scoped to the exact checkout and effective permis
     ['sonnet', init.model],
   )
   await handle.send('second')
-  push({ ...init, cwd: join(cwd, 'other') }, permission('changed', 'Read', { path: login }))
+  push({ ...init, cwd: 'other' }, permission('changed', 'Read', { path: login }))
   await event('exit')
   assert.ok(!events.some((e) => e.type === 'approval'))
   assert.ok(!JSON.stringify(events).includes(login))

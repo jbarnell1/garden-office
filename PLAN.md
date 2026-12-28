@@ -590,6 +590,17 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 
 **Pass when** one real connector and one real cloud session have each been used for a piece of work without opening a terminal.
 
+### 26. People stay at their desks
+
+**Built.** A desk should be as dependable as a terminal window. Checked with the real Claude Code 2.1.346 and a made-up model on the same computer. No real model reply has been checked.
+
+1. **26.1 · Auto by default.** Claude Code conversations start in its auto mode, in and out of teams. The provider still decides what needs a person. Bypass stays unavailable. When auto isn’t allowed, Claude asks first and the desk says so.
+2. **26.2 · Nobody is sent home by mistake.** An agent can change folder or plan without ending its conversation. A program that stops is reopened once in place, and a slow folder check no longer closes anyone.
+3. **26.3 · Back after a restart.** Whoever was open returns to the same desk when the project opens. This is a deliberate change in authority: a folder and application you already trusted can start again without another trust screen. Ending a conversation is what sends someone home.
+4. **26.4 · Quiet terminals stay seated.** A watched session keeps its desk between messages and leaves when it ends, or after four quiet hours.
+
+**Pass when** a full day of ordinary work ends with everyone still at the desk where they started.
+
 ## Pixel Agents coverage
 
 Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.

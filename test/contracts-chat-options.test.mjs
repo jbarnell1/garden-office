@@ -32,9 +32,12 @@ test('chat suggestions start with native settings and cannot offer more permissi
       ),
     )
     for (const { value } of chatModes(provider)) assert.ok(validChatMode(provider, value))
-    for (const value of [null, true, {}, 'acceptEdits', 'bypassPermissions', 'danger-full-access', '--yolo'])
+    for (const value of [null, true, {}, 'acceptEdits', 'bypassPermissions', 'danger-full-access', 'dontAsk', '--yolo'])
       assert.equal(validChatMode(provider, value), false)
   }
+  assert.equal(chatModes('claude')[0].label, 'Auto')
+  assert.equal(chatModes('codex')[0].label, 'Provider settings')
+  assert.equal(validChatMode('codex', 'manual'), false)
   assert.equal(validChatMode('copilot', 'plan'), false)
   assert.equal(validChatMode('claude', 'read-only'), false)
   assert.equal(validChatMode('codex', 'plan'), false)

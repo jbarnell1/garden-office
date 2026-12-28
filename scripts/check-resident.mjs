@@ -366,7 +366,10 @@ try {
   assert.equal(await page.inputValue('.cv-entry textarea'), 'My own unsent message')
   assert.equal(sessions.length, 1)
   assert.equal(sends.length, 1)
-  await click('[data-chat=back]')
+  // Someone still open would come back alone after a restart. End this visit
+  // so the saved link is all that is left.
+  await click('[data-chat=end]')
+  await click('.cv-danger')
   phase = 'resume with a draft'
   await page.goto('about:blank')
   await app.close()
@@ -393,7 +396,8 @@ try {
   assert.equal(sessions.length, 2)
   assert.equal(sessions[1], sessions[0])
   assert.equal(sends.length, 1)
-  await click('[data-chat=back]')
+  await click('[data-chat=end]')
+  await click('.cv-danger')
   phase = 'reopen exact linked thread and unlink'
   await page.goto('about:blank')
   await app.close()

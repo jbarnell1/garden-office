@@ -5,7 +5,14 @@ const choice = (value, label) => Object.freeze({ value, label })
 const configured = choice('', 'Provider settings')
 const automatic = choice('', 'Provider default')
 const modes = {
-  claude: Object.freeze([configured, choice('plan', 'Plan first')]),
+  // Claude Code's auto mode reviews routine actions itself and still asks
+  // about the rest. An unset mode, including one on an older link, means auto.
+  claude: Object.freeze([
+    choice('', 'Auto'),
+    choice('manual', 'Ask first'),
+    choice('plan', 'Plan first'),
+    choice('settings', 'Claude Code settings'),
+  ]),
   codex: Object.freeze([configured, choice('read-only', 'Read-only sandbox')]),
   copilot: Object.freeze([configured]),
 }

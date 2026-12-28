@@ -65,7 +65,7 @@ For a [team assignment](TEAMS.md), expand a desk and choose its **Folder** manua
 
 By default, the link lasts for the current visit. Keeping an office open in the background keeps that visit alive. To save a temporary link, check **Remember the next folder** and select the same folder again.
 
-Saving a folder and keeping a conversation in **Recent** are separate choices. For a new conversation, expand **Model & settings** and check **Keep a local link in Recent** to save the thread after work starts. After a temporary folder link expires, select the same folder again to resume a saved conversation. If the folder or its Git checkout marker has been replaced, an old conversation cannot reconnect to the replacement.
+Saving a folder and keeping a conversation in **Recent** are separate choices. For a new conversation, expand **Model & settings** and check **Keep this desk after a restart** to save the thread after work starts. After a temporary folder link expires, select the same folder again to resume a saved conversation. If the folder or its Git checkout marker has been replaced, an old conversation cannot reconnect to the replacement.
 
 To remove a link, end any open conversations using it and stop any team with a desk waiting to use it. Select the folder and confirm **Unlink**. This leaves files, provider history and Recent entries intact. A missing link can also be removed. Select the folder again to establish a new link.
 

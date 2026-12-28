@@ -282,7 +282,7 @@ test('a settings switch retires the old sender and preserves the desk without re
 
 test('provider mode menus and settings reject foreign choices, stale turns, changed binaries and unfinished work', async (t) => {
   const { request, preview, start, hosts, status, adapters } = await fixture(t)
-  const menus = { claude: ['', 'plan'], codex: ['', 'read-only'], copilot: [''] }
+  const menus = { claude: ['', 'manual', 'plan', 'settings'], codex: ['', 'read-only'], copilot: [''] }
   for (const [provider, modes] of Object.entries(menus)) {
     assert.deepEqual(
       chatModes(provider).map((m) => m.value),

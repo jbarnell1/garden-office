@@ -82,7 +82,7 @@ import { openLayout } from './layout-editor.js'
 import { landscapeController } from './landscape-controller.js'
 import { profile, profileFacts, relatedDesks } from './profile.js'
 import { buildOffice, transitions, recap, combine, exchange, validLink } from './work.js'
-import { rideSeconds, zoneNames } from './architect.js'
+import { isActive, rideSeconds, zoneNames } from './architect.js'
 import { arrivalGuide } from './arrival-guide.js'
 import { receptionActions } from './office-reception.js'
 import { esc, icon, secondary, display } from './studio-ui.js'
@@ -1730,7 +1730,7 @@ async function readActivity() {
         if (!liveReplay) {
           const freed = Array.from(office.occupied).some(
             ([n, p]) =>
-              p.type === 'idle' && !p.invited && !p.crew && Date.now() - p.at >= 120000 && config().pins?.[n] !== p.id,
+              ['idle', 'stale'].includes(p.type) && !isActive(p, Date.now()) && config().pins?.[n] !== p.id,
           )
           if (changed || freed) grow()
           if (chatVisit && !modal.open) {

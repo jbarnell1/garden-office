@@ -72,7 +72,7 @@ test('a resident alone remains searchable and the offline directory hides watch 
     assert.deepEqual(buildingDirectory(ctx, { query }).matches, [])
 })
 
-test('worktree groups span floors and preserve vacant bays and physical seat order', () => {
+test('worktree groups span floors and preserve quiet desks and physical seat order', () => {
   const ctx = fixture()
   const before = JSON.stringify(ctx.office.floors)
   const floor = buildingDirectory(ctx)
@@ -93,7 +93,8 @@ test('worktree groups span floors and preserve vacant bays and physical seat ord
   )
   assert.equal(floor.groups[0].level, 1)
   assert.deepEqual(floor.windows, tree.windows)
-  assert.equal(tree.windows[3], null)
+  assert.equal(tree.windows[3].label, 'Maya')
+  assert.equal(tree.windows[3].state, 'Last seen')
   assert.equal(JSON.stringify(ctx.office.floors), before)
 })
 
@@ -119,7 +120,7 @@ test('numbered addresses match the exact desk, floor or checkout even when ticke
   assert.deepEqual(names('Floor 02'), ['June', 'Finn'])
   assert.deepEqual(names('F2 codex'), ['Finn'])
   assert.deepEqual(names('Desk   2'), ['Theo'])
-  assert.deepEqual(names('Worktree 2'), ['June'])
+  assert.deepEqual(names('Worktree 2'), ['Maya', 'June'])
   assert.deepEqual(names('floor 3'), [])
 })
 
