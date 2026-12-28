@@ -415,3 +415,17 @@ test('a room that grows around the sofa takes the visitor with it', () => {
   const feet = moments.eyes()
   assert.ok(Math.abs(feet.x - 2.5) < 1e-9 && Math.abs(feet.z - 1.1) < 1e-9, 'and the way up is clear too')
 })
+
+test('a palm stays a lighter shade of the same skin in every tone', async () => {
+  const { paint } = await import('../public/hand-rig.js')
+  const { skinTones } = await import('../public/skin-tones.js')
+  // One point on the back of the hand and one on the palm, away from any joint.
+  const form = { position: [0, 1, 0, 0, -1, 0], normal: [0, 1, 0, 0, -1, 0], crease: [0, 0, 0, 0, 0, 0], count: 2 }
+  for (const tone of skinTones) {
+    const colors = []
+    paint(colors, form, tone)
+    const [back, palm] = [0, 3].map((i) => 0.2126 * colors[i] + 0.7152 * colors[i + 1] + 0.0722 * colors[i + 2])
+    const ratio = palm / back
+    assert(ratio >= 1 && ratio < 2.8, tone.toString(16) + ' palm is ' + ratio.toFixed(2) + ' times as light')
+  }
+})
