@@ -69,17 +69,22 @@ totalEmissiveRadiance += glow * pow(1. - saturate(dot(normal, normalize(vViewPos
 }
 
 const mixed = new T.Color(), warm = new T.Color(), pale = new T.Color()
+const rose = new T.Color().setRGB(0.86, 0.53, 0.38)
+/** 0 for light skin, 1 for the deepest. */
+const depth = ({ r, g, b }) => 1 - T.MathUtils.smoothstep(0.2126 * r + 0.7152 * g + 0.0722 * b, 0.08, 0.36)
 export function paint(colors, form, tone) {
   const skin = new T.Color(tone)
   const { r, g, b } = skin
-  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b
-  // Palms are paler, most of all on deeper skin. Knuckles and tips are warmer.
-  pale.setRGB(0.86, 0.53, 0.38).lerp(skin, 0.3 + light * 0.75)
-  warm.setRGB(r * 1.02, g * 0.76, b * 0.7)
+  const deep = depth(skin)
+  // A palm is a lighter shade of the same skin, never a colour of its own.
+  // Knuckles and tips are warmer, less so on deep skin, where red turns to brick.
+  pale.copy(skin).lerp(rose, 0.34 - deep * 0.12)
+  warm.setRGB(r * (1.02 - deep * 0.08), g * (0.76 + deep * 0.12), b * (0.7 + deep * 0.16))
   const { position, normal, crease, count } = form
   for (let n = 0; n < count; n++) {
     const y = normal[n * 3 + 1], z = position[n * 3 + 2]
-    const under = T.MathUtils.smoothstep(-y, 0.05, 0.75)
+    // The change is gradual, all the way round the side of the hand.
+    const under = T.MathUtils.smoothstep(-y, -0.35, 0.95)
     let blush = crease[n * 3 + 2] * 0.42
     for (const { joints } of digits) {
       const tip = joints[3], knuckle = joints[0]
@@ -218,8 +223,9 @@ export function handRig(form, left) {
       paint(color.array, form, value)
       color.needsUpdate = true
       const skin = new T.Color(value)
-      nail.color.copy(skin).lerp(new T.Color(0xffc9bb), 0.55)
-      glow.value.copy(skin).lerp(new T.Color(0xff7a50), 0.35).multiplyScalar(0.09)
+      const deep = depth(skin)
+      nail.color.copy(skin).lerp(new T.Color(0xffc9bb), 0.55 - deep * 0.2)
+      glow.value.copy(skin).lerp(new T.Color(0xff7a50), 0.35 - deep * 0.25).multiplyScalar(0.09)
     },
     /** Close each joint until the pad of the finger rests on a round thing. */
     wrap(axis, along, radius, only = [0, 1, 2, 3], limit = 1.5) {
