@@ -2,7 +2,7 @@ import { conversationLook, isOpaque } from './contracts-identity.js'
 import { presenceFor } from './contracts-presence.js'
 import { faceOf, dressedLook, faces, namedLook, outfit } from './wardrobe.js'
 import { hosts, names, observe } from './core.js'
-import { isActive } from './architect.js'
+import { deskHours, isActive } from './architect.js'
 import { isSubagent, withLeads } from './crew.js'
 
 // Current-project keys predate worktree support. Scope linked characters
@@ -138,7 +138,7 @@ export function roster(signals, prefs, now = Date.now(), previous = [], conversa
       p.worker = worker
     }
     // Whoever is waiting for an answer keeps their name until they get one.
-    const held = event.type === 'waiting' && !event.handled && !p.retired ? Infinity : { end: 0, idle: 120000 }[event.type] ?? 300000
+    const held = event.type === 'waiting' && !event.handled && !p.retired ? Infinity : event.type === 'end' ? 0 : !p.parent ? deskHours : event.type === 'idle' ? 120000 : 300000
     const kept = event.task && slots.get(worker)?.until === Infinity
     slots.set(worker, { id: p.id, until: kept ? Infinity : event.at + held })
   }

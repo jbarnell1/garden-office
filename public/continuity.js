@@ -124,7 +124,7 @@ function markup(source, experiments) {
       <small id="pass-privacy">Your clipboard may sync across devices.</small>
       <small data-pass-copied role="status"></small>
     </div>
-    <label class="chat-save"><input type="checkbox" data-pass-remember autocomplete="off">Keep a local link in Recent</label>
+    <label class="chat-save"><input type="checkbox" data-pass-remember autocomplete="off" checked>Keep this desk after a restart</label>
     <button type="button" class="primary" data-pass-preview disabled>Review handover</button>
     <section data-pass-review hidden class="chat-review">
       <div><small>Working folder</small><code data-pass-folder></code></div>

@@ -211,7 +211,7 @@ async function exercise(touch) {
     await p.fill('.chat-launch [name=nickname]', 'Finch')
     const topic = touch ? 'HQ · Intake' : 'The coast'
     await p.fill('.chat-launch [name=topic]', topic)
-    await click('.chat-launch [name=remember]')
+    await p.check('.chat-launch [name=remember]')
     await shot('new')
     await connect()
     await worker('Finch')
@@ -391,6 +391,14 @@ async function exercise(touch) {
       await wait('.cv-feed:has-text("A sample reply.")')
       await shot('upstairs')
       assert.deepEqual(hosts.at(-1).messages, ['Hello upstairs'])
+      // The first drop reconnects in place. A second one in a row is an end.
+      const before = hosts.length
+      hosts.at(-1).emit({ type: 'exit', text: 'Fixture dropped' })
+      await wait('.cv-feed:has-text("The connection dropped and is back.")')
+      await wait('.cv-feed:has-text("A sample reply.")')
+      assert.equal(hosts.length, before + 1)
+      assert.equal(hosts.at(-1).messages.length, 0)
+      await shot('reconnected')
       hosts.at(-1).emit({ type: 'exit', text: 'Fixture ended' })
       await wait('#observations:has-text("Fixture ended")')
       await click('[data-act=acknowledgeChat]')
@@ -702,7 +710,7 @@ async function exercise(touch) {
     await wait('[data-pass-provider]:enabled')
     assert.equal(await p.inputValue('[data-pass-evidence]'), evidence)
     assert.equal(await p.inputValue('[data-pass-provider]'), '')
-    assert.equal(await p.isChecked('[data-pass-remember]'), false)
+    assert.equal(await p.isChecked('[data-pass-remember]'), true)
     await p.selectOption('[data-pass-provider]', 'claude')
     // Close while the first preview is in transit. Its late confirmation
     // must be withdrawn without consuming the replacement sheet's approval.
@@ -770,7 +778,7 @@ async function exercise(touch) {
     await p.selectOption('[data-pass-provider]', 'codex')
     assert.equal(await p.inputValue('[data-pass-note]'), '')
     await p.fill('[data-pass-note]', 'Verify only the new case.')
-    await click('[data-pass-remember]')
+    await p.check('[data-pass-remember]')
     await click('[data-pass-preview]')
     await wait('[data-pass-binary]:has-text("synthetic-codex")')
     await click('[data-pass-trust]')
@@ -856,7 +864,10 @@ async function exercise(touch) {
     await p.press('#chat-list input', 'Enter')
     await wait('[data-resume-origin]:has-text("Passed from Claude Code")')
     assert.ok(await p.isDisabled('[data-open]'))
-    assert.equal(hosts.length, beforeLoss + 2)
+    // Whoever was open came back with nothing sent. The desk that was passed
+    // on had ended, so it still waits for a review.
+    const returned = hosts.slice(beforeLoss + 2)
+    assert.ok(returned.every((h) => h.id !== savedId && !h.messages.length))
     await shot('resume-arrival')
     await click('[data-trust]')
     await click('[data-open]')
@@ -874,6 +885,8 @@ async function exercise(touch) {
     await click('[data-chat=saveDraft]')
     await wait('[data-chat=draft]:text-is("Saved draft")')
     await p.fill(entry, 'Later unsaved edit')
+    await click('[data-chat=end]')
+    await click('.cv-danger')
     await p.goto('about:blank')
     await app.close()
     app = await launch()
@@ -883,11 +896,12 @@ async function exercise(touch) {
     await p.fill('#chat-list input', 'Saved draft')
     assert.equal(await p.locator('#chat-list [data-row]').count(), 1)
     assert.doesNotMatch(await p.locator('#chat-list').innerText(), /test report|unsaved edit/)
-    const beforeResume = hosts.length
+    const drafted = () => hosts.filter((h) => h.id === savedId).length
+    const beforeResume = drafted()
     await p.press('#chat-list input', 'Enter')
     await wait('[data-trust]')
     assert.equal(await p.isDisabled('[data-open]'), true)
-    assert.equal(hosts.length, beforeResume)
+    assert.equal(drafted(), beforeResume)
     await click('[data-trust]')
     await click('[data-open]')
     await wait('[data-chat=draft]')

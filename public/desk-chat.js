@@ -97,6 +97,7 @@ export function deskChat({
   cloud,
 }) {
   const away = new Set()
+  let welcomed = false
   const planning = new Set()
   let rows = [],
     selected,
@@ -514,6 +515,12 @@ export function deskChat({
     if (needsUpdate) {
       chooser.update(rows, response.passWarnings)
       changed()
+    }
+    // Whoever was here when the office last closed comes back to their desk.
+    // The office decides who, and does it once however many windows ask.
+    if (!welcomed) {
+      welcomed = true
+      call({ action: 'comeBack' }).catch(() => {})
     }
     // The first check waits for a live office. A failed one is tried again.
     if (needsUpdate || !desks.loaded) desks.load()

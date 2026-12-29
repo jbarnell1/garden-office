@@ -93,6 +93,15 @@ test('only explicit names in the exact Claude checkout qualify, with no message 
   assert.deepEqual(await list(), rows)
 })
 
+test('a chat stays listed after its agent changes folder, but only where it started', async (t) => {
+  const { cwd, first, add, list } = await fixture(t)
+  const at = (id, folder) => ({ ...first(id), cwd: folder })
+  const moved = await add((id) => [first(id), at(id, join(cwd, 'web')), at(id, cwd)])
+  await add((id) => [at(id, join(cwd, 'web')), first(id)])
+  await add((id) => [first(id), at(id, 'web')])
+  assert.deepEqual((await list()).map((row) => row.hostId), [moved])
+})
+
 test('the last recorded branch identifies a chat, and unusual values are dropped', async (t) => {
   const { first, add, list } = await fixture(t)
   const on = (id, gitBranch) => ({ ...first(id), gitBranch })

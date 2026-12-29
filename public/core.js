@@ -194,6 +194,7 @@ export function observe(events, now = Date.now()) {
       ...(teammate && { teammate: true }),
       ...(inactiveParent && { retired: true }),
       ...(signal !== event && { pendingSignal: signal }),
+      ...(signal.handled && { handled: true }),
       model: event.sessionModel === null ? undefined : event.sessionModel || event.model || prev?.model,
       // Decorations are snapshots from the observer. A branch switch must clear the old ticket.
       ...(event.worktree && { worktree: event.worktree, worktreeLabel: event.worktreeLabel }),

@@ -235,8 +235,8 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       <label>Task label · optional<input name="topic" placeholder="e.g. Calendar overlap" value="${esc(formData?.topic ?? card?.topic ?? suggestedTopic ?? '')}" maxlength="${conversationLimits.topic}"></label>
       </div>
       <div data-chat-options></div>
-      <label class="chat-save"><input type="checkbox" name="remember" ${(formData?.remember ?? !!card) ? 'checked' : ''}>Keep a local link in Recent</label>
-      <small>Recent saves a private link and desk settings. Your provider keeps the history.</small>
+      <label class="chat-save"><input type="checkbox" name="remember" ${(formData?.remember ?? true) ? 'checked' : ''}>Keep this desk after a restart</label>
+      <small>Saves a private link and desk settings on this computer. Your provider keeps the history.</small>
       </div></details>
       <small role="status"></small><button class="primary" data-preview>${picker ? icon('plus', 16) + ' Start fresh' : 'Review connection'}</button>
       ${globalThis.gardenDesktop?.signInCodex ? '<button type="button" data-signin>Sign in with ChatGPT</button>' : ''}
@@ -474,7 +474,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       data.resume || preview.observed ? 'Resume with ' + esc(provider) : 'Connect to ' + provider,
       `<section class="chat-setup chat-review">
     <b>${esc(data.name)} · Desk ${data.seat}${data.topic ? ' · ' + esc(data.topic) : ''}</b>
-    <small>${esc(data.model || 'Default model')} · ${esc(modeLabel(data.provider, data.mode))}${data.remember ? ' · Keep in Recent' : ''}</small>
+    <small>${esc(data.model || 'Default model')} · ${esc(modeLabel(data.provider, data.mode))}${data.remember ? ' · Stays after a restart' : ''}</small>
     ${card ? `<small>Saved thread · ${esc(card.name)}${card.topic ? ' · ' + esc(card.topic) : ''} · ${esc(new Date(card.at).toLocaleString())}</small>` : ''}
     ${card?.previousProvider ? `<small data-resume-origin>${esc(passLabel(card))} · Only the saved ${esc(provider)} thread will open.</small>` : ''}
     ${preview.observed ? '<small>Finish any pending requests and close the original chat first. Only this thread will open. No message will be sent.</small>' : ''}

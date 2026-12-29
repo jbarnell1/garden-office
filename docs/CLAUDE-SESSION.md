@@ -6,7 +6,7 @@ Have [authentication](https://code.claude.com/docs/en/authentication) configured
 
 ## The same Claude Code as your terminal
 
-A desk runs your installed Claude Code with your sign-in, settings, skills, plugins, hooks and connectors. The office adds no limits of its own to what an agent can read or use, and your permission rules still apply. Until December 25, 2026 it passed a setting that hid some commands and agents. That setting now stays with quick lookups and the sealed text-only experiments.
+A desk runs your installed Claude Code with your sign-in, settings, skills, plugins, hooks and connectors. The office adds no limits of its own to what an agent can read or use, and your permission rules still apply. It starts in Claude Code’s auto mode unless you [choose another](CONVERSATIONS.md#change-settings-and-read-replies). Until December 25, 2026 it passed a setting that hid some commands and agents. That setting now stays with quick lookups and the sealed text-only experiments.
 
 Two things still need a terminal: commands that draw their own screens, and the one command that moves a [cloud session](GUIDE.md#work-in-the-cloud) to this computer. Chats on the claude.ai and ChatGPT websites are separate from Claude Code and Codex sessions.
 

@@ -84,7 +84,7 @@ try {
     offline = false
     await route.waitFor()
     assert.equal(await route.getAttribute('data-visit'), desk)
-    // Past five minutes a quiet worker leaves. One who asked is still asking.
+    // Past five minutes without a signal, one who asked is still asking.
     const waited = polls
     await delay(Math.max(0, at + 308000 - Date.now()))
     assert.ok(polls > waited, 'Activity polling stopped')

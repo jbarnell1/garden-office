@@ -232,7 +232,7 @@ test('worktree visits disambiguate names with assigned desks and recheck the occ
     [8, { ...occupant, id: 'stale', type: 'stale' }],
     [10, { ...occupant, id: 'old pin', type: 'idle', at: 1 }],
   ])
-  const people = deskOccupants(occupied, 300000)
+  const people = deskOccupants(occupied, 5 * 3600000)
   assert.deepEqual(
     people.map((p) => p.desk),
     [1, 4, 9],

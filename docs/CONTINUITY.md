@@ -12,7 +12,7 @@ In an approved local project, start a [conversation](CONVERSATIONS.md) with a su
 
 1. Wait for a finished reply. Send or clear any draft and resolve staged attachments. A team member stays with the provider and budget you approved for the assignment.
 2. Choose **Pass the desk** under the reply. Select a different installed provider. Edit the note. Open **Add a checkpoint** for optional prompts about the goal, evidence, open questions and next step. Include the revision and test result you actually checked. The office does not inspect your files or verify these claims. Review the combined note for confidential information, including anything the previous agent quoted. The 8,000-character limit includes headings.
-3. Choose **Review handover**. Check the exact note, physical directory and native executable. The new provider starts a fresh session with its own defaults and permissions. Its project instructions, hooks and tools may run. Choose **Keep a local link in Recent** if you want a shortcut to the new thread.
+3. Choose **Review handover**. Check the exact note, physical directory and native executable. The new provider starts a fresh session with its own defaults and permissions. Its project instructions, hooks and tools may run. Choose **Keep this desk after a restart** if you want a shortcut to the new thread.
 4. Confirm trust and choose **Pass and send**. You'll see the provider change at the same desk. Verify the first response before authorizing any additional action.
 
 **Back** lets you revise individual fields. Back and closing before sending clear the trust choice and ask the local service to discard this preview, even if it arrives late. Other previews remain separate. If the service cannot be reached, the preview still expires after two minutes. Reopen the sheet at the same completed reply to recover your edits. Select the provider and review again. Leaving the desk, starting a message or reloading clears the temporary edits. If the new provider fails to start while the sheet stays open and the original reply is still current, you can review again. If delivery is uncertain, check provider history before taking any further action.
@@ -53,7 +53,7 @@ If the receiving desk closes during submission, **Handover unconfirmed** shows t
 
 ### Recognize a saved handover
 
-Choose **Keep a local link in Recent** when passing the desk. After restarting, open **Conversations** and search for **Passed from**. If Iris went from Codex to Claude Code to Copilot, the Copilot shortcut says **Passed from Claude Code**. The label describes the most recent transfer. It cannot confirm delivery. Check the saved task, time, working folder and destination provider on the trust screen. Resuming reopens the receiving provider’s original thread without resending the note.
+Choose **Keep this desk after a restart** when passing the desk. After restarting, open **Conversations** and search for **Passed from**. If Iris went from Codex to Claude Code to Copilot, the Copilot shortcut says **Passed from Claude Code**. The label describes the most recent transfer. It cannot confirm delivery. Check the saved task, time, working folder and destination provider on the trust screen. Resuming reopens the receiving provider’s original thread without resending the note.
 
 The office keeps no list of earlier providers on that card. Older shortcuts without an origin still work. Forgetting an earlier shortcut leaves the later card’s label intact. Forget the receiving shortcut to remove that record.
 

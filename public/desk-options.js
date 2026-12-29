@@ -12,14 +12,12 @@ export function renderOptions(form, provider, model = '', mode = '', reported) {
       ]
     : presets
   const modes = chatModes(provider)
-  const select = (values) =>
-    values
-      .map((v) => `<option value="${esc(v.value)}">${esc(v.value ? v.label : 'Default')}</option>`)
-      .join('')
+  const select = (values, unset = 'Default') =>
+    values.map((v) => `<option value="${esc(v.value)}">${esc(v.value ? v.label : unset)}</option>`).join('')
   const box = form.querySelector('[data-chat-options]')
   box.innerHTML = `<div class="chat-option-pair">
     <label>Model<select name="preset">${select(models)}<option value="custom">Other model…</option></select></label>
-    <label>Permissions<select name="mode" ${modes.length === 1 ? 'disabled' : ''}>${select(modes)}</select></label></div>
+    <label>Permissions<select name="mode" ${modes.length === 1 ? 'disabled' : ''}>${select(modes, provider === 'claude' ? modes[0].label : undefined)}</select></label></div>
     <label data-custom>Model ID<input name="model" maxlength="${modelInputLength}" spellcheck="false" autocomplete="off"></label>
     <small data-mode-hint></small>`
   const fields = form.elements
@@ -34,10 +32,16 @@ export function renderOptions(form, provider, model = '', mode = '', reported) {
     if (!custom) fields.model.value = picker.value
     box.querySelector('[data-mode-hint]').textContent =
       {
+        manual: 'Claude asks before it edits files or runs commands.',
+        settings: 'Uses the permission mode in your Claude Code settings.',
         plan: 'Plan before editing. Claude Code controls available tools.',
         'read-only': 'Codex starts with its read-only sandbox. Check any approval requests.',
       }[fields.mode.value] ??
-      (provider === 'copilot' ? 'Copilot controls approvals. Model availability depends on your plan.' : '')
+      {
+        claude: 'Claude Code checks routine actions itself and asks about risky ones.',
+        copilot: 'Copilot controls approvals. Model availability depends on your plan.',
+      }[provider] ??
+      ''
   }
   picker.onchange = () => {
     fields.model.value = ''

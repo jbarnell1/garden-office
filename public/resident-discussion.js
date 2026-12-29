@@ -86,7 +86,7 @@ export function discussionSheet({ modal, sheet, available, read, updated, chats,
               : ''
           }
           <button class="${choices.length ? 'secondary' : 'primary'}" data-discuss-new>New conversation</button>
-          <small>To link a new conversation, choose “Keep a local link in Recent”, send your first message and return here.</small>`) +
+          <small>To link a new conversation, leave “Keep this desk after a restart” checked, send your first message and return here.</small>`) +
       `<small>${esc(note)}</small>`
     const field = (name) => root.querySelector(`[data-discuss-${name}]`)
     const select = field('choice')

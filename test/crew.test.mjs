@@ -74,7 +74,7 @@ test('a helper asks through its lead, who asks once and then carries on', () => 
   assert.equal(crewRequest(boss(people([...events, signal('waiting', undefined, 100)]))), '')
 })
 
-test('a quiet lead keeps their desk while helpers work', () => {
+test('a quiet lead keeps their desk while helpers work and after they finish', () => {
   const quiet = 7 * 60000
   for (const [type, shown] of [['read', 'working'], ['idle', 'idle']]) {
     const events = [signal(type, undefined, quiet), signal('start', helper(1), quiet), signal('read', helper(1))]
@@ -83,7 +83,7 @@ test('a quiet lead keeps their desk while helpers work', () => {
     assert.equal(buildOffice('A', {}, rows, now).occupied.get(1)?.id, lead)
     const done = people([...events, signal('end', helper(1), 0)])
     assert.equal(boss(done).crew, undefined)
-    assert.equal(buildOffice('A', {}, done, now).occupied.size, 0)
+    assert.equal(buildOffice('A', {}, done, now).occupied.get(1)?.id, lead)
   }
 })
 

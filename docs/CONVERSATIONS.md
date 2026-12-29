@@ -14,7 +14,7 @@ node server.mjs --project "/path/to/your/project"
 
 1. In **Local sessions**, rest on an [empty desk](WORKSPACES.md#start-from-an-empty-desk) and choose **Start something new**, or select **+**. No observer hooks are required.
 2. Choose [Claude Code](CLAUDE-SESSION.md), [Codex](CODEX-SESSION.md) or [GitHub Copilot CLI](#github-copilot-cli-preview) and a folder. **Continue in this folder** shows open desks and saved links for that combination. Choose a desk to visit it or review a saved connection.
-3. For a new conversation, you can keep the suggested name and provider defaults. Expand **Model & settings** to change the name, task label, model or permissions. **Other model** accepts a model ID your provider supports. Check **Keep a local link in Recent** to save a shortcut after work starts. Leave sensitive details out of names and labels.
+3. For a new conversation, you can keep the suggested name and provider defaults. Expand **Model & settings** to change the name, task label, model or permissions. **Other model** accepts a model ID your provider supports. **Keep this desk after a restart** is on by default. It saves a private link once work starts, so the person is back at their desk next time. Leave sensitive details out of names and labels.
 4. Choose **Start fresh**. Check the absolute path and native program before trusting them. **Back** lets you edit the settings. The CLI runs as you. Project configuration and hooks may run. Your account, tool policies and provider history apply. A request may incur usage and change files.
 5. Send a message. Use **Shift+Enter** for a new line. Expand tool activity for details, select the worker’s name for their profile or use the back arrow to leave them working. **Escape** backs out of a confirmation or conversation.
 
@@ -52,7 +52,9 @@ Expand the conversation to inspect a table or diagram. Finished code fences have
 
 The startup menu offers suggested models. In a personal chat, select the model beneath the worker's name for the choices reported by the provider when available. After a reply or a verified resume, finish the turn and clear staged files. **Apply and reconnect** closes the current connection, verifies the folder and reopens the same provider thread. No message is replayed. If the connection fails, check provider history before continuing.
 
-Claude Code offers **Plan first** and Codex offers a **Read-only sandbox** alongside the provider default. The office requires confirmation from the adapter for these restrictions. Copilot keeps its configured permissions. Team assignments keep their own reviewed scope. This menu never enables permission bypass.
+Claude Code starts in **Auto**, the same mode as its terminal app. It checks routine actions itself and asks about risky ones. If your organization, plan or model doesn’t allow auto, Claude asks first and the conversation says so. **Ask first** asks before every edit or command, **Plan first** starts with a plan, and **Claude Code settings** follows the mode in your own settings file. Saved conversations with no choice of their own also use Auto when they reopen. To change an open one, select the model beneath the worker’s name.
+
+Codex offers a **Read-only sandbox** alongside the provider default. The office requires confirmation from the adapter for **Plan first** and the read-only sandbox. Copilot keeps its configured permissions. Claude Code teammates in a team use Auto too, within the scope you approved. This menu never enables permission bypass.
 
 Agent replies support Markdown headings, lists, tables, inline code, fenced code and a limited set of Mermaid flowcharts, class and sequence diagrams and PlantUML class and sequence diagrams. Use **Expand table** or **Expand diagram** to widen the conversation and focus the selected content. Press **Esc** to return. Use **View source** or copy the code. Unsupported syntax stays as text. HTML, images and links in replies cannot run scripts or load external content.
 
@@ -96,22 +98,32 @@ Use **Expand conversation** to read a long reply or inspect a table. Press **Esc
 - **End** closes the session and clears this visit’s conversation, pending files and unsaved edits. Closing a browser tab leaves its local server and active workers running. Reloading loses unsaved text. A deliberately saved local copy stays with its link in Recent. Use **Discard unsent files** if files from a previous tab are still staged at that desk. This clears unsent files for that session in all tabs.
 - When switching projects on desktop, you can leave up to two other projects running in memory. Their windows and local APIs pause while active turns continue. Return to the original project for fresh permission requests. Your message draft and staged files survive. Partially entered answers to provider questions are cleared when the decision controls refresh. Ending a visit or confirming quit closes the affected conversations. External effects can outlive the window.
 
+## Why someone leaves their desk
+
+Each open conversation is one local copy of the provider’s command-line program, much like a terminal window. In a test on Windows, a resting Claude Code used about 180 MB of memory and almost no processor time. It sends nothing to the provider until you write. The office has no time limit, so a conversation stays open until you choose **End**.
+
+- **The program stops by itself**, for example after a crash. The office reopens the same thread at the same desk and says so. Nothing is sent again. If it was in the middle of a reply, check what was done before asking again. A second drop before the next finished reply ends the conversation with a reason.
+- **You close the app.** Everyone who was open and has **Keep this desk after a restart** returns when you open that project again. The office checks the folder, the application and that Claude Code doesn’t report the chat open elsewhere. No message is sent. A desk you ended stays empty.
+- **Someone can’t be checked**, for example because their folder was replaced. They stay away, and you can select their desk and choose **Welcome back**.
+
+Up to 24 conversations can be open in one project.
+
 ## Come back
 
 A conversation can have one writer in a running Garden Office service, even across its different projects. If a conversation is marked **In another office**, return to that project. Close it there and wait for the provider to stop before resuming elsewhere. A separate app or server can still hold the thread. If the external host is busy, close it there first, then choose **Check again after closing** when offered.
 
-For a familiar face, select the person’s name, open **Edit character** and save a look. Your name, role and outfit stay with that conversation even after someone else takes its desk. This saves a separate local appearance preference. Use **Restore default** to remove it. Keep a link in Recent if you want to resume after restart.
+For a familiar face, select the person’s name, open **Edit character** and save a look. Your name, role and outfit stay with that conversation even after someone else takes its desk. This saves a separate local appearance preference. Use **Restore default** to remove it. Their link in Recent brings them back after a restart.
 
 Choose **Conversations**, then search by person, task label, provider or folder. Active entries return to an open worker. A saved link reopens a particular provider thread after another folder and program check. Close that thread in other clients first. Two copies of the app cannot establish exclusive ownership across processes. A missing folder or failed resume needs attention. Start a fresh conversation explicitly if you want a clean slate.
 
-The local server retains a bounded view of each open conversation in memory, up to 180 entries and about 256,000 characters. Codex may supply a few recent messages when resuming. Claude Code restores its own context. A reviewed history import may also show recent local text. Context remaining appears only when the provider supplies usable metrics. **Forget** removes a closed conversation’s local shortcut. It leaves the provider’s own history and files untouched. See [data flow and retention](DATA-FLOW.md).
+The local server retains a bounded view of each open conversation in memory, up to 180 entries and about 256,000 characters. Codex may supply a few recent messages when resuming. Claude Code restores its own context, and the desk shows recent text from its local history when that can be read. Context remaining appears only when the provider supplies usable metrics. **Forget** removes a closed conversation’s local shortcut. It leaves the provider’s own history and files untouched. See [data flow and retention](DATA-FLOW.md).
 
 ### Continue here
 
 In **Local sessions**, select a worker discovered through [host hooks](CONNECT.md), Claude Code watch or [Codex discovery](CODEX.md). Choose **Continue here** on their profile. A helper belongs to its parent conversation. Start with the parent desk.
 
 - **Claude background worker** · Connect in place without enabling new [invitations](INVITE.md). Review a message, read the latest output or choose **Disconnect** to leave the session running. **Stop session** has its own confirmation. A blocked worker needs a reply in Claude Code.
-- **Interactive chat** · Leave the review open while you finish the current turn and any approvals in the original app. Close that chat everywhere else, check the folder and application, then confirm **Resume**. Garden Office opens the same thread under the provider’s settings. It sends no opening prompt and saves no new Recent link. You can send your next message and handle new provider requests at the desk.
+- **Interactive chat** · Leave the review open while you finish the current turn and any approvals in the original app. Close that chat everywhere else, check the folder and application, then confirm **Resume**. Garden Office opens the same thread under the provider’s settings. It sends no opening prompt. After your next message the person keeps this desk after a restart, like anyone else. You can send your next message and handle new provider requests at the desk.
 
 The office checks recent Claude Code history and live status, inactive Codex threads, or the current Copilot [session list](https://agentclientprotocol.com/protocol/session-list) when supported. Older threads, ambiguous matches and unsupported clients may be unavailable. A status check cannot lock another app. Keep the original client closed while using the desk. If the provider can’t identify the chat, reopen it there. The office won’t start a replacement.
 
