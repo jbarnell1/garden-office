@@ -1,6 +1,6 @@
 # Garden Office · downstream Electron build
 
-**Contract revision 7** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
+**Contract revision 8** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
 
 Garden Office is a local desktop workspace for conversations with installed coding assistants. The 3D office shows people, projects and requests for attention. Provider tools keep their credentials, permissions and execution. Each person runs an independent app.
 
@@ -17,6 +17,24 @@ Garden Office is a local desktop workspace for conversations with installed codi
 - Follow [Mac builds](MAC.md) with native Node 22.12+ per target architecture. Run `npm run mac:check`, `npm run mac:build` and the unsigned app checks before signing. Keep the original digest for that step. Test a fresh install and an upgrade separately, including stored project choices, CLI discovery from Finder, hooks at the final install path and a fictional conversation.
 - For direct DMG distribution, confirm access to a **Developer ID Application** identity and Apple notarization for the chosen team. Check any profile requirements against actual restricted capabilities. Sign nested components and the app with an Electron-aware signing tool, hardened runtime and secure timestamps. Inspect final entitlements individually. Use only the runtime exceptions needed by the pinned Electron build. Package and sign the DMG, submit for notarization, review the result and staple the ticket. See [Electron signing](https://www.electronjs.org/docs/latest/tutorial/code-signing) and [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 - Verify the installed app with `codesign --verify --deep --strict --verbose=2` and `spctl --assess --type execute --verbose=4` followed by the app path. Run `xcrun stapler validate` on the DMG. Test a downloaded copy on a clean managed Mac. Record the final DMG SHA-256 separately from the unsigned checks. Retain the previous approved DMG for rollback.
+
+## Revision 8 · signing in through your company
+
+Connected workspaces can now follow a sign-in to another address, such as Okta, and open the window it needs. No Apple entitlement is added. This replaces the revision 5 advice to keep a site on **browser** only because it uses single sign-on. The approval to embed a site is still yours.
+
+- **It works with no configuration.** When a site hands over to an unfamiliar sign-in page, a native question names the exact address. Nothing is sent there until the person chooses **Continue here**. Work and Personal remember that address in `garden-sign-in.json`, which holds addresses only. **Forget sign-in** clears it.
+- **You can decide instead.** Add `signIn` to a site rule in [desktop/sites.mjs](../desktop/sites.mjs) with exact HTTPS origins. People are then never asked, and every other sign-in page is refused, including one agreed to earlier. List each step, such as a separate MFA host. An empty list allows only the site itself, plus Atlassian’s account pages on Jira Cloud. **browser** still sends the whole site to the default browser.
+
+```js
+{ origin: 'https://github.com', service: 'github', mode: 'remember',
+  signIn: ['https://login.example.invalid', 'https://factor.example.invalid'] }
+```
+
+- **Jira Cloud is built in.** Any `https://<name>.atlassian.net` address offers remembered sign-in and may load from `atl-paas.net`, `atlassian.com` and `ss-inf.net`, following [Atlassian’s published domains](https://support.atlassian.com/organization-administration/docs/ip-addresses-and-domains-for-atlassian-cloud-products/). A rule for your address still sets the mode, project keys and environment. If your policy doesn’t allow it, give the origin a rule with mode `browser`.
+- **What a sign-in page may do.** While an agreed page is on screen it can load its own HTTPS scripts and frames, but not from numeric or local addresses. It may also ask a verifier on this computer, on the [six ports Okta documents](https://support.okta.com/help/s/article/okta-verify-loopback-ports-for-probing). Electron calls that permission `loopback-network`. Confirm the name on an Electron upgrade. Camera, microphone, downloads and opening other applications stay refused.
+- **Pop-ups** are sandboxed windows in the same session with the real host in the title bar. Each page can have three. They close with it.
+
+Run `node scripts/check-desktop.mjs --sign-in`. It needs OpenSSL for a throwaway certificate and uses made-up companies on the same computer. With approved test accounts, check your real provider: first sign-in, MFA, Okta Verify, a passkey, an expired session, **Cancel** and **Forget sign-in**. Rules that require a managed browser or a device certificate can still refuse the office window. Use **browser** for those sites.
 
 ## Revision 7 · reading pages from the project
 
@@ -53,7 +71,7 @@ export const sites = siteRules([
 
 - Start with **browser** (the default for a configured site) until embedding is approved. This requests the operating system’s default browser after confirmation. Check that it opens an approved work profile. **temporary** permits an isolated visit. **remember** also offers Work and Personal profiles partitioned by origin. GitHub.com retains its original default. Unlisted sites still have temporary visits. This configuration is **not** a global network allowlist. Enforce wider restrictions through the private main-process policy and managed network.
 - Use unique canonical HTTPS origins, including nonstandard ports where needed. No paths, wildcards or trailing slash. Up to 32 sites and 32 entries per list. Use environment only for a dedicated origin, one of `production`, `staging`, `development`, `test`. Omit it on shared hosts. Use project keys and repository slugs only for sites with root-level standard routes. Duplicate mappings leave short references unresolved. Use full links for other deployments. GitHub Enterprise reference routing does not change the GitHub.com CLI status resolver.
-- Each extra asset origin allows subresource requests, including scripts and APIs, within that site's session. Review it as trusted code. It cannot grant top-level navigation. Do not list identity providers as assets. For Entra, MFA, embedded-login restrictions, subframes, pop-ups or redirects to another origin, keep **browser** unless an independently reviewed private implementation supports the full flow. Never collect browser cookies or disable certificate, sandbox or host checks.
+- Each extra asset origin allows subresource requests, including scripts and APIs, within that site's session. Review it as trusted code. It cannot grant top-level navigation. Do not list identity providers as assets. Use `signIn` from revision 8. Keep **browser** where your provider requires a managed browser or the site needs frames from elsewhere. Never collect browser cookies or disable certificate, sandbox or host checks.
 - Confirm that [the staged payload](../scripts/desktop-payload.mjs) includes the site policy, workspace modules and intake tool helper. Run `node --test test/connected-sites.test.mjs desktop/workspace.test.mjs test/conversation-codex.test.mjs`, `node scripts/check-desktop.mjs --workspace`, `npm run check:quality` and the Mac packaging checks above. The smoke test replaces the rules in its disposable process. Invalid private configuration should fail the private build. Import `desktop/sites.mjs` in private CI before packaging and assert the expected policy without printing its contents.
 
 ### Finder test matrix

@@ -13,7 +13,7 @@ let desk = {},
 export const showing = () => !!current
 export const full = () => pages.size >= pageLimit
 export const owns = (id) => pages.has(id)
-export const surfaceEvent = (id, state) => pages.get(id)?.receive(state)
+export const surfaceEvent = (id, state, host) => pages.get(id)?.receive(state, host)
 export function existing(url) {
   return [...pages.values()].find((item) => item.desk.id === desk.id && item.url === url)
 }

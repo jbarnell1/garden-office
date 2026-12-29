@@ -478,7 +478,11 @@ Select a web link in an agent reply to preview its destination. Check the actual
 
 On desktop, choose **Open here**. Expand for a wide diff or use **Set aside** (the minimize icon on smaller screens) to continue chatting. Keep up to four pages open. The layers button beside the agent brings back the same page or shows the pages you’ve set aside. Close a page with **×** or **Escape** to free a place. [Try the fictional release](https://jbarnell1.github.io/garden-office/#release) or read the [workspace guide](CONNECTED-WORKSPACES.md). Save work on the site before switching projects or leaving the office.
 
-**This visit** starts fresh. For GitHub.com, Claude, ChatGPT and other sites configured to remember sessions, choose **Work** or **Personal** to keep a separate sign-in across projects on this device. To clear one, close its open pages, preview a link for that site, select that profile and choose **Forget sign-in**. Check which account is active. Browser, CLI and office sessions are independent. If sign-in needs another site or the page looks incomplete, the arrow opens the original link in your browser after confirmation. The browser viewer and web demo use a new tab for real sites. The demo’s release pages are local examples.
+**This visit** starts fresh. For GitHub.com, Jira Cloud, Claude, ChatGPT and other sites configured to remember sessions, choose **Work** or **Personal** to keep a separate sign-in across projects on this device. To clear one, close its open pages, preview a link for that site, select that profile and choose **Forget sign-in**. Check which account is active. Browser, CLI and office sessions are independent. If the page looks incomplete, the arrow opens the original link in your browser after confirmation. The browser viewer and web demo use a new tab for real sites. The demo’s release pages are local examples.
+
+**Signing in through your company.** When GitHub or Jira sends you to a sign-in page such as Okta, the office asks **Continue to … to sign in?** and shows the exact address. Choose **Continue here** if you recognize it. Nothing is sent to that page before you answer. **Work** and **Personal** remember your answer, so you’re asked once for each address. Some companies use two or three. The top of the window always names the page you’re on, and a pop-up shows its address in the title bar.
+
+If you chose **Cancel** by mistake, choose **Reload**. If your company only allows its managed browser, choose **Open in browser**. Your build may already list your company’s sign-in pages. In that case you won’t be asked, and other sign-in pages stay closed.
 
 ### Read a page or note from the project
 
@@ -492,7 +496,7 @@ If a page has code in it, the office asks first. **Only show it** lays it out wi
 
 The office reads files only in the folder the desk works in, or one you connected. It never changes them. Pages can be up to 4 MB and notes up to 512 KB.
 
-**Shared Claude and ChatGPT pages.** A link to a published Claude artifact, a ChatGPT canvas or a shared chat opens like any other site. In the desktop app choose **Open here**. Public pages need no sign-in. For a private one, choose **Work** or **Personal** and sign in. If the sign-in goes through another company’s page, use the arrow to open it in your browser. The browser viewer opens these in a new tab. These windows are for you to read. An agent at a desk uses its own access, which is the same as in your terminal.
+**Shared Claude and ChatGPT pages.** A link to a published Claude artifact, a ChatGPT canvas or a shared chat opens like any other site. In the desktop app choose **Open here**. Public pages need no sign-in. For a private one, choose **Work** or **Personal** and sign in. If the sign-in goes through another company’s page, the office asks before going there. The browser viewer opens these in a new tab. These windows are for you to read. An agent at a desk uses its own access, which is the same as in your terminal.
 
 ### Work in the cloud
 
