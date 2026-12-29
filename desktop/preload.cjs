@@ -100,7 +100,7 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
   },
   onSurface: (callback) => {
     if (typeof callback === 'function')
-      ipcRenderer.on('garden:surface-state', (_event, id, state) => callback(id, state))
+      ipcRenderer.on('garden:surface-state', (_event, id, state, host) => callback(id, state, host))
   },
   returnChat: (session) => ipcRenderer.invoke('garden:return-chat', session),
 })

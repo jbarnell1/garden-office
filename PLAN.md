@@ -601,6 +601,18 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 
 **Pass when** a full day of ordinary work ends with everyone still at the desk where they started.
 
+### 27. Sign in the way your company does
+
+**Built.** GitHub and Jira should open in the office for people whose company uses Okta or another sign-in page. Reported from a company build, where every redirect and pop-up was refused.
+
+1. **27.1 · Follow the sign-in.** The office asks before going to an unfamiliar sign-in page, names the exact address and remembers the answer for Work or Personal. Pop-ups open as sealed windows. This is a deliberate change in authority: a person can now let a page leave its own site, only to sign in.
+2. **27.2 · Jira Cloud.** Any Jira Cloud address loads fully and signs in through Atlassian without setup.
+3. **27.3 · Company builds decide.** A reviewed list can name the only sign-in pages allowed, and then nobody is asked.
+
+Checked with made-up companies over real HTTPS on one computer. The public GitHub and Atlassian sign-in pages and a public Jira Cloud issue were opened without an account. No real company sign-in, MFA, Okta Verify or passkey has been tried.
+
+**Pass when** someone signs in to GitHub and Jira through their company in the office, and is still signed in the next day.
+
 ## Pixel Agents coverage
 
 Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.

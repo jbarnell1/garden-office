@@ -1,10 +1,10 @@
 // Use the same URL parser and canonical origin on both sides of the bridge.
 // Deliberately omit operating-system handlers, credentials and relative paths.
-export function webAddress(raw) {
+export function webAddress(raw, longest = 4096) {
   if (
     typeof raw !== 'string' ||
     !raw ||
-    raw.length > 4096 ||
+    raw.length > longest ||
     /[\x00-\x20\x7f\\\u202a-\u202e\u2066-\u2069]/u.test(raw) ||
     !/^https?:\/\/[^/?#]/i.test(raw) ||
     /^https?:\/\/[^/?#]*@/i.test(raw)
@@ -12,7 +12,7 @@ export function webAddress(raw) {
     return
   try {
     const url = new URL(raw)
-    if (url.username || url.password || !url.hostname || url.href.length > 4096) return
+    if (url.username || url.password || !url.hostname || url.href.length > longest) return
     return {
       href: url.href,
       origin: url.origin,

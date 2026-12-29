@@ -65,10 +65,10 @@ export function describeSite(target, rules = []) {
           ? 'grafana'
           : pull
             ? 'github'
-            : hostname.endsWith('.atlassian.net') && pathname.startsWith('/jira/')
-              ? 'jira'
-              : undefined)
-  const name = siteNames[service]
+            : undefined)
+  // Confluence shares its Jira site's address and sign-in.
+  const wiki = hostname.endsWith('.atlassian.net') && /^\/wiki(?:\/|$)/.test(pathname)
+  const name = wiki ? 'Confluence' : siteNames[service]
   let subject
   if (service === 'jira') subject = issue?.[1]
   if (service === 'github' && pull) subject = pull[1] + ' #' + pull[2]

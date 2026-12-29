@@ -102,6 +102,7 @@ export function showWorkspace(anchor, url, ticket) {
   profile.setAttribute('aria-label', (info.name || 'Site') + ' session')
   find('.ws-profile').hidden = info.mode !== 'remember' || !desktop || !!sample
   if (info.subject) find('.ws-title small').textContent = pageName
+  const kicker = find('.ws-title small').textContent
   const badge = find('.ws-environment')
   badge.hidden = !environment
   badge.dataset.env = info.environment
@@ -209,9 +210,16 @@ export function showWorkspace(anchor, url, ticket) {
     })
     reveal()
   }
-  function receive(state) {
+  function receive(state, at) {
     if (!active()) return
     if (state === 'dismiss') return close()
+    // The frame always names the page on screen, including a sign-in page.
+    if (state === 'at') {
+      const away = typeof at === 'string' && at !== host
+      find('strong').textContent = away ? at : label
+      find('.ws-title small').textContent = away ? 'Signing in for ' + (info.name || host) : kicker
+      return
+    }
     if (state === 'ready') {
       find('h2').textContent = host
       ready = true
@@ -224,7 +232,15 @@ export function showWorkspace(anchor, url, ticket) {
       )
       position()
     } else if (state === 'blocked')
-      notify('This site needs another window or sign-in host. Try the original link in your browser.')
+      notify('That link leads to another site, so this page stayed here. The arrow opens the original link in your browser.')
+    else if (state === 'declined') {
+      notify('Sign-in paused. Choose Reload to try again, or the arrow to use your browser.')
+      if (!ready) find('h2').textContent = 'Sign-in paused'
+    } else if (state === 'external') {
+      notify('Opened the original link in your browser.')
+      if (!ready) find('h2').textContent = 'Continue in your browser'
+    } else if (state === 'window') notify('This site opened a second window. Finish there, then come back.')
+    else if (state === 'returned') notify('The second window closed. Choose Reload if this page still asks you to sign in.')
     else if (state === 'failed') {
       ready = false
       notify('Unable to load this page. Try Reload or open the original link in your browser.')
