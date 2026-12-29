@@ -148,6 +148,11 @@ export function handledMark({ id, session, agent, host }, at = Date.now()) {
   return { id: digest('handled', id), session, host, ...(agent && { agent }), type: 'handled', settles: id, at }
 }
 
+/** A person's word that a quiet session the office only watches may go home. */
+export function farewellMark({ session, host }, at = Date.now()) {
+  return { id: digest(randomUUID()), session, host, type: 'end', at }
+}
+
 const categories = new Set([...activity.values(), 'test', 'read', 'write', 'github', 'teams', 'plan'])
 
 // Reconstruct instead of spreading untrusted fields from disk.

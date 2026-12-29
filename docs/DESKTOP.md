@@ -54,11 +54,11 @@ System notification settings also apply. [Electron requires code signing for not
 
 Open the folder menu beside **Garden Office** and select **Choose a folder**. You can also use **File → Open project**, **⌘O** on Mac or **Ctrl+O** on Windows and Linux. Choose a directory in the native dialog. Independently started agents continue in their original hosts.
 
-If a conversation is open, choose **Keep open and switch** to leave it running. **Stay here** cancels the switch. **Close and switch** ends this office’s connections. Up to two inactive offices can stay open. At the limit, return to one of them or close a conversation before keeping another office. Changing the reader or opening through Claude across folders requires a fresh visit.
+If everyone is resting, their conversations stay open behind the next project without a question. If someone is working or needs you, choose **Keep open and switch** to leave it running. **Stay here** cancels the switch. **Close and switch** ends this office’s connections. Up to two inactive offices can stay open. At the limit, return to one of them or close a conversation before keeping another office. Changing the reader or opening through Claude across folders requires a fresh visit.
 
 - **While away**, submitted work can continue and use your account. Ordinary message drafts and staged files stay in memory. Drawing, sound, notifications and activity checks pause in the inactive office. Permission requests wait for you.
 - **On return**, the app verifies the folder and connected checkouts, then refreshes the conversation and any pending decisions. A partially typed answer to a provider question is cleared so it cannot carry over to a different request. A Codex reader already enabled for this visit can resume after revalidation.
-- **On close or quit**, one prompt covers conversations in every open office. Cancel to keep them all. Ending connections can interrupt work and clears drafts and pending decisions. File changes remain on disk. Drafts do not survive a reload or crash.
+- **On close or quit**, saved conversations come back to their desks with their unsent text, so there is usually nothing to ask. If a reply is still being written, someone needs an answer or something can’t be saved, one question covers every open office. **Finish, then close** minimizes the window and closes it when the work is done. See [closing the office](CONVERSATIONS.md#close-the-office).
 
 ![Three example project shortcuts in the desktop viewer](screenshots/projects.webp)
 

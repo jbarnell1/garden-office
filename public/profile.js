@@ -168,6 +168,10 @@ const unansweredHint = (settles) =>
     <button class="secondary" data-settle>${icon('check', 15)} Already handled</button>`
     : '<div class="p-hint">No answer seen yet. If you have already dealt with it, this clears at the next sign of activity.</div>'
 
+// Nobody leaves for being quiet, so the person here needs a way to say goodbye.
+const goodbye = `<button class="secondary" data-send-home title="Free this desk">Send home</button>
+    <div class="p-hint">Frees this desk. The session itself stays as it is, and returns here if it does something new.</div>`
+
 export function profileFacts({ p, local, seat, zone, disconnected }) {
   const area = Object.hasOwn(zoneNames, zone) ? zone : 'studio'
   if (local && p.resident)
@@ -225,6 +229,7 @@ export function profile({
   writable = true,
   usage,
   settles = false,
+  goesHome = false,
   exampleWatch = false,
 }) {
   if (!p) return ''
@@ -289,6 +294,7 @@ export function profile({
     ${local && stage ? `<div class="p-hint">${esc(stage.label)} · ${stamp(stage.at, now)}</div>` : ''}
     ${local && usage ? '<div class="p-hint">' + esc(usage) + '</div>' : ''}
     ${hostAction}
+    ${goesHome && !owned && !disconnected ? goodbye : ''}
     </section>
     ${family}
     ${

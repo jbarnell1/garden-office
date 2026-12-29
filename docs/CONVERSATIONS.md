@@ -95,18 +95,34 @@ Use **Expand conversation** to read a long reply or inspect a table. Press **Esc
 - **Attach** up to four files per message. Drop or paste an image, or use **+** beside the message. PNG, JPEG, GIF and WebP have a 3 MiB limit each. UTF-8 text and source files have a 128 KiB limit each. Text files are included as named JSON data. Send a message of up to 16,000 characters with them. Provider limits may be lower.
 - **Answer a question** in the request area. Review the proposed action and target before allowing a permission request. The available scope comes from the provider. Existing provider rules can allow or block work without a prompt. A line of ordinary chat cannot grant permission.
 - **Interrupt** asks the provider to stop this turn. Already completed actions remain. Check the result before sending again. The office never automatically retries a send or approval after an uncertain connection.
-- **End** closes the session and clears this visit’s conversation, pending files and unsaved edits. Closing a browser tab leaves its local server and active workers running. Reloading loses unsaved text. A deliberately saved local copy stays with its link in Recent. Use **Discard unsent files** if files from a previous tab are still staged at that desk. This clears unsent files for that session in all tabs.
-- When switching projects on desktop, you can leave up to two other projects running in memory. Their windows and local APIs pause while active turns continue. Return to the original project for fresh permission requests. Your message draft and staged files survive. Partially entered answers to provider questions are cleared when the decision controls refresh. Ending a visit or confirming quit closes the affected conversations. External effects can outlive the window.
+- **End** closes the session and clears this visit’s conversation, pending files and unsaved edits. Closing a browser tab leaves its local server and active workers running. Text you typed but haven’t sent is [kept as you go](#close-the-office), so a reload brings it back. A deliberately saved local copy stays with its link in Recent. Use **Discard unsent files** if files from a previous tab are still staged at that desk. This clears unsent files for that session in all tabs.
+- When switching projects on desktop, you can leave up to two other projects running in memory. Their windows and local APIs pause while active turns continue. Return to the original project for fresh permission requests. Your message draft and staged files survive. Partially entered answers to provider questions are cleared when the decision controls refresh. Ending a visit closes its conversations. Closing the app closes them all, and saved ones [come back](#close-the-office). External effects can outlive the window.
 
 ## Why someone leaves their desk
 
 Each open conversation is one local copy of the provider’s command-line program, much like a terminal window. In a test on Windows, a resting Claude Code used about 180 MB of memory and almost no processor time. It sends nothing to the provider until you write. The office has no time limit, so a conversation stays open until you choose **End**.
 
-- **The program stops by itself**, for example after a crash. The office reopens the same thread at the same desk and says so. Nothing is sent again. If it was in the middle of a reply, check what was done before asking again. A second drop before the next finished reply ends the conversation with a reason.
+- **The program stops by itself**, for example after a crash. The office reopens the same thread at the same desk and says so. Nothing is sent again. If it was in the middle of a reply, check what was done before asking again. If that fails, the person keeps their desk, the conversation stays readable and the office tries again after 5 seconds, a minute and 5 minutes. After that it waits for you. Sending a message reconnects first and is delivered once, only if the thread is back.
+- **A message, answer or interruption can’t be confirmed.** The person stays. The office says what is uncertain, reopens the thread and never sends anything twice.
+- **The office misses a check**, for example while Git is busy or the computer wakes up. Nothing changes on screen. After three misses in a row it says **Feed unavailable** or **Offline** until it can read the project again.
 - **You close the app.** Everyone who was open and has **Keep this desk after a restart** returns when you open that project again. The office checks the folder, the application and that Claude Code doesn’t report the chat open elsewhere. No message is sent. A desk you ended stays empty.
-- **Someone can’t be checked**, for example because their folder was replaced. They stay away, and you can select their desk and choose **Welcome back**.
+- **Their folder is gone**, disconnected or replaced. This is the one case where the office closes a conversation by itself, because it won’t run an agent in a folder it can’t verify. They stay away, and you can select their desk and choose **Welcome back**.
 
 Up to 24 conversations can be open in one project.
+
+A session that runs in your own terminal is only watched. It keeps its desk for up to twelve hours without a sign of life, or for as long as Claude Code watch still reports it open. To free the desk sooner, select the person and choose **Send home**. The session itself isn’t touched, and it returns here when it does something new.
+
+### Close the office
+
+Close the window whenever you like. Next time you open the project, everyone with **Keep this desk after a restart** is back, the desk you had open is open again, and text you hadn’t sent is still in the message box. Nothing is sent for you.
+
+The app asks only when closing would lose something:
+
+- **A reply is still being written.** Choose **Finish, then close** to minimize the window and close it when the work is done. If someone needs an answer first, the window comes back. Opening the window yourself also calls it off. **Close now** stops the reply where it is, and that desk says so next time.
+- **Someone is waiting for your answer.** Their request ends with the connection.
+- **Something can’t be saved**: an attached file you haven’t sent, a team assignment, text in a conversation that has no first message yet, or a conversation you chose not to keep.
+
+The office keeps the open desk, unsent text and which replies were cut short in one small **unencrypted** file on this computer, for saved conversations only. It never holds sent messages or replies. Sending the text, choosing **End** or **Forget** removes it. Don’t leave a password in a message box.
 
 ## Come back
 
@@ -131,7 +147,7 @@ The office checks recent Claude Code history and live status, inactive Codex thr
 
 ### Save a draft for tomorrow
 
-Drafts stay in the current window by default. After a personal conversation has a link in Recent, type a message and choose **Save draft… → Save here**. This keeps one **unencrypted** text copy on this computer in the project’s local Recent file. Keep secrets out of it. The limit is 4,096 bytes including JSON escaping. Files, answers to provider questions and subsequent edits stay out of the copy. Choose **Replace copy** to update it.
+The office already [keeps what you were typing](#close-the-office). Use this to set aside a separate copy while you write something else. After a personal conversation has a link in Recent, type a message and choose **Save draft… → Save here**. This keeps one **unencrypted** text copy on this computer in the project’s local Recent file. Keep secrets out of it. The limit is 4,096 bytes including JSON escaping. Files, answers to provider questions and subsequent edits stay out of the copy. Choose **Replace copy** to update it.
 
 After a restart, search **Conversations** for “Saved draft”. Select the matching card and review the provider, application and folder before trusting them. **Back** opens the setup options. After the same provider thread reconnects, choose **Saved draft → Restore text** in an empty composer. Reattach any files yourself. Review the text and the provider’s history before sending, especially after an interrupted connection. Opening, saving and restoring never send a message.
 

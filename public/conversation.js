@@ -187,6 +187,7 @@ export function conversationPanel({
   savedDraft,
   voice = false,
   saveVoice,
+  jot,
 }) {
   let view
   const current = (record) => view?.record === record
@@ -201,7 +202,10 @@ export function conversationPanel({
     removeFile,
     clear: forget,
     prepareDraft,
-  } = conversationDrafts({ attach, detach, refresh })
+    note,
+    flush,
+  } = conversationDrafts({ attach, detach, refresh, jot })
+  if (jot) for (const event of ['blur', 'pagehide']) window.addEventListener(event, flush)
   function run(record, kind, invoke, success) {
     if (!current(record)) return
     return dispatch(record, kind, invoke, success, kind === 'respond' ? view.prompt.key : undefined)
@@ -212,6 +216,7 @@ export function conversationPanel({
   root.setAttribute('aria-label', 'Desk conversation')
 
   function hide() {
+    flush()
     view?.voice?.dispose()
     view?.checkpoint?.clear()
     if (view) window.dispatchEvent(new CustomEvent('garden-desk'))
@@ -231,6 +236,7 @@ export function conversationPanel({
   function compose(v) {
     const { record, entry, field, help, usage, submit, interruptButton, add, files, session } = v
     const reading = providerReading(session) ?? contextReading(session.usage)
+    if (!session.team) note(record, session.turn)
     v.shelf?.()
     v.pass.hidden = !pass || !canPass(session, record)
     if (v.pass.hidden) v.checkpoint.clear()
@@ -766,7 +772,7 @@ export function conversationPanel({
           ),
         () => {
           record.files = []
-          record.text = ''
+          record.text = record.jotted = ''
           if (current(record)) {
             view.field.value = ''
             fit(view.field)
@@ -832,7 +838,7 @@ export function conversationPanel({
     view.review.hidden = !(review && (session.patch ?? session.git))
     view.team.hidden = !(team && session.team)
     view.context.hidden = !label && !switchConversation && view.team.hidden
-    set(view.state, dependencyLabel(session) || states[session.state] || 'Connecting')
+    set(view.state, dependencyLabel(session) || (session.lost && session.state === 'error' ? 'Reconnecting' : states[session.state]) || 'Connecting')
     update(first)
   }
 

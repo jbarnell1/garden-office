@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events'
 import { stat } from 'node:fs/promises'
 import { PassThrough } from 'node:stream'
 import { allowedAuthUrl, browserLogin, signIn } from '../desktop/codex-login.mjs'
-import { confirmLeaving } from '../desktop/policy.mjs'
+import { leavingChoice } from '../desktop/policy.mjs'
 
 const callback = 'http://127.0.0.1:1455/auth/callback'
 const url =
@@ -164,10 +164,10 @@ test('Sign-in requires current native consent, same executable, no chats and an 
   assert.equal(await signIn(options), false)
 })
 
-test('Close, quit and project changes default to keeping active conversations', () => {
-  let count = 0,
-    answer = 0
-  const source = { activeConversations: () => count, win: {} }
+test('closing asks only when something would really be lost', () => {
+  const left = { working: 0, waiting: 0, unsaved: 0 }
+  let answer = 0
+  const source = { activeConversations: () => 2, leaving: () => left, win: {} }
   const prompts = []
   const dialog = {
     showMessageBoxSync(win, options) {
@@ -178,14 +178,17 @@ test('Close, quit and project changes default to keeping active conversations', 
       return answer
     },
   }
-  assert.equal(confirmLeaving(undefined, dialog), true)
-  assert.equal(confirmLeaving(source, dialog), true)
-  assert.equal(prompts.length, 0)
-  count = 2
-  assert.equal(confirmLeaving(source, dialog), false)
-  assert.match(prompts[0].message, /2 open/)
-  assert.equal(confirmLeaving(source, dialog, true), false)
-  assert.match(prompts[1].buttons[1], /switch/)
+  assert.equal(leavingChoice([undefined], dialog), 'close')
+  assert.equal(leavingChoice([source], dialog), 'close')
+  assert.equal(prompts.length, 0, 'open, resting and saved conversations need no question')
+  left.unsaved = 1
+  assert.equal(leavingChoice([source], dialog), 'stay')
+  assert.match(prompts[0].detail, /can’t be saved/)
+  assert.deepEqual(prompts[0].buttons, ['Keep open', 'Close now'])
+  left.unsaved = 0
+  left.waiting = 1
+  assert.equal(leavingChoice([source], dialog, true), 'stay')
+  assert.deepEqual(prompts[1].buttons, ['Keep open', 'Close and switch'])
   answer = 1
-  assert.equal(confirmLeaving(source, dialog), true)
+  assert.equal(leavingChoice([source], dialog), 'close')
 })

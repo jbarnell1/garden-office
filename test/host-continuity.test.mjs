@@ -171,7 +171,7 @@ test('a visit requires a fresh start and a matching, live lead on the same check
 })
 
 test('replaying historical role changes never transfers an expired sweater', () => {
-  const first = main('SessionStart', now - 5 * 3600_000)
+  const first = main('SessionStart', now - 13 * 3600_000)
   const other = signal('SessionStart', { agent_id: undefined, session_id: 'other' }, now - 5_000)
   const back = main('UserPromptSubmit', now)
   const team = roster(
@@ -316,7 +316,7 @@ test('CLI polling never turns a quiet session into a newly stopped turn', async 
   const idle = roster(await poll(), {}, at)
   // Still open in its terminal, so still at the desk.
   assert.equal(buildOffice('A', {}, idle, at).occupied.size, 1)
-  assert.equal(buildOffice('A', {}, idle, now + 4 * 3600000).occupied.size, 0)
+  assert.equal(buildOffice('A', {}, idle, now + 40 * 3600000).occupied.size, 1)
   const previous = [{ ...row, type: 'idle', host: 'claude', at: now - 240001 }]
   assert.equal(withClaude(previous, watch.state.snapshot, [], at), previous)
   type = 'working'

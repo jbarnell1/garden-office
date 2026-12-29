@@ -335,3 +335,42 @@ test('handover hints use the exact window fraction and never infer a weekly bala
   assert.equal(contextReading({ tokens: 9999, limit: 10000 }).label, '<1% context left')
   assert.equal(contextReading({ remainingWeekly: 1 }), undefined)
 })
+
+test('unsent text is noted after a pause, once, and never after it was sent', async () => {
+  const notes = []
+  let works = true
+  const store = conversationDrafts({
+    refresh() {},
+    jot: async (...args) => {
+      notes.push(args)
+      if (!works) throw Error('offline')
+    },
+  })
+  const record = store.use({ id: 'a', typed: 'From last time' })
+  assert.equal(record.text, 'From last time')
+  store.note(record, 't1')
+  store.flush()
+  assert.deepEqual(notes, [], 'nothing changed')
+  record.text = 'Half a'
+  store.note(record, 't1')
+  record.text = 'Half a thought'
+  store.note(record, 't1')
+  store.flush()
+  store.flush()
+  assert.deepEqual(notes, [['a', 't1', 'Half a thought']])
+  // A failed one is tried again with the next status update.
+  works = false
+  record.text = 'More'
+  store.note(record, 't1')
+  store.flush()
+  await new Promise((done) => setTimeout(done))
+  works = true
+  store.note(record, 't2')
+  store.flush()
+  assert.deepEqual(notes.slice(1), [['a', 't1', 'More'], ['a', 't2', 'More']])
+  record.text = 'Sending'
+  store.note(record, 't2')
+  record.pending = 'send'
+  store.flush()
+  assert.equal(notes.length, 3)
+})

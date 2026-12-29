@@ -597,7 +597,7 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 1. **26.1 · Auto by default.** Claude Code conversations start in its auto mode, in and out of teams. The provider still decides what needs a person. Bypass stays unavailable. When auto isn’t allowed, Claude asks first and the desk says so.
 2. **26.2 · Nobody is sent home by mistake.** An agent can change folder or plan without ending its conversation. A program that stops is reopened once in place, and a slow folder check no longer closes anyone.
 3. **26.3 · Back after a restart.** Whoever was open returns to the same desk when the project opens. This is a deliberate change in authority: a folder and application you already trusted can start again without another trust screen. Ending a conversation is what sends someone home.
-4. **26.4 · Quiet terminals stay seated.** A watched session keeps its desk between messages and leaves when it ends, or after four quiet hours.
+4. **26.4 · Quiet terminals stay seated.** A watched session keeps its desk between messages and leaves when it ends. [Milestone 28](#28-right-where-you-were) replaced the four-hour limit.
 
 **Pass when** a full day of ordinary work ends with everyone still at the desk where they started.
 
@@ -612,6 +612,19 @@ Exercise narrow, crowded and edited layouts, blocked paths, simultaneous arrival
 Checked with made-up companies over real HTTPS on one computer. The public GitHub and Atlassian sign-in pages and a public Jira Cloud issue were opened without an account. No real company sign-in, MFA, Okta Verify or passkey has been tried.
 
 **Pass when** someone signs in to GitHub and Jira through their company in the office, and is still signed in the next day.
+
+### 28. Right where you were
+
+**Built.** Agents still dropped out of their seats, or everyone turned “Offline” at once, and closing the app always warned that conversations would end. A desk now belongs to its person until somebody ends the conversation.
+
+1. **28.1 · A drop never empties a desk.** The person stays, the conversation stays readable, and the office reconnects by itself a few times. After that, writing to them reconnects. Unconfirmed messages, answers and interruptions are reported and never repeated. A folder that is gone still closes its conversations.
+2. **28.2 · One missed check isn’t news.** The page waits for three misses in a row before it calls anything offline.
+3. **28.3 · Send home.** Watched terminal sessions keep their desk for the twelve hours the activity log covers. A person can free one sooner.
+4. **28.4 · Close without a warning.** The open desk and unsent text are kept as you go, so they also survive a reload or a crash. This is a deliberate change in what is stored: unsent text in saved conversations now reaches a private local file without being asked. The app asks only when something would really be lost, and can finish running replies first.
+
+Checked with made-up agents: the desktop app closed during a reply, finished it, and opened again at the same desk with the same unsent text. No real provider has been closed and reopened this way yet.
+
+**Pass when** a week of closing the app at the end of the day never costs a desk, a sentence or a second look at a warning.
 
 ## Pixel Agents coverage
 

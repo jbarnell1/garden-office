@@ -9,6 +9,7 @@ import { isolatedProfile } from './desktop-profile.mjs'
 const workspace = process.argv.includes('--workspace')
 const documents = process.argv.includes('--documents')
 const signIn = process.argv.includes('--sign-in')
+const comeBack = process.argv.includes('--return')
 // A throwaway certificate for this run. Git for Windows brings its own OpenSSL.
 function certificate(folder) {
   const args = ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=fixture']
@@ -38,14 +39,17 @@ try {
     ])
       if (process.env[key]) env[key] = process.env[key]
   }
+  if (process.env.GARDEN_TRACE) env.GARDEN_TRACE = '1'
   if (process.env.GARDEN_DESKTOP_PICTURES) env.GARDEN_DESKTOP_PICTURES = process.env.GARDEN_DESKTOP_PICTURES
-  const result = spawnSync(
+  const launch = () => spawnSync(
     electron,
     [
       workspace
         ? 'desktop/check-workspace.mjs'
         : signIn
           ? 'desktop/check-sign-in.mjs'
+        : comeBack
+          ? 'desktop/check-return.mjs'
         : documents
           ? 'desktop/check-documents.mjs'
           : 'desktop/check.mjs',
@@ -58,6 +62,9 @@ try {
       timeout: 90000,
     },
   )
+  let result = launch()
+  // The same profile, opened a second time.
+  if (comeBack && !result.error && result.status === 0) result = launch()
   if (result.error) throw result.error
   if (result.status !== 0 || !existsSync(join(home, 'passed'))) throw Error('Desktop check did not finish.')
   console.log(
@@ -65,6 +72,8 @@ try {
       ? 'Workspace view passed.'
       : signIn
         ? 'Company sign-in passed with made-up sites.'
+      : comeBack
+        ? 'Close and return passed: a finished reply, no question, the same desk and its unsent text.'
       : documents
         ? 'Documents passed: notes, pictures and a sealed page.'
       : 'Desktop passed: WebGL, companion and pin, request visit, hook preview, canceled picker, project and reload isolation, quit.',

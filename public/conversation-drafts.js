@@ -94,8 +94,31 @@ export function fileProblem(file) {
     return 'Choose a text or code file up to ' + conversationLimits.textBytes / 1024 + ' KiB.'
 }
 
-export function conversationDrafts({ attach, detach, refresh }) {
+export function conversationDrafts({ attach, detach, refresh, jot }) {
   const drafts = new Map()
+  // Unsent text goes to the office shortly after each pause in typing, so
+  // nothing is lost when a window closes. It is never sent to a provider.
+  function note(record, turn) {
+    if (!jot || !turn || record.pending || (record.text === record.jotted && !record.jotting)) return
+    record.jotTurn = turn
+    clearTimeout(record.jotting)
+    record.jotting = setTimeout(() => save(record), 400)
+  }
+  function save(record) {
+    clearTimeout(record.jotting)
+    record.jotting = undefined
+    const { text, jotTurn } = record
+    if (!retained(record) || record.pending || text === record.jotted) return
+    const before = record.jotted
+    record.jotted = text
+    Promise.resolve(jot(record.id, jotTurn, text.slice(0, messageLimit))).catch(() => {
+      // Try again at the next change or status update.
+      if (record.jotted === text) record.jotted = before
+    })
+  }
+  const flush = () => {
+    for (const record of drafts.values()) if (record.jotting) save(record)
+  }
   const retained = (record) => drafts.get(record.id) === record
   async function release(id, ref) {
     if (!ref) return
@@ -113,6 +136,7 @@ export function conversationDrafts({ attach, detach, refresh }) {
     }
     const record = drafts.get(id)
     if (!record) return
+    clearTimeout(record.jotting)
     drafts.delete(id)
     record.text = ''
     if (!['send', 'discard', 'stop'].includes(record.pending))
@@ -123,10 +147,11 @@ export function conversationDrafts({ attach, detach, refresh }) {
     delete record.task
     delete record.error
   }
-  function use({ id, prompts = [] }) {
+  function use({ id, prompts = [], typed }) {
     let record = drafts.get(id)
     if (!record) {
-      record = { id, text: '', files: [], answered: new Set() }
+      const text = typeof typed === 'string' ? typed : ''
+      record = { id, text, jotted: text, files: [], answered: new Set() }
       drafts.set(id, record)
     }
     const active = (key) => prompts.some((p) => p.key === key)
@@ -228,5 +253,5 @@ export function conversationDrafts({ attach, detach, refresh }) {
     record.text = text
     return true
   }
-  return { use, clear, issue, run, stage, removeFile, prepareDraft }
+  return { use, clear, issue, run, stage, removeFile, prepareDraft, note, flush }
 }

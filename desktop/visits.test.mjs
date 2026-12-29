@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { retainedVisits } from './visits.mjs'
 import { projectShelf, identifyFolder } from './projects.mjs'
-import { switchChoice, confirmLeaving, confirmForget } from './policy.mjs'
+import { switchChoice, leavingChoice, confirmForget } from './policy.mjs'
 
 async function fixture(t) {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'garden-visits-')))
@@ -124,7 +124,8 @@ test('a retained project remains reachable through six-place shelf churn and dup
 test('switch, quit and forget each default to preserving current work', () => {
   let choice = 0,
     options
-  const source = { win: {}, activeConversations: () => 1 }
+  const left = { working: 1, waiting: 0, unsaved: 0 }
+  const source = { win: {}, activeConversations: () => 1, leaving: () => left }
   const dialog = {
     showMessageBoxSync(win, opts) {
       assert.equal(source.win, win)
@@ -136,8 +137,10 @@ test('switch, quit and forget each default to preserving current work', () => {
   }
   assert.equal(switchChoice(source, dialog, true), 'stay')
   assert.equal(switchChoice(source, dialog, false), 'stay')
-  assert.equal(confirmLeaving(source, dialog, false, 2), false)
-  assert.match(options.message, /3 open/)
+  const parked = { leaving: () => ({ working: 1, waiting: 1, unsaved: 0 }) }
+  assert.equal(leavingChoice([source, parked], dialog), 'stay')
+  assert.match(options.detail, /2 replies are still being written.*\nSomeone is waiting/)
+  assert.deepEqual(options.buttons, ['Keep open', 'Finish, then close', 'Close now'])
   assert.equal(confirmForget(source, dialog, { root: 'untouched' }), false)
   choice = 1
   assert.equal(switchChoice(source, dialog, true), 'keep')
@@ -145,6 +148,15 @@ test('switch, quit and forget each default to preserving current work', () => {
   assert.equal(confirmForget(source, dialog, { root: 'untouched' }), true)
   choice = 2
   assert.equal(switchChoice(source, dialog, true), 'close')
+  assert.equal(leavingChoice([source, parked], dialog), 'close')
+  choice = 1
+  assert.equal(leavingChoice([source, parked], dialog), 'finish')
+  // Resting conversations stay open behind the next project without a word.
+  options = undefined
+  left.working = 0
+  assert.equal(switchChoice(source, dialog, true), 'keep')
+  assert.equal(switchChoice(source, dialog, false), 'close')
+  assert.equal(options, undefined)
 })
 
 test('resting rotates a private document generation and sends only a boolean to the app', async () => {

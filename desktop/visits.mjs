@@ -58,6 +58,7 @@ export function retainedVisits() {
     prepare,
     closeAll,
     folders: () => Array.from(parked.values(), (v) => v.folder),
+    all: () => Array.from(parked.values()),
     count: () => Array.from(parked.values()).reduce((n, v) => n + v.activeConversations(), 0),
   }
 }
