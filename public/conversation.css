@@ -538,6 +538,92 @@ aside:has(> #conversation:not([hidden])) > :not(#conversation) {
   box-sizing: border-box;
   resize: none;
 }
+/* The same text behind the box, so that a finished command can be marked. */
+#conversation .cv-write {
+  position: relative;
+}
+#conversation .cv-marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 3px 5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+  pointer-events: none;
+}
+#conversation .cv-marks mark {
+  color: transparent;
+  background: var(--cv-wash);
+  box-shadow: 0 0 0 3px var(--cv-wash);
+  border-radius: 3px;
+}
+#conversation .cv-write textarea {
+  position: relative;
+}
+#conversation .cv-commands {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0 0 8px;
+  max-height: min(15em, 32dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-bottom: 1px solid #e4ebe0;
+}
+#conversation .cv-commands[hidden] {
+  display: none;
+}
+#conversation .cv-commands li {
+  padding: 6px 9px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+#conversation .cv-commands b {
+  display: block;
+  font-weight: 600;
+  color: var(--cv-deep);
+  overflow-wrap: anywhere;
+}
+#conversation .cv-commands i {
+  background: none;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--cv-muted);
+}
+#conversation .cv-commands span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--cv-muted);
+}
+#conversation .cv-commands li:hover {
+  background: #f3f6ef;
+}
+#conversation .cv-commands [aria-selected='true'] {
+  background: var(--cv-wash);
+}
+#conversation .cv-hint {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+#conversation .cv-newer::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: #d5994d;
+  vertical-align: middle;
+}
 #conversation textarea::placeholder {
   color: #737e72;
 }

@@ -22,7 +22,7 @@ To gather a lot at once, choose **Conversations → Bring in your work**. Add se
 
 The rest of this section starts or resumes one desk at a time.
 
-In **Local sessions**, use **+** to choose a provider and folder. Pick **Start fresh** or choose an open desk or saved link under **Continue in this folder**. For an older conversation, choose **Browse** under the selected provider. Codex and Copilot ask you to verify the application and folder before listing recent titles. Expand **Model & settings** to name a new desk or change its permissions. Claude Code starts in **Auto** and asks about risky actions. Click the model below the worker’s name to change settings between turns. [Conversation guide](CONVERSATIONS.md)
+In **Local sessions**, use **+** to choose a provider and folder. Pick **Start fresh** or choose an open desk or saved link under **Continue in this folder**. For an older conversation, choose **Browse** under the selected provider. Codex and Copilot ask you to verify the application and folder before listing recent titles. Expand **Model & settings** to name a new desk or change its permissions. Claude Code starts in **Auto** and asks about risky actions. Click the model below the worker’s name to change settings between turns. Type **/** for that agent’s commands. [Conversation guide](CONVERSATIONS.md)
 
 On desktop, open the project name → **Workspace folders**. Link each repository you want included in local suggestions. A parent folder can hold the office without being a Git repository. [Workspace guide](WORKSPACES.md)
 

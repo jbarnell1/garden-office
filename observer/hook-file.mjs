@@ -112,9 +112,9 @@ async function takeLock(path, patience = 6000) {
 }
 
 // Windows refuses to replace a file while anyone has it open, even to read.
-// That lasts a moment, so try again. Look before each try, because the host
+// That lasts a moment, or longer on a busy computer, so try again. Look before each try, because the host
 // can save its own change in between.
-async function swap(tmp, path, unchanged, patience = 1500) {
+async function swap(tmp, path, unchanged, patience = 6000) {
   const stop = Date.now() + patience
   for (;;) {
     await unchanged()

@@ -50,9 +50,38 @@ Expand the conversation to inspect a table or diagram. Finished code fences have
 
 ## Change settings and read replies
 
-The startup menu offers suggested models. In a personal chat, select the model beneath the worker's name for the choices reported by the provider when available. After a reply or a verified resume, finish the turn and clear staged files. **Apply and reconnect** closes the current connection, verifies the folder and reopens the same provider thread. No message is replayed. If the connection fails, check provider history before continuing.
+The startup menu offers the models each provider last reported on this computer, or a few suggestions before the first connection. In a personal chat, select the model beneath the worker's name for the choices reported by the provider when available. After a reply or a verified resume, finish the turn and clear staged files. **Apply and reconnect** closes the current connection, verifies the folder and reopens the same provider thread. No message is replayed. If the connection fails, check provider history before continuing.
 
 Claude Code starts in **Auto**, the same mode as its terminal app. It checks routine actions itself and asks about risky ones. If your organization, plan or model doesn’t allow auto, Claude asks first and the conversation says so. **Ask first** asks before every edit or command, **Plan first** starts with a plan, and **Claude Code settings** follows the mode in your own settings file. Saved conversations with no choice of their own also use Auto when they reopen. To change an open one, select the model beneath the worker’s name.
+
+### Use slash commands
+
+Type **/** in the message box to see the commands of the agent at that desk. Keep typing to narrow the list, use the arrow keys to move and press **Tab** to take the highlighted one. **Enter** completes a partly typed name, and sends a finished one. **Esc** closes the list. A command the agent knows is marked in the message box. If it isn’t, the line below says so and the text goes as an ordinary message.
+
+| Agent | Where the list comes from |
+| --- | --- |
+| Claude Code | The commands, skills and plugin commands Claude Code reports for this conversation, such as **/compact**, **/context** and **/usage** |
+| Codex | **/compact**, **/review** and **/rename**. Codex runs these as separate requests, so other commands from its terminal app aren’t available here. |
+| Copilot | The commands Copilot CLI offers for this conversation |
+
+Three work the same way for everyone, because they change the desk itself:
+
+- **/clear**, also **/new** and **/reset**, starts an empty conversation at the same desk. A conversation you kept stays in Recent. Add a name to label the new one.
+- **/model** opens **Model and permissions**. **/model sonnet** switches at once, if the agent lists that model.
+- **/rename Checkout tests** changes the task label here and in Recent. Claude Code and Codex use the same name in their own lists.
+
+Commands follow the permissions of the conversation. They can’t take attached files when the office carries them out.
+
+### When a provider updates
+
+Update Claude Code, Codex or Copilot as you usually do. The office looks for a new version about once a minute. People who are resting move to it one at a time, at their desks, with their history and unsent text. A message you send meanwhile waits a moment and goes once. The office first closes the old connection, then reopens the same thread. It never sends or repeats anything.
+
+- **Someone who is working** or waiting for you moves after that, once they have rested for a minute.
+- **Something still runs in the background**, such as a test server Claude started. They stay on the earlier version until it ends.
+- **The office can’t tell.** Copilot doesn’t report background work, and older Codex versions may not. They change version when their connection next opens.
+- **The new version doesn’t start.** One person tries it and keeps their desk. The others stay where they are.
+
+**The model stays the same.** Names such as Opus point to a newer model after some updates. The office keeps each conversation on the exact model it was using, also when you open it again tomorrow. When a newer version of someone’s model is here, a note beside the room offers to move them, and a small dot appears beside their model. **Not now** puts the note away. You can still move someone with **/model** or from the model menu. If the earlier model is no longer offered, the conversation says which one it is on now. New conversations use the current one.
 
 Codex offers a **Read-only sandbox** alongside the provider default. The office requires confirmation from the adapter for **Plan first** and the read-only sandbox. Copilot keeps its configured permissions. Claude Code teammates in a team use Auto too, within the scope you approved. This menu never enables permission bypass.
 
@@ -122,7 +151,7 @@ The app asks only when closing would lose something:
 - **Someone is waiting for your answer.** Their request ends with the connection.
 - **Something can’t be saved**: an attached file you haven’t sent, a team assignment, text in a conversation that has no first message yet, or a conversation you chose not to keep.
 
-The office keeps the open desk, unsent text and which replies were cut short in one small **unencrypted** file on this computer, for saved conversations only. It never holds sent messages or replies. Sending the text, choosing **End** or **Forget** removes it. Don’t leave a password in a message box.
+The office keeps the open desk, unsent text, which replies were cut short and the exact model of each conversation in one small **unencrypted** file on this computer, for saved conversations only. It never holds sent messages or replies. Sending the text, choosing **End** or **Forget** removes it. Don’t leave a password in a message box.
 
 ## Come back
 

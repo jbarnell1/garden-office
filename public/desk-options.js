@@ -1,5 +1,6 @@
 import { chatModes, chatModels } from './contracts-chat-options.js'
 import { conversationProblem, modelInputLength } from './contracts-conversation.js'
+import { modelName } from './contracts-models.js'
 import { esc } from './studio-ui.js'
 
 export const modeLabel = (provider, mode = '') => chatModes(provider).find((o) => o.value === mode)?.label
@@ -8,7 +9,7 @@ export function renderOptions(form, provider, model = '', mode = '', reported) {
   const models = reported?.length
     ? [
         presets[0],
-        ...reported.map((value) => presets.find((p) => p.value === value) ?? { value, label: value }),
+        ...reported.map((value) => presets.find((p) => p.value === value) ?? { value, label: modelName(value) }),
       ]
     : presets
   const modes = chatModes(provider)
@@ -61,6 +62,7 @@ export function editOptions({ session, sheet, modal, perform }) {
     <b>${esc(session.name)} · ${esc(session.folderLabel)}</b>
     <form autocomplete="off"><div data-chat-options></div>
       <small data-information>${allowed ? 'Reconnect this thread in the same folder. Provider settings and hooks may run again. No message will be sent.' : 'You can change settings after a reply. Finish the current turn and clear staged files first.'}</small>
+      ${session.newer ? `<small data-newer>${esc(modelName(session.newer.model))} is a newer version. Choose it above.</small>` : ''}
       <small role="status"></small><button class="primary" ${allowed ? '' : 'disabled'}>Apply and reconnect</button></form></div>`,
   )
   const form = modal.querySelector('.chat-setup form')

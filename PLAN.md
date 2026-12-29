@@ -626,6 +626,19 @@ Checked with made-up agents: the desktop app closed during a reply, finished it,
 
 **Pass when** a week of closing the app at the end of the day never costs a desk, a sentence or a second look at a warning.
 
+### 29. Fresh tools, same desks
+
+**Built.** Providers update often. A conversation should move to the new version without anybody noticing, use a new model only when its person says so, and accept the same slash commands as the terminal.
+
+1. **29.1 · Update in place.** The office notices a new version and moves one resting person at a time, keeping the desk, history and unsent text. Nobody is moved while working, waiting or running something in the background.
+2. **29.2 · Current model lists.** New conversations offer the models each provider last reported here.
+3. **29.3 · Models change by choice.** An update never changes the model of an open or saved conversation while the earlier model is still offered. A quiet note says when a newer version of someone’s model is here, and offers to move them.
+4. **29.4 · Commands of their own.** Type **/** for the commands of the agent at that desk. **Tab** completes, and a finished command is marked. The office carries out **/clear** and **/model**, and gives Codex the requests behind **/compact**, **/review** and **/rename**.
+
+Checked with the real Claude Code 2.1.346 and a made-up model on this computer: compact, rename, context, clear, model and a simulated version change. No message reached a real model. Codex and Copilot were checked only with made-up providers that follow their published protocols.
+
+**Pass when** a provider update and a new model both arrive during a working week, and nobody has to restart the office or explain their task again.
+
 ## Pixel Agents coverage
 
 Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.

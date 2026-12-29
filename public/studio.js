@@ -28,6 +28,7 @@ import { behindTheBuild, chapterFor, chapterShelf } from './inside.js'
 import { floorCards } from './miniature.js'
 import { liftPanel } from './lift-panel.js'
 import { tableNote } from './table-note.js'
+import { modelNote, modelOffer } from './model-note.js'
 import { goesHome, markHandled, sendHome, unansweredAt } from './settle.js'
 import { contact } from './contact.js'
 import { doorNote } from './door-note.js'
@@ -480,6 +481,7 @@ async function sayGoodbye(p, button) {
 }
 function showContext() {
   const selected = locate(selectedId)
+  newModels.hush(!!(selected || overview || playback.current || liveReplay || quiet || !driveAvailable()))
   if (introduction) {
     const empty = !chats.count && sessions.every(p=>p.resident)
     introduction.show(empty, atDoor())
@@ -685,7 +687,14 @@ const clouds = cloudVisits({
     return response.json()
   },
 })
+const newModels = modelNote({
+  root: $('#model-note'),
+  nameOf: (row) => chats.nameOf(row),
+  move: (row) => chats.moveModel(row),
+  seen: (id) => chats.seenModel(id),
+})
 const chats = deskChat({
+  modelNews: (news, rows) => newModels.update(modelOffer(news, rows)),
   cloud: () => clouds.open(),
   experiments: () => iris.experiments(),
   activityTick(rows) {

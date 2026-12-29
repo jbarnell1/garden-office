@@ -156,6 +156,41 @@ async function fixture(mode, threadId) {
           { status: 'interrupted', items: [{ type: 'agentMessage', text: 'PRIVATE' }] },
         ],
       })
+    } else if (method === 'thread/compact/start') {
+      assert.deepEqual(params, { threadId })
+      const own = { turnId: 'shorter' }
+      const item = { type: 'contextCompaction', id: 'c' }
+      // The turn can be announced on either side of the empty answer.
+      globalThis.compacted = (globalThis.compacted ?? 0) + 1
+      if (globalThis.compacted === 2) reply({})
+      if (globalThis.compacted === 3) {
+        out({ id, error: { code: -1, message: 'PRIVATE' } })
+        continue
+      }
+      notify('item/started', { ...own, item })
+      notify('turn/started', { turnId: undefined, turn: { id: 'shorter', status: 'inProgress' } })
+      if (globalThis.compacted === 1) reply({})
+      notify('item/completed', { ...own, item })
+      notify('turn/completed', { turnId: undefined, turn: { id: 'shorter', status: 'completed' } })
+    } else if (method === 'review/start') {
+      assert.equal(params.threadId, threadId)
+      assert.equal(params.delivery, 'inline')
+      const custom = params.target.type === 'custom'
+      if (custom) assert.deepEqual(params.target, { type: 'custom', instructions: 'Look for races' })
+      else assert.deepEqual(params.target, { type: 'uncommittedChanges' })
+      reply({ turn: { id: 'turn', status: 'inProgress' }, reviewThreadId: threadId })
+      notify('item/completed', { item: { type: 'enteredReviewMode', id: 'r', review: 'PRIVATE' } })
+      if (custom) notify('item/completed', { item: { type: 'agentMessage', id: 'm', text: 'One race' } })
+      notify('item/completed', { item: { type: 'exitedReviewMode', id: 'r', review: custom ? 'One race' : 'No problems' } })
+      completed('completed')
+    } else if (method === 'thread/name/set') {
+      assert.deepEqual(params, { threadId, name: 'Pond map' })
+      reply({})
+    } else if (method === 'thread/backgroundTerminals/list') {
+      assert.deepEqual(params, { threadId, limit: 1 })
+      globalThis.asked = (globalThis.asked ?? 0) + 1
+      if (globalThis.asked === 3) out({ id, error: { code: -32601, message: 'Unsupported' } })
+      else reply({ data: globalThis.asked === 1 ? [{ itemId: 'x', processId: '1', command: 'PRIVATE' }] : [], nextCursor: null })
     } else if (method === 'turn/start') {
       assert.equal(stage, 'turn')
       assert.equal(params.threadId, threadId)
@@ -347,6 +382,34 @@ test('Codex reports a filtered model menu asynchronously and never waits for a m
   assert.deepEqual(await silent.reportServices(), [])
   await silent.close()
   assert.equal(s.events.filter((e) => e.models).length, 1)
+})
+
+test('Codex commands run as their own requests and say when something is still running', async (t) => {
+  const s = await setup(t)
+  if (!s) return
+  const h = await openCodex(s.opts, s.launch('commands'))
+  const finished = (n) => s.wait('done', n + 1)
+  await h.run('compact')
+  await finished(0)
+  await h.run('compact')
+  await finished(1)
+  assert.equal(s.events.filter((e) => e.type === 'note' && /compacted/.test(e.text)).length, 2)
+  await assert.rejects(h.run('compact'))
+  await assert.rejects(h.run('shutdown'))
+  await h.run('review')
+  await finished(2)
+  await h.run('review', 'Look for races')
+  await finished(3)
+  assert.deepEqual(
+    s.events.filter((e) => e.type === 'text').map((e) => e.text),
+    ['No problems', 'One race'],
+  )
+  await h.rename('Pond map')
+  assert.equal(await h.occupied(), true)
+  assert.equal(await h.occupied(), false)
+  await assert.rejects(h.occupied())
+  assert.ok(!JSON.stringify(s.events).includes('PRIVATE'))
+  await h.close()
 })
 
 test('Codex verifies read-only sandbox selection on new threads and resumption', async (t) => {

@@ -266,7 +266,8 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       const signin = form.querySelector('[data-signin]')
       const back = holder.querySelector('[data-background]')
       if (back) back.onclick = () => background(seat)
-      renderOptions(form, provider, formData?.model ?? card?.model, formData?.mode ?? card?.mode)
+      const reported = (id) => catalog.models?.[id]
+      renderOptions(form, provider, formData?.model ?? card?.model, formData?.mode ?? card?.mode, reported(provider))
       const reset =
         form.querySelector('[data-return]') &&
         bindReturn({
@@ -322,7 +323,7 @@ export function conversationChooser({ sheet, modal, context, call, visit, backgr
       form.onchange = (e) => {
         if (e.target.name === 'tree') reset?.()
         if (e.target.name === 'provider') {
-          renderOptions(form, controls.provider.value)
+          renderOptions(form, controls.provider.value, '', '', reported(controls.provider.value))
           reset?.()
           paint()
         }

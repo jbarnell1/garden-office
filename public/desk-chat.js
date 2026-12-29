@@ -45,6 +45,9 @@ const errors = {
   unavailable: 'The provider did not confirm the request. Check the account and session before retrying.',
   invalid: 'Check the desk name, model, message or attachment.',
   offline: 'Lost contact with this project. No message will be retried.',
+  badName: 'Add a name after the command, up to 72 characters, such as /rename Checkout tests.',
+  unknownModel: 'This agent doesn’t list that model. Send /model by itself to choose one.',
+  commandFiles: 'This command can’t take files. Remove them, or finish the current turn, and send it again.',
   lost: 'The connection didn’t come back, so your message was not sent. The desk is kept. Try again in a moment.',
 }
 export async function conversationRequest(
@@ -97,6 +100,7 @@ export function deskChat({
   desksChanged,
   openFolder,
   cloud,
+  modelNews,
 }) {
   const away = new Set()
   const line = contact()
@@ -104,6 +108,7 @@ export function deskChat({
     reseated = false
   const planning = new Set()
   let rows = [],
+    news = [],
     selected,
     detail,
     revision,
@@ -114,7 +119,12 @@ export function deskChat({
     paused = false,
     ended = ''
   const lookup = (id) => rows.find((r) => r.id === id)
-  const person = (session) => rows.find((r) => r.session === session && r.state !== 'closed')
+  // Starting over gives a desk another thread. Until the office has drawn it
+  // there, the earlier one still leads to the same conversation.
+  const former = new Map()
+  const person = (session) =>
+    rows.find((r) => r.session === session && r.state !== 'closed') ??
+    (former.has(session) ? rows.find((r) => r.id === former.get(session) && r.state !== 'closed') : undefined)
   const ctx = () => {
     const current = context()
     return {
@@ -244,8 +254,9 @@ export function deskChat({
   }
   async function send(id, text, attachments = [], turn) {
     const intake = planning.has(id) && isReception(requireRow(id))
-    await perform({ action: 'send', id, text, attachments, turn, ...(intake && { intake }) })
-    planning.delete(id)
+    const { command } = await perform({ action: 'send', id, text, attachments, turn, ...(intake && { intake }) })
+    // A command isn't the goal Maya is waiting for.
+    if (!command) planning.delete(id)
     if (detail?.id === id) display(detail)
   }
   function details(row) {
@@ -409,6 +420,7 @@ export function deskChat({
       showDocument(anchor, { chat: id, place: row.workspace ?? ctx().folderLabel(row.tree) })
     },
     savedDraft: perform,
+    commands: async (id) => (await call({ action: 'commands', id })).commands ?? [],
     departure: async (id) => (await call({ action: 'departure', id })).review,
     root,
     send,
@@ -501,6 +513,8 @@ export function deskChat({
     const old = rows
     revision = response.revision
     rows = response.rows
+    news = response.models ?? []
+    modelNews?.(news, rows)
     for (const id of planning) {
       const row = lookup(id)
       if (!row || row.state === 'closed') planning.delete(id)
@@ -514,6 +528,10 @@ export function deskChat({
     for (const r of old) {
       const now = lookup(r.id)
       if (!now || now.state === 'closed') panel.clear(r.id)
+      if (now?.character && r.character && now.state !== 'closed' && now.session !== r.session) {
+        former.set(r.session, r.id)
+        if (r.id === selected) focus(r.id)
+      }
       if (r.state !== 'closed' && now?.state === 'closed' && now.reason) ended = r.name + ' · ' + now.reason
     }
     if (id && id === selected) {
@@ -586,6 +604,7 @@ export function deskChat({
       panel.hide()
       detail = selected = revision = focusRequest = undefined
       rows = []
+      modelNews?.([], rows)
       ended = ''
       paused = false
       desks.forget()
@@ -706,6 +725,10 @@ export function deskChat({
     bring,
     desks,
     nameOf: (row) => ctx().name(row),
+    // The person says who moves. Each keeps the conversation and permissions.
+    moveModel: ({ id, turn, mode = '', newer }) =>
+      perform({ action: 'configure', id, turn, mode, model: newer.model, trusted: true }),
+    seenModel: (note) => call({ action: 'modelSeen', note }),
     merge: (history, trees) => applyPresence(history, rows, trees),
     mark(people) {
       for (const p of people) {

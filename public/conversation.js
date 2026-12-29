@@ -13,6 +13,7 @@ import { intakeTopic } from './contracts-conversation.js'
 import { dependencyLabel } from './contracts-team.js'
 import { hosts } from './core.js'
 import { esc, icon } from './studio-ui.js'
+import { commandLine } from './conversation-commands.js'
 import { streamLog } from './conversation-text.js'
 import { conversationShortcut } from './shortcuts.js'
 import { canPass, contextReading, passLabel, providerReading, sameDeskReply } from './continuity.js'
@@ -136,7 +137,8 @@ function layout(uploads, newConversation, switchConversation, profile, configure
         <button type="button" data-chat="discard">Discard unsent files</button>
       </div>
       <div class="cv-files" hidden></div>
-      <textarea rows="1" aria-label="Message" title="Shift + Enter for a new line" enterkeyhint="send" autocomplete="off" spellcheck="false"></textarea>
+      <ul class="cv-commands" id="cv-commands" role="listbox" aria-label="Commands" hidden></ul>
+      <div class="cv-write"><div class="cv-marks" aria-hidden="true"></div><textarea rows="1" aria-label="Message" title="Shift + Enter for a new line" enterkeyhint="send" autocomplete="off" spellcheck="false"></textarea></div>
       <div class="cv-bar">
         ${uploads ? `${control('attach', 'Attach image, text or code', 'plus')}<input type="file" hidden multiple>` : ''}
         <button type="button" data-chat="review" aria-label="Review tracked changes" title="Review tracked changes" hidden>${icon('git-branch', 16)}</button>
@@ -188,6 +190,7 @@ export function conversationPanel({
   voice = false,
   saveVoice,
   jot,
+  commands,
 }) {
   let view
   const current = (record) => view?.record === record
@@ -281,8 +284,11 @@ export function conversationPanel({
       })
     }
     help.classList.toggle('cv-over', over)
+    const hint = v.commands.update(session, !record.pending)
+    help.classList.toggle('cv-hint', !!hint)
     const showUsage =
-      !!reading && !record.files.length && !record.pending && record.text.length <= messageLimit - 500
+      !!reading &&
+      !hint && !record.files.length && !record.pending && record.text.length <= messageLimit - 500
     usage.hidden = !showUsage
     help.hidden = showUsage
     if (showUsage) {
@@ -300,6 +306,8 @@ export function conversationPanel({
             ? 'Sending…'
             : record.files.length
               ? 'Files go with your message'
+              : hint
+              ? hint
               : working || starting
                 ? 'Draft only'
                 : 'Shift + Enter for a new line',
@@ -747,19 +755,39 @@ export function conversationPanel({
         }),
       )
     }
+    v.commands = commandLine({
+      field: v.field,
+      list: get('.cv-commands'),
+      marks: get('.cv-marks'),
+      load: commands,
+      name: () => v.session.name || 'this agent',
+      changed() {
+        if (view === v && !v.entry.hidden) compose(v)
+      },
+    })
     fit(v.field)
     v.field.oninput = () => {
       record.text = v.field.value
       fit(v.field)
       compose(v)
     }
-    v.field.onkeydown = onEnter
+    v.field.onkeydown = (event) => {
+      if (!v.commands.key(event)) onEnter(event)
+    }
     v.entry.onsubmit = (event) => {
       event.preventDefault()
       if (v.voice?.stop()) return
       if (view !== v || v.entry.hidden || v.submit.disabled || !ready(v.session)) return
       const text = record.text
       const turn = v.session.turn
+      v.commands.close()
+      // Without a name, choosing one is the point.
+      const command = v.commands.recognized()
+      if (configure && command?.command.name === 'model' && !command.args) {
+        record.text = v.field.value = ''
+        v.field.oninput()
+        return navigate(v, () => configure(v.session))
+      }
       run(
         record,
         'send',
@@ -830,7 +858,9 @@ export function conversationPanel({
     const labelModel = (session.model || (options ? 'Model & permissions' : '')) + mode
     set(view.model, labelModel + (options ? ' ▾' : ''))
     view.model.disabled = !options
-    view.model.title = options ? 'Model and permissions · ' + labelModel : labelModel
+    const newer = options && session.newer ? ' · A newer version is here' : ''
+    view.model.classList.toggle('cv-newer', !!newer)
+    view.model.title = options ? 'Model and permissions · ' + labelModel + newer : labelModel
     const label = [session.topic, session.folderLabel].filter(Boolean).join(' · ')
     set(view.folder, label)
     view.folder.title = label
