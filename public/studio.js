@@ -28,7 +28,8 @@ import { behindTheBuild, chapterFor, chapterShelf } from './inside.js'
 import { floorCards } from './miniature.js'
 import { liftPanel } from './lift-panel.js'
 import { tableNote } from './table-note.js'
-import { markHandled, unansweredAt } from './settle.js'
+import { goesHome, markHandled, sendHome, unansweredAt } from './settle.js'
+import { contact } from './contact.js'
 import { doorNote } from './door-note.js'
 import { deskMarks, floorNews, markLabel } from './desk-marks.js'
 import { createDirectory, findDeskShortcut } from './directory.js'
@@ -427,6 +428,8 @@ function refreshProfile(panel, input) {
   }
   const settle = panel.querySelector('[data-settle]')
   if (settle) settle.onclick = () => settleDesk(input.p, settle)
+  const home = panel.querySelector('[data-send-home]')
+  if (home) home.onclick = () => sayGoodbye(input.p, home)
   refreshPullWatch(input.p.worktree ?? null)
   const details = panel.querySelector('.family details')
   if (expanded && details) details.open = true
@@ -458,6 +461,21 @@ async function settleDesk(p, button) {
   } catch {
     button.disabled = false
     label('#returnStatus', 'Could not turn off the light. Try again.')
+  }
+}
+async function sayGoodbye(p, button) {
+  if (button.disabled || disconnected) return
+  button.disabled = true
+  try {
+    const gone = await sendHome(p.id)
+    await polling
+    await poll()
+    if (gone && selectedId === p.id) dismiss()
+    else button.disabled = false
+    label('#returnStatus', gone ? `${p.name} went home. They return if that session does something new.` : `${p.name} is working again.`)
+  } catch {
+    button.disabled = false
+    label('#returnStatus', 'Could not free this desk. Try again.')
   }
 }
 function showContext() {
@@ -505,6 +523,7 @@ function showContext() {
       returnGrant: returnable.get(p.history?.at(-1)?.session),
       stage: local && story?.stages.get(p.id),
       settles: local && unansweredAt(p, sessions, historyLog).length > 0,
+      goesHome: local && !project.hosted && !project.simulation && goesHome(p, historyLog),
       writable: !project.hosted && writableBoard(p),
       board,
       usage: !disconnected && local && usageText(usageFor(p), Date.now()),
@@ -1559,11 +1578,13 @@ async function desktopView() {
     // Switching windows can close the bridge while a feed is in flight.
   }
 }
+const feedLine = contact()
 async function readActivity() {
   try {
     const residentRevision = iris.revision
     const [feed, links] = await Promise.all([api('activity'), local ? api('return').catch(() => null) : null])
     if (resting) return
+    feedLine.heard()
     if (feed.simulation) {
       // Each replay begins downstairs with the lead, even when a morning
       // visit or the last guided step ended at the upstairs developer.
@@ -1755,6 +1776,8 @@ async function readActivity() {
     }
   } catch (error) {
     if (resting) return
+    // Keep everyone where they are through a hiccup. The next check is soon.
+    if (loaded && local && !disconnected && !feedLine.missed()) return
     stopPocket()
     companion.reset()
     followedPull.clear()

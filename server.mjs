@@ -13,7 +13,7 @@ import { terminalReturns } from './observer/return.mjs'
 
 import { workflowMemory } from './lib/workflow.mjs'
 import { checkIn } from './lib/checkin.mjs'
-import { settleRequests } from './lib/settle.mjs'
+import { sendHome, settleRequests } from './lib/settle.mjs'
 import { chatKey } from './public/codex-link.js'
 import { preferences, chatLabel } from './lib/preferences.mjs'
 import { passPreference } from './lib/pass-preference.mjs'
@@ -470,6 +470,10 @@ export async function startServer({
         if (!allows('handled')) return send(403, 'Denied')
         return json({ settled: await settleRequests(watched, await jsonBody(req, 2048)) })
       }
+      if (file === 'api/farewell') {
+        if (!allows('farewell')) return send(403, 'Denied')
+        return json({ home: await sendHome(watched, await jsonBody(req, 256)) })
+      }
       if (file === 'api/return') {
         if (req.method === 'GET') return json(await terminals.list())
         if (req.method !== 'POST') return send(405, 'List or select a local pane.')
@@ -622,6 +626,11 @@ export async function startServer({
         },
       }),
       activeConversations: () => chats?.count() ?? 0,
+      // A running assignment is work, even between two of its messages.
+      leaving: () => {
+        const left = chats?.leaving() ?? { working: 0, waiting: 0, unsaved: 0 }
+        return { ...left, working: left.working || (team?.running() ? 1 : 0) }
+      },
       matchesDesk: (matches) => chats?.matchesDesk(matches) ?? false,
       campusDesks: () => chats?.campusDesks() ?? [],
       loadedCheckouts: () => loadedCheckouts,

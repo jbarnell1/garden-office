@@ -36,7 +36,8 @@ import { sites } from './sites.mjs'
 import { workspaceController } from './workspace.mjs'
 import { localPath } from '../observer/hook-file.mjs'
 import {
-  confirmLeaving,
+  leavingBehind,
+  leavingChoice,
   confirmForget,
   switchChoice,
   glassEnabled,
@@ -483,15 +484,56 @@ function closeServer(server) {
   stop.finally(() => pendingClose.delete(stop))
 }
 
+// Replies finish with the window out of the way. Opening it again, or anyone
+// needing an answer, calls the closing off.
+let finishing
+function stopFinishing() {
+  if (!finishing) return
+  clearInterval(finishing.timer)
+  const { win } = finishing
+  finishing = undefined
+  if (win.isDestroyed()) return
+  win.setProgressBar(-1)
+  win.off('restore', stopFinishing)
+}
+function finishThenQuit() {
+  const { win } = active
+  const check = () => {
+    if (quitting || win.isDestroyed() || active?.win !== win) return stopFinishing()
+    const left = leavingBehind([active, ...visits.all()])
+    if (left.waiting) {
+      stopFinishing()
+      win.restore()
+      win.flashFrame(true)
+    } else if (!left.working) {
+      stopFinishing()
+      leave()
+      app.quit()
+    }
+  }
+  finishing = { win, timer: setInterval(check, 1000) }
+  // Anything above zero and one shows a moving bar on the taskbar.
+  win.setProgressBar(2)
+  win.minimize()
+  win.on('restore', stopFinishing)
+}
+
 function beginQuit() {
   if (quitting) return true
-  if (!confirmLeaving(active, dialog, false, visits.count())) return false
+  if (finishing) stopFinishing()
+  const choice = active ? leavingChoice([active, ...visits.all()], dialog) : 'close'
+  if (choice === 'finish') finishThenQuit()
+  if (choice !== 'close') return false
+  leave()
+  return true
+}
+
+function leave() {
   projects.leaving()
   workspace.close()
   quitting = true
   signing?.abort()
   visits.closeAll()
-  return true
 }
 
 async function activate(visit, glass, departure) {
@@ -554,7 +596,7 @@ async function openProject(options, folder, startWatch = false, switching = fals
     if (
       departure === 'close' &&
       source.activeConversations() > confirmed &&
-      !confirmLeaving(source, dialog, true)
+      leavingChoice([source], dialog, true) !== 'close'
     ) {
       target.setResting(true)
       return false
@@ -704,6 +746,7 @@ async function openProject(options, folder, startWatch = false, switching = fals
       setResting: server.setResting,
       loadedCheckouts: server.loadedCheckouts,
       activeConversations: server.activeConversations,
+      leaving: server.leaving,
       matchesDesk: server.matchesDesk,
       campusDesks: server.campusDesks,
       codexBinary: options.codex?.binary,

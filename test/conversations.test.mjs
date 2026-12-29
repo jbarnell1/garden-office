@@ -71,7 +71,7 @@ async function fixture(t) {
       return sources
     },
   }
-  const create = () => conversations(connections, project, { settleMs: 5, ...adapters })
+  const create = () => conversations(connections, project, { settleMs: 5, retryMs: [0, 20, 20], ...adapters })
   let app = create()
   const request = (action, body = {}, signal) => app.request({ action, ...body }, signal)
   const preview = (overrides = {}) =>
@@ -117,6 +117,8 @@ async function fixture(t) {
     },
     recheck: () => app.recheck(),
     suspend: () => app.suspend(),
+    leaving: () => app.leaving(),
+    place: join(dir, 'conversations', project + '.place.json'),
   }
 }
 
@@ -246,11 +248,147 @@ test('a dropped connection comes back at the same desk without repeating anythin
   f.hosts[0].emit({ type: 'exit' })
   assert.equal((await f.status(id)).state, 'idle')
   assert.ok(!JSON.stringify(await f.status(id)).includes('Stale'))
-  // Without a completed reply in between, a second drop is not retried.
-  f.hosts[1].emit({ type: 'exit', text: 'Gone again' })
-  const closed = (await f.request('status')).rows.find((r) => r.id === id)
-  assert.deepEqual([closed.state, closed.reason], ['closed', 'Gone again'])
-  assert.equal(f.hosts.length, 2)
+})
+
+test('nobody loses their desk when a connection keeps failing, and writing to them tries again', async (t) => {
+  const f = await fixture(t)
+  const { id } = await f.start({ remember: true })
+  await f.send(id)
+  let gone = 0
+  f.adapters.beforeOpen = async () => {
+    gone++
+    throw Error('Not now')
+  }
+  f.hosts[0].emit({ type: 'text', text: 'Halfway' })
+  f.hosts[0].emit({ type: 'exit', text: 'Gone.' })
+  for (let i = 0; i < 200 && gone < 3; i++) await new Promise((ok) => setTimeout(ok, 5))
+  await new Promise((ok) => setTimeout(ok, 80))
+  // Three tries, then it waits for its person instead of looping.
+  assert.equal(gone, 3)
+  const lost = await f.status(id)
+  assert.deepEqual([lost.state, lost.lost, lost.seat], ['error', true, 1])
+  assert.ok(lost.messages.some((m) => m.text === 'Halfway'))
+  assert.equal(lost.messages.filter((m) => /desk is kept/.test(m.text)).length, 1)
+  assert.equal((await f.start({ name: 'Wren' })).status, 'busy', 'the desk is still taken')
+  assert.equal((await f.request('send', { id, turn: lost.turn, text: 'Are you there?' })).status, 'lost')
+  assert.equal(f.hosts.length, 1)
+  f.adapters.beforeOpen = undefined
+  const { turn } = await f.status(id)
+  assert.equal((await f.request('send', { id, turn, text: 'And now?' })).status, 'ok')
+  assert.deepEqual(f.hosts[1].messages.map((m) => m.text), ['And now?'])
+  assert.equal(f.hosts[1].id, f.hosts[0].id)
+  assert.equal((await f.status(id)).lost, undefined)
+})
+
+test('an unconfirmed message, answer or interruption keeps the desk and repeats nothing', async (t) => {
+  for (const action of ['send', 'respond', 'interrupt'])
+    await t.test(action, async (t) => {
+      const f = await fixture(t)
+      const { id } = await f.start({ remember: true })
+      const fail = async () => {
+        throw Error('No word')
+      }
+      if (action === 'send') {
+        f.adapters.afterSend = fail
+        assert.equal((await f.send(id)).status, 'unavailable')
+        f.adapters.afterSend = undefined
+      } else {
+        await f.send(id)
+        const [host] = f.hosts
+        host[action] = fail
+        if (action === 'respond') host.emit({ type: 'approval', key: 1, title: 'Run?', detail: '', options: ['allow', 'deny'] })
+        const view = await f.status(id)
+        const body = action === 'respond' ? { key: view.prompts[0].key, decision: 'allow' } : { turn: view.turn }
+        assert.equal((await f.request(action, { id, ...body })).status, 'unavailable')
+      }
+      const after = await settled(f, id)
+      assert.equal(after.seat, 1)
+      assert.ok(after.messages.some((m) => /not confirm/.test(m.text)))
+      assert.equal(f.hosts.length, 2)
+      assert.equal(f.hosts[0].closed, true)
+      assert.deepEqual([f.hosts[1].messages, f.hosts[1].answers], [[], []])
+    })
+})
+
+test('a desk nobody has written to yet gets a fresh thread instead of leaving', async (t) => {
+  const f = await fixture(t)
+  const { id } = await f.start()
+  f.hosts[0].emit({ type: 'exit' })
+  assert.equal((await settled(f, id)).seat, 1)
+  assert.notEqual(f.hosts[1].id, f.hosts[0].id)
+  assert.equal((await f.send(id)).status, 'ok')
+})
+
+test('closing keeps unsent text, the open desk and a note about a reply cut short', async (t) => {
+  const f = await fixture(t)
+  const jot = async (id, text) => f.request('jot', { id, text, turn: (await f.status(id)).turn })
+  const finch = await f.start({ remember: true, name: 'Finch' })
+  const wren = await f.start({ remember: true, name: 'Wren', seat: 2 })
+  assert.deepEqual(await jot(finch.id, 'Before the first message'), { status: 'ok', saved: false })
+  assert.deepEqual(f.leaving(), { working: 0, waiting: 0, unsaved: 1 })
+  // Opened before its first message, when there is nothing to keep yet.
+  await f.request('look', { id: finch.id })
+  for (const { id } of [finch, wren]) await f.send(id)
+  assert.deepEqual(f.leaving(), { working: 2, waiting: 0, unsaved: 0 })
+  f.hosts[0].emit({ type: 'done' })
+  f.hosts[1].emit({ type: 'text', text: 'Private reply' })
+  assert.deepEqual(await jot(finch.id, 'Sent already'), { status: 'ok', saved: true })
+  await f.send(finch.id, 'Sent already')
+  f.hosts[0].emit({ type: 'done' })
+  const old = (await f.status(finch.id)).turn
+  await jot(finch.id, 'Then check the harbor map')
+  assert.deepEqual(f.leaving(), { working: 1, waiting: 0, unsaved: 0 })
+  // A late jot for a message that has gone out brings nothing back.
+  await f.send(finch.id, 'Next')
+  f.hosts[0].emit({ type: 'done' })
+  assert.equal((await f.request('jot', { id: finch.id, turn: old, text: 'Late' })).status, 'changed')
+  await jot(finch.id, 'Then check the harbor map')
+  assert.doesNotMatch(JSON.stringify((await f.request('status')).rows), /harbor/)
+  await f.restart()
+  assert.doesNotMatch(await readFile(f.place, 'utf8'), /Private|Next|Sent already|Finch|Wren/)
+  await f.request('comeBack')
+  let rows = []
+  for (let i = 0; i < 400 && rows.filter((r) => r.state === 'idle').length < 2; i++) {
+    await new Promise((ok) => setTimeout(ok, 5))
+    rows = (await f.request('status')).rows
+  }
+  const back = Object.fromEntries(rows.map((r) => [r.name, r]))
+  assert.deepEqual([back.Finch.wasOpen, back.Wren.wasOpen], [true, undefined])
+  assert.equal((await f.status(back.Finch.id)).typed, 'Then check the harbor map')
+  const cut = await f.status(back.Wren.id)
+  assert.ok(cut.messages.some((m) => /closed before the last reply finished/.test(m.text)))
+  assert.equal(cut.typed, undefined)
+  assert.ok(f.hosts.slice(2).every((h) => !h.messages.length), 'nothing is sent by coming back')
+  // Ending a conversation forgets its text too.
+  await f.request('close', { id: back.Finch.id })
+  await f.restart()
+  assert.doesNotMatch(await readFile(f.place, 'utf8'), /harbor/)
+})
+
+test('only what cannot come back counts as lost, and a damaged place starts empty', async (t) => {
+  const f = await fixture(t)
+  const { id } = await f.start({ remember: true })
+  const other = await f.start({ remember: false, name: 'Wren', seat: 2 })
+  assert.deepEqual(f.leaving(), { working: 0, waiting: 0, unsaved: 0 })
+  for (const c of [id, other.id]) await f.send(c)
+  for (const host of f.hosts) host.emit({ type: 'done' })
+  assert.deepEqual(f.leaving(), { working: 0, waiting: 0, unsaved: 1 }, 'this one asked not to be kept')
+  await f.request('close', { id: other.id })
+  await f.request('attach', { id, name: 'note.txt', data: Buffer.from('hello').toString('base64') })
+  assert.deepEqual(f.leaving(), { working: 0, waiting: 0, unsaved: 1 })
+  await f.request('discard', { id })
+  await f.request('jot', { id, turn: (await f.status(id)).turn, text: 'Kept' })
+  await f.restart()
+  await writeFile(f.place, '{"drafts":')
+  await f.request('comeBack')
+  let row
+  for (let i = 0; i < 400 && row?.state !== 'idle'; i++) {
+    await new Promise((ok) => setTimeout(ok, 5))
+    ;[row] = (await f.request('status')).rows
+  }
+  const view = await f.status(row.id)
+  assert.equal(view.typed, undefined)
+  assert.equal((await f.request('jot', { id: row.id, turn: view.turn, text: 'Again' })).saved, true)
 })
 
 test('a completed reply earns another reconnection, and a closed desk is never reopened', async (t) => {
@@ -380,8 +518,9 @@ test('questions, streaming, context and recovery are scoped to the open view', a
   }
   emit({ type: 'exit' })
   while ((await status(id)).state === 'starting') await new Promise((ok) => setTimeout(ok, 5))
-  assert.deepEqual((await status(id)).messages, [])
-  assert.equal((await send(id)).status, 'changed')
+  assert.ok((await status(id)).messages.length, 'the conversation stays readable')
+  assert.equal((await send(id)).status, 'lost')
+  assert.equal(hosts.length, 1)
 })
 
 test('a saved text copy survives restart for its verified thread only and never sends on restore', async (t) => {

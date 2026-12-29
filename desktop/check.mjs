@@ -58,7 +58,7 @@ dialog.showMessageBoxSync = (_, options) => {
   assert.equal(options.cancelId, 0)
   const index = options.buttons?.indexOf(choice)
   if (!(index >= 0)) return fail('Unexpected conversation close confirmation.')
-  if (choice === 'Close and quit') assert.match(options.message, /2 open/)
+  if (choice === 'Close now') assert.match(options.detail, /can’t be saved/)
   return index
 }
 const workspaceSample = join(home, 'sample.code-workspace')
@@ -431,8 +431,8 @@ async function checkRestored(win, key) {
       { focus: true, empty: true, visible: true, active: 'INPUT' },
     )
   }
+  // The resting desk here has nothing to lose, so nobody asks about it.
   await type()
-  responses.push('Keep open and switch')
   await keyPress('Enter')
   const { run, until } = pageCheck(firstOffice.webContents)
   await until(
@@ -454,7 +454,7 @@ async function checkRestored(win, key) {
   assert.ok(!firstOffice.isDestroyed() && !win.isDestroyed() && !hosts.some((h) => h.closed))
   assert.equal(responses.length, 0)
   verified = true
-  responses.push('Close and quit')
+  responses.push('Close now')
   console.log('Verified retained project isolation, pending review, staged file, draft and canceled close.')
   app.quit()
 }

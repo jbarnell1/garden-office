@@ -3,36 +3,58 @@ import { validDestination } from '../public/codex-link.js'
 
 // This must be synchronous for both the native window close and before-quit
 // events. Keep the current server and all pending decisions intact on cancel.
-export function confirmLeaving(source, dialog, switching = false, additional = 0) {
-  const count = (source?.activeConversations() ?? 0) + additional
-  if (!count) return true
-  return (
-    dialog.showMessageBoxSync(source.win, {
-      type: 'question',
-      message:
-        count === 1
-          ? 'Close the open office conversation?'
-          : 'Close all ' + count + ' open office conversations?',
-      detail:
-        (additional ? 'This includes conversations in other open projects. ' : '') +
-        'This can interrupt work. Unsent messages and pending decisions will disappear. Saved desks reopen next time you visit this project, and file changes remain.',
-      buttons: ['Keep open', switching ? 'Close and switch' : 'Close and quit'],
-      defaultId: 0,
-      cancelId: 0,
-      noLink: true,
-    }) === 1
-  )
+const number = (n, one, many) => (n === 1 ? one : n + ' ' + many)
+
+/** Everything that closing these offices now would lose, added up. */
+export function leavingBehind(visits) {
+  const total = { working: 0, waiting: 0, unsaved: 0 }
+  for (const visit of visits) {
+    const left = visit?.leaving?.()
+    for (const key of Object.keys(total)) total[key] += left?.[key] ?? 0
+  }
+  return total
+}
+
+// Saved conversations come back to their desks with their unsent text, so
+// closing is only a question when something wouldn't.
+/** @returns {'stay' | 'finish' | 'close'} */
+export function leavingChoice(visits, dialog, switching = false) {
+  const { working, waiting, unsaved } = leavingBehind(visits)
+  if (!working && !waiting && !unsaved) return 'close'
+  const why = [
+    working && number(working, 'A reply is still being written. It would stop where it is.', 'replies are still being written. They would stop where they are.'),
+    waiting && number(waiting, 'Someone is waiting for your answer. That request would end.', 'people are waiting for your answer. Those requests would end.'),
+    unsaved && number(unsaved, 'One conversation has something that can’t be saved, such as an attached file.', 'conversations have something that can’t be saved, such as an attached file.'),
+  ].filter(Boolean)
+  const choices = [
+    ['stay', 'Keep open'],
+    ...(working && !switching ? [['finish', 'Finish, then close']] : []),
+    ['close', switching ? 'Close and switch' : 'Close now'],
+  ]
+  const choice = dialog.showMessageBoxSync(visits[0]?.win, {
+    type: 'question',
+    message: working ? 'Someone is still working.' : waiting ? 'Someone is waiting for you.' : 'Something here isn’t saved.',
+    detail: why.join('\n') + '\n\nEveryone else will be back at their desks next time.',
+    buttons: choices.map(([, label]) => label),
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  })
+  return choices[choice]?.[0] ?? 'stay'
 }
 
 export function switchChoice(source, dialog, canKeep) {
   const count = source?.activeConversations()
   if (!count) return 'close'
-  if (!canKeep) return confirmLeaving(source, dialog, true) ? 'close' : 'stay'
+  const { working, waiting, unsaved } = leavingBehind([source])
+  if (!canKeep) return leavingChoice([source], dialog, true)
+  // Keeping resting conversations open costs nothing and loses nothing.
+  if (!working && !waiting && !unsaved) return 'keep'
   const choice = dialog.showMessageBoxSync(source.win, {
     type: 'question',
     message: count === 1 ? 'Keep this conversation open?' : 'Keep all ' + count + ' conversations open?',
     detail:
-      'Work can continue in this project and use your account. Drafts stay in memory. Return to answer requests. Closing ends the connections and clears unsent messages.',
+      'Work can continue in this project and use your account. Return to answer requests. Closing stops any reply that is still being written.',
     buttons: ['Stay here', 'Keep open and switch', 'Close and switch'],
     defaultId: 0,
     cancelId: 0,

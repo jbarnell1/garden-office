@@ -23,6 +23,7 @@ import {
 } from './desk-choice.js'
 import { bringWork } from './bring-work.js'
 import { deskInvitations } from './desk-invitation.js'
+import { contact } from './contact.js'
 import { esc } from './studio-ui.js'
 
 const errors = {
@@ -44,6 +45,7 @@ const errors = {
   unavailable: 'The provider did not confirm the request. Check the account and session before retrying.',
   invalid: 'Check the desk name, model, message or attachment.',
   offline: 'Lost contact with this project. No message will be retried.',
+  lost: 'The connection didn’t come back, so your message was not sent. The desk is kept. Try again in a moment.',
 }
 export async function conversationRequest(
   body,
@@ -56,7 +58,7 @@ export async function conversationRequest(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Garden': route },
       cache: 'no-store',
-      keepalive: body.action === 'withdrawPass',
+      keepalive: ['withdrawPass', 'jot'].includes(body.action),
       signal,
       body: JSON.stringify(body),
     })
@@ -97,7 +99,9 @@ export function deskChat({
   cloud,
 }) {
   const away = new Set()
-  let welcomed = false
+  const line = contact()
+  let welcomed = false,
+    reseated = false
   const planning = new Set()
   let rows = [],
     selected,
@@ -184,10 +188,16 @@ export function deskChat({
     changed: () => desksChanged?.(),
     openFolder,
   })
+  // The office opens the same desk next time.
+  function look(id) {
+    reseated = true
+    if (ctx().available) call({ action: 'look', ...(id && { id }) }).catch(() => {})
+  }
   function hide() {
     if (!selected) return
     detail = selected = undefined
     panel.hide()
+    look()
     refresh()
   }
   function select(session) {
@@ -197,6 +207,7 @@ export function deskChat({
       selected = row.id
       detail = undefined
       panel.hide()
+      look(row.id)
       refresh()
     }
     if (detail?.id === row.id && !resting) display(detail)
@@ -391,6 +402,7 @@ export function deskChat({
   const panel = conversationPanel({
     voice: true,
     saveVoice: perform,
+    jot: (id, turn, text) => call({ action: 'jot', id, turn, text }),
     review,
     pages(id, anchor) {
       const row = requireRow(id)
@@ -522,6 +534,13 @@ export function deskChat({
       welcomed = true
       call({ action: 'comeBack' }).catch(() => {})
     }
+    // The desk that was open when the office closed opens again, once, unless
+    // somebody has already gone to another one.
+    const left = !reseated && !selected && !modal.open && rows.find((r) => r.wasOpen && r.state === 'idle')
+    if (left) {
+      reseated = true
+      visit(left.id)
+    }
     // The first check waits for a live office. A failed one is tried again.
     if (needsUpdate || !desks.loaded) desks.load()
   }
@@ -537,18 +556,20 @@ export function deskChat({
         job.signal,
       )
       if (job.signal.aborted || !enabled) return
+      line.heard()
       acceptStatus(response, id)
       if (!rows.some((r) => r.state !== 'closed')) delay = 3200
     } catch {
       if (job.signal.aborted) return
-      if (!paused) {
+      const lost = line.missed()
+      if (!paused && lost) {
         paused = true
         activityTick?.(null)
         panel.hide()
         detail = undefined
         changed()
       }
-      delay = 2300
+      delay = paused ? 2300 : 1200
     } finally {
       if (enabled && !job.signal.aborted) timer = setTimeout(() => watch(false), delay)
     }
