@@ -111,6 +111,23 @@ async function takeLock(path, patience = 6000) {
   }
 }
 
+// Windows refuses to replace a file while anyone has it open, even to read.
+// That lasts a moment, so try again. Look before each try, because the host
+// can save its own change in between.
+async function swap(tmp, path, unchanged, patience = 1500) {
+  const stop = Date.now() + patience
+  for (;;) {
+    await unchanged()
+    try {
+      return await rename(tmp, path)
+    } catch (error) {
+      const open = process.platform === 'win32' && ['EPERM', 'EACCES', 'EBUSY'].includes(error.code)
+      if (!open || Date.now() >= stop) throw error
+    }
+    await new Promise((done) => setTimeout(done, 5 + Math.random() * 20))
+  }
+}
+
 // Serialize only our own edits. A last exact re-read catches changes by a host
 // during review. Never truncate a live file or retain a backup of host secrets.
 export async function replaceSettings(location, before, source) {
@@ -129,9 +146,12 @@ export async function replaceSettings(location, before, source) {
       } finally {
         await temporary.close()
       }
-      const latest = await readSettings(location, true)
-      if (latest.state !== before.state || latest.source !== before.source)
-        throw Error('Settings changed. Review a fresh diff.')
+      const unchanged = async () => {
+        const latest = await readSettings(location, true)
+        if (latest.state !== before.state || latest.source !== before.source)
+          throw Error('Settings changed. Review a fresh diff.')
+      }
+      await unchanged()
       if (before.state === 'absent')
         await link(tmp, path).catch(async (error) => {
           // Some Windows volumes or sandboxes disallow hard links. Keep the
@@ -139,7 +159,7 @@ export async function replaceSettings(location, before, source) {
           if (!['EPERM', 'EOPNOTSUPP', 'ENOTSUP', 'ENOSYS'].includes(error.code)) throw error
           await copyFile(tmp, path, constants.COPYFILE_EXCL)
         })
-      else await rename(tmp, path)
+      else await swap(tmp, path, unchanged)
     } finally {
       await unlink(tmp).catch(() => {})
     }
