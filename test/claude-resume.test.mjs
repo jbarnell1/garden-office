@@ -67,7 +67,7 @@ async function fixture(t) {
   }
   function visit() {
     const sources = async () => [{ path: cwd, row: { id: project, current: true } }]
-    const app = conversations({ sources }, project, adapters)
+    const app = conversations({ sources }, project, { ...adapters, find: (...args) => adapters.find(...args) })
     offices.push(app)
     const request = (action, fields, signal) => app.request({ action, ...fields }, signal)
     const preview = (resume, fields) =>
@@ -280,7 +280,7 @@ test('a settings switch retires the old sender and preserves the desk without re
   assert.deepEqual(hosts[1].messages, ['New message'])
 })
 
-test('provider mode menus and settings reject foreign choices, stale turns, changed binaries and unfinished work', async (t) => {
+test('provider mode menus and settings reject foreign choices, stale turns, missing applications and unfinished work', async (t) => {
   const { request, preview, start, hosts, status, adapters } = await fixture(t)
   const menus = { claude: ['', 'manual', 'plan', 'settings'], codex: ['', 'read-only'], copilot: [''] }
   for (const [provider, modes] of Object.entries(menus)) {
@@ -306,9 +306,10 @@ test('provider mode menus and settings reject foreign choices, stale turns, chan
   ])
     await assert.rejects(configure(invalid), RangeError)
   assert.equal((await configure({ turn: digest('stale') })).status, 'busy')
-  adapters.stamp = 'replaced'
-  assert.equal((await configure()).status, 'changed')
-  adapters.stamp = 'first'
+  const { find } = adapters
+  adapters.find = async () => undefined
+  assert.equal((await configure()).status, 'missing')
+  adapters.find = find
   assert.equal(
     (await request('attach', { id, name: 'notes.txt', data: Buffer.from('sample').toString('base64') }))
       .status,
@@ -349,22 +350,27 @@ test('an unconfirmed native close never hands the writer to a second office', as
   assert.equal(hosts.length, 1)
 })
 
-test('a new Codex desk needs a completed reply before switching, and never resends the turn', async (t) => {
+test('a new Codex desk can switch before its first message or after a reply, and never resends the turn', async (t) => {
   const { request, preview, open, hosts, status } = await fixture(t)
   const { id } = await open(await preview(undefined, { provider: 'codex' }))
   const initial = await status(id)
   const settings = { id, model: 'gpt-5.4', mode: 'read-only', trusted: true }
-  assert.equal((await request('configure', { ...settings, turn: initial.turn })).status, 'busy')
-  assert.equal((await request('send', { id, turn: initial.turn, text: 'One message' })).status, 'ok')
-  hosts[0].emit({ type: 'text', text: 'One reply' })
-  hosts[0].emit({ type: 'done' })
+  assert.equal((await request('configure', { ...settings, mode: '', turn: initial.turn })).status, 'ok')
+  // Nothing had been said, so this is a new thread and not a resumed one.
+  assert.equal(hosts[1].resumeId, undefined)
+  assert.equal(hosts[0].closed, true)
+  const { turn } = await status(id)
+  assert.equal((await request('send', { id, turn, text: 'One message' })).status, 'ok')
+  assert.equal((await request('configure', { ...settings, turn: (await status(id)).turn })).status, 'busy')
+  hosts[1].emit({ type: 'text', text: 'One reply' })
+  hosts[1].emit({ type: 'done' })
   const finished = await status(id)
   assert.equal((await request('configure', { ...settings, turn: finished.turn })).status, 'ok')
   assert.deepEqual(
     hosts.map((host) => host.messages),
-    [['One message'], []],
+    [[], ['One message'], []],
   )
-  assert.equal(hosts[1].mode, 'read-only')
+  assert.equal(hosts[2].mode, 'read-only')
   const after = await status(id)
   assert.equal(after.character, finished.character)
   assert.deepEqual(

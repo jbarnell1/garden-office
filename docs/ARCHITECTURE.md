@@ -98,6 +98,16 @@ The optional developer trial uses the same transfer with a synthetic source and 
 
 The [trial reader](../public/relay-story.js) accepts only the finite result schema in a local file picker. It shares the [event vocabulary and expected counts](../public/contracts-relay.js) with the evaluator. The evaluator exercises each prefix against an isolated conversation service. The reader compares final totals and flags any reported failure. Files have no trusted provenance. The reader has no API for rerunning or resuming them.
 
+### New versions and models
+
+[The refresher](../lib/provider-refresh.mjs) compares the executable’s stamp about once a minute and requires the same new stamp twice, so a half-written installation is skipped. It asks the adapter whether ending the process would end anything else. Claude reports background tasks and scheduled work, and Codex lists background terminals. An unknown answer counts as busy. The swap closes the old process before the new one opens, keeps the turn key and the visible state, and makes any other operation wait. A version that fails holds everyone else back until a turn completes on it.
+
+[Model identifiers](../public/contracts-models.js) are compared by family and version, never by marketing text. Claude resolves names such as `opus` inside each version, so the service pins the exact identifier when a new version would resolve it differently. The [private list](../lib/provider-models.mjs) is news only when a later version of a known family appears. The browser offers the change, and it uses the same reviewed reconnection as the model menu.
+
+### Commands
+
+[The command contract](../public/contracts-commands.js) merges what each provider reports with the few commands the office owns. Names and descriptions are untrusted text. The browser only suggests; the service matches the submitted text again against that agent’s own list. Ordinary Claude messages carry `client_composed`, which tells Claude Code to read them and run nothing. Only a recognized command from the message box goes without it. Handovers, team assignments and review requests never run as commands. Claude’s own `/clear` would move the process to another thread behind the office’s back, so the office opens a new thread instead.
+
 ## From a finding to a draft
 
 An opt-in [research watch](LIVING-COMPANY.md#ask-iris-to-watch-research) shares the scheduler and storage with tool releases. Only the local watch accepts the fixed paper feed. The signed worker contract still requires a known release repository. The reader filters for agent keywords, discards free text and distinguishes a successful empty sample from a failed read. Research citations use a validated numeric arXiv identifier. A [matched comparison](../public/contracts-trial.js) belongs to a single finding and revision. The user supplies the numbers after a separate experiment. Draft construction omits them. Capturing measurements never changes an assignment or approval.

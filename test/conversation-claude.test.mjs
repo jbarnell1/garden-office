@@ -195,6 +195,80 @@ test('Claude picks the fable alias and reports only the native selectable IDs', 
   await f.handle.close()
 })
 
+test('Claude reports its own commands, what each model name means and whether it can be restarted', async (t) => {
+  const f = await fixture(
+    t,
+    { mode: 'manual' },
+    {
+      models: [
+        { value: 'default', resolvedModel: 'claude-opus-5-5', displayName: 'PRIVATE' },
+        { value: 'fable[1m]', resolvedModel: 'claude-fable-5-2' },
+        { value: 'opus', resolvedModel: '--bad' },
+      ],
+      commands: [{ name: 'compact', description: 'Shorter', argumentHint: '' }, { name: 'doctor' }],
+      work_in_flight: { background_tasks: 0, session_crons: 0, busy: false },
+    },
+  )
+  const [ready] = f.events
+  assert.deepEqual(ready.models, ['fable[1m]', 'opus'])
+  assert.deepEqual(ready.is, { default: 'claude-opus-5-5', 'fable[1m]': 'claude-fable-5-2' })
+  assert.deepEqual(ready.commands.map((c) => c.name), ['compact', 'doctor'])
+  assert.equal(await f.handle.occupied(), false)
+  const { hostId } = f
+  const system = (subtype, fields) => ({ type: 'system', subtype, session_id: hostId, ...fields })
+  const init = system('init', { cwd: f.cwd, permissionMode: 'manual', slash_commands: ['compact', 'doctor', 'deploy'], terminal_slash_commands: ['doctor'] })
+  const note = (n) => f.event('note', n)
+  const done = (n) => f.event('done', n)
+  const end = { type: 'result', session_id: hostId, subtype: 'success', result: '', is_error: false }
+  const ran = (command, text) => ({
+    type: 'user', session_id: hostId, parent_tool_use_id: null,
+    message: { role: 'user', content: '<local-command-stdout>' + text + '</local-command-stdout>' },
+    local_command_run: { command, args: '' },
+  })
+
+  await f.handle.send('/compact keep the map', [], true)
+  assert.equal(await f.handle.occupied(), true)
+  const sent = await f.written(1)
+  assert.equal(sent.message.content, '/compact keep the map')
+  // This mark asks Claude Code to read the text and run nothing.
+  assert.equal(sent.client_composed, undefined)
+  f.push(
+    init, init,
+    system('compact_boundary', { compact_metadata: { trigger: 'manual', pre_tokens: 45200, post_tokens: 2750 } }),
+    { type: 'user', session_id: hostId, message: { role: 'user', content: 'PRIVATE summary' } },
+    ran('compact', 'Compacted '),
+    end,
+  )
+  await done(0)
+  assert.equal((await note(0)).text, 'Conversation compacted. 45k → 3k tokens.')
+  assert.equal(f.events.filter((e) => e.type === 'note').length, 1)
+  assert.deepEqual(f.events.filter((e) => e.commands).at(-1).commands.map((c) => c.name), ['compact', 'deploy'])
+  assert.equal(f.events.filter((e) => e.commands).length, 2)
+
+  // A title Claude makes up by itself never replaces the person's label.
+  await f.handle.send('/unknown thing')
+  assert.equal((await f.written(2)).client_composed, true)
+  f.push(system('session_title_changed', { title: 'Automatic' }), { ...end, result: 'Hi' })
+  await done(1)
+  assert.ok(!f.events.some((e) => e.type === 'title'))
+  await f.handle.send('/rename Pond map')
+  f.push(system('session_title_changed', { title: 'Pond map' }), ran('other', 'Printed'), end)
+  await done(2)
+  assert.equal((await f.event('title')).title, 'Pond map')
+  assert.equal((await note(1)).text, 'Printed')
+
+  f.push(system('background_tasks_changed', { tasks: [{ id: 'a' }] }))
+  await until(() => f.handle.occupied())
+  f.push(system('background_tasks_changed', { tasks: [] }))
+  await until(() => !f.handle.occupied())
+  assert.ok(!JSON.stringify(f.events).includes('PRIVATE'))
+  await f.handle.close()
+
+  const quiet = await fixture(t, { mode: 'manual' })
+  assert.equal(await quiet.handle.occupied(), undefined)
+  await quiet.handle.close()
+})
+
 test('Claude requires a confirmed native plan mode and stops if the mode changes', async (t) => {
   await fixture(t, { mode: 'plan' }, { current_permission_mode: 'acceptEdits' })
   await fixture(t, { mode: 'plan' })

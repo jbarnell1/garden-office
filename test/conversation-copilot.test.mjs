@@ -50,6 +50,19 @@ async function agent(mode, sessionId) {
       assert.equal(params.cwd, process.cwd())
       reply({ sessions: [{ cwd: process.cwd(), sessionId }] })
     } else if (method === 'session/load' || method === 'session/new') {
+      const offer = (names, session = sessionId) =>
+        output({
+          method: 'session/update',
+          params: {
+            sessionId: session,
+            update: { sessionUpdate: 'available_commands_update', availableCommands: names.map((name) => ({ name, description: 'About ' + name })) },
+          },
+        })
+      if (mode === 'commands') {
+        offer(['compact'])
+        setTimeout(() => offer(['compact', 'plan']), 60)
+        setTimeout(() => offer(['foreign'], 'foreign'), 90)
+      }
       if (mode === 'observed') assert.equal(method, 'session/load')
       assert.equal(params.cwd, process.cwd())
       assert.deepEqual(params.mcpServers, [])
@@ -188,6 +201,17 @@ test('Copilot reads grouped config selections and legacy model IDs without descr
     model: 'old',
     models: ['old', 'second'],
   })
+})
+
+test('Copilot reports the commands it offers, from the first moment and when they change', async (t) => {
+  const f = await fixture(t, 'commands')
+  const desk = await f.open()
+  assert.deepEqual((await f.wait('ready')).commands, [{ name: 'compact', description: 'About compact' }])
+  await delay(250)
+  const lists = f.events.filter((e) => e.commands).map((e) => e.commands.map((c) => c.name))
+  assert.deepEqual(lists, [['compact'], ['compact', 'plan']])
+  // It cannot say whether something still runs, so nobody assumes.
+  assert.equal(desk.occupied, undefined)
 })
 
 test('Copilot rejects mode overrides instead of silently ignoring them', async (t) => {

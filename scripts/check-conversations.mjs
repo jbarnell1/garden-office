@@ -391,7 +391,8 @@ async function exercise(touch) {
       await wait('.cv-feed:has-text("A sample reply.")')
       await shot('upstairs')
       assert.deepEqual(hosts.at(-1).messages, ['Hello upstairs'])
-      // The first drop reconnects in place. A second one in a row is an end.
+      // The first drop reconnects at once. A second one keeps the desk and its
+      // conversation, and the office tries again by itself.
       const before = hosts.length
       hosts.at(-1).emit({ type: 'exit', text: 'Fixture dropped' })
       await wait('.cv-feed:has-text("The connection dropped and is back.")')
@@ -400,8 +401,12 @@ async function exercise(touch) {
       assert.equal(hosts.at(-1).messages.length, 0)
       await shot('reconnected')
       hosts.at(-1).emit({ type: 'exit', text: 'Fixture ended' })
-      await wait('#observations:has-text("Fixture ended")')
-      await click('[data-act=acknowledgeChat]')
+      await wait('.cv-feed:has-text("Fixture ended This desk is kept.")')
+      await wait('.cv-feed:has-text("A sample reply.")')
+      await worker('Iris')
+      // Only a person empties the desk.
+      await click('[data-chat=end]')
+      await click('.cv-danger')
       await click('[data-act=conversations]')
       await click('#chat-list [data-row]:has-text("Clover")')
       await worker('Clover')

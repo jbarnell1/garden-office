@@ -45,6 +45,13 @@ function sampleCheck(all) {
   return { total: pairs.length, original: failures(original), fixed: failures(fixed) }
 }
 const turn = (type, text) => ({ type, text })
+const commands = [
+  { name: 'review', about: 'Ask June for a second look at the booking rule' },
+  { name: 'tests', about: 'Show the sample checks' },
+  { name: 'diff', about: 'Show the change to the calendar' },
+  { name: 'report', about: 'Read the write-up' },
+  { name: 'clear', about: 'Start the example over' },
+]
 
 // One tiny scripted scene. No transport, account, file, history or persistence
 // callbacks are supplied. Nothing typed is interpolated into generated code.
@@ -61,6 +68,7 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
     turn: 0,
     prompts: [],
     messages: [],
+    commands: 'example',
   }
   let timer,
     ended = false,
@@ -200,7 +208,8 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
     )
       return
     clearLimit()
-    if (/^(?:start over|reset|replay)[.!]?$/i.test(text.trim())) return start()
+    const words = text.trim().replace(/^\/(?=[a-z])/i, '')
+    if (/^(?:start over|reset|replay|clear)[.!]?$/i.test(words)) return start()
     session.messages = session.messages.slice(-6)
     session.messages.push(turn('user', text))
     if (/\brelease\b/i.test(text))
@@ -209,8 +218,8 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
           ? releaseReply
           : 'The edit was declined, so there is no new release. Try “start over” to review it again.',
       )
-    if (/^(?:show )?(?:me )?(?:the )?(?:report|write-?up|documents?|pages?)[.!]?$/i.test(text.trim())) return stream(sampleReport)
-    if (/^(?:review|copilot|ask june|ask copilot)[.!]?$/i.test(text.trim())) {
+    if (/^(?:show )?(?:me )?(?:the )?(?:report|write-?up|documents?|pages?)[.!]?$/i.test(words)) return stream(sampleReport)
+    if (/^(?:review|copilot|ask june|ask copilot)[.!]?$/i.test(words)) {
       session.messages.push(turn('note', 'Scripted handoff · ' + session.name + ' → June · Copilot'))
       return stream('June can check whether the order of the bookings changes the answer.', reviewQuestion)
     }
@@ -295,6 +304,8 @@ export function conversationSample({ name, show, motion = true, schedule = setTi
 
 // Keep the live panel and its listeners intact. A scripted visit never
 // receives the live transport, session, file picker or persisted drafts.
+export const sampleCommands = async () => commands
+
 export function demoConversation({ root, profile, name, dismiss, motion, sheet, modal, focusBack, release }) {
   const stage = root.cloneNode(false)
   const worker = profile.dataset.session
@@ -371,7 +382,16 @@ export function demoConversation({ root, profile, name, dismiss, motion, sheet, 
     })
   }
   const pages = (_id, anchor) => showDocument(anchor, { sample: true, place: 'Fictional project' })
-  const panel = conversationPanel({ root: stage, ...sample, pass, review, pages, dismiss: leave, stop: leave })
+  const panel = conversationPanel({
+    root: stage,
+    ...sample,
+    commands: sampleCommands,
+    pass,
+    review,
+    pages,
+    dismiss: leave,
+    stop: leave,
+  })
   const selection = new MutationObserver(() => {
     if (profile.hidden || profile.dataset.session !== worker) clear()
   })
