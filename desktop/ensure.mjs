@@ -7,10 +7,12 @@ const root = fileURLToPath(new URL('.', import.meta.url))
 const electron = join(root, 'node_modules', 'electron')
 const read = (file) => readFileSync(file, 'utf8').trim()
 const expected = JSON.parse(read(join(root, 'package.json'))).dependencies.electron
+const deps = JSON.parse(read(join(root, 'package.json'))).dependencies
 
 function installed() {
   try {
     return (
+      Object.entries(deps).every(([name,version]) => JSON.parse(read(join(root,'node_modules',name,'package.json'))).version === version) &&
       JSON.parse(read(join(electron, 'package.json'))).version === expected &&
       read(join(electron, 'dist', 'version')).replace(/^v/, '') === expected &&
       existsSync(join(electron, 'dist', read(join(electron, 'path.txt')))) &&

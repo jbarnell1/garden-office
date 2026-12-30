@@ -22,8 +22,15 @@ export async function packageDesktop({ icon, platform = process.platform, arch =
   const temp = await realpath(await mkdtemp(join(tmpdir(), 'garden payload ')))
   try {
     const staging = join(temp, 'app')
-    const verify = await desktopVerifier()
-    await stageDesktop(staging)
+    const runtime = join(temp, 'runtime')
+    await mkdir(runtime)
+    for (const name of ['package.json','package-lock.json'])
+      await copyFile(join(desktop,name),join(runtime,name))
+    execFileSync(process.execPath,[process.env.npm_execpath,'ci','--ignore-scripts','--no-audit','--no-fund','--prefer-offline'],
+      {cwd:runtime,windowsHide:true,stdio:'inherit'})
+    const vendor = join(runtime,'node_modules')
+    const verify = await desktopVerifier(vendor)
+    await stageDesktop(staging,vendor)
     await verify(staging)
     // npm ci replaces its node_modules. Use a clean temporary tools folder
     // so a build never touches dependencies used by a running desktop app.

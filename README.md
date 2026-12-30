@@ -27,6 +27,12 @@ Try a [desk visit](https://jbarnell1.github.io/garden-office/) as the clouds mov
 
 ## Returning to work
 
+[Try **Bring in my work**](https://jbarnell1.github.io/garden-office/#home). Maya has found six fictional conversations across two offices. Tell her “Keep the reviewer at HQ”, accept the arrangement and try `git status` in the practice terminal. Nothing runs on your computer in the demo.
+
+[![Maya grouping six example conversations by office](docs/screenshots/bring-home.jpg)](https://jbarnell1.github.io/garden-office/#home)
+
+In the [desktop app](docs/GUIDE.md#bring-in-my-work), review sessions from connected offices, keep shortcuts at Reception and use **Ctrl + backtick** for a real terminal beside the room. Select output to prepare a question for a teammate. You decide when to send it.
+
 At [Reception](docs/HEADQUARTERS.md), Maya can walk through waiting desks across visited offices. Save a [personal draft](docs/CONVERSATIONS.md) for tomorrow or check which [team members replied](docs/TEAMS.md) before a restart. Optional [project mail](docs/PROJECT-MAIL.md) brings selected references into an editable brief. The hosted office uses fictional data. Enterprise connectors need an approved local setup.
 
 ## What it is

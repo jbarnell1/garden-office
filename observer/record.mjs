@@ -1,6 +1,6 @@
 import { lstat, readdir, unlink, appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { isOpaque, fromHook } from './events.mjs'
+import { digest, isOpaque, fromHook } from './events.mjs'
 import { allowedProject, inProject, observerDirectory, scopeKeys } from './project.mjs'
 import { returnTarget } from './return-target.mjs'
 
@@ -44,6 +44,8 @@ export async function recordHook(scope, host, input, at = Date.now(), options) {
     const seat = process.env.GARDEN_SEAT
     if (/^(?:[1-9]|[1-4]\d|50)$/.test(seat)) value.seat = Number(seat)
     const target = returnTarget()
+    if (/^[a-f0-9]{32}$/.test(process.env.GARDEN_PANE_ID ?? ''))
+      value.pane = digest('garden-pane', process.env.GARDEN_PANE_ID)
     if (isOpaque(target)) {
       value.returnTarget = target
       if (process.env.GARDEN_RETURN.startsWith('window:')) value.windowReturn = true

@@ -110,8 +110,9 @@ export async function readEvents(projectPath, { targets = false, prune = true } 
           continue
         }
         oldest = Math.min(oldest, event.at)
-        if (targets && !event.agent && event.type !== 'model' && isOpaque(record.returnTarget)) {
-          event.returnTarget = record.returnTarget
+        if (targets && !event.agent && event.type !== 'model' && (isOpaque(record.returnTarget) || isOpaque(record.pane))) {
+          if (isOpaque(record.pane)) event.pane = record.pane
+          if (isOpaque(record.returnTarget)) event.returnTarget = record.returnTarget
           if (record.windowReturn === true) event.windowReturn = true
           if (newerGap) event.returnUncertain = true
           else bindings.push(event)

@@ -90,6 +90,12 @@ Changing personal chat options reconnects the same thread between turns. A gener
 
 Question groups remain provider-owned. The adapter keeps the native group and emits one question at a time. The server bounds choice and progress metadata. The composer keeps a tentative selection and editable text. Submission follows the existing pending-request key and turn checks. The adapter releases the full result after the last question. An approval always follows the separate permission path.
 
+## Session intake and terminal ownership
+
+[Inventory](../desktop/intake-inventory.mjs) joins a verified checkout, host and opaque session across the project shelf, connected sources, hook events, active desks and Recent. The [directory](../desktop/intake.mjs) checks a five-minute snapshot again when a proposal returns. A single private atomic replacement includes a retry receipt and the previous placements for undo. A second building points back to the original conversation. This deliberately leaves writer leases and folder grants with their existing owners. The local [proposal contract](../public/contracts-home.js) is shared by the office and the rehearsal.
+
+The desktop [broker](../desktop/terminals.mjs) owns PTYs by window. The preload binds requests to the current studio generation. Each pane has a separate random marker whose digest may be carried by host hooks. Returning to a pane requires a unique, current, matching session. Raw terminal text never supplies identity. The renderer loads xterm, fit and search on demand. The broker bounds its pending output and tail, including during reload. Loss produces an explicit marker. Input is never retried. A missing native module leaves conversations usable.
+
 ## Provider changes
 
 [Pass the desk](CONTINUITY.md) shares the normal executable preview, physical folder checks, native adapters and send path. [The transfer](../lib/conversation-pass.mjs) binds the note to a completed turn and a two-minute, single-use grant. The new host initializes offstage. A failed handshake leaves the old conversation available. Concurrent proposals cannot replace an in-progress pass. Project changes, suspension and cancellation invalidate pending transfers. Once the new host confirms its identity, the visible desk changes and the original grant is consumed. Delivery can still be uncertain. Never fall back to another send on timeout.

@@ -62,6 +62,12 @@ Choosing **Resume a conversation** for Claude Code checks the selected local pro
 
 **Pages and notes.** Opening a file reads it from the folder that desk works in, or one you connected, and shows it in the window. Listing a folder reads names and dates. Nothing is copied, saved or sent to a provider, and the file’s text stays in memory until you close it. A page from the project can’t use the network. A shared Claude or ChatGPT link loads from that service only after you choose **Open here**, and the service sees an ordinary visit.
 
+### Maya’s review and local terminals
+
+**Bring in my work** checks known offices and authorized sources on request. It does not scan process arguments, windows or terminal histories. The desktop stores approved labels, roles, folder labels, opaque references, preferences and the last undo record in `garden-arrangements.json` under app data. Matching rules use the existing activity grants. Pause or remove them in **Arrival rules**. The optional Claude request includes aliases and any hints you explicitly approve. Those hints may themselves be private.
+
+A terminal runs as you. Its shell and commands can read files, use your CLI credentials, write history or contact services. Startup receives a limited set of development environment variables and a random pane marker. An enabled hook may record a digest of that marker. Scrollback is in memory. Selected text may enter a saved draft only after review. Sending that draft is a separate action. The public rehearsal uses a scripted command list and cannot open a local shell.
+
 ### Conversations you open in the office
 
 **New conversation** checks for native executables. The review screen receives the resolved project folder and application path. Trusting them starts a CLI with your account environment. Codex desktop sign-in opens a verified provider login URL in your browser. Credentials remain managed by Codex. Provider hooks, configured tools and model requests may transmit data, change files or incur usage.

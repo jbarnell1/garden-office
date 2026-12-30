@@ -7,6 +7,7 @@ import { mountOfficeName } from './office-name.js'
 // are never put into a URL, browser history or storage.
 const tours = [
   { key: '', name: 'Explore freely', detail: 'Arrange desks, visit a floor or change the weather.', art: 0 },
+  { key: '#home', name: 'Bring your work home', detail: 'Arrange six sessions with Maya and try the practice terminal.', art: 5 },
   {
     key: '#hq',
     name: 'Headquarters',
@@ -54,7 +55,7 @@ const photos = ['studio', 'dawn', 'coast', 'visit', 'inside', 'conversation', 'i
 export function demoOffices(hash) {
   if (chapterFor(hash)) hash = '#inside'
   if (hash === '#release') hash = '#conversation'
-  const selected = tours.find((t) => t.key === hash) ?? tours[0]
+  const selected = tours.find((t) => t.key === hash) ?? tours.find((t) => !t.key)
   return tours.map((t) => ({ ...t, active: t === selected }))
 }
 export function projectCards(rows, hosted = false) {

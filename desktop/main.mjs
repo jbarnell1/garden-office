@@ -21,6 +21,10 @@ import { claudeCampus } from './claude.mjs'
 import { gatherLimit, linkFolders, workspaceFile } from './gather.mjs'
 import { startupChoices } from './startup.mjs'
 import { officeRegister } from './offices.mjs'
+import { createIntake } from './intake.mjs'
+import { intakeAdvisor } from './intake-advice.mjs'
+import { terminalBroker } from './terminals.mjs'
+import { terminalAsset } from './terminal-native.mjs'
 import { readerMenu } from './reader.mjs'
 import { signIn } from './codex-login.mjs'
 import { placement, minimum, watchDisplay } from './placement.mjs'
@@ -69,6 +73,12 @@ const projects = projectShelf({
   forget: (root) => register?.forget(root) ?? false,
 })
 const visits = retainedVisits()
+let intake
+const terminals = terminalBroker({dialog})
+const inOffice = (folder) => {
+  const visit = active?.folder && sameFolder(folder, active.folder) ? active : visits.find(folder)
+  return visit?.folder && sameFolder(folder, visit.folder) ? visit : undefined
+}
 const workspace = workspaceController()
 const claude = claudeCampus()
 let startup
@@ -227,6 +237,7 @@ ipcMain.handle('garden:disconnect-workspace', async (event, page, id) => {
   const source = active
   const current = () => source === active && liveStudio(event, page) && !!source.folder
   if (choosing || returning || !current() || !source.workspaces) return { status: 'unavailable' }
+  if (terminals.count(source.win,id)) return {status:'busy'}
   try {
     return await source.workspaces.disconnect(id, current)
   } catch {
@@ -250,6 +261,30 @@ ipcMain.handle('garden:name-office', async (event, page, name) => {
   } catch {
     return { status: 'unavailable' }
   }
+})
+ipcMain.handle('garden:terminal', async (event, page, action, request) => {
+  const source = active
+  const current = () => active === source && liveStudio(event,page) && !!source.folder && !choosing && !returning
+  if (!current()) return false
+  try {
+    const result = await terminals.handle(source, action, request, current)
+    return current() && result
+  } catch { return false }
+})
+const advise = intakeAdvisor({projects,dialog})
+ipcMain.handle('garden:intake-advice', (event, page, rows) => {
+  const source = active
+  return advise(rows,source?.win,() => source === active && liveStudio(event,page) && !choosing && !returning && !quitting)
+})
+ipcMain.handle('garden:intake', async (event, page, request) => {
+  const source = active
+  const current = () => source === active && liveStudio(event, page) && !choosing && !returning
+  if (!current() || !intake) return { status: 'unavailable' }
+  try {
+    const result = await intake(request, current)
+    if (current()) return result
+  } catch { /* No paths or raw provider errors travel over this bridge. */ }
+  return { status: 'unavailable' }
 })
 ipcMain.handle('garden:office', (event, page) => {
   if (!liveStudio(event, page) || !active.folder) return
@@ -314,6 +349,7 @@ ipcMain.handle('garden:find-office', async (event, page, query) => {
 })
 ipcMain.handle('garden:codex-sign-in', (event, page) => (liveStudio(event, page) ? signInCodex() : false))
 function leaveStudio() {
+  if (active) active.watchingClaude = false
   signing?.abort()
   active.studio = undefined
   clearInterval(active.pulse)
@@ -342,6 +378,7 @@ ipcMain.handle('garden:claude-save', async (event, page, choice) => {
 // apply. No background rendering or host command runs in this timer.
 ipcMain.handle('garden:claude-watching', (event, page, on) => {
   if (!liveStudio(event, page) || !active.folder || typeof on !== 'boolean') return
+  active.watchingClaude = on
   clearInterval(active.pulse)
   const { win } = active
   if (on)
@@ -397,15 +434,20 @@ ipcMain.handle('garden:check-offices', async (event) => {
 ipcMain.handle('garden:forget', (event, key) => {
   if (!trusted(event) || choosing || returning) return false
   const visit = visits.find(projects.folderFor(key))
+  if (visit && !mayEndTerminals([visit])) return false
   if (visit && (!confirmForget(active, dialog, visit.folder) || !trusted(event))) return false
   if (!projects.forget(key)) return false
+  intake?.forgetOffice(key)
   if (visit && visits.owns(visit)) visit.win.destroy()
   companion.projectsChanged()
   return true
 })
-ipcMain.handle('garden:visit', async (event, key, approach) => {
+ipcMain.handle('garden:visit', async (event, key, approach, person) => {
   if (!trusted(event) || typeof key !== 'string') return false
   const changed = await chooseProject(key)
+  if (changed && isOpaque(person) && active?.studio &&
+      projects.list().some((o) => o.active && o.key === key) && !active.win.isDestroyed())
+    active.win.webContents.send('garden:home-visit',person)
   if (changed && approach === true && active?.studio && !active.win.isDestroyed())
     active.win.webContents.send('garden:approach')
   return changed
@@ -520,6 +562,7 @@ function finishThenQuit() {
 
 function beginQuit() {
   if (quitting) return true
+  if (active && !mayEndTerminals([active,...visits.all()])) return false
   if (finishing) stopFinishing()
   const choice = active ? leavingChoice([active, ...visits.all()], dialog) : 'close'
   if (choice === 'finish') finishThenQuit()
@@ -551,6 +594,7 @@ async function activate(visit, glass, departure) {
   if (folder) projects.visit(folder, Date.now(), visits.folders())
   active = visit
   active.resting = false
+  terminals.resume(win)
   Menu.getApplicationMenu().getMenuItemById('codexSignIn').enabled = !!folder
   Menu.getApplicationMenu().getMenuItemById('reader').enabled = !!folder
   requestedGlass = glass
@@ -563,14 +607,28 @@ async function activate(visit, glass, departure) {
   return true
 }
 
+function mayEndTerminals(items) {
+  const count = items.reduce((sum,item) => sum + terminals.count(item.win),0)
+  return !count || dialog.showMessageBoxSync(active.win,{
+    type:'question', message: count === 1 ? 'End the open terminal?' : 'End ' + count + ' open terminals?',
+    detail:'Any running shell jobs in these panes will stop. External terminals will stay open.',
+    buttons:['Cancel','End terminals'],defaultId:0,cancelId:0,noLink:true,
+  }) === 1
+}
 async function openProject(options, folder, startWatch = false, switching = false) {
   const source = active
   if (!folder && options.projectPath) folder = await identifyFolder(options.projectPath)
   if (switching && source?.folder && folderAddress(source.folder) === folderAddress(folder)) return false
   const target = visits.find(folder)
   const current = () => !quitting && source === active
-  const choice = () =>
-    switchChoice(source, dialog, switching && source?.folder && source.studio && visits.room(target))
+  const choice = () => {
+    const canKeep = switching && source?.folder && source.studio && visits.room(target)
+    if (source && terminals.count(source.win)) {
+      if (canKeep) return 'keep'
+      if (!mayEndTerminals([source])) return 'stay'
+    }
+    return switchChoice(source, dialog, canKeep)
+  }
   if (target) {
     if (!switching) {
       dialog.showErrorBox(
@@ -613,6 +671,7 @@ async function openProject(options, folder, startWatch = false, switching = fals
     exampleRoot,
     projectPath: folder?.root,
     native: true,
+    terminalAsset,
     port: 0,
   })
   if (quitting || source !== active) {
@@ -652,6 +711,7 @@ async function openProject(options, folder, startWatch = false, switching = fals
       }
     })
     win.once('closed', () => {
+      terminals.dispose(win)
       if (active?.win === win) {
         workspace.close()
         active = undefined
@@ -694,6 +754,7 @@ async function openProject(options, folder, startWatch = false, switching = fals
         !details.isSameDocument &&
         pages.includes(details.url)
       ) {
+        terminals.detach(win)
         leaveStudio()
         companion.reset()
       }
@@ -749,6 +810,7 @@ async function openProject(options, folder, startWatch = false, switching = fals
       leaving: server.leaving,
       matchesDesk: server.matchesDesk,
       campusDesks: server.campusDesks,
+      intakeDesks: server.intakeDesks,
       codexBinary: options.codex?.binary,
     }
     return activate(visit, glass, departure)
@@ -984,6 +1046,14 @@ app
     else exampleRoot = await welcomeFolder(app.getPath('userData'))
     startup = startupChoices(app.getPath('userData'))
     register = officeRegister(app.getPath('userData'))
+    intake = createIntake({
+      projects, directory: app.getPath('userData'),
+      desks(folder) {
+        const visit = inOffice(folder)
+        return visit?.intakeDesks(!!visit.watchingClaude) ?? []
+      },
+      workspaces: (folder) => inOffice(folder)?.workspaces,
+    })
     companion = companionController({
       positions: placement(screen, app.getPath('userData')),
       menu: () => Menu.getApplicationMenu(),

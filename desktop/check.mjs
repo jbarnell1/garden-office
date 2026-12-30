@@ -459,6 +459,45 @@ async function checkRestored(win, key) {
   app.quit()
 }
 
+// Exercise the real IPC, local xterm assets and a disposable native PTY.
+// The check's hidden window stands in for focus. No user profile is run.
+async function checkTerminal(win) {
+  const page = win.webContents
+  const {run,until} = pageCheck(page)
+  const { createRequire } = await import('node:module')
+  const pty = createRequire(import.meta.url)('node-pty')
+  const spawn = pty.spawn
+  pty.spawn = (_file,_args,options) => {
+    assert.equal(options.cwd,studio)
+    return process.platform === 'win32'
+      ? spawn(join(process.env.SystemRoot,'System32','cmd.exe'),['/d','/q'],options)
+      : spawn('/bin/sh',[],options)
+  }
+  win.isFocused = () => true
+  const click = (selector) => run('document.querySelector('+JSON.stringify(selector)+').click()')
+  assert.equal(await run("gardenDesktop.intake({action:'discover'}).then(d=>d.candidates.length)"),1)
+  await click('[data-command=terminal]')
+  await until("document.querySelector('[data-td=create]')")
+  await click('[data-td=create]')
+  await until("document.querySelector('[data-td=accept]')")
+  responses.push('Start terminal')
+  await click('[data-td=accept]')
+  await until("document.querySelector('.xterm-rows')?.textContent.trim()")
+  await run("document.querySelector('.xterm-helper-textarea').focus()")
+  for (const keyCode of 'echo garden-ready') page.sendInputEvent({type:'char',keyCode})
+  page.sendInputEvent({type:'keyDown',keyCode:'Enter'})
+  page.sendInputEvent({type:'keyUp',keyCode:'Enter'})
+  await until("document.querySelector('.xterm-rows').textContent.includes('garden-ready')")
+  await click('[data-td=hide]')
+  await click('[data-command=terminal]')
+  await until("document.querySelector('.xterm-rows').textContent.includes('garden-ready')")
+  responses.push('End terminal')
+  assert.equal(await run("gardenDesktop.terminal.list().then(({panes})=>gardenDesktop.terminal.close(panes[0].id))"),true)
+  assert.equal(responses.length,0)
+  writeFileSync(join(home,'passed'),'checked')
+  app.quit()
+}
+
 async function verify(win, index) {
   const page = win.webContents
   const { run, until } = pageCheck(page)
@@ -478,6 +517,7 @@ async function verify(win, index) {
   assert.equal(projects[0].name, index === 1 ? 'Juniper Studio' : 'Orchard')
   assert.equal(await run("fetch('api/codex').then(r=>r.status)"), 404)
   if (index === 1) {
+    if (!packaged && process.env.GARDEN_CHECK_TERMINAL) return checkTerminal(win)
     await checkWorkspace(page)
     await companionCheck(win)
     // Preview only. Never write host settings or install a hook.

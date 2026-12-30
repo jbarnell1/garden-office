@@ -6,6 +6,8 @@ This is the source of truth for product direction and build order. The [user gui
 
 **Build sequence** [Conversation](#1-talk-to-one-agent) → [Continuity](#2-keep-your-people-and-conversations) → [Delegation](#3-let-a-lead-run-a-team) → [Delivery](#4-finish-work-inside-the-conversation) → [Office](#5-complete-the-office-experience) → [Engineering foundation](#55-engineering-foundation) → [Always-on agents](#6-always-on-agents) → [Experiments](#7-the-office-that-maintains-itself) → [Desk handoff](#71-keep-a-person-at-their-desk-across-providers) → [Continuity](#72-seamless-continuity) → [Everyday workspace](#8-the-everyday-workspace) → [Residents](#9-a-living-organization) → [Connections](#10-the-connected-office) → [Interactive office](#11-the-office-as-an-interface) → [Conversational office](#12-the-conversational-office) → [First visit](#13-a-first-visit-that-feels-like-arriving) → [Working day](#14-the-uninterrupted-working-day) → [Living company](#15-a-living-company) → [Architecture](#16-architectural-expansion) → [World gardens](#17-gardens-around-the-world) → [Workspace windows](#18-workspace-windows) → [Connected workspaces](#19-connected-workspaces) → [Architecture and life](#20-architecture-atmosphere-and-life) → [Life on the terraces](#21-life-on-the-terraces)
 
+**Continue with** [Existing work](#22-bring-your-working-day-with-you) → [Step inside](#23-step-inside) → [Documents](#24-read-what-they-made) → [Provider reach](#25-the-same-reach-as-a-terminal) → [Persistent desks](#26-people-stay-at-their-desks) → [Company sign-in](#27-sign-in-the-way-your-company-does) → [Recovery](#28-right-where-you-were) → [Provider updates](#29-fresh-tools-same-desks) → [Bring your work home](#30-bring-your-work-home)
+
 ## The experience
 
 You open a project and find Maya at her desk. You ask her to fix a bug and attach a screenshot. The camera settles beside her. Her conversation opens at the edge of the room, with the provider, model and project in view. You can keep talking, interrupt her, inspect a change or respond to a permission request here. You can also stay in the conversation without moving the camera.
@@ -36,6 +38,8 @@ A person is who you come back to. A conversation is one stretch of work with tha
 These are design rules. Today, an ordinary native thread has its own character by default. A reviewed pass explicitly carries the person's look and task across threads. Matching names alone never merge people. Resident watches still have a separate, explicit link to a Recent conversation.
 
 ## What is true today
+
+**[Milestone 30](#30-bring-your-work-home) · Desktop preview.** Try [Maya’s six-person rehearsal](https://jbarnell1.github.io/garden-office/#home). The desktop app can organize connected sessions and open a terminal beside the office. Live provider certification and signed Mac checks remain open.
 
 The [3D studio](docs/GUIDE.md) now supports [conversations at a desk](docs/CONVERSATIONS.md), alongside [project watches](docs/DESKTOP.md), [Codex chat discovery](docs/CODEX.md), [Claude background invitations](docs/INVITE.md), helper signals, local notes, Git and PR checks, standups and [reviewed replays](docs/REHEARSAL.md). The [public conversation](https://jbarnell1.github.io/garden-office/#conversation) is scripted.
 
@@ -639,6 +643,19 @@ Checked with the real Claude Code 2.1.346 and a made-up model on this computer: 
 
 **Pass when** a provider update and a new model both arrive during a working week, and nobody has to restart the office or explain their task again.
 
+### 30. Bring your work home
+
+**30.1–30.4 · Implemented for desktop preview, acceptance in progress.** [Implementation brief, examples and release checks](docs/BRING-YOUR-WORK-HOME.md). Open Garden Office midway through a working day. Maya helps you put existing sessions in the right buildings. Keep the terminal within reach from any office view and come back to the same conversation when you hide it.
+
+1. **30.1 · Let Maya organize existing work.** Extend **Bring in your work** to the front door, Reception and an open office. Discover supported live sessions separately from recent history, match verified checkouts to offices locally and show what could not be checked. Let Maya use the chosen provider for ambiguous cases with permission. Adjust the proposal in conversation and approve the arrangement once. Keep the original host in charge until a separate, verified transfer.
+2. **30.2 · A terminal within reach.** A quiet desktop drawer follows the selected desk for new shells. Support tabs, splits, search, clipboard, shell history, expansion and keyboard access. Hiding the drawer keeps processes running. Opening a view never launches a shell by itself.
+3. **30.3 · Move between a person and their terminal.** Offer a desk for a verified agent started in a shell. Return to the exact pane when available, open a new shell in the desk folder or focus a verified external host. Hand a selected excerpt to Maya or a teammate as an editable draft. Keep one writer per thread.
+4. **30.4 · Learn the routine.** Remember reviewed corrections locally. Offer new arrivals quietly. Allow automatic display of verified matches only within an explicitly approved rule. Make it easy to undo, pause or forget.
+
+**Change in authority.** Discovery across approved offices, optional sharing of selected metadata with Maya's provider, local shell execution and ongoing observation are separate decisions. Organizing desks grants none of the others. The terminal runs as the desktop user and is never an agent tool. Keep real discovery and process access out of the web viewer, shared pages and public demo.
+
+**Pass when** someone brings six existing conversations into two offices, corrects one placement, finds the right person from HQ, uses a CLI beside the conversation, shares one reviewed excerpt, then returns after a restart without duplicate agents, lost drafts or replayed input. Verify a new arrival and a revoked rule. Report simulated, packaged and live results separately. See the [release checklist](docs/BRING-YOUR-WORK-HOME.md#release-checklist).
+
 ## Pixel Agents coverage
 
 Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to track open work. Track the [documented features](https://github.com/pixel-agents-hq/pixel-agents#features) and [v1.7 workflows](https://github.com/pixel-agents-hq/pixel-agents/releases/tag/v1.7.0) as a functional target. Recheck the reference at each release. Record remaining gaps explicitly.
@@ -646,9 +663,9 @@ Use the [dated capability checklist](docs/EVERYDAY.md#pixel-agents-checklist) to
 | Capability | Target milestone |
 | --- | --- |
 | Launch, model choice, attachments, questions, permissions, context and usage | 1 |
-| Directory defaults, all-session discovery, familiar characters, recent conversations and resume | 2 |
+| Directory defaults, all-session discovery, familiar characters, recent conversations and resume | 2, 22, 30.1 |
 | Helpers, teammate communication, cross-project launches and scoped office tools | 3 |
-| Worktree lifecycle, file handling, command output and optional in-office shell access | 4 |
+| Worktree lifecycle, file handling, command output and optional in-office shell access | 4, 30.2–30.3 |
 | Layout export and import, custom assets, interactive furniture, character tools, radio, tutorial and private mobile use | 5 |
 
 Include opt-in, revocable office tools for inspecting the team, arranging a room, requesting a visit and launching authorized helpers. Allow people to choose read and write access by capability. Undo layout changes independently of agent work.

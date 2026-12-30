@@ -41,6 +41,7 @@ try {
   }
   if (process.env.GARDEN_TRACE) env.GARDEN_TRACE = '1'
   if (process.env.GARDEN_DESKTOP_PICTURES) env.GARDEN_DESKTOP_PICTURES = process.env.GARDEN_DESKTOP_PICTURES
+  if (process.argv.includes('--terminal')) env.GARDEN_CHECK_TERMINAL = '1'
   const launch = () => spawnSync(
     electron,
     [
@@ -68,7 +69,7 @@ try {
   if (result.error) throw result.error
   if (result.status !== 0 || !existsSync(join(home, 'passed'))) throw Error('Desktop check did not finish.')
   console.log(
-    workspace
+    process.argv.includes('--terminal') ? 'Desktop intake and terminal passed.' : workspace
       ? 'Workspace view passed.'
       : signIn
         ? 'Company sign-in passed with made-up sites.'

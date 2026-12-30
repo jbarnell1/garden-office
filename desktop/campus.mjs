@@ -102,6 +102,14 @@ async function allowed(entry) {
   }
 }
 
+// Reuse the campus's live verification of *selected* worktrees. Intake
+// cannot turn an old picker result or an unchecked sibling into a source.
+export async function intakeTrees(entry) {
+  const { links, incomplete } = await allowed(entry)
+  const rows = await batches(links, async (tree) => (await matches(tree)) ? tree : undefined)
+  return { trees: rows.filter(Boolean), incomplete: incomplete || rows.includes(undefined) }
+}
+
 // A retained desk belongs to its home office even if another office owns
 // the hook count for a shared checkout. Only reconcile a desk once both
 // the physical folder and selected checkout scope have been verified.

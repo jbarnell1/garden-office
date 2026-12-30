@@ -15,11 +15,12 @@ export function headquartersDesk(options) {
      <div><b>Maya</b><small>Chief of staff · ${example ? 'Fictional morning' : esc(project)}</small></div>
     </div>
     <div class="hq-story" tabindex="-1"></div>
-    <div class="hq-nav"><button data-home>Start over</button><button data-hq-people>People</button><button data-hq-board>Planning board</button></div>
+    <div class="hq-nav"><button data-home>Start over</button><button data-hq-people>People</button><button data-hq-board>Planning board</button>${options.home ? '<button data-hq-arrivals>Desk shortcuts</button>' : ''}</div>
    </div>
   </section>`,
     )
     const root = modal.querySelector('#headquarters')
+    if (options.home) root.querySelector('[data-hq-arrivals]').onclick = () => options.home.open(true)
     const story = root.querySelector('.hq-story')
     const active = () => root.isConnected && modal.open && (example || options.available())
     const page = (html, actions = {}, initial = false) => {

@@ -1,8 +1,14 @@
 # Garden Office · downstream Electron build
 
-**Contract revision 8** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
+**Contract revision 9** · macOS · upstream voice controls ready · approved capture adapter and signed distribution pending
 
 Garden Office is a local desktop workspace for conversations with installed coding assistants. The 3D office shows people, projects and requests for attention. Provider tools keep their credentials, permissions and execution. Each person runs an independent app.
+
+## Revision 9 · Terminal and intake acceptance
+
+Use `npm run desktop:setup` in a clean checkout before verifying a finished bundle. Keep the pinned desktop lockfile. The unpacked runtime now includes selected xterm assets, licenses and the matching node-pty prebuild under `desktop/vendor`. Build and verify on a matching architecture. Verify the unsigned payload before signing. Confirm the Darwin `pty.node` and executable `spawn-helper` are present and signed with the correct nested code identity. Check signatures and launch after packaging and notarization. Do not disable library validation, add broad entitlements, enable accessibility capture or grant Full Disk Access for this feature. Report any required change for review.
+
+Run `node scripts/check-terminal.mjs` and `node scripts/check-desktop.mjs --terminal` in a disposable workspace. On each supported managed Mac, test a clean install and rollback, Finder launch, shell profile and PATH, Unicode folders, Ctrl + backtick and alternative bindings, splits, interrupt, search, multiline paste review, close, quit and reopen. Check harmless approved CLI commands and a hook-enabled sample session returning to the right pane. Verify no input replay, no automatic message, no shell from a hosted page and no terminal output in diagnostics. Test missing helpers and a provider update. Keep actual paths, company configuration, code signing details and logs private. Report pass or failure by architecture and the imported commit.
 
 ## How the private repository follows this file
 

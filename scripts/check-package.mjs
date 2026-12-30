@@ -59,7 +59,7 @@ async function check(directory, expected) {
       await nativeCli(executable, basename(executable))
       await verifyLauncher(executable)
     }
-    await verifyDesktop(payload)
+    await verifyDesktop(payload, true)
     const node = await nativeCli(process.execPath, mac ? 'node' : 'node.exe')
     const shell = join(payload, 'desktop')
     // Use the real executable, preload and application entry. A test-only

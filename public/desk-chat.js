@@ -718,9 +718,21 @@ export function deskChat({
     },
     team,
     discussion,
+    terminalRecipients: () => rows.filter((r) => r.state === 'idle' && !r.staged).map((r) => ({id:r.id,name:ctx().name(r)})),
+    async draftForDesk(id, text) {
+      const row = lookup(id)
+      if (!row || row.state !== 'idle' || row.staged) return false
+      return discussion.visit(row,text,() => !modal.open && enabled && !resting).catch(() => false)
+    },
     discussRelease: (text, topic, discussion) => handoff(null, text, topic, discussion),
     launch: chooser.launch,
     continueHere: chooser.continueHere,
+    async reviewRecent(id) {
+      const result = await call({action:'catalog'}).catch(()=>null)
+      if (!enabled || paused || resting || modal.open) return
+      const card = result?.recent?.find((r) => r.id === id && !r.open && !r.missing && !r.elsewhere)
+      return card ? chooser.launch({card}) : chooser.list()
+    },
     list: chooser.list,
     bring,
     desks,

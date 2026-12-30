@@ -86,6 +86,7 @@ import { profile, profileFacts, relatedDesks } from './profile.js'
 import { buildOffice, transitions, recap, combine, exchange, validLink } from './work.js'
 import { isActive, rideSeconds, zoneNames } from './architect.js'
 import { arrivalGuide } from './arrival-guide.js'
+import { homeTools } from './home-tools.js'
 import { receptionActions } from './office-reception.js'
 import { esc, icon, secondary, display } from './studio-ui.js'
 import { helperEvidence } from './helpers.js'
@@ -530,6 +531,8 @@ function showContext() {
       board,
       usage: !disconnected && local && usageText(usageFor(p), Date.now()),
     })
+    if (home?.terminal?.available && !p.parent && !panel.querySelector('[data-act=terminalHere]'))
+      panel.insertAdjacentHTML('beforeend', secondary('terminalHere', 'Terminal at this desk', 'code-2'))
     if (ownChat && !panel.querySelector('[data-act=resumeConversation]'))
       panel.insertAdjacentHTML(
         'afterbegin',
@@ -791,6 +794,7 @@ function occupants(events, settings, previous, includeOwned = driveAvailable()) 
   if (includeOwned) {
     invitations.client.mark(rows)
     chats.mark(rows)
+    home?.mark(rows)
     const resident = iris.person()
     if (resident) rows.push(resident)
   }
@@ -935,6 +939,7 @@ function refreshFloors() {
   if (focused) list.children[Math.min(+focused, list.children.length - 1)]?.focus({ preventScroll: true })
 }
 let introduction
+let home
 let desks = []
 const dryOutside = () => !landscape.air.rain && !landscape.air.snow
 const talks = terraceTalks()
@@ -1057,6 +1062,7 @@ function grow() {
 }
 function sync(settings = config(), reset = false) {
   office = local ? arrange(settings) : buildOffice('canopy', settings, null)
+  if (!local) home?.dress(office)
   engine.preparePortraits(office.floors)
   const dest = locate(selectedId)
   if (!dest && selectedId) {
@@ -1239,6 +1245,7 @@ function updatePanel() {
     const link = visibleLink()
     const child = pair.find((p) => p?.parent && pair.some((q) => q?.id === p.parent))
     const tools = [
+      ...(home ? [secondary('home', 'Bring in my work', 'sprout')] : []),
       secondary('signals', 'History', 'history'),
       secondary('updates', 'Desk notes', 'messages-square'),
     ]
@@ -2555,6 +2562,8 @@ async function practiceChat() {
 }
 
 function handleAction(id) {
+  if (id === 'home') return home?.open()
+  if (id === 'terminalHere') return home?.here()
   const seq = engine.sequence
   switch (id) {
     case 'building':
@@ -3019,6 +3028,8 @@ function stepInside() {
   return walk.enter()
 }
 function commandAvailable(action) {
+  if (action === 'home') return !!home
+  if (action === 'terminal' || action === 'terminalHere') return !!home?.terminal?.available
   if (action === 'findOffice')
     return !project.hosted && !project.simulation && !!window.gardenDesktop?.findOffice && !playback.current
   if(action==='askMaya')return driveAvailable()&&!playback.current&&!liveReplay&&!quiet&&!flight&&!modal.open
@@ -3062,12 +3073,16 @@ function visitHeadquarters(fromCampus = false) {
 }
 function runCommand(action, preview = false) {
   if (!commandAvailable(action)) return
+  if (action === 'home') return home.open(hq?.active === true)
+  if (action === 'terminal') return home.terminal.toggle()
+  if (action === 'terminalHere') return home.here()
   invalidate()
   if (action === 'guide') {
     const mac = (window.gardenDesktop?.platform ?? navigator.platform).toLowerCase().match(/mac|darwin/)
     sheet(
       'Keyboard shortcuts',
       shortcutGuide({
+        terminalKey: home?.terminal?.shortcut,
         mac: !!mac,
         tour: playback.current,
         desktop: !!window.gardenDesktop?.setCompanion,
@@ -3568,7 +3583,7 @@ async function start() {
         chapterFor(location.hash) ||
         readPostcard(location.hash) ||
         recordLink(location.hash) ||
-        ['#hq', '#observatory', '#crew', '#campus', '#iris', '#portrait', '#marmalade', '#conversation', '#release'].includes(location.hash)
+        ['#home', '#hq', '#observatory', '#crew', '#campus', '#iris', '#portrait', '#marmalade', '#conversation', '#release'].includes(location.hash)
       )
         location.reload()
     })
@@ -3686,7 +3701,7 @@ async function start() {
       runCommand('board')
     }
     if (department === 0) return headquartersDesk({
-      sheet, modal, chats, example, available: driveAvailable, panel,
+      sheet, modal, chats, home, example, available: driveAvailable, panel,
       project: project.name, git: !!project.git, portraits,
       resident: () => iris.person(), visitResident: (card) => iris.open(card),
       request: conversationRequest, board, invite: guest.invite,
@@ -3755,7 +3770,7 @@ async function start() {
       },
       waiting: peopleWaiting,
       selected: () => selectedId,
-      occupied: () => modal.open || !!selectedId || peek.active || !!document.querySelector('.ws-window[open]'),
+      occupied: () => modal.open || !!home?.terminal?.open || !!selectedId || peek.active || !!document.querySelector('.ws-window[open]'),
       visit: (id) => (hqFoot.active && hqFoot.visit(id)) || (selectedId !== id && visitDesk(id, false)),
       focusVisit,
       changeFloor: (n) => (hqFoot.active ? hqFoot.changeFloor(n) : changeFloor(n)),
@@ -3805,6 +3820,32 @@ async function start() {
       },
     })
   }
+  home = homeTools({
+    project, modal, sheet, beforeSwitch,
+    restage: () => { if (project.hosted && !local && !playback.current) sync() },
+    portrait: () => engine.castPortraits[0],
+    manual: () => project.explicit ? chats.bring() : introduction?.open(),
+    busy: () => !!document.querySelector('#conversation:not([hidden]) .cv-confirm') || !!chats.requestTarget(),
+    changed: () => invalidate(),
+    context: () => ({
+      office:project.title || project.name,region:options.region,selected:selectedId,
+      folder:chats.person(selectedId)?.workspace || '',
+      name: (id) => locate(id)?.p?.name,
+      recipients:driveAvailable() ? [{ id:'maya', name:'Maya' }, ...chats.terminalRecipients()] : [],
+    }),
+    async draft({id,text}) {
+      if (!driveAvailable()) return false
+      if (id === 'maya') { await chats.askMaya({draft:text}); return true }
+      return chats.draftForDesk(id,text)
+    },
+    visit(row) {
+      const id = project.hosted ? office.floors.flatMap((f) => f.people).find((p) => p?.name === row.name)?.id : row.session
+      if (id && locate(id)) return visitDesk(id,true)
+      if (row.recent && driveAvailable()) return chats.reviewRecent(row.recent)
+      if (project.hosted) sheet('Sample desk', '<p>' + esc(row.name) + ' · ' + esc(row.role) + '</p><p>This is a fictional placement. No provider is connected.</p>')
+      else if (driveAvailable()) chats.list()
+    },
+  })
   source(project.explicit || worksHere())
   landscape.update()
   bind()
@@ -3815,7 +3856,8 @@ async function start() {
   let ready = false
   invalidate = watchCanvas(canvas, (...frame) => {
     if (!ready) return 0
-    const rate = draw(...frame)
+    const requested = draw(...frame)
+    const rate = home?.terminal?.expanded && requested > 12 ? 12 : requested
     engine.paced(rate)
     return rate
   })
@@ -3846,6 +3888,7 @@ async function start() {
     handleAction('portrait')
   }
   poll().then(() => {
+    if (project.hosted && location.hash === '#home' && !modal.open) home?.open()
     if (project.hosted && project.inside && local && !modal.open && !selectedId) tour(false, true)
   })
   setInterval(landscape.update, 30000)

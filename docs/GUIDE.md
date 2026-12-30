@@ -8,6 +8,24 @@
 
 See [How Garden Office works](ARCHITECTURE.md) for the relationship between a character, a conversation, a provider turn and a resident assignment. It includes the recovery rules and offline evaluation commands.
 
+## Bring in my work
+
+Choose **Bring in my work** when you arrive or use the sprout in the desktop header. Maya groups people by their connected folders. Expand **See what I found** to check where each person came from. Recent links and ambiguous matches wait under the proposal. Use **Choose folders myself** for another folder, host or provider history. Unlinked terminals cannot be discovered just because their windows are open.
+
+Choose a name to change a desk label, role or building, or keep a shortcut at HQ. A different building gets a shortcut back to the original office. **Let’s adjust** understands short requests such as “Move Iris to Concierge. Keep the reviewer at HQ.” Unrecognized requests stay for review. **Ask Maya to sort** optionally sends a reviewed set of aliases and hints through Claude Code. Use the local proposal to avoid using a provider turn.
+
+Choose **Looks good**, then a person to visit. **Visit saved desks** reopens that directory. **Undo** reverses the last arrangement. **Arrival rules** lets you pause or forget preferences. A folder rule needs an existing activity grant. Matching arrivals can be suggested or displayed automatically. They never send messages, acquire a writer or grant more access. A missing office or changed session may need another check.
+
+### Keep a terminal nearby
+
+Use the **Terminal** icon or **Ctrl + backtick**. Choose **New terminal**, check the folder and confirm the shell. The shell runs under your own account, including startup files. Check any command before running it. Hiding the drawer keeps jobs running. Closing a pane or quitting can stop them. No commands are restored on restart.
+
+![Practice terminal beside the studio](screenshots/office-terminal.jpg)
+
+The menu offers splits, search, text size, screen reader mode and a different shortcut. Use **Ctrl + Shift + F** to find text and **Ctrl + Page Up / Down** to change panes. With supported hooks configured, choose **Seat** to visit a person in a pane. Open **? → Terminal at this desk** for the return trip. When there is no verified link, choose a starting folder for a new terminal.
+
+Select output, choose **Ask about this**, remove anything private, confirm the recipient and prepare the draft. Review the quote and add your question before sending. In the [fictional walkthrough](https://jbarnell1.github.io/garden-office/#home), try `git status`, `npm test` or `claude`. Reload to start fresh.
+
 ## Bring your existing work into the studio
 
 Most work is already under way when you open an office. Rest the pointer on an empty desk, tap it, or press **Tab** until you reach its **Free desk** tag. The desk offers a seat:
