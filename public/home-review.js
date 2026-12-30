@@ -198,7 +198,7 @@ export function homeReview({
             hasReview && habitsOpen
               ? `<section class="hr-habits"><p>Matching arrivals use only connected folders. Choose a name to remember a placement.</p>
           ${btn('pause', data.paused ? 'Resume suggestions' : 'Pause suggestions')}
-          ${rules.map((r, i) => `<p>${esc(label(r))} · ${esc(r.folder)} → ${esc(officeName(r.office))} <button data-home="forget" data-rule="${i}">Forget</button></p>`).join('')}</section>`
+          ${rules.map((r, i) => `<p>${esc(r.name || label(r))} · ${esc(r.folder)} · ${esc(habits.find(([id]) => id === r.remember)?.[1] || '')} → ${esc(officeName(r.office))} <button data-home="forget" data-rule="${i}">Forget</button></p>`).join('')}</section>`
               : ''
           }`,
         )
@@ -294,6 +294,10 @@ export function homeReview({
         const result = await send(action)
         if (result?.status === 'ok') changed?.()
         if (!current()) return
+        if (result?.status === 'full')
+          return say(
+            'The directory is full. Forget an older placement under Arrival rules, then check again.',
+          )
         if (result?.status !== 'ok')
           return say('I couldn’t confirm those changes. Check again before retrying.')
         if (home === 'apply') {

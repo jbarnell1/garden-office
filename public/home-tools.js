@@ -42,7 +42,11 @@ export function homeTools({
           onChange({ open, expanded }) {
             document.body.classList.toggle('terminal-visible', open)
             document.body.classList.toggle('terminal-full', expanded)
-            tools.querySelector('[data-command=terminal]')?.setAttribute('aria-expanded', String(open))
+            const button = tools.querySelector('[data-command=terminal]')
+            if (button) {
+              button.setAttribute('aria-expanded', String(open))
+              button.title = 'Terminal · ' + terminal.shortcut
+            }
             if (open) void updateLinks()
             changed()
           },

@@ -216,3 +216,73 @@ test('pane links require fresh live provenance and a focused owner. No external 
   assert.equal(excerpt('Authorization: token').sensitive, true)
   assert.equal(quote('one\ntwo'), '> one\n> two')
 })
+test('a changed source leaves other placements intact, and retry after restart is idempotent', async (t) => {
+  const f = await fixture(t)
+  await f.hook('first')
+  await f.hook('second', 'codex')
+  const ask = createIntake(f)
+  const request = apply(await discover(ask))
+  await recordHook(f.project, 'claude', { cwd: f.cwd, session_id: 'first', hook_event_name: 'SessionEnd' })
+  const result = await ask(request)
+  assert.equal(result.status, 'ok')
+  assert.equal(result.applied.length, 1)
+  assert.equal(result.stale.length, 1)
+  const next = createIntake(f)
+  assert.deepEqual(await next(request), result)
+  assert.equal((await discover(next)).candidates.filter((c) => c.placed).length, 1)
+})
+
+test('same labels give no authority to combine separate folders in advice or local matching', async () => {
+  const data = await discover(rehearsal())
+  const [a, b] = data.candidates
+  const aliases = aliasProposal({
+    ...data,
+    candidates: [
+      { ...a, folder: 'api', folderKey: 'one' },
+      { ...b, folder: 'api', folderKey: 'two' },
+    ],
+  })
+  assert.notEqual(aliases[0].folder, aliases[1].folder)
+  assert.doesNotMatch(JSON.stringify(aliases), /api|one|two/)
+})
+
+test('terminal output stays bounded across reload and stale messages fail closed', async (t) => {
+  const { folder } = await fixture(t)
+  const sink = []
+  const win = {
+    isDestroyed: () => false,
+    isFocused: () => true,
+    webContents: { getURL: () => '', send: (_, page, r) => sink.push({ page, ...r }) },
+  }
+  let emit
+  const broker = terminalBroker({
+    dialog: { showMessageBoxSync: () => 1 },
+    driver: () => ({
+      spawn: () => ({
+        onData(fn) {
+          emit = fn
+          return { dispose() {} }
+        },
+        onExit: () => ({ dispose() {} }),
+        kill() {},
+      }),
+    }),
+  })
+  t.after(() => broker.dispose(win))
+  const source = { win, folder, studio: 1, allows: () => true }
+  const call = (action, req) => broker.handle(source, action, req, () => true)
+  const { pane } = await call('create', { folder: '', cols: 85, rows: 24 })
+  const { id } = pane
+  await call('attach', { id })
+  broker.detach(win)
+  emit('x'.repeat(1100000))
+  source.studio = 2
+  await call('attach', { id })
+  await new Promise((r) => setTimeout(r, 160))
+  assert.match(sink[0].data, /Earlier terminal output omitted/)
+  assert.ok(sink.every((r) => r.page === 2))
+  assert.ok(sink.reduce((total, r) => total + r.data.length, 0) <= 128 * 1024)
+  assert.equal(await call('ack', { id, count: 2000000 }), false)
+  assert.equal(await call('resize', { id, cols: 1e6, rows: -2 }), false)
+  assert.equal(await call('attach', { id: 'old' }), false)
+})

@@ -43,6 +43,7 @@ function present(info, state) {
       name: direct?.name || p.name || 'Guest',
       provider: p.provider,
       folder: p.folder,
+      folderKey: p.checkout,
       role: choice?.role ?? p.role ?? '',
       ...(direct?.name && { alias: direct.name }),
       status: p.status,
@@ -62,15 +63,14 @@ function present(info, state) {
     skipped: info.skipped,
     paused: state.paused,
     receipt: state.last?.receipt,
-    rules: state.records
-      .filter((r) => r.remember !== 'once')
-      .map((r) => ({
-        id: r.id,
-        provider: r.provider,
-        folder: r.folder,
-        office: idFor(r.dest),
-        remember: r.remember,
-      })),
+    rules: state.records.map((r) => ({
+      name: r.name ?? candidates.find((p) => p.id === r.id)?.name,
+      id: r.id,
+      provider: r.provider,
+      folder: r.folder,
+      office: idFor(r.dest),
+      remember: r.remember,
+    })),
   }
 }
 
@@ -113,6 +113,7 @@ export function createIntake(ports) {
       return result
     }
     if (req.action === 'forget') {
+      seen.delete(req.id)
       const item = state.records.find((r) => r.id === req.id)
       if (!item) return stale
       return save({ ...state, records: state.records.filter((r) => r !== item), last: undefined })
@@ -125,10 +126,11 @@ export function createIntake(ports) {
       const row = ports.projects.list().find((o) => o.active)
       if (!row) return stale
       const projects = { list: () => [row], intakeSource: ports.projects.intakeSource }
+      const before = epoch
       const saved = visiting
         ? await scan({ ...ports, projects }, current)
         : await scan({ ...ports, projects, recent: async () => [] }, current, state.records)
-      if (!saved || !current()) return stale
+      if (!saved || !current() || epoch !== before) return stale
       if (visiting) {
         const match = present(saved, state).candidates.find((c) => c.id === req.id)
         return match ? { status: 'ok', row: match } : stale

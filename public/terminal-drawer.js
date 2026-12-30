@@ -97,7 +97,21 @@ export function terminalDrawer({
     pending = false,
     service
   const active = () => chosen?.current
-  const blocked = () => busy() || !!document.querySelector('dialog[open]')
+  // HQ and Campus borrow the scene inside a native dialog. Put the
+  // drawer inside that focus boundary only while the map/floor is alone.
+  const sceneSheet = () =>
+    document.querySelector(
+      '#sheet[open]:has(#contents > #campus, #contents > #hq-visit:not(.in-conversation))',
+    )
+  const blocked = () =>
+    busy() ||
+    !!document.querySelector('dialog[open]:not(#sheet)') ||
+    (!!document.querySelector('#sheet[open]') && !sceneSheet())
+  function leaveScene() {
+    const sheet = sceneSheet()
+    hide()
+    sheet?.close()
+  }
   const state = () => onChange({ open: !drawer.hidden, expanded: !drawer.hidden && expanded })
   const message = (text) => {
     clearTimeout(notice)
@@ -320,6 +334,7 @@ export function terminalDrawer({
     if (blocked()) return false
     if (drawer.hidden) {
       previous = document.activeElement
+      sceneSheet()?.append(drawer)
       document.exitPointerLock?.()
       drawer.dataset.region = context().region || ''
       drawer.hidden = false
@@ -347,6 +362,7 @@ export function terminalDrawer({
   function hide() {
     if (drawer.hidden) return
     drawer.hidden = true
+    if (drawer.parentElement !== document.body) document.body.append(drawer)
     clearTools()
     closeSheet(false)
     note.textContent = ''
@@ -554,7 +570,7 @@ export function terminalDrawer({
         }
         if (!(context().recipients || []).some((row) => row.id === id && row.name === target.name))
           return message('That desk changed. Choose the person again.')
-        hide()
+        leaveScene()
         if (!(await draft?.({ id, text: quote(selected) }))) {
           if (await open()) message('Could not prepare a draft. No message was sent.')
         }
@@ -625,7 +641,7 @@ export function terminalDrawer({
     if (action === 'seat') {
       const arrival = demo ? p.agent : context().arrivals?.find((row) => row.pane === p.id)
       if (!arrival) return refreshFoot()
-      hide()
+      leaveScene()
       await seat?.({ pane: p.id, session: arrival.session })
     }
   }
@@ -732,9 +748,22 @@ export function terminalDrawer({
     }
   })
   const guard = new MutationObserver(() => {
-    if (!drawer.hidden && blocked()) hide()
+    if (!drawer.hidden && (blocked() || drawer.parentElement !== (sceneSheet() ?? document.body))) hide()
   })
   guard.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] })
+  const contents = document.querySelector('#contents')
+  if (contents) guard.observe(contents, { childList: true })
+  document.querySelector('#sheet')?.addEventListener(
+    'cancel',
+    (event) => {
+      if (!drawer.hidden) {
+        event.preventDefault()
+        if (!overlay.hidden) closeSheet()
+        else hide()
+      }
+    },
+    true,
+  )
   return {
     available: true,
     get open() {

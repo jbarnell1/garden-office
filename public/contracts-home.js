@@ -1,7 +1,7 @@
 // A proposal is a set of changes to the office directory. It cannot grant
 // folder access, start an agent or nominate a process to take over a thread.
 /** @typedef {{id:string, name:string}} Named */
-/** @typedef {Named & {offices:string[], folder:string, office:string, parent?:string, placed?:boolean, suggested?:boolean, status:string, role:string, hq:boolean, remember:string}} Candidate */
+/** @typedef {Named & {offices:string[], folder:string, folderKey?:string, office:string, parent?:string, placed?:boolean, suggested?:boolean, status:string, role:string, hq:boolean, remember:string}} Candidate */
 /** @typedef {Candidate & {reason:string, originalName:string, included:boolean}} ReviewRow */
 /** @param {string} s */
 const norm = (s) =>
@@ -122,11 +122,12 @@ export function aliasProposal({ offices, candidates }, hints = {}) {
   const folders = new Map()
   const ids = offices.map((o) => o.id)
   return candidates.map((c, i) => {
-    if (!folders.has(c.folder)) folders.set(c.folder, 'folder' + (folders.size + 1))
+    const folder = c.folderKey ?? c.folder
+    if (!folders.has(folder)) folders.set(folder, 'folder' + (folders.size + 1))
     const hint = hints['p' + i]
     return {
       person: 'p' + i,
-      folder: folders.get(c.folder),
+      folder: folders.get(folder),
       choices: (c.offices ?? []).filter((o) => ids.includes(o)).map((o) => 'o' + ids.indexOf(o)),
       ...(hint && roleOk(hint) ? { hint } : {}),
     }

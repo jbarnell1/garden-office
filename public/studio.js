@@ -531,6 +531,8 @@ function showContext() {
       board,
       usage: !disconnected && local && usageText(usageFor(p), Date.now()),
     })
+    if (home?.terminal?.available && !p.parent && !panel.querySelector('[data-act=terminalHere]'))
+      panel.insertAdjacentHTML('beforeend', secondary('terminalHere', 'Terminal at this desk', 'code-2'))
     if (ownChat && !panel.querySelector('[data-act=resumeConversation]'))
       panel.insertAdjacentHTML(
         'afterbegin',
@@ -2561,6 +2563,7 @@ async function practiceChat() {
 
 function handleAction(id) {
   if (id === 'home') return home?.open()
+  if (id === 'terminalHere') return home?.here()
   const seq = engine.sequence
   switch (id) {
     case 'building':
@@ -3853,7 +3856,8 @@ async function start() {
   let ready = false
   invalidate = watchCanvas(canvas, (...frame) => {
     if (!ready) return 0
-    const rate = draw(...frame)
+    const requested = draw(...frame)
+    const rate = home?.terminal?.expanded && requested > 12 ? 12 : requested
     engine.paced(rate)
     return rate
   })

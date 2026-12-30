@@ -64,6 +64,20 @@ async function check(phone) {
     await page.waitForSelector('#terminal-drawer:not([hidden])')
     assert.match(await page.locator('.td-practice').first().textContent(), /On branch orchard/)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    if (!phone) {
+      for (const [hash, scene] of [
+        ['#hq', '#hq-visit'],
+        ['#campus', '#campus'],
+      ]) {
+        await page.goto('about:blank')
+        await page.goto(base + hash)
+        await page.waitForSelector(scene)
+        await page.keyboard.press('Control+Backquote')
+        await page.waitForSelector('#sheet > #terminal-drawer:not([hidden])')
+        await page.keyboard.press('Control+Backquote')
+        await page.waitForSelector('#sheet[open] ' + scene)
+      }
+    }
     assert.deepEqual(issues, [])
     console.log(phone ? 'Phone passed' : 'Desktop passed')
   } catch (e) {

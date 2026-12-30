@@ -115,7 +115,9 @@ export function terminalSurface({ api, pane, host, size, review, selected, activ
     const permitted = event?.isTrusted && inputs.has(event.type) && host.contains(event.target)
     const ime = performance.now() < composing && !/[\x00-\x1f\x80-\x9f]/.test(data)
     if (!live() || !active() || (!permitted && !paste && !ime)) return
-    api.input(pane.id, data).catch(failed)
+    api.input(pane.id, data).then((accepted) => {
+      if (!accepted) failed()
+    }, failed)
   })
   term.onResize(({ cols, rows }) => {
     if (live()) api.resize(pane.id, cols, rows).catch(failed)
