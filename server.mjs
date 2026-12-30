@@ -74,6 +74,7 @@ export async function startServer({
   rehearsal,
   codex,
   native = false,
+  terminalAsset,
   conversationAdapters,
   cloudAdapters,
   residentRead,
@@ -96,6 +97,7 @@ export async function startServer({
     if (marker?.isDirectory() || marker?.isFile()) local.git = true
   }
   let advancing = false,
+    intakeWatch,
     checkingClaude = false,
     checkingPull = false,
     checkingTracking = false,
@@ -310,7 +312,15 @@ export async function startServer({
         if (checkingClaude) return send(409, 'Already checking Claude Code')
         checkingClaude = true
         try {
-          return json(await readClaude(connections, body))
+          const report = await readClaude(connections, body)
+          // Intake may reuse a fresh, already authorized watch. It never
+          // starts a CLI, asks for titles or reads other Claude projects.
+          if (native) {
+            intakeWatch = report.status === 'ok'
+              ? { tree: body.tree, at: Date.now(), rows: report.rows.map(({ session }) => session) }
+              : undefined
+          }
+          return json(report)
         } finally {
           checkingClaude = false
         }
@@ -587,6 +597,10 @@ export async function startServer({
       const name = !file || file === 'index.html' ? 'studio.html' : file
       const type = types[extname(name)]
       if (!/^(assets\/)?[\w-]+\.[a-z0-9]+$/.test(name) || !type) return send(404, 'Missing')
+      if (native && terminalAsset && name.startsWith('terminal-')) {
+        const asset = terminalAsset(name)
+        if (asset) return send(200, await asset, type)
+      }
       return send(200, await readFile(new URL('./public/' + name, import.meta.url)), type)
     } catch (err) {
       if (err.code === 'BODY_TOO_LARGE') return send(413, 'Too large')
@@ -613,6 +627,8 @@ export async function startServer({
       holdsPage: (pathname) => !visit?.signal.aborted && !!pages?.holds(pathname),
       ...(workspaces && {
         workspaces: {
+          catalog: workspaces.catalog,
+          terminalFolders: workspaces.sources,
           connect: workspaces.connect,
           keep: workspaces.keep,
           allow: workspaces.allow,
@@ -633,6 +649,14 @@ export async function startServer({
       },
       matchesDesk: (matches) => chats?.matchesDesk(matches) ?? false,
       campusDesks: () => chats?.campusDesks() ?? [],
+      intakeDesks: (watching) => {
+        const rows = chats?.intakeDesks() ?? []
+        const age = Date.now() - intakeWatch?.at
+        if (watching && age >= 0 && age < 45000)
+          for (const session of intakeWatch.rows)
+            rows.push({ session, tree: intakeWatch.tree, provider: 'claude', observed: true, at: intakeWatch.at })
+        return rows
+      },
       loadedCheckouts: () => loadedCheckouts,
       readGlass: async () => (await prefs.load()).glass !== false,
       saveGlass: (on) => prefs.save(on, 'glass'),

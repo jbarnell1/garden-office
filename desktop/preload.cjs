@@ -24,7 +24,30 @@ ipcRenderer.on('garden:approach', () => {
   else pendingApproach = true
 })
 
+let homeVisit, pendingHomeVisit
+ipcRenderer.on('garden:home-visit', (_, id) => {
+  if (homeVisit) homeVisit(id)
+  else pendingHomeVisit = id
+})
+const terminal = async (action, payload) => ipcRenderer.invoke('garden:terminal',await active,action,payload)
 contextBridge.exposeInMainWorld('gardenDesktop', {
+  terminal: {
+    assets: () => terminal('assets'),
+    list: () => terminal('list'),
+    create: ({folder,cols,rows}) => terminal('create',{folder,cols,rows}),
+    attach: (id) => terminal('attach',{id}),
+    input: (id,data) => terminal('input',{id,data}),
+    resize: (id,cols,rows) => terminal('resize',{id,cols,rows}),
+    ack: (id,count) => terminal('ack',{id,count}),
+    close: (id) => terminal('close',{id}),
+    links: () => terminal('links'),
+    subscribe: (notify) => {
+      if (typeof notify !== 'function') return
+      ipcRenderer.on('garden:terminal-data',async (_event,page,data) => {
+        if (!resting && page && page === await active) notify(data)
+      })
+    },
+  },
   platform: process.platform,
   onResting(callback) {
     if (typeof callback !== 'function') return
@@ -57,6 +80,8 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
     return ipcRenderer.invoke('garden:disconnect-workspace', await active, id)
   },
   office: async () => ipcRenderer.invoke('garden:office', await active),
+  intake: async (request) => ipcRenderer.invoke('garden:intake', await active, request),
+  intakeAdvice: async (rows) => ipcRenderer.invoke('garden:intake-advice', await active, rows),
   nameOffice: async (name) => {
     if (typeof name !== 'string' || name.length > 160) return { status: 'invalid' }
     return ipcRenderer.invoke('garden:name-office', await active, name)
@@ -84,7 +109,13 @@ contextBridge.exposeInMainWorld('gardenDesktop', {
   rememberClaude: async (choice) => ipcRenderer.invoke('garden:claude-save', await active, choice),
   watchingClaude: async (on) => ipcRenderer.invoke('garden:claude-watching', await active, on),
   checkOffices: () => ipcRenderer.invoke('garden:check-offices'),
-  visitProject: (key, approach) => ipcRenderer.invoke('garden:visit', key, approach === true),
+  visitProject: (key, approach, person) => ipcRenderer.invoke('garden:visit', key, approach === true, person),
+  onHomeVisit(callback) {
+    if (typeof callback !== 'function') return
+    homeVisit = callback
+    if (pendingHomeVisit) callback(pendingHomeVisit)
+    pendingHomeVisit = undefined
+  },
   onApproach(callback) {
     if (typeof callback !== 'function') return
     approach = callback

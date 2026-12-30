@@ -84,6 +84,7 @@ export function walkInput({ stage, canvas, owns, keep, press, look, tap, release
   window.addEventListener(
     'keydown',
     (e) => {
+      if (e.target.closest?.('#terminal-drawer')) return
       const state = owns()
       if (!state) return
       // A key that was already down can't act on whatever has just opened.

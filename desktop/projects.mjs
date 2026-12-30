@@ -9,7 +9,7 @@ import { conversationLook } from '../public/contracts-identity.js'
 import { preferences } from '../lib/preferences.mjs'
 import { conversationHistory } from '../lib/conversation-history.mjs'
 import { selectedWorktrees } from '../lib/worktrees.mjs'
-import { rememberCheckouts, checkOffices } from './campus.mjs'
+import { rememberCheckouts, checkOffices, intakeTrees } from './campus.mjs'
 
 // Visited folders are session-only addresses. Only an office the person named
 // outlives the app. No directory watching or background reads.
@@ -284,5 +284,19 @@ export function projectShelf(register = noRegister) {
     return folder
   }
   const folderFor = (key) => entries.find((e) => e.key === key)?.folder
-  return { visit, view, leaving, list, name, search, forget, reopen, design, campus, plot, looks, glance, folderFor }
+  // A shelf key is only a hint. Both the launch folder and the saved
+  // worktree selection have to still belong to this office.
+  async function intakeSource(key) {
+    const start = revision
+    const entry = entries.find((e) => e.key === key)
+    const root = entry?.folder.root ?? unopened().find((row) => row.key === key)?.root
+    if (!root) return
+    const folder = await (entry ? identifyFolder(root) : register.resolve(root))
+    if (!folder || (entry && !sameFolder(folder, entry.folder))) return
+    const scope = entry?.checkouts
+      ? await intakeTrees(entry)
+      : { trees: [], incomplete: (await selectedWorktrees(digest(root))).length > 0 }
+    if (start === revision) return { folder, ...scope }
+  }
+  return { visit, view, leaving, list, name, search, forget, reopen, design, campus, plot, looks, glance, folderFor, intakeSource }
 }

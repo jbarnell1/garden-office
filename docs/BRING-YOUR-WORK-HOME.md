@@ -1,6 +1,17 @@
 # Milestone 30 · Bring your work home
 
-**Planned.** The [product plan](../PLAN.md#30-bring-your-work-home) sets the scope. This is the implementation brief. The [workspace](WORKSPACES.md), [conversation](CONVERSATIONS.md) and [return](RETURN.md) guides describe what works today.
+**Desktop preview.** The [product plan](../PLAN.md#30-bring-your-work-home) sets the scope. This is the implementation brief. The [workspace](WORKSPACES.md), [conversation](CONVERSATIONS.md) and [return](RETURN.md) guides describe what works today.
+
+## Preview status
+
+| Area | Available now | Remaining checks and limits |
+| --- | --- | --- |
+| 30.1 | Launch and in-office review, evidence from connected offices, roles, name changes, HQ shortcuts, per-row revalidation and undo | Existing provider-specific import screens handle extra history and new links. The directory stores references and leaves the original writer in place. Optional model help is limited to one reviewed Claude Code turn. |
+| 30.2 | Local terminal drawer with native confirmation, tabs, split panes, search, keyboard controls, resize and bounded reconnect | Windows shell and Electron smoke tested. Mac shell, accessibility, keyboard layouts and heavier workloads need acceptance. |
+| 30.3 | A hook can link an agent to a live Garden Office pane. Selected lines become a reviewed unsent draft. Existing external return and resume paths remain separate. | Tested with fixture events and the scripted demo. A live provider handoff remains to be exercised. |
+| 30.4 | Per-person and scoped folder choices, a quiet arrival indicator, pause, forget and undo | Matching is limited to existing activity grants. Verify long-running arrival patterns with real projects. |
+
+Run `node --test test/home.test.mjs` for local hook, directory, retry, approval and pane checks. After desktop setup run `node scripts/check-terminal.mjs` and `node scripts/check-desktop.mjs --terminal`. With Playwright installed, run `node scripts/check-home.mjs` or add `--channel msedge`. The [public rehearsal](https://jbarnell1.github.io/garden-office/#home) uses invented names and scripted output. The full acceptance brief follows.
 
 ## A morning worth building
 
@@ -153,7 +164,7 @@ Reuse one proposal type and one validator for local suggestions, model responses
 
 ## Release checklist
 
-Ship each slice behind an independent capability check. Keep existing manual import, conversation and terminal return paths usable throughout. These gates are outstanding, not test results.
+Ship each slice behind an independent capability check. Keep existing manual import, conversation and terminal return paths usable throughout. A box stays open until its entire matrix has been verified. See the preview status above for current evidence.
 
 - [ ] **30.1 rehearsal.** Extend [the import walkthrough](../scripts/check-bring.mjs) with the six-person fixture. Cover skip, keyboard correction, merge, split, undo, duplicate sources, helper grouping, ambiguous projects, timeout, stale review and zero automatic provider turns. Verify an untrusted title cannot become an action.
 - [ ] **30.1 desktop.** Test two windows, the same worktree in two offices, path aliases, a replaced checkout, full Recent capacity, an unavailable provider and interrupted persistence. Reopen after a partial apply and repeat the request. No duplicate seats, unauthorized scans or second writer. Test each provider's available routes with isolated fixtures before approved live trials.

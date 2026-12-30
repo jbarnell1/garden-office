@@ -109,7 +109,7 @@ export function waitingDesk(needs, current) {
   return eligible[(index + 1) % eligible.length]?.personId
 }
 
-export function shortcutGuide({ mac, desktop, keys, available, tour, conversations }) {
+export function shortcutGuide({ mac, desktop, keys, available, tour, conversations, terminalKey }) {
   const modifier = mac ? '⌘' : 'Ctrl + '
   const key = (name) => '<kbd>' + esc(name) + '</kbd>'
   const rows = commandsFor(tour)
@@ -118,6 +118,11 @@ export function shortcutGuide({ mac, desktop, keys, available, tour, conversatio
       ([id, label, k, symbol]) =>
         `<button data-command="${id}" ${available(id) ? '' : 'disabled'}>${icon(symbol)}<span>${label}</span>${key(id === 'find' ? modifier + k : k)}</button>`,
     )
+  if (available('home') && !tour)
+    rows.push('<button data-command="home">' + icon('sprout') + '<span>Bring in my work</span></button>')
+  if (terminalKey && !tour)
+    rows.push('<button data-command="terminal">' + icon('code-2') + '<span>Show or hide terminal</span>' + key(terminalKey) + '</button>',
+      '<button data-command="terminalHere">' + icon('monitor') + '<span>Terminal at this desk</span></button>')
   if (conversations && !tour)
     rows.splice(
       1,

@@ -66,7 +66,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     const exe = temp ? undefined : resolve(process.argv[2])
     const payload = join(temp ?? dirname(exe), 'resources', 'app')
     if (temp) await stageDesktop(payload)
-    const count = await verifyDesktop(payload)
+    const count = await verifyDesktop(payload, !temp)
     console.log('Verified ' + count + ' runtime files, local viewer and isolated hook delivery.')
     if (exe) {
       await verifyLauncher(exe)

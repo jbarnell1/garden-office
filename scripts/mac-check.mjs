@@ -52,7 +52,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     const payload = join(app, 'Contents', 'Resources', 'app')
     if (tmp) await stageDesktop(payload)
     else await checkMac(app)
-    const count = await verifyDesktop(payload)
+    const count = await verifyDesktop(payload, !tmp)
     console.log('Verified ' + count + ' runtime files, local viewer and isolated hook delivery.')
     console.log(
       tmp ? 'Source preflight only. Run npm run mac:build on macOS.' : 'Mac bundle metadata verified.',

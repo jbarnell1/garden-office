@@ -19,6 +19,7 @@ function frontDoor({ invite, face, desktop, beforeSwitch, visitExample }) {
   invite.innerHTML = `<div>${face}<h2>Where are you working today?</h2></div>
     <p>Open the folder you work in. The chats you’ve already started can take a desk there, and nothing begins until you say so.</p>
     <div class="front-offices" role="group" aria-label="Your offices" hidden></div>
+    ${desktop.intake ? '<button type="button" class="secondary" data-command="home">' + icon('sprout',16) + 'Bring in my work</button>' : ''}
     <button type="button" class="primary" data-arrival="folder">${icon('folder-open', 16)}Open a folder…</button>
     <small role="status"></small>
     <button type="button" data-arrival="example">Look around the example office${icon('chevron-right', 14)}</button>`

@@ -39,7 +39,7 @@ These are design rules. Today, an ordinary native thread has its own character b
 
 ## What is true today
 
-**Next up · [Milestone 30](#30-bring-your-work-home) is planned.** Extend the folder-based import and existing terminal return links. Start with a read-only launch rehearsal across offices. The integrated terminal and automatic seating are future desktop features.
+**[Milestone 30](#30-bring-your-work-home) · Desktop preview.** Try [Maya’s six-person rehearsal](https://jbarnell1.github.io/garden-office/#home). The desktop app can organize connected sessions and open a terminal beside the office. Live provider certification and signed Mac checks remain open.
 
 The [3D studio](docs/GUIDE.md) now supports [conversations at a desk](docs/CONVERSATIONS.md), alongside [project watches](docs/DESKTOP.md), [Codex chat discovery](docs/CODEX.md), [Claude background invitations](docs/INVITE.md), helper signals, local notes, Git and PR checks, standups and [reviewed replays](docs/REHEARSAL.md). The [public conversation](https://jbarnell1.github.io/garden-office/#conversation) is scripted.
 
@@ -645,7 +645,7 @@ Checked with the real Claude Code 2.1.346 and a made-up model on this computer: 
 
 ### 30. Bring your work home
 
-**Planned · desktop first.** [Implementation brief, examples and release checks](docs/BRING-YOUR-WORK-HOME.md). Open Garden Office midway through a working day. Maya helps you put existing sessions in the right buildings. Keep the terminal within reach from any office view and come back to the same conversation when you hide it.
+**30.1–30.4 · Implemented for desktop preview, acceptance in progress.** [Implementation brief, examples and release checks](docs/BRING-YOUR-WORK-HOME.md). Open Garden Office midway through a working day. Maya helps you put existing sessions in the right buildings. Keep the terminal within reach from any office view and come back to the same conversation when you hide it.
 
 1. **30.1 · Let Maya organize existing work.** Extend **Bring in your work** to the front door, Reception and an open office. Discover supported live sessions separately from recent history, match verified checkouts to offices locally and show what could not be checked. Let Maya use the chosen provider for ambiguous cases with permission. Adjust the proposal in conversation and approve the arrangement once. Keep the original host in charge until a separate, verified transfer.
 2. **30.2 · A terminal within reach.** A quiet desktop drawer follows the selected desk for new shells. Support tabs, splits, search, clipboard, shell history, expansion and keyboard access. Hiding the drawer keeps processes running. Opening a view never launches a shell by itself.
